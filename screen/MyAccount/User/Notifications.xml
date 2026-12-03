@@ -23,7 +23,31 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
     </transition>
     <transition name="topicSubscriptions">
-        <service-call name="store#moqui.security.user.NotificationTopicUser" in-map="Object.assign({}, context, {userId:ec.user.userId})"/>
+        <!-- The caller's own choices only: the form's rows (topic_N with its two choices), or one topic posted plainly.
+            Never the whole request, which let a post set allNotifications (every message of the topic, other users'
+            too), and never a private topic, which a user must be made a member of. -->
+        <actions><script><![CDATA[
+            const yn = value => value == null || value === '' ? null : (value == 'Y' ? 'Y' : 'N')
+            const rows = []
+            for (let index = 0; context['topic_' + index] != null; index++) {
+                rows.push({topic: context['topic_' + index], receiveNotifications: context['receiveNotifications_' + index],
+                    emailNotifications: context['emailNotifications_' + index]})
+            }
+            if (rows.length == 0 && context.topic) rows.push({topic: context.topic, receiveNotifications: context.receiveNotifications,
+                emailNotifications: context.emailNotifications})
+            for (const row of rows) {
+                const topicValue = ec.entity.find('moqui.security.user.NotificationTopic').condition('topic', row.topic).one()
+                if (topicValue == null || topicValue.isPrivate == 'Y') {
+                    ec.message.addError(ec.l10n.localize('Notification topic not found') + ': ' + row.topic)
+                    continue
+                }
+                const fields = {topic: row.topic, userId: ec.user.userId}
+                const receive = yn(row.receiveNotifications), email = yn(row.emailNotifications)
+                if (receive != null) fields.receiveNotifications = receive
+                if (email != null) fields.emailNotifications = email
+                ec.service.sync().name('store#moqui.security.user.NotificationTopicUser').parameters(fields).call()
+            }
+        ]]></script></actions>
         <default-response url="."/>
     </transition>
     <actions>
