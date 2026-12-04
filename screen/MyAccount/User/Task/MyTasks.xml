@@ -25,6 +25,15 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <transition name="taskDetail"><default-response url="../TaskDetail"/></transition>
 
+    <actions>
+        <!-- a confidential issue's task is its repository's Owners' alone, whatever party row the user holds (mr-pass
+            design-smithy §8.3) -->
+        <entity-find entity-name="mantle.work.effort.WorkEffortParty" list="myPartyRows"><date-filter/>
+            <econdition field-name="partyId" from="ec.user.userAccount?.partyId || '_NA_'"/><select-field field-name="workEffortId"/></entity-find>
+        <set field="hiddenTaskIds" from="myPartyRows.length ? Array.from(ec.service.sync().name('mantle.smithy.SmithyIssueServices.get#HiddenTaskIds')
+                .parameters({userId: ec.user.userId, workEffortIdList: Array.from(new Set(Array.from(myPartyRows).map((row) => row.workEffortId)))})
+                .disableAuthz().call()?.workEffortIdList || []) : []"/>
+    </actions>
     <widgets>
         <!-- <label text="My Open Tasks" type="h3"/> -->
         <container-dialog id="NewTaskContainer" button-text="New Task">
@@ -63,6 +72,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition field-name="partyId"/>
                 <econdition field-name="statusId" operator="not-in" value="WeClosed,WeCancelled" ignore="statusId"/>
                 <econdition field-name="partyStatusId" operator="in" value="WeptAssigned,WeptArrived"/>
+                <econdition field-name="workEffortId" operator="not-in" from="hiddenTaskIds" ignore-if-empty="true"/>
             </entity-find>
 
             <field name="workEffortId"><header-field title="ID" show-order-by="true"><text-line size="8"/></header-field>
