@@ -147,3 +147,34 @@ feature("an event the user organizes opens in EventDetail; another party's event
         other.workEffortName == "Spec SPEC_MAR_EVT_OTHER"
     }
 })
+
+// a confidential Smithy issue's task is its repository's Owners' alone (mr-pass design-smithy §8.3): a party row (a stale or
+// wrongly given assignment) shows it to nobody else; adding a non-Owner (check#TaskParty) is Mantle's SmithyConfidential spec
+feature("a confidential issue's task is not in My Tasks or Task Detail for a non-Owner on it", {
+    when() {
+        const project = "SPEC_MAR_CONF_PRJ", task = "SPEC_MAR_CONF_TASK", repositoryId = "SPEC_MAR_CONF_REPO"
+        sys(() => {
+            if (one("mantle.work.effort.WorkEffort", {workEffortId: task})) return
+            make("mantle.work.effort.WorkEffort", {workEffortId: project, workEffortTypeEnumId: "WetProject", workEffortName: "Spec confidential project", statusId: "WeInProgress"})
+            make("mantle.work.effort.WorkEffort", {workEffortId: task, workEffortTypeEnumId: "WetTask", rootWorkEffortId: project,
+                workEffortName: "Spec confidential task", statusId: "WeInProgress"})
+            make("moqui.resource.GitRepository", {repositoryId, repositoryPath: "specmar/conf"})
+            // OTHER owns the repository; ME holds an assignment on its confidential issue's task and is no Owner
+            make("mantle.smithy.SmithyRepository", {repositoryId, ownerPartyId: OTHER, repositoryPath: "specmar/conf", issuesEnabled: "Y",
+                confidentialWorkEffortId: project})
+            make("mantle.smithy.SmithyIssue", {repositoryId, issueNumber: 1, workEffortId: task, confidential: "Y", reporterPartyId: OTHER})
+            make("mantle.work.effort.WorkEffortParty", {workEffortId: task, partyId: ME, roleTypeId: "Assignee", statusId: "WeptAssigned", fromDate: 0})
+        })
+        login(ME.toLowerCase())
+        const list = request("apps/my/User/Task/MyTasks", {}, null)
+        const detail = request("apps/my/User/Task/TaskDetail", {workEffortId: task}, null)
+        login("john.doe")
+        return {list, detail}
+    },
+    then({list, detail}) {
+        list.errors == ""
+        !list.output.includes("Spec confidential task")
+        detail.errors.includes("You are not a party to task")
+        !detail.output.includes("Spec confidential task")
+    }
+})
