@@ -138,7 +138,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- redirect to EditWikiPage to create instead of trying to render a page that doesn't exist -->
         <script><![CDATA[
-            if (!pageInfo.pageReference?.exists) {
+            if (!pageInfo.exists) {
                 ec.logger.info(`Page at ${pageInfo.pageReference} does not exist, forwarding to create`)
                 // NOTE: have to do a little more work here because of the extra path that messes up the relative screen loc:
                 //     ../EditWikiPage from the screen path before the extra path, written from the root
@@ -194,7 +194,8 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- this is only used for the WikiPageTree.ftl file, not needed otherwise: -->
         <!-- <service-call name="org.moqui.resource.WikiServices.get#WikiSpacePages" in-map="context" out-map="context"/> -->
 
-        <set field="childPageList" from="pageReference ? pageReference.getChildren() : []"/>
+        <!-- the pages under it (in a space kept in a folder its folders too, WikiPageName.js childPages) -->
+        <set field="childPageList" from="pageReference ? ec.resource.script('component://framework/service/org/moqui/resource/WikiPageName.js').childPages(pageReference, ec.resource.script('component://framework/service/org/moqui/resource/WikiPageName.js').isFolderRoot(wikiSpace?.rootPageLocation)).map((child) => child.ref) : []"/>
         <!-- the page as HTML to show, by its space and path, the renderer chosen by its type and the space, never a location
             rendered as a template (SEC-SCR-81); a markdown page's relative links resolve against this screen's path -->
         <set field="rendered" from="null"/>
