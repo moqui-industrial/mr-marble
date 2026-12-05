@@ -42,6 +42,8 @@ The regression suite (`test/`):
 - `ClientAccess`: the **test-only** grant the client specs' server needs (below).
 - `OrderRoleFilters`: evaluates `FindOrder.xml`'s two OrgInternal `econdition ignore` expressions for ten `orderType`
   values against Java's case-insensitive sales/purchase behavior.
+- `ScreenDocuments`: Find Order's menu data lists its help documents (Mantle's order references) with their titles,
+  and its `screenDoc` renders one as HTML.
 - `MessageRecipient`: My Account's message with no To party names no recipient ("to null" before).
 - `WikiPage`: a wiki page renders through `render#WikiPage` (its HTML cleaned, not a template, under `v-pre` in qvt),
   a request's `pageLocation` is ignored, a comment's text is encoded, and a markdown page reaches the terminal as one

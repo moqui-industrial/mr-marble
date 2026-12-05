@@ -66,8 +66,10 @@ Read mr-moqui's [AGENTS.md](https://github.com/moqui/mr-moqui/blob/master/AGENTS
 ./moq accept mr-mantle mr-marble   # The acceptance suite (the screen sweeps), when asked
 ```
 
-The suites and their specs are in [test/README.md](test/README.md). `document/` has reference notes on order,
-shipment, invoice and payment statuses, order roles and GL account classes.
+The suites and their specs are in [test/README.md](test/README.md). The help on the order, invoice, payment,
+shipment and GL account screens is Mantle's reference notes, in mr-mantle's
+[docs/screen/](https://github.com/moqui/mr-mantle/tree/master/docs/screen), attached to the screens in
+`data/SimpleScreensSetupData.xml`.
 
 ## Coming from Moqui Java
 
