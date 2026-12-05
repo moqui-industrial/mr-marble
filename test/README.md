@@ -42,6 +42,8 @@ The regression suite (`test/`):
 - `ClientAccess`: the **test-only** grant the client specs' server needs (below).
 - `OrderRoleFilters`: evaluates `FindOrder.xml`'s two OrgInternal `econdition ignore` expressions for ten `orderType`
   values against Java's case-insensitive sales/purchase behavior.
+- `ScreenDocuments`: Find Order's menu data lists its help documents (Mantle's order references) with their titles,
+  and its `screenDoc` renders one as HTML.
 - `MessageRecipient`: My Account's message with no To party names no recipient ("to null" before).
 - `WikiPage`: a wiki page renders through `render#WikiPage` (its HTML cleaned, not a template, under `v-pre` in qvt),
   a request's `pageLocation` is ignored, a comment's text is encoded, and a markdown page reaches the terminal as one
@@ -57,7 +59,7 @@ The regression suite (`test/`):
 - `ProductContentLocation`: Catalog's New by Location makes a product content row through Mantle's
   `create#ProductContent`, so a description outside the product's content folder is refused; an image by URL is made.
 - `ScreenReport`: lists every screen with whether a sweep, a targeted spec or the browser smoke reaches it, and its
-  companion files; ignored unless `mrss_screen_report` names the file. The checklist in `../MIGRATION-STATUS.md` is
+  companion files; ignored unless `mrss_screen_report` names the file. The checklist in `../plan/MIGRATION-STATUS.md` is
   ticked by hand.
 
 Tests disable authz around features. Passing does not establish production authorization, organization isolation,
