@@ -57,7 +57,7 @@ The regression suite (`test/`):
 - `ProductContentLocation`: Catalog's New by Location makes a product content row through Mantle's
   `create#ProductContent`, so a description outside the product's content folder is refused; an image by URL is made.
 - `ScreenReport`: lists every screen with whether a sweep, a targeted spec or the browser smoke reaches it, and its
-  companion files; ignored unless `mrss_screen_report` names the file. The checklist in `../MIGRATION-STATUS.md` is
+  companion files; ignored unless `mrss_screen_report` names the file. The checklist in `../plan/MIGRATION-STATUS.md` is
   ticked by hand.
 
 Tests disable authz around features. Passing does not establish production authorization, organization isolation,

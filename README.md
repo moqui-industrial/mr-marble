@@ -33,8 +33,8 @@ MR Moqui is [IronStone BOSS](https://github.com/moqui/mr-boss); both run on the 
 
 A working port. Every screen is converted and runs, and the specs exercise the screens with data and the print
 documents. It has not yet had a screen-by-screen review in the browser, or a review of authorization and of print
-layout against the Java application; [MIGRATION-STATUS.md](MIGRATION-STATUS.md) records what is done and what is
-open. Java FOP is not needed: the print documents are HTML, sent as PDF.
+layout against the Java application; [plan/MIGRATION-STATUS.md](plan/MIGRATION-STATUS.md) records what is done and
+what is open. Java FOP is not needed: the print documents are HTML, sent as PDF.
 
 ## Get it and try it
 
