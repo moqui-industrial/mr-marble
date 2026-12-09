@@ -774,7 +774,7 @@ the project billing services, and the generic order batch (new). Added in Mantle
   that both clients open the dialog; a box remembers only with an `id`, which most of the record screens' side boxes do
   not have. `m-record-band` and `m-action-row` have no CSS.
 - **Orders.** Tier C: recurring orders. Of tier B ([impl-r2-tierb](impl-r2-tierb.md)): `SALES_CONFIGURE`, which the
-  Approval Rules screen needs, is in no Marble group yet (`ADMIN` only); a quote's Send needs the seller's commercial
+  Approval Rules screen needs, is Full's alone (not Sell's); a quote's Send needs the seller's commercial
   revisions on (its Settings); quote templates, requests for quote and a quote's own address are not ported (its part's
   generic shipping box stays); a quote is not rendered by a regression spec (Order Detail's html and qvt renders are the
   held order's and the peek's).

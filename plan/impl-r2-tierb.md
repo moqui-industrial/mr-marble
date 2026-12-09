@@ -89,8 +89,8 @@ a status the flow does not approve from. mr-boss is unchanged.
 
 ## Left
 
-- **Grants:** `SALES_CONFIGURE` goes to `MarbleErpFull` (and the deprecated `MarbleErpAdmin`), the orchestrator's rows at the
-  merge; until then Approval Rules is `ADMIN`'s. The rule screen and its settings save only a change (an unchanged Settings
+- **Grants:** `SALES_CONFIGURE` goes to `MarbleErpFull` (and the deprecated `MarbleErpAdmin`), added at the merge
+  (`ZmeMarbleErpSetupPermissionData.xml`, seed); not Sell's, since a rule changes how every order is approved. The rule screen and its settings save only a change (an unchanged Settings
   writes no new version); its organization is one of the user's.
 - Quote templates, requests for quote, a quote's own address (`update#Quote` postalContactMechId; the part's generic shipping
   box stays) and the issues' history are not ported. Send needs the seller's commercial revisions on.
