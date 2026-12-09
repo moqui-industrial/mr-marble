@@ -119,3 +119,6 @@ Summary), short and stable; boxes in a section-iterate (a package, an item, a fi
   projects. Specs: ProductionLegacyRuns 3/3 and PackShipmentProductGuard 2/2 (mr-mantle); StockRecords (another
   organization's update refused, facility and BOM changes refused) and WorkProjects (the member finds only their own
   project, the manager both); the Mantle and BOSS production and packing specs 297/297; mr-marble 143/143 (15.5 s).
+- **Third review.** `pack#ShipmentAssemblyComponent`, `unpack#ShipmentItemIssuance` (by the issuance's shipment) and
+  `add#ItemToPackage` have the same person check; PackShipmentProductGuard 3/3; the Mantle and BOSS packing, shipping and
+  return specs 197/197.

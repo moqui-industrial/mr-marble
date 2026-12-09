@@ -786,14 +786,16 @@ the project billing services, and the generic order batch (new). Added in Mantle
 - **Ledger.** Org Settings' posting mappings (tier C) write their config entities directly. A person's
   `post#AcctgTrans` (Find Transaction's selected Post) is checked in Mantle by the stack, not by a reviewed preview:
   only Edit Transaction's Post goes through `preview#`/`post#Entry` ([impl-r2-writes](impl-r2-writes.md)).
-- **Stock and shipping.** Legacy runs keep their direct writes for their header, notes and status (D6), and Mantle's
-  work order lifecycle refuses them (`LEGACY_RUN`); their equipment and people go through Mantle in their facility's
-  organization ([impl-r2-stock](impl-r2-stock.md)). Find Run's selection acts on production orders only. An outgoing
-  shipment's line packs a quantity in the row (`pack#ShipmentProduct`, now `SHIPMENT_PACK` and the shipment's facility
-  for a person's call); its sources, reservations and issuances stay on the Items tab, and a transfer keeps the item
-  boxes. Receive Entire Shipment of a return or a transfer takes no lot or serial (a tracked line is received in its
-  dialog); Edit Container's Pick & Move and a load's equipment statuses keep the legacy services; Pack Shipment's
-  packages keep a return label each beside the whole shipment's.
+- **Stock and shipping.** Legacy runs keep their direct notes (D6), their header and status go through
+  `update#LegacyRun`, and Mantle's work order lifecycle refuses them (`LEGACY_RUN`); their equipment and people go
+  through Mantle in their facility's organization ([impl-r2-stock](impl-r2-stock.md)). Find Run's selection acts on
+  production orders only. An outgoing shipment's line packs a quantity in the row (`pack#ShipmentProduct`); it and the
+  Items tab's packing services (`pack#ShipmentItemSource`, `pack#ShipmentAssemblyComponent`,
+  `unpack#ShipmentItemIssuance`, `add#ItemToPackage`) now need `SHIPMENT_PACK` and the shipment's facility for a
+  person's call; its sources, reservations and issuances stay on the Items tab, and a transfer keeps the item boxes.
+  Receive Entire Shipment of a return or a transfer takes no lot or serial (a tracked line is received in its dialog);
+  Edit Container's Pick & Move and a load's equipment statuses keep the legacy services; Pack Shipment's packages keep a
+  return label each beside the whole shipment's.
 - **Returns and parties.** Return exceptions are only decided here; Find Return's Approve without a policy is refused;
   agreements and duplicates side by side (C). `store#PartySetting` checks the value only, though its removal is
   `CONTACT_ADMIN`'s: BOSS Insights stores an organization's analytics settings through it for holders of
