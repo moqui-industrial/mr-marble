@@ -9,7 +9,7 @@
 const settle = () => ec.resource.script("component://mr-mantle/test/account/AccountingSettlementFixtures.js")
 const webroot = "component://webroot/screen/webroot.xml"
 const base = "apps/marble/Accounting/"
-let f, arUser, apUser, payUser
+let f, arUser, apUser, payUser, otherOrgUser
 
 // a transition or screen of Marble's as the user, artifact authorization off (the rules are Mantle's, by permission)
 function render(username, path, parameters, method = "post", mode = null) {
@@ -41,6 +41,12 @@ spec({
         // a receivables clerk who also approves (a write-off is issued as a credit), and an AP clerk who imports bills
         arUser = settle().user(f, "ARAPPROVE", ["RECEIVABLE_EDIT", "RECEIVABLE_VIEW", "INVOICE_APPROVE", "ACCOUNTING_VIEW"])
         apUser = settle().user(f, "APIMPORT", ["PAYABLE_IMPORT", "PAYABLE_EDIT", "PAYABLE_VIEW"])
+        // a receivables clerk of another internal organization
+        const otherOrg = "SPEC_MNY_OTHER_ORG"
+        settle().call("create#mantle.party.Party", {partyId: otherOrg, partyTypeEnumId: "PtyOrganization"})
+        settle().call("create#mantle.party.Organization", {partyId: otherOrg, organizationName: "Spec other organization"})
+        settle().call("create#mantle.party.PartyRole", {partyId: otherOrg, roleTypeId: "OrgInternal"})
+        otherOrgUser = settle().user({org: otherOrg}, "AR", ["RECEIVABLE_EDIT", "RECEIVABLE_VIEW"])
         // a treasury clerk of both sides who may reverse a posting (Cancel with invoices of a posted payment)
         payUser = settle().user(f, "PAYMENTS", [
             "PAYMENT_EDIT",
@@ -309,6 +315,31 @@ feature("Edit Payment and Bulk Checks change a payment's status through Mantle's
         cancelled.errors == "" && proposed == "PmntCancelled"
         check == "PmntPromised" && (messages + delivered.errors).includes("not delivered")
         withInvoices.errors == "" && posted == "PmntVoid" && paid == "InvoiceCancelled"
+    }
+})
+
+// Edit Invoice's issued line edit (updateInvoiceItemClosed) is Mantle's update#InvoiceItemClosed, which checks the side's
+// edit permission in the user's organization (MoneyGuards tests the rule)
+feature("an issued invoice's line is changed by the organization's clerk and refused to another organization's", {
+    when() {
+        login(arUser)
+        const invoiceId = settle().invoice(f, "45")
+        const line = settle().lib.rows("mantle.account.invoice.InvoiceItem", {invoiceId})[0]
+        const edit = (user, description) =>
+            render(user, "Invoice/EditInvoice/updateInvoiceItemClosed", {
+                invoiceId,
+                invoiceItemSeqId: line.invoiceItemSeqId,
+                organizationPartyId: f.org,
+                description
+            })
+        const other = edit(otherOrgUser, "Another organization's")
+        const own = edit(arUser, "Renamed by the clerk")
+        const after = settle().lib.one("mantle.account.invoice.InvoiceItem", {invoiceId, invoiceItemSeqId: line.invoiceItemSeqId})
+        return {other, own, after}
+    },
+    then({other, own, after}) {
+        other.errors.includes("ORGANIZATION_DENIED")
+        own.errors == "" && after.description == "Renamed by the clerk"
     }
 })
 

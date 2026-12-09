@@ -823,7 +823,7 @@ For the user to confirm or revisit; each note gives the reason.
   guarded action; **Changed (Dec 9)**: a payment's status goes through Mantle's lifecycle (`preview#`/`change#PaymentState`)
   and its cancel with invoices through `cancel#PaymentWithInvoices`, and Bulk Checks' Set Authorized is gone (an
   Authorized status is the gateway's); an intercompany bill is approved from its seller's Finalized or Sent, never
-  received, the buyer's approval in the status's audit record ([impl-r2-money](impl-r2-money.md)); a selection's stale
+  received, the buyer's approval in its own fields (`payableApprovedByUserId`, date, self-approved) ([impl-r2-money](impl-r2-money.md)); a selection's stale
   guard is read when it runs; Draft bill is offered to all and refused by Mantle without `PAYABLE_EDIT`.
 - **Lists.** Queue counts are kept 60 s per user; the queues are seeded saved finds, so a seed load undoes an
   administrator's edit of one.

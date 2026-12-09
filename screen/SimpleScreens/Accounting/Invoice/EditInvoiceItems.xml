@@ -27,7 +27,11 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="updateInvoiceItem"><service-call name="mantle.account.InvoiceServices.update#InvoiceItem"/>
         <default-response url="."/></transition>
-    <transition name="updateInvoiceItemClosed"><service-call name="mantle.account.InvoiceServices.update#InvoiceItemClosed"/>
+    <!-- an issued invoice's line (description, the other party's product, date), with the organization the user works for,
+        as the other line writes post it (Mantle checks the side's edit permission there) -->
+    <transition name="updateInvoiceItemClosed"><parameter name="invoiceId"/><parameter name="invoiceItemSeqId"/>
+        <parameter name="organizationPartyId"/>
+        <service-call name="mantle.account.InvoiceServices.update#InvoiceItemClosed"/>
         <default-response url="."/></transition>
     <transition name="deleteInvoiceItem"><service-call name="mantle.account.InvoiceServices.delete#InvoiceItem"/>
         <default-response url="."/></transition>
