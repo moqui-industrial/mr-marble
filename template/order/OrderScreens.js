@@ -247,7 +247,12 @@ function orderOf(orderId) {
         ec.message.addError("Order " + (orderId || "") + " not found")
         return null
     }
+    // the organization filters are on the order's parts (MARBLE_USER_ORG): an order with no part the user may read is missing
     const part = ec.entity.find("mantle.order.OrderPart").condition("orderId", order.orderId).orderBy("orderPartSeqId").list()[0]
+    if (!part) {
+        ec.message.addError("Order " + orderId + " not found")
+        return null
+    }
     return {order, part, kind: kindOf(order, part)}
 }
 // Order Detail's status verbs, through the same Mantle item as Find Order's selection (OrderServices.apply#OrderBatchItem):
@@ -294,6 +299,8 @@ function release(p) {
         ec.message.addError("Give the reason for the release")
         return null
     }
+    // the order as the user may read it (the screen's entity filters: another organization's is missing), then its reason
+    if (!orderOf(p.orderId)) return null
     const reason = blank(p.orderHoldReasonId)
         ? null
         : ec.entity
