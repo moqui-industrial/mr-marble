@@ -620,7 +620,8 @@ function fits(code, row, state) {
 // The records whose name has the text, ignoring case.
 function recordsByName(code, text, limit, state) {
     const cf = ec.entity.conditionFactory
-    const like = "%" + text + "%"
+    // the text as typed: its % and _ match themselves (a backslash escapes them, the default escape of LIKE)
+    const like = "%" + String(text).replace(/[\\%_]/g, char => "\\" + char) + "%"
     const rows = tolerant(code.label + " by name", () => {
         let condition
         if (code.party) {
@@ -642,7 +643,8 @@ function recordsByName(code, text, limit, state) {
             .find(code.entity)
             .condition(condition)
             .orderBy(code.party ? "^organizationName,^lastName,^firstName" : "^" + code.name)
-            .limit(limit * 4)
+            // a few more than wanted, for the rows fits() leaves out
+            .limit(Math.min(limit * 4, 40))
         if (code.where) find.condition(code.where)
         return Array.from(find.list())
     })
@@ -653,7 +655,8 @@ function recordsByName(code, text, limit, state) {
 // such parameter.
 function partyFinds(code, text, limit) {
     if (!code.partyParams || !code.partyParams.length) return []
-    const rows = recordsByName(CODES.pt, text, limit * 4, {}) || []
+    // more parties than rows wanted, as some are in neither role
+    const rows = recordsByName(CODES.pt, text, Math.min(limit * 3, 15), {}) || []
     const out = []
     for (const row of rows) {
         if (out.length >= limit) break

@@ -53,8 +53,10 @@ seconds for the next key and lists the choices on the message line (`/`, `g` or 
 | `g c` | Customers | `g y` | Parties | `g O` | Active organization |
 | `g u` | Suppliers | | | | |
 
-While Marble is the current app its keys come before another app's of the same key. `?` in the browser and F1 in the
-terminal list the keys of the screen you are on.
+`g O` is `g` and then a capital O: Shift+O in the browser, and in the terminal the O typed (with Shift). While Marble
+is the current app its keys come before another app's of the same key: with IronStone BOSS installed, Commons' global
+`g c` (Contacts), `g k` (Tasks), `g l` (Calendar), `g f` (Files) and `g n` (Notes) are Marble's here, and its `g h`
+and `g v` stay. `?` in the browser and F1 in the terminal list the keys of the screen you are on.
 
 ## Palette actions
 
@@ -66,9 +68,13 @@ of each menu entry.
 
 `+` in the browser's header (and `c`, its first kind in the current app), or F6 and the palette's actions in the
 terminal, creates a record in a dialog without leaving the screen: sales order, purchase order, invoice, bill, incoming
-and outgoing payment, customer, supplier, product, project, task and request. On a customer, supplier or party screen
-the dialog starts with that party (the customer of a sales order or invoice, the supplier of a purchase order or bill);
-on a project or task, a new task starts in its project. Create opens the new record.
+and outgoing payment, customer, supplier, product, project, task and request. Create opens the new record.
+
+In the browser the dialog starts from the record on screen: on a customer, supplier or party screen (Edit Customer,
+Edit Supplier, Edit Party and their tabs) the party is the customer of a new sales order, invoice, incoming payment or
+request, the supplier of a new purchase order or bill, the payee of an outgoing payment and the client of a new
+project; on a project or a task of a project, a new task is in that project. The terminal's F6 opens the same dialogs
+without the record, so they start empty.
 
 ## The active organization
 

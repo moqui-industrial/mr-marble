@@ -1,14 +1,15 @@
 // Marble's record codes in the palette (marble.ShellServices.search#RecordCodes, a palette-source of marble.xml, through the
 // webroot shellSearch transition; plan/MR-Upgrade.md §5.2) and the active organization's choice (marble/Organization), as a
-// MarbleErpSell user who is an agent of one organization, with artifact authorization on: "so <id>" opens the sales order,
+// MarbleErpSell user who is an agent of two organizations, with artifact authorization on: "so <id>" opens the sales order,
 // "so" the order find, "so <name>" the find by the customer of that name and by the text, a bare id its record; another
 // organization's order is no row (nor its id), a purchase order is no "so" row, a code of an area the user is not given
 // (iv, Accounting) and an unknown code answer nothing. Choosing an organization sets ACTIVE_ORGANIZATION; one that is not
-// the user's is refused.
+// the user's, or a choice by GET, is refused.
 // Run: ./moq test mr-marble --spec RecordCodes
 const SELL = "SPEC_RC_SELL"
 const ORG_A = "SPEC_RC_ORG_A",
-    ORG_B = "SPEC_RC_ORG_B"
+    ORG_B = "SPEC_RC_ORG_B",
+    ORG_C = "SPEC_RC_ORG_C"
 const CUSTOMER = "SPEC_RC_CUST",
     SUPPLIER = "SPEC_RC_SUPP"
 const webroot = "component://webroot/screen/webroot.xml"
@@ -76,18 +77,20 @@ spec({
             passwordHashType: "SHA"
         })
         make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpSell", userId: SELL, fromDate: 0})
-        for (const org of [ORG_A, ORG_B]) {
+        // the user is an agent of A and C, not of B
+        for (const org of [ORG_A, ORG_B, ORG_C]) {
             make("mantle.party.Party", {partyId: org, partyTypeEnumId: "PtyOrganization"})
             make("mantle.party.Organization", {partyId: org, organizationName: "Spec " + org})
             make("mantle.party.PartyRole", {partyId: org, roleTypeId: "OrgInternal"})
         }
-        make("mantle.party.PartyRelationship", {
-            relationshipTypeEnumId: "PrtAgent",
-            fromPartyId: SELL,
-            toPartyId: ORG_A,
-            toRoleTypeId: "OrgInternal",
-            fromDate: 0
-        })
+        for (const org of [ORG_A, ORG_C])
+            make("mantle.party.PartyRelationship", {
+                relationshipTypeEnumId: "PrtAgent",
+                fromPartyId: SELL,
+                toPartyId: org,
+                toRoleTypeId: "OrgInternal",
+                fromDate: 0
+            })
         make("mantle.party.Party", {partyId: CUSTOMER, partyTypeEnumId: "PtyOrganization", ownerPartyId: "_NA_"})
         make("mantle.party.Organization", {partyId: CUSTOMER, organizationName: "Spec Zyxacme Customer"})
         make("mantle.party.PartyRole", {partyId: CUSTOMER, roleTypeId: "Customer"})
@@ -124,6 +127,8 @@ feature(
                 purchase: codeUrls("po SPEC_RC_A_PO"),
                 find: codeUrls("so"),
                 byName: codeUrls("so zyxacme"),
+                // an _ is itself, not any character
+                underscore: codeUrls("so zyx_cme"),
                 bareId: codeUrls("SPEC_RC_A_SO"),
                 bareOtherOrg: codeUrls("SPEC_RC_B_SO"),
                 invoice: codeUrls("iv SPEC_RC_A_INV"),
@@ -131,7 +136,20 @@ feature(
                 unknown: codeUrls("zz SPEC_RC_A_SO")
             }))
         },
-        then({sales, otherOrg, purchaseAsSales, purchase, find, byName, bareId, bareOtherOrg, invoice, bareInvoice, unknown}) {
+        then({
+            sales,
+            otherOrg,
+            purchaseAsSales,
+            purchase,
+            find,
+            byName,
+            underscore,
+            bareId,
+            bareOtherOrg,
+            invoice,
+            bareInvoice,
+            unknown
+        }) {
             sales[0] == "/qapps/marble/Order/OrderDetail?orderId=SPEC_RC_A_SO"
             // the find for the text comes after the record
             sales[sales.length - 1].startsWith("/qapps/marble/Order/FindOrder?orderType=Sales&orderName=SPEC_RC_A_SO")
@@ -143,6 +161,7 @@ feature(
             byName.includes("/qapps/marble/Order/FindOrder?orderType=Sales&customerPartyId=" + CUSTOMER)
             byName[byName.length - 1] ==
                 "/qapps/marble/Order/FindOrder?orderType=Sales&orderName=zyxacme&orderName_op=contains&orderName_ic=Y"
+            !underscore.some(url => url.includes("customerPartyId"))
             bareId == ["/qapps/marble/Order/OrderDetail?orderId=SPEC_RC_A_SO"]
             bareOtherOrg == null
             // Accounting is not the Sell user's: no invoice by code or by id
@@ -153,21 +172,23 @@ feature(
     }
 )
 
-feature("choosing an organization sets the active organization; another organization is refused", {
+feature("choosing an organization sets the active organization; another organization, or a GET, is refused", {
     when() {
         return asSell(() => {
-            const choose = partyId => {
-                const result = ec.screen.makeTest().rootScreen(marble).render("Organization/choose", {partyId}, "post")
+            const choose = (partyId, method = "post") => {
+                const result = ec.screen.makeTest().rootScreen(marble).render("Organization/choose", {partyId}, method)
                 ec.message.clearErrors()
                 return {status: result.status, active: ec.user.getPreference("ACTIVE_ORGANIZATION") || null}
             }
-            return {own: choose(ORG_A), other: choose(ORG_B), cleared: choose("")}
+            // a link followed from elsewhere (a GET) changes nothing (SEC-RTE-08)
+            return {own: choose(ORG_A), other: choose(ORG_B), byGet: choose(ORG_C, "get"), cleared: choose("")}
         })
     },
-    then({own, other, cleared}) {
+    then({own, other, byGet, cleared}) {
         own.active == ORG_A
         // refused: the preference stays
         other.active == ORG_A
+        byGet.active == ORG_A
         cleared.active == null
     }
 })

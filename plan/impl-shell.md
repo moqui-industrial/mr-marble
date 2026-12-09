@@ -29,8 +29,9 @@ screens, which another batch of the phase adds. The user guide is [docs/Codes-an
   screen's dialog form (`form-single extends`) and takes the find's choice transitions (`transition-include`); its own
   transition makes the record and opens it. A party on screen (`recordEntity` `mantle.party.Party` or `PartyDetail`)
   fills the customer, supplier or party field; a project or task fills New task's project. Each screen is in its area's
-  artifact group (`data/SimpleScreensSetupData.xml`), so only a user given the area is offered it; `QuickCreate.xml`
-  is in `MarbleErpApp`, not inheritable.
+  artifact group, so only a user given the area is offered it; `QuickCreate.xml` is in `MarbleErpApp`, not
+  inheritable. These grants, Organization's and the two shell services' are `ArtifactGroupMember` rows of
+  `data/ZmeMarbleErpShellSeedData.xml`, a seed file, so a database made before gets them on its next seed load.
 - **Go-to keys.** A `keymap` scope `marble`, 22 chords (`docs/Codes-and-Keys.md`). `g c` and `g k`, `g l`, `g f`, `g n`
   are also Commons' global chords; in Marble the app's own come first in both clients, and Commons' `g h` and `g v`
   stay. The home's search form now puts the focus on its Search button, so `g` is a chord there in the terminal and not
@@ -41,8 +42,20 @@ screens, which another batch of the phase adds. The user guide is [docs/Codes-an
   organizations; either returns to the home. `row-open-field="choose"`, so Enter chooses in the terminal. The chip is a
   `shell-indicator` (`get#OrganizationIndicator`): the active organization's pseudo id or "All organizations", read
   again on the push. Reached also by the palette action and `g O`. `OrgChooserSection` is gone from `marble.xml`.
-- **Menu groups.** Sell, Buy, Stock, Make, Money, Work, Setup in that order, and Reports for Custom Reports and Report
-  Builder, by impl-access's mapping. Order is in Sell only (it is Buy's too). Buy holds Supplier alone.
+- **Menu groups.** In the order of the flow, by impl-access's mapping, each a run of menu indexes:
+
+  | Menu group | Entries |
+  | --- | --- |
+  | Sell | Order (Buy's too, listed once), Customer, Return, ProductStore |
+  | Buy | Supplier |
+  | Stock | Asset, Facility, Shipment, Shipping |
+  | Make | Manufacturing |
+  | Money | Accounting |
+  | Work | Project, Task, Request, HumanRes, Wiki, Survey |
+  | Setup | Catalog, Party (Gateway is not in the menu) |
+  | Reports | Custom Reports, Report Builder |
+
+  Dashboard and Quick Search come first, with no group.
 - **Home.** "My finds" above the flow map: the user's own saved finds of Marble's lists (`FormListFindUserView`), each
   to its list with `formListFindId`.
 - **Retired.** The `ScreenThemeResource` rows of `QuickSearch.qvue` (125) and `ActiveOrgNav.qvue` (130) of
@@ -50,6 +63,16 @@ screens, which another batch of the phase adds. The user guide is [docs/Codes-an
   so a database loaded before keeps the rows: the three files stay as stubs that draw nothing (a missing file is a 404
   toast on every page), to be deleted with the rows. `MyAccountNav.qvue` hides, and stops polling, when the shell data
   has counts (a theme with `STRT_SHELL_COUNTS_SERVICE`, as BOSS's and basic-comms' set).
+
+## Upgrading a database
+
+- A seed load (`moqui load types=seed`, or any load of the seed type) brings the grants of
+  `data/ZmeMarbleErpShellSeedData.xml`; without it a Sell, Buy or other area user of a database made before has no
+  Organization screen, quick create or record codes (an `ADMIN` or `MarbleErpFull` user, through `marble.xml`'s
+  inheritable grant, needs nothing).
+- Delete the three retired `ScreenThemeResource` rows, which the seed-initial data no longer names and no load removes:
+  `DEFAULT_QUASAR` 125 (`/ssstatic/lib/QuickSearch.qvue`) and 130 (`/ssstatic/lib/ActiveOrgNav.qvue`), `DEFAULT` 135
+  (`/ssstatic/lib/ActiveOrgNav.js`) of `STRT_HEADER_NAVBAR_COMP`. Then the three stub files can be deleted too.
 
 ## Decisions
 
@@ -66,18 +89,14 @@ screens, which another batch of the phase adds. The user guide is [docs/Codes-an
 
 ## Left
 
-- **Prefill needs `context`.** The other batch's `context` lines give the shell its record; until then `+` on a customer
-  opens New sales order empty (checked in the browser on Edit Customer). Prefill by the parameters was checked in the
-  terminal.
+- **Prefill in the terminal.** With the `context` lines of the record screens (merged from `mru/context`), `+` in the
+  browser prefills from the record (below); the terminal's quick create carries no record, so its dialogs start empty.
 - **Home, what the framework lacks:** no pin on a saved find, no count of a saved find without rendering its list, and
   no server-side list of the records last opened (the palette's Recent is the page's history in the client, and screen
   hits are not persisted by default). A framework `count#FormListFind` and a per-user recent-records store would give
   §5.2's home.
 - The terminal draws no shell indicators, so it has no chip; it has the palette action and `g O`. Its quick create
   leaves out `requires-record` kinds (none here).
-- Both data files are seed-initial: a database made before needs `data/SimpleScreensSetupData.xml` and
-  `data/ZmeMarbleErpSetupData.xml` loaded by hand for the quick create, Organization and shell service grants (an
-  `ADMIN` or `MarbleErpFull` user, through `marble.xml`'s inheritable grant, needs neither).
 - `fn` was not exercised with a record: the demo data has no financial account.
 - Codes and keys are a first list (§9 question 4); the record action letters are §5.4's, not this batch's.
 - The 404 of the shell's account avatar (`/apps/Commons/Settings/Account/userPhoto`) on the client suite's server, which
@@ -91,18 +110,22 @@ screens, which another batch of the phase adds. The user guide is [docs/Codes-an
   `shellSearch`, `so <id>` is the order then the find, another organization's order and a purchase order are no `so`
   row, `po <id>` is the purchase order, `so` is the find, `so <customer name>` has the find by that customer and ends
   with the find by the text, a bare id is the order and another organization's id nothing, `iv` and the invoice's bare
-  id answer nothing (no Accounting), an unknown code nothing; the Organization screen's `choose` sets the preference,
-  refuses another organization (the preference stays) and clears it. 2 features, 0.4 s.
+  id answer nothing (no Accounting), an unknown code nothing, an `_` in the text matches itself; the Organization
+  screen's `choose` sets the preference, refuses another organization and a GET of another of the user's (SEC-RTE-08:
+  the preference stays) and clears it. 2 features, 0.2 s.
 - `test/client/BrowserSmoke.spec.js`: the organization feature is now the chip and the screen (choose ZIRET, the chip
   shows it, All organizations, the chip clears).
 - `test/acceptance/MarbleScreens.spec.js`: its chooser feature renders the dashboard (no HTML chooser) and the
   Organization screen for no and one active organization; its sweep now reaches the new screens.
-- Run (release binary): `./moq test mr-marble`, 66 features passed in 25 specs, 4.7 s of the 5 s budget;
-  `./moq test-client mr-marble --serve --spec BrowserSmoke`, 3 passed, 8.5 s of 10 s; `./moq accept mr-marble --spec
+- Run (release binary), after merging master (the `context` lines and RecordPeek): `./moq test mr-marble`, 67 features
+  passed in 26 specs, 5.0 s against the 5 s budget (reported over it; before the merge 66 in 4.7 s);
+  `./moq test-client mr-marble --serve --spec BrowserSmoke`, 3 passed, 8.4 s of 10 s; `./moq accept mr-marble --spec
   MarbleScreens` (with its Mantle flow specs), 102 passed in 9 specs; `moqui lint --screens`: exit 0, no finding in the changed screens.
 - By hand on the demo data (john.doe): in the browser client (headless Chromium through `moqui test-client` against a
   served runtime), Ctrl+K, the code and id, Enter opened the record for each of so po iv py sh rt pr ct as lo fa rn cu su
   pt gl tx pd bg pj tk rq and a bare id; the chip shows "All organizations" and opens Organization; `+` lists Marble's
-  kinds and New sales order opens in the dialog. In the terminal (`moqui tui --agent`, 132x43) the same codes plus `pk`
+  kinds and New sales order opens in the dialog. After the merge, `+` prefilled each kind from the record on screen:
+  Edit Customer (sales order, invoice, incoming payment, request: CustJqp), Edit Supplier (purchase order, bill,
+  outgoing payment: ZiddlemanInc), Edit Party (project's client), Project Summary (task's project ACME). In the terminal (`moqui tui --agent`, 132x43) the same codes plus `pk`
   and `wk` opened their records; `g o` and `g O` go to Orders and Organization; F6 lists Marble's kinds first; New
   sales order and New task created their records and opened them; the menu shows the groups.
