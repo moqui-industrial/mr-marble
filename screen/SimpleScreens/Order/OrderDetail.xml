@@ -54,31 +54,37 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="placeOrder"><parameter name="orderPartSeqId"/><parameter name="orderRevision"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').place(context)</script>
     </actions><default-response url="."/></transition>
-    <transition name="unapproveOrder"><parameter name="orderPartSeqId"/>
-        <service-call name="mantle.order.OrderServices.place#Order" in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId || null, requireInventory:false}"/>
-        <default-response url="."/></transition>
-    <transition name="approveOrder"><parameter name="orderPartSeqId"/><parameter name="orderRevision"/><parameter name="operationKey"/><actions>
+    <!-- the status verbs through Mantle's apply#OrderBatchItem, as Find Order's selection: the order's organization, the
+        operation's permission (the edit permission by direction for un-approve, send, complete and close) and status -->
+    <transition name="unapproveOrder"><parameter name="orderPartSeqId"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('unapprove', context)</script>
+    </actions><default-response url="."/></transition>
+    <transition name="approveOrder"><parameter name="orderPartSeqId"/><parameter name="orderRevision"/><parameter name="operationKey"/>
+        <parameter name="uncomplete"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approve(context)</script>
     </actions><default-response url="."/></transition>
-    <transition name="sendOrder"><service-call name="mantle.order.OrderServices.update#OrderStatus" in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderSent'}"/>
-        <default-response url="."/></transition>
-    <!-- a hold names its type and reason (hold#Order checks the type's permission and the order's organization); the reason
-        is its own confirmation -->
-    <transition name="holdOrder"><parameter name="orderPartSeqId"/><parameter name="holdTypeEnumId"/><parameter name="holdComment"/><actions>
-        <if condition="!holdComment || !String(holdComment).trim()"><message error="true">Give the reason for the hold</message></if>
-        <service-call name="mantle.order.OrderServices.hold#Order"
-                in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId || null, holdTypeEnumId:holdTypeEnumId, holdComment:holdComment}"/>
+    <transition name="sendOrder"><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('send', context)</script>
     </actions><default-response url="."/></transition>
-    <transition name="releaseHold"><parameter name="orderHoldReasonId"/><parameter name="releaseComment"/><actions>
+    <!-- a hold names one of the types the user may place (OrderScreens.holdTypes) and its reason, through apply#OrderBatchItem
+        (the organization, then hold#Order's permission of the type); the reason is its own confirmation -->
+    <transition name="holdOrder"><parameter name="orderPartSeqId"/><parameter name="holdTypeEnumId"/><parameter name="holdComment"/><actions>
+        <if condition="!holdComment || !String(holdComment).trim()"><then><message error="true">Give the reason for the hold</message></then>
+            <else><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('hold', context)</script></else></if>
+    </actions><default-response url="."/></transition>
+    <transition name="releaseHold"><parameter name="orderHoldReasonId"/><parameter name="releaseComment"/><parameter name="expireDate"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').release(context)</script>
     </actions><default-response url="."/></transition>
 
-    <transition name="completeOrderPart"><service-call name="mantle.order.OrderServices.complete#OrderPart"/>
-        <default-response url="."/></transition>
-    <transition name="cancelOrder"><service-call name="mantle.order.OrderServices.cancel#Order"/>
-        <default-response url="."/></transition>
-    <transition name="cancelOrderPart"><service-call name="mantle.order.OrderServices.cancel#OrderPart"/>
-        <default-response url="."/></transition>
+    <transition name="completeOrderPart"><parameter name="orderPartSeqId"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('complete', context)</script>
+    </actions><default-response url="."/></transition>
+    <transition name="cancelOrder"><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('close', {orderId: orderId})</script>
+    </actions><default-response url="."/></transition>
+    <transition name="cancelOrderPart"><parameter name="orderPartSeqId"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('close', context)</script>
+    </actions><default-response url="."/></transition>
     <transition name="cancelOrderItem"><service-call name="mantle.order.OrderServices.cancel#OrderItem"/>
         <default-response url="."/></transition>
 
@@ -275,7 +281,13 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="mayApprove" from="canApprove &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayHold" from="holdTypeOptions.length &gt; 0 &amp;&amp; (['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId) || (orderStatusId == 'OrderSent' &amp;&amp; orderBand.purchase))"/>
         <!-- D2: a sales order placed or later changes by a proposal where the direct edit is closed (approved, picked, billed) -->
+        <!-- a line is closed to the direct edit once any of it is shipped or billed (Mantle's update#OrderItem keeps a shipped
+            quantity; a billed line is the invoice's) -->
+        <set field="lineLocked" from="Array.from(orderItemList || []).some(item => productItemTypes.includes(item.itemTypeEnumId)
+                &amp;&amp; (toDecimal(quantityNotShippedByItem?.[item.orderItemSeqId] ?? 0).compare(toDecimal(item.quantity ?? 0)) &lt; 0
+                    || toDecimal(quantityNotBilledByItem?.[item.orderItemSeqId] ?? 0).compare(toDecimal(item.quantity ?? 0)) &lt; 0))"/>
         <set field="mayProposeChange" from="orderBand.sales &amp;&amp; ['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId)
+                &amp;&amp; (!orderEditable || lineLocked)
                 &amp;&amp; (ec.user.hasPermission('ORDER_CHANGE_REQUEST') || ec.user.hasPermission('SALES_ORDER_CHANGE'))"/>
         <entity-find entity-name="mantle.request.Request" list="orderChangeList">
             <econdition field-name="requestTypeEnumId" value="RqtOrderChange"/>
@@ -359,6 +371,8 @@ along with this software (see the LICENSE.md file). If not, see
                             <list-options list="releasableHoldList" key="${orderHoldReasonId}" text="${typeText}${orderPartSeqId ? ' (' + ec.l10n.localize('Part') + ' ' + orderPartSeqId + ')' : ''}: ${comment}"/>
                         </drop-down></default-field></field>
                         <field name="releaseComment"><default-field title="Comment"><text-line size="50"/></default-field></field>
+                        <field name="expireDate"><conditional-field title="Credit decision until" condition="releasableHoldList.some(hold => hold.credit)"
+                                tooltip="A Credit hold's release stands until this date (empty: for good)"><date-time type="date"/></conditional-field></field>
                         <field name="submitButton"><default-field title="Release"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
@@ -394,6 +408,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="rejectOrder" text="Reject Quote Request" link-type="hidden-form" confirmation="Reject quote request and reject order?"
                         condition="orderHeader.statusId == 'OrderRequested'"/>
                 <link url="approveOrder" text="Uncomplete Order" link-type="hidden-form" confirmation="Change back to Approved status to allow shipping, etc?"
+                        parameter-map="{uncomplete:'true'}"
                         condition="canApprove &amp;&amp; orderStatusId == 'OrderCompleted'"/>
 
                 <!-- documents -->

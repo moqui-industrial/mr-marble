@@ -116,8 +116,8 @@ existing`) and pass `--server <url>`; `--param user=` and `--param password=` ov
   check of rows.
 - `OrderHoldWalk`, `OrderChangeWalk`, `OrderHoldTerminal`, `OrderChangeTerminal` (in `acceptance/client/`): the order lead
   tasks, hold and release, change an order (the entry row; propose, approve by another user, apply), as `MarbleErpSell` and
-  `MarbleErpBuy` users of `acceptance/OrderLeadTaskFixtures`, in Chromium and over SSH's `agent-apps` at 132x43. The terminal
-  ones need the server's SSH: `moqui_conf__ssh_server__enabled=true ./moq accept mr-marble --spec OrderHoldTerminal`.
+  `MarbleErpBuy` users of `acceptance/OrderLeadTaskFixtures`, in Chromium and over SSH's `agent-apps` at 132x43 (the suite's
+  server turns its SSH on).
 
 Every row fails on page problems (uncaught exceptions, console errors, HTTP 400 and up, render errors), leaving
 `failed-<feature>-<n>.png` and `.txt`. Output goes to `runtime/tmp/test-client/<time>-<pid>/` or `--out <dir>`. With no

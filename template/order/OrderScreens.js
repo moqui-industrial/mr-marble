@@ -12,10 +12,11 @@ const text = value => (blank(value) ? null : String(value).trim())
 const isInternal = partyId =>
     !!partyId && !!ec.entity.find("mantle.party.PartyRole").condition({partyId, roleTypeId: "OrgInternal"}).useCache(true).one()
 
-// An operation key for one render of a form (a double submit answers the first result): the user and the time, at most 40
+// An operation key for one render of a form (a double submit answers the first result): the user and the time, at most 36,
+// so a form may add a suffix of its own
 function formKey(prefix = "MO") {
     const user = String(ec.user.userId || "anon").slice(0, 12)
-    return (prefix + "-" + user + "-" + Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36)).slice(0, 40)
+    return (prefix + "-" + user + "-" + Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36)).slice(0, 36)
 }
 
 // The kind of an order from its purpose and its first part: SO (a sale of an internal organization), PO (a purchase of one),
@@ -118,7 +119,8 @@ function priceFrom(item) {
     if (item.priceRuleId) return ec.l10n.localize("price rule")
     if (source === "list-price-fallback") return ec.l10n.localize("list")
     if (source === "product-price" || item.productPriceId) return ec.l10n.localize("price")
-    return ""
+    // a service's own price (store-price, supplier-quote, award, external) by its name
+    return source ? ec.l10n.localize(String(source).replace(/-/g, " ")) : ""
 }
 
 // ===== the purpose-bound creates (D10) =====
@@ -248,55 +250,42 @@ function orderOf(orderId) {
     const part = ec.entity.find("mantle.order.OrderPart").condition("orderId", order.orderId).orderBy("orderPartSeqId").list()[0]
     return {order, part, kind: kindOf(order, part)}
 }
-// Place: a direct sales order draft through place#SalesOrder (at the revision read), a draft purchase order through
-// place#PurchaseOrder (the supplier check again), any other order or a part through place#Order
-function place(p) {
-    const found = orderOf(p.orderId)
-    if (!found) return null
-    const {order, kind} = found
-    const whole = blank(p.orderPartSeqId) && order.statusId === "OrderOpen"
-    if (whole && kind.salesPurpose)
-        return service("mantle.order.SalesOrderServices.place#SalesOrder", {
-            orderId: order.orderId,
-            orderRevision: blank(p.orderRevision) ? (order.orderRevision ?? 1) : p.orderRevision
-        })
-    if (whole && kind.purchase) {
-        const placed = service("mantle.order.PurchaseServices.place#PurchaseOrder", {orderId: order.orderId})
-        if (placed.supplierResult === "Warn" && placed.supplierMessage) ec.message.addMessage(placed.supplierMessage, "warning")
-        return placed
+// Order Detail's status verbs, through the same Mantle item as Find Order's selection (OrderServices.apply#OrderBatchItem):
+// the order's organization, the operation's permission and status, and the purpose's verb (place#SalesOrder,
+// place#PurchaseOrder, approve#SalesOrder) are checked there, so the record and the list agree. A hold's type is one of
+// holdTypes()' (a Credit or Payment hold is its owner service's). Answers the item's result, or null after an error; an
+// approval the credit check turned into a hold, and a supplier's warning, are warnings.
+function act(operation, p) {
+    const orderId = text(p.orderId)
+    if (operation === "hold") {
+        const found = orderOf(orderId)
+        if (!found) return null
+        if (!holdTypes(found.kind).some(option => option.key === text(p.holdTypeEnumId))) {
+            ec.message.addError("Choose a hold type you may place")
+            return null
+        }
     }
-    return service("mantle.order.OrderServices.place#Order", {
-        orderId: order.orderId,
+    const out = service("mantle.order.OrderServices.apply#OrderBatchItem", {
+        operation,
+        orderId,
         orderPartSeqId: text(p.orderPartSeqId),
-        requireInventory: false
+        orderRevision: text(p.orderRevision),
+        holdTypeEnumId: text(p.holdTypeEnumId),
+        holdComment: text(p.holdComment),
+        releaseComment: text(p.releaseComment),
+        operationKey: text(p.operationKey)
     })
-}
-// Approve: a placed sales order of Sales' purposes through approve#SalesOrder (its order rules, at the revision read, with an
-// operation key), any other order, a part or an order in another status through approve#Order; a credit hold in place of the
-// approval is a warning
-function approve(p) {
-    const found = orderOf(p.orderId)
-    if (!found) return null
-    const {order, kind} = found
-    let out
-    if (blank(p.orderPartSeqId) && order.statusId === "OrderPlaced" && (kind.salesPurpose || kind.quote))
-        out = service("mantle.order.SalesOrderServices.approve#SalesOrder", {
-            orderId: order.orderId,
-            orderRevision: blank(p.orderRevision) ? (order.orderRevision ?? 1) : p.orderRevision,
-            operationKey: text(p.operationKey) || formKey("MOA")
-        })
-    else
-        out = service("mantle.order.OrderServices.approve#Order", {
-            orderId: order.orderId,
-            orderPartSeqId: text(p.orderPartSeqId)
-        })
-    if (!failed() && (out.creditHeld || out.outcome === "held"))
+    if (failed()) return null
+    if (operation === "approve" && out.outcome === "held")
         ec.message.addMessage(
-            "Order " + order.orderId + " is held for credit, not approved" + (out.creditWarning ? ": " + out.creditWarning : ""),
+            "Order " + orderId + " is held for credit, not approved" + (out.message ? ": " + out.message : ""),
             "warning"
         )
+    else if (out.message) ec.message.addMessage(out.message, "warning")
     return out
 }
+const place = p => act("place", p)
+const approve = p => act(p.uncomplete === "true" || p.uncomplete === true ? "uncomplete" : "approve", p)
 // Release one hold reason with its comment: a Credit hold through release#CreditHold (CREDIT_HOLD_RELEASE), another through
 // release#OrderHold (the permission its type names)
 function release(p) {
@@ -320,7 +309,8 @@ function release(p) {
         return service("mantle.account.CreditServices.release#CreditHold", {
             orderId: reason.orderId,
             orderPartSeqId: reason.orderPartSeqId || null,
-            reason: comment
+            reason: comment,
+            expireDate: p.expireDate || null
         })
     return service("mantle.order.OrderServices.release#OrderHold", {
         orderHoldReasonId: reason.orderHoldReasonId,
@@ -354,6 +344,7 @@ function clone(p) {
     quote,
     purchaseOrder,
     addLine,
+    act,
     place,
     approve,
     release,

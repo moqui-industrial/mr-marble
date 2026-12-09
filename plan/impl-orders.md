@@ -8,20 +8,27 @@ batch) and the §5.4 record pass on Order Detail, on branch `mru/orders` of mr-m
 
 **Mantle** (mr-mantle, `service/mantle/order/`):
 
-- `OrderServices.apply#OrderBatch` and `apply#OrderBatchItem` (`OrderBatch.js`), the generic twin of `apply#SalesOrderBatch`:
-  approve, place, hold (type and comment), release (comment; each open reason of the part, a Credit one through
-  `release#CreditHold`), send (a purchase order), complete and close, for any order part (`orderId[:part][@revision]`), each in
-  its own transaction (`EntityLib.probe`) with `{key, ok, reasonCode, message, outcome, statusId}`; the batch's `operationKey`
-  answers the first result. The item checks everything itself: the order's organization (`PurchaseOrders.js`
-  `holdScopeRefusal`, answered `ORDER_UNAVAILABLE`), the revision (`REVISION_CHANGED`), the status the operation starts from
-  (`STATUS_INVALID: it is Completed`), a purchase order for send (`NOT_PURCHASE`), no open hold on a part to place
-  (`ORDER_HOLD_OPEN`: placing a held part past its reasons is refused, which Find Order's Place used to do) and the edit
-  permission by direction for place, send, complete and close (`SALES_ORDER_EDIT` on a sales part, `PURCHASE_ORDER_EDIT` on a
-  purchase part); approve, hold and release keep their primitives' own checks.
+- `OrderServices.apply#OrderBatch` and `apply#OrderBatchItem` (`OrderBatch.js`), the generic twin of `apply#SalesOrderBatch`, and
+  the one path of Order Detail's and Find Order's status verbs: approve and place by purpose (a placed order of Sales' purposes
+  through `approve#SalesOrder`, a direct sales order draft through `place#SalesOrder`, a draft purchase order through
+  `place#PurchaseOrder` with its supplier check, empty-order refusal and approver notice; else `approve#Order`, `place#Order`),
+  uncomplete, unapprove, hold (Manual, Change or Purchase with a comment; a Credit or Payment hold is its owner service's,
+  `HOLD_TYPE_INVALID`: `hold#Order` skips its permission and organization checks for those), release (the part's own Manual,
+  Change and Purchase reasons, and the order's own only on an order of one part; a Credit or Payment reason stays, named, and is
+  released on the order), send (a purchase order), complete and close, for any order part (`orderId[:part][@revision]`), each
+  in its own transaction (`EntityLib.probe`) with `{key, ok, reasonCode, message, outcome, statusId}`; the batch's
+  `operationKey` answers the first result, and each order's purpose-bound approval gets a key derived from it. The item checks
+  everything itself: the order's organization (`PurchaseOrders.js` `holdScopeRefusal`, answered `ORDER_UNAVAILABLE`), the
+  revision (`REVISION_CHANGED`), the status the operation starts from (`STATUS_INVALID: it is Completed`), a purchase order for
+  send (`NOT_PURCHASE`), no open hold on a part to place (`ORDER_HOLD_OPEN`) and the edit permission by direction for place,
+  unapprove, send, complete and close (`SALES_ORDER_EDIT` on a sales part, `PURCHASE_ORDER_EDIT` on a purchase part); approve,
+  hold and release keep their services' own checks.
 - `update#OrderItem` records where a line's price came from (§6.2): a calculated price sets `priceSource` (the resolver's) and
   `calculatedUnitAmount` and clears an entered price's reason, user and date; an entered price that changes the line's price is
   `manual` with `priceOverrideUserId`, `priceOverrideDate` and `priceOverrideReason` (also the `unitAmount` audit row's change
-  reason); an unchanged price keeps its provenance (a row update no longer turns a calculated price into a modified one). New
+  reason), unless the caller names its own source: Mantle's repricing callers now do (`store-price` from the shop's cart and
+  checkout, `supplier-quote` from sourcing, `award` from awards, `product-price` from event registrations, `external` from
+  `store#Order`); an unchanged price keeps its provenance (a row update no longer turns a calculated price into a modified one). New
   parameters: `useCalculatedPrice` (back to the calculated price), `requirePriceReason` (refuses a changed entered price without
   a reason, `PRICE_REASON_REQUIRED`; set by a screen where a person enters prices, as `requireInventory` is a caller's choice)
   and `expectedOrderRevision` (the stale guard, `REVISION_CHANGED`). A missing item is refused by name.
@@ -65,7 +72,8 @@ batch) and the §5.4 record pass on Order Detail, on branch `mru/orders` of mr-m
 - **Price with a reason (§6.2 A).** The row's price and the entry row's take a reason (`requirePriceReason`); Calc takes a line back
   to its calculated price; the Price From column says where a price came from (entered with its reason, price, price list,
   price rule, list, promotion).
-- **The order-change fallback (D2).** Propose change (`m`, a sales order placed or later, for `ORDER_CHANGE_REQUEST` or
+- **The order-change fallback (D2).** Propose change (`m`, a sales order placed or later where Mantle closes the direct edit: an
+  order no longer editable (approved, sent), or one with a line shipped or billed; for `ORDER_CHANGE_REQUEST` or
   `SALES_ORDER_CHANGE`) opens `OrderDetail/ProposeChange`: a new proposal (a line's price, more of a line, its ship date, or
   cancel its open remainder, with a reason, at the order's revision, `save#OrderChange`), then the same dialog on the proposal:
   its lines before and after with reserved, picked, shipped and billed, the conflicts apply would refuse (`preview#OrderChange`),
@@ -73,8 +81,12 @@ batch) and the §5.4 record pass on Order Detail, on branch `mru/orders` of mr-m
   `expectedOrderRevision`, `previewVersion` and an operation key, Withdraw), or why not. The order's proposals are in a Changes
   box. Direct edit stays wherever Mantle allows it.
 - **Find Order's selection (§6.14).** One call of `apply#OrderBatch` for the selection, its results reported per row as before
-  (`ListSelection.report`); Hold and Release are dialogs on the selection (type and reason; comment); the batch's operation key is
-  one per render.
+  (`ListSelection.report`); Hold and Release are dialogs on the selection (type and reason; comment); each action's form has its
+  own operation key for the render (a double submit of one form answers the first result).
+- **Order Detail's status verbs** (Place, Approve, Uncomplete, Un-approve, Sent, Hold, Complete Part, Close, Close Part) go
+  through `apply#OrderBatchItem` (`OrderScreens.act`), so the record and the list check and call the same; Hold takes only a
+  type `OrderScreens.holdTypes` offers. Release stays one reason at a time on the record, a Credit hold through
+  `release#CreditHold` with its comment and an optional expiry of the decision.
 
 ## Decisions
 
@@ -88,6 +100,12 @@ batch) and the §5.4 record pass on Order Detail, on branch `mru/orders` of mr-m
   (and Complete Part, Uncomplete, as before); a reason is the Hold's and Release's confirmation.
 - **Make actions per part on the action row**, the first part's on `i` and `d`: the lint checks keys statically, and the
   framework acts on the first element of a key.
+- **Grants (the orchestrator's decision, for the user to revisit).** `MarbleErpSell` and `MarbleErpFull` hold
+  `SALES_TEAM_VIEW`: Marble works across the organization, and without it Sales' verbs (`approve#SalesOrder`,
+  `clone#SalesOrder`, the order changes) do not see an order the user does not own or whose team they are not in (§9.2 below).
+  `MarbleErpAdmin` holds `SALES_VIEW`, `SALES_ORDER_EDIT` and `PURCHASE_ORDER_EDIT`, so its members keep Place, Un-approve,
+  Sent, Complete and Close, which now check the edit permission (`ZmeMarbleErpSetupPermissionData.xml`, seed, with their bundle
+  rows).
 - **The reason rule is a parameter, not a refusal for every caller.** Thirteen callers pass `unitAmount` to `update#OrderItem`
   (the shop, sourcing, order changes, imports); refusing them all would break them.
 - **Receiving** from the order is the receiving batch's; the Order Detail's Shipment and Receive actions are unchanged.
@@ -107,14 +125,10 @@ Read from `SalesAccess.js` (`isSalesOrder`, `orderOf`, `requireOrder`) and `Sale
 - The consequence for Marble: a `MarbleErpSell` member who is not the order's owner and does not hold `SALES_TEAM_VIEW` gets
   `RECORD_UNAVAILABLE` or `PERMISSION_DENIED` from the edit verbs (`cancel#SalesOrderRemainder`, `clone#SalesOrder`) on an
   order of a colleague's. Marble's Clone of a direct sales order goes through `clone#SalesOrder` and meets it; the rest of
-  Marble's verbs are the generic ones. Whether Sell should hold `SALES_TEAM_VIEW` is the grant question below.
+  Marble's verbs are the generic ones. Sell and Full now hold `SALES_TEAM_VIEW` (Decisions, Grants).
 
 ## Left
 
-- **Grants** (not this batch's files, `ZmeMarbleErpSetupGroupsData.xml`): `SALES_TEAM_VIEW` for `MarbleErpSell` if Sell members
-  are to clone or approve through Sales' verbs an order they do not own (above); `MarbleErpAdmin`'s members (its four
-  permissions) are refused the batch's place, send, complete and close, which now check `SALES_ORDER_EDIT` or
-  `PURCHASE_ORDER_EDIT`.
 - **Framework**: a `status-bar` transition takes no `shortcut` (F2 on the bar's buttons would let the bar carry the status
   actions); plain html writes no `accesskey` on a `container-dialog`'s button (only on links and submits); the terminal does not
   open a dialog again from `_openDialog`, so after a proposal is saved the user presses `m` again (the browser reopens it).
@@ -138,7 +152,14 @@ Read from `SalesAccess.js` (`isSalesOrder`, `orderOf`, `requireOrder`) and `Sale
   organization's as `ORDER_UNAVAILABLE`, a stale revision), the operation key's replay, Send refused on a sale; close by a holder
   of `SALES_ORDER_EDIT` and refused for a user without it; hold with type and comment (and refused without one), place refused
   while held, release, then approve; the price provenance of `update#OrderItem` (reason required, kept on an unchanged price,
-  back to the calculated price with its source, the stale revision). 4 features, 0.9 s.
+  back to the calculated price with its source, the stale revision); a Credit or Payment hold refused by the batch and its item
+  for a reader, a part's release leaving the other part's and the Credit reason, a draft purchase order placed through
+  `place#PurchaseOrder` (`ORDER_EMPTY`); a caller's own price source kept with no person named. 6 features.
+- After the review: those 6 with the Mantle order specs and the repricing callers' (OrderLifecycle, OrderChanges,
+  SalesOrderChanges, SalesQuoteDrafts, PurchaseOrders, PurchaseHoldPermission, SalesOrderApproval, OrderToCashBasicFlow,
+  OrderProcureToPayBasicFlow, ShopCart, ShopCheckout, Sourcing, SourcingAwards, OrderBulk, EventRegistrations): 149 of 149,
+  36.1 s of feature time. mr-marble OrderDetailActions, ListAccess, FindOrderQueues, MarbleAccess, RecordPeek, ListPresets: 18
+  of 18, 1.8 s.
 - mr-marble `test/OrderDetailActions.spec.js` (new, regression): the Hold dialog's transition holds through `hold#Order` with type
   and reason (and refuses one without), one html render of Order Detail while held (band, keys, the hold's box, Price From), the
   Release dialog's comment, then Approve; a row's price without a reason refused, with one recorded; the entry row's line with
