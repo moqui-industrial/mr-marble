@@ -16,56 +16,55 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Find Order" default-menu-include="false">
 
     <transition name="orderDetail"><default-response url="../OrderDetail"/></transition>
-    <transition name="createOrder"><service-call name="mantle.order.OrderServices.create#Order"/>
-        <default-response url="../OrderDetail"/></transition>
-    <!-- The selected order parts (row-selection, MR-Upgrade §5.3, "orderId:orderPartSeqId"): each on its own, in a transaction of
-        its own, with a message for each. A part is found as the user, through the list's own view, so another organization's
-        is not found; one not in a status the action starts from, or (Send) not a purchase order, is refused here. The
-        statuses and the services are Order Detail's for a part. The find is kept (keep), the queue counts are counted again. -->
+    <!-- The New menu's creates (MR-Upgrade D10): a sales order through create#SalesOrder, a quote through create#Quote, a
+        purchase order through create#PurchaseOrder (template/order/OrderScreens.js), each answering with the new order. Quick
+        create's NewSalesOrder and NewPurchaseOrder call the same functions. -->
+    <transition name="createSalesOrder"><actions>
+        <set field="orderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').salesOrder(context)"/>
+    </actions><default-response url="../OrderDetail"/><error-response url="."/></transition>
+    <transition name="createQuote"><actions>
+        <set field="orderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').quote(context)"/>
+    </actions><default-response url="../OrderDetail"/><error-response url="."/></transition>
+    <transition name="createPurchaseOrder"><actions>
+        <set field="orderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').purchaseOrder(context)"/>
+    </actions><default-response url="../OrderDetail"/><error-response url="."/></transition>
+    <!-- The selected order parts (row-selection, MR-Upgrade §5.3, "orderId:orderPartSeqId"): one call of Mantle's
+        OrderServices.apply#OrderBatch (§6.14), which acts on each part in a transaction of its own and answers each one's
+        result: a part not in a status the action starts from, another organization's (answered as not found), a sales
+        order's Send are refused by name. Hold takes its type and reason, Release its comment (the dialogs of the selection's
+        Hold and Release). The find is kept (keep), the queue counts are counted again. -->
     <transition name="actOnSelected">
         <parameter name="selectedOrderParts"/><parameter name="selectedAction"/><parameter name="keep"/>
+        <parameter name="holdTypeEnumId"/><parameter name="holdComment"/><parameter name="releaseComment"/>
+        <parameter name="operationKey"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
-            const orderQueues = ec.resource.script('component://mr-marble/template/order/OrderQueues.js')
-            const orderServices = 'mantle.order.OrderServices.'
-            const ACTIONS = {
-                approve: {verb: 'approved', from: ['OrderPlaced', 'OrderProcessing', 'OrderHold'], service: orderServices + 'approve#Order',
-                    check: (out) => (out.creditHeld ? 'held for credit' : null)},
-                place: {verb: 'placed', from: ['OrderOpen', 'OrderProposed', 'OrderBeingChanged', 'OrderHold'], service: orderServices + 'place#Order',
-                    parameters: {requireInventory: false}},
-                hold: {verb: 'held', from: ['OrderPlaced', 'OrderProcessing', 'OrderApproved'],
-                    service: orderServices + 'update#OrderStatus', parameters: {statusId: 'OrderHold'}},
-                send: {verb: 'sent', from: ['OrderApproved'], purchaseOnly: true, service: orderServices + 'update#OrderStatus',
-                    parameters: {statusId: 'OrderSent'}},
-                complete: {verb: 'completed', from: ['OrderApproved', 'OrderSent'], service: orderServices + 'complete#OrderPart'},
-                close: {verb: 'closed', from: ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'],
-                    service: orderServices + 'cancel#OrderPart'}
-            }
-            const action = ACTIONS[selectedAction]
-            if (action == null) {
+            const VERBS = {approve: 'approved', place: 'placed', hold: 'held', release: 'released', send: 'sent', complete: 'completed', close: 'closed'}
+            const verb = VERBS[selectedAction]
+            if (verb == null) {
                 ec.message.addError(`No action ${selectedAction} on orders`)
             } else {
-                const items = []
-                for (const key of selection.keys(selectedOrderParts)) {
+                const keys = selection.keys(selectedOrderParts)
+                const label = key => {
                     const cut = key.lastIndexOf(':')
-                    const orderId = cut > 0 ? key.slice(0, cut) : key
-                    const orderPartSeqId = cut > 0 ? key.slice(cut + 1) : null
-                    const label = `Order ${orderId}${orderPartSeqId && orderPartSeqId != '01' ? ':' + orderPartSeqId : ''}`
-                    const part = orderPartSeqId ? ec.entity.find('mantle.order.OrderPartFindView').condition('orderId', orderId)
-                        .condition('orderPartSeqId', orderPartSeqId).selectField('orderId,orderPartSeqId,partStatusId,vendorPartyId,customerPartyId')
-                        .list()[0] : null
-                    if (part == null) {
-                        items.push({label, refused: 'not found'})
-                    } else if (!action.from.includes(part.partStatusId)) {
-                        items.push({label, refused: `it is ${selection.statusText(part.partStatusId)}`})
-                    } else if (action.purchaseOnly && orderQueues.rowKind(part.vendorPartyId, part.customerPartyId).kind != 'PO') {
-                        items.push({label, refused: 'not a purchase order'})
-                    } else {
-                        items.push({label, service: action.service, check: action.check,
-                            parameters: Object.assign({orderId, orderPartSeqId}, action.parameters || {})})
+                    const part = cut > 0 ? key.slice(cut + 1) : null
+                    return `Order ${cut > 0 ? key.slice(0, cut) : key}${part && part != '01' ? ':' + part : ''}`
+                }
+                if (!keys.length) {
+                    ec.message.addMessage('Nothing selected', 'warning')
+                } else {
+                    const out = ec.service.sync().name('mantle.order.OrderServices.apply#OrderBatch').parameters({
+                        operation: selectedAction, orderKeys: keys, holdTypeEnumId, holdComment, releaseComment,
+                        operationKey: operationKey || ec.resource.script('component://mr-marble/template/order/OrderScreens.js').formKey('MOB')
+                    }).call()
+                    if (!ec.message.hasError()) {
+                        // another organization's part answers as not found; an approval the credit check turned into a hold is refused
+                        const reasonText = row => row.reasonCode == 'ORDER_UNAVAILABLE' ? 'not found' : (row.message || row.reasonCode || '')
+                        const creditHeld = row => selectedAction == 'approve' && row.outcome == 'held'
+                        selection.report(Array.from(out?.results || []).map(row => ({label: label(row.key), ok: row.ok && !creditHeld(row),
+                            message: row.ok ? (creditHeld(row) ? 'held for credit' : '') : reasonText(row)})), verb)
                     }
                 }
-                selection.run(items, action.verb)
                 ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindOrder')
             }
             keptParams = selection.kept(keep)
@@ -153,6 +152,11 @@ along with this software (see the LICENSE.md file). If not, see
             orderListCondition = orderQueues.condition({orderType, onlyLate, notBilled, quickFilter})
         </script>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
+        <!-- the selection's Hold: the hold types the user may place (Manual, Change; Purchase is refused on a sales order by
+            hold#Order); a key for one render, each action's form its own suffix (apply#OrderBatch answers a second submit of
+            that form with the first result) -->
+        <set field="holdTypeOptions" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').holdTypes({purchase: true})"/>
+        <set field="batchKey" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').formKey('MOB')"/>
     </actions>
     <widgets>
         <!-- one line: the queues, then the quick filter, New and the reports (MR-Upgrade §5.3) -->
@@ -173,7 +177,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
                 <button-menu text="New" icon="sym_o_add">
                     <container-dialog id="CreateSalesOrderDialog" button-text="Sales Order">
-                        <form-single name="CreateSalesOrder" transition="createOrder">
+                        <form-single name="CreateSalesOrder" transition="createSalesOrder">
                             <field name="productStoreId" from="productStoreId || defaultProductStoreId"><default-field title="Store">
                                 <drop-down allow-empty="true">
                                     <entity-options key="${productStoreId}" text="${productStoreId}: ${storeName}">
@@ -202,8 +206,30 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
                         </form-single>
                     </container-dialog>
+                    <container-dialog id="CreateQuoteDialog" button-text="Quote">
+                        <form-single name="CreateQuote" transition="createQuote">
+                            <field name="productStoreId" from="productStoreId || defaultProductStoreId"><default-field title="Store">
+                                <drop-down allow-empty="true">
+                                    <entity-options key="${productStoreId}" text="${productStoreId}: ${storeName}">
+                                        <entity-find entity-name="mantle.product.store.ProductStore">
+                                            <order-by field-name="storeName"/></entity-find></entity-options>
+                                </drop-down>
+                            </default-field></field>
+                            <field name="vendorPartyId"><default-field title="Vendor Org">
+                                <drop-down><dynamic-options transition="getStoreOrgOrAllOrgInternal" depends-optional="true">
+                                    <depends-on field="productStoreId"/></dynamic-options></drop-down>
+                            </default-field></field>
+                            <field name="customerPartyId"><default-field title="Customer"><drop-down allow-empty="true">
+                                <dynamic-options transition="searchPartyList" server-search="true" min-length="2" parameter-map="{roleTypeId:'Customer'}"/>
+                            </drop-down></default-field></field>
+                            <field name="orderName"><default-field title="Name"><text-line size="40"/></default-field></field>
+                            <field name="otherPartyOrderId"><default-field title="Their Ref"><text-line size="40"/></default-field></field>
+                            <field name="validThruDate"><default-field title="Valid Through"><date-time/></default-field></field>
+                            <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
                     <container-dialog id="CreatePurchaseOrderDialog" button-text="Purchase Order">
-                        <form-single name="CreatePurchaseOrder" transition="createOrder">
+                        <form-single name="CreatePurchaseOrder" transition="createPurchaseOrder">
                             <field name="vendorPartyId"><default-field title="Supplier"><drop-down allow-empty="true">
                                 <dynamic-options transition="searchPartyList" server-search="true" min-length="0" parameter-map="{roleTypeId:vendorRole}"/>
                             </drop-down></default-field></field>
@@ -303,31 +329,51 @@ along with this software (see the LICENSE.md file). If not, see
                 <action><form-single name="ApproveSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'approve'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="batchKey + '-A'"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Approve"><submit/></default-field></field>
                 </form-single></action>
                 <action><form-single name="PlaceSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'place'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="batchKey + '-P'"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Place"><submit/></default-field></field>
                 </form-single></action>
-                <action><form-single name="HoldSelected" transition="actOnSelected">
+                <!-- a hold names its type and reason (hold#Order); a release its comment (release#OrderHold, a credit hold's
+                    release#CreditHold), of each open hold of the part the user may release -->
+                <action><dialog button-text="Hold" button-type="default" title="Hold the selected orders"/>
+                    <form-single name="HoldSelected" transition="actOnSelected" focus-field="holdComment">
                     <field name="selectedAction" from="'hold'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="batchKey + '-H'"><default-field><hidden/></default-field></field>
+                    <field name="holdTypeEnumId"><default-field title="Hold type"><drop-down no-current-selected-key="OhtManual">
+                        <list-options list="holdTypeOptions" key="${key}" text="${text}"/></drop-down></default-field></field>
+                    <field name="holdComment"><default-field title="Reason"><text-line size="50"/></default-field></field>
                     <field name="submitButton"><default-field title="Hold"><submit/></default-field></field>
+                </form-single></action>
+                <action><dialog button-text="Release" button-type="default" title="Release the holds of the selected orders"/>
+                    <form-single name="ReleaseSelected" transition="actOnSelected" focus-field="releaseComment">
+                    <field name="selectedAction" from="'release'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="batchKey + '-R'"><default-field><hidden/></default-field></field>
+                    <field name="releaseComment"><default-field title="Comment"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Release"><submit/></default-field></field>
                 </form-single></action>
                 <action><form-single name="SendSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'send'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="batchKey + '-S'"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Send"><submit/></default-field></field>
                 </form-single></action>
                 <action><form-single name="CompleteSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'complete'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="batchKey + '-C'"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Complete"><submit/></default-field></field>
                 </form-single></action>
                 <action><form-single name="CloseSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'close'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="batchKey + '-X'"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Close"><submit type="danger"
                             confirmation="Close the selected orders? Items not yet shipped are cancelled; an order with nothing shipped is Cancelled, one partly shipped Completed."/></default-field></field>
                 </form-single></action>

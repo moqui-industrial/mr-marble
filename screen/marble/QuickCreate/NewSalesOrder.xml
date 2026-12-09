@@ -12,14 +12,15 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
-<!-- Quick create's sales order: Find Order's Create Sales Order form, the customer from a party on screen; opens the new order. -->
+<!-- Quick create's sales order: Find Order's Create Sales Order form (create#SalesOrder), the customer from a party on screen; opens the new order. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="New sales order" default-menu-include="false">
     <parameter name="recordEntity"/>
     <parameter name="recordId"/>
-    <!-- the write of the find screen's own createOrder, which answers with the new record here: a change to one is a change to both -->
-    <transition name="createOrder"><service-call name="mantle.order.OrderServices.create#Order"/>
-        <default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <!-- the write of the find screen's own createSalesOrder (template/order/OrderScreens.js, D10), which answers with the new record here -->
+    <transition name="createSalesOrder"><actions>
+        <set field="orderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').salesOrder(context)"/>
+    </actions><default-response url="//${appRoot}/Order/OrderDetail"/><error-response url="."/></transition>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <transition-include name="getStoreOrgOrAllOrgInternal" location="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml"/>
     <transition-include name="getWhFacilitiesByOwner" location="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml"/>
@@ -42,6 +43,6 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="customerPartyId" from="customerPartyId || recordPartyId"/>
     </actions>
     <widgets>
-        <form-single name="CreateSalesOrder" transition="createOrder" extends="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml#CreateSalesOrder"/>
+        <form-single name="CreateSalesOrder" transition="createSalesOrder" extends="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml#CreateSalesOrder"/>
     </widgets>
 </screen>
