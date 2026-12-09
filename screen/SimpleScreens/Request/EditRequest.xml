@@ -106,6 +106,9 @@ along with this software (see the LICENSE.md file). If not, see
                 request?.responseRequiredDate ? ec.l10n.localize('due') + ' ' + ec.l10n.format(request.responseRequiredDate, 'yyyy-MM-dd') : null].filter(Boolean).join(' · ')
         ]]></script>
         <set field="requestProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectList()"/>
+        <!-- the Parties box's count, before its list (found inside the box) is read -->
+        <entity-find-count entity-name="mantle.request.RequestParty" count-field="requestPartyCount">
+            <date-filter/><econdition field-name="requestId"/></entity-find-count>
     </actions>
     <widgets>
         <context record-entity="mantle.request.Request" record-id="${requestId}" title="Request ${requestId}${request?.requestName ? ': ' + request.requestName : ''}"/>
@@ -249,7 +252,7 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col><row-col md="5">
             <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
 
-            <container-box id="PartiesBox" initial="closed"><box-header title="Parties (${rpapList?.length ?? ''})"/><box-toolbar>
+            <container-box id="PartiesBox" initial="closed"><box-header title="Parties (${requestPartyCount})"/><box-toolbar>
                 <container-dialog id="AddPartyDialog" button-text="Add Party">
                     <form-single name="AddPartyForm" transition="addParty">
                         <field name="requestId"><default-field><hidden/></default-field></field>

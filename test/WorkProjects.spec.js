@@ -169,18 +169,33 @@ feature(
             )
             // and its task under Task (Task.xml's guard, get#TaskAccess)
             const taskRefused = asUser(OUTSIDER, () => act("apps/marble/Task/TaskSummary/assignToMe", {workEffortId: TASK}))
+            // the projects the screens offer to choose (Find Task's, Find Request's, a task's Move to project), the project's
+            // isTemplate not set
+            const choices = userId =>
+                asUser(userId, () =>
+                    sys(() =>
+                        ec.resource
+                            .script("component://mr-marble/template/work/WorkScreens.js")
+                            .projectList()
+                            .map(row => row.workEffortId)
+                    )
+                )
             return {
                 work: listed(WORK),
                 outsider: listed(OUTSIDER),
+                workChoices: choices(WORK),
+                outsiderChoices: choices(OUTSIDER),
                 refused,
                 taskRefused,
                 project: one("mantle.work.effort.WorkEffort", "workEffortId", PROJECT),
                 assignees: sys(() => ec.entity.find("mantle.work.effort.WorkEffortParty").condition("workEffortId", TASK).count())
             }
         },
-        then({work, outsider, refused, taskRefused, project, assignees}) {
+        then({work, outsider, workChoices, outsiderChoices, refused, taskRefused, project, assignees}) {
             work == 1
             outsider == 0
+            workChoices.includes(PROJECT)
+            !outsiderChoices.includes(PROJECT)
             refused.errors.includes(`Project ${PROJECT} is not available`)
             project.workEffortName == "Wp spec project"
             taskRefused.errors.includes(`Task ${TASK} is not available`)

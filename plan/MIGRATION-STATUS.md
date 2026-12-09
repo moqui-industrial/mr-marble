@@ -122,7 +122,11 @@ browser part), Bulk Checks (no checks in the demo), and the Accounting dashboard
 ([impl-r2-val-b](impl-r2-val-b.md)). Make: a BOM made, given a component, validated and released, a production order
 from it released, started, its material issued, its output received and completed; a legacy run made, approved,
 begun, its output produced; Find Run's selection (a legacy run refused). The BOM screens have no rows in the table;
-Run Pick Document (a PDF) and Produce Asset's row dialog are not ticked.
+Run Pick Document (a PDF) and Produce Asset's row dialog are not ticked. Work: a task added in Find Task's row, assigned,
+moved to a project, begun, commented, timed and its time entered; a request reviewed, taken, made a task, and one
+accepted from the selection; a project approved, a milestone added; a rate added; a wiki page created. Not ticked: Task
+Summary and Edit Request (a comment BOSS wrote shows its HTML tags), Project Summary (its tabs leave out Milestones, Wiki
+Pages and Repositories), and the comment, milestone, commit, blog and compare screens not opened.
 
 | Screen | Migrated | Validated |
 | --- | :-: | :-: |
@@ -326,9 +330,9 @@ Run Pick Document (a PDF) and Produce Asset's row dialog are not ticked.
 | `SimpleScreens/Gateway/Shipping` | [x] | [ ] |
 | `SimpleScreens/Gateway/Shipping/EditShippingGateway` | [x] | [ ] |
 | `SimpleScreens/Gateway/Shipping/FindShippingGateway` | [x] | [ ] |
-| `SimpleScreens/HumanRes` | [x] | [ ] |
-| `SimpleScreens/HumanRes/dashboard` | [x] | [ ] |
-| `SimpleScreens/HumanRes/EditRateAmounts` | [x] | [ ] |
+| `SimpleScreens/HumanRes` | [x] | TUI (Dec 9) |
+| `SimpleScreens/HumanRes/dashboard` | [x] | TUI (Dec 9) |
+| `SimpleScreens/HumanRes/EditRateAmounts` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Manufacturing` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Manufacturing/dashboard` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Manufacturing/Run` | [x] | TUI (Dec 9) |
@@ -392,30 +396,30 @@ Run Pick Document (a PDF) and Produce Asset's row dialog are not ticked.
 | `SimpleScreens/ProductStore/Promotion/PromoCode` | [x] | [ ] |
 | `SimpleScreens/ProductStore/Promotion/PromoCode/EditPromoCode` | [x] | [ ] |
 | `SimpleScreens/ProductStore/Promotion/PromoCode/FindPromoCode` | [x] | [ ] |
-| `SimpleScreens/Project` | [x] | [ ] |
-| `SimpleScreens/Project/EditMilestones` | [x] | [ ] |
-| `SimpleScreens/Project/EditProject` | [x] | [ ] |
-| `SimpleScreens/Project/EditRepositories` | [x] | [ ] |
-| `SimpleScreens/Project/EditUsers` | [x] | [ ] |
-| `SimpleScreens/Project/EditWikiPages` | [x] | [ ] |
-| `SimpleScreens/Project/FindProject` | [x] | [ ] |
+| `SimpleScreens/Project` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Project/EditMilestones` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Project/EditProject` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Project/EditRepositories` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Project/EditUsers` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Project/EditWikiPages` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Project/FindProject` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Project/GitCommit` | [x] | [ ] |
 | `SimpleScreens/Project/MilestoneSummary` | [x] | [ ] |
-| `SimpleScreens/Project/ProjectProgressReport` | [x] | [ ] |
+| `SimpleScreens/Project/ProjectProgressReport` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Project/ProjectSummary` | [x] | [ ] |
-| `SimpleScreens/Project/ProjectTimeEntries` | [x] | [ ] |
+| `SimpleScreens/Project/ProjectTimeEntries` | [x] | TUI (Dec 9) |
 | `SimpleScreens/QuickLookup` | [x] | [ ] |
 | `SimpleScreens/QuickSearch` | [x] | [ ] |
-| `SimpleScreens/Request` | [x] | [ ] |
+| `SimpleScreens/Request` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Request/EditRequest` | [x] | [ ] |
 | `SimpleScreens/Request/EditRequest/RequestCommentNested` | [x] | [ ] |
 | `SimpleScreens/Request/EditRequest/RequestCommentReply` | [x] | [ ] |
 | `SimpleScreens/Request/EditRequest/RequestCommentUpdate` | [x] | [ ] |
-| `SimpleScreens/Request/EditRequestItems` | [x] | [ ] |
-| `SimpleScreens/Request/EditTasks` | [x] | [ ] |
-| `SimpleScreens/Request/EditUsers` | [x] | [ ] |
-| `SimpleScreens/Request/EditWikiPages` | [x] | [ ] |
-| `SimpleScreens/Request/FindRequest` | [x] | [ ] |
+| `SimpleScreens/Request/EditRequestItems` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Request/EditTasks` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Request/EditUsers` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Request/EditWikiPages` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Request/FindRequest` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Return` | [x] | [ ] |
 | `SimpleScreens/Return/AddOrderItems` | [x] | [ ] |
 | `SimpleScreens/Return/EditReturn` | [x] | [ ] |
@@ -468,15 +472,15 @@ Run Pick Document (a PDF) and Produce Asset's row dialog are not ticked.
 | `SimpleScreens/Survey/ResponseDetails` | [x] | [ ] |
 | `SimpleScreens/Survey/Responses` | [x] | [ ] |
 | `SimpleScreens/Survey/ResponseStats` | [x] | [ ] |
-| `SimpleScreens/Task` | [x] | [ ] |
-| `SimpleScreens/Task/EditRelated` | [x] | [ ] |
-| `SimpleScreens/Task/EditRequests` | [x] | [ ] |
-| `SimpleScreens/Task/EditSource` | [x] | [ ] |
-| `SimpleScreens/Task/EditTask` | [x] | [ ] |
-| `SimpleScreens/Task/EditTimeEntries` | [x] | [ ] |
-| `SimpleScreens/Task/EditUsers` | [x] | [ ] |
-| `SimpleScreens/Task/EditWikiPages` | [x] | [ ] |
-| `SimpleScreens/Task/FindTask` | [x] | [ ] |
+| `SimpleScreens/Task` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditRelated` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditRequests` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditSource` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditTask` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditTimeEntries` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditUsers` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditWikiPages` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/FindTask` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Task/TaskSummary` | [x] | [ ] |
 | `SimpleScreens/Task/TaskSummary/TaskCommentNested` | [x] | [ ] |
 | `SimpleScreens/Task/TaskSummary/TaskCommentReply` | [x] | [ ] |
@@ -485,17 +489,17 @@ Run Pick Document (a PDF) and Produce Asset's row dialog are not ticked.
 | `SimpleScreens/Vendor/EditUsers` | [x] | [ ] |
 | `SimpleScreens/Vendor/EditVendor` | [x] | [ ] |
 | `SimpleScreens/Vendor/FindVendor` | [x] | [ ] |
-| `SimpleScreens/Wiki` | [x] | [ ] |
+| `SimpleScreens/Wiki` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Wiki/EditWikiBlog` | [x] | [ ] |
-| `SimpleScreens/Wiki/EditWikiPage` | [x] | [ ] |
-| `SimpleScreens/Wiki/EditWikiSpace` | [x] | [ ] |
+| `SimpleScreens/Wiki/EditWikiPage` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Wiki/EditWikiSpace` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Wiki/ViewWikiPage` | [x] | [ ] |
-| `SimpleScreens/Wiki/wiki` | [x] | [ ] |
+| `SimpleScreens/Wiki/wiki` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Wiki/wiki/WikiCommentNested` | [x] | [ ] |
 | `SimpleScreens/Wiki/wiki/WikiCommentReply` | [x] | [ ] |
-| `SimpleScreens/Wiki/WikiBlogs` | [x] | [ ] |
+| `SimpleScreens/Wiki/WikiBlogs` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Wiki/WikiCompare` | [x] | [ ] |
-| `SimpleScreens/Wiki/WikiSpaces` | [x] | [ ] |
+| `SimpleScreens/Wiki/WikiSpaces` | [x] | TUI (Dec 9) |
 | `ssstatic` | [ ] | [ ] |
 
 ## Remaining acceptance work / limits
