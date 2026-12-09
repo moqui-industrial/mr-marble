@@ -1,8 +1,7 @@
 # MR Upgrade round 2, batch `r2stock`: stock, production, bank files and work
 
 Dec 9, 2026. Closes [MR-Upgrade.md](MR-Upgrade.md) §11 Left's Stock and shipping, Work, and Money group and bank files items
-(§6.8, §6.9, §6.12 B), on branch `mru/r2stock` of mr-marble and mr-boss (a document); mr-mantle unchanged: every write
-here is an existing Mantle service.
+(§6.8, §6.9, §6.12 B), on branch `mru/r2stock` of mr-marble, mr-mantle (after review) and mr-boss (a document).
 
 ## What was built
 
@@ -32,8 +31,8 @@ from Shipment Packages. Pack Shipment's packages (under Shipping, not this batch
 **Production equipment and people** (§6.9), on Edit Run for both kinds of run: Mantle's `get#ProductionResources`,
 `store#ProductionEquipment` (assign with dates and comments, release) and `store#ProductionParty` (supervisor or operator,
 remove), each with the run's revision and a key of the render; the direct `WorkEffortAssetAssign` and `WorkEffortParty`
-writes are gone. A run's equipment goes through Mantle; Mantle finds a run by its organization, so a legacy run made on Find
-Run now takes its facility's owner (`ownerPartyId`); a legacy run made before has none and its boxes say Mantle's refusal.
+writes are gone. A run's equipment goes through Mantle; a legacy run with no owner is scoped by its facility's organization
+(after review, below).
 
 **Money's path to a bank's payment files**: Accounting › Payments › Bank Files (`Accounting/Payment/BankFiles.xml`, from
 Find Payment's Checks & files menu and Edit Payment's "In File"): with no payment method, the internal organizations' bank
@@ -64,7 +63,6 @@ Summary), short and stable; boxes in a section-iterate (a package, an item, a fi
 ## Left
 
 - Pack Shipment's per-package Return Label (Shipping, not owned).
-- Legacy runs made before round 2 have no organization: their equipment and people are refused until one is set.
 - Physical Inventory has no count detail screen (plan, blind entry, post): a count is posted elsewhere (§6.8 borderline).
 - The unbilled queues' presets are seed-initial: a database made before loads `ZmeMarbleListPresetsWorkData.xml` by hand.
 
@@ -83,3 +81,29 @@ Summary), short and stable; boxes in a section-iterate (a package, an item, a fi
   anchors in mr-marble.
 - Looked at: `moqui tui --snapshot` of Shipment Detail (80 × 24, picked, packed and purchase), Edit Return, Shipment
   Packages, Edit Run (legacy), Bank Files, Find Project.
+
+## After review
+
+- **Legacy runs (B1).** A legacy run gets no owner (the Find Run change is reverted). Mantle (`ProductionOrders.js`): a
+  legacy run is one with no BOM and no run lines (BOSS's subcontract demo run has lines and no BOM, and stays a work order);
+  `transition#ProductionOrder` refuses it (`LEGACY_RUN`), so `batch#ProductionAction` names it failed; the equipment and
+  people services and `get#ProductionResources` take a legacy run with no owner in its facility's organization
+  (`resourceRunOf`). mr-mantle `test/work/ProductionLegacyRuns.spec.js`.
+- **Unbilled queues (S1, S2).** The queues and their counts are one SQL condition on the project find (`WorkQueues.js`
+  `unbilledCondition`: an `IN` subquery over `TIME_ENTRY`, with the list's visibility), no service and no id list; a listed
+  project's hours are read per row only while a queue is shown (`projectUnbilled`: `get#UnbilledSummary` of the project for
+  one who manages money, `find#TimeEntries` totals for anyone else). WorkProjects: a member who does not manage money sees
+  only their own hours and gets no Bill link.
+- **Bank files (S3).** The list of a request with no payment method finds no file; the comments and the attack-surface
+  paragraph say what runs with and without one. PaymentMethodFiles: another organization's Money user does not find the
+  bank and is refused `BankFiles/actions/FileList`.
+- **In-row pack (S4).** `pack#ShipmentProduct` for a person's call (`EntityLib.personCall`) needs `SHIPMENT_PACK` and a
+  shipment of a facility of the user's organizations (`ShipmentRecords.js` `requirePersonPack`); Mantle's own callers pass.
+  mr-mantle `test/shipment/PackShipmentProductGuard.spec.js`.
+- **Confirmations (S5).** Find Picklist's Complete and Find Run's Complete ask; Find Picklist's Cancel takes a reason, which
+  `change#ShipmentLoadStatus` now keeps with the audited status.
+- Nits: Shipment Detail's tui render checks the destination address (`ContactInfo.tui.fancy`); a Make user is refused a
+  picklist's start.
+- Runs: mr-marble StockRecords 9/9, WorkProjects 7/7, PaymentMethodFiles 3/3; mr-mantle and mr-boss, every production,
+  packing, shipping, load and order-flow spec of the changed services (56 specs): 449 of 449.
+
