@@ -31,7 +31,9 @@ function read(month, parameters, sources) {
                 .parameters(Object.assign({start: `${monthText}-01`, end: `${monthText}-${pad(lastDay)}`}, parameters))
                 .call()
             for (const e of Array.from(out?.eventList || [])) {
-                const start = asText(e.start) || asText(e.end)
+                // an item that began before the month (a multi-day event) is listed from the month's first day
+                const begun = asText(e.start) || asText(e.end)
+                const start = begun && begun.slice(0, 10) < `${monthText}-01` ? `${monthText}-01` : begun
                 const event = {
                     id: source.kind + "-" + e.id + "-" + start,
                     title: e.title,

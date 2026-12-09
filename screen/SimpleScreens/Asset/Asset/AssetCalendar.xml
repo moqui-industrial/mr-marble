@@ -25,7 +25,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="events" method="get" read-only="true">
         <actions><script><![CDATA[
             const calendar = ec.resource.script('component://mr-marble/template/work/CalendarMonth.js')
-            ec.web.sendJsonResponse(calendar.read(month, {assetId: assetId}, [calendar.EVENTS]))
+            // the asset found as the user (the screen's authorization and the organization filters apply, as the asset's
+            // screens find it; a transition does not run the parent's actions): none, no events
+            const record = assetId ? ec.entity.find('mantle.product.asset.Asset').condition('assetId', assetId).one() : null
+            ec.web.sendJsonResponse(record == null ? calendar.read(month, null, []) : calendar.read(month, {assetId: assetId}, [calendar.EVENTS]))
         ]]></script></actions>
         <default-response type="none"/>
     </transition>

@@ -179,3 +179,17 @@ merged in the main checkout, so this is master's behaviour.
 - `moqui lint --screens`: Marble's TUI worklist empty (11 before); no new finding in Marble's flagged files; no shortcut
   warning. `moqui check` on the 32 changed XML files: no error or warning.
 - Acceptance, alone: `./moq accept mr-marble --spec SimpleScreensRender`, 143 features passed (the spec and its `dependsOn` flows).
+
+### After review
+
+- My Requests leaves out confidential HR cases and shows a request Mantle hides as "Not available", as Find Request does
+  (SEC-DAT-98); My Account's Edit Request refuses a hidden request to a party of it too. Saved finds, and Type (with Not)
+  and Project in the find dialog.
+- The asset and facility calendars' `events` transitions find the record as the user first (a transition runs none of the
+  screen's actions): another organization's asset or facility answers no events. A multi-day item that began before the month
+  is listed from the month's first day.
+- Assignments show the organization by default; Pick Location Moves shows its move links (a link a column); Task Summary's
+  resolution is label and value on one line in the terminal.
+- Tests: `MyAccountRecords` (My Requests: own rows only, no HR case) and `StockRecords` (the asset calendar's events for an
+  own and another organization's asset), 5 of 5 and 4 of 4; WorkProjects 4 of 4; RecordScreenScope 3 of 3 after the merge
+  of master. Lint: Marble's TUI worklist empty, no new finding.

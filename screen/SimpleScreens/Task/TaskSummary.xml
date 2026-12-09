@@ -333,8 +333,9 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="purposeText" from="purposeEnum?.description ?? ''"><default-field title="Purpose"><display/></default-field></field>
             <field name="priority"><default-field title="Priority"><display/></default-field></field>
             <field name="estimatedCompletionDate"><default-field title="Due"><display format="yyyy-MM-dd"/></default-field></field>
-            <field name="resolutionText"><default-field title="Resolution">
-                <section name="ResolutionEdit" condition="canUpdate"><widgets>
+            <!-- a conditional field, not a section in the field, so the terminal draws its label and value on one line -->
+            <field name="resolutionText" from="resolutionEnum?.description ?? ''">
+                <conditional-field condition="canUpdate" title="Resolution">
                     <!-- the choices in the element, so the terminal's editor has them too (an editable-load is the browser's only) -->
                     <editable id="TaskResolution" text="${resolutionEnum?.description ?? ''}" transition="updateTaskResolution"
                             parameter-name="resolutionEnumId" widget-type="select" value="${task.resolutionEnumId ?? ''}"
@@ -343,8 +344,9 @@ along with this software (see the LICENSE.md file). If not, see
                             <entity-find entity-name="moqui.basic.Enumeration" cache="true">
                                 <econdition field-name="enumTypeId" value="WorkEffortResolution"/><order-by field-name="description"/></entity-find>
                         </entity-options></editable>
-                </widgets><fail-widgets><label text="${resolutionEnum?.description ?? ''}"/></fail-widgets></section>
-            </default-field></field>
+                </conditional-field>
+                <default-field title="Resolution"><display/></default-field>
+            </field>
             <field name="estimatedWorkTime"><default-field title="Estimated"><display format="#,##0.##"/></default-field></field>
             <field name="actualWorkTime"><default-field title="Actual"><display format="#,##0.##"/></default-field></field>
             <field name="remainingWorkTime"><default-field title="Remaining"><display format="#,##0.##"/></default-field></field>
