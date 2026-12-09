@@ -23,12 +23,7 @@ const QUEUES = [
 const DELIVERY_STATUSES = ["OrderApproved", "OrderSent", "OrderCompleted"]
 const SKIP_FIELDS = "vendorRoleTypeId,customerRoleTypeId,customerClassificationId,itemTypeEnumId"
 const cf = ec.entity.conditionFactory
-
-const words = text =>
-    String(text ?? "")
-        .trim()
-        .split(/\s+/)
-        .filter(word => word)
+const listFind = ec.resource.script("component://mr-marble/template/basic/ListFind.js")
 
 // The organizations of the OrgInternal role, once a request
 function internalOrgIds() {
@@ -97,27 +92,6 @@ function notBilledOrderIds(orderType) {
     return Array.from(out)
 }
 
-// The parties whose name or id has every word of the text, at most 200
-function partyIdsMatching(text) {
-    const parts = words(text).map(word => {
-        const like = "%" + word + "%"
-        return cf.makeCondition(
-            ["organizationName", "firstName", "lastName", "pseudoId"].map(field =>
-                cf.makeCondition(field, "like", like, false, true)
-            ),
-            "or"
-        )
-    })
-    if (!parts.length) return []
-    return ec.entity
-        .find("mantle.party.PartyDetail")
-        .condition(cf.makeCondition(parts, "and"))
-        .selectField("partyId")
-        .limit(200)
-        .list()
-        .map(row => row.partyId)
-}
-
 // The list's conditions beyond its find fields (null for none), from the request's or a saved find's parameters
 function condition(parameters) {
     const p = parameters || {}
@@ -136,56 +110,32 @@ function condition(parameters) {
         // no order: a condition nothing matches
         parts.push(cf.makeCondition("orderId", "in", ids.length ? ids : ["_NA_"]))
     }
-    const text = String(p.quickFilter ?? "").trim()
-    if (text) {
-        const like = "%" + text + "%"
-        const any = ["orderId", "otherPartyOrderId", "externalId"].map(field =>
-            cf.makeCondition(field, "like", like, false, true)
-        )
-        const partyIds = partyIdsMatching(text)
-        if (partyIds.length) {
-            any.push(cf.makeCondition("customerPartyId", "in", partyIds))
-            any.push(cf.makeCondition("vendorPartyId", "in", partyIds))
-        }
-        parts.push(cf.makeCondition(any, "or"))
-    }
+    const quick = listFind.quickCondition(
+        p.quickFilter,
+        ["orderId", "otherPartyOrderId", "externalId"],
+        ["customerPartyId", "vendorPartyId"]
+    )
+    if (quick) parts.push(quick)
     return parts.length ? cf.makeCondition(parts, "and") : null
-}
-
-// The parameters of a saved find, as the find dialog would give them
-function findParameters(formListFindId) {
-    const out = {}
-    for (const field of ec.entity
-        .find("moqui.screen.form.FormListFindField")
-        .condition("formListFindId", formListFindId)
-        .useCache(true)
-        .list()) {
-        if (field.fieldValue == null || field.fieldValue === "") continue
-        out[field.fieldName] = field.fieldValue
-        if (field.fieldOperator && field.fieldOperator !== "equals") out[field.fieldName + "_op"] = field.fieldOperator
-        if (field.fieldNot === "Y") out[field.fieldName + "_not"] = "Y"
-    }
-    return out
 }
 
 // The order parts a queue finds, as the list finds them (its find fields, the role filters and the conditions above)
 function queueFind(formListFindId) {
-    const p = findParameters(formListFindId)
-    const type = String(p.orderType ?? "").toLowerCase()
-    let find = ec.entity.find("mantle.order.OrderPartFindView").searchFormMap(p, null, SKIP_FIELDS, "", false)
-    if (type === "sales") find = find.condition("vendorRoleTypeId", "OrgInternal")
-    if (type === "purchase") find = find.condition("customerRoleTypeId", "OrgInternal")
-    return find.condition(condition(p)).selectField("orderId,orderPartSeqId").distinct(true)
+    return listFind.queueFind("mantle.order.OrderPartFindView", formListFindId, {
+        skipFields: SKIP_FIELDS,
+        keyFields: "orderId,orderPartSeqId",
+        more(p, find) {
+            const type = String(p.orderType ?? "").toLowerCase()
+            if (type === "sales") find = find.condition("vendorRoleTypeId", "OrgInternal")
+            if (type === "purchase") find = find.condition("customerRoleTypeId", "OrgInternal")
+            return find.condition(condition(p))
+        }
+    })
 }
 
 // The queues as links: {id, label, count (null when not counted), active}
 function queueLinks(activeFindId) {
-    return QUEUES.map(queue => ({
-        id: queue.id,
-        label: queue.label,
-        count: queue.count ? queueFind(queue.id).count() : null,
-        active: queue.id === activeFindId
-    }))
+    return listFind.queueLinks(QUEUES, activeFindId, id => queueFind(id).count())
 }
 
-;({QUEUES, internalOrgIds, rowKind, notBilledOrderIds, condition, findParameters, queueFind, queueLinks})
+;({QUEUES, internalOrgIds, rowKind, notBilledOrderIds, condition, queueFind, queueLinks})

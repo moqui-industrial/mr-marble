@@ -42,7 +42,6 @@ along with this software (see the LICENSE.md file). If not, see
             if (action == null) {
                 ec.message.addError(`No action ${selectedAction} on orders`)
             } else {
-                const statusText = (statusId) => ec.entity.find('moqui.basic.StatusItem').condition('statusId', statusId).useCache(true).one()?.description || statusId
                 const items = []
                 for (const orderId of selection.keys(selectedOrderIds)) {
                     const parts = ec.entity.find('mantle.order.OrderPart').condition('orderId', orderId)
@@ -51,7 +50,7 @@ along with this software (see the LICENSE.md file). If not, see
                     for (const part of parts) {
                         const label = parts.length > 1 ? `Order ${orderId}:${part.orderPartSeqId}` : `Order ${orderId}`
                         if (!action.from.includes(part.statusId)) {
-                            items.push({label, refused: `it is ${statusText(part.statusId)}`})
+                            items.push({label, refused: `it is ${selection.statusText(part.statusId)}`})
                         } else {
                             items.push({label, service: action.service, check: action.check,
                                 parameters: Object.assign({orderId, orderPartSeqId: part.orderPartSeqId}, action.parameters || {})})
@@ -148,7 +147,7 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
     <widgets>
         <!-- one line: the queues, then the quick filter, New and the reports (MR-Upgrade §5.3) -->
-        <container-row><row-col lg="8" md="7">
+        <container-row id="OrderListHead"><row-col lg="8" md="7">
             <container id="OrderQueues" style="row">
                 <section-iterate name="OrderQueueLinks" list="queueLinks" entry="queue"><widgets>
                     <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"

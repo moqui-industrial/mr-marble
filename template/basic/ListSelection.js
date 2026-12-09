@@ -70,4 +70,25 @@ function run(items, verb) {
     return {done, refused: results.length - done, results}
 }
 
-;({keys, keepJson, kept, run})
+// A status's description, for a refusal
+function statusText(statusId) {
+    return ec.entity.find("moqui.basic.StatusItem").condition("statusId", statusId).useCache(true).one()?.description || statusId
+}
+
+// The items of run() for the selected records of one entity, one a key: refused when the record is not found (or is
+// hidden from the user, hidden(key)) or is in a status the action does not start from (from), else a call of service
+// with parameters(record). The record is found as the user (the screen's authorization and filters apply).
+function byStatus(selected, {entityName, idField, statusField = "statusId", label, from, service, parameters, hidden}) {
+    const items = []
+    for (const key of keys(selected)) {
+        const name = label(key)
+        const record = hidden && hidden(key) ? null : ec.entity.find(entityName).condition(idField, key).one()
+        if (record == null) items.push({label: name, refused: "not found"})
+        else if (!from.includes(record[statusField]))
+            items.push({label: name, refused: `it is ${statusText(record[statusField])}`})
+        else items.push({label: name, service, parameters: parameters(record)})
+    }
+    return items
+}
+
+;({keys, keepJson, kept, run, statusText, byStatus})
