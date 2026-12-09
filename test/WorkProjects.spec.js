@@ -281,3 +281,37 @@ feature(
         }
     }
 )
+
+feature("Party Time lists a person's time through find#TimeEntries: their own, never another organization's person's", {
+    when() {
+        make("mantle.work.time.TimeEntry", {
+            timeEntryId: "SPEC_WP_TE_OTHER",
+            partyId: OUTSIDER,
+            rateTypeEnumId: "RatpStandard",
+            fromDate: new Date(Date.now() - DAY),
+            thruDate: new Date(Date.now() - DAY + 3600000),
+            hours: 1,
+            comments: "Outsider spec hour"
+        })
+        const render = partyId => {
+            login(WORK.toLowerCase())
+            try {
+                return sys(() =>
+                    String(
+                        ec.screen.makeTest().rootScreen(webroot).render("apps/marble/Party/PartyTimeEntries", {partyId}, "get")
+                            .output || ""
+                    )
+                )
+            } finally {
+                ec.message.clearAll()
+                login("john.doe")
+            }
+        }
+        return {own: render(WORK), other: render(OUTSIDER)}
+    },
+    then({own, other}) {
+        !own.includes("Error rendering") && !own.includes("Exception in render")
+        own.includes("Wp spec task")
+        !other.includes("Outsider spec hour")
+    }
+})
