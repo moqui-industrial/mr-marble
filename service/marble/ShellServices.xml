@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Marble ERP's shell providers (screen/marble.xml shell-providers; plan/MR-Upgrade.md §5.2, docs/Codes-and-Keys.md):
+    the record codes of the palette, and the active organization chip and choice. -->
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-service-definition.xsd">
+
+    <service verb="search" noun="RecordCodes">
+        <description>
+            The palette's Records group of Marble ERP (a palette-source of marble.xml, run by the shell as the app root, with
+            its authorization and entity filters): a two-letter code and a value open a record, its find, or the find
+            filtered by the text; a bare id is looked up as Quick Search does (mantle.GeneralServices.lookup#ById).
+
+            - "so 100000": the sales order with that id (or display or external id), then the order find for the text.
+            - "so": the find of sales orders. "so acme": the sales orders of each customer whose name has "acme", then the
+              find with the text in its text field.
+            - "100000": every record with that id the user may see (an id has a digit, or is an upper case id with an
+              underscore).
+
+            The codes: so sales order, po purchase order, iv invoice, py payment, sh shipment, pk picklist, rt return,
+            pr product, ct category, as asset, lo lot, fa facility, rn production run, cu customer, su supplier, pt party,
+            gl GL account, tx accounting transaction, pd time period, bg budget, fn financial account, pj project, tk task,
+            rq request, wk wiki page. A code is answered only to a user who may open its area of Marble (Order,
+            Accounting, ...), and a record only when the user's entity filters let them read it: another organization's
+            order is no row, and its title is not shown. An order of the other kind (a purchase order for so) is left out;
+            one of no known kind is kept. A project or task is shown only when its project is general or the user's; a
+            wiki page only in an open space or one the user is given. Other text answers no rows. moreUrl is Quick Search
+            with the value.
+        </description>
+        <in-parameters>
+            <parameter name="text" required="true"/>
+            <parameter name="limit" type="Integer" default="5"/>
+            <parameter name="docTypes" type="List"/>
+            <parameter name="idMatch" type="Boolean"/>
+        </in-parameters>
+        <out-parameters>
+            <parameter name="rows" type="List"/>
+            <parameter name="moreUrl"/>
+        </out-parameters>
+        <actions><script>ec.context.putAll(ec.resource.script('component://mr-marble/service/marble/RecordCodes.js').execute('search', context))</script></actions>
+    </service>
+
+    <service verb="get" noun="OrganizationIndicator">
+        <description>
+            The active organization chip of the shell's app bar (a shell-indicator of marble.xml, so for every user who may
+            open Marble, on every screen): the organization in the user's ACTIVE_ORGANIZATION preference, or "All
+            organizations" when none is chosen, to Marble's Organization screen. None for a user with no organization.
+            Read again on the user's own push of a change (topic MarbleActiveOrganization, set#ActiveOrganization).
+        </description>
+        <out-parameters>
+            <parameter name="indicators" type="List"/>
+            <parameter name="refreshOn" type="List"/>
+        </out-parameters>
+        <actions>
+            <set field="indicators" from="[]"/>
+            <set field="refreshOn" from="[{topicPrefix: 'MarbleActiveOrganization'}]"/>
+            <service-call name="mantle.party.PartyServices.setup#UserOrganizationInfo" out-map="orgInfo"/>
+            <if condition="!orgInfo?.userOrgIds?.length"><return/></if>
+            <set field="activeOrg" from="orgInfo.activeOrg"/>
+            <set field="label" from="activeOrg ? (activeOrg.pseudoId || activeOrg.partyId) : ec.l10n.localize('All organizations')"/>
+            <set field="title" from="ec.l10n.localize('Active organization') + ': ' + (activeOrg ? (activeOrg.organizationName || label) : ec.l10n.localize('All organizations'))"/>
+            <script>indicators.push({key: 'marbleActiveOrg', label, title, icon: 'sym_o_corporate_fare', tone: activeOrg ? 'primary' : 'info',
+                url: '/qapps/marble/Organization'})</script>
+        </actions>
+    </service>
+
+    <service verb="set" noun="ActiveOrganization">
+        <description>
+            Sets the user's active organization (the ACTIVE_ORGANIZATION preference, which Mantle's MANTLE_ACTIVE_ORG filters
+            read) to one of the user's own organizations (setup#UserOrganizationInfo), or clears it with no partyId. Refuses
+            an organization that is not the user's. Tells the user's own shells (topic MarbleActiveOrganization, not kept),
+            so the chip is read again.
+        </description>
+        <in-parameters><parameter name="partyId"/></in-parameters>
+        <out-parameters><parameter name="activeOrgId"/></out-parameters>
+        <actions>
+            <service-call name="mantle.party.PartyServices.setup#UserOrganizationInfo" out-map="orgInfo"/>
+            <if condition="partyId &amp;&amp; !(orgInfo?.userOrgIds ?? []).includes(partyId)">
+                <return error="true" message="${ec.l10n.localize('That organization is not one of yours')}"/></if>
+            <script>ec.user.setPreference('ACTIVE_ORGANIZATION', partyId || null)</script>
+            <set field="activeOrgId" from="partyId || null"/>
+            <script><![CDATA[
+                try {
+                    ec.makeNotificationMessage().topic('MarbleActiveOrganization').userIds([ec.user.userId]).directOnly()
+                        .persistOnSend(false).showAlert(false).message({event: 'changed', activeOrgId}).send()
+                } catch (err) { ec.logger.warn('The active organization push was not sent: ' + (err?.message ?? err)) }
+            ]]></script>
+        </actions>
+    </service>
+</services>

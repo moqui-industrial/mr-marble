@@ -49,6 +49,9 @@ In an [mr-moqui](https://github.com/moqui/mr-moqui#quick-start) checkout:
 Open `https://localhost:8443`, sign in as `john.doe` with the password `moqui`, and choose Marble ERP in the app
 list. The demo data is Mantle's: a company, Ziziwork Industries, with customers, suppliers, products and orders.
 
+To get around from the keyboard (record codes such as `so 100000` in the palette, `g` keys, quick create, the active
+organization), see [Codes and keys](docs/Codes-and-Keys.md).
+
 A user who is not in `ADMIN` gets Marble through its groups, given in Admin's access screens: `MarbleErpFull` for
 everything, or one group per menu group (`MarbleErpSell`, `MarbleErpBuy`, `MarbleErpStock`, `MarbleErpMake`,
 `MarbleErpMoney`, `MarbleErpWork`, `MarbleErpSetup`). They are in `data/ZmeMarbleErpSetupGroupsData.xml`.

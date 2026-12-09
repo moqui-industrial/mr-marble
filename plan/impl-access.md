@@ -60,6 +60,7 @@ it is the palette's results page and was in no group.
 | Money | Accounting |
 | Work | Project, Task, Request, HumanRes, Wiki, Survey |
 | Setup | Catalog, Party, Gateway (not in the menu) |
+| Reports (a menu group of phase 1, plan/impl-shell.md) | QuickViewReport (Custom Reports, every group's) and SimpleReport (Report Builder, Full only), below |
 | Every group (`MarbleErpApp`) | dashboard, QuickSearch, QuickViewReport (Custom Reports) |
 | Full only | SimpleReport (Report Builder): it reads any entity, so no menu group opens it |
 
