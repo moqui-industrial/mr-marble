@@ -226,6 +226,37 @@ feature("Find Order's New dialogs make a sales order, a quote and a purchase ord
     }
 })
 
+// The notes box and a part's parties write through Mantle's services (create#, update#, delete#OrderNote, add# and
+// remove#OrderPartParty; MR-Upgrade §11, round 2), whose rules (the organization, the edit permission, the author) are
+// tested in Mantle (OrderNotes)
+feature("a note is added, changed and deleted, and a part's party added and removed, through Mantle's order services", {
+    when() {
+        const base = "apps/marble/Order/OrderDetail/"
+        const added = post(base + "createNote", {orderId: DRAFT, noteText: "ODASPEC note"})
+        const note = one("mantle.order.OrderNote", {orderId: DRAFT})
+        const empty = post(base + "createNote", {orderId: DRAFT, noteText: " "})
+        // the note's key as its form posts it, text to the millisecond
+        const noteDate = note ? ec.l10n.format(note.noteDate, "yyyy-MM-dd HH:mm:ss.SSS") : null
+        const changed = post(base + "updateNote", {orderId: DRAFT, noteDate, noteText: "ODASPEC note changed"})
+        const afterChange = one("mantle.order.OrderNote", {orderId: DRAFT})?.noteText
+        const deleted = post(base + "deleteNote", {orderId: DRAFT, noteDate})
+        const key = {orderId: DRAFT, orderPartSeqId: "01", partyId: SUPPLIER, roleTypeId: "CustomerShipFrom"}
+        const partyAdded = post(base + "createOrderPartParty", key)
+        const partyRow = one("mantle.order.OrderPartParty", key)
+        const partyRemoved = post(base + "deleteOrderPartParty", key)
+        return {added, note, empty, changed, afterChange, deleted, partyAdded, partyRow, partyRemoved}
+    },
+    then({added, note, empty, changed, afterChange, deleted, partyAdded, partyRow, partyRemoved}) {
+        added.errors == "" && note.noteText == "ODASPEC note" && note.userId == ec.user.userId
+        empty.errors.includes("NOTE_REQUIRED")
+        changed.errors == "" && afterChange == "ODASPEC note changed"
+        deleted.errors == "" && one("mantle.order.OrderNote", {orderId: DRAFT}) == null
+        partyAdded.errors == "" && partyRow != null
+        partyRemoved.errors == "" &&
+            one("mantle.order.OrderPartParty", {orderId: DRAFT, orderPartSeqId: "01", partyId: SUPPLIER}) == null
+    }
+})
+
 // A line's Details dialog (EditItem) lists its reservations: the cells read the row (existingRes, assetLot), not a
 // section-iterate's entry, which threw before; and a change in its History with no user has a blank By, not "[]" (MR
 // Upgrade phase 4, plan/impl-terminal.md).

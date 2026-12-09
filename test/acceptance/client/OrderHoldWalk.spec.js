@@ -1,6 +1,6 @@
 // The lead task "hold and release" in the browser (MR-Upgrade §7 phase 3; plan/impl-orders.md): a MarbleErpSell user opens a placed
 // sale, presses h for Hold, gives the reason and holds it; the open hold shows in its box; r for Release, a comment, and the
-// order is placed again; it is then approved past its warnings. A MarbleErpBuy user holds and releases a placed purchase order the same way.
+// order is placed again; it is then approved by its key a, past the warnings its confirmation lists. A MarbleErpBuy user holds and releases a placed purchase order the same way.
 // The fixtures are OrderLeadTaskFixtures (the suite's server). An acceptance walk: a complete scenario in Chromium.
 // Run: ./moq accept mr-marble --spec OrderHoldWalk
 const pages = {}
@@ -27,6 +27,22 @@ function key(page, letter) {
 // the open dialog's field by its label, and its button by its text
 const dialogField = (page, label) => page.locator(".q-dialog").getByLabel(label).first()
 const dialogButton = (page, text) => page.locator(".q-dialog").getByRole("button", {name: text}).last()
+// the in-app confirmation (Approve with approval warnings asks before it posts): Confirm each one that opens
+function confirmDialogs(page) {
+    page.evaluate(() => {
+        if (!window.walkConfirmations) {
+            window.walkConfirmations = new MutationObserver(() => {
+                for (const button of document.querySelectorAll(".q-dialog-plugin button")) {
+                    if (!/^(Confirm|OK|Yes)$/.test(button.innerText.trim()) || button.dataset.walkConfirmed) continue
+                    button.dataset.walkConfirmed = "Y"
+                    button.click()
+                }
+            })
+            window.walkConfirmations.observe(document.body, {childList: true, subtree: true})
+        }
+        return true
+    }) == true
+}
 // hold with a reason, then release with a comment: the band's status after each
 function holdAndRelease(page, orderId) {
     page.goto("/qapps/marble/Order/OrderDetail?orderId=" + orderId).status == 200
@@ -48,11 +64,9 @@ feature("a Sell user holds a placed sale with a reason, releases it with a comme
     when() {
         const page = pages["odw.sell"]
         const walked = holdAndRelease(page, "ODW_HOLD_SO")
-        // the order has approval warnings (no payment, no address): they open first, then Approve Order Anyway
-        page.getByRole("button", {name: /^Approve Warnings/})
-            .first()
-            .click()
-        dialogButton(page, /^Approve Order Anyway/).click()
+        // the order has approval warnings (no payment, no address): Approve (its key) asks with them, and Yes approves
+        confirmDialogs(page)
+        key(page, "a")
         waitForBand(page, "Approved")
         return Object.assign(walked, {approved: band(page), problems: page.takeProblems().join("; ")})
     },

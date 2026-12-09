@@ -24,8 +24,8 @@ credit hold is released only by a holder of the credit hold release permission, 
    several) and Comment; for a credit hold the dialog also takes Credit decision until, which is optional. `do Release`
    in the dialog. The header band goes back to the status before the hold and the box shows `Holds 0` when none is
    left.
-4. After a release the order may be approved: that is its own step (`do Approve`, key `a`; with warnings the button is
-   Approve Warnings and the user chooses Approve Order Anyway). Ask before approving.
+4. After a release the order may be approved: that is its own step (`do Approve`, key `a`; with approval warnings it
+   asks first and lists them, and `do Yes` approves). Ask before approving.
 5. Several orders: on Find Order, select the rows and use Hold or Release on the selection; each row reports its own
    result (one refused does not stop the others).
 6. Report: the order, the hold's type and reason (or the release comment), and its status now.

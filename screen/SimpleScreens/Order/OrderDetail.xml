@@ -128,8 +128,11 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="orderId"/><parameter name="orderPartSeqId"/></default-response></transition>
     <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
 
-    <transition name="createNote"><service-call name="create#mantle.order.OrderNote"/><default-response url="."/></transition>
-    <transition name="updateNote"><service-call name="update#mantle.order.OrderNote"/><default-response url="."/></transition>
+    <!-- the order's notes and its parts' other parties through Mantle (OrderNotes.js): the order's organization and the edit
+        permission of its direction; a note is changed or removed by its author or a holder of RECORD_NOTE_ADMIN -->
+    <transition name="createNote"><service-call name="mantle.order.OrderServices.create#OrderNote"/><default-response url="."/></transition>
+    <transition name="updateNote"><service-call name="mantle.order.OrderServices.update#OrderNote"/><default-response url="."/></transition>
+    <transition name="deleteNote"><service-call name="mantle.order.OrderServices.delete#OrderNote"/><default-response url="."/></transition>
 
     <transition name="createContent"><service-call name="mantle.order.OrderServices.create#OrderContent"/>
         <default-response url="."/></transition>
@@ -166,9 +169,9 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a customer return from a sale part, each line within what is left of it (Return/NewReturn, submit#CustomerReturn) -->
     <transition name="newReturn"><default-response url="//${appRoot}/Return/NewReturn"/></transition>
 
-    <transition name="createOrderPartParty"><service-call name="create#mantle.order.OrderPartParty"/>
+    <transition name="createOrderPartParty"><service-call name="mantle.order.OrderServices.add#OrderPartParty"/>
         <default-response url="."/></transition>
-    <transition name="deleteOrderPartParty"><service-call name="delete#mantle.order.OrderPartParty"/>
+    <transition name="deleteOrderPartParty"><service-call name="mantle.order.OrderServices.remove#OrderPartParty"/>
         <default-response url="."/></transition>
 
     <transition name="addProductItem"><service-call name="mantle.order.OrderServices.add#OrderProductQuantity"/>
@@ -346,15 +349,10 @@ along with this software (see the LICENSE.md file). If not, see
                         <label text="${placeWarning}" type="p"/></widgets></section-iterate>
                     <link url="placeOrder" text="Place Order Anyway" link-type="hidden-form" parameter-map="{orderRevision:orderHeader.orderRevision}"/>
                 </container-dialog>
-                <link url="approveOrder" text="Approve" link-type="hidden-form" btn-type="success" shortcut="a"
-                        parameter-map="{orderRevision:orderHeader.orderRevision, operationKey:formKey}"
-                        condition="mayApprove &amp;&amp; !approveWarnings?.length"/>
-                <container-dialog id="ApproveOrderDialog" button-text="Approve Warnings" condition="mayApprove &amp;&amp; approveWarnings?.length" type="success">
-                    <section-iterate name="ApproveWarningsSection" list="approveWarnings" entry="approveWarning"><widgets>
-                        <label text="${approveWarning}" type="p"/></widgets></section-iterate>
-                    <link url="approveOrder" text="Approve Order Anyway" link-type="hidden-form"
-                            parameter-map="{orderRevision:orderHeader.orderRevision, operationKey:formKey}"/>
-                </container-dialog>
+                <!-- Approve has its key with or without approval warnings: with them, its confirmation lists them -->
+                <link url="approveOrder" text="Approve" link-type="hidden-form" btn-type="${approveWarnings?.length ? 'warning' : 'success'}" shortcut="a"
+                        parameter-map="{orderRevision:orderHeader.orderRevision, operationKey:formKey}" condition="mayApprove"
+                        confirmation="${approveWarnings?.length ? 'Approve order ' + orderId + ' with these warnings? ' + Array.from(approveWarnings).join(' · ') : ''}"/>
                 <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="orderStatusId == 'OrderApproved'"/>
                 <link url="sendOrder" text="Sent" link-type="hidden-form" shortcut="S"
                         condition="orderStatusId == 'OrderApproved' &amp;&amp; firstPartInfo.isCustomerInternalOrg"/>
@@ -1441,7 +1439,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <set field="noteByWhen" from="ec.l10n.format(note.noteDate, 'yyyy-MM-dd HH:mm')"/>
                         </actions><widgets>
                             <label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}" type="strong"/>
-                            <section name="UpdateNoteSection" condition="note.userId == ec.user.userId"><widgets>
+                            <section name="UpdateNoteSection" condition="note.userId == ec.user.userId || ec.user.hasPermission('RECORD_NOTE_ADMIN')"><widgets>
                                 <container-dialog id="UpdateNoteContainer" button-text="Edit Note">
                                     <form-single name="UpdateNoteForm" transition="updateNote" map="note">
                                         <field name="orderId"><default-field><hidden/></default-field></field>
@@ -1450,6 +1448,8 @@ along with this software (see the LICENSE.md file). If not, see
                                         <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
                                     </form-single>
                                 </container-dialog>
+                                <link url="deleteNote" text="Delete Note" link-type="hidden-form" confirmation="Delete this note?"
+                                        parameter-map="{orderId:note.orderId, noteDate:note.noteDate}"/>
                             </widgets></section>
                             <label text="${note.noteText}" type="p"/>
                         </widgets></section-iterate>
