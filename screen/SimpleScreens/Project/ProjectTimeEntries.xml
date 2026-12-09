@@ -17,134 +17,241 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="workEffortId"/>
     <parameter name="rootWorkEffortId" required="true" from="rootWorkEffortId || workEffortId"/>
-    <parameter name="showInvoiced"/>
+    <parameter name="timeList"/>
 
     <transition name="editInvoice"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
-    <transition name="recordTimeEntry"><service-call name="mantle.work.TimeServices.store#TimeEntry" in-map="context"/>
-        <default-response url="."/></transition>
+    <transition name="editTimeEntry"><default-response url="../../Party/PartyTimeEntries/EditTimeEntry"/></transition>
     <transition name="resetAndGetRates"><service-call name="mantle.work.TimeServices.resetAndGet#ProjectTimeEntryRates"/>
         <default-response url="."/></transition>
 
+    <!-- Bill the project (MR-Upgrade §6.12): a client invoice of the approved billable time ticked in the dialog and its milestone
+        shares due, through mantle.work.ProjectBillingServices.create#ProjectInvoice, which checks the user manages money and the
+        project (check#Money, get#ProjectAccess) and refuses an entry with no rate; the dialog leaves those out -->
+    <transition name="createProjectInvoice">
+        <actions>
+            <service-call name="mantle.work.ProjectBillingServices.create#ProjectInvoice" out-map="invoiceOut"
+                    in-map="{workEffortId:rootWorkEffortId, timeEntryIds:timeEntryIds, milestoneIds:milestoneIds, selection:true,
+                        invoiceId:invoiceId || null, entryGrouping:entryGrouping || 'entry', settlementTermId:settlementTermId || null,
+                        invoiceDate:invoiceDate || null}"/>
+            <if condition="!ec.message.hasError()"><message type="success">${invoiceOut.message}</message></if>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <!-- a worker invoice of the project's time (Kept, MR-Upgrade §3): Find Invoice's form, as before -->
     <transition name="createProjectInvoiceItems"><service-call name="mantle.account.InvoiceServices.create#ProjectInvoiceItems"/>
         <default-response url="."/></transition>
+
+    <!-- The selected entries (row-selection, MR-Upgrade §6.12): each on its own through store#TimeEntry, which refuses an entry of
+        a locked week or an invoiced one and a rate change without TIME_ENTRY_RATE: move to a task of the project, billable or not
+        (the no-charge rate type), the rate type -->
+    <transition name="actOnSelected">
+        <parameter name="selectedTimeEntryIds"/><parameter name="selectedAction"/><parameter name="keep"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const p = ec.web.parameters
+            const items = []
+            for (const timeEntryId of selection.keys(selectedTimeEntryIds)) {
+                const label = `Time entry ${timeEntryId}`
+                const entry = ec.entity.find('mantle.work.time.TimeEntryAndWorkEffort').condition('timeEntryId', timeEntryId)
+                        .selectField('timeEntryId,rootWorkEffortId,workEffortId,rateTypeEnumId').one()
+                if (entry == null || (entry.rootWorkEffortId !== rootWorkEffortId && entry.workEffortId !== rootWorkEffortId)) {
+                    items.push({label, refused: ec.l10n.localize('not on this project')}); continue }
+                const fields = {timeEntryId}
+                if (selectedAction === 'move') {
+                    const target = p.toWorkEffortId ? ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', p.toWorkEffortId).one() : null
+                    if (!target || (target.rootWorkEffortId !== rootWorkEffortId && target.workEffortId !== rootWorkEffortId)) {
+                        items.push({label, refused: ec.l10n.localize('choose a task of this project')}); continue }
+                    fields.workEffortId = p.toWorkEffortId
+                } else if (selectedAction === 'billable') fields.rateTypeEnumId = p.billable === 'N' ? 'RatpNoCharge' : 'RatpStandard'
+                else if (selectedAction === 'rate') {
+                    if (!p.rateTypeEnumId) { items.push({label, refused: ec.l10n.localize('choose a rate type')}); continue }
+                    fields.rateTypeEnumId = p.rateTypeEnumId
+                } else { items.push({label, refused: `no action ${selectedAction}`}); continue }
+                items.push({label, service: 'mantle.work.TimeServices.store#TimeEntry', parameters: fields})
+            }
+            selection.run(items, 'updated')
+            keptParams = Object.assign(selection.kept(keep), {rootWorkEffortId})
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
 
     <transition-include name="getProjectList" location="component://mr-marble/template/work/WorkTransitions.xml"/>
     <transition-include name="getOpenClientInvoicesByProject" location="component://mr-marble/template/work/WorkTransitions.xml"/>
     <transition-include name="getOpenVendorInvoicesByFromParty" location="component://mr-marble/template/work/WorkTransitions.xml"/>
     <transition-include name="getProjectParties" location="component://mr-marble/template/work/WorkTransitions.xml"/>
+    <transition-include name="getTaskList" location="component://mr-marble/template/work/WorkTransitions.xml"/>
 
     <actions>
         <set field="workEffortId" from="rootWorkEffortId"/>
-        <set field="showInvoicedBool" from="showInvoiced == 'true'"/>
+        <!-- the lists (This week, Unbilled, Not on a task, All), through find#TimeEntries: the time the user may see, its rates only
+            for one who manages money (TIME_ENTRY_RATE) and an employee's pay rate only with PAYROLL_VIEW (MR-Upgrade §6.1) -->
+        <script><![CDATA[
+            const work = ec.resource.script('component://mr-marble/template/work/WorkScreens.js')
+            const list = ['week', 'unbilled', 'notask', 'all'].includes(timeList) ? timeList : 'week'
+            activeList = list
+            const week = work.thisWeek()
+            const find = {rootWorkEffortId, withRates: true, withTotals: true, pageIndex: Number(ec.web.parameters.pageIndex || 0) || 0, pageSize: 50}
+            if (list === 'week') Object.assign(find, {fromDate: week.from, thruDate: week.thru})
+            if (list === 'unbilled') Object.assign(find, {billable: 'Y', clientInvoiced: 'N'})
+            if (list === 'notask') find.noWorkItem = true
+            const out = ec.service.sync().name('mantle.work.TimeServices.find#TimeEntries').parameters(find).call() || {}
+            timeRows = Array.from(out.rowList || []).map(row => Object.assign({}, row, {fromDate: row.fromDate == null ? null : new Date(Number(row.fromDate)),
+                thruDate: row.thruDate == null ? null : new Date(Number(row.thruDate)), editable: !row.invoiced && !row.locked}))
+            ratesShown = !!out.ratesShown
+            timeTotals = out.totals || {}
+            timeListLinks = [['week', 'This week'], ['unbilled', 'Unbilled'], ['notask', 'Not on a task'], ['all', 'All']]
+                    .map(([key, label]) => ({key, label: ec.l10n.localize(label), active: key === list}))
+            totalsText = ec.l10n.localize('Hours') + ' ' + ec.l10n.format(timeTotals.hours ?? 0, '#,##0.##') + ' · ' + ec.l10n.localize('billable') + ' '
+                    + ec.l10n.format(timeTotals.billableHours ?? 0, '#,##0.##') + (ratesShown && timeTotals.clientAmount != null ? ' · ' + ec.l10n.localize('client')
+                    + ' ' + ec.l10n.format(timeTotals.clientAmount, '#,##0.00') : '')
+            keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
+
+            // the bill dialog: the approved billable time not invoiced, each ticked unless it has no rate, which is left out and
+            // counted; the project's milestone shares due; its client's open drafts to add to. For one who manages money.
+            managesMoney = !!ec.service.sync().name('mantle.work.ProjectBillingServices.check#Money').parameters({need: 'none'}).call()?.managesMoney
+            billEntryOptions = []; billSelectedIds = []; billShareOptions = []; billShareIds = []; billDraftOptions = []; billNoRateCount = 0; billSummary = ''
+            if (managesMoney) {
+                ec.message.pushErrors()
+                try {
+                    const unbilled = ec.service.sync().name('mantle.work.ProjectServices.get#UnbilledSummary').parameters({workEffortId: rootWorkEffortId, withEntries: true}).call() || {}
+                    const row = Array.from(unbilled.projectList || [])[0]
+                    if (row) {
+                        const uom = row.currencyUomId || 'USD'
+                        const ready = Array.from(row.entryList || []).filter(entry => entry.ready)
+                        billNoRateCount = ready.filter(entry => entry.missingRate).length
+                        billEntryOptions = ready.filter(entry => !entry.missingRate).map(entry => ({key: entry.timeEntryId,
+                            text: [ec.l10n.format(new Date(Number(entry.fromDate)), 'yyyy-MM-dd'), entry.personName, entry.workEffortName || entry.workEffortId,
+                                ec.l10n.format(entry.hours, '#,##0.##') + ' h', ec.l10n.formatCurrency(entry.amount, uom)].filter(Boolean).join(' · ')}))
+                        billSelectedIds = billEntryOptions.map(option => option.key)
+                        billShareOptions = Array.from(row.milestoneDueList || []).map(share => ({key: share.workEffortId + ':' + share.orderId + ':' + share.orderItemSeqId,
+                            text: [share.milestoneName, share.itemDescription || share.orderId, ec.l10n.formatCurrency(share.amount, uom)].filter(Boolean).join(' · ')}))
+                        billShareIds = billShareOptions.map(option => option.key)
+                        billDraftOptions = Array.from(row.draftInvoiceList || []).map(inv => ({key: inv.invoiceId, text: inv.invoiceId + ' · ' + ec.l10n.formatCurrency(inv.invoiceTotal, uom)}))
+                        billSummary = [ec.l10n.localize('Ready') + ' ' + ec.l10n.format(row.readyHours ?? 0, '#,##0.##') + ' h ' + ec.l10n.formatCurrency(row.readyAmount ?? 0, uom),
+                            row.clientName ? ec.l10n.localize('to') + ' ' + row.clientName : ec.l10n.localize('no client'),
+                            billNoRateCount ? billNoRateCount + ' ' + ec.l10n.localize('without a rate, left out') : null,
+                            row.canInvoice ? null : row.cannotReason].filter(Boolean).join(' · ')
+                    } else billSummary = ec.l10n.localize('Nothing to invoice')
+                } finally {
+                    ec.message.clearErrors()
+                    ec.message.popErrors()
+                }
+            }
+        ]]></script>
     </actions>
     <widgets>
         <context record-entity="mantle.work.effort.WorkEffort" record-id="${rootWorkEffortId}" title="Project ${rootWorkEffortId}"/>
-        <link url="." text="Show Invoiced" parameter-map="{showInvoiced:'true'}" condition="!showInvoicedBool"/>
-        <link url="." text="Hide Invoiced" parameter-map="{showInvoiced:null}" condition="showInvoicedBool"/>
-        <link url="resetAndGetRates" text="Update Rates" parameter-map="{rootWorkEffortId:rootWorkEffortId}"/>
+        <!-- one line: the lists, then the actions -->
+        <container id="TimeListHead" style="row">
+            <section-iterate name="TimeListLinks" list="timeListLinks" entry="listLink"><widgets>
+                <link url="." text="${listLink.label}" parameter-map="{rootWorkEffortId:rootWorkEffortId, timeList:listLink.key}" btn-type="primary" condition="listLink.active"/>
+                <link url="." text="${listLink.label}" parameter-map="{rootWorkEffortId:rootWorkEffortId, timeList:listLink.key}" btn-type="default" condition="!listLink.active"/>
+            </widgets></section-iterate>
+            <!-- bill the project: each entry with a rate ticked, those without left out (counted on the line above the list) -->
+            <container-dialog id="BillProjectDialog" button-text="Bill project" shortcut="i" width="800" condition="managesMoney">
+                <label text="${billSummary}" type="p"/>
+                <form-single name="BillProject" transition="createProjectInvoice">
+                    <field name="rootWorkEffortId"><default-field><hidden/></default-field></field>
+                    <field name="timeEntryIds" from="billSelectedIds"><default-field title="Time">
+                        <check all-checked="true"><list-options list="billEntryOptions" key="${key}" text="${text}"/></check></default-field></field>
+                    <field name="milestoneIds" from="billShareIds"><default-field title="Milestones">
+                        <check all-checked="true"><list-options list="billShareOptions" key="${key}" text="${text}"/></check></default-field></field>
+                    <field name="invoiceId"><default-field title="Add to draft"><drop-down allow-empty="true">
+                        <list-options list="billDraftOptions" key="${key}" text="${text}"/></drop-down></default-field></field>
+                    <field name="entryGrouping" from="'entry'"><default-field title="Lines"><drop-down>
+                        <option key="entry" text="One per entry"/><option key="worker" text="One per worker"/><option key="all" text="One line"/></drop-down></default-field></field>
+                    <field name="invoiceDate"><default-field title="Invoice date"><date-time type="date" format="yyyy-MM-dd"/></default-field></field>
+                    <field name="submitButton"><default-field title="Create invoice"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="ProjectWorkerInvoiceDialog" button-text="Worker invoice" width="700" condition="managesMoney">
+                <form-single name="ProjectWorkerInvoice" transition="createProjectInvoiceItems"
+                        extends="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#ProjectWorkerInvoice"/>
+            </container-dialog>
+            <link url="resetAndGetRates" text="Update rates" parameter-map="{rootWorkEffortId:rootWorkEffortId}" condition="managesMoney"/>
+        </container>
+        <label text="${totalsText}${managesMoney ? ' · ' + billSummary : ''}" type="p"/>
 
-        <!-- the project invoice dialogs: Find Invoice's forms (its New menu), the project from this screen's workEffortId -->
-        <container-dialog id="ProjectInvoiceDialog" button-text="Project Client Invoice" width="700">
-            <form-single name="ProjectInvoice" transition="createProjectInvoiceItems"
-                    extends="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#ProjectInvoice"/>
-        </container-dialog>
-        <container-dialog id="ProjectWorkerInvoiceDialog" button-text="Project Worker Invoice" width="700">
-            <form-single name="ProjectWorkerInvoice" transition="createProjectInvoiceItems"
-                    extends="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#ProjectWorkerInvoice"/>
-        </container-dialog>
+        <!-- One line a row (MR-Upgrade §5.3); the rates only for one who manages money -->
+        <form-list name="TimeEntryList" list="timeRows" skip-form="true" row-open-field="timeEntryId" select-columns="true">
+            <row-selection id-field="timeEntryId" parameter="selectedTimeEntryIds" list-mode="true">
+                <action>
+                    <dialog button-text="Move" title="Move the Selected Time to a Task"/>
+                    <form-single name="MoveSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'move'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="rootWorkEffortId"><default-field><hidden/></default-field></field>
+                        <field name="toWorkEffortId"><default-field title="Task">
+                            <drop-down><dynamic-options transition="getTaskList" min-length="0" server-search="true"
+                                    parameter-map="{rootWorkEffortId:rootWorkEffortId}"/></drop-down></default-field></field>
+                        <field name="submitButton"><default-field title="Move"><submit/></default-field></field>
+                    </form-single>
+                </action>
+                <action>
+                    <dialog button-text="Billable" title="Billable or Not"/>
+                    <form-single name="BillableSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'billable'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="rootWorkEffortId"><default-field><hidden/></default-field></field>
+                        <field name="billable" from="'Y'"><default-field title="Billable"><radio>
+                            <option key="Y" text="Billable"/><option key="N" text="Not billable"/></radio></default-field></field>
+                        <field name="submitButton"><default-field title="Set"><submit/></default-field></field>
+                    </form-single>
+                </action>
+                <action>
+                    <dialog button-text="Rate" title="Rate Type of the Selected Time"/>
+                    <form-single name="RateSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'rate'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="rootWorkEffortId"><default-field><hidden/></default-field></field>
+                        <field name="rateTypeEnumId"><default-field title="Rate Type">
+                            <drop-down><entity-options key="${enumId}" text="${description}">
+                                <entity-find entity-name="moqui.basic.Enumeration">
+                                    <econdition field-name="enumTypeId" value="RateType"/>
+                                    <econdition field-name="enumId" operator="not-in" value="RatpPiece,RatpPieceOvertime,RatpPieceDoubleTime"/>
+                                    <order-by field-name="description"/>
+                                </entity-find>
+                            </entity-options></drop-down></default-field></field>
+                        <field name="submitButton"><default-field title="Set"><submit/></default-field></field>
+                    </form-single>
+                </action>
+            </row-selection>
 
-        <form-list name="TimeEntryListForm" list="teaweList" transition="recordTimeEntry" header-dialog="true" saved-finds="true" show-all-button="true">
-            <entity-find entity-name="mantle.work.time.TimeEntryAndWorkEffort" list="teaweList">
-                <search-form-inputs default-order-by="-thruDate" skip-fields="workEffortId"/><econdition field-name="rootWorkEffortId"/>
-                <econdition field-name="invoiceId" from="null" ignore="showInvoicedBool"/>
-                <select-field field-name="workEffortName"/>
-            </entity-find>
-            <row-actions>
-                <set field="entryEditable" from="!invoiceId &amp;&amp; !vendorInvoiceId"/>
-            </row-actions>
+            <field name="timeEntryId"><default-field title="Entry">
+                <link url="editTimeEntry" text="${timeEntryId}" link-type="anchor" parameter-map="{timeEntryId:timeEntryId, partyId:partyId}"/></default-field></field>
+            <field name="fromDate"><default-field title="From"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+            <field name="hours" align="right" show-total="sum"><default-field title="Hours"><display format="#,##0.##"/></default-field></field>
+            <field name="personName"><default-field title="Worker"><display/></default-field></field>
+            <field name="workEffortId"><default-field title="Task"><display text="${workEffortId ?? ''} ${workEffortName ?? ''}"/></default-field></field>
+            <field name="rateTypeEnumId"><default-field title="Rate Type"><display-entity entity-name="moqui.basic.Enumeration" key-field-name="enumId" also-hidden="false"/></default-field></field>
+            <field name="billable"><default-field title="Bill"><display text="${billable ? 'Y' : 'N'}"/></default-field></field>
+            <field name="clientHourRate" align="right"><conditional-field condition="ratesShown" title="Client Rate"><display format="#,##0.00"/></conditional-field></field>
+            <field name="clientAmount" align="right" show-total="sum"><conditional-field condition="ratesShown" title="Client Amount"><display format="#,##0.00"/></conditional-field></field>
+            <field name="vendorHourRate" align="right"><conditional-field condition="ratesShown &amp;&amp; vendorRateShown" title="Worker Rate"><display format="#,##0.00"/></conditional-field></field>
+            <field name="sheetStatusId"><default-field title="Week"><display-entity entity-name="moqui.basic.StatusItem" also-hidden="false"/></default-field></field>
+            <field name="invoiceId"><default-field title="Client Invoice">
+                <link url="editInvoice" text="${invoiceId}" link-type="anchor" condition="invoiceId" parameter-map="{invoiceId:invoiceId}"/></default-field></field>
+            <field name="vendorInvoiceId"><default-field title="Worker Invoice">
+                <link url="editInvoice" text="${vendorInvoiceId}" link-type="anchor" condition="vendorInvoiceId" parameter-map="{invoiceId:vendorInvoiceId}"/></default-field></field>
+            <field name="comments"><default-field title="Comments"><display/></default-field></field>
 
-            <field name="rootWorkEffortId"><header-field><hidden/></header-field><default-field><hidden/></default-field></field>
-            <field name="timeEntryId"><default-field><hidden/></default-field></field>
-            <field name="fromDate"><header-field show-order-by="true"><date-period allow-empty="true"/></header-field>
-                <conditional-field condition="entryEditable"><date-time/></conditional-field>
-                <default-field><display/></default-field>
-            </field>
-            <field name="thruDate"><header-field show-order-by="true"><date-period allow-empty="true"/></header-field>
-                <conditional-field condition="entryEditable"><date-time/></conditional-field>
-                <default-field><display/></default-field>
-            </field>
-            <field name="hours" align="right"><header-field show-order-by="true"/>
-                <conditional-field condition="entryEditable"><text-line size="6" format="0.00"/></conditional-field>
-                <default-field><display/></default-field>
-            </field>
-            <field name="partyId">
-                <default-field title="Worker"><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
-            <field name="clientPartyId">
-                <default-field title="Client"><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
-            <field name="workEffortId"><header-field title="Task" show-order-by="true"/>
-                <default-field><label text="WorkEffortNameTemplate"/><hidden/></default-field></field>
-
-            <field name="rateTypeEnumId">
-                <header-field title="Rate Type" show-order-by="true">
-                    <drop-down allow-empty="true"><entity-options key="${enumId}" text="${description}">
-                        <entity-find entity-name="moqui.basic.Enumeration">
-                            <econdition field-name="enumTypeId" value="RateType"/>
-                            <econdition field-name="enumId" operator="not-in" value="RatpPiece,RatpPieceOvertime,RatpPieceDoubleTime"/>
-                            <order-by field-name="description"/>
-                        </entity-find>
-                    </entity-options></drop-down>
-                </header-field>
-                <conditional-field condition="entryEditable">
-                    <drop-down allow-empty="true"><entity-options key="${enumId}" text="${description}">
-                        <entity-find entity-name="moqui.basic.Enumeration">
-                            <econdition field-name="enumTypeId" value="RateType"/>
-                            <econdition field-name="enumId" operator="not-in" value="RatpPiece,RatpPieceOvertime,RatpPieceDoubleTime"/>
-                            <order-by field-name="description"/>
-                        </entity-find>
-                    </entity-options></drop-down>
-                </conditional-field>
-                <default-field><display-entity entity-name="moqui.basic.Enumeration" key-field-name="enumId"/></default-field>
-            </field>
-            <field name="rateAmountId"><default-field title="Client Hour Rate">
-                <display-entity text="C: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount" use-cache="true"/>
-            </default-field></field>
-            <field name="vendorRateAmountId"><default-field title="Vendor Hour Rate">
-                <display-entity text="V: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount" use-cache="true"/>
-            </default-field></field>
-
-            <field name="comments">
-                <header-field show-order-by="true"/>
-                <conditional-field condition="entryEditable"><text-area cols="40" rows="3"/></conditional-field>
-                <default-field><display/></default-field>
-            </field>
-
-            <field name="invoiceId">
-                <header-field show-order-by="true"/>
-                <default-field title="Client Invoice">
-                    <link url="editInvoice" text="C: ${invoiceId}" link-type="anchor" condition="invoiceId" parameter-map="{invoiceId:invoiceId}"/>
-                </default-field>
-            </field>
-            <field name="vendorInvoiceId">
-                <header-field show-order-by="true"/>
-                <default-field title="Vendor Invoice">
-                    <link url="editInvoice" text="V: ${vendorInvoiceId}" link-type="anchor" condition="vendorInvoiceId" parameter-map="{invoiceId:vendorInvoiceId}"/>
-                </default-field>
-            </field>
-
-            <field name="findButton" align="right"><header-field title="Find"><submit/></header-field>
-                <conditional-field condition="entryEditable" title="Update"><submit/></conditional-field>
-                <default-field><hidden/></default-field>
-            </field>
-
-            <form-list-column><field-ref name="fromDate"/><field-ref name="thruDate"/></form-list-column>
-            <form-list-column><field-ref name="hours"/></form-list-column>
-            <form-list-column><field-ref name="partyId"/><field-ref name="clientPartyId"/></form-list-column>
-            <form-list-column><field-ref name="workEffortId"/></form-list-column>
-            <form-list-column><field-ref name="rateTypeEnumId"/><field-ref name="rateAmountId"/>
-                <field-ref name="vendorRateAmountId"/></form-list-column>
-            <form-list-column><field-ref name="comments"/></form-list-column>
-            <form-list-column><field-ref name="invoiceId"/><field-ref name="vendorInvoiceId"/></form-list-column>
-            <form-list-column><field-ref name="findButton"/></form-list-column>
+            <columns>
+                <column><field-ref name="timeEntryId"/></column>
+                <column><field-ref name="fromDate"/></column>
+                <column><field-ref name="hours"/></column>
+                <column><field-ref name="personName"/></column>
+                <column><field-ref name="workEffortId"/></column>
+                <column><field-ref name="rateTypeEnumId"/></column>
+                <column><field-ref name="billable"/></column>
+                <column><field-ref name="clientHourRate"/></column>
+                <column><field-ref name="clientAmount"/></column>
+                <column><field-ref name="vendorHourRate"/></column>
+                <column><field-ref name="sheetStatusId"/></column>
+                <column><field-ref name="invoiceId"/></column>
+                <column><field-ref name="vendorInvoiceId"/></column>
+                <column><field-ref name="comments"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

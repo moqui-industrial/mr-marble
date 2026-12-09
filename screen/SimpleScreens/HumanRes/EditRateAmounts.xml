@@ -15,12 +15,21 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Rates" default-menu-index="7" menu-image="/hmstatic/images/rates-internet16.png">
 
-    <transition name="createRateAmount"><service-call name="create#mantle.humanres.rate.RateAmount" in-map="context"/>
-        <default-response url="."/></transition>
+    <!-- Rates through mantle.humanres.RateServices (MR-Upgrade §6.1): a client billing or contractor's rate for one who manages
+        money (check#Money), an employee's pay rate with PAYROLL_EDIT and never one's own (get#PayRateAccess), a costing rate by
+        finance administration; a rate ends (its thru date now) rather than being deleted, so the time it priced keeps it -->
+    <transition name="createRateAmount"><service-call name="mantle.humanres.RateServices.create#RateAmount" in-map="context"/>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="updateRateAmount"><service-call name="mantle.humanres.RateServices.update#RateAmount" in-map="context"/>
-        <default-response url="."/></transition>
-    <transition name="deleteRateAmount"><service-call name="delete#mantle.humanres.rate.RateAmount" in-map="context"/>
-        <default-response url="."/></transition>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="endRateAmount">
+        <actions>
+            <entity-find-one entity-name="mantle.humanres.rate.RateAmount" value-field="endRate"/>
+            <if condition="endRate == null"><return error="true" message="Rate ${rateAmountId} not found"/></if>
+            <service-call name="mantle.humanres.RateServices.update#RateAmount"
+                    in-map="{rateAmountId:rateAmountId, rateAmount:endRate.rateAmount, fromDate:endRate.fromDate, thruDate:ec.user.nowTimestamp}"/>
+        </actions>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition name="getPersonList">
         <actions>
@@ -43,8 +52,26 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <actions>
+        <!-- the rates the user may read (check#RateAccess, MR-Upgrade §6.1): client billing and contractors' rates to those who
+            manage money, an employee's pay rate to PAYROLL_VIEW too (get#PayRateAccess), costing rates to either -->
+        <service-call name="mantle.work.ProjectBillingServices.check#RateAccess" in-map="{need:'none'}" out-map="rateAccess"/>
+        <set field="ratePurposes" from="[rateAccess.client ? 'RaprClient' : null, rateAccess.worker ? 'RaprVendor' : null, rateAccess.cost ? 'RaprCost' : null].filter(Boolean)"/>
         <entity-find entity-name="mantle.humanres.rate.RateAmount" list="rateAmountList">
-            <search-form-inputs default-order-by="rateTypeEnumId,ratePurposeEnumId"/></entity-find>
+            <search-form-inputs default-order-by="rateTypeEnumId,ratePurposeEnumId"/>
+            <econdition field-name="ratePurposeEnumId" operator="in" from="ratePurposes.length ? ratePurposes : ['_NA_']"/></entity-find>
+        <script><![CDATA[
+            // a worker rate of an employee is their pay: hidden without PAYROLL_VIEW; with it alone (payOnly), only employees' rates
+            const vendorParties = Array.from(new Set(Array.from(rateAmountList).filter(row => row.ratePurposeEnumId === 'RaprVendor' && row.partyId).map(row => row.partyId)))
+            const pay = vendorParties.length ? ec.service.sync().name('mantle.humanres.EmploymentServices.get#PayRateAccess').parameters({partyIdList: vendorParties}).call() || {} : {}
+            const hidden = new Set(Array.from(pay.hiddenPartyIds || []))
+            const employees = new Set(Array.from(pay.employeePartyIds || []))
+            rateAmountList = Array.from(rateAmountList).filter(row => {
+                if (row.ratePurposeEnumId !== 'RaprVendor') return true
+                if (row.partyId && hidden.has(row.partyId)) return false
+                return !rateAccess.payOnly || (!!row.partyId && employees.has(row.partyId))
+            })
+            rateProjectList = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectList()
+        ]]></script>
         
         <entity-find entity-name="mantle.ledger.config.PartyAcctgPreference" list="partyAcctgPreferenceList"/>
         <set field="currencyUomIdList" from="[]"/>
@@ -53,7 +80,8 @@ along with this software (see the LICENSE.md file). If not, see
         </iterate>
     </actions>
     <widgets>
-        <container-dialog id="AddRateAmountDialog" button-text="Add Rate Amount" width="700">
+        <label text="Rates are for those who manage money or payroll" type="p" condition="!ratePurposes.length"/>
+        <container-dialog id="AddRateAmountDialog" button-text="Add Rate Amount" width="700" condition="ratePurposes.length">
             <form-single name="CreateRateAmount" transition="createRateAmount">
                 <field name="rateAmountId"><default-field><hidden/></default-field></field>
                 <field name="timePeriodUomId"><default-field><hidden default-value="TF_hr"/></default-field></field>
@@ -68,11 +96,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </default-field></field>
 
                 <field name="workEffortId"><default-field title="Project"><drop-down allow-empty="true">
-                    <entity-options key="${workEffortId}" text="${workEffortId} - ${workEffortName}">
-                        <entity-find entity-name="mantle.work.effort.WorkEffort">
-                            <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
-                            <order-by field-name="workEffortId"/></entity-find>
-                    </entity-options>
+                    <list-options list="rateProjectList" key="${workEffortId}" text="${workEffortId} - ${workEffortName}"/>
                 </drop-down></default-field></field>
                 <field name="partyId"><default-field title="Person">
                     <drop-down><dynamic-options transition="getPersonList" server-search="true" min-length="2"/></drop-down>
@@ -121,11 +145,7 @@ along with this software (see the LICENSE.md file). If not, see
             </field>
             <field name="workEffortId">
                 <header-field title="Project" show-order-by="true"><drop-down allow-empty="true">
-                    <entity-options key="${workEffortId}" text="${workEffortId}">
-                        <entity-find entity-name="mantle.work.effort.WorkEffort">
-                            <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
-                            <order-by field-name="workEffortId"/></entity-find>
-                    </entity-options>
+                    <list-options list="rateProjectList" key="${workEffortId}" text="${workEffortId}"/>
                 </drop-down></header-field>
                 <default-field><display-entity entity-name="mantle.work.effort.WorkEffort" text="${workEffortId} - ${workEffortName}"/></default-field></field>
             <field name="partyId" print-width="20" print-width-type="percent">
@@ -172,6 +192,8 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="findButton"><header-field title="Find"><submit/></header-field></field>
             <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+            <field name="endButton"><default-field title="">
+                <link url="endRateAmount" text="End" link-type="hidden-form" parameter-map="{rateAmountId:rateAmountId}" condition="!thruDate"/></default-field></field>
 
             <columns>
                 <column><field-ref name="rateTypeEnumId"/></column>
@@ -184,6 +206,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <column><field-ref name="workEffortId"/></column>
                 <column><field-ref name="emplPositionClassId"/></column>
                 <column><field-ref name="workTypeEnumId"/></column>
+                <column><field-ref name="endButton"/></column>
                 <column><field-ref name="findButton"/></column>
             </columns>
             <columns type="mobile">

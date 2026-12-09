@@ -42,19 +42,17 @@ function taskCondition(parameters) {
     return given.length ? cf.makeCondition(given, "and") : null
 }
 
-// The tasks a queue finds, as the list finds them: tasks only, in the projects the user may see (projectIds) or none
-function taskFind(formListFindId, projectIds) {
+// The tasks a queue finds, as the list finds them: tasks only, those the user sees (visibleCondition: WorkScreens.js
+// taskCondition, by get#VisibleProjectInfo)
+function taskFind(formListFindId, visibleCondition) {
     return listFind.queueFind("mantle.work.effort.PartyTaskSummary", formListFindId, {
         keyFields: "workEffortId",
         more: (p, find) =>
-            find
-                .condition("workEffortTypeEnumId", "WetTask")
-                .condition(cf.makeCondition("rootWorkEffortId", "in", projectIds?.length ? projectIds : ["_NA_"], true))
-                .condition(taskCondition(p))
+            find.condition("workEffortTypeEnumId", "WetTask").condition(visibleCondition).condition(taskCondition(p))
     })
 }
 
-const taskLinks = (activeId, projectIds) =>
-    listFind.queueLinks(QUEUES, activeId, id => taskFind(id, projectIds).count(), {cacheName: "FindTask"})
+const taskLinks = (activeId, visibleCondition) =>
+    listFind.queueLinks(QUEUES, activeId, id => taskFind(id, visibleCondition).count(), {cacheName: "FindTask"})
 
 ;({QUEUES, taskCondition, taskFind, taskLinks})

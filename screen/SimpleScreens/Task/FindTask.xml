@@ -23,15 +23,133 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="createTask"><service-call name="mantle.work.TaskServices.create#Task" in-map="context"/>
         <default-response url="../TaskSummary"/></transition>
+    <!-- the quick-add row (MR-Upgrade §6.12): the task is made and the cursor is back on its name for the next one -->
+    <transition name="quickAddTask">
+        <actions><script><![CDATA[
+            const work = ec.resource.script('component://mr-marble/template/work/WorkScreens.js')
+            const due = work.day(estimatedCompletionDate)
+            if (due === undefined) ec.message.addError(ec.l10n.localize('Not a date: use yyyy-MM-dd'))
+            else if (!workEffortName || !String(workEffortName).trim()) ec.message.addError(ec.l10n.localize('A task needs a name'))
+            else {
+                const out = ec.service.sync().name('mantle.work.TaskServices.create#Task').parameters({rootWorkEffortId: rootWorkEffortId || null,
+                    workEffortName: String(workEffortName).trim(), priority: priority || 5, estimatedCompletionDate: due,
+                    assignToPartyId: assignToMe === 'Y' ? ec.user.userAccount?.partyId : null}).call()
+                if (!ec.message.hasError()) ec.message.addMessage(ec.resource.expand('Task ${id} added', '', {id: out?.workEffortId}), 'success')
+            }
+            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindTask')
+        ]]></script></actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
 
-    <!-- row selection action form transitions -->
-    <transition name="updateTask"><service-call name="mantle.work.TaskServices.update#Task" in-map="context"/>
-        <default-response url="."/></transition>
-    <transition name="addWorkEffortParty"><service-call name="mantle.work.WorkEffortServices.add#WorkEffortParty" in-map="context"/>
-        <default-response url="."/></transition>
+    <!-- a row's due date or priority edited in place (m-editable): update#Task, which checks that the user may change the
+        task (get#TaskAccess); the answer is the value as the row shows it -->
+    <transition name="updateTaskRow">
+        <parameter name="workEffortId"/><parameter name="field"/>
+        <actions><script><![CDATA[
+            const work = ec.resource.script('component://mr-marble/template/work/WorkScreens.js')
+            const value = ec.web.parameters.value ?? ''
+            let shown = ''
+            if (field === 'due') {
+                const due = work.day(value)
+                if (due === undefined) ec.message.addError(ec.l10n.localize('Not a date: use yyyy-MM-dd'))
+                else {
+                    ec.service.sync().name('mantle.work.TaskServices.update#Task').parameters({workEffortId, estimatedCompletionDate: due}).call()
+                    shown = due == null ? '' : ec.l10n.format(due, 'yyyy-MM-dd')
+                }
+            } else if (field === 'priority') {
+                if (!/^[1-9]$/.test(String(value).trim())) ec.message.addError(ec.l10n.localize('A priority is 1 (highest) to 9 (lowest)'))
+                else {
+                    ec.service.sync().name('mantle.work.TaskServices.update#Task').parameters({workEffortId, priority: Number(String(value).trim())}).call()
+                    shown = String(value).trim()
+                }
+            } else ec.message.addError(ec.resource.expand('${field} is not edited in the row', '', {field}))
+            if (!ec.message.hasError()) ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindTask')
+            ec.web.sendTextResponse(shown)
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="taskPriorities" read-only="true">
+        <actions><script>ec.web.sendJsonResponse({1: '1', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9'})</script></actions>
+        <default-response type="none"/>
+    </transition>
+
+    <!-- The selected tasks (row-selection, MR-Upgrade §5.3, §6.1): each on its own, with a message for each, through the Mantle
+        services that check the user may change the task (get#TaskAccess): Assign (replace#WorkEffortParty, the one Assignee),
+        Status (set#TaskStatus, along the task's flow) and Update (update#Task: project, milestone, parent, priority, purpose, due) -->
+    <transition name="actOnSelected">
+        <parameter name="selectedTaskIds"/><parameter name="selectedAction"/><parameter name="keep"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const work = ec.resource.script('component://mr-marble/template/work/WorkScreens.js')
+            const p = ec.web.parameters
+            const items = []
+            let verb = 'changed'
+            const due = work.day(p.estimatedCompletionDate)
+            for (const workEffortId of selection.keys(selectedTaskIds)) {
+                const label = `Task ${workEffortId}`
+                if (selectedAction === 'assign') {
+                    verb = 'assigned'
+                    if (!p.partyId) { items.push({label, refused: ec.l10n.localize('choose a person')}); continue }
+                    items.push({label, service: 'mantle.work.WorkEffortServices.replace#WorkEffortParty',
+                        parameters: {workEffortId, roleTypeId: 'Assignee', newPartyId: p.partyId, statusId: 'WeptAssigned'}})
+                } else if (selectedAction === 'status') {
+                    verb = 'changed'
+                    if (!p.statusId) { items.push({label, refused: ec.l10n.localize('choose a status')}); continue }
+                    items.push({label, service: 'mantle.work.TaskServices.set#TaskStatus',
+                        parameters: {workEffortId, statusId: p.statusId, resolutionEnumId: p.resolutionEnumId || null}})
+                } else if (selectedAction === 'update') {
+                    verb = 'updated'
+                    if (due === undefined) { items.push({label, refused: ec.l10n.localize('Not a date: use yyyy-MM-dd')}); continue }
+                    const fields = {workEffortId}
+                    for (const name of ['rootWorkEffortId', 'milestoneWorkEffortId', 'parentWorkEffortId', 'priority', 'purposeEnumId'])
+                        if (p[name] != null && String(p[name]) !== '') fields[name] = p[name]
+                    if (due) fields.estimatedCompletionDate = due
+                    if (Object.keys(fields).length === 1) { items.push({label, refused: ec.l10n.localize('nothing to change')}); continue }
+                    items.push({label, service: 'mantle.work.TaskServices.update#Task', parameters: fields})
+                } else items.push({label, refused: `no action ${selectedAction}`})
+            }
+            selection.run(items, verb)
+            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindTask')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
     <transition name="removeWorkEffortParty"><service-call name="mantle.work.WorkEffortServices.remove#WorkEffortParty" in-map="context"/>
         <default-response url="."/></transition>
 
+    <!-- the board, calendar and tree views (D13: a second view, never the default), as JSON: a card to another column is its
+        status (set#TaskStatus, along its flow), a task to another day its due date (update#Task), a row in the tree its parent
+        (move#Task); each checks the user may change the task -->
+    <transition name="moveCard">
+        <actions><script><![CDATA[
+            const groupBy = groupField || 'statusId'
+            if (groupBy !== 'statusId') ec.message.addError(ec.l10n.localize('Only the status changes on the board'))
+            else ec.service.sync().name('mantle.work.TaskServices.set#TaskStatus').parameters({workEffortId: workEffortId, statusId: ec.web.parameters.statusId}).call()
+            if (!ec.message.hasError()) ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindTask')
+            ec.web.sendJsonResponse(ec.message.hasError() ? {} : {messageInfos: [{type: 'success', message: ec.resource.expand('Task ${workEffortId} moved', '', {workEffortId})}]})
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="moveDue">
+        <actions><script><![CDATA[
+            const due = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').day(estimatedCompletionDate)
+            if (!due) ec.message.addError(ec.l10n.localize('Drop the task on a day'))
+            else ec.service.sync().name('mantle.work.TaskServices.update#Task').parameters({workEffortId: workEffortId, estimatedCompletionDate: due}).call()
+            if (!ec.message.hasError()) ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindTask')
+            ec.web.sendJsonResponse(ec.message.hasError() ? {} : {messageInfos: [{type: 'success', message: ec.resource.expand('Task ${workEffortId} due ${day}', '',
+                {workEffortId, day: ec.l10n.format(due, 'yyyy-MM-dd')})}]})
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="moveTask" method="post">
+        <actions><script><![CDATA[
+            ec.service.sync().name('mantle.work.TaskServices.move#Task').parameters({workEffortId: workEffortId,
+                parentWorkEffortId: parentWorkEffortId || null, previousSiblingId: previousSiblingId || null}).call()
+            ec.web.sendJsonResponse(ec.message.hasError() ? {} : {messageInfos: [{type: 'success', message: ec.resource.expand('Task ${workEffortId} moved', '', {workEffortId})}]})
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
 
     <!-- server search transitions -->
     <transition name="getProjectMilestones">
@@ -63,20 +181,17 @@ along with this software (see the LICENSE.md file). If not, see
     <pre-actions><set field="html_title" value="Find Task"/></pre-actions>
     
     <actions>
-        <entity-find entity-name="mantle.work.effort.WorkEffortAndParty" list="myProjectList">
-            <econditions combine="or">
-                <econdition field-name="visibilityEnumId" operator="in" value="WevGeneral,WevAllUsers"/>
-                <econditions><date-filter/><econdition field-name="partyId" from="ec.user.userAccount.partyId"/></econditions>
-            </econditions>
-            <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
-            <order-by field-name="workEffortId"/>
-        </entity-find>
-        <set field="myProjectIds" from="myProjectList.map(it => it.workEffortId)"/>
-        <!-- the queues (saved finds) with their counts, and the list's conditions beyond its find fields -->
+        <!-- the projects and tasks the user sees (get#VisibleProjectInfo, MR-Upgrade §6.1); the queues (saved finds) with their
+            counts; the list's conditions beyond its find fields; the find kept by the selected-row actions -->
         <script>
+            const work = ec.resource.script('component://mr-marble/template/work/WorkScreens.js')
+            const vis = work.visible()
+            myProjectList = work.projectList(vis)
+            taskVisibleCondition = work.taskCondition(vis)
             const workQueues = ec.resource.script('component://mr-marble/template/work/WorkQueues.js')
-            queueLinks = workQueues.taskLinks(formListFindId, myProjectIds)
+            queueLinks = workQueues.taskLinks(formListFindId, taskVisibleCondition)
             taskListCondition = workQueues.taskCondition({assignedToMe, unassigned, dueThisWeek, onlyOverdue})
+            keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
         </script>
 
         <if condition="!queryString"><then>
@@ -87,7 +202,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition field-name="workEffortTypeEnumId" value="WetTask"/>
                 <!-- assigned to me, unassigned, due, overdue (template/work/WorkQueues.js) -->
                 <econdition-object field="taskListCondition"/>
-                <econdition field-name="rootWorkEffortId" operator="in" from="myProjectIds" or-null="true"/><!-- only tasks in allowed projects -->
+                <econdition-object field="taskVisibleCondition"/><!-- only the tasks the user sees -->
                 <select-field field-name="rootWorkEffortId,milestoneWorkEffortId,parentWorkEffortId,workEffortId"/>
                 <select-field field-name="workEffortName,priority,purposeEnumId,statusId,resolutionEnumId,ownerPartyId"/>
                 <select-field field-name="estimatedCompletionDate,estimatedWorkTime,remainingWorkTime,actualWorkTime,lastUpdatedStamp"/>
@@ -132,7 +247,7 @@ along with this software (see the LICENSE.md file). If not, see
             <entity-find entity-name="mantle.work.effort.PartyTaskSummary" list="taskList">
                 <search-form-inputs default-order-by="priority,workEffortId" input-fields-map="searchInputs"/>
                 <econdition field-name="workEffortId" operator="in" from="workEffortIdList"/>
-                <econdition field-name="rootWorkEffortId" operator="in" from="myProjectIds" or-null="true"/><!-- only tasks in allowed projects -->
+                <econdition-object field="taskVisibleCondition"/><!-- only the tasks the user sees -->
                 <econdition field-name="workEffortTypeEnumId" value="WetTask"/>
                 <econdition-object field="taskListCondition"/>
                 <select-field field-name="rootWorkEffortId,milestoneWorkEffortId,parentWorkEffortId,workEffortId"/>
@@ -165,8 +280,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <field-layout><field-row-big><field-ref name="queryString"/><field-ref name="submitButton"/></field-row-big></field-layout>
             </form-single>
         </row-col><row-col lg="2" md="2" style="text-right">
-            <container-dialog id="NewTaskContainer" button-text="New Task">
-                <form-single name="NewTaskForm" transition="createTask">
+            <!-- stays open for the next task (F7) -->
+            <container-dialog id="NewTaskContainer" button-text="New Task" keep-open="true" keep-values="rootWorkEffortId,milestoneWorkEffortId">
+                <form-single name="NewTaskForm" transition="createTask" focus-field="workEffortName">
                     <field name="rootWorkEffortId"><default-field title="Project"><drop-down allow-empty="true">
                         <list-options list="myProjectList" key="${workEffortId}" text="WorkEffortNameTemplate"/>
                     </drop-down></default-field></field>
@@ -227,10 +343,27 @@ along with this software (see the LICENSE.md file). If not, see
             </container-dialog>
         </row-col></container-row>
 
+        <!-- the quick-add row (MR-Upgrade §6.12): a name, the project, due and priority, Enter adds it and the cursor is back on the
+            name -->
+        <form-single name="QuickAddTask" transition="quickAddTask" focus-field="workEffortName">
+            <field name="workEffortName"><default-field title="New task"><text-line size="40"/></default-field></field>
+            <field name="rootWorkEffortId" from="rootWorkEffortId"><default-field title="Project"><drop-down allow-empty="true">
+                <list-options list="myProjectList" key="${workEffortId}" text="WorkEffortNameTemplate"/></drop-down></default-field></field>
+            <field name="estimatedCompletionDate" from="null"><default-field title="Due"><date-time type="date" format="yyyy-MM-dd"/></default-field></field>
+            <field name="priority" from="5"><default-field title="Pri"><drop-down>
+                <option key="1"/><option key="2"/><option key="3"/><option key="4"/><option key="5"/>
+                <option key="6"/><option key="7"/><option key="8"/><option key="9"/></drop-down></default-field></field>
+            <field name="assignToMe"><default-field title=""><check><option key="Y" text="Mine"/></check></default-field></field>
+            <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+            <field-layout><field-row-big><field-ref name="workEffortName"/><field-ref name="rootWorkEffortId"/><field-ref name="estimatedCompletionDate"/>
+                <field-ref name="priority"/><field-ref name="assignToMe"/><field-ref name="submitButton"/></field-row-big></field-layout>
+        </form-single>
+
         <!-- One line a row (MR-Upgrade §5.3): id, name, status, who, due, then the rest; Enter opens the task, peek shows its
             summary -->
         <form-list name="ListTasks" list="taskList" skip-form="true" header-dialog="true" saved-finds="true" select-columns="true"
-                show-page-size="true" show-csv-button="true" show-xlsx-button="true" row-open-field="workEffortId" peek-url="../TaskSummary">
+                show-page-size="true" show-csv-button="true" show-xlsx-button="true" row-open-field="workEffortId" peek-url="../TaskSummary"
+                views="list,board,calendar,tree">
             <row-actions>
                 <entity-find entity-name="mantle.work.effort.WorkEffortAndPartyDetail" list="weapdList">
                     <date-filter/><econdition field-name="workEffortId"/>
@@ -242,67 +375,41 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="rowHidden" from="ec.resource.script('component://mr-marble/template/party/RecordScope.js').taskHidden(workEffortId)"/>
             </row-actions>
 
-            <row-selection id-field="workEffortId">
-                <!-- assign, unassign, move to milestone (if project selected); update priority, status, resolution, purpose, due date (est compl) - with form-single attr to not send empty fields -->
+            <!-- the selected tasks, each on its own with its result (actOnSelected); the find is kept -->
+            <row-selection id-field="workEffortId" parameter="selectedTaskIds" list-mode="true">
                 <action>
-                    <dialog button-text="Assign" title="Assign Selected Tasks to Party"/>
-                    <form-single name="AssignTaskSelected" transition="addWorkEffortParty" pass-through-parameters="true">
-                        <field name="partyId"><default-field title="Person">
+                    <dialog button-text="Assign" title="Assign the Selected Tasks"/>
+                    <form-single name="AssignTaskSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'assign'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="partyId"><default-field title="Assignee">
                             <drop-down><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
                         </default-field></field>
-                        <field name="roleTypeId"><default-field title="Role">
-                            <drop-down no-current-selected-key="Assignee">
-                                <entity-options key="${roleTypeId}" text="${description}">
-                                    <entity-find entity-name="mantle.party.RoleGroupMemberAndType" cache="true">
-                                        <econdition field-name="roleGroupEnumId" value="RgpTask"/>
-                                        <order-by field-name="description"/></entity-find></entity-options>
-                            </drop-down>
-                        </default-field></field>
-
-                        <field name="expectationEnumId"><default-field title="Expectation">
-                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                                <set field="enumTypeId" value="WorkEffortPartyExpectation"/><set field="allowEmpty" value="true"/></widget-template-include>
-                        </default-field></field>
-                        <field name="emplPositionClassId">
-                            <default-field title="Position Class"><drop-down allow-empty="true"><entity-options key="${emplPositionClassId}" text="${title}">
-                                <entity-find entity-name="EmplPositionClass"/></entity-options></drop-down></default-field>
-                        </field>
-                        <field name="statusId" from="'WeptAssigned'"><default-field title="Status">
+                        <field name="submitButton"><default-field title="Assign"><submit/></default-field></field>
+                    </form-single>
+                </action>
+                <action>
+                    <dialog button-text="Status" title="Status of the Selected Tasks"/>
+                    <form-single name="StatusTaskSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'status'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="statusId" from="null"><default-field title="Status">
                             <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                                <set field="statusTypeId" value="WorkEffortParty"/></widget-template-include>
+                                <set field="statusTypeId" value="WorkEffort"/></widget-template-include>
                         </default-field></field>
-
-                        <field name="submitButton"><default-field title="Assign Selected Tasks"><submit/></default-field></field>
+                        <field name="resolutionEnumId"><default-field title="Resolution">
+                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                <set field="enumTypeId" value="WorkEffortResolution"/><set field="allowEmpty" value="true"/></widget-template-include>
+                        </default-field></field>
+                        <field name="submitButton"><default-field title="Change Status"><submit/></default-field></field>
                     </form-single>
                 </action>
                 <action>
-                    <dialog button-text="Un-Assign" title="Un-Assign Selected Tasks from Party"/>
-                    <form-single name="UnAssignTaskSelected" transition="removeWorkEffortParty" pass-through-parameters="true">
-                        <field name="partyId"><default-field title="Person">
-                            <drop-down><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
-                        </default-field></field>
-                        <field name="roleTypeId"><default-field title="Role">
-                            <drop-down allow-empty="true">
-                                <entity-options key="${roleTypeId}" text="${description}">
-                                    <entity-find entity-name="mantle.party.RoleGroupMemberAndType" cache="true">
-                                        <econdition field-name="roleGroupEnumId" value="RgpTask"/>
-                                        <order-by field-name="description"/></entity-find></entity-options>
-                            </drop-down>
-                        </default-field></field>
-
-                        <field name="submitButton"><default-field title="Un-Assign Selected Tasks"><submit/></default-field></field>
-                    </form-single>
-                </action>
-                <action>
-                    <dialog button-text="Update" title="Update Selected Tasks"/>
-                    <form-single name="UpdateTaskSelected" transition="updateTask" exclude-empty-fields="true" pass-through-parameters="true">
-                        <field name="projectNote"><conditional-field title="" condition="!rootWorkEffortId">
-                            <label text="Selecting a Project will move tasks to that Project. If updating Project, Milestone, or Parent Task first select a Project in the Find Options and submit the form." type="strong" style="text-danger"/>
-                        </conditional-field><default-field>
-                            <label text="Viewing Project: ${rootWorkEffortId}" type="strong"/>
-                            <label text="Selecting a different Project will move tasks to that Project." type="strong" style="text-warning"/>
-                        </default-field></field>
-                        <field name="rootWorkEffortId"><default-field title="Project">
+                    <dialog button-text="Update" title="Update the Selected Tasks"/>
+                    <form-single name="UpdateTaskSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'update'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="rootWorkEffortId" from="null"><default-field title="Move to Project">
                             <drop-down allow-empty="true">
                                 <list-options list="myProjectList" key="${workEffortId}" text="WorkEffortNameTemplate"/></drop-down>
                         </default-field></field>
@@ -318,25 +425,17 @@ along with this software (see the LICENSE.md file). If not, see
                                     <depends-on field="rootWorkEffortId"/></dynamic-options>
                             </drop-down>
                         </default-field></field>
-                        <field name="priority"><default-field>
+                        <field name="priority" from="null"><default-field>
                             <drop-down allow-empty="true">
                                 <option key="1"/><option key="2"/><option key="3"/><option key="4"/><option key="5"/>
                                 <option key="6"/><option key="7"/><option key="8"/><option key="9"/></drop-down>
                         </default-field></field>
-                        <field name="purposeEnumId"><default-field title="Purpose">
+                        <field name="purposeEnumId" from="null"><default-field title="Purpose">
                             <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                                 <set field="enumTypeId" value="WorkEffortPurpose"/><set field="parentEnumId" value="WetTask"/>
                                 <set field="allowEmpty" value="true"/></widget-template-include>
                         </default-field></field>
-                        <field name="statusId" from="null"><default-field title="Status">
-                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                                <set field="statusTypeId" value="WorkEffort"/><set field="allowEmpty" value="true"/></widget-template-include>
-                        </default-field></field>
-                        <field name="resolutionEnumId"><default-field title="Resolution">
-                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                                <set field="enumTypeId" value="WorkEffortResolution"/><set field="allowEmpty" value="true"/></widget-template-include>
-                        </default-field></field>
-                        <field name="estimatedCompletionDate">
+                        <field name="estimatedCompletionDate" from="null">
                             <default-field title="Due Date"><date-time type="date" format="yyyy-MM-dd"/></default-field></field>
                         <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
                     </form-single>
@@ -354,8 +453,13 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="onlyOverdue"><header-field title="Overdue">
                 <check><option key="true" text="Due date passed"/></check></header-field></field>
 
-            <field name="priority">
+            <!-- priority and due edited in the row (updateTaskRow: update#Task, which checks the user may change the task) -->
+            <field name="priority" align="right">
                 <header-field show-order-by="true"><range-find/></header-field>
+                <conditional-field condition="!rowHidden &amp;&amp; _moquiRowType != 'total'" title="Pri">
+                    <editable id="TaskPriority_${workEffortId}" text="${priority ?? ''}" transition="updateTaskRow" widget-type="select"
+                            parameter-name="value" parameter-map="{workEffortId:workEffortId, field:'priority'}">
+                        <editable-load transition="taskPriorities"/></editable></conditional-field>
                 <default-field title="Pri"><display/></default-field>
             </field>
             <field name="workEffortId" print-width="10" print-width-type="characters">
@@ -435,6 +539,9 @@ along with this software (see the LICENSE.md file). If not, see
             </default-field></field>
             <field name="estimatedCompletionDate" print-width="10" print-width-type="characters">
                 <header-field title="Due Date" show-order-by="true"><date-period/></header-field>
+                <conditional-field condition="!rowHidden &amp;&amp; _moquiRowType != 'total'" title="Due Date">
+                    <editable id="TaskDue_${workEffortId}" text="${estimatedCompletionDate ? ec.l10n.format(estimatedCompletionDate, 'yyyy-MM-dd') : ''}"
+                            transition="updateTaskRow" parameter-name="value" parameter-map="{workEffortId:workEffortId, field:'due'}"/></conditional-field>
                 <default-field><display format="yyyy-MM-dd"/></default-field>
             </field>
             <field name="lastUpdatedStamp">
@@ -483,6 +590,15 @@ along with this software (see the LICENSE.md file). If not, see
                 <column><field-ref name="workEffortName"/></column>
                 <column><field-ref name="statusId"/></column>
             </columns>
+
+            <!-- D13: board (by status), calendar (by due date) and tree (by parent), a second view of the same find; the list
+                is what opens -->
+            <view-board group-field="statusId" card-title-field="workEffortName" card-fields="workEffortId,assigned" badge-field="priority"
+                    sum-field="estimatedWorkTime" key-fields="workEffortId" transition="moveCard" all-rows="true"/>
+            <view-calendar start-field="estimatedCompletionDate" title-field="workEffortName" color-field="statusId" key-fields="workEffortId"
+                    transition="moveDue" card-fields="workEffortId,assigned"/>
+            <view-tree parent-field="parentWorkEffortId" key-fields="workEffortId" rollup-fields="estimatedWorkTime,actualWorkTime"
+                    transition="moveTask"/>
         </form-list>
 
         <label text="Full search used: ${queryString}" condition="queryString"/>

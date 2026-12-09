@@ -50,6 +50,9 @@ along with this software (see the LICENSE.md file). If not, see
 
         <set field="entryEditable" from="timeEntry?.invoiceId == null &amp;&amp; timeEntry?.vendorInvoiceId == null"/>
         <set field="hasRatePermission" from="clockInMode ? false : ec.user.hasPermission('TIME_ENTRY_RATE')"/>
+        <!-- an employee's worker rate is their pay: shown only with PAYROLL_VIEW too (get#PayRateAccess, MR-Upgrade §6.1) -->
+        <service-call name="mantle.humanres.EmploymentServices.get#PayRateAccess" in-map="{partyIdList:[partyId]}" out-map="payAccess"/>
+        <set field="workerRatePermission" from="hasRatePermission &amp;&amp; (!Array.from(payAccess.employeePartyIds || []).includes(partyId) || !!payAccess.canViewPay)"/>
     </actions>
     <widgets>
         <form-single name="AddTimeForm" transition="recordTimeEntry" map="timeEntry">
@@ -142,12 +145,12 @@ along with this software (see the LICENSE.md file). If not, see
             </conditional-field></field>
 
             <field name="vendorHourRate">
-                <conditional-field title="Worker Hour Rate" condition="entryEditable &amp;&amp; hasRatePermission">
+                <conditional-field title="Worker Hour Rate" condition="entryEditable &amp;&amp; workerRatePermission">
                     <text-line size="8" format="0.00"/></conditional-field>
-                <conditional-field title="Worker Hour Rate" condition="hasRatePermission">
+                <conditional-field title="Worker Hour Rate" condition="workerRatePermission">
                     <display format="0.00"/></conditional-field>
             </field>
-            <field name="vendorRateAmountId"><conditional-field title="Worker Hour Calc" condition="hasRatePermission">
+            <field name="vendorRateAmountId"><conditional-field title="Worker Hour Calc" condition="workerRatePermission">
                 <display-entity text="W: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
             </conditional-field></field>
 
@@ -163,12 +166,12 @@ along with this software (see the LICENSE.md file). If not, see
             </conditional-field></field>
 
             <field name="vendorPieceRate">
-                <conditional-field title="Worker Piece Rate" condition="entryEditable &amp;&amp; hasRatePermission">
+                <conditional-field title="Worker Piece Rate" condition="entryEditable &amp;&amp; workerRatePermission">
                     <text-line size="8" format="0.00#"/></conditional-field>
-                <conditional-field title="Worker Piece Rate" condition="hasRatePermission">
+                <conditional-field title="Worker Piece Rate" condition="workerRatePermission">
                     <display format="0.00#"/></conditional-field>
             </field>
-            <field name="vendorPieceRateAmountId"><conditional-field title="Worker Piece Calc" condition="hasRatePermission">
+            <field name="vendorPieceRateAmountId"><conditional-field title="Worker Piece Calc" condition="workerRatePermission">
                 <display-entity text="W: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
             </conditional-field></field>
             

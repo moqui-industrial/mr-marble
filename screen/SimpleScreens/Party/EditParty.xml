@@ -145,8 +145,15 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="createPartyNote"><service-call name="create#mantle.party.PartyNote"/>
         <default-response url="."/></transition>
-    <transition name="updatePartyNote"><service-call name="update#mantle.party.PartyNote"/>
-        <default-response url="."/></transition>
+    <!-- a note is changed by its author or a holder of RECORD_NOTE_ADMIN (MR-Upgrade §7: the full group, not ADMIN alone) -->
+    <transition name="updatePartyNote">
+        <actions>
+            <entity-find-one entity-name="mantle.party.PartyNote" value-field="storedNote"/>
+            <if condition="storedNote == null || (storedNote.userId != ec.user.userId &amp;&amp; !ec.user.hasPermission('RECORD_NOTE_ADMIN'))">
+                <return error="true" message="You may change only your own notes"/></if>
+            <service-call name="update#mantle.party.PartyNote" in-map="{partyId:partyId, noteDate:noteDate, noteText:noteText}"/>
+        </actions>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition name="createContent"><service-call name="mantle.party.PartyServices.create#PartyContent"/>
         <default-response url="."/></transition>
@@ -914,7 +921,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <set field="noteByWhen" from="ec.l10n.format(partyNote.noteDate, 'yyyy-MM-dd HH:mm')"/>
                     </actions><widgets>
                         <label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}" type="strong"/>
-                        <section name="UpdateNoteSection" condition="partyNote.userId == ec.user.userId || ec.user.isInGroup('ADMIN')"><widgets>
+                        <section name="UpdateNoteSection" condition="partyNote.userId == ec.user.userId || ec.user.hasPermission('RECORD_NOTE_ADMIN')"><widgets>
                             <container-dialog id="UpdateNoteContainer" button-text="Edit Note">
                                 <form-single name="UpdateNoteForm" transition="updatePartyNote" map="partyNote">
                                     <field name="partyId"><default-field><hidden/></default-field></field>

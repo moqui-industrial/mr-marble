@@ -1,0 +1,277 @@
+// The work screens' wiring to Mantle (MR-Upgrade §6.1, §6.12, plan/impl-projects.md), as MarbleErpWork users with authorization
+// on: Find Project lists a Work group project to a Work user of its organization (PROJECT_VIEW_ALL) and not to one of another
+// organization, whose post to the project's screens is refused (Project.xml's guard); Find Task's selected-row status goes
+// through set#TaskStatus, refused for the other organization's user; Task Summary's timer starts and stops (one running for each
+// person); Project Time Entries' bill dialog ticks the approved time with a rate and leaves out the time without one, and its
+// invoice is made of the ticked time. The rules themselves are Mantle's, tested there (mr-mantle test/work/WorkTaskAccess.spec.js).
+// Run: ./moq test mr-marble --spec WorkProjects
+const webroot = "component://webroot/screen/webroot.xml"
+const ORG = "SPEC_WP_ORG",
+    OTHER_ORG = "SPEC_WP_ORG2",
+    CLIENT = "SPEC_WP_CLIENT",
+    WORK = "SPEC_WP_WORK",
+    OUTSIDER = "SPEC_WP_OUTSIDER",
+    PROJECT = "SPEC_WP_PRJ",
+    TASK = "SPEC_WP_PRJ-1",
+    SHEET = "SPEC_WP_SHEET",
+    RATED = "SPEC_WP_TE_RATED",
+    UNRATED = "SPEC_WP_TE_NORATE"
+const DAY = 24 * 60 * 60 * 1000
+
+function sys(run) {
+    const wasDisabled = ec.artifactExecution.disableAuthz()
+    try {
+        return run()
+    } finally {
+        if (!wasDisabled) ec.artifactExecution.enableAuthz()
+    }
+}
+const make = (entity, values) =>
+    sys(() =>
+        ec.service
+            .sync()
+            .name("create#" + entity)
+            .parameters(values)
+            .call()
+    )
+const one = (entity, field, id) => sys(() => ec.entity.find(entity).condition(field, id).one())
+// a transition of a screen as posted, and the messages it gave
+function act(path, parameters) {
+    const out = ec.screen.makeTest().rootScreen(webroot).render(path, parameters, "post")
+    const messages = Array.from(ec.message.messages || [])
+    const errors = Array.from(out.errorMessages || []).join(" | ")
+    ec.message.clearAll()
+    return {errors, messages, text: out.output || ""}
+}
+function asUser(userId, run) {
+    login(userId.toLowerCase())
+    const wasDisabled = ec.artifactExecution.authzDisabled()
+    ec.artifactExecution.enableAuthz()
+    try {
+        return run()
+    } finally {
+        ec.message.clearAll()
+        if (wasDisabled) ec.artifactExecution.disableAuthz()
+        login("john.doe")
+    }
+}
+
+spec({
+    setupSpec() {
+        login("john.doe")
+        for (const [partyId, name, roleTypeId] of [
+            [ORG, "Wp Spec Org", "OrgInternal"],
+            [OTHER_ORG, "Wp Spec Other Org", "OrgInternal"],
+            [CLIENT, "Wp Spec Client", "Customer"]
+        ]) {
+            make("mantle.party.Party", {partyId, pseudoId: partyId, partyTypeEnumId: "PtyOrganization"})
+            make("mantle.party.Organization", {partyId, organizationName: name})
+            make("mantle.party.PartyRole", {partyId, roleTypeId})
+        }
+        // two MarbleErpWork users, an employee of each organization
+        for (const [partyId, firstName, orgId] of [
+            [WORK, "Work", ORG],
+            [OUTSIDER, "Outsider", OTHER_ORG]
+        ]) {
+            make("mantle.party.Party", {partyId, partyTypeEnumId: "PtyPerson"})
+            make("mantle.party.Person", {partyId, firstName, lastName: "Wp Spec"})
+            make("moqui.security.UserAccount", {
+                userId: partyId,
+                username: partyId.toLowerCase(),
+                partyId,
+                currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+                passwordHashType: "SHA"
+            })
+            make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpWork", userId: partyId, fromDate: 0})
+            make("mantle.party.PartyRelationship", {
+                relationshipTypeEnumId: "PrtEmployee",
+                fromPartyId: partyId,
+                fromRoleTypeId: "Employee",
+                toPartyId: orgId,
+                toRoleTypeId: "OrgInternal",
+                fromDate: 0
+            })
+        }
+        // a Work group project of ORG, billed to the client, the Work user on no role of it; a task; and two approved hours a
+        // month ago, one with a client rate and one without
+        make("mantle.work.effort.WorkEffort", {
+            workEffortId: PROJECT,
+            workEffortTypeEnumId: "WetProject",
+            workEffortName: "Wp spec project",
+            statusId: "WeInProgress",
+            visibilityEnumId: "WevWorkGroup",
+            ownerPartyId: ORG
+        })
+        make("mantle.work.effort.WorkEffortParty", {workEffortId: PROJECT, partyId: CLIENT, roleTypeId: "Customer", fromDate: 0})
+        make("mantle.work.effort.WorkEffortParty", {workEffortId: PROJECT, partyId: ORG, roleTypeId: "Vendor", fromDate: 0})
+        make("mantle.work.effort.WorkEffort", {
+            workEffortId: TASK,
+            workEffortTypeEnumId: "WetTask",
+            workEffortName: "Wp spec task",
+            rootWorkEffortId: PROJECT,
+            statusId: "WeInPlanning",
+            ownerPartyId: ORG
+        })
+        const from = new Date(Date.now() - 30 * DAY)
+        make("mantle.work.time.Timesheet", {
+            timesheetId: SHEET,
+            partyId: WORK,
+            statusId: "TmshApproved",
+            fromDate: from,
+            thruDate: new Date(Number(from) + 7 * DAY)
+        })
+        for (const [timeEntryId, clientHourRate] of [
+            [RATED, 120],
+            [UNRATED, null]
+        ])
+            make("mantle.work.time.TimeEntry", {
+                timeEntryId,
+                timesheetId: SHEET,
+                partyId: WORK,
+                workEffortId: TASK,
+                clientPartyId: CLIENT,
+                rateTypeEnumId: "RatpStandard",
+                fromDate: from,
+                thruDate: new Date(Number(from) + 3600000),
+                hours: 1,
+                clientHourRate
+            })
+    },
+    cleanupSpec() {
+        login("john.doe")
+    }
+})
+
+feature(
+    "Find Project lists the Work group project to a Work user of its organization, not to another organization's, whose post is refused",
+    {
+        when() {
+            const listed = userId =>
+                asUser(userId, () =>
+                    // the find's condition as the user (the screen calls it under the screen's authorization)
+                    sys(() => {
+                        const condition = ec.resource
+                            .script("component://mr-marble/template/work/WorkScreens.js")
+                            .projectCondition()
+                        return ec.entity
+                            .find("mantle.work.effort.WorkEffort")
+                            .condition("workEffortId", PROJECT)
+                            .condition(condition)
+                            .count()
+                    })
+                )
+            const refused = asUser(OUTSIDER, () =>
+                act("apps/marble/Project/EditProject/updateProject", {
+                    workEffortId: PROJECT,
+                    workEffortName: "Renamed by the outsider"
+                })
+            )
+            return {
+                work: listed(WORK),
+                outsider: listed(OUTSIDER),
+                refused,
+                project: one("mantle.work.effort.WorkEffort", "workEffortId", PROJECT)
+            }
+        },
+        then({work, outsider, refused, project}) {
+            work == 1
+            outsider == 0
+            refused.errors.includes(`Project ${PROJECT} is not available`)
+            project.workEffortName == "Wp spec project"
+        }
+    }
+)
+
+feature(
+    "Find Task's selected status goes through set#TaskStatus: done for the Work user who manages the project, refused for the other organization's",
+    {
+        when() {
+            const outsider = asUser(OUTSIDER, () =>
+                act("apps/marble/Task/FindTask/actOnSelected", {
+                    selectedTaskIds: TASK,
+                    selectedAction: "status",
+                    statusId: "WeInProgress"
+                })
+            )
+            const afterOutsider = one("mantle.work.effort.WorkEffort", "workEffortId", TASK).statusId
+            const work = asUser(WORK, () =>
+                act("apps/marble/Task/FindTask/actOnSelected", {
+                    selectedTaskIds: TASK,
+                    selectedAction: "status",
+                    statusId: "WeInProgress"
+                })
+            )
+            return {outsider, afterOutsider, work, task: one("mantle.work.effort.WorkEffort", "workEffortId", TASK)}
+        },
+        then({outsider, afterOutsider, work, task}) {
+            outsider.messages.some(message => message.startsWith(`Task ${TASK} not changed`))
+            afterOutsider == "WeInPlanning"
+            work.messages.includes(`Task ${TASK} changed`)
+            task.statusId == "WeInProgress"
+        }
+    }
+)
+
+feature("Task Summary's timer: the Work user starts it on the task and stops it; one runs for each person", {
+    when() {
+        return asUser(WORK, () => {
+            const started = act("apps/marble/Task/TaskSummary/startTimer", {workEffortId: TASK})
+            const timer = sys(() => ec.service.sync().name("mantle.work.TimesheetServices.get#Timer").call()?.timer)
+            const again = act("apps/marble/Task/TaskSummary/startTimer", {workEffortId: TASK})
+            const running = sys(() =>
+                ec.entity
+                    .find("mantle.work.time.TimeEntry")
+                    .condition("partyId", WORK)
+                    .condition("thruDate", "is-null", null)
+                    .condition("fromDate", "is-not-null", null)
+                    .count()
+            )
+            const stopped = act("apps/marble/Task/TaskSummary/stopTimer", {workEffortId: TASK, timeEntryId: timer?.timeEntryId})
+            const after = sys(() => ec.service.sync().name("mantle.work.TimesheetServices.get#Timer").call()?.timer)
+            return {started, timer, again, running, stopped, after}
+        })
+    },
+    then({started, timer, again, running, stopped, after}) {
+        started.errors == ""
+        timer.workEffortId == TASK
+        again.errors == ""
+        running == 1
+        stopped.errors == ""
+        after == null
+    }
+})
+
+feature(
+    "the bill dialog ticks the approved time with a rate and leaves out the time without one; the invoice is of the ticked time",
+    {
+        when() {
+            return asUser(WORK, () => {
+                const page = ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .render("apps/marble/Project/ProjectTimeEntries", {rootWorkEffortId: PROJECT}, null)
+                const text = page.output || ""
+                const noRate = act("apps/marble/Project/ProjectTimeEntries/createProjectInvoice", {
+                    rootWorkEffortId: PROJECT,
+                    timeEntryIds: UNRATED
+                })
+                const made = act("apps/marble/Project/ProjectTimeEntries/createProjectInvoice", {
+                    rootWorkEffortId: PROJECT,
+                    timeEntryIds: RATED
+                })
+                return {pageErrors: Array.from(page.errorMessages || []).join(" | "), text, noRate, made}
+            })
+        },
+        then({pageErrors, text, noRate, made}) {
+            pageErrors == ""
+            // the entries are a month old, so not on the This week list: only the dialog names them
+            text.includes(RATED)
+            !text.includes(UNRATED)
+            text.includes("1 without a rate, left out")
+            noRate.errors.includes("have no client rate")
+            made.errors == ""
+            one("mantle.work.time.TimeEntry", "timeEntryId", RATED).invoiceId != null
+            one("mantle.work.time.TimeEntry", "timeEntryId", UNRATED).invoiceId == null
+        }
+    }
+)
