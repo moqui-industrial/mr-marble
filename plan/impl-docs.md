@@ -28,8 +28,8 @@ receipt `W`→`F`, Finish pick `m`→`F`; Rates & Labels `L`→`B`; Bulk Picklis
 presses a changed key (the walks press `h`, `r`, `m`).
 
 **After the terminal and projects branches merged**: Order Detail's Sent `t` → `S` (Send, as on invoices) and Edit
-Payment's Void payment and invoices `V` → `X` (Cancel for good, as the invoice's Cancel with payments). Pending the
-terminal2 batch's merge, which applies them on its branch: Task Summary's Reassign `A` → `I` (`A` is Apply everywhere; `I`
+Payment's Void payment and invoices `V` → `X` (Cancel for good, as the invoice's Cancel with payments). Applied by the
+terminal2 batch (merged): Task Summary's Reassign `A` → `I` (`A` is Apply everywhere; `I`
 is Assign) and Clock in `w` → `W` (`w` is Receive everywhere); docs/Codes-and-Keys.md already shows them.
 
 **Status-bar keys (fw4).** Edit Invoice's status bar has `shortcuts="InvoiceApproved:a, InvoiceFinalized:F"`, so Approve

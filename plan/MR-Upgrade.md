@@ -764,10 +764,10 @@ the project billing services, and the generic order batch (new). Added in Mantle
 
 - **Validation.** No screen is ticked Validated: item 5 of the screen pass (every form in the browser as a non-ADMIN
   group member) was done only for the lead tasks and a few screens per area ([MIGRATION-STATUS](MIGRATION-STATUS.md),
-  The screen pass by area). mr-marble's regression suite is over its 5 s budget; the user agreed to raise it to the
-  measured share.
-- **Framework.** Left in mr-moqui: a form-list's `focus-field`; no column set by window width; `peek` carried in a
-  screen's URLs; the terminal draws no shell indicator (the organization chip) and its quick create has no record to
+  The screen pass by area). mr-marble's budget was raised to the final run's measure (22 s server, 14 s client, with
+  the user's agreement) in a run where every component was 1.5 to 2 times over its own; a quieter run may lower it.
+- **Framework.** Left in mr-moqui: a form-list's `focus-field`; no column set by window width; the terminal draws no
+  shell indicator (the organization chip) and its quick create has no record to
   prefill from; home has no pin or count of a saved find and no server list of recent records. What fw4 built is for
   Marble to use where it has not yet: Edit Invoice's Approve `a` and Finalize `F` are its status bar's keys, but Order
   Detail's bar stays read only beside its keyed buttons; the pages that say "a review is waiting" could drop the text now
@@ -788,17 +788,15 @@ the project billing services, and the generic order batch (new). Added in Mantle
   legacy services; an outgoing shipment's lines are still item boxes; Shipment Detail is long at 80 × 24. No selection
   on Physical Inventory, Find Run or Find Picklist. Box types, carrier methods, facility products and locations, legacy
   runs and picklist statuses keep direct writes; production equipment and parties are not ported; return labels are
-  per package. Asset Calendar and Facility Calendar have browser-only parts.
+  per package.
 - **Returns and parties.** Return exceptions are only decided here; Find Return's Approve without a policy is refused;
   Find Customer's create has no duplicate check; agreements and duplicates side by side (C); role deletes and party
   notes are direct writes.
 - **Catalog.** Category and feature master data are direct writes; the category tree's guarded move (C).
 - **Work.** `create#Task` and `add#WorkEffortParty` check no access in Mantle (Marble's quick-add takes a visible
   project only); Party Time reads entries by an entity
-  find; Project Summary keeps its browser-only bars; no cross-project unbilled queue; Request Resolve and Convert,
-  rates' which-rate, task labels and repeat (C).
-- **Keys.** Task Summary's Reassign `A` → `I` and Clock in `w` → `W`, applied on the terminal2 batch's branch, pending its
-  merge ([impl-docs](impl-docs.md)).
+  find; no cross-project unbilled queue; Request Resolve and Convert, rates' which-rate, task labels and repeat (C).
+  (Marble's TUI worklist is empty: the calendars and Project Summary's bars have terminal texts, [impl-terminal](impl-terminal.md).)
 - **Money group and bank files.** A bank's payment files (Party › Payment Method › Files) are guarded and denied to
   Setup, but a Money member cannot open them either (the Party screens above them read the payment method without a
   grant of Money's); they are Full's. A Money path to them, under Accounting, is left.
