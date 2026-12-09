@@ -16,13 +16,52 @@ along with this software (see the LICENSE.md file). If not, see
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="GL Journals" default-menu-index="5">
 
-    <transition name="createGlJournal"><service-call name="mantle.ledger.LedgerServices.create#GlJournal"/>
-        <default-response url="."/></transition>
-    <transition name="updateGlJournal"><service-call name="mantle.ledger.LedgerServices.update#GlJournal"/>
-        <default-response url="."/></transition>
+    <parameter name="batchPreviewId"/><parameter name="reviewGlJournalId"/><parameter name="reviewOrganizationPartyId"/>
 
-    <transition name="postGlJournal"><parameter name="glJournalId"/>
-        <service-call name="mantle.ledger.LedgerServices.post#GlJournal"/><default-response url="."/></transition>
+    <!-- a batch (GlJournal) is Mantle's journal batch: made, renamed and retyped through store#Batch (GL posting in its
+        organization, the row's lastUpdatedStamp the stale guard), posted after a review: Review runs validate#Batch (each
+        unposted entry previewed, its findings reported) and the page comes back with the review, whose Post sends
+        post#Batch with its preview, a reason and an operation key of the review (each entry posted in its own
+        transaction, a result for each). -->
+    <transition name="createGlJournal">
+        <service-call name="mantle.ledger.JournalServices.store#Batch" in-map="{organizationPartyId:organizationPartyId,
+                glJournalName:glJournalName, glJournalTypeEnumId:glJournalTypeEnumId || null}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateGlJournal">
+        <service-call name="mantle.ledger.JournalServices.store#Batch" in-map="{organizationPartyId:organizationPartyId,
+                glJournalId:glJournalId, glJournalName:glJournalName, glJournalTypeEnumId:glJournalTypeEnumId || null,
+                lastUpdatedStamp:lastUpdatedStamp}"/>
+        <default-response url="."/><error-response url="."/></transition>
+
+    <transition name="reviewGlJournal"><parameter name="glJournalId"/><parameter name="organizationPartyId"/>
+        <actions>
+            <service-call name="mantle.ledger.JournalServices.validate#Batch" out-map="reviewOut"
+                    in-map="{organizationPartyId:organizationPartyId, glJournalId:glJournalId}"/>
+            <script><![CDATA[
+                if (!ec.message.hasError()) {
+                    const rows = Array.from(reviewOut.results || []).map(row => ({label: `Entry ${row.acctgTransId}`,
+                        ok: !!row.valid, message: Array.from(row.findings || []).map(f => f.message || f.code).join('; ')}))
+                    ec.resource.script('component://mr-marble/template/basic/ListSelection.js').report(rows, 'ready to post')
+                    reviewParams = {batchPreviewId: reviewOut.previewId, reviewGlJournalId: glJournalId,
+                        reviewOrganizationPartyId: organizationPartyId}
+                }
+            ]]></script>
+        </actions>
+        <default-response url="." parameter-map="reviewParams"/><error-response url="."/></transition>
+    <transition name="postGlJournal">
+        <parameter name="glJournalId"/><parameter name="organizationPartyId"/><parameter name="previewId"/>
+        <actions>
+            <service-call name="mantle.ledger.JournalServices.post#Batch" out-map="postOut"
+                    in-map="{organizationPartyId:organizationPartyId, glJournalId:glJournalId, previewId:previewId,
+                        operationKey:'jb:' + previewId, changeReason:changeReason}"/>
+            <script><![CDATA[
+                if (!ec.message.hasError()) ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+                    .report(Array.from(postOut.results || []).map(row => ({label: `Entry ${row.acctgTransId}`,
+                        ok: !!row.success, message: row.message})), 'posted')
+                ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindJournal')
+            ]]></script>
+        </actions>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="findTransaction"><parameter name="glJournalId"/>
         <default-response url="../Transaction/FindTransaction"/></transition>
 
@@ -37,6 +76,20 @@ along with this software (see the LICENSE.md file). If not, see
             <search-form-inputs default-order-by="-glJournalId"/></entity-find>
     </actions>
     <widgets>
+        <!-- a batch's review, its Post (a reason is the confirmation) -->
+        <section name="BatchReviewSection" condition="batchPreviewId &amp;&amp; reviewGlJournalId"><widgets>
+            <container style="m-record-actions">
+                <label text="Journal ${reviewGlJournalId} reviewed: post its entries that passed" type="h6"/>
+                <form-single name="PostBatchForm" transition="postGlJournal">
+                    <field name="glJournalId" from="reviewGlJournalId"><default-field><hidden/></default-field></field>
+                    <field name="organizationPartyId" from="reviewOrganizationPartyId"><default-field><hidden/></default-field></field>
+                    <field name="previewId" from="batchPreviewId"><default-field><hidden/></default-field></field>
+                    <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                    <field name="submitButton"><default-field title="Post##Accounting"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="changeReason"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+            </container>
+        </widgets></section>
         <container id="JournalQueues" style="row">
             <section-iterate name="JournalQueueLinks" list="queueLinks" entry="queue"><widgets>
                 <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
@@ -71,6 +124,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <header-field title="ID" show-order-by="true"><text-find size="10" hide-options="true"/></header-field>
                 <default-field><display/></default-field>
             </field>
+            <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
 
             <field name="glJournalName">
                 <header-field title="Journal Name" show-order-by="true"><text-find size="20" hide-options="true"/></header-field>
@@ -86,7 +140,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <order-by field-name="organizationName"/></entity-find>
                     </entity-options>
                 </drop-down></header-field>
-                <default-field><display-entity entity-name="mantle.party.PartyDetail" also-hidden="false"
+                <default-field><display-entity entity-name="mantle.party.PartyDetail"
                         key-field-name="partyId" text="${organizationName||''}${firstName||''} ${lastName||''} [${pseudoId}]"/></default-field>
             </field>
 
@@ -118,7 +172,8 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="postButton">
                 <conditional-field condition="isPosted != 'Y' &amp;&amp; glJournalTypeEnumId != 'GLJRNL_ERROR'">
-                    <link url="postGlJournal" text="Post##Accounting"/></conditional-field>
+                    <link url="reviewGlJournal" text="Post##Accounting" parameter-map="{glJournalId:glJournalId,
+                            organizationPartyId:organizationPartyId}"/></conditional-field>
                 <default-field title=""><display text=" "/></default-field>
             </field>
             <field name="findTransactionLink"><header-field title=""/><default-field>
