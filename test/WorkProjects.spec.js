@@ -316,3 +316,47 @@ feature("Party Time lists a person's time through find#TimeEntries with its head
         !page.includes("Wp spec hour of no client")
     }
 })
+
+// the cross-project unbilled queues of Find Project (template/work/WorkQueues.js, plan/impl-r2-stock.md): To bill finds the project
+// whose approved billable time is on no client invoice (the entry without a rate is left after the bill above), counted on its
+// link, with its ready hours and the Bill link; another organization's user finds none. One html render.
+feature(
+    "Find Project's To bill queue finds the project with approved time not invoiced, and not for another organization's user",
+    {
+        when() {
+            const page = asUser(WORK, () => {
+                const out = ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .render(
+                        "apps/marble/Project/FindProject",
+                        {formListFindId: "MARBLE_PRJ_TO_BILL", lastStandalone: "true"},
+                        null
+                    )
+                return {errors: Array.from(out.errorMessages || []).join(" | "), text: String(out.output || "")}
+            })
+            // the queue's condition as the outsider, under the screen's authorization as the screen calls it
+            const outsider = asUser(OUTSIDER, () =>
+                ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Project.xml", () => {
+                    const queues = ec.resource.script("component://mr-marble/template/work/WorkQueues.js")
+                    const condition = queues.unbilledCondition({readyToBill: "true"}, queues.unbilled())
+                    return sys(() =>
+                        ec.entity
+                            .find("mantle.work.effort.WorkEffort")
+                            .condition("workEffortId", PROJECT)
+                            .condition(condition)
+                            .count()
+                    )
+                })
+            )
+            return {page, outsider}
+        },
+        then({page, outsider}) {
+            page.errors == ""
+            page.text.includes("Wp spec project")
+            page.text.includes("To bill 1")
+            page.text.includes("BillProjectDialog")
+            outsider == 0
+        }
+    }
+)
