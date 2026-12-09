@@ -2,9 +2,10 @@
 // wiring is the logic: the Hold dialog holds through hold#Order with its type and reason (and a hold without a reason is
 // refused), the Release dialog releases that hold with its comment and the order is then approved; a row's entered price
 // takes its reason and the entry row adds a line at a price with its reason; Find Order's New dialogs make purpose-bound
-// orders (create#SalesOrder, create#Quote, create#PurchaseOrder). One html render of Order Detail (RecordPeek renders it in
-// qvt) carries the header band, the keys of the actions, the open hold, the lines' price source and the entry row. The rules
-// themselves (the hold types' permissions, the organization, the price reason, the batch) are Mantle's and tested there.
+// orders (create#SalesOrder, create#Quote, create#PurchaseOrder; with a store and no seller, the store's organization). One
+// html render of Order Detail (RecordPeek renders it in qvt) carries the header band, the keys of the actions, the open
+// hold, the lines' price source and the entry row. The rules themselves (the hold types' permissions, the organization,
+// the price reason, the batch) are Mantle's and tested there.
 // Run: ./moq test mr-marble --spec OrderDetailActions
 const webroot = "component://webroot/screen/webroot.xml"
 const SELLER = "ORG_ZIZI_RETAIL"
@@ -249,32 +250,44 @@ feature("a row's entered price takes its reason, and the entry row adds a line a
 feature("Find Order's New dialogs make a sales order, a quote and a purchase order through their purpose's services", {
     when() {
         const base = "apps/marble/Order/FindOrder/"
-        const created = path => {
+        const created = (path, name = path, fields = null) => {
             const before = sys(() =>
                 ec.entity
                     .find("mantle.order.OrderHeader")
-                    .condition("orderName", "ODASPEC " + path)
+                    .condition("orderName", "ODASPEC " + name)
                     .count()
             )
-            const out = post(base + path, {
-                vendorPartyId: path == "createPurchaseOrder" ? SUPPLIER : SELLER,
-                customerPartyId: path == "createPurchaseOrder" ? SELLER : CUSTOMER,
-                orderName: "ODASPEC " + path,
-                priority: "2"
-            })
+            const out = post(
+                base + path,
+                fields
+                    ? Object.assign({customerPartyId: CUSTOMER, orderName: "ODASPEC " + name}, fields)
+                    : {
+                          vendorPartyId: path == "createPurchaseOrder" ? SUPPLIER : SELLER,
+                          customerPartyId: path == "createPurchaseOrder" ? SELLER : CUSTOMER,
+                          orderName: "ODASPEC " + name,
+                          priority: "2"
+                      }
+            )
             const order = sys(
                 () =>
                     ec.entity
                         .find("mantle.order.OrderHeader")
-                        .condition("orderName", "ODASPEC " + path)
+                        .condition("orderName", "ODASPEC " + name)
                         .list()[0]
             )
             const part = order ? one("mantle.order.OrderPart", {orderId: order.orderId, orderPartSeqId: "01"}) : null
             return {out, before, purpose: order?.orderPurposeEnumId ?? null, status: order?.statusId ?? null, part}
         }
-        return {sales: created("createSalesOrder"), quote: created("createQuote"), purchase: created("createPurchaseOrder")}
+        return {
+            sales: created("createSalesOrder"),
+            quote: created("createQuote"),
+            purchase: created("createPurchaseOrder"),
+            // a store with Vendor Org left empty sells as the store's organization (the terminal leaves the one choice unchosen)
+            storeOnly: created("createSalesOrder", "store only", {productStoreId: "POPC_DEFAULT"})
+        }
     },
-    then({sales, quote, purchase}) {
+    then({sales, quote, purchase, storeOnly}) {
+        storeOnly.out.errors == "" && storeOnly.part.vendorPartyId == SELLER
         sales.out.errors == "" && sales.purpose == "OrpSalesOrder" && sales.status == "OrderOpen" && sales.part.priority == 2
         quote.out.errors == "" && quote.purpose == "OrpSalesQuote"
         purchase.out.errors == "" && purchase.status == "OrderOpen" && purchase.part.customerPartyId == SELLER

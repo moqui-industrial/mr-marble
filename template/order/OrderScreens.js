@@ -130,12 +130,20 @@ function priceFrom(item) {
 // new order's id, or null after an error (the messages say why).
 const service = (name, parameters) => ec.service.sync().name(name).parameters(parameters).call() || {}
 const failed = () => ec.message.hasError()
+// The selling organization of a sales order or quote: the one chosen, else the store's (a Vendor Org left empty with a store
+// chosen is the store's, not the user's default organization, which may not be the customer's)
+function sellerOf(p) {
+    const chosen = text(p.vendorPartyId)
+    if (chosen || !text(p.productStoreId)) return chosen
+    const store = ec.entity.find("mantle.product.store.ProductStore").condition("productStoreId", text(p.productStoreId)).one()
+    return store?.organizationPartyId || null
+}
 
 // A sales order (create#SalesOrder, purpose OrpSalesOrder), its facility when one is chosen (update#SalesOrderFacility) and its
 // priority and delivery date (update#OrderPart)
 function salesOrder(p) {
     const created = service("mantle.order.SalesOrderServices.create#SalesOrder", {
-        organizationPartyId: text(p.vendorPartyId),
+        organizationPartyId: sellerOf(p),
         customerPartyId: text(p.customerPartyId),
         productStoreId: text(p.productStoreId),
         otherPartyOrderId: text(p.otherPartyOrderId),
@@ -162,7 +170,7 @@ function salesOrder(p) {
 // A quote (create#Quote, purpose OrpSalesQuote) for a customer, valid through the date given (else the seller's validity)
 function quote(p) {
     const created = service("mantle.order.SalesQuoteServices.create#Quote", {
-        organizationPartyId: text(p.vendorPartyId),
+        organizationPartyId: sellerOf(p),
         customerPartyId: text(p.customerPartyId),
         productStoreId: text(p.productStoreId),
         otherPartyOrderId: text(p.otherPartyOrderId),
