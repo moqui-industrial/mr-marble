@@ -133,15 +133,24 @@ feature("an event the user organizes opens in EventDetail; another party's event
                 if (!one("mantle.work.effort.WorkEffort", {workEffortId}))
                     make("mantle.work.effort.WorkEffort", {workEffortId, workEffortTypeEnumId: "WetEvent", workEffortName: "Spec " + workEffortId,
                         statusId: "WeInPlanning", ownerPartyId})
+            // equipment on the user's event, whose row's status drop-down offers the moves from its own status
+            if (!one("mantle.product.asset.Asset", {assetId: "SPEC_MAR_EQUIP"})) {
+                make("mantle.product.asset.Asset", {assetId: "SPEC_MAR_EQUIP", assetTypeEnumId: "AstTpEquipment", assetName: "Spec projector"})
+                make("mantle.work.effort.WorkEffortAssetAssign", {workEffortId: "SPEC_MAR_EVT_ME", assetId: "SPEC_MAR_EQUIP", fromDate: 0,
+                    statusId: "WeaaAssigned"})
+            }
         })
         login(ME.toLowerCase())
         const mine = request("apps/my/User/Calendar/EventDetail", {workEffortId: "SPEC_MAR_EVT_ME"}, null)
         const theirs = request("apps/my/User/Calendar/EventDetail", {workEffortId: "SPEC_MAR_EVT_OTHER"}, null)
         const renamed = request("apps/my/User/Calendar/EventDetail/updateEvent", {workEffortId: "SPEC_MAR_EVT_OTHER", workEffortName: "stolen"}, "post")
-        return {mine, theirs, renamed, other: one("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_MAR_EVT_OTHER"})}
+        // the equipment row's status: its own, with the moves from it (it read an invoice's status, so it offered nothing)
+        const equipmentStatus = (mine.output.match(/<select name="statusId" id="EquipmentList_statusId_0"[^>]*>([\s\S]*?)<\/select>/) || [])[1] || ""
+        return {mine, theirs, renamed, equipmentStatus, other: one("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_MAR_EVT_OTHER"})}
     },
-    then({mine, theirs, renamed, other}) {
+    then({mine, theirs, renamed, equipmentStatus, other}) {
         mine.errors == "" && mine.output.includes("Spec SPEC_MAR_EVT_ME")
+        equipmentStatus.includes('value="WeaaAssigned" selected') && equipmentStatus.includes('value="WeaaArrived"')
         theirs.errors.includes("You are not a party to event SPEC_MAR_EVT_OTHER")
         !theirs.output.includes("Spec SPEC_MAR_EVT_OTHER")
         other.workEffortName == "Spec SPEC_MAR_EVT_OTHER"
