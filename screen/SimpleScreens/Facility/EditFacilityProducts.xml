@@ -17,10 +17,15 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="facilityId" required="true" from="facilityId || facilityId_0"/>
 
-    <transition name="createProductFacility"><service-call name="create#mantle.facility.ProductFacility"/>
-        <default-response url="."/></transition>
-    <transition name="updateProductFacility"><service-call name="update#mantle.facility.ProductFacility"/>
-        <default-response url="."/></transition>
+    <!-- a product's levels in the facility through Mantle (store#ProductFacilityPolicy: the facility's planning permission in
+        its organization, audit-logged with a reason, a row's lastUpdatedStamp the stale guard) -->
+    <transition name="createProductFacility"><service-call name="mantle.facility.FacilityServices.store#ProductFacilityPolicy"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'facilityId,productId,minimumStock,reorderQuantity,daysToShip,changeReason')"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateProductFacility"><service-call name="mantle.facility.FacilityServices.store#ProductFacilityPolicy"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'facilityId,productId,minimumStock,reorderQuantity,daysToShip,changeReason',
+                {expectedLastUpdatedStamp: lastUpdatedStamp || null})"/>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition name="editProduct"><default-response url="//${appRoot}/Product/EditProduct"/></transition>
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
@@ -37,16 +42,19 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="minimumStock"><default-field><text-line size="10"/></default-field></field>
                 <field name="reorderQuantity"><default-field><text-line size="10"/></default-field></field>
                 <field name="daysToShip"><default-field><text-line size="4"/></default-field></field>
+                <field name="changeReason"><default-field title="Reason"><text-line size="30"/></default-field></field>
                 <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
             </form-single>
         </container-dialog>
 
-        <form-list name="ProductList" list="productList" transition="updateProductFacility" header-dialog="true" multi="true">
+        <!-- one row at a time: each change is the product's, with its reason and its revision -->
+        <form-list name="ProductList" list="productList" transition="updateProductFacility" header-dialog="true">
             <entity-find entity-name="mantle.facility.ProductFacility" list="productList">
                 <econdition field-name="facilityId"/>
             </entity-find>
 
             <field name="facilityId"><header-field><hidden/></header-field><default-field><hidden/></default-field></field>
+            <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
             <field name="productId">
                 <header-field title="Product"><drop-down>
                     <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></header-field>
@@ -59,6 +67,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="minimumStock"><default-field><text-line size="10"/></default-field></field>
             <field name="reorderQuantity"><default-field><text-line size="10"/></default-field></field>
             <field name="daysToShip"><default-field><text-line size="4"/></default-field></field>
+            <field name="changeReason"><default-field title="Reason"><text-line size="20"/></default-field></field>
 
             <field name="submitButton"><header-field title="Find"><submit/></header-field>
                 <default-field title="Update"><submit/></default-field></field>

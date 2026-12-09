@@ -49,8 +49,11 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="{workEffortId:workEffortId, workEffortName:workEffortName, estimatedStartDate:estimatedStartDate,
                 estimatedCompletionDate:estimatedCompletionDate, description:description}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="changeLoadStatus"><service-call name="update#mantle.work.effort.WorkEffort" in-map="{workEffortId:workEffortId, statusId:statusId}"/>
-        <default-response url="."/></transition>
+    <!-- the status through Mantle (change#ShipmentLoadStatus: SHIPMENT_LOAD_EDIT, the facility scope, the status flow, the
+        page's lastUpdatedStamp) -->
+    <transition name="changeLoadStatus"><service-call name="mantle.work.ShipmentWorkServices.change#ShipmentLoadStatus"
+            in-map="{workEffortId:workEffortId, statusId:statusId, lastUpdatedStamp:lastUpdatedStamp || null}"/>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="updateShipment"><service-call name="mantle.work.ShipmentWorkServices.edit#ShipmentLoadMember"/>
         <default-response url="."/><error-response url="."/></transition>
 
@@ -138,9 +141,9 @@ along with this software (see the LICENSE.md file). If not, see
             </row-col>
             <row-col lg="6">
                 <container-box><box-header title="${ec.l10n.localize('Status')}: ${workEffort.status?.description || statusId}"/><box-toolbar>
-                    <link url="changeLoadStatus" text="Approve" parameter-map="{statusId:'WeApproved'}"
+                    <link url="changeLoadStatus" text="Approve" parameter-map="{statusId:'WeApproved', lastUpdatedStamp:workEffort.lastUpdatedStamp}"
                             condition="shipmentCount &amp;&amp; statusId == 'WeInPlanning'" btn-type="success"/>
-                    <link url="changeLoadStatus" text="Begin (In Progress)" parameter-map="{statusId:'WeInProgress'}"
+                    <link url="changeLoadStatus" text="Begin (In Progress)" parameter-map="{statusId:'WeInProgress', lastUpdatedStamp:workEffort.lastUpdatedStamp}"
                             condition="shipmentCount &amp;&amp; ['WeInPlanning', 'WeApproved'].includes(statusId)"/>
 
                     <link url="completeShipmentLoadShip" text="Force Complete" btn-type="warning"
