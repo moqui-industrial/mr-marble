@@ -443,9 +443,9 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/SimpleReport/FindReport` | [x] | [ ] |
 | `SimpleScreens/SimpleReport/QuickViewReport` | [x] | [ ] |
 | `SimpleScreens/SimpleReport/ViewReport` | [x] | [ ] |
-| `SimpleScreens/Supplier` | [x] | [ ] |
-| `SimpleScreens/Supplier/EditSupplier` | [x] | [ ] |
-| `SimpleScreens/Supplier/FindSupplier` | [x] | [ ] |
+| `SimpleScreens/Supplier` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Supplier/EditSupplier` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Supplier/FindSupplier` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Survey` | [x] | [ ] |
 | `SimpleScreens/Survey/EditSurvey` | [x] | [ ] |
 | `SimpleScreens/Survey/Fields` | [x] | [ ] |
