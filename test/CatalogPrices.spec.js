@@ -1,0 +1,230 @@
+// Prices and the product lifecycle on Marble's catalog screens (plan/MR-Upgrade.md §6.1 Prices, §6.6 A and B;
+// template/product/ProductPrices.xml, Catalog/Product/EditProduct, FindProduct and PriceChange): a MarbleErpSetup user, not in
+// ADMIN, changes a price from a date (the row ends there, its successor starts, with the reason), is refused a correction
+// posted with a stale revision, changes two products' prices by a percent through a review that changes nothing until Apply,
+// then each row on its own, and activates a draft from Edit Product, rendered once in qvt with its header band, lifecycle,
+// actions and price lines. The rules are Mantle's (mr-mantle test/product/ProductPricePolicy, ProductPriceLists,
+// ProductLifecycleMoves); this checks the screens' wiring. Artifact authorization is on for the user's requests.
+// Run: ./moq test mr-marble --spec CatalogPrices
+const webroot = "component://webroot/screen/webroot.xml"
+const ORG = "SPEC_CP_ORG",
+    SETUP = "SPEC_CP_SETUP",
+    P1 = "SPEC_CP_P1",
+    P2 = "SPEC_CP_P2",
+    DRAFT = "SPEC_CP_DRAFT"
+const since = "2000-01-01T00:00:00Z"
+const state = {}
+
+function system(run) {
+    const wasDisabled = ec.artifactExecution.disableAuthz()
+    try {
+        return run()
+    } finally {
+        if (!wasDisabled) ec.artifactExecution.enableAuthz()
+    }
+}
+const make = (entity, values) =>
+    system(() =>
+        ec.service
+            .sync()
+            .name("create#" + entity)
+            .parameters(values)
+            .call()
+    )
+const rows = (entity, conditions) => system(() => Array.from(ec.entity.find(entity).condition(conditions).useCache(false).list()))
+const one = (entity, conditions) => rows(entity, conditions)[0] || null
+// as the setup user with artifact authorization on
+function asSetup(run) {
+    login(SETUP.toLowerCase())
+    const wasDisabled = ec.artifactExecution.authzDisabled()
+    ec.artifactExecution.enableAuthz()
+    try {
+        return run()
+    } finally {
+        ec.message.clearErrors()
+        if (wasDisabled) ec.artifactExecution.disableAuthz()
+        login("john.doe")
+    }
+}
+// a post to a transition under the app: its errors ("" when it succeeds)
+function post(path, parameters) {
+    const out = ec.screen
+        .makeTest()
+        .rootScreen(webroot)
+        .render("apps/marble/" + path, parameters, "post")
+    const errors = Array.from(out.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
+    ec.message.clearErrors()
+    return errors
+}
+const stampOf = productPriceId => String(Number(one("mantle.product.ProductPrice", {productPriceId}).lastUpdatedStamp))
+const tomorrow = () => Number(ec.user.nowTimestamp) + 86400000
+
+spec({
+    setupSpec() {
+        login("john.doe")
+        system(() => {
+            make("mantle.party.Party", {partyId: ORG, partyTypeEnumId: "PtyOrganization"})
+            make("mantle.party.Organization", {partyId: ORG, organizationName: "Spec catalog org"})
+            make("mantle.party.PartyRole", {partyId: ORG, roleTypeId: "OrgInternal"})
+            for (const [productId, statusId] of [
+                [P1, "PrdActive"],
+                [P2, "PrdActive"],
+                [DRAFT, "PrdDraft"]
+            ])
+                make("mantle.product.Product", {
+                    productId,
+                    productName: "Catalog spec " + productId,
+                    productTypeEnumId: "PtAsset",
+                    amountUomId: "OTH_ea",
+                    ownerPartyId: ORG,
+                    statusId
+                })
+            for (const [productId, price] of [
+                [P1, 10],
+                [P2, 20]
+            ])
+                state[productId] = make("mantle.product.ProductPrice", {
+                    productId,
+                    vendorPartyId: ORG,
+                    priceTypeEnumId: "PptList",
+                    pricePurposeEnumId: "PppPurchase",
+                    priceUomId: "USD",
+                    minQuantity: 1,
+                    price,
+                    fromDate: since
+                }).productPriceId
+            make("mantle.party.Party", {partyId: SETUP, partyTypeEnumId: "PtyPerson"})
+            make("mantle.party.Person", {partyId: SETUP, firstName: "Spec", lastName: "Setup"})
+            make("moqui.security.UserAccount", {
+                userId: SETUP,
+                username: SETUP.toLowerCase(),
+                partyId: SETUP,
+                currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+                passwordHashType: "SHA"
+            })
+            make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpSetup", userId: SETUP, fromDate: since})
+            make("mantle.party.PartyRelationship", {
+                fromPartyId: SETUP,
+                toPartyId: ORG,
+                relationshipTypeEnumId: "PrtAgent",
+                toRoleTypeId: "OrgInternal",
+                fromDate: since
+            })
+        })
+    }
+})
+
+feature("a price changes from a date with its reason, and a correction posted with a stale revision is refused", {
+    when() {
+        return asSetup(() => {
+            const productPriceId = state[P1],
+                at = tomorrow()
+            const stale = post("Catalog/Product/EditProduct/storePrice", {
+                productId: P1,
+                productPriceId,
+                price: "11",
+                changeReason: "Typo",
+                expectedLastUpdatedStamp: String(Number(stampOf(productPriceId)) - 1000)
+            })
+            const afterStale = String(one("mantle.product.ProductPrice", {productPriceId}).price)
+            const changed = post("Catalog/Product/EditProduct/replacePrice", {
+                productId: P1,
+                productPriceId,
+                price: "12",
+                effectiveDate: String(at),
+                changeReason: "Supplier increase",
+                expectedLastUpdatedStamp: stampOf(productPriceId)
+            })
+            const old = one("mantle.product.ProductPrice", {productPriceId})
+            const successor = rows("mantle.product.ProductPrice", {productId: P1}).find(
+                row => row.productPriceId !== productPriceId
+            )
+            return {stale, afterStale, changed, old, successor, at}
+        })
+    },
+    then({stale, afterStale, changed, old, successor, at}) {
+        stale.includes("Price changed; reload")
+        afterStale == "10"
+        changed == ""
+        Number(old.thruDate) == at
+        String(old.price) == "10"
+        Number(successor.fromDate) == at
+        String(successor.price) == "12"
+        successor.changeReason == "Supplier increase"
+    }
+})
+
+feature("a bulk price change is reviewed with nothing changed, then applied to each row", {
+    when() {
+        return asSetup(() => {
+            const operationKey = "spec-cp-pc-1"
+            const previewed = post("Catalog/Product/FindProduct/previewPriceChanges", {
+                selectedProductIds: P2 + "," + DRAFT,
+                direction: "sales",
+                changeKind: "percent",
+                changeValue: "10",
+                effectiveDate: String(tomorrow()),
+                changeReason: "Annual increase",
+                operationKey
+            })
+            const reviewed = one("mantle.product.ProductCatalogOperation", {operationKey})
+            const beforeApply = rows("mantle.product.ProductPrice", {productId: P2}).length
+            const applied = post("Catalog/Product/PriceChange/applyPriceChanges", {
+                operationKey,
+                previewToken: JSON.parse(reviewed.requestJson).previewToken
+            })
+            const items = rows("mantle.product.ProductCatalogOperationItem", {operationKey})
+            const successor = rows("mantle.product.ProductPrice", {productId: P2}).find(row => row.productPriceId !== state[P2])
+            return {previewed, reviewed, beforeApply, applied, items, successor}
+        })
+    },
+    then({previewed, reviewed, beforeApply, applied, items, successor}) {
+        previewed == ""
+        reviewed.operationType == "price-change"
+        // the draft has no price: named as left out in the review, not an error
+        JSON.parse(reviewed.requestJson).previewFailures.length == 1
+        beforeApply == 1
+        applied == ""
+        items.length == 1
+        items[0].result == "created"
+        String(successor.price) == "22.00" || String(successor.price) == "22"
+    }
+})
+
+feature("Edit Product shows the header band, lifecycle, actions and price lines, and activates a draft", {
+    when() {
+        return asSetup(() => {
+            const out = ec.screen
+                .makeTest()
+                .rootScreen(webroot)
+                .renderMode("qvt")
+                .render("apps/marble/Catalog/Product/EditProduct", {productId: DRAFT, lastStandalone: "true"}, null)
+            const renderErrors = Array.from(out.errorMessages || []).join(" | ")
+            ec.message.clearErrors()
+            const activated = post("Catalog/Product/EditProduct/transitionStatus", {
+                productId: DRAFT,
+                statusId: "PrdActive",
+                expectedStatusId: "PrdDraft"
+            })
+            return {
+                renderErrors,
+                output: String(out.output || ""),
+                activated,
+                status: one("mantle.product.Product", {productId: DRAFT}).statusId
+            }
+        })
+    },
+    then({renderErrors, output, activated, status}) {
+        renderErrors == ""
+        !output.includes("Error rendering")
+        output.includes("Product " + DRAFT + " · Draft · Catalog spec " + DRAFT)
+        output.includes("ProductStatusBar")
+        output.includes("Activate")
+        output.includes("Delete draft")
+        output.includes('data-shortcut="a"') || output.includes('shortcut="a"')
+        output.includes("NewSalesPrice")
+        output.includes("NewSupplierPriceDialog")
+        activated == ""
+        status == "PrdActive"
+    }
+})

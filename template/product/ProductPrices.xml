@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A product's prices (plan/MR-Upgrade.md §6.1 Prices, §6.6 A and B): the sales and the supplier prices as lines, each
+    through Mantle's PriceServices with the row's lastUpdatedStamp (expectedLastUpdatedStamp, a stale change refused) and a
+    reason. A price changes from a date (replace#ProductPrice: the row ends there and its successor starts), is corrected
+    while no order used it (store#ProductPrice; Mantle refuses a referenced one), or ends (expire#ProductPrice). New sales
+    prices in the entry row under the list (focus-field: the cursor comes back on the price), supplier prices in a dialog
+    that stays open for the next (F7). Rows the user may not read (supplier prices without SUPPLIER_PRICE_VIEW, another
+    organization's) are left out by find#ProductPrices; standard cost and margin come from CostServices.get#ProductMargin,
+    which answers nothing without cost authority. A library, not rendered: a screen takes the transitions storePrice,
+    replacePrice and expirePrice with transition-include, and searchPartyList from component://mr-marble/template/party/PartyForms.xml,
+    and includes the section PricesSection with productId and product in its context. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false">
+
+    <transition name="storePrice">
+        <service-call name="mantle.product.PriceServices.store#ProductPrice" in-map="context"/>
+        <default-response url="."/>
+    </transition>
+    <transition name="replacePrice">
+        <service-call name="mantle.product.PriceServices.replace#ProductPrice"
+                in-map="{productId:productId, productPriceId:productPriceId, price:price, effectiveDate:effectiveDate,
+                    changeReason:changeReason, expectedLastUpdatedStamp:expectedLastUpdatedStamp}"/>
+        <default-response url="."/>
+    </transition>
+    <transition name="expirePrice">
+        <service-call name="mantle.product.PriceServices.expire#ProductPrice"
+                in-map="{productId:productId, productPriceId:productPriceId, thruDate:thruDate || null, changeReason:changeReason,
+                    expectedLastUpdatedStamp:expectedLastUpdatedStamp}"/>
+        <default-response url="."/>
+    </transition>
+
+    <widgets>
+        <section name="PricesSection"><actions>
+            <!-- current and future prices as of a date (today when empty), and with priceEnded the ended ones too -->
+            <set field="priceAsOfMs" from="Number((priceAsOfDate ? ec.l10n.parseTimestamp(String(priceAsOfDate).substring(0, 10), 'yyyy-MM-dd') : null) ?? ec.user.nowTimestamp)"/>
+            <set field="productAccess" from="ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js')"/>
+            <set field="canPriceEdit" from="productAccess.has('PRICE_EDIT')"/>
+            <set field="canSupplierPriceEdit" from="productAccess.has('SUPPLIER_PRICE_EDIT')"/>
+            <service-call name="mantle.product.PriceServices.find#ProductPrices" out-map="salesPrices" transaction="force-new" ignore-error="true"
+                    in-map="{productId:productId, direction:'sales', includeHistory:true}"/>
+            <service-call name="mantle.product.PriceServices.find#ProductPrices" out-map="supplierPrices" transaction="force-new" ignore-error="true"
+                    in-map="{productId:productId, direction:'purchase', includeHistory:true}"/>
+            <script><![CDATA[
+                const ms = (value) => value == null || value === '' ? null : Number(value)
+                // Future, Current or Ended as of the date; ended rows only when asked for
+                const dated = (rows) => Array.from(rows ?? []).map((row) => {
+                    const from = ms(row.fromDate), thru = ms(row.thruDate)
+                    const state = from != null && from > priceAsOfMs ? 'Future' : (thru != null && thru <= priceAsOfMs ? 'Ended' : 'Current')
+                    return Object.assign({}, row, {priceState: state, stamp: String(Number(row.lastUpdatedStamp))})
+                }).filter((row) => priceEnded === 'Y' || row.priceState !== 'Ended')
+                    .sort((a, b) => String(a.priceTypeEnumId).localeCompare(String(b.priceTypeEnumId)) || (ms(a.fromDate) ?? 0) - (ms(b.fromDate) ?? 0))
+                salesPriceRows = dated(salesPrices?.productPriceList)
+                supplierPriceRows = dated(supplierPrices?.productPriceList)
+                // a new price's defaults: the product's own organization when it is internal, else the active one
+                const owner = product?.ownerPartyId
+                const ownerInternal = owner && owner !== '_NA_' && ec.entity.find('mantle.party.PartyRole')
+                    .condition({partyId: owner, roleTypeId: 'OrgInternal'}).useCache(true).one() != null
+                defaultPriceOrgId = ownerInternal ? owner : (activeOrgId || null)
+                defaultCurrencyUomId = ec.user.getPreference('CurrencyDefault') || 'USD'
+                // a change from a date starts at the next midnight unless the user says otherwise
+                nextDayText = ec.l10n.format(Number(ec.user.nowTimestamp) + 86400000, 'yyyy-MM-dd') + ' 00:00'
+                priceRenderKey = String(Number(ec.user.nowTimestamp))
+            ]]></script>
+        </actions><widgets>
+            <container style="row items-center q-gutter-xs">
+                <label text="Prices" type="h6"/>
+                <form-single name="PriceAsOf" transition="." map="{priceAsOfDate:priceAsOfDate, priceEnded:priceEnded}">
+                    <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="priceAsOfDate"><default-field title="As of" tooltip="Current and future prices on this date; today when empty">
+                        <date-time type="date"/></default-field></field>
+                    <field name="priceEnded"><default-field title="Ended too"><check><option key="Y" text=" "/></check></default-field></field>
+                    <field name="submitButton"><default-field title="Show"><submit/></default-field></field>
+                    <field-layout><field-row><field-ref name="priceAsOfDate"/><field-ref name="priceEnded"/></field-row><field-ref name="submitButton"/></field-layout>
+                </form-single>
+            </container>
+
+            <!-- ===== sales prices: one line a row, margin beside the price ===== -->
+            <form-list name="SalesPrices" list="salesPriceRows" skip-form="true" paginate="false">
+                <row-actions>
+                    <set field="onAgreement" from="!!agreementId"/>
+                    <set field="supplierRow" from="false"/>
+                    <!-- corrected only while no order used it (Mantle refuses a referenced row either way) -->
+                    <entity-find-count entity-name="mantle.order.OrderItem" count-field="orderUseCount">
+                        <econdition field-name="productPriceId"/></entity-find-count>
+                    <service-call name="mantle.product.CostServices.get#ProductMargin" out-map="margin" transaction="force-new" ignore-error="true"
+                            in-map="{productId:productId, organizationPartyId:vendorPartyId, priceUomId:priceUomId, price:price,
+                                asOfDate:(priceState == 'Future' ? fromDate : priceAsOfMs)}"/>
+                    <set field="marginShown" from="margin?.marginAvailable == true"/>
+                </row-actions>
+                <field name="priceTypeEnumId"><default-field title="Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                <field name="price" align="right"><default-field><display currency-unit-field="priceUomId"/></default-field></field>
+                <field name="minQuantity" align="right"><default-field title="Min qty"><display format="#,##0.###"/></default-field></field>
+                <field name="vendorPartyId"><default-field title="Seller"><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
+                <field name="customerPartyId"><default-field title="Customer"><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
+                <field name="productStoreId"><default-field title="Store"><display-entity entity-name="mantle.product.store.ProductStore" text="${storeName}"/></default-field></field>
+                <field name="fromDate"><default-field title="From"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                <field name="thruDate"><default-field title="Through"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                <field name="priceState"><default-field title="State"><display/></default-field></field>
+                <field name="standardCost" align="right"><default-field title="Std cost">
+                    <display text="${marginShown ? ec.l10n.formatCurrency(margin.standardCostAmount, priceUomId) : ''}"/></default-field></field>
+                <field name="marginPercent" align="right"><default-field title="Margin">
+                    <display text="${marginShown &amp;&amp; margin.marginPercent != null ? ec.l10n.format(margin.marginPercent, '#,##0.0') + '%' : ''}"/></default-field></field>
+                <field name="pricePurposeEnumId"><default-field title="Purpose"><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                <field name="rowActions"><default-field title="">
+                    <label text="Changes on its agreement" type="span" condition="onAgreement"/>
+                    <!-- a price with no seller is every organization's: Mantle leaves it to a system administrator -->
+                    <section name="SalesPriceActions" condition="canPriceEdit &amp;&amp; !onAgreement &amp;&amp; vendorPartyId &amp;&amp; priceState != 'Ended'"><widgets>
+                        <section-include name="PriceRowActions" location="component://mr-marble/template/product/ProductPriceActions.xml"/>
+                    </widgets></section>
+                </default-field></field>
+            </form-list>
+
+            <!-- the entry row: a new sales price; after Add the screen comes back with the cursor on the price -->
+            <section name="NewSalesPriceSection" condition="canPriceEdit"><widgets>
+                <form-single name="NewSalesPrice" transition="storePrice" focus-field="price"
+                        map="{priceTypeEnumId:'PptList', pricePurposeEnumId:'PppPurchase', vendorPartyId:defaultPriceOrgId,
+                            priceUomId:defaultCurrencyUomId, minQuantity:'0'}">
+                    <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="price"><default-field title="New price"><text-line size="10"/></default-field></field>
+                    <field name="priceUomId"><default-field title="Currency"><drop-down>
+                        <entity-options key="${uomId}" text="${uomId}">
+                            <entity-find entity-name="moqui.basic.Uom">
+                                <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/><order-by field-name="uomId"/></entity-find>
+                        </entity-options></drop-down></default-field></field>
+                    <field name="priceTypeEnumId"><default-field title="Type">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                            <set field="enumTypeId" value="ProductPriceType"/></widget-template-include></default-field></field>
+                    <field name="pricePurposeEnumId"><default-field title="Purpose">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                            <set field="enumTypeId" value="ProductPricePurpose"/></widget-template-include></default-field></field>
+                    <field name="minQuantity"><default-field title="Min qty"><text-line size="6"/></default-field></field>
+                    <field name="vendorPartyId"><default-field title="Seller"><drop-down>
+                        <entity-options key="${partyId}" text="PartyNameTemplate">
+                            <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                <econdition field-name="disabled" value="N" or-null="true"/>
+                                <order-by field-name="organizationName"/></entity-find>
+                        </entity-options></drop-down></default-field></field>
+                    <field name="customerPartyId"><default-field title="Customer" tooltip="Empty for every customer">
+                        <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"
+                                parameter-map="{roleTypeId:'Customer'}"/></drop-down></default-field></field>
+                    <field name="productStoreId"><default-field title="Store"><drop-down allow-empty="true">
+                        <entity-options key="${productStoreId}" text="${storeName} [${productStoreId}]">
+                            <entity-find entity-name="mantle.product.store.ProductStore"><order-by field-name="storeName"/></entity-find>
+                        </entity-options></drop-down></default-field></field>
+                    <field name="fromDate"><default-field title="From" tooltip="Now when empty"><date-time/></default-field></field>
+                    <field name="thruDate"><default-field title="Through"><date-time/></default-field></field>
+                    <field name="submitButton"><default-field title="Add price"><submit/></default-field></field>
+                    <field-layout>
+                        <field-row><field-ref name="price"/><field-ref name="priceUomId"/></field-row>
+                        <field-row><field-ref name="priceTypeEnumId"/><field-ref name="pricePurposeEnumId"/></field-row>
+                        <field-row><field-ref name="minQuantity"/><field-ref name="vendorPartyId"/></field-row>
+                        <field-row><field-ref name="customerPartyId"/><field-ref name="productStoreId"/></field-row>
+                        <field-row><field-ref name="fromDate"/><field-ref name="thruDate"/></field-row>
+                        <field-ref name="submitButton"/>
+                    </field-layout>
+                </form-single>
+            </widgets></section>
+
+            <!-- ===== supplier prices: the supplier's item code and name, lead time, order increment, pack and preference ===== -->
+            <container style="row items-center q-gutter-xs">
+                <label text="Supplier prices" type="h6"/>
+                <section name="NewSupplierPriceSection" condition="canSupplierPriceEdit"><widgets>
+                    <container-dialog id="NewSupplierPriceDialog" button-text="New supplier price" shortcut="b" width="800"
+                            keep-open="true" keep-values="vendorPartyId, customerPartyId, priceUomId">
+                        <form-single name="NewSupplierPrice" transition="storePrice"
+                                map="{priceTypeEnumId:'PptCurrent', pricePurposeEnumId:'PppPurchase', customerPartyId:defaultPriceOrgId,
+                                    priceUomId:defaultCurrencyUomId, minQuantity:'0'}">
+                            <field name="productId"><default-field><hidden/></default-field></field>
+                            <field name="priceTypeEnumId"><default-field><hidden/></default-field></field>
+                            <field name="pricePurposeEnumId"><default-field><hidden/></default-field></field>
+                            <field name="vendorPartyId"><default-field title="Supplier">
+                                <drop-down><dynamic-options transition="searchPartyList" server-search="true" min-length="2"
+                                        parameter-map="{roleTypeId:'Supplier'}"/></drop-down></default-field></field>
+                            <field name="customerPartyId"><default-field title="Buying organization"><drop-down>
+                                <entity-options key="${partyId}" text="PartyNameTemplate">
+                                    <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                        <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                        <econdition field-name="disabled" value="N" or-null="true"/>
+                                        <order-by field-name="organizationName"/></entity-find>
+                                </entity-options></drop-down></default-field></field>
+                            <field name="otherPartyItemId"><default-field title="Supplier item code"><text-line size="20"/></default-field></field>
+                            <field name="otherPartyItemName"><default-field title="Supplier item name"><text-line size="40"/></default-field></field>
+                            <field name="price"><default-field title="Price"><text-line size="10"/></default-field></field>
+                            <field name="priceUomId"><default-field title="Currency"><drop-down>
+                                <entity-options key="${uomId}" text="${uomId}">
+                                    <entity-find entity-name="moqui.basic.Uom">
+                                        <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/><order-by field-name="uomId"/></entity-find>
+                                </entity-options></drop-down></default-field></field>
+                            <field name="minQuantity"><default-field title="Min qty"><text-line size="6"/></default-field></field>
+                            <field name="standardLeadTimeDays"><default-field title="Lead time (days)"><text-line size="6"/></default-field></field>
+                            <field name="quantityIncrement"><default-field title="Order increment"><text-line size="6"/></default-field></field>
+                            <field name="quantityIncluded"><default-field title="Pack quantity"><text-line size="6"/></default-field></field>
+                            <field name="preferredOrderEnumId"><default-field title="Preference">
+                                <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                    <set field="enumTypeId" value="SupplierPreferredOrder"/><set field="allowEmpty" value="true"/></widget-template-include>
+                            </default-field></field>
+                            <field name="canDropShip"><default-field title="Drop ship"><drop-down allow-empty="true">
+                                <option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
+                            <field name="fromDate"><default-field title="From" tooltip="Now when empty"><date-time/></default-field></field>
+                            <field name="submitButton"><default-field title="Add supplier price"><submit/></default-field></field>
+                            <field-layout>
+                                <field-row><field-ref name="vendorPartyId"/><field-ref name="customerPartyId"/></field-row>
+                                <field-row><field-ref name="otherPartyItemId"/><field-ref name="otherPartyItemName"/></field-row>
+                                <field-row><field-ref name="price"/><field-ref name="priceUomId"/></field-row>
+                                <field-row><field-ref name="minQuantity"/><field-ref name="quantityIncluded"/></field-row>
+                                <field-row><field-ref name="standardLeadTimeDays"/><field-ref name="quantityIncrement"/></field-row>
+                                <field-row><field-ref name="preferredOrderEnumId"/><field-ref name="canDropShip"/></field-row>
+                                <field-ref name="fromDate"/>
+                                <field-ref name="submitButton"/>
+                            </field-layout>
+                        </form-single>
+                    </container-dialog>
+                </widgets></section>
+            </container>
+            <form-list name="SupplierPrices" list="supplierPriceRows" skip-form="true" paginate="false">
+                <row-actions>
+                    <set field="onAgreement" from="!!agreementId"/>
+                    <set field="supplierRow" from="true"/>
+                    <entity-find-count entity-name="mantle.order.OrderItem" count-field="orderUseCount">
+                        <econdition field-name="productPriceId"/></entity-find-count>
+                </row-actions>
+                <field name="vendorPartyId"><default-field title="Supplier"><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
+                <field name="otherPartyItemId"><default-field title="Item code"><display/></default-field></field>
+                <field name="price" align="right"><default-field><display currency-unit-field="priceUomId"/></default-field></field>
+                <field name="minQuantity" align="right"><default-field title="Min qty"><display format="#,##0.###"/></default-field></field>
+                <field name="quantityIncluded" align="right"><default-field title="Pack"><display format="#,##0.###"/></default-field></field>
+                <field name="quantityIncrement" align="right"><default-field title="Incr"><display format="#,##0.###"/></default-field></field>
+                <field name="standardLeadTimeDays" align="right"><default-field title="Lead days"><display format="#,##0"/></default-field></field>
+                <field name="preferredOrderEnumId"><default-field title="Preference"><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                <field name="otherPartyItemName"><default-field title="Item name"><display/></default-field></field>
+                <field name="customerPartyId"><default-field title="Buyer"><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
+                <field name="fromDate"><default-field title="From"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                <field name="thruDate"><default-field title="Through"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                <field name="priceState"><default-field title="State"><display/></default-field></field>
+                <field name="rowActions"><default-field title="">
+                    <label text="Changes on its agreement" type="span" condition="onAgreement"/>
+                    <section name="SupplierPriceActions" condition="canSupplierPriceEdit &amp;&amp; !onAgreement &amp;&amp; priceState != 'Ended'"><widgets>
+                        <section-include name="PriceRowActions" location="component://mr-marble/template/product/ProductPriceActions.xml"/>
+                    </widgets></section>
+                </default-field></field>
+            </form-list>
+        </widgets></section>
+
+    </widgets>
+</screen>

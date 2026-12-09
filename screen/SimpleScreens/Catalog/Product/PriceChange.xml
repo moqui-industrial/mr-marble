@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A reviewed price change (plan/MR-Upgrade.md §6.6 B): the rows Find Product's Change prices pinned with Mantle's
+    preview#PriceChanges, each with its price before and after, or why it was left out; Apply (apply#PriceChanges with the
+    review's token) replaces each row with its successor from the date, each on its own, and the screen then shows each
+    row's result. A row that changed since the review is applied by no one: Mantle answers it as failed. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Price Change" default-menu-include="false">
+
+    <parameter name="operationKey" required="true"/>
+
+    <transition name="applyPriceChanges">
+        <service-call name="mantle.product.PriceServices.apply#PriceChanges" out-map="applied"
+                in-map="{operationKey:operationKey, previewToken:previewToken}"/>
+        <actions>
+            <if condition="applied?.successCount"><message type="success">${applied.successCount} price changes applied</message></if>
+            <if condition="applied?.failedCount"><message type="warning">${applied.failedCount} price changes not applied</message></if>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
+    <transition name="editProduct"><default-response url="../EditProduct"/></transition>
+
+    <actions>
+        <service-call name="mantle.product.PriceServices.get#PriceChanges" out-map="change" in-map="{operationKey:operationKey}"
+                transaction="force-new" ignore-error="true"/>
+        <set field="changeFound" from="change?.previewToken != null"/>
+        <set field="changeRows" from="Array.from(change?.previewRows ?? [])"/>
+        <!-- each row's outcome once applied, by the row it replaced -->
+        <set field="resultByPrice" from="Object.fromEntries(Array.from(change?.results ?? []).filter((row) =&gt; row.productPriceId)
+            .map((row) =&gt; [row.productPriceId, row]))"/>
+        <set field="applyDone" from="Array.from(change?.results ?? []).some((row) =&gt; ['created', 'failed'].includes(row.result))"/>
+    </actions>
+    <widgets>
+        <section name="NotFound" condition="!changeFound"><widgets>
+            <label text="This price change is not available." type="p"/>
+            <link url="../FindProduct" text="Find Product"/>
+        </widgets></section>
+        <section name="Review" condition="changeFound"><widgets>
+            <label text="Price change ${operationKey} · ${change.readyCount ?? 0} ready · ${change.failedCount ?? 0} left out${applyDone ? ' · ' + (change.successCount ?? 0) + ' applied' : ''}"
+                    type="h5" style="m-record-band"/>
+            <container id="PriceChangeActions" style="m-action-row">
+                <section name="ApplySection" condition="change.readyCount &gt; 0"><widgets>
+                    <link url="applyPriceChanges" text="Apply" shortcut="a" link-type="hidden-form" btn-type="primary"
+                            parameter-map="{operationKey:operationKey, previewToken:change.previewToken}"
+                            confirmation="Apply ${change.readyCount} price changes? Each row ends on its date and its successor starts."/>
+                </widgets></section>
+                <link url="../FindProduct" text="Find Product" link-type="anchor-button"/>
+            </container>
+            <form-list name="PriceChangeRows" list="changeRows" skip-form="true" paginate="false">
+                <row-actions>
+                    <set field="outcome" from="resultByPrice[productPriceId]"/>
+                    <set field="rowResult" from="outcome?.result ?? result"/>
+                </row-actions>
+                <field name="productId"><default-field title="Product">
+                    <link url="editProduct" text="${productName ?? productId}" link-type="anchor" parameter-map="{productId:productId}"/>
+                </default-field></field>
+                <field name="minQuantity" align="right"><default-field title="Min qty"><display format="#,##0.###"/></default-field></field>
+                <field name="beforePrice" align="right"><default-field title="Before"><display currency-unit-field="priceUomId"/></default-field></field>
+                <field name="afterPrice" align="right"><default-field title="After"><display currency-unit-field="priceUomId"/></default-field></field>
+                <field name="rowResult"><default-field title="Result"><display/></default-field></field>
+                <field name="error"><default-field title="Why"><display text="${outcome?.error ?? error ?? ''}"/></default-field></field>
+            </form-list>
+        </widgets></section>
+    </widgets>
+</screen>
