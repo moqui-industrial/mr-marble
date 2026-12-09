@@ -7,7 +7,8 @@
 //   it on Find Run, which Edit Run shows as a production order (rendered once in qvt); a legacy issue on it is refused, and
 //   its free material stock is the organization's own available stock;
 // - the picklist preview of Bulk Create Picklists names a held order with its reason (ORDER_HELD);
-// - a shipped shipment's Cancel (which un-ships it) is refused to a Stock user and taken from a holder of SHIPMENT_UNSHIP.
+// - a shipped shipment's Cancel (which un-ships it) is refused to a Stock user and taken from a holder of SHIPMENT_UNSHIP;
+// - Shipment Packages draws a package's details as a display form (label and value on a line), rendered once in tui.
 // The rules are Mantle's (mr-mantle test/shipment/StockStatus, test/work/ProductionOrders, the BOM and load specs).
 // Run: ./moq test mr-marble --spec StockRecords
 const webroot = "component://webroot/screen/webroot.xml"
@@ -554,10 +555,23 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
                 destPostalContactMechId: "SPEC_SR_ADDR"
             })
             make("mantle.shipment.ShipmentItem", {shipmentId: "SPEC_SR_OUT", productId: FIN, quantity: 3})
+            make("mantle.shipment.ShipmentPackage", {shipmentId: "SPEC_SR_OUT", shipmentPackageSeqId: "01"})
+            make("mantle.shipment.ShipmentPackageRouteSeg", {
+                shipmentId: "SPEC_SR_OUT",
+                shipmentPackageSeqId: "01",
+                shipmentRouteSegmentSeqId: "01",
+                trackingCode: "SPECTRACK1"
+            })
         })
-        return asUser(STOCK, () => render("Shipment/ShipmentDetail", {shipmentId: "SPEC_SR_OUT"}, "tui"))
+        return asUser(STOCK, () =>
+            Object.assign(render("Shipment/ShipmentDetail", {shipmentId: "SPEC_SR_OUT"}, "tui"), {
+                packages: render("Shipment/ShipmentPackages", {shipmentId: "SPEC_SR_OUT"}, "tui")
+            })
+        )
     },
-    then({output, errors}) {
+    then({output, errors, packages}) {
+        // the Packages tab's package details: label and value on a line, three a row (round 2's validation)
+        packages.errors == "" && packages.output.includes("PackageInfo") && packages.output.includes("SPECTRACK1")
         errors == ""
         output.includes("Lines 1")
         output.includes("Stock spec " + FIN)

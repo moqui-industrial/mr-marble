@@ -307,68 +307,57 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog>
                     </box-toolbar><box-body>
-                        <container-row>
-                            <row-col sm="1"><label text="Status" type="strong"/></row-col>
-                            <row-col sm="2"><label text="${trackingStatusEnum?.description||'N/A'}${packageRouteSeg.trackingSubStatus ? ' (' + packageRouteSeg.trackingSubStatus + ')' : ''}"/></row-col>
-                            <row-col sm="1"><label text="Box" type="strong"/></row-col>
-                            <row-col sm="4"><label text="${shipmentBoxType?.description||'N/A'} - ${ec.l10n.format(shipmentPackage.weight, null)||'N/A'} ${weightUom?.description||''}" style="text-info"/></row-col>
-                            <row-col sm="1"><label text="Tracking" type="strong"/></row-col>
-                            <row-col sm="3"><label text="${packageRouteSeg?.trackingCode||'N/A'}" type="div"/></row-col>
-                        </container-row>
-                        <container-row>
-                            <row-col sm="1"><label text="ETA" type="strong"/></row-col>
-                            <row-col sm="2"><label text="${packageRouteSeg?.trackingEta ? ec.l10n.format(packageRouteSeg.trackingEta, null) : 'N/A'}"
-                                    style="${packageRouteSeg?.trackingEta &lt;= packageRouteSeg?.trackingOrigEta ? 'text-success' : 'text-warning'}"/></row-col>
-                            <row-col sm="1"><label text="Orig. ETA" type="strong"/></row-col>
-                            <row-col sm="2"><label text="${packageRouteSeg?.trackingOrigEta ? ec.l10n.format(packageRouteSeg.trackingOrigEta, null) : 'N/A'}"/></row-col>
-
-                            <row-col sm="1"><label text="Label ID" type="strong"/></row-col>
-                            <row-col sm="3"><label text="${packageRouteSeg?.gatewayLabelId||'N/A'}"/></row-col>
-                            <!--
-                            <row-col sm="1"><label text="Rate ID" type="strong"/></row-col>
-                            <row-col sm="3"><label text="${packageRouteSeg?.gatewayRateId?:'N/A'}"/></row-col>
-                            -->
-                            <row-col sm="1"><label text="Amount" type="strong"/></row-col>
-                            <row-col sm="1"><label text="${ec.l10n.format(packageRouteSeg?.estimatedAmount, '#,##0.00')}" style="text-success"/></row-col>
-                        </container-row>
-                        <section name="InsuranceSection" condition="packageRouteSeg?.insuredAmount || packageRouteSeg?.insuranceAmount"><widgets>
-                            <container-row>
-                                <row-col sm="1"><label text="Insured Amt" type="strong"/></row-col>
-                                <row-col sm="2"><label text="${ec.l10n.format(packageRouteSeg.insuredAmount, '#,##0.00')}"/></row-col>
-                                <row-col sm="1"><label text="Ins. Cost" type="strong"/></row-col>
-                                <row-col sm="1"><label text="${ec.l10n.format(packageRouteSeg.insuranceAmount, '#,##0.00')}"/></row-col>
-                            </container-row>
-                        </widgets></section>
-                        <container-row>
-                            <row-col sm="1"><label text="Gateway" type="strong"/></row-col>
-                            <row-col sm="2"><label text="${packageRouteSeg?.gatewayStatus||'N/A'}"/></row-col>
-                            <row-col sm="1"><label text="Message" type="strong"/></row-col>
-                            <row-col sm="8"><label text="${packageRouteSeg?.gatewayMessage||'N/A'}"/></row-col>
-                        </container-row>
-                        <section name="LabelRefundSection" condition="packageRouteSeg?.gatewayRefundStatus"><widgets>
-                            <container-row>
-                                <row-col sm="1"><label text="Refund" type="strong"/></row-col>
-                                <row-col sm="1"><label text="${packageRouteSeg?.gatewayRefundStatus||'N/A'}"/></row-col>
-                                <row-col sm="1"><label text="Refund ID" type="strong"/></row-col>
-                                <row-col sm="3"><label text="${packageRouteSeg?.gatewayRefundId||'N/A'}"/></row-col>
-                            </container-row>
-                        </widgets></section>
-                        <section name="LabelReturnSection" condition="hasReturnLabel"><widgets>
-                            <container-row>
-                                <row-col sm="1"><label text="Ret Status" type="strong"/></row-col>
-                                <row-col sm="1"><label text="${returnTrackingStatusEnum?.description||'N/A'}"/></row-col>
-                                <row-col sm="1"><label text="Ret Message" type="strong"/></row-col>
-                                <row-col sm="5"><label text="${packageRouteSeg?.returnGatewayMessage||'N/A'}"/></row-col>
-                                <row-col sm="1"><label text="Ret Tracking" type="strong"/></row-col>
-                                <row-col sm="3"><label text="${packageRouteSeg?.returnTrackingCode||'N/A'}"/></row-col>
-                            </container-row>
-                            <container-row>
-                                <row-col sm="1"><label text="Ret Label" type="strong"/></row-col>
-                                <row-col sm="3"><label text="${packageRouteSeg?.returnGatewayLabelId||'N/A'}"/></row-col>
-                                <row-col sm="1"><label text="Ret Amount" type="strong"/></row-col>
-                                <row-col sm="3"><label text="${ec.l10n.format(packageRouteSeg?.returnEstimatedAmount, '#,##0.00')}" style="text-success"/></row-col>
-                            </container-row>
-                        </widgets></section>
+                        <!-- label and value on a line in both clients, three a row (row-col grids stacked a label above each value
+                            in the terminal) -->
+                        <form-single name="PackageInfo">
+                            <field name="trackingStatus"><default-field title="Status"><display also-hidden="false"
+                                    text="${trackingStatusEnum?.description||'N/A'}${packageRouteSeg.trackingSubStatus ? ' (' + packageRouteSeg.trackingSubStatus + ')' : ''}"/></default-field></field>
+                            <field name="boxWeight"><default-field title="Box"><display also-hidden="false" style="text-info"
+                                    text="${shipmentBoxType?.description||'N/A'} - ${ec.l10n.format(shipmentPackage.weight, null)||'N/A'} ${weightUom?.description||''}"/></default-field></field>
+                            <field name="trackingCode"><default-field title="Tracking"><display also-hidden="false"
+                                    text="${packageRouteSeg?.trackingCode||'N/A'}"/></default-field></field>
+                            <field name="trackingEta"><default-field title="ETA"><display also-hidden="false"
+                                    text="${packageRouteSeg?.trackingEta ? ec.l10n.format(packageRouteSeg.trackingEta, null) : 'N/A'}"
+                                    style="${packageRouteSeg?.trackingEta &lt;= packageRouteSeg?.trackingOrigEta ? 'text-success' : 'text-warning'}"/></default-field></field>
+                            <field name="trackingOrigEta"><default-field title="Orig. ETA"><display also-hidden="false"
+                                    text="${packageRouteSeg?.trackingOrigEta ? ec.l10n.format(packageRouteSeg.trackingOrigEta, null) : 'N/A'}"/></default-field></field>
+                            <field name="gatewayLabelId"><default-field title="Label ID"><display also-hidden="false"
+                                    text="${packageRouteSeg?.gatewayLabelId||'N/A'}"/></default-field></field>
+                            <field name="estimatedAmount"><default-field title="Amount"><display also-hidden="false" style="text-success"
+                                    text="${ec.l10n.format(packageRouteSeg?.estimatedAmount, '#,##0.00')}"/></default-field></field>
+                            <field name="insuredAmount"><conditional-field title="Insured Amt" condition="packageRouteSeg?.insuredAmount || packageRouteSeg?.insuranceAmount">
+                                <display also-hidden="false" text="${ec.l10n.format(packageRouteSeg.insuredAmount, '#,##0.00')}"/></conditional-field></field>
+                            <field name="insuranceAmount"><conditional-field title="Ins. Cost" condition="packageRouteSeg?.insuredAmount || packageRouteSeg?.insuranceAmount">
+                                <display also-hidden="false" text="${ec.l10n.format(packageRouteSeg.insuranceAmount, '#,##0.00')}"/></conditional-field></field>
+                            <field name="gatewayStatus"><default-field title="Gateway"><display also-hidden="false"
+                                    text="${packageRouteSeg?.gatewayStatus||'N/A'}"/></default-field></field>
+                            <field name="gatewayMessage"><default-field title="Message"><display also-hidden="false"
+                                    text="${packageRouteSeg?.gatewayMessage||'N/A'}"/></default-field></field>
+                            <field name="gatewayRefundStatus"><conditional-field title="Refund" condition="packageRouteSeg?.gatewayRefundStatus">
+                                <display also-hidden="false" text="${packageRouteSeg?.gatewayRefundStatus||'N/A'}"/></conditional-field></field>
+                            <field name="gatewayRefundId"><conditional-field title="Refund ID" condition="packageRouteSeg?.gatewayRefundStatus">
+                                <display also-hidden="false" text="${packageRouteSeg?.gatewayRefundId||'N/A'}"/></conditional-field></field>
+                            <field name="returnTrackingStatus"><conditional-field title="Ret Status" condition="hasReturnLabel">
+                                <display also-hidden="false" text="${returnTrackingStatusEnum?.description||'N/A'}"/></conditional-field></field>
+                            <field name="returnGatewayMessage"><conditional-field title="Ret Message" condition="hasReturnLabel">
+                                <display also-hidden="false" text="${packageRouteSeg?.returnGatewayMessage||'N/A'}"/></conditional-field></field>
+                            <field name="returnTrackingCode"><conditional-field title="Ret Tracking" condition="hasReturnLabel">
+                                <display also-hidden="false" text="${packageRouteSeg?.returnTrackingCode||'N/A'}"/></conditional-field></field>
+                            <field name="returnGatewayLabelId"><conditional-field title="Ret Label" condition="hasReturnLabel">
+                                <display also-hidden="false" text="${packageRouteSeg?.returnGatewayLabelId||'N/A'}"/></conditional-field></field>
+                            <field name="returnEstimatedAmount"><conditional-field title="Ret Amount" condition="hasReturnLabel">
+                                <display also-hidden="false" style="text-success"
+                                        text="${ec.l10n.format(packageRouteSeg?.returnEstimatedAmount, '#,##0.00')}"/></conditional-field></field>
+                            <field-layout>
+                                <field-row><field-ref name="trackingStatus"/><field-ref name="boxWeight"/><field-ref name="trackingCode"/></field-row>
+                                <field-row><field-ref name="trackingEta"/><field-ref name="trackingOrigEta"/><field-ref name="gatewayLabelId"/></field-row>
+                                <field-row><field-ref name="estimatedAmount"/><field-ref name="insuredAmount"/><field-ref name="insuranceAmount"/></field-row>
+                                <field-row><field-ref name="gatewayStatus"/><field-ref name="gatewayRefundStatus"/><field-ref name="gatewayRefundId"/></field-row>
+                                <field-ref name="gatewayMessage"/>
+                                <field-row><field-ref name="returnTrackingStatus"/><field-ref name="returnTrackingCode"/><field-ref name="returnGatewayLabelId"/></field-row>
+                                <field-row><field-ref name="returnEstimatedAmount"/><field-ref name="returnGatewayMessage"/></field-row>
+                            </field-layout>
+                        </form-single>
                     </box-body><box-body-nopad>
                         <form-list name="ShipmentPackageContentList" list="shipmentPackageContentList" transition="updatePackageContent">
                             <field name="shipmentId"><default-field><hidden/></default-field></field>
