@@ -1,0 +1,280 @@
+// The ledger record screens' writes go through Mantle's rule-bearing services with the guard each names (plan/MR-Upgrade.md
+// §6.1, §6.11; plan/impl-ledger.md): Edit Transaction's draft lines are store#DraftLine with the line's revision, so a
+// stale line is refused, and Post is preview#Entry then post#Entry with the review the Post dialog showed; Edit Budget's
+// Revise posts the revision the page showed (lastRevisionSeqId), so a revision since is refused; a period's Close dialog
+// shows Mantle's checklist and the close is refused naming the check that blocks; Accounting Preferences saves through
+// store#Preferences with the page's revision. The rules are Mantle's and tested there; these check the screens' wiring.
+// One html render of Edit Transaction (the review in the Post dialog, no posted-ledger tool without
+// ACCOUNTING_POSTED_EDIT) and one of the Close dialog. The Money user works in two organizations with none active, so a
+// transition that did not post the record's own organization would be refused ORGANIZATION_REQUIRED; the records are
+// made through Mantle's services in setupSpec, and the features post the screens' transitions.
+// Run: ./moq test mr-marble --spec LedgerRecords
+const settle = () => ec.resource.script("component://mr-mantle/test/account/AccountingSettlementFixtures.js")
+const webroot = "component://webroot/screen/webroot.xml"
+const base = "apps/marble/Accounting/"
+let f, ledgerUser, approver, adminUser, entry, budget, period
+
+// a transition or screen of Marble's as the user, artifact authorization off (the rules are Mantle's, by permission)
+function render(username, path, parameters, method = "post") {
+    login(username)
+    const wasDisabled = ec.artifactExecution.disableAuthz()
+    try {
+        const result = ec.screen
+            .makeTest()
+            .rootScreen(webroot)
+            .render(base + path, parameters, method)
+        const errors = ec.message.getErrorsString ? ec.message.getErrorsString() : String(result.errorMessages ?? "")
+        ec.message.clearErrors()
+        return {
+            output: String(result.output ?? ""),
+            errors: String(errors || "") + String(result.errorMessages ?? ""),
+            location: String(result.header("Location") ?? "")
+        }
+    } finally {
+        if (!wasDisabled) ec.artifactExecution.enableAuthz()
+        login("john.doe")
+    }
+}
+const one = (entity, key) => settle().lib.one(entity, key)
+const rows = (entity, key) => settle().lib.rows(entity, key)
+const stamp = row => String(Number(row.lastUpdatedStamp))
+const parameterOf = (location, name) =>
+    decodeURIComponent((location.match(new RegExp("[?&]" + name + "=([^&]*)")) ?? [])[1] ?? "")
+// the first and last day of the month before today's, and noon on its 15th
+function lastMonth() {
+    const [y, m] = ec.l10n.format(ec.user.nowTimestamp, "yyyy-MM-dd").split("-").map(Number)
+    const first = new Date(Date.UTC(y, m - 2, 1)),
+        last = new Date(Date.UTC(y, m - 1, 0))
+    const text = d =>
+        [d.getUTCFullYear(), String(d.getUTCMonth() + 1).padStart(2, "0"), String(d.getUTCDate()).padStart(2, "0")].join("-")
+    const mid = text(first).slice(0, 8) + "15"
+    return {from: text(first), thru: text(last), noon: ec.l10n.parseTimestamp(mid + " 12:00:00", "yyyy-MM-dd HH:mm:ss")}
+}
+
+spec({
+    setupSpec() {
+        login("john.doe")
+        ec.artifactExecution.disableAuthz()
+        const call = settle().call
+        f = settle().fixtures("SPEC_LDG")
+        // a member of Marble's Money group (GL posting, budgets, the period close; no ACCOUNTING_POSTED_EDIT) who is an agent
+        // of a second organization too, a budget approver and a finance administrator
+        ledgerUser = settle().user(f, "LEDGER", [])
+        call("create#moqui.security.UserGroupMember", {userId: ledgerUser, userGroupId: "MarbleErpMoney", fromDate: 0})
+        call("create#mantle.party.Party", {partyId: "SPEC_LDG_SECOND", partyTypeEnumId: "PtyOrganization"})
+        call("create#mantle.party.Organization", {partyId: "SPEC_LDG_SECOND", organizationName: "SPEC_LDG second organization"})
+        call("create#mantle.party.PartyRole", {partyId: "SPEC_LDG_SECOND", roleTypeId: "OrgInternal"})
+        call("create#mantle.party.PartyRelationship", {
+            fromPartyId: ledgerUser,
+            toPartyId: "SPEC_LDG_SECOND",
+            relationshipTypeEnumId: "PrtAgent",
+            fromDate: 0
+        })
+        approver = settle().user(f, "BAPPROVE", ["ACCOUNTING_VIEW", "BUDGET_APPROVE"])
+        adminUser = settle().user(f, "FINADMIN", ["ACCOUNTING_VIEW", "ACCOUNTING_ADMIN"])
+
+        login(ledgerUser)
+        const journal = name => p => call("mantle.ledger.JournalServices." + name, Object.assign({organizationPartyId: f.org}, p))
+        // a draft entry of two lines; its first line changed after the page was shown
+        const acctgTransId = journal("store#DraftEntry")({
+            transactionDate: f.timestamp,
+            description: "Spec ledger entry"
+        }).acctgTransId
+        const line = (flag, glAccountId) =>
+            journal("store#DraftLine")({
+                acctgTransId,
+                glAccountId,
+                debitCreditFlag: flag,
+                amount: "100",
+                description: "Spec line"
+            })
+        const first = line("D", "111100000").acctgTransEntrySeqId
+        line("C", "412000000")
+        const shown = stamp(one("mantle.ledger.transaction.AcctgTransEntry", {acctgTransId, acctgTransEntrySeqId: first}))
+        journal("store#DraftLine")({
+            acctgTransId,
+            acctgTransEntrySeqId: first,
+            glAccountId: "111100000",
+            debitCreditFlag: "D",
+            amount: "100",
+            description: "Changed since",
+            lastUpdatedStamp: shown
+        })
+        entry = {acctgTransId, first, shown}
+
+        // a budget approved by another user and revised once since
+        const yearId = call("mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods", {
+            organizationPartyId: f.org,
+            filterDate: ec.user.nowTimestamp,
+            timePeriodTypeId: "FiscalYear"
+        }).timePeriodList[0].timePeriodId
+        const budgetId = call("mantle.other.BudgetServices.create#Budget", {
+            timePeriodId: yearId,
+            description: "Spec budget"
+        }).budgetId
+        call("mantle.other.BudgetServices.store#BudgetItem", {budgetId, glAccountId: "412000000", amount: 1000})
+        login(approver)
+        call("mantle.other.BudgetServices.change#BudgetState", {budgetId, action: "approve"})
+        login(ledgerUser)
+        call("mantle.other.BudgetServices.revise#Budget", {
+            budgetId,
+            lastRevisionSeqId: "000",
+            glAccountId: "412000000",
+            amountMain: 1200,
+            changeReason: "Spec revised since"
+        })
+        budget = {budgetId}
+
+        // last month's period with an unposted entry in it
+        const month = lastMonth()
+        login("john.doe")
+        const timePeriodId = call("mantle.party.TimeServices.create#TimePeriod", {
+            partyId: f.org,
+            timePeriodTypeId: "FiscalMonth",
+            fromDate: month.from,
+            thruDate: month.thru
+        }).timePeriodId
+        login(ledgerUser)
+        const draftId = journal("store#DraftEntry")({
+            transactionDate: month.noon,
+            description: "Spec unposted entry"
+        }).acctgTransId
+        period = {timePeriodId, draftId}
+        login("john.doe")
+    },
+    setup() {
+        ec.artifactExecution.disableAuthz()
+    },
+    cleanup() {
+        login("john.doe")
+    },
+    cleanupSpec() {
+        login("john.doe")
+        settle().base.cleanupLocks(f.org)
+    }
+})
+
+feature("Edit Transaction posts the entry's organization: a stale line is refused, Post posts the review the dialog showed", {
+    when() {
+        const {acctgTransId, first, shown} = entry
+        const stale = render(ledgerUser, "Transaction/EditTransaction/storeDraftLine", {
+            acctgTransId,
+            organizationPartyId: f.org,
+            acctgTransEntrySeqId: first,
+            glAccountId: "111100000",
+            debitCreditFlag: "D",
+            amount: "90",
+            lastUpdatedStamp: shown
+        })
+        // Review, then the page with the review in the Post dialog (the one html render of Edit Transaction)
+        const reviewed = render(ledgerUser, "Transaction/EditTransaction/previewEntry", {
+            acctgTransId,
+            organizationPartyId: f.org
+        })
+        const journalPreviewId = parameterOf(reviewed.location, "journalPreviewId")
+        const page = render(ledgerUser, "Transaction/EditTransaction", {acctgTransId, journalPreviewId}, "get")
+        const preview = one("mantle.ledger.transaction.JournalPreview", {previewId: journalPreviewId})
+        const posted = render(ledgerUser, "Transaction/EditTransaction/postEntry", {
+            acctgTransId,
+            organizationPartyId: f.org,
+            previewId: journalPreviewId,
+            inputFingerprint: preview?.inputFingerprint,
+            operationKey: "spec-ldg-post",
+            changeReason: "Spec post"
+        })
+        return {
+            acctgTransId,
+            stale,
+            reviewed,
+            journalPreviewId,
+            page,
+            posted,
+            trans: one("mantle.ledger.transaction.AcctgTrans", {acctgTransId}),
+            amount: one("mantle.ledger.transaction.AcctgTransEntry", {acctgTransId, acctgTransEntrySeqId: first}).amount
+        }
+    },
+    then({acctgTransId, stale, reviewed, journalPreviewId, page, posted, trans, amount}) {
+        stale.errors.includes("STALE_REVISION")
+        toDecimal(amount).compare(toDecimal("100")) == 0
+        reviewed.errors == "" && journalPreviewId != ""
+        page.errors == ""
+        !page.output.includes("Error rendering") && !page.output.includes("Exception in render")
+        page.output.includes("Transaction " + acctgTransId)
+        page.output.includes("ready to post")
+        page.output.includes('value="' + f.org + '"')
+        !page.output.includes("Force post") && !page.output.includes("Edit references")
+        posted.errors == ""
+        trans.isPosted == "Y"
+        trans.changeReason == "Spec post"
+    }
+})
+
+feature("Edit Budget's Revise posts the revision the page showed: one made since is refused", {
+    when() {
+        const stale = render(ledgerUser, "Budget/EditBudget/reviseBudget", {
+            budgetId: budget.budgetId,
+            glAccountId: "412000000",
+            amountMain: "1500",
+            changeReason: "Spec from a stale page",
+            lastRevisionSeqId: "000"
+        })
+        return {stale, amount: rows("mantle.other.budget.BudgetItem", {budgetId: budget.budgetId})[0].amount}
+    },
+    then({stale, amount}) {
+        stale.errors.includes("STALE_REVISION")
+        toDecimal(amount).compare(toDecimal("1200")) == 0
+    }
+})
+
+feature("a period's Close dialog shows the checklist, and the close is refused naming the check that blocks", {
+    when() {
+        const {timePeriodId, draftId} = period
+        const dialog = render(ledgerUser, "TimePeriod/EditTimePeriod/ClosePeriod", {timePeriodId}, "get")
+        const closed = render(ledgerUser, "TimePeriod/EditTimePeriod/ClosePeriod/closePeriod", {
+            timePeriodId,
+            organizationPartyId: f.org,
+            changeReason: "Spec close",
+            operationKey: "spec-ldg-close"
+        })
+        return {draftId, dialog, closed, state: one("mantle.party.time.TimePeriod", {timePeriodId})}
+    },
+    then({draftId, dialog, closed, state}) {
+        dialog.errors == ""
+        !dialog.output.includes("Error rendering") && !dialog.output.includes("Exception in render")
+        dialog.output.includes("Unposted transactions")
+        dialog.output.includes("Blocks")
+        dialog.output.includes(draftId)
+        closed.errors.includes("CLOSE_BLOCKED") && closed.errors.includes("Unposted transactions")
+        state.isClosed != "Y"
+    }
+})
+
+feature("Accounting Preferences saves through store#Preferences with the page's revision: a stale page is refused", {
+    when() {
+        const shown = stamp(one("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org}))
+        const save = (settlementTermId, reason) =>
+            render(adminUser, "OrgSettings/AcctgPreference/updatePartyAcctgPreference", {
+                partyId: f.org,
+                organizationPartyId: f.org,
+                settlementTermId,
+                realTimeGlSummary: "N",
+                changeReason: reason,
+                lastUpdatedStamp: shown
+            })
+        const before = one("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org}).errorGlJournalId
+        const current = save("Net15", "Spec terms")
+        const stale = save("Net30", "Spec from a stale page")
+        return {
+            current,
+            stale,
+            before,
+            preference: one("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org})
+        }
+    },
+    then({current, stale, before, preference}) {
+        current.errors == ""
+        stale.errors.includes("STALE_REVISION")
+        preference.settlementTermId == "Net15"
+        preference.errorGlJournalId == before
+    }
+})

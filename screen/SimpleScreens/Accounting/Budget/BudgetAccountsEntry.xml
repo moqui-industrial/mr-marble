@@ -28,9 +28,13 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.other.BudgetServices.get#BudgetItemsAccountsSubPeriods" in-map="context" out-map="context"/>
         <!-- the service returns the mask; the Java service returned the formatter -->
         <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/>
+        <!-- a draft's amounts are entered here (store#BudgetItemsSubPeriods); an approved budget changes only by a revision
+            with a reason (Revise on the Budget tab, revise#Budget), so here it reads -->
+        <set field="isDraft" from="!budget?.statusId || budget.statusId == 'BudgetDraft'"/>
     </actions>
     <widgets>
         <context record-entity="mantle.other.budget.Budget" record-id="${budgetId}" title="Budget ${budgetId}"/>
+        <label text="An approved budget changes by a revision with a reason: Revise on the Budget tab." type="p" condition="!isDraft"/>
         <form-list name="GlAccountBudgetList" list="glAccountList" transition="storeBudgetItem" multi="true" header-dialog="true">
             <entity-find entity-name="mantle.ledger.account.GlAccountAndOrganization" list="glAccountList">
                 <search-form-inputs default-order-by="accountCode"/>
@@ -54,39 +58,40 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="accountName"><header-field title="Account Name" show-order-by="true"><text-find hide-options="true"/></header-field>
                 <default-field><display/></default-field></field>
 
-            <field name="amountMain" align="right"><default-field title="Main">
-                <text-line size="9"/><label text="Periods: ${ec.l10n.format(subPerTotal, '')}" condition="amountMain != null &amp;&amp; !toDecimal(amountMain).isZero() &amp;&amp; !subPerTotal.isZero() &amp;&amp; toDecimal(amountMain).compare(subPerTotal) != 0" style="text-warning"/></default-field></field>
+            <field name="amountMain" align="right"><conditional-field condition="isDraft" title="Main"><text-line size="9"/><label text="Periods: ${ec.l10n.format(subPerTotal, '')}" condition="amountMain != null &amp;&amp; !toDecimal(amountMain).isZero() &amp;&amp; !subPerTotal.isZero() &amp;&amp; toDecimal(amountMain).compare(subPerTotal) != 0" style="text-warning"/></conditional-field><default-field title="Main">
+                <display/><label text="Periods: ${ec.l10n.format(subPerTotal, '')}" condition="amountMain != null &amp;&amp; !toDecimal(amountMain).isZero() &amp;&amp; !subPerTotal.isZero() &amp;&amp; toDecimal(amountMain).compare(subPerTotal) != 0" style="text-warning"/></default-field></field>
 
             <field name="amountPer1" from="curBiList?.[1]?.amount" align="right">
-                <default-field title="Per 1"><text-line size="6"/></default-field></field>
+                <conditional-field condition="isDraft" title="Per 1"><text-line size="6"/></conditional-field><default-field title="Per 1"><display/></default-field></field>
             <field name="amountPer2" from="curBiList?.[2]?.amount" align="right" hide="subTimePeriodSize &lt; 2">
-                <default-field title="Per 2"><text-line size="6"/></default-field></field>
+                <conditional-field condition="isDraft" title="Per 2"><text-line size="6"/></conditional-field><default-field title="Per 2"><display/></default-field></field>
             <field name="amountPer3" from="curBiList?.[3]?.amount" align="right" hide="subTimePeriodSize &lt; 3">
-                <default-field title="Per 3"><text-line size="6"/></default-field></field>
+                <conditional-field condition="isDraft" title="Per 3"><text-line size="6"/></conditional-field><default-field title="Per 3"><display/></default-field></field>
 
             <field name="amountPer4" from="curBiList?.[4]?.amount" align="right" hide="subTimePeriodSize &lt; 4">
-                <default-field title="Per 4"><text-line size="6"/></default-field></field>
+                <conditional-field condition="isDraft" title="Per 4"><text-line size="6"/></conditional-field><default-field title="Per 4"><display/></default-field></field>
             <field name="amountPer5" from="curBiList?.[5]?.amount" align="right" hide="subTimePeriodSize &lt; 5">
-                <default-field title="Per 5"><text-line size="6"/></default-field></field>
+                <conditional-field condition="isDraft" title="Per 5"><text-line size="6"/></conditional-field><default-field title="Per 5"><display/></default-field></field>
             <field name="amountPer6" from="curBiList?.[6]?.amount" align="right" hide="subTimePeriodSize &lt; 6">
-                <default-field title="Per 6"><text-line size="6"/></default-field></field>
+                <conditional-field condition="isDraft" title="Per 6"><text-line size="6"/></conditional-field><default-field title="Per 6"><display/></default-field></field>
 
             <field name="amountPer7" from="curBiList?.[7]?.amount" align="right" hide="subTimePeriodSize &lt; 7">
-                <default-field title="Per 7"><text-line size="6"/></default-field></field>
+                <conditional-field condition="isDraft" title="Per 7"><text-line size="6"/></conditional-field><default-field title="Per 7"><display/></default-field></field>
             <field name="amountPer8" from="curBiList?.[8]?.amount" align="right" hide="subTimePeriodSize &lt; 8">
-                <default-field title="Per 8"><text-line size="6"/></default-field></field>
+                <conditional-field condition="isDraft" title="Per 8"><text-line size="6"/></conditional-field><default-field title="Per 8"><display/></default-field></field>
             <field name="amountPer9" from="curBiList?.[9]?.amount" align="right" hide="subTimePeriodSize &lt; 9">
-                <default-field title="Per 9"><text-line size="6"/></default-field></field>
+                <conditional-field condition="isDraft" title="Per 9"><text-line size="6"/></conditional-field><default-field title="Per 9"><display/></default-field></field>
 
             <field name="amountPer10" from="curBiList?.[10]?.amount" align="right" hide="subTimePeriodSize &lt; 10">
-                <default-field title="Per 10"><text-line size="6"/></default-field></field>
+                <conditional-field condition="isDraft" title="Per 10"><text-line size="6"/></conditional-field><default-field title="Per 10"><display/></default-field></field>
             <field name="amountPer11" from="curBiList?.[11]?.amount" align="right" hide="subTimePeriodSize &lt; 11">
-                <default-field title="Per 11"><text-line size="6"/></default-field></field>
+                <conditional-field condition="isDraft" title="Per 11"><text-line size="6"/></conditional-field><default-field title="Per 11"><display/></default-field></field>
             <field name="amountPer12" from="curBiList?.[12]?.amount" align="right" hide="subTimePeriodSize &lt; 12">
-                <default-field title="Per 12"><text-line size="6"/></default-field></field>
+                <conditional-field condition="isDraft" title="Per 12"><text-line size="6"/></conditional-field><default-field title="Per 12"><display/></default-field></field>
 
             <field name="findButton"><header-field title="Find"><submit/></header-field></field>
-            <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+            <field name="submitButton"><conditional-field condition="isDraft" title="Update"><submit/></conditional-field>
+                <default-field title=""><display text=""/></default-field></field>
         </form-list>
     </widgets>
 </screen>

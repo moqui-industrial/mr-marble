@@ -127,7 +127,7 @@ Since Dec 5, 2026 a row is ticked Validated when its screen has had the screen p
 | `SimpleScreens/Accounting/Budget/BudgetAccountsEntry` | [x] | [ ] |
 | `SimpleScreens/Accounting/Budget/BudgetReport` | [x] | [ ] |
 | `SimpleScreens/Accounting/Budget/EditBudget` | [x] | [ ] |
-| `SimpleScreens/Accounting/Budget/EditBudgetItems` | [x] | [ ] |
+| `SimpleScreens/Accounting/Budget/EditBudgetItems` (its lines are on `EditBudget` since the MR Upgrade, plan/impl-ledger.md) | [x] | [ ] |
 | `SimpleScreens/Accounting/Budget/FindBudget` | [x] | [ ] |
 | `SimpleScreens/Accounting/dashboard` | [x] | [ ] |
 | `SimpleScreens/Accounting/dashboard/OrgInternalSummary` | [x] | [ ] |

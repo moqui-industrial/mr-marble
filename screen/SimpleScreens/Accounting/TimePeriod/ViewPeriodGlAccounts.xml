@@ -24,10 +24,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="recalculateAmounts"><service-call name="mantle.ledger.LedgerServices.recalculate#GlAccountOrgTimePeriodAmounts"/>
         <default-response url="."/></transition>
-    <transition name="closePeriod" begin-transaction="false"><service-call name="mantle.ledger.LedgerServices.close#FinancialTimePeriod"/>
-        <default-response url="."/></transition>
-    <transition name="reopenPeriod"><service-call name="mantle.ledger.LedgerServices.reopen#FinancialTimePeriod"/>
-        <default-response url="."/></transition>
+    <transition name="editTimePeriod"><default-response url="../EditTimePeriod"/></transition>
     <transition name="createPeriodCloseAcctgTrans"><service-call name="mantle.ledger.LedgerServices.create#PeriodCloseAcctgTrans"/>
         <default-response url="."/></transition>
 
@@ -57,16 +54,14 @@ along with this software (see the LICENSE.md file). If not, see
         <label text="Accounts for ${timePeriod.periodName} [${timePeriod.timePeriodId}]" type="h3"/>
 
         <link url="recalculateAllAmounts" text="Recalc All" parameter-map="{organizationPartyId:timePeriod.partyId}"/>
+        <!-- a period closes and reopens on its record, through Mantle's period close with its checklist (EditTimePeriod) -->
         <section name="PeriodCloseSection" condition="timePeriod.isClosed == 'Y'"><widgets>
             <label text="Period Closed" type="h4"/>
-            <link url="reopenPeriod" text="Reopen Period" confirmation="Reopen period ${ec.resource.expand('TimePeriodNameTemplate','',timePeriod)}?"
-                condition="ec.user.hasPermission('FISCAL_REOPEN')"/>
+            <link url="editTimePeriod" text="Reopen on the period" condition="ec.user.hasPermission('FISCAL_REOPEN')"/>
         </widgets><fail-widgets>
             <link url="recalculateAmounts" text="Recalc Period" parameter-map="{timePeriodId:timePeriodId}"/>
             <link url="postFaDepreciations" text="Post Depreciation"/>
-            <link url="closePeriod" text="Close Period" confirmation="Close period ${ec.resource.expand('TimePeriodNameTemplate','',timePeriod)}?"/>
-            <link url="closePeriod" text="Close Period + Depends" parameter-map="{closePrevious:'true', closeChildren:'true'}"
-                    confirmation="Close period ${ec.resource.expand('TimePeriodNameTemplate','',timePeriod)} plus any previous or child periods that are not closed?"/>
+            <link url="editTimePeriod" text="Close on the period"/>
         </fail-widgets></section>
         <container-dialog id="ClosingTransDialog" button-text="Net Income Closing Transactions">
             <label text="Creates a transaction for each income statement account class (Revenue, Cost of Sales, Expense, Non-Operating Income, Non-Operating Expense)" type="p"/>
