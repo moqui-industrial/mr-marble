@@ -193,12 +193,18 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="productId" from="null"><default-field title="Component"><drop-down>
                         <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
                     <field name="quantity" from="null"><default-field title="Qty"><text-line size="6"/></default-field></field>
+                    <!-- store#BomItem takes the component's unit when none is given, and refuses a component that has none -->
+                    <field name="quantityUomId" from="null"><default-field title="Unit" tooltip="The component's unit when empty">
+                        <drop-down allow-empty="true"><entity-options key="${uomId}" text="${description} (${abbreviation})">
+                            <entity-find entity-name="moqui.basic.Uom" cache="true">
+                                <econdition field-name="uomTypeEnumId" operator="not-equals" value="UT_CURRENCY_MEASURE"/>
+                                <order-by field-name="description"/></entity-find></entity-options></drop-down></default-field></field>
                     <field name="roleEnumId" from="null"><default-field title="Role"><drop-down no-current-selected-key="BmirConsume">
                         <option key="BmirConsume" text="Consume"/><option key="BmirByproduct" text="By-product"/></drop-down></default-field></field>
                     <field name="scrapFactor" from="null"><default-field title="Scrap"><text-line size="4"/></default-field></field>
                     <field name="changeReason" from="null"><default-field title="Reason"><text-line size="24"/></default-field></field>
                     <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                    <field-layout><field-row-big><field-ref name="productId"/><field-ref name="quantity"/><field-ref name="roleEnumId"/>
+                    <field-layout><field-row-big><field-ref name="productId"/><field-ref name="quantity"/><field-ref name="quantityUomId"/><field-ref name="roleEnumId"/>
                         <field-ref name="scrapFactor"/><field-ref name="changeReason"/><field-ref name="submitButton"/></field-row-big></field-layout>
                 </form-single>
             </widgets></section>

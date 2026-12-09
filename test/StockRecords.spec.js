@@ -272,10 +272,28 @@ feature("a BOM made, given a component and released becomes a production order o
                 : {output: "", errors: ""}
             // the BOM's record, released, validated again: one qvt render with every check of the screen
             const bom = render("Manufacturing/Bom/EditBom", {productBomId, validateDraft: "Y"}, "qvt")
-            return {created, productBomId, added, released, ordered, run, lines, legacyIssue, issuances, materials, view, bom}
+            // Find Run in the terminal, its one render: what a run produces and consumes is one line a product
+            const found = run
+                ? render("Manufacturing/Run/FindRun", {quickFilter: run.workEffortId}, "tui")
+                : {output: "", errors: ""}
+            return {
+                created,
+                productBomId,
+                added,
+                released,
+                ordered,
+                run,
+                lines,
+                legacyIssue,
+                issuances,
+                materials,
+                view,
+                bom,
+                found
+            }
         })
     },
-    then({created, productBomId, added, released, ordered, run, lines, legacyIssue, issuances, materials, view, bom}) {
+    then({created, productBomId, added, released, ordered, run, lines, legacyIssue, issuances, materials, view, bom, found}) {
         created == ""
         !!productBomId
         added == ""
@@ -295,6 +313,11 @@ feature("a BOM made, given a component and released becomes a production order o
         bom.output.includes("Ready to release")
         bom.output.includes("Stock spec " + RM)
         !bom.output.includes("Error rendering")
+        // the component entry takes a unit (the component's when empty)
+        bom.output.includes("AddComponentForm_quantityUomId") || bom.output.includes("AddComponentForm.quantityUomId")
+        found.errors == ""
+        // the product's id, name and quantity are one link, one line in the terminal (not the id, then the rest below it)
+        found.output.includes('"text":"' + FIN + " Stock spec " + FIN + " 3")
     }
 })
 
@@ -741,5 +764,45 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
         outsider.equipment != "" && outsider.update.includes("RECORD_UNAVAILABLE")
         renamed == "" && moved.includes("FIELD_FIXED") && bomSet.includes("FIELD_FIXED")
         after.workEffortName == "Spec legacy line run renamed" && after.facilityId == FACILITY && after.productBomId == null
+    }
+})
+
+feature("a BOM and its component of products with no unit are made with the unit the dialogs give", {
+    when() {
+        for (const productId of ["SPEC_SR_NOUNIT", "SPEC_SR_NOUNIT_RM"])
+            make("mantle.product.Product", {
+                productId,
+                productName: "Stock spec " + productId,
+                productTypeEnumId: "PtAsset",
+                assetTypeEnumId: "AstTpInventory",
+                ownerPartyId: ORG
+            })
+        return asUser(MAKE, () => {
+            const created = post("Manufacturing/Bom/FindBom/createBom", {
+                productId: "SPEC_SR_NOUNIT",
+                quantityUomId: "OTH_ea",
+                changeReason: "Spec unit"
+            })
+            const bom = one("mantle.product.bom.ProductBom", {productId: "SPEC_SR_NOUNIT"})
+            const added = bom
+                ? post("Manufacturing/Bom/EditBom/storeItem", {
+                      productBomId: bom.productBomId,
+                      productId: "SPEC_SR_NOUNIT_RM",
+                      quantity: "2",
+                      quantityUomId: "OTH_ea",
+                      expectedRevision: system(
+                          () =>
+                              serve("mantle.product.BomServices.get#BomDetail", {productBomId: bom.productBomId}).expectedRevision
+                      ),
+                      changeReason: "Spec unit component"
+                  })
+                : "no BOM"
+            return {created, bom, added}
+        })
+    },
+    then({created, bom, added}) {
+        created == ""
+        bom?.quantityUomId == "OTH_ea"
+        added == ""
     }
 })

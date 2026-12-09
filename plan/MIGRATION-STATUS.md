@@ -119,7 +119,10 @@ payments (new, Deliver, settlement across two invoices), journal entries (lines,
 Reverse; Un-post and Move refused by Mantle), GL accounts, periods (generate, the close checklist), budgets (lines,
 approval by another user, Revise, Close), financial accounts and Org Settings. Not ticked: the print screens (PDF, a
 browser part), Bulk Checks (no checks in the demo), and the Accounting dashboard's bank lines, which Money cannot open
-([impl-r2-val-b](impl-r2-val-b.md)).
+([impl-r2-val-b](impl-r2-val-b.md)). Make: a BOM made, given a component, validated and released, a production order
+from it released, started, its material issued, its output received and completed; a legacy run made, approved,
+begun, its output produced; Find Run's selection (a legacy run refused). The BOM screens have no rows in the table;
+Run Pick Document (a PDF) and Produce Asset's row dialog are not ticked.
 
 | Screen | Migrated | Validated |
 | --- | :-: | :-: |
@@ -326,17 +329,17 @@ browser part), Bulk Checks (no checks in the demo), and the Accounting dashboard
 | `SimpleScreens/HumanRes` | [x] | [ ] |
 | `SimpleScreens/HumanRes/dashboard` | [x] | [ ] |
 | `SimpleScreens/HumanRes/EditRateAmounts` | [x] | [ ] |
-| `SimpleScreens/Manufacturing` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/dashboard` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/EditRun` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/FindRun` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/RunConsumed` | [x] | [ ] |
+| `SimpleScreens/Manufacturing` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/dashboard` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run/EditRun` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run/FindRun` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run/RunConsumed` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Manufacturing/Run/RunPickDocument` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/RunProduced` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/RunProducts` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/RunProducts/ConsumeAsset` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/RunProducts/ConsumeProduct` | [x] | [ ] |
+| `SimpleScreens/Manufacturing/Run/RunProduced` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run/RunProducts` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run/RunProducts/ConsumeAsset` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run/RunProducts/ConsumeProduct` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Manufacturing/Run/RunProducts/ProduceAsset` | [x] | [ ] |
 | `SimpleScreens/Order` | [x] | [ ] |
 | `SimpleScreens/Order/FindOrder` | [x] | [ ] |
