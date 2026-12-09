@@ -64,13 +64,13 @@ Every action of a record screen is a button with its key on it. Press the key wi
 field: a link is followed, a dialog opens, and an action that cannot be taken back asks first, as a click would. A
 capital is the letter with Shift. Inside an open dialog its own keys act. The browser's `?` lists them under "This
 screen"; the terminal shows them on the key line (`h=Hold`), in F1, and first in F10. Plain HTML (`/apps/marble`) gives
-them to the browser as access keys.
+them to the browser as access keys. A status bar's buttons have keys too (Edit Invoice's Approve and Finalize).
 
 One letter is one action, the same on every record that has it. These letters mean the same everywhere in Marble:
 
 | Key | Action | Its name on a record |
 | --- | --- | --- |
-| `a` | Approve | Approve (order, budget), Authorize (return), Activate (product), Release (BOM, production order) |
+| `a` | Approve | Approve (order, budget, bill), Authorize (return), Activate (product), Release (BOM, production order) |
 | `u` | Undo the last step | Un-approve (order), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction) |
 | `U` | Reinstate | Reinstate (a cancelled invoice) |
 | `x` | Cancel or close | Close (order, budget, period), Cancel (invoice, payment, return, shipment, production order, budget draft), Discontinue (product) |
@@ -102,7 +102,7 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `B` | Buying profile (supplier) | Rates & Labels (pack) | | |
 | `C` | Close remainder (return) | Complete (pack, production order) | | |
 | `D` | Find duplicates (party) | Un-ship, Un-deliver (shipment) | | Set due |
-| `F` | | Finish (pick, receipt) | | |
+| `F` | Finalize (invoice) | Finish (pick, receipt) | | |
 | `G` | Generate fiscal periods | Start (production order) | | |
 | `H` | | Change holder (asset) | | |
 | `I` | Assign to organization (GL account) | New meter reading (asset) | | Reassign (task) |
@@ -150,8 +150,8 @@ currency for the next one. The list behind shows the new row; Esc ends the run.
 
 The lines of an order, a receipt and a product's prices end with an entry row: type the product (or price), the
 quantity, Enter, and the line is added. Where Marble reviews before it posts (Post on a journal entry, Apply on a
-settlement, Settle on a return, Preview Picklists), the review comes back in the same dialog in the browser; in the
-terminal the page says a review is waiting, and the action's key opens it.
+settlement, Settle on a return, Preview Picklists), the review comes back in the same dialog, in the browser and the
+terminal alike.
 
 ## In the terminal
 
