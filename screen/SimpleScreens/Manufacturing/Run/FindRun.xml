@@ -19,25 +19,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="createProductionRun"><service-call name="mantle.work.ManufacturingServices.create#ProductionRun"/>
         <default-response url="../EditRun"/></transition>
-    <!-- New Run from a released BOM (MR-Upgrade D6, §6.9 B): a draft production order through
-        mantle.work.ProductionServices.create#ProductionOrder (PRODUCTION_PLAN; the product's MAIN or only released BOM, or the one
-        chosen; a line per component as of the method date; the organization is the facility's owner), one operation key a
-        render so a double submit opens the first draft. A run without a BOM is a legacy run (Legacy run). -->
-    <transition name="createProductionOrder">
-        <actions>
-            <entity-find-one entity-name="mantle.facility.Facility" value-field="runFacility"/>
-            <if condition="runFacility == null"><return error="true" message="RECORD_UNAVAILABLE: Facility ${facilityId || ''} is not available"/></if>
-            <set field="organizationPartyId" from="ec.resource.script('component://mr-mantle/service/mantle/facility/FacilityScope.js')
-                    .facilityOrganization(runFacility)"/>
-            <service-call name="mantle.work.ProductionServices.create#ProductionOrder" out-map="created"
-                    in-map="{operationKey:operationKey, organizationPartyId:organizationPartyId, productId:productId, quantity:quantity,
-                        facilityId:facilityId, productBomId:productBomId || null, estimatedStartDate:estimatedStartDate || null,
-                        estimatedCompletionDate:estimatedCompletionDate || null, workEffortName:workEffortName || null}"/>
-            <set field="workEffortId" from="created.workEffortId"/>
-        </actions>
-        <default-response url="../EditRun" parameter-map="{workEffortId:workEffortId}"/>
-        <error-response url="."/>
-    </transition>
+    <!-- New Run from a released BOM: template/work/ProductionOrder.xml -->
+    <transition-include name="createProductionOrder" location="component://mr-marble/template/work/ProductionOrder.xml"/>
     <transition name="runDetail"><default-response url="../EditRun"/></transition>
 
     <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
