@@ -292,11 +292,11 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="quantityNotAvailable" operator="equals" to-field-name="quantity" ignore="inventoryAvailable != 'none'"/>
                 </having-econditions>
                 <!-- NOTE: need to select issuedQuantity,quantityNotAvailable if having conditions are used (EntityFindBuilder doesn't yet add these to sub-select automatically) -->
-                <select-field field-name="currencyUomId,orderPartSeqId,vendorPartyId,customerPartyId${onlyPartlyShipped=='true' ? ',issuedQuantity' : ''}${['all','partial','none','notall'].includes(inventoryAvailable) ? ',quantityNotAvailable' : ''}${['partial','none'].includes(inventoryAvailable) ? ',quantity' : ''}"/>
+                <select-field field-name="currencyUomId,orderPartSeqId,vendorPartyId,customerPartyId,orderPurposeEnumId,placedDate${onlyPartlyShipped=='true' ? ',issuedQuantity' : ''}${['all','partial','none','notall'].includes(inventoryAvailable) ? ',quantityNotAvailable' : ''}${['partial','none'].includes(inventoryAvailable) ? ',quantity' : ''}"/>
             </entity-find>
             <row-actions>
                 <!-- SO or PO, and the other party: the customer of a sale, the supplier of a purchase -->
-                <set field="rowKind" from="ec.resource.script('component://mr-marble/template/order/OrderQueues.js').rowKind(vendorPartyId, customerPartyId)"/>
+                <set field="rowKind" from="ec.resource.script('component://mr-marble/template/order/OrderQueues.js').rowKind(vendorPartyId, customerPartyId, orderPurposeEnumId, placedDate)"/>
                 <set field="orderKind" from="rowKind.kind"/>
                 <set field="tradePartyId" from="rowKind.otherPartyId"/>
                 <!-- the selection's key: a row is an order part -->
@@ -399,6 +399,10 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="notBilled"><header-field title="Billing">
                 <check><option key="true" text="Delivered not billed"/></check>
             </header-field></field>
+            <!-- a quote (its queues, round 2 tier B) or a direct sales order, by the order's purpose -->
+            <field name="orderPurposeEnumId"><header-field title="Purpose"><drop-down allow-empty="true">
+                <option key="OrpSalesOrder" text="Sales order"/><option key="OrpSalesQuote" text="Quote"/>
+            </drop-down></header-field></field>
 
             <!-- the order id, hidden: the peek's key (the first hidden field); the column shows orderPart -->
             <field name="orderId"><header-field title="Order"><text-find size="20" hide-options="true"/></header-field>
@@ -479,7 +483,7 @@ along with this software (see the LICENSE.md file). If not, see
             </field>
             <field name="tradePartyId" print-width="24" print-width-type="percent"><default-field title="Customer / Supplier">
                 <link url="editCustomer" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"
-                        parameter-map="{partyId:tradePartyId}" condition="tradePartyId &amp;&amp; orderKind == 'SO'"/>
+                        parameter-map="{partyId:tradePartyId}" condition="tradePartyId &amp;&amp; orderKind != 'PO'"/>
                 <link url="editSupplier" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"
                         parameter-map="{partyId:tradePartyId}" condition="tradePartyId &amp;&amp; orderKind == 'PO'"/>
             </default-field></field>

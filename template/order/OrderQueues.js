@@ -7,17 +7,20 @@
 // - quickFilter: the text in the order id, the other party's order id, the external id, or a party's name or id.
 // Marble's own entity finds, no service. CC0 plus patent grant.
 
-// The queues in the order shown; those without count show none (their find reads every delivery and billing)
+// The queues in the order shown, each counted; the two billing queues count the order parts their delivered-not-billed find
+// names (at most NOT_BILLED_CAP orders, then the count says "+")
 const QUEUES = [
     {id: "MARBLE_ORD_APPROVE", label: "To approve", count: true},
     {id: "MARBLE_ORD_HELD", label: "Held", count: true},
     {id: "MARBLE_ORD_SHIP", label: "To ship", count: true},
-    {id: "MARBLE_ORD_INVOICE", label: "To invoice", count: false},
+    {id: "MARBLE_ORD_INVOICE", label: "To invoice", count: true},
     {id: "MARBLE_ORD_DRAFTS", label: "Drafts", count: true},
+    {id: "MARBLE_QUOTE_DRAFTS", label: "Quote drafts", count: true},
+    {id: "MARBLE_QUOTE_OUT", label: "Quotes out", count: true},
     {id: "MARBLE_PO_APPROVE", label: "PO to approve", count: true},
     {id: "MARBLE_PO_SEND", label: "PO not sent", count: true},
     {id: "MARBLE_PO_LATE", label: "PO late", count: true},
-    {id: "MARBLE_PO_BILL", label: "PO to bill", count: false}
+    {id: "MARBLE_PO_BILL", label: "PO to bill", count: true}
 ]
 // The statuses after which a line may be delivered and billed
 const DELIVERY_STATUSES = ["OrderApproved", "OrderSent", "OrderCompleted"]
@@ -42,10 +45,12 @@ function internalOrgIds() {
 }
 
 // A row's kind and other party: a purchase order when the customer is one of ours and the vendor is not
-function rowKind(vendorPartyId, customerPartyId) {
+function rowKind(vendorPartyId, customerPartyId, orderPurposeEnumId, placedDate) {
     const internal = internalOrgIds()
     const purchase = internal.includes(customerPartyId) && !internal.includes(vendorPartyId)
-    return {kind: purchase ? "PO" : "SO", otherPartyId: purchase ? vendorPartyId : customerPartyId}
+    // a quote until it is placed (OrderScreens.kindOf)
+    const quote = orderPurposeEnumId === "OrpSalesQuote" && !placedDate
+    return {kind: purchase ? "PO" : quote ? "QT" : "SO", otherPartyId: purchase ? vendorPartyId : customerPartyId}
 }
 
 // The most orders the delivered-not-billed condition names (the queue's own size; past it the newest are kept and the
@@ -56,7 +61,7 @@ const NOT_BILLED_CAP = 5000
 // received) beyond what is billed, found in the database (entity/MarbleOrderViews.xml: each sum is its member's sub-select,
 // so the comparison is a condition on each line), the newest NOT_BILLED_CAP of them by entry date, with a warning when
 // there are more
-function notBilledOrderIds(orderType) {
+function notBilledOrderIds(orderType, quiet = false) {
     const type = String(orderType ?? "").toLowerCase()
     const internal = internalOrgIds().length ? internalOrgIds() : ["_NA_"]
     let find = ec.entity
@@ -98,6 +103,7 @@ function notBilledOrderIds(orderType) {
         .list()
         .map(row => row.orderId)
     if (ids.length > NOT_BILLED_CAP) {
+        if (quiet) return ids
         ec.message.addMessage(
             `More than ${NOT_BILLED_CAP} orders are delivered and not billed; the newest ${NOT_BILLED_CAP} by entry date are listed`,
             "warning"
@@ -108,7 +114,7 @@ function notBilledOrderIds(orderType) {
 }
 
 // The list's conditions beyond its find fields (null for none), from the request's or a saved find's parameters
-function condition(parameters) {
+function condition(parameters, counting = false) {
     const p = parameters || {}
     const parts = []
     if (p.onlyLate === "true") {
@@ -121,7 +127,12 @@ function condition(parameters) {
         )
     }
     if (p.notBilled === "true") {
-        const ids = notBilledOrderIds(p.orderType)
+        // counting: past the cap the count is marked (queueLinks) and the list's warning is left to the list
+        const ids = notBilledOrderIds(p.orderType, counting)
+        if (counting && ids.length > NOT_BILLED_CAP) {
+            ec.context.put("marbleNotBilledCapped", true)
+            ids.length = NOT_BILLED_CAP
+        }
         // no order: a condition nothing matches
         parts.push(cf.makeCondition("orderId", "in", ids.length ? ids : ["_NA_"]))
     }
@@ -135,7 +146,7 @@ function condition(parameters) {
 }
 
 // The order parts a queue finds, as the list finds them (its find fields, the role filters and the conditions above)
-function queueFind(formListFindId) {
+function queueFind(formListFindId, counting = false) {
     return listFind.queueFind("mantle.order.OrderPartFindView", formListFindId, {
         skipFields: SKIP_FIELDS,
         keyFields: "orderId,orderPartSeqId",
@@ -143,14 +154,21 @@ function queueFind(formListFindId) {
             const type = String(p.orderType ?? "").toLowerCase()
             if (type === "sales") find = find.condition("vendorRoleTypeId", "OrgInternal")
             if (type === "purchase") find = find.condition("customerRoleTypeId", "OrgInternal")
-            return find.condition(condition(p))
+            return find.condition(condition(p, counting))
         }
     })
 }
 
-// The queues as links: {id, label, count (null when not counted), active}
-function queueLinks(activeFindId) {
-    return listFind.queueLinks(QUEUES, activeFindId, id => queueFind(id).count(), {cacheName: "FindOrder"})
+// A queue's count: the parts its find names; a billing queue past the cap of its orders says so ("5000+")
+function queueCount(formListFindId) {
+    ec.context.put("marbleNotBilledCapped", false)
+    const count = queueFind(formListFindId, true).count()
+    return ec.context.get("marbleNotBilledCapped") ? count + "+" : count
 }
 
-;({QUEUES, internalOrgIds, rowKind, notBilledOrderIds, condition, queueFind, queueLinks})
+// The queues as links: {id, label, count (null when not counted), active}
+function queueLinks(activeFindId) {
+    return listFind.queueLinks(QUEUES, activeFindId, queueCount, {cacheName: "FindOrder"})
+}
+
+;({QUEUES, internalOrgIds, rowKind, notBilledOrderIds, condition, queueFind, queueCount, queueLinks})
