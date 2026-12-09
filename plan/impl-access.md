@@ -35,10 +35,15 @@ do: `MARBLE_USER_ORG`, `MANTLE_ACTIVE_ORG` and `MANTLE_PRIVATE_CONTACT`. `MANTLE
 would see every organization's records. `MANTLE_USER_ORG` cannot be used: it fails closed on a view that joins an entity it
 filters without aliasing the field (allowMissingAlias N), and Find Order's `OrderPartFindView` joins Product (for its items)
 without Product's `ownerPartyId`, so the find answered nothing. `MARBLE_USER_ORG` (defined in the groups file) is
-`MANTLE_ACTIVE_ORG`'s filters (invoice, payment, order part, return, shipment, financial account, transaction, time period,
-party) and Facility's, on `filterOrgIds` (the organizations the user works for, set by `marble.xml`'s
-`setup#UserOrganizationInfo`; empty for a user with none), with allowMissingAlias Y as `MANTLE_ACTIVE_ORG` has. A member
-with no active organization sees only their own organizations' records; the active one narrows that.
+`MANTLE_USER_ORG`'s filters, each as Mantle has it with its `_NA_` and null allowances (orders, invoices, payments,
+returns, shipments, financial accounts, transactions, periods, parties, products, categories, features and feature groups,
+stores, user accounts and internal organizations, opportunities, forecasts, agreements, the marketing records, the audit
+views, invitations and lifecycle operations), with allowMissingAlias Y as `MANTLE_ACTIVE_ORG` has, so such a view drops that
+term instead. Two are left out: Facility, which Mantle leaves unfiltered under `MANTLE_ACTIVE_ORG` too (third-party
+facilities; `ownerPartyId` in the user's organizations would also drop Find Asset's rows through `AssetFindView`'s
+facility members), and the personal-contact filter, which `MANTLE_PRIVATE_CONTACT` carries. `MarbleAccess` fails when the
+two sets drift apart. A member with no active organization sees only their own organizations' records; the active one
+narrows that.
 
 `MarbleErpFull` is delegable only by a holder of `ADMIN_IDENTITY_GLOBAL` (as `MarbleErpAdmin`), the seven by any access
 administrator. Quick Search (`SimpleScreens/QuickSearch.xml`) was added to `MarbleErpApp` in `ZmeMarbleErpSetupData.xml`:
@@ -162,10 +167,14 @@ the screens that offer Delete after an un-post.
 - mr-marble `test/MarbleAccess.spec.js` (regression, authz on): a Full user not in ADMIN holds every permission ADMIN is
   granted but for the ones left out on purpose (the spec's `LEFT_OUT`, the list above: ADMIN-alone, instance
   administration, domains with no Marble screen) and renders the dashboard, which a user in no Marble group is refused by
-  name; a Full user with no active organization finds their organization's order in Find Order and not another's; a Sell
+  name; with no active organization, under the app root a Full user finds their organization's order and not another's
+  through Find Order's own view (`OrderPartFindView`, the field selected as the screen selects it) and, under Asset, a
+  Stock user finds an asset at a third party's facility with no origin facility through `AssetFindView`; a Sell
   user is permitted Order and Customer, not Accounting, and is refused Find Invoice; each group's bundle equals its grants
   and its artifact bindings equal its ArtifactAuthz rows (`MarbleErpAdmin`'s too), no group holds what Full does not,
-  `ACCOUNTING_POSTED_EDIT` is Full's and Admin's alone, and each group has the three preferences. 4 features, 1.1 s.
+  `ACCOUNTING_POSTED_EDIT` is Full's and Admin's alone, `MARBLE_USER_ORG` matches `MANTLE_USER_ORG` but for its two
+  exclusions, and each group has the three preferences. 4 features, 0.9 s (the organization feature 0.13 s, by entity finds
+  under the screen with `runAsUser` in place of a Find Order render).
 - mr-mantle `test/ledger/PostedLedgerEdit.spec.js`: the seven tool calls refused without the permission, nothing changed;
   through the REST resource (`gl/trans/{id}/entry/{seq}/move`) a non-holder is refused with `PERMISSION_DENIED` and a
   holder moves the entry; a holder edits a posted transaction, a non-holder deletes a draft, and a non-holder's
@@ -178,4 +187,5 @@ the screens that offer Delete after an un-post.
   features) and mr-marble's `ClientAccess`, `RecordScreenScope`, `AcctgPreferenceSelfApproval` and `EditPartySecurity`
   with `MarbleAccess` (14 features), all passed.
 - After the review's fixes: mr-marble `MarbleAccess` with `EditPartySecurity` (the `MarbleErpAdmin` registry rows), 10 of
-  10; mr-mantle `PostedLedgerEdit` with `AccountingBookDates`, 11 of 11.
+  10; mr-mantle `PostedLedgerEdit` with `AccountingBookDates`, 11 of 11. After the second review's: `MarbleAccess` 4 of 4,
+  `PostedLedgerEdit` 3 of 3.

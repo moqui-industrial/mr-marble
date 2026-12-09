@@ -6,6 +6,7 @@
 // Run: ./moq test mr-marble --spec MarbleAccess
 const FULL = "SPEC_MA_FULL",
     SELL = "SPEC_MA_SELL",
+    STOCK = "SPEC_MA_STOCK",
     NONE = "SPEC_MA_NONE"
 // two internal organizations, the Full user an agent of the first, and an order of each
 const ORG_A = "SPEC_MA_ORG_A",
@@ -66,6 +67,17 @@ function render(path, parameters = {}) {
     ec.message.clearErrors()
     return {status: result.status, errors, output: String(result.output || "")}
 }
+// the ids of the entity's rows among those given, found as the user under the screen at location: its authz's entity filters
+// apply, with the user's organizations set as the app root sets them. Only the field is selected, as the screens' finds select
+// theirs, so a view joins only the members it needs
+function findUnder(location, entityName, field, values) {
+    system(() => ec.service.sync().name("mantle.party.PartyServices.setup#UserOrganizationInfo").call())
+    return ec.artifactExecution.runAsUser(location, () =>
+        Array.from(ec.entity.find(entityName).condition(field, "in", values).selectField(field).useCache(false).list())
+            .map(row => row[field])
+            .sort()
+    )
+}
 const permitted = name => ec.artifactExecution.isPermitted(area(name), "AT_XML_SCREEN", "AUTHZA_VIEW")
 
 spec({
@@ -74,6 +86,7 @@ spec({
         for (const [userId, userGroupId] of [
             [FULL, "MarbleErpFull"],
             [SELL, "MarbleErpSell"],
+            [STOCK, "MarbleErpStock"],
             [NONE, null]
         ]) {
             make("mantle.party.Party", {partyId: userId, partyTypeEnumId: "PtyPerson"})
@@ -106,12 +119,36 @@ spec({
                 statusId: "OrderPlaced"
             })
         }
-        make("mantle.party.PartyRelationship", {
-            relationshipTypeEnumId: "PrtAgent",
-            fromPartyId: FULL,
-            toPartyId: ORG_A,
-            toRoleTypeId: "OrgInternal",
-            fromDate: 0
+        for (const fromPartyId of [FULL, STOCK])
+            make("mantle.party.PartyRelationship", {
+                relationshipTypeEnumId: "PrtAgent",
+                fromPartyId,
+                toPartyId: ORG_A,
+                toRoleTypeId: "OrgInternal",
+                fromDate: 0
+            })
+        // an asset of the first organization's product at a third party's facility, with no origin facility
+        make("mantle.facility.Facility", {
+            facilityId: "SPEC_MA_FAC",
+            facilityTypeEnumId: "FcTpWarehouse",
+            ownerPartyId: NONE,
+            facilityName: "Spec third-party warehouse"
+        })
+        make("mantle.product.Product", {
+            productId: "SPEC_MA_PROD",
+            productTypeEnumId: "PtAsset",
+            ownerPartyId: ORG_A,
+            productName: "Spec product"
+        })
+        make("mantle.product.asset.Asset", {
+            assetId: "SPEC_MA_ASSET",
+            assetTypeEnumId: "AstTpInventory",
+            statusId: "AstAvailable",
+            productId: "SPEC_MA_PROD",
+            facilityId: "SPEC_MA_FAC",
+            ownerPartyId: ORG_A,
+            quantityOnHandTotal: 1,
+            availableToPromiseTotal: 1
         })
     },
     cleanup() {
@@ -211,20 +248,49 @@ feature(
     }
 )
 
-feature("a MarbleErpFull user with no active organization finds the orders of their organization, not another's", {
-    when() {
-        return asUser(FULL, () => ({
-            active: ec.user.getPreference("ACTIVE_ORGANIZATION") || null,
-            found: render("Order/FindOrder")
-        }))
-    },
-    then({active, found}) {
-        active == null
-        found.errors == ""
-        found.output.includes(ORG_A + "_SO")
-        !found.output.includes(ORG_B + "_SO")
+// Find Order's and Find Asset's own views, under the app root as Full and under Asset as Stock: a filter term of an entity a view
+// joins without its field is dropped (OrderPartFindView's Product), and a third party's facility is not filtered
+feature(
+    "with no active organization a Full user finds their organization's orders, not another's; Stock finds an asset at a third party's facility",
+    {
+        when() {
+            const orders = [ORG_A + "_SO", ORG_B + "_SO"]
+            return {
+                full: asUser(FULL, () => ({
+                    active: ec.user.getPreference("ACTIVE_ORGANIZATION") || null,
+                    orders: findUnder(root, "mantle.order.OrderPartFindView", "orderId", orders)
+                })),
+                assets: asUser(STOCK, () =>
+                    findUnder(area("Asset"), "mantle.product.asset.AssetFindView", "assetId", ["SPEC_MA_ASSET"])
+                ),
+                // the same finds as an administrator, with no filter: the rows are there to be found
+                admin: system(() => ({
+                    orders: Array.from(
+                        ec.entity
+                            .find("mantle.order.OrderPartFindView")
+                            .condition("orderId", "in", orders)
+                            .selectField("orderId")
+                            .list()
+                    ).length,
+                    assets: Array.from(
+                        ec.entity
+                            .find("mantle.product.asset.AssetFindView")
+                            .condition("assetId", "SPEC_MA_ASSET")
+                            .selectField("assetId")
+                            .list()
+                    ).length
+                }))
+            }
+        },
+        then({full, assets, admin}) {
+            full.active == null
+            JSON.stringify(full.orders) == JSON.stringify([ORG_A + "_SO"])
+            JSON.stringify(assets) == JSON.stringify(["SPEC_MA_ASSET"])
+            admin.orders == 2
+            admin.assets == 1
+        }
     }
-})
+)
 
 feature("a MarbleErpSell user opens Sell's areas and is refused a Money screen", {
     when() {
@@ -297,6 +363,22 @@ feature(
                 if (JSON.stringify(authz) !== JSON.stringify(bound))
                     problems.push(`${userGroupId}: authz ${authz}, bound ${bound}`)
             }
+            // MARBLE_USER_ORG is MANTLE_USER_ORG but for Facility and the personal-contact filter (MANTLE_PRIVATE_CONTACT's)
+            const terms = setId =>
+                system(() =>
+                    Array.from(ec.entity.find("moqui.security.EntityFilter").condition("entityFilterSetId", setId).list())
+                        .filter(
+                            row =>
+                                row.entityName !== "mantle.facility.Facility" &&
+                                !String(row.filterMap).includes("privateOwnerUserId")
+                        )
+                        .map(row => row.entityName + " " + row.filterMap)
+                        .sort()
+                )
+            if (JSON.stringify(terms("MANTLE_USER_ORG")) !== JSON.stringify(terms("MARBLE_USER_ORG")))
+                problems.push(
+                    `MARBLE_USER_ORG differs from MANTLE_USER_ORG: ${terms("MANTLE_USER_ORG").filter(term => !terms("MARBLE_USER_ORG").includes(term))}`
+                )
             const postedEdit = ids("moqui.security.UserGroupPermission", "userGroupId", {
                 userPermissionId: "ACCOUNTING_POSTED_EDIT"
             }).filter(id => id.startsWith("MarbleErp"))

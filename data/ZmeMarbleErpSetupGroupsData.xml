@@ -37,11 +37,32 @@ along with this software (see the LICENSE.md file). If not, see
     compact density with the drawer closed, in the browser and the terminal (D7): a member's own preference wins, and it
     is the user's in every app. -->
 <entity-facade-xml type="seed-initial">
-    <!-- The user's organizations for Marble's records: MANTLE_ACTIVE_ORG's filters on the organizations the user works for
-        (filterOrgIds, set by marble.xml's setup#UserOrganizationInfo; none for a user with none). Unlike MANTLE_USER_ORG it
-        leaves out a filter of an entity a view joins without aliasing the field (allowMissingAlias, as MANTLE_ACTIVE_ORG):
-        MANTLE_USER_ORG's Product filter fails closed on Find Order's OrderPartFindView, which joins Product for its items -->
+    <!-- The user's organizations for Marble's records: MANTLE_USER_ORG's filters (mr-mantle 15-seed-initial/OrganizationFilters.xml
+        and 10-seed/PartyAndIdentity.xml), each as Mantle has it, on the organizations the user works for (filterOrgIds, set by
+        marble.xml's setup#UserOrganizationInfo; none for a user with none), but for two. Facility is left unfiltered, as
+        MANTLE_ACTIVE_ORG leaves it, for third-party facilities; a personal contact is MANTLE_PRIVATE_CONTACT's, which the
+        groups carry. Unlike MANTLE_USER_ORG the set allows a missing alias, as MANTLE_ACTIVE_ORG does: a view that joins a
+        filtered entity without its field (Find Order's OrderPartFindView joins Product without ownerPartyId) drops that
+        term instead of answering nothing. Kept in step with Mantle by the MarbleAccess spec. -->
     <moqui.security.EntityFilterSet entityFilterSetId="MARBLE_USER_ORG" description="Marble ERP: the user's organizations" allowMissingAlias="Y">
+        <filters entityFilterId="MARBLE_USER_ORG_AUDACCOUN" entityName="mantle.party.AuditLogAccountOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AUDMEMBER" entityName="mantle.party.AuditLogMemberOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AUDORG" entityName="mantle.party.AuditLogOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AUDRELATI" entityName="mantle.party.AuditLogRelationshipOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AUDINVITA" entityName="mantle.party.AuditLogInvitationOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AUDLIFECY" entityName="mantle.party.AuditLogLifecycleOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AUDACTOR" entityName="mantle.party.AuditLogActorOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_UINV" entityName="mantle.party.UserInvitation"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ULOP" entityName="mantle.party.UserLifecycleOperation"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_1" entityName="mantle.account.invoice.Invoice" joinOr="Y"
                 filterMap="({fromPartyId: (filterOrgIds || []), toPartyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_2" entityName="mantle.account.payment.Payment" joinOr="Y"
@@ -57,11 +78,35 @@ along with this software (see the LICENSE.md file). If not, see
         <filters entityFilterId="MARBLE_USER_ORG_6" entityName="mantle.ledger.transaction.AcctgTrans"
                 filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_7" entityName="mantle.party.time.TimePeriod"
-                filterMap="({_join: 'or', _list: [{partyId: (filterOrgIds || []), _comp: 'in'}, {timePeriodTypeId: 'Sales%', _comp: 'like'}]})"/>
+                filterMap="({partyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_9" entityName="mantle.party.Party" joinOr="Y"
                 filterMap="({ownerPartyId: ['_NA_'].concat(filterOrgIds || [])})"/>
-        <filters entityFilterId="MARBLE_USER_ORG_F" entityName="mantle.facility.Facility"
+        <filters entityFilterId="MARBLE_USER_ORG_A" entityName="mantle.product.Product"
+                filterMap="({ownerPartyId: ['_NA_'].concat(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_B" entityName="mantle.product.category.ProductCategory"
+                filterMap="({ownerPartyId: ['_NA_'].concat(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_C" entityName="mantle.product.feature.ProductFeature"
+                filterMap="({ownerPartyId: ['_NA_'].concat(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_FG" entityName="mantle.product.feature.ProductFeatureGroup"
+                filterMap="({_join:'or',_list:[{ownerPartyId:null},{ownerPartyId:['_NA_'].concat(filterOrgIds || [])}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_D" entityName="mantle.product.store.ProductStore"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_UAO" entityName="mantle.party.UserAccountOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_IORG" entityName="mantle.party.InternalOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_SOPP" entityName="mantle.sales.opportunity.SalesOpportunity"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_SFC" entityName="mantle.sales.forecast.SalesForecast"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AGR" entityName="mantle.party.agreement.Agreement"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_MCMP" entityName="mantle.marketing.campaign.MarketingCampaign"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_MSEG" entityName="mantle.marketing.segment.MarketSegment"
                 filterMap="({ownerPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_CLST" entityName="mantle.marketing.contact.ContactList"
+                filterMap="({_join: 'or', _list: [{contactListTypeEnumId: 'MAILBOX'}, {ownerPartyId: filterOrgIds || [], _comp: 'in'}]})"/>
     </moqui.security.EntityFilterSet>
 
     <!-- MarbleErpFull -->
