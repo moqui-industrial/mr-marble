@@ -47,7 +47,10 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
 
     <transition name="createPartyRole"><service-call name="mantle.party.PartyServices.ensure#PartyRole" in-map="{partyId:partyId, roleTypeId:roleTypeId}"/><default-response url="."/></transition>
-    <transition name="deletePartyRole"><service-call name="delete#mantle.party.PartyRole"/><default-response url="."/></transition>
+    <!-- a role is removed through Mantle (remove#PartyRole: the permission of the role's kind on a party the user reads; an
+        internal organization's are an administrator's); Edit Customer and Edit Supplier include this and the notes' -->
+    <transition name="deletePartyRole"><service-call name="mantle.party.PartyServices.remove#PartyRole"
+            in-map="{partyId:partyId, roleTypeId:roleTypeId}"/><default-response url="."/><error-response url="."/></transition>
 
     <transition name="setPartyClassification"><service-call name="mantle.party.PartyServices.set#PartyClassification"/>
         <default-response url="."/></transition>
@@ -148,16 +151,16 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition-include name="getContactMechPurposesByType" location="component://mr-marble/template/party/PartyForms.xml"/>
 
-    <transition name="createPartyNote"><service-call name="create#mantle.party.PartyNote"/>
-        <default-response url="."/></transition>
-    <!-- a note is changed by its author or a holder of RECORD_NOTE_ADMIN (MR-Upgrade §7: the full group, not ADMIN alone) -->
-    <transition name="updatePartyNote">
-        <actions>
-            <entity-find-one entity-name="mantle.party.PartyNote" value-field="storedNote"/>
-            <if condition="storedNote == null || (storedNote.userId != ec.user.userId &amp;&amp; !ec.user.hasPermission('RECORD_NOTE_ADMIN'))">
-                <return error="true" message="You may change only your own notes"/></if>
-            <service-call name="update#mantle.party.PartyNote" in-map="{partyId:partyId, noteDate:noteDate, noteText:noteText}"/>
-        </actions>
+    <!-- a note through Mantle (PartyNotes.js): written by one who reads the party, changed or removed by its author or a
+        holder of RECORD_NOTE_ADMIN -->
+    <transition name="createPartyNote"><service-call name="mantle.party.PartyServices.create#PartyNote"
+            in-map="{partyId:partyId, noteText:noteText}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updatePartyNote"><service-call name="mantle.party.PartyServices.update#PartyNote"
+            in-map="{partyId:partyId, noteDate:noteDate, noteText:noteText}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="deletePartyNote"><service-call name="mantle.party.PartyServices.delete#PartyNote"
+            in-map="{partyId:partyId, noteDate:noteDate}"/>
         <default-response url="."/><error-response url="."/></transition>
 
     <transition name="createContent"><service-call name="mantle.party.PartyServices.create#PartyContent"/>
@@ -943,6 +946,8 @@ along with this software (see the LICENSE.md file). If not, see
                                     <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
                                 </form-single>
                             </container-dialog>
+                            <link url="deletePartyNote" text="Delete Note" btn-type="danger" confirmation="Delete this note?"
+                                    parameter-map="{partyId:partyNote.partyId, noteDate:partyNote.noteDate}"/>
                         </widgets></section>
                         <label text="${partyNote.noteText}" type="p"/>
                     </widgets></section-iterate>

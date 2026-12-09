@@ -1,8 +1,10 @@
 // The return, customer and supplier record screens' writes go through Mantle's rule-bearing services (plan/MR-Upgrade.md §6.4,
 // §6.5; plan/impl-parties.md): a return from a sale is submit#CustomerReturn, so more than is left of a line is refused and the
 // rest is requested; Edit Customer's Release is release#CreditHold; Find Supplier's create searches find#SupplierDuplicates
-// before create#Supplier, so a likely duplicate comes back as candidates and is created only when asked again. The rules are
-// Mantle's and tested there (ReturnPolicies, AccountingCredit, PurchasePolicy); these check the screens' wiring. No screen is
+// before create#Supplier, so a likely duplicate comes back as candidates and is created only when asked again; Find
+// Customer's Sales Account searches find#CustomerDuplicates first, and the party screens' notes and role removal go through
+// PartyServices. The rules are Mantle's and tested there (ReturnPolicies, AccountingCredit, PurchasePolicy, PartyNotes);
+// these check the screens' wiring. No screen is
 // rendered here: the record pages were looked at in the terminal and the browser (plan/impl-parties.md).
 // Run: ./moq test mr-marble --spec PartyReturnRecords
 const helper = () => ec.resource.script("component://mr-mantle/test/ledger/AccountingReceivablesFixtures.js")
@@ -102,6 +104,7 @@ spec({
         user("returns", ["RETURN_AUTHORIZE"])
         user("credit", ["CREDIT_HOLD_RELEASE", "CUSTOMER_CREDIT_VIEW"])
         user("buyer", ["SUPPLIER_PROFILE_EDIT"])
+        user("sales", ["SALES_ACCOUNT_EDIT", "SALES_VIEW"])
     },
     setup() {
         ec.artifactExecution.disableAuthz()
@@ -239,5 +242,57 @@ feature("Find Supplier's create shows a likely duplicate and creates the supplie
         anyway.errors == ""
         anyway.location.includes("EditSupplier")
         afterAnyway == 2
+    }
+})
+
+feature("Find Customer's create names a likely duplicate first; Edit Party's notes and role removal go through Mantle", {
+    when() {
+        login("john.doe")
+        const existing = prefix + "_ACME"
+        svc("create#mantle.party.Party", {partyId: existing, partyTypeEnumId: "PtyOrganization", ownerPartyId: f.org})
+        svc("create#mantle.party.Organization", {partyId: existing, organizationName: "Spec Acmeline Retail"})
+        svc("create#mantle.party.PartyRole", {partyId: existing, roleTypeId: "Customer"})
+        svc("create#mantle.party.PartyRole", {partyId: existing, roleTypeId: "Supplier"})
+        const named = () => rows("mantle.party.Organization", {organizationName: "Spec Acmeline Retail"}).length
+        const create = extra =>
+            render(
+                users.sales,
+                "Customer/FindCustomer/createAccount",
+                Object.assign({organizationPartyId: f.org, organizationName: "Spec Acmeline Retail"}, extra)
+            )
+        const duplicate = create({})
+        const afterDuplicate = named()
+        const anyway = create({createAnyway: "Y"})
+        const note = render(users.sales, "Party/EditParty/createPartyNote", {partyId: existing, noteText: "Spec note"})
+        const notes = rows("mantle.party.PartyNote", {partyId: existing})
+        const roleRefused = render(users.sales, "Customer/EditCustomer/deletePartyRole", {
+            partyId: existing,
+            roleTypeId: "Supplier"
+        })
+        const roleRemoved = render(users.sales, "Customer/EditCustomer/deletePartyRole", {
+            partyId: existing,
+            roleTypeId: "Customer"
+        })
+        return {
+            duplicate,
+            afterDuplicate,
+            anyway,
+            afterAnyway: named(),
+            note,
+            notes,
+            roleRefused,
+            roleRemoved,
+            roles: rows("mantle.party.PartyRole", {partyId: existing}).map(row => row.roleTypeId)
+        }
+    },
+    then({duplicate, afterDuplicate, anyway, afterAnyway, note, notes, roleRefused, roleRemoved, roles}) {
+        duplicate.errors.includes("DUPLICATE_POSSIBLE") && duplicate.errors.includes("Spec Acmeline Retail")
+        afterDuplicate == 1
+        anyway.errors == ""
+        afterAnyway == 2
+        note.errors == "" && notes.length == 1 && notes[0].userId == users.sales
+        roleRefused.errors.includes("SUPPLIER_PROFILE_EDIT")
+        roleRemoved.errors == ""
+        roles.join(",") == "Supplier"
     }
 })
