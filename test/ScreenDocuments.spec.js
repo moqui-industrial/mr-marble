@@ -1,4 +1,4 @@
-// A screen's help documents (ScreenDocument rows in data/SimpleScreensSetupData.xml): Find Order lists Mantle's order
+// A screen's help documents (ScreenDocument rows in data/SimpleScreensDocumentData.xml): Find Order lists Mantle's order
 // references in its menu data with their titles, for the header's help button, and its screenDoc transition renders
 // one from mr-mantle's docs/screen as HTML. No screen render: the menu data and the transition only.
 // Run: ./moq test mr-mantle mr-marble --spec ScreenDocuments
