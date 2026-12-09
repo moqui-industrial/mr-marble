@@ -18,15 +18,43 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="containerId" required="true" from="containerId || toContainerId"/>
     <parameter name="toContainerId"/>
 
-    <transition name="updateContainer"><service-call name="update#mantle.product.asset.Container"/>
-        <default-response url="."/></transition>
+    <!-- the container's own fields; a new location moves it with its contents through
+        mantle.shipment.WarehouseTaskServices.move#Container (MR-Upgrade §6.1: STOCK_MOVE, the facility scope, held stock
+        kept held, all or nothing; another facility is a transfer) -->
+    <transition name="updateContainer">
+        <actions>
+            <entity-find-one entity-name="mantle.product.asset.Container" value-field="before"/>
+            <!-- the move first: a refused one leaves the container as it was -->
+            <if condition="locationSeqId &amp;&amp; before != null &amp;&amp; locationSeqId != before.locationSeqId">
+                <if condition="before.locationSeqId || before.facilityId"><then>
+                    <service-call name="mantle.shipment.WarehouseTaskServices.move#Container" out-map="moved"
+                            in-map="{operationKey:operationKey, containerId:containerId, toLocationSeqId:locationSeqId,
+                                toFacilityId:facilityId || null, reason:reason || null}"/>
+                    <message type="success">Container ${containerId} moved to ${locationSeqId} with ${moved.result.assets?.length || 0} assets</message>
+                </then><else>
+                    <!-- a container placed for the first time holds nothing to move -->
+                    <service-call name="update#mantle.product.asset.Container" in-map="{containerId:containerId, locationSeqId:locationSeqId}"/>
+                </else></if>
+            </if>
+            <service-call name="update#mantle.product.asset.Container" in-map="{containerId:containerId,
+                    containerTypeEnumId:containerTypeEnumId, serialNumber:serialNumber, description:description,
+                    externalId:externalId, facilityId:before?.facilityId ? before.facilityId : facilityId}"/>
+        </actions>
+        <default-response url="."/><error-response url="."/></transition>
+    <!-- an asset put in or taken out where it is (attach#AssetToContainer, detach#AssetFromContainer: nothing moves) -->
     <transition name="addAssetToContainer">
-        <service-call name="update#mantle.product.asset.Asset" in-map="{assetId:assetId, containerId:containerId}"/>
-        <default-response url="."/>
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.attach#AssetToContainer"
+                    in-map="{operationKey:operationKey, assetId:assetId, containerId:containerId, quantity:quantity || null}"/>
+        </actions>
+        <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="removeAssetFromContainer">
-        <service-call name="update#mantle.product.asset.Asset" in-map="{assetId:assetId, containerId:null}"/>
-        <default-response url="."/>
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.detach#AssetFromContainer"
+                    in-map="{operationKey:operationKey || ('detach-' + ec.user.randomString(24)), assetId:assetId}"/>
+        </actions>
+        <default-response url="."/><error-response url="."/>
     </transition>
 
     <transition name="pickMoveProductToContainer">
@@ -44,6 +72,7 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <entity-find-one entity-name="mantle.product.asset.Container" value-field="container"/>
         <entity-find-one entity-name="mantle.facility.FacilityLocation" value-field="facLoc" cache="true"/>
+        <set field="containerKey" from="'container-' + ec.user.randomString(24)"/>
     </actions>
     <widgets>
         <context record-entity="mantle.product.asset.Container" record-id="${containerId}" title="Container ${container?.description || containerId}"/>
@@ -71,6 +100,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <form-single name="UpdateContainerForm" transition="updateContainer" map="container">
                 <field name="containerId"><default-field><display/></default-field></field>
+                <field name="operationKey" from="containerKey"><default-field><hidden/></default-field></field>
                 <field name="createdDate"><default-field><display/></default-field></field>
                 <field name="containerTypeEnumId"><default-field title="Type">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
@@ -88,6 +118,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <dynamic-options transition="getLocationList" server-search="true" min-length="0" depends-optional="true">
                         <depends-on field="facilityId"/></dynamic-options>
                 </drop-down></default-field></field>
+                <field name="reason"><default-field title="Move reason"><text-line size="40"/></default-field></field>
 
                 <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
             </form-single>
@@ -96,10 +127,12 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="AddAssetDialog" button-text="Add Asset">
                     <form-single name="AddAssetForm" transition="addAssetToContainer">
                         <field name="containerId"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="containerKey"><default-field><hidden/></default-field></field>
                         <field name="assetId"><default-field title="Asset">
                             <drop-down allow-empty="true"><dynamic-options transition="getAssetList" server-search="true"
                                     min-length="0" parameter-map="{excludeZeroQoh:'true'}"/></drop-down>
                         </default-field></field>
+                        <field name="quantity"><default-field title="Quantity" tooltip="Empty: the whole asset"><text-line size="6"/></default-field></field>
                         <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
@@ -116,7 +149,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="quantityOnHandTotal"><default-field title="QOH"><display/></default-field></field>
                     <field name="product"><default-field><link url="editProduct" text="ProductNameTemplate" link-type="anchor"/></default-field></field>
                     <field name="removeLink" align="right"><default-field title="">
-                        <link url="removeAssetFromContainer" icon="fa fa-trash" parameter-map="{assetId:assetId, containerId:containerId}"/>
+                        <link url="removeAssetFromContainer" icon="fa fa-trash" parameter-map="{assetId:assetId, containerId:containerId,
+                                operationKey:containerKey + '/' + assetId}"/>
                     </default-field></field>
                 </form-list>
             </box-body></container-box>

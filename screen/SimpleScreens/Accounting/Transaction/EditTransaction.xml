@@ -82,8 +82,11 @@ along with this software (see the LICENSE.md file). If not, see
         <context record-entity="mantle.ledger.transaction.AcctgTrans" record-id="${acctgTransId}" title="Transaction ${acctgTransId}${acctgTrans?.description ? ': ' + acctgTrans.description : ''}"/>
         <section name="NotPostedSection"><condition><expression>acctgTrans.isPosted != "Y"</expression></condition><widgets>
             <link url="postAcctgTrans" text="Post Transaction" confirmation="Post transaction?"/>
+            <!-- the posted-ledger tools (Force Post, Un-post, the posted edit, Move) only for a holder of ACCOUNTING_POSTED_EDIT,
+                which Mantle checks too (PostingGuard.js requirePostedEdit; plan/impl-access.md) -->
             <link url="postAcctgTrans" text="Force Post" confirmation="Force post transaction, ignoring closed periods?"
-                    btn-type="danger" condition="ec.user.hasPermission('GL_POST_CLOSED')" parameter-map="{forcePost:'true'}"/>
+                    btn-type="danger" condition="ec.user.hasPermission('GL_POST_CLOSED') &amp;&amp; ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"
+                    parameter-map="{forcePost:'true'}"/>
             <link url="deleteAcctgTrans" text="Delete Transaction" confirmation="Really delete this transaction?"/>
 
             <container-dialog id="UpdateTxDialog" button-text="Update Transaction" width="900">
@@ -157,13 +160,15 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section-iterate>
 
         </widgets><fail-widgets>
-            <link url="unpostAcctgTrans" text="Un-post Transaction" confirmation="Un-post transaction?"/>
+            <link url="unpostAcctgTrans" text="Un-post Transaction" confirmation="Un-post transaction?"
+                    condition="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
             <link url="postReverseAcctgTrans" text="Create Reverse Transaction (don't post)" parameter-map="{createOnly:'true'}"
                     condition="!acctgTrans.reversedByAcctgTransId"/>
             <link url="postReverseAcctgTrans" text="Create and Post Reverse Transaction"
                     condition="!acctgTrans.reverseOfAcctgTransId &amp;&amp; !acctgTrans.reversedByAcctgTransId"
                     confirmation="Create and post a new transaction that reverses this?"/>
-            <container-dialog id="UpdatePostedDialog" button-text="Update Transaction" width="900">
+            <container-dialog id="UpdatePostedDialog" button-text="Update Transaction" width="900"
+                    condition="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')">
                 <form-single name="UpdateAcctgTransPosted" map="acctgTrans" transition="updateAcctgTransPosted" extends="UpdateAcctgTrans">
                     <field name="organizationPartyId"><default-field><ignored/></default-field></field>
                     <field name="transactionDate"><default-field><ignored/></default-field></field>
@@ -322,7 +327,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="submitButton">
                     <conditional-field condition="acctgTrans.isPosted != 'Y'" title="Update"><submit/></conditional-field>
                     <default-field title="">
-                        <dynamic-dialog id="MoveEntryDialog" button-text="Move" transition="MoveEntry">
+                        <dynamic-dialog id="MoveEntryDialog" button-text="Move" transition="MoveEntry"
+                                condition="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')">
                             <parameter name="acctgTransId"/><parameter name="acctgTransEntrySeqId"/></dynamic-dialog>
                     </default-field>
                 </field>

@@ -100,18 +100,19 @@ along with this software (see the LICENSE.md file). If not, see
             </form-single>
         </container-dialog>
 
-        <form-list name="EditRateAmounts" list="rateAmountList" transition="updateRateAmount" multi="true">
+        <!-- One line a row (MR-Upgrade §5.3): one field a column; the rest in the column picker -->
+        <form-list name="EditRateAmounts" list="rateAmountList" transition="updateRateAmount" multi="true" select-columns="true">
             <field name="rateAmountId"><default-field><hidden/></default-field></field>
             <field name="timePeriodUomId"><default-field><hidden default-value="TF_hr"/></default-field></field>
 
-            <field name="rateTypeEnumId">
+            <field name="rateTypeEnumId" print-width="12" print-width-type="percent">
                 <header-field title="Type" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                         <set field="enumTypeId" value="RateType"/><set field="allowEmpty" value="true"/></widget-template-include>
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.Enumeration" key-field-name="enumId"/></default-field>
             </field>
-            <field name="ratePurposeEnumId">
+            <field name="ratePurposeEnumId" print-width="10" print-width-type="percent">
                 <header-field title="Purpose" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                         <set field="enumTypeId" value="RatePurpose"/><set field="allowEmpty" value="true"/></widget-template-include>
@@ -127,7 +128,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </entity-options>
                 </drop-down></header-field>
                 <default-field><display-entity entity-name="mantle.work.effort.WorkEffort" text="${workEffortId} - ${workEffortName}"/></default-field></field>
-            <field name="partyId">
+            <field name="partyId" print-width="20" print-width-type="percent">
                 <header-field title="Party">
                     <drop-down><dynamic-options transition="getPersonList" server-search="true" min-length="2"/></drop-down>
                 </header-field>
@@ -172,13 +173,24 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="findButton"><header-field title="Find"><submit/></header-field></field>
             <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
 
-            <form-list-column><field-ref name="rateTypeEnumId"/><field-ref name="ratePurposeEnumId"/></form-list-column>
-            <form-list-column><field-ref name="workEffortId"/><field-ref name="partyId"/></form-list-column>
-            <form-list-column><field-ref name="emplPositionClassId"/><field-ref name="workTypeEnumId"/></form-list-column>
-            <form-list-column><field-ref name="fromDate"/><field-ref name="thruDate"/></form-list-column>
-            <form-list-column><field-ref name="rateAmount"/></form-list-column>
-            <form-list-column><field-ref name="rateCurrencyUomId"/></form-list-column>
-            <form-list-column><field-ref name="findButton"/></form-list-column>
+            <columns>
+                <column><field-ref name="rateTypeEnumId"/></column>
+                <column><field-ref name="ratePurposeEnumId"/></column>
+                <column><field-ref name="partyId"/></column>
+                <column><field-ref name="rateAmount"/></column>
+                <column><field-ref name="rateCurrencyUomId"/></column>
+                <column><field-ref name="fromDate"/></column>
+                <column><field-ref name="thruDate"/></column>
+                <column><field-ref name="workEffortId"/></column>
+                <column><field-ref name="emplPositionClassId"/></column>
+                <column><field-ref name="workTypeEnumId"/></column>
+                <column><field-ref name="findButton"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="partyId"/></column>
+                <column><field-ref name="rateAmount"/></column>
+                <column><field-ref name="fromDate"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

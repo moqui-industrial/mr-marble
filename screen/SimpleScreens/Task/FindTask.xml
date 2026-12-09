@@ -72,6 +72,12 @@ along with this software (see the LICENSE.md file). If not, see
             <order-by field-name="workEffortId"/>
         </entity-find>
         <set field="myProjectIds" from="myProjectList.map(it => it.workEffortId)"/>
+        <!-- the queues (saved finds) with their counts, and the list's conditions beyond its find fields -->
+        <script>
+            const workQueues = ec.resource.script('component://mr-marble/template/work/WorkQueues.js')
+            queueLinks = workQueues.taskLinks(formListFindId, myProjectIds)
+            taskListCondition = workQueues.taskCondition({assignedToMe, unassigned, dueThisWeek, onlyOverdue})
+        </script>
 
         <if condition="!queryString"><then>
             <!-- pure DB query -->
@@ -79,6 +85,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <search-form-inputs default-order-by="priority,workEffortId">
                     <default-parameters statusId="WeInPlanning,WeApproved,WeInProgress,WeOnHold,WeComplete" statusId_op="in"/></search-form-inputs>
                 <econdition field-name="workEffortTypeEnumId" value="WetTask"/>
+                <!-- assigned to me, unassigned, due, overdue (template/work/WorkQueues.js) -->
+                <econdition-object field="taskListCondition"/>
                 <econdition field-name="rootWorkEffortId" operator="in" from="myProjectIds" or-null="true"/><!-- only tasks in allowed projects -->
                 <select-field field-name="rootWorkEffortId,milestoneWorkEffortId,parentWorkEffortId,workEffortId"/>
                 <select-field field-name="workEffortName,priority,purposeEnumId,statusId,resolutionEnumId,ownerPartyId"/>
@@ -126,6 +134,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition field-name="workEffortId" operator="in" from="workEffortIdList"/>
                 <econdition field-name="rootWorkEffortId" operator="in" from="myProjectIds" or-null="true"/><!-- only tasks in allowed projects -->
                 <econdition field-name="workEffortTypeEnumId" value="WetTask"/>
+                <econdition-object field="taskListCondition"/>
                 <select-field field-name="rootWorkEffortId,milestoneWorkEffortId,parentWorkEffortId,workEffortId"/>
                 <select-field field-name="workEffortName,priority,purposeEnumId,statusId,resolutionEnumId,ownerPartyId"/>
                 <select-field field-name="estimatedCompletionDate,estimatedWorkTime,remainingWorkTime,actualWorkTime,lastUpdatedStamp"/>
@@ -139,13 +148,23 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
     <widgets>
         <!-- for future use with saved task filters: <container><label text="${groovy.json.JsonOutput.toJson(ec.web.requestParameters)}"/></container> -->
-        <container-row><row-col md="6">
+        <!-- one line: the queues, then the search (the quick filter) and New (MR-Upgrade §5.3) -->
+        <container-row id="TaskListHead"><row-col lg="6" md="5">
+            <container id="TaskQueues" style="row">
+                <section-iterate name="TaskQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+        </row-col><row-col lg="4" md="5">
             <form-single name="SearchOptions" transition="findTask" focus-field="queryString">
-                <field name="queryString" from="ec.web.parameters.queryString"><default-field title=""><text-line size="40"/></default-field></field>
+                <field name="queryString" from="ec.web.parameters.queryString"><default-field title=""><text-line size="30"/></default-field></field>
                 <field name="submitButton"><default-field title="Text Search"><submit/></default-field></field>
                 <field-layout><field-row-big><field-ref name="queryString"/><field-ref name="submitButton"/></field-row-big></field-layout>
             </form-single>
-        </row-col><row-col md="6" style="text-right">
+        </row-col><row-col lg="2" md="2" style="text-right">
             <container-dialog id="NewTaskContainer" button-text="New Task">
                 <form-single name="NewTaskForm" transition="createTask">
                     <field name="rootWorkEffortId"><default-field title="Project"><drop-down allow-empty="true">
@@ -208,8 +227,10 @@ along with this software (see the LICENSE.md file). If not, see
             </container-dialog>
         </row-col></container-row>
 
+        <!-- One line a row (MR-Upgrade §5.3): id, name, status, who, due, then the rest; Enter opens the task, peek shows its
+            summary -->
         <form-list name="ListTasks" list="taskList" skip-form="true" header-dialog="true" saved-finds="true" select-columns="true"
-                show-page-size="true" show-csv-button="true" show-xlsx-button="true">
+                show-page-size="true" show-csv-button="true" show-xlsx-button="true" row-open-field="workEffortId" peek-url="../TaskSummary">
             <row-actions>
                 <entity-find entity-name="mantle.work.effort.WorkEffortAndPartyDetail" list="weapdList">
                     <date-filter/><econdition field-name="workEffortId"/>
@@ -324,17 +345,25 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="queryString" from="ec.web.parameters.queryString">
                 <header-field title="Text Search"><text-line size="70"/></header-field></field>
+            <field name="assignedToMe"><header-field title="Mine">
+                <check><option key="true" text="Assigned to me"/></check></header-field></field>
+            <field name="unassigned"><header-field title="Unassigned">
+                <check><option key="true" text="No assignee"/></check></header-field></field>
+            <field name="dueThisWeek"><header-field title="Due">
+                <check><option key="true" text="Due within a week"/></check></header-field></field>
+            <field name="onlyOverdue"><header-field title="Overdue">
+                <check><option key="true" text="Due date passed"/></check></header-field></field>
 
             <field name="priority">
                 <header-field show-order-by="true"><range-find/></header-field>
                 <default-field title="Pri"><display/></default-field>
             </field>
-            <field name="workEffortId">
+            <field name="workEffortId" print-width="10" print-width-type="characters">
                 <header-field title="ID" show-order-by="true"><text-find/></header-field>
                 <conditional-field condition="rowHidden"><display text="${workEffortId}"/></conditional-field>
                 <default-field><link text="${workEffortId}" url="editTask" link-type="anchor"/></default-field>
             </field>
-            <field name="workEffortName">
+            <field name="workEffortName" print-width="30" print-width-type="percent">
                 <header-field title="Name" show-order-by="true"><text-find/></header-field>
                 <conditional-field condition="rowHidden"><display text="Not available"/></conditional-field>
                 <default-field><link text="${workEffortName}" url="editTask" link-type="anchor"/></default-field>
@@ -371,7 +400,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.Enumeration" also-hidden="false"/></default-field>
             </field>
-            <field name="statusId">
+            <field name="statusId" print-width="12" print-width-type="percent">
                 <header-field title="Status" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
                         <set field="statusTypeId" value="WorkEffort"/><set field="allowMultiple" value="true"/></widget-template-include>
@@ -399,20 +428,18 @@ along with this software (see the LICENSE.md file). If not, see
                         <depends-on field="rootWorkEffortId"/></dynamic-options>
                 </drop-down>
             </header-field></field>
-            <field name="assigned"><default-field>
-                <section-iterate name="AssignedSection" list="weapdList" entry="weapd"><widgets>
-                    <label text="${weapd.firstName||''} ${weapd.lastName||''} ${weapd.organizationName||''}" type="div"/>
-                </widgets></section-iterate>
-            </default-field>
-
-            </field>
-            <field name="estimatedCompletionDate">
+            <field name="assigned" print-width="20" print-width-type="percent"><default-field>
+                <!-- one line: the names joined; nothing in the totals row (show-total), which runs no row-actions, so an
+                    empty list had no weapdList there -->
+                <display text="${_moquiRowType == 'total' ? '' : (weapdList ?? []).map(it => [it.firstName, it.lastName, it.organizationName].filter(Boolean).join(' ')).join(', ')}"/>
+            </default-field></field>
+            <field name="estimatedCompletionDate" print-width="10" print-width-type="characters">
                 <header-field title="Due Date" show-order-by="true"><date-period/></header-field>
                 <default-field><display format="yyyy-MM-dd"/></default-field>
             </field>
             <field name="lastUpdatedStamp">
                 <header-field title="Last Updated"><date-period/></header-field>
-                <default-field><display/></default-field>
+                <default-field><display format="yyyy-MM-dd"/></default-field>
             </field>
 
             <field name="estimatedWorkTime" show-total="true" align="right">
@@ -435,21 +462,26 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="searchButton"><header-field title="Find Tasks"><submit/></header-field></field>
 
             <columns>
-                <column><field-ref name="priority"/></column>
                 <column><field-ref name="workEffortId"/></column>
                 <column><field-ref name="workEffortName"/></column>
-                <column><field-ref name="rootWorkEffortId"/></column>
-                <column><field-ref name="parentWorkEffortId"/></column>
-                <column><field-ref name="milestoneWorkEffortId"/></column>
-                <column><field-ref name="purposeEnumId"/></column>
                 <column><field-ref name="statusId"/></column>
-                <column><field-ref name="resolutionEnumId"/></column>
                 <column><field-ref name="assigned"/></column>
                 <column><field-ref name="estimatedCompletionDate"/></column>
-                <column><field-ref name="lastUpdatedStamp"/></column>
+                <column><field-ref name="priority"/></column>
+                <column><field-ref name="rootWorkEffortId"/></column>
+                <column><field-ref name="milestoneWorkEffortId"/></column>
+                <column><field-ref name="purposeEnumId"/></column>
+                <column><field-ref name="resolutionEnumId"/></column>
+                <column><field-ref name="parentWorkEffortId"/></column>
                 <column><field-ref name="estimatedWorkTime"/></column>
                 <column><field-ref name="remainingWorkTime"/></column>
                 <column><field-ref name="actualWorkTime"/></column>
+                <column><field-ref name="lastUpdatedStamp"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="workEffortId"/></column>
+                <column><field-ref name="workEffortName"/></column>
+                <column><field-ref name="statusId"/></column>
             </columns>
         </form-list>
 

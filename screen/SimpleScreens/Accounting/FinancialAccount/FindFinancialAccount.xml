@@ -20,48 +20,125 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="createFinancialAccount"><service-call name="mantle.account.FinancialAccountServices.create#FinancialAccount"/>
         <default-response url="../EditFinancialAccount"/></transition>
 
+    <!-- The selected accounts (row-selection, MR-Upgrade §5.3): Freeze and Re-activate, each on its own, in a transaction of
+        its own, with a message for each, through update#FinancialAccount with the status as Edit Financial Account sets it;
+        an account not in a status the action starts from is refused here. -->
+    <transition name="actOnSelected">
+        <parameter name="selectedFinAccountIds"/><parameter name="selectedAction"/><parameter name="keep"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const ACTIONS = {
+                freeze: {verb: 'frozen', from: ['FaActive', 'FaNegPendRepl'], statusId: 'FaManFrozen'},
+                activate: {verb: 're-activated', from: ['FaManFrozen', 'FaNegPendRepl'], statusId: 'FaActive'}
+            }
+            const action = ACTIONS[selectedAction]
+            if (action == null) {
+                ec.message.addError(`No action ${selectedAction} on financial accounts`)
+            } else {
+                selection.run(selection.byStatus(selectedFinAccountIds, {entityName: 'mantle.account.financial.FinancialAccount',
+                    idField: 'finAccountId', label: (finAccountId) => `Financial account ${finAccountId}`, from: action.from,
+                    service: 'mantle.account.FinancialAccountServices.update#FinancialAccount',
+                    parameters: (account) => ({finAccountId: account.finAccountId, statusId: action.statusId})}), action.verb)
+            }
+            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindFinancialAccount')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
+
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <actions>
+        <!-- the queues (saved finds) with their counts, the quick filter's condition and the find kept by the selected-row
+            actions (template/basic/ListFind.js) -->
+        <script><![CDATA[
+            const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            queueLinks = listFind.queueLinks([{id: 'MARBLE_FA_ACTIVE', label: 'Active'}, {id: 'MARBLE_FA_NEGATIVE', label: 'Negative'},
+                {id: 'MARBLE_FA_FROZEN', label: 'Frozen'}], formListFindId,
+                (id) => listFind.queueFind('mantle.account.financial.FinancialAccount', id).count(), {cacheName: 'FindFinancialAccount'})
+            finAccountListCondition = listFind.quickCondition(quickFilter, ['finAccountId', 'finAccountName', 'finAccountCode'], ['ownerPartyId'])
+            keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
+        ]]></script>
         <entity-find entity-name="mantle.account.financial.FinancialAccount" list="financialAccountList">
             <search-form-inputs default-order-by="-finAccountName"/>
+            <econdition-object field="finAccountListCondition"/>
         </entity-find>
     </actions>
     <widgets>
-        <container-dialog id="NewFinancialAccountDialog" button-text="New Financial Account">
-            <form-single name="NewFinancialAccountForm" transition="createFinancialAccount">
-                <field name="finAccountTypeId"><default-field title="Type">
-                    <drop-down>
-                        <entity-options key="${finAccountTypeId}" text="${description}">
-                            <entity-find entity-name="mantle.account.financial.FinancialAccountType">
-                                <order-by field-name="description"/></entity-find></entity-options>
-                    </drop-down>
-                </default-field></field>
-                <field name="organizationPartyId"><default-field title="Organization">
-                    <drop-down>
-                        <entity-options key="${partyId}" text="${organizationName||''} ${firstName||''} ${lastName||''} [${pseudoId}]">
-                            <entity-find entity-name="mantle.party.PartyDetailAndRole">
-                                <econdition field-name="roleTypeId" operator="in" value="OrgInternal"/>
-                                <econdition field-name="disabled" value="N" or-null="true"/>
-                                <order-by field-name="organizationName,firstName,lastName"/></entity-find>
-                        </entity-options>
-                    </drop-down>
-                </default-field></field>
-                <field name="ownerPartyId"><default-field title="Account Owner"><drop-down allow-empty="true">
-                    <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
-                </default-field></field>
+        <!-- one line: the queues, then the quick filter and New (MR-Upgrade §5.3) -->
+        <container-row id="FinancialAccountListHead"><row-col lg="7" md="6">
+            <container id="FinancialAccountQueues" style="row">
+                <section-iterate name="FinancialAccountQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+        </row-col><row-col lg="5" md="6" style="text-right">
+            <container id="FinancialAccountListTools" style="row">
+                <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
+                    <field name="quickFilter"><default-field title="Account, name, number or owner"><text-line size="24"/></default-field></field>
+                    <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+                <container-dialog id="NewFinancialAccountDialog" button-text="New Financial Account">
+                    <form-single name="NewFinancialAccountForm" transition="createFinancialAccount">
+                        <field name="finAccountTypeId"><default-field title="Type">
+                            <drop-down>
+                                <entity-options key="${finAccountTypeId}" text="${description}">
+                                    <entity-find entity-name="mantle.account.financial.FinancialAccountType">
+                                        <order-by field-name="description"/></entity-find></entity-options>
+                            </drop-down>
+                        </default-field></field>
+                        <field name="organizationPartyId"><default-field title="Organization">
+                            <drop-down>
+                                <entity-options key="${partyId}" text="${organizationName||''} ${firstName||''} ${lastName||''} [${pseudoId}]">
+                                    <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                        <econdition field-name="roleTypeId" operator="in" value="OrgInternal"/>
+                                        <econdition field-name="disabled" value="N" or-null="true"/>
+                                        <order-by field-name="organizationName,firstName,lastName"/></entity-find>
+                                </entity-options>
+                            </drop-down>
+                        </default-field></field>
+                        <field name="ownerPartyId"><default-field title="Account Owner"><drop-down allow-empty="true">
+                            <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
+                        </default-field></field>
 
-                <field name="finAccountName"><default-field title="Account Name"><text-line size="50"/></default-field></field>
-                <field name="finAccountCode"><default-field title="Account #"><text-line size="20"/></default-field></field>
-                <field name="finAccountPin"><default-field title="PIN"><text-line size="8"/></default-field></field>
+                        <field name="finAccountName"><default-field title="Account Name"><text-line size="50"/></default-field></field>
+                        <field name="finAccountCode"><default-field title="Account #"><text-line size="20"/></default-field></field>
+                        <field name="finAccountPin"><default-field title="PIN"><text-line size="8"/></default-field></field>
 
-                <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
+                        <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </container>
+        </row-col></container-row>
 
+        <!-- One line a row (MR-Upgrade §5.3): id, status, the owner, the balances, then the rest in the column picker -->
         <form-list name="FinancialAccountList" list="financialAccountList" skip-form="true" header-dialog="true"
-                   select-columns="true" saved-finds="true" show-csv-button="true">
-            <field name="finAccountTypeId">
+                   select-columns="true" saved-finds="true" show-csv-button="true" row-open-field="finAccountId">
+            <row-selection id-field="finAccountId" parameter="selectedFinAccountIds" list-mode="true">
+                <action><form-single name="FreezeSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'freeze'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Freeze"><submit/></default-field></field>
+                </form-single></action>
+                <action><form-single name="ActivateSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'activate'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Re-activate"><submit/></default-field></field>
+                </form-single></action>
+            </row-selection>
+
+            <field name="finAccountId" print-width="12" print-width-type="characters">
+                <header-field title="Account" show-order-by="true"><text-find size="10" hide-options="true"/></header-field>
+                <default-field><link url="editFinancialAccount" text="${finAccountId}" link-type="anchor"/></default-field>
+            </field>
+            <field name="finAccountCode"><header-field title="Account #" show-order-by="true"><text-find size="15" hide-options="true"/></header-field>
+                <default-field><display/></default-field></field>
+            <field name="finAccountTypeId" print-width="14" print-width-type="percent">
                 <header-field title="Type" show-order-by="true">
                     <drop-down allow-empty="true">
                         <entity-options key="${finAccountTypeId}" text="${description}">
@@ -88,7 +165,7 @@ along with this software (see the LICENSE.md file). If not, see
                             text="${organizationName||''}${firstName||''} ${lastName||''} [${pseudoId}]"/>
                 </default-field>
             </field>
-            <field name="ownerPartyId">
+            <field name="ownerPartyId" print-width="22" print-width-type="percent">
                 <header-field title="Account Owner"><drop-down allow-empty="true">
                     <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/>
                 </drop-down></header-field>
@@ -97,7 +174,7 @@ along with this software (see the LICENSE.md file). If not, see
                             text="${organizationName||''}${firstName||''} ${lastName||''} [${pseudoId}]"/>
                 </default-field>
             </field>
-            <field name="statusId">
+            <field name="statusId" print-width="12" print-width-type="percent">
                 <header-field title="Status" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
                         <set field="statusTypeId" value="FinancialAccount"/><set field="allowEmpty" value="true"/></widget-template-include>
@@ -109,26 +186,32 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display/></default-field>
             </field>
 
-            <field name="actualBalance">
+            <field name="actualBalance" align="right" show-total="sum" print-width="11" print-width-type="characters">
                 <header-field title="Balance" show-order-by="true"/>
                 <default-field><display currency-unit-field="currencyUomId"/></default-field>
             </field>
-            <field name="availableBalance">
+            <field name="availableBalance" align="right" show-total="sum">
                 <header-field title="Available" show-order-by="true"/>
                 <default-field><display currency-unit-field="currencyUomId"/></default-field>
             </field>
 
-            <field name="editFinancialAccountLink">
-                <header-field title="Find"><submit/></header-field>
-                <default-field><link url="editFinancialAccount" text="${ec.l10n.localize('Edit')} ${finAccountId}"/></default-field>
-            </field>
+            <field name="findButton"><header-field title="Find"><submit/></header-field></field>
 
-            <form-list-column><field-ref name="finAccountTypeId"/><field-ref name="statusId"/></form-list-column>
-            <form-list-column><field-ref name="organizationPartyId"/><field-ref name="ownerPartyId"/></form-list-column>
-            <form-list-column><field-ref name="finAccountName"/></form-list-column>
-            <form-list-column><field-ref name="actualBalance"/></form-list-column>
-            <form-list-column><field-ref name="availableBalance"/></form-list-column>
-            <form-list-column><field-ref name="editFinancialAccountLink"/></form-list-column>
+            <columns>
+                <column><field-ref name="finAccountId"/></column>
+                <column><field-ref name="statusId"/></column>
+                <column><field-ref name="ownerPartyId"/></column>
+                <column><field-ref name="actualBalance"/></column>
+                <column><field-ref name="finAccountTypeId"/></column>
+                <column><field-ref name="availableBalance"/></column>
+                <column><field-ref name="finAccountName"/></column>
+                <column><field-ref name="organizationPartyId"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="finAccountId"/></column>
+                <column><field-ref name="ownerPartyId"/></column>
+                <column><field-ref name="actualBalance"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

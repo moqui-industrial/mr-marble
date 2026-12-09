@@ -23,8 +23,20 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="assetPoolId"/>
     <parameter name="statusId"/>
 
-    <transition name="recordQuantity"><service-call name="mantle.product.AssetServices.record#PhysicalInventoryQuantity"/>
-        <default-response type="screen-last"/></transition>
+    <!-- the adjustment previewed before it posts (FindSummary/AdjustStock.xml: preview#StockAdjustment, then adjust#Stock with
+        its fingerprint, MR-Upgrade §6.1) -->
+    <transition name="previewAdjustment">
+        <actions>
+            <set field="mode" value="count"/>
+            <set field="quantity" from="quantity"/>
+        </actions>
+        <default-response url="//${appRoot}/Asset/Asset/FindSummary/AdjustStock">
+            <parameter name="productId"/><parameter name="facilityId"/><parameter name="locationSeqId"/>
+            <parameter name="lotId"/><parameter name="ownerPartyId"/><parameter name="assetPoolId"/>
+            <parameter name="statusId"/><parameter name="mode"/><parameter name="quantity"/>
+            <parameter name="physicalInventoryDate"/><parameter name="varianceReasonEnumId"/><parameter name="comments"/>
+        </default-response>
+    </transition>
 
     <transition-include name="getAssetPoolList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <!-- <transition-include name="getLotList" location="component://mr-marble/template/product/ProductTransitions.xml"/> -->
@@ -52,7 +64,7 @@ along with this software (see the LICENSE.md file). If not, see
         <label text="Product and Facility are required. If no Location, Lot, Owner, Pool, or Status is selected only assets with no value will be included in the currently recorded quantity and only assets with no value will be adjusted." type="p"/>
         <label text="If Quantity is less that current then asset records will be adjusted down oldest first, if greater then adjusted up newest first." type="p"/>
 
-        <form-single name="RecordQuantity" transition="recordQuantity">
+        <form-single name="RecordQuantity" transition="previewAdjustment">
             <field name="productId"><default-field title="Product">
                 <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
             <field name="facilityId"><default-field title="Facility">
@@ -79,8 +91,6 @@ along with this software (see the LICENSE.md file). If not, see
                     <set field="statusTypeId" value="Asset"/><set field="noCurrentSelectedKey" value="AstAvailable"/></widget-template-include>
             </default-field></field>
 
-            <!-- FUTURE: consider making this user selectable along with strictLocation and strictLot for 'None' vs 'All' behavior on null -->
-            <field name="strictAll" from="'true'"><default-field><hidden/></default-field></field>
 
             <field name="quantity"><default-field title="Physical Quantity"><text-line size="6"/></default-field></field>
             <!-- NOTE: the ignored quantityChange field is a placeholder for the form in PhysicalChange.xml that extends this form -->
@@ -93,7 +103,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="physicalInventoryDate" from="ec.user.nowTimestamp"><default-field title="Inventory Date"><date-time/></default-field></field>
 
-            <field name="submitButton"><default-field title="Record"><submit/></default-field></field>
+            <field name="submitButton"><default-field title="Preview"><submit/></default-field></field>
         </form-single>
     </widgets>
 </screen>

@@ -19,6 +19,61 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editPayment"><default-response url="../EditPayment"/></transition>
     <transition name="createPayment"><service-call name="mantle.account.PaymentServices.create#Payment"/>
         <default-response url="../EditPayment"/></transition>
+    <!-- The selected payments (row-selection, MR-Upgrade §5.3): each on its own, with a message for each; a payment not in a
+        status the action starts from is refused here. Mantle's payment lifecycle is two steps by contract: the review
+        (preview#PaymentState, given the payment's current version) and its confirmation (change#PaymentState, with the
+        review's fingerprint and an operation key from the list render's key, the payment and the action), each in a transaction
+        of its own; the review refuses a payment of a later workflow (a refund, a gateway payment) with its reason. -->
+    <transition name="actOnSelected">
+        <parameter name="selectedPaymentIds"/><parameter name="selectedAction"/><parameter name="keep"/>
+        <parameter name="operationKey"/><parameter name="reason"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const accountQueues = ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
+            const ACTIONS = {
+                validate: {verb: 'validated', from: ['PmntProposed']},
+                cancel: {verb: 'cancelled', from: ['PmntProposed', 'PmntPromised', 'PmntAuthorized']}
+            }
+            const action = ACTIONS[selectedAction]
+            if (action == null) {
+                ec.message.addError(`No action ${selectedAction} on payments`)
+            } else {
+                // the review of one payment, in its own transaction: {previewId, inputFingerprint} or {refused}
+                const review = (parameters) => {
+                    ec.message.pushErrors()
+                    try {
+                        const out = ec.service.sync().name('mantle.account.PaymentServices.preview#PaymentState').parameters(parameters)
+                            .requireNewTransaction(true).call()
+                        if (ec.message.hasError()) return {refused: ec.message.errors.join(' ')}
+                        return {previewId: out?.previewId, inputFingerprint: out?.inputFingerprint}
+                    } catch (err) {
+                        return {refused: String(err?.message ?? err)}
+                    } finally {
+                        ec.message.clearErrors()
+                        ec.message.popErrors()
+                    }
+                }
+                const items = []
+                for (const paymentId of selection.keys(selectedPaymentIds)) {
+                    const label = `Payment ${paymentId}`
+                    const payment = ec.entity.find('mantle.account.payment.Payment').condition('paymentId', paymentId)
+                        .selectField('paymentId,statusId,fromPartyId,toPartyId,lastUpdatedStamp').one()
+                    if (payment == null) { items.push({label, refused: 'not found'}); continue }
+                    if (!action.from.includes(payment.statusId)) { items.push({label, refused: `it is ${selection.statusText(payment.statusId)}`}); continue }
+                    const reviewed = review({organizationPartyId: accountQueues.ourParty(payment.fromPartyId, payment.toPartyId), paymentId,
+                        sourceVersion: String(Number(payment.lastUpdatedStamp)), action: selectedAction, reason: reason || null})
+                    if (reviewed.refused) { items.push({label, refused: reviewed.refused}); continue }
+                    items.push({label, service: 'mantle.account.PaymentServices.change#PaymentState', parameters: {previewId: reviewed.previewId,
+                        inputFingerprint: reviewed.inputFingerprint, operationKey: accountQueues.rowOperationKey('mp:', operationKey, paymentId, selectedAction)}})
+                }
+                selection.run(items, action.verb)
+            }
+            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindPayment')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
 
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
@@ -26,66 +81,101 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <if condition="paymentType?.toLowerCase() === 'incoming'"><then><set field="toRoleTypeId" value="OrgInternal"/></then>
             <else-if condition="paymentType?.toLowerCase() === 'outgoing'"><set field="fromRoleTypeId" value="OrgInternal"/></else-if></if>
+        <!-- the queues (saved finds) with their counts, the list's conditions beyond its find fields, the find kept by the
+            selected-row actions and their operation key -->
+        <script>
+            const accountQueues = ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
+            queueLinks = accountQueues.paymentLinks(formListFindId)
+            paymentListCondition = accountQueues.paymentCondition({onlyUnapplied, onlyRefunds, quickFilter})
+            selectionOperationKey = ec.user.randomString(24)
+        </script>
+        <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
     </actions>
     <widgets>
-        <container-dialog id="NewInPaymentDialog" button-text="New Incoming Payment">
-            <form-single name="NewInPaymentForm" transition="createPayment">
-                <field name="fromPartyId"><default-field title="From">
-                    <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
-                </default-field></field>
-                <field name="toPartyId"><default-field title="To">
-                    <drop-down>
-                        <entity-options key="${partyId}" text="PartyNameTemplate">
-                            <entity-find entity-name="mantle.party.PartyDetailAndRole">
-                                <econdition field-name="partyId" from="activeOrgId" ignore="!activeOrgId"/>
-                                <econdition field-name="roleTypeId" value="OrgInternal"/>
-                                <econdition field-name="disabled" value="N" or-null="true"/>
-                                <order-by field-name="organizationName"/></entity-find>
-                        </entity-options>
-                    </drop-down>
-                </default-field></field>
-                <field name="paymentInstrumentEnumId"><default-field title="Instrument">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="PaymentInstrument"/><set field="noCurrentSelectedKey" value="PiCompanyCheck"/></widget-template-include>
-                </default-field></field>
-                <field name="paymentTypeEnumId"><default-field title="Payment Type">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="PaymentType"/><set field="noCurrentSelectedKey" value="PtInvoicePayment"/></widget-template-include>
-                </default-field></field>
+        <!-- one line: the queues, then the quick filter, New and the checks (MR-Upgrade §5.3) -->
+        <container-row id="PaymentListHead"><row-col lg="8" md="7">
+            <container id="PaymentQueues" style="row">
+                <section-iterate name="PaymentQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+        </row-col><row-col lg="4" md="5" style="text-right">
+            <container id="PaymentListTools" style="row">
+                <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
+                    <field name="quickFilter"><default-field title="Payment, ref or party"><text-line size="24"/></default-field></field>
+                    <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+                <button-menu text="New" icon="sym_o_add">
+                    <container-dialog id="NewInPaymentDialog" button-text="New Incoming Payment">
+                        <form-single name="NewInPaymentForm" transition="createPayment">
+                            <field name="fromPartyId"><default-field title="From">
+                                <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
+                            </default-field></field>
+                            <field name="toPartyId"><default-field title="To">
+                                <drop-down>
+                                    <entity-options key="${partyId}" text="PartyNameTemplate">
+                                        <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                            <econdition field-name="partyId" from="activeOrgId" ignore="!activeOrgId"/>
+                                            <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                            <econdition field-name="disabled" value="N" or-null="true"/>
+                                            <order-by field-name="organizationName"/></entity-find>
+                                    </entity-options>
+                                </drop-down>
+                            </default-field></field>
+                            <field name="paymentInstrumentEnumId"><default-field title="Instrument">
+                                <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                    <set field="enumTypeId" value="PaymentInstrument"/><set field="noCurrentSelectedKey" value="PiCompanyCheck"/></widget-template-include>
+                            </default-field></field>
+                            <field name="paymentTypeEnumId"><default-field title="Payment Type">
+                                <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                    <set field="enumTypeId" value="PaymentType"/><set field="noCurrentSelectedKey" value="PtInvoicePayment"/></widget-template-include>
+                            </default-field></field>
 
-                <field name="amount"><default-field><text-line size="12" format="#.00"/></default-field></field>
-                <field name="effectiveDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
+                            <field name="amount"><default-field><text-line size="12" format="#.00"/></default-field></field>
+                            <field name="effectiveDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
 
-                <field name="submitButton"><default-field title="Create Payment"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
-        <container-dialog id="NewOutPaymentDialog" button-text="New Outgoing Payment">
-            <form-single name="NewOutPaymentForm" transition="createPayment" extends="NewInPaymentForm">
-                <field name="fromPartyId"><default-field title="From">
-                    <drop-down>
-                        <entity-options key="${partyId}" text="PartyNameTemplate">
-                            <entity-find entity-name="mantle.party.PartyDetailAndRole">
-                                <econdition field-name="partyId" from="activeOrgId" ignore="!activeOrgId"/>
-                                <econdition field-name="roleTypeId" value="OrgInternal"/>
-                                <econdition field-name="disabled" value="N" or-null="true"/>
-                                <order-by field-name="organizationName"/></entity-find>
-                        </entity-options>
-                    </drop-down>
-                </default-field></field>
-                <field name="toPartyId"><default-field title="To">
-                    <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
-                </default-field></field>
-            </form-single>
-        </container-dialog>
+                            <field name="submitButton"><default-field title="Create Payment"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                    <container-dialog id="NewOutPaymentDialog" button-text="New Outgoing Payment">
+                        <form-single name="NewOutPaymentForm" transition="createPayment" extends="NewInPaymentForm">
+                            <field name="fromPartyId"><default-field title="From">
+                                <drop-down>
+                                    <entity-options key="${partyId}" text="PartyNameTemplate">
+                                        <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                            <econdition field-name="partyId" from="activeOrgId" ignore="!activeOrgId"/>
+                                            <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                            <econdition field-name="disabled" value="N" or-null="true"/>
+                                            <order-by field-name="organizationName"/></entity-find>
+                                    </entity-options>
+                                </drop-down>
+                            </default-field></field>
+                            <field name="toPartyId"><default-field title="To">
+                                <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
+                            </default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </button-menu>
+                <button-menu text="Checks" icon="sym_o_print" btn-type="default">
+                    <link url="../BulkPaymentCheck" text="Bulk Checks"/>
+                </button-menu>
+            </container>
+        </row-col></container-row>
 
-        <link url="../BulkPaymentCheck" text="Bulk Checks"/>
-
+        <!-- One line a row (MR-Upgrade §5.3): id, direction, status, the other party, the amounts, the date; the rest in the
+            column picker -->
         <form-list name="PaymentList" list="paymentList" skip-form="true" header-dialog="true" select-columns="true"
-               saved-finds="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true">
+               saved-finds="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true"
+               row-open-field="paymentId" peek-url="../EditPayment">
             <entity-find entity-name="mantle.account.payment.PaymentFindView" list="paymentList" use-clone="true">
+                <!-- the quick filter finds in every status and date -->
                 <search-form-inputs default-order-by="-effectiveDate" skip-fields="fromRoleTypeId,toRoleTypeId">
-                    <default-parameters statusId="PmntProposed,PmntPromised,PmntAuthorized" statusId_op="in"
-                            effectiveDate_poffset="-1" effectiveDate_period="30d" paymentType="Any"/></search-form-inputs>
+                    <default-parameters statusId="${quickFilter ? '' : 'PmntProposed,PmntPromised,PmntAuthorized'}" statusId_op="in"
+                            effectiveDate_poffset="${quickFilter ? '' : '-1'}" effectiveDate_period="${quickFilter ? '' : '30d'}" paymentType="Any"/></search-form-inputs>
                 <econdition field-name="fromRoleTypeId" ignore-if-empty="true"/>
                 <econdition field-name="toRoleTypeId" ignore-if-empty="true"/>
                 <econditions combine="or">
@@ -93,21 +183,54 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="toPaymentMethodId" from="eitherPaymentMethodId" ignore-if-empty="true"/>
                 </econditions>
                 <econdition field-name="reconcileStatusId" value="PmtrNot" or-null="true" ignore="onlyNotRec != 'Y'"/>
-                <select-field field-name="amountUomId"/>
+                <!-- unapplied, refunds, the quick filter (template/account/AccountQueues.js) -->
+                <econdition-object field="paymentListCondition"/>
+                <select-field field-name="amountUomId,fromPartyId,toPartyId"/>
             </entity-find>
+            <row-actions>
+                <!-- In or Out, and the other party -->
+                <set field="ourPartyId" from="ec.resource.script('component://mr-marble/template/account/AccountQueues.js').ourParty(fromPartyId, toPartyId)"/>
+                <set field="paymentKind" from="ourPartyId == null ? '' : (ourPartyId == toPartyId ? 'In' : 'Out')"/>
+                <set field="otherPartyId" from="ourPartyId == toPartyId ? fromPartyId : toPartyId"/>
+            </row-actions>
+            <row-selection id-field="paymentId" parameter="selectedPaymentIds" list-mode="true">
+                <action><form-single name="ValidateSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'validate'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Validate"><submit/></default-field></field>
+                </form-single></action>
+                <!-- the reason is the confirmation -->
+                <action>
+                    <dialog button-text="Cancel" title="Cancel the Selected Payments"/>
+                    <form-single name="CancelSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'cancel'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="reason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Cancel Payments"><submit type="danger"/></default-field></field>
+                    </form-single>
+                </action>
+            </row-selection>
 
             <field name="paymentType"><header-field><radio no-current-selected-key="Any">
                 <option key="Any"/><option key="Incoming"/><option key="Outgoing"/></radio></header-field></field>
             <field name="onlyNotRec"><header-field><radio no-current-selected-key="N">
                 <option key="Y"/><option key="N"/></radio></header-field></field>
+            <field name="onlyUnapplied"><header-field title="Unapplied">
+                <check><option key="true" text="Only not all applied"/></check></header-field></field>
+            <field name="onlyRefunds"><header-field title="Refunds">
+                <check><option key="true" text="Only refunds"/></check></header-field></field>
 
-            <field name="paymentId"><header-field show-order-by="true" title="Payment"><text-find default-operator="begins"/></header-field>
+            <field name="paymentId" print-width="12" print-width-type="characters">
+                <header-field show-order-by="true" title="Payment"><text-find default-operator="begins"/></header-field>
                 <default-field><link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
+            <field name="paymentKind" print-width="4" print-width-type="characters"><default-field title="Dir"><display/></default-field></field>
             <field name="paymentRefNum"><header-field title="Ref Num" show-order-by="true"><text-find default-operator="begins"/></header-field>
                 <default-field><display/></default-field></field>
-            <field name="effectiveDate"><header-field show-order-by="true"><date-period/></header-field>
-                <default-field><display also-hidden="false"/></default-field></field>
-            <field name="statusId">
+            <field name="effectiveDate" print-width="10" print-width-type="characters"><header-field show-order-by="true"><date-period/></header-field>
+                <default-field><display format="yyyy-MM-dd" also-hidden="false"/></default-field></field>
+            <field name="statusId" print-width="15" print-width-type="percent">
                 <header-field title="Status" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
                         <set field="statusTypeId" value="Payment"/><set field="allowMultiple" value="true"/><set field="showNot" value="true"/></widget-template-include>
@@ -115,6 +238,10 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display-entity entity-name="moqui.basic.StatusItem"/></default-field>
             </field>
 
+            <field name="otherPartyId" print-width="24" print-width-type="percent"><default-field title="Customer / Supplier">
+                <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"
+                        parameter-map="{partyId:otherPartyId}" condition="otherPartyId"/>
+            </default-field></field>
             <field name="fromPartyId">
                 <header-field title="From"><drop-down allow-empty="true">
                     <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field>
@@ -157,20 +284,30 @@ along with this software (see the LICENSE.md file). If not, see
                 <display-entity entity-name="mantle.account.method.PaymentMethodAndType" text="PaymentMethodAndTypeTemplate"/>
             </header-field></field>
 
-            <field name="amount" align="right" show-total="sum"><header-field title="Amount" show-order-by="true"><range-find/></header-field>
+            <field name="amount" align="right" show-total="sum" print-width="11" print-width-type="characters"><header-field title="Amount" show-order-by="true"><range-find/></header-field>
                 <default-field><display currency-unit-field="amountUomId"/></default-field></field>
             <field name="unappliedTotal" align="right" show-total="sum"><header-field title="Unapplied" show-order-by="true"><range-find/></header-field>
                 <default-field><display currency-unit-field="amountUomId"/></default-field></field>
 
             <field name="findButton"><header-field title="Find"><submit/></header-field></field>
 
-            <form-list-column><field-ref name="paymentId"/><field-ref name="paymentRefNum"/></form-list-column>
-            <form-list-column><field-ref name="effectiveDate"/><field-ref name="statusId"/></form-list-column>
-            <form-list-column><field-ref name="fromPartyId"/><field-ref name="toPartyId"/></form-list-column>
-            <form-list-column><field-ref name="paymentTypeEnumId"/><field-ref name="paymentInstrumentEnumId"/></form-list-column>
-            <form-list-column><field-ref name="paymentMethodId"/><field-ref name="toPaymentMethodId"/></form-list-column>
-            <form-list-column><field-ref name="amount"/></form-list-column>
-            <form-list-column><field-ref name="unappliedTotal"/></form-list-column>
+            <columns>
+                <column><field-ref name="paymentId"/></column>
+                <column><field-ref name="paymentKind"/></column>
+                <column><field-ref name="statusId"/></column>
+                <column><field-ref name="otherPartyId"/></column>
+                <column><field-ref name="amount"/></column>
+                <column><field-ref name="effectiveDate"/></column>
+                <column><field-ref name="unappliedTotal"/></column>
+                <column><field-ref name="paymentRefNum"/></column>
+                <column><field-ref name="paymentInstrumentEnumId"/></column>
+                <column><field-ref name="paymentTypeEnumId"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="paymentId"/></column>
+                <column><field-ref name="statusId"/></column>
+                <column><field-ref name="amount"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

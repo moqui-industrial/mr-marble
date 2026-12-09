@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Receive a purchase order part (MR-Upgrade §6.3 A): the part's one open receipt, made or found by
+    mantle.shipment.WarehouseTaskServices.ensure#PurchaseReceipt (STOCK_RECEIVE or PURCHASE_ORDER_EDIT, the user's
+    organizations, an approved purchase with something left to receive), then Shipment Detail, whose entry row receives
+    its lines. Reached from Order Detail with orderId and orderPartSeqId:
+    - ensureReceipt (POST, a link of link-type hidden-form): opens the receipt at once;
+    - the screen (GET): the part's lines and its open receipts, and Receive (Enter) to open or start the receipt with a
+      facility and an expected arrival. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false" default-menu-title="Receive Purchase">
+
+    <parameter name="orderId" required="true"/>
+    <parameter name="orderPartSeqId"/>
+
+    <transition name="ensureReceipt">
+        <actions>
+            <!-- a link from another screen carries no operation key: the part's open receipt is found again, so a
+                repeated request opens the same receipt -->
+            <service-call name="mantle.shipment.WarehouseTaskServices.ensure#PurchaseReceipt" out-map="ensured"
+                    in-map="{operationKey:operationKey || ('receipt-' + ec.user.randomString(24)), orderId:orderId,
+                        orderPartSeqId:orderPartSeqId || '01', facilityId:facilityId || null,
+                        estimatedArrivalDate:estimatedArrivalDate || null}"/>
+            <set field="shipmentId" from="ensured.result.shipmentId"/>
+            <message type="success">${ensured.result.resultCode == 'EXISTING' ? 'Opened receipt' : 'Started receipt'} ${shipmentId}
+                for order ${orderId}</message>
+        </actions>
+        <default-response url="../ShipmentDetail"><parameter name="shipmentId"/></default-response>
+        <error-response url="."/>
+    </transition>
+    <transition name="shipmentDetail"><default-response url="../ShipmentDetail"/></transition>
+    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
+
+    <actions>
+        <set field="orderPartSeqId" from="orderPartSeqId || '01'"/>
+        <!-- read as finds, so the user's organization filters apply: another organization's order is not found -->
+        <entity-find entity-name="mantle.order.OrderHeader" list="orderHeaders" limit="1">
+            <econdition field-name="orderId"/></entity-find>
+        <entity-find entity-name="mantle.order.OrderPart" list="orderParts" limit="1">
+            <econdition field-name="orderId"/><econdition field-name="orderPartSeqId"/></entity-find>
+        <set field="orderHeader" from="orderHeaders[0] || null"/>
+        <set field="orderPart" from="orderHeader ? (orderParts[0] || null) : null"/>
+        <if condition="orderHeader == null || orderPart == null">
+            <return error="true" message="Order ${orderId} part ${orderPartSeqId} not found"/></if>
+        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="orderStatus" cache="true">
+            <field-map field-name="statusId" from="orderHeader.statusId"/></entity-find-one>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="supplierDetail">
+            <field-map field-name="partyId" from="orderPart.vendorPartyId"/></entity-find-one>
+        <set field="supplierName" from="supplierDetail ? ec.resource.expand('PartyNameTemplate', '', supplierDetail) : (orderPart.vendorPartyId || '')"/>
+        <!-- the part's product lines, each with what its receipts took -->
+        <entity-find entity-name="mantle.order.OrderItem" list="partItems">
+            <econdition field-name="orderId"/><econdition field-name="orderPartSeqId"/>
+            <econdition field-name="productId" operator="is-not-null"/>
+            <order-by field-name="orderItemSeqId"/>
+        </entity-find>
+        <entity-find entity-name="mantle.shipment.ShipmentItemSource" list="partSources">
+            <econdition field-name="orderId"/>
+            <econdition field-name="orderItemSeqId" operator="in" from="partItems.map(item =&gt; item.orderItemSeqId)"/>
+        </entity-find>
+        <set field="lineList" from="[]"/>
+        <script><![CDATA[
+            for (const item of Array.from(partItems)) {
+                const sources = Array.from(partSources).filter(row => row.orderItemSeqId === item.orderItemSeqId && row.statusId !== 'SisCancelled')
+                let received = toDecimal(0)
+                for (const source of sources)
+                    for (const receipt of Array.from(ec.entity.find('mantle.product.receipt.AssetReceipt')
+                            .condition('shipmentItemSourceId', source.shipmentItemSourceId).list()))
+                        received = received.add(receipt.quantityAccepted ?? 0)
+                lineList.push({orderItemSeqId: item.orderItemSeqId, productId: item.productId,
+                    itemDescription: item.itemDescription, ordered: toDecimal(item.quantity ?? 0).toNumber(),
+                    received: received.toNumber()})
+            }
+        ]]></script>
+        <!-- its receipts, the open one first -->
+        <entity-find entity-name="mantle.shipment.Shipment" list="receiptList">
+            <econdition field-name="shipmentId" operator="in" from="[...new Set(Array.from(partSources).map(row =&gt; row.shipmentId))]"/>
+            <econdition field-name="shipmentTypeEnumId" value="ShpTpPurchase"/>
+            <order-by field-name="shipmentId"/>
+        </entity-find>
+        <set field="openReceipt" from="Array.from(receiptList).find(row =&gt; ['ShipInput', 'ShipScheduled', 'ShipShipped'].includes(row.statusId))"/>
+        <set field="ensureValue" from="{orderId:orderId, orderPartSeqId:orderPartSeqId, facilityId:orderPart.facilityId,
+                operationKey:'receipt-' + ec.user.randomString(24)}"/>
+    </actions>
+    <widgets>
+        <context record-entity="mantle.order.OrderHeader" record-id="${orderId}" title="Receive order ${orderId}"/>
+        <label text="Receive PO ${orderId} part ${orderPartSeqId} · ${orderStatus?.description || orderHeader.statusId} · ${supplierName}" type="h5" style="m-record-band"/>
+        <container id="ReceivePurchaseActions" style="m-action-row">
+            <link url="orderDetail" text="Order ${orderId}" link-type="anchor-button" parameter-map="{orderId:orderId}"/>
+            <link url="shipmentDetail" text="Open receipt ${openReceipt?.shipmentId}" condition="openReceipt" shortcut="w"
+                    parameter-map="{shipmentId:openReceipt?.shipmentId}"/>
+        </container>
+        <form-list name="PartLines" list="lineList" skip-form="true">
+            <field name="orderItemSeqId"><default-field title="#"><display/></default-field></field>
+            <field name="productId"><default-field title="Product">
+                <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
+            <field name="ordered"><default-field title="Ordered"><display format="#,##0.##"/></default-field></field>
+            <field name="received"><default-field title="Received"><display format="#,##0.##"/></default-field></field>
+        </form-list>
+        <form-list name="PartReceipts" list="receiptList" skip-form="true">
+            <field name="shipmentId"><default-field title="Receipt">
+                <link url="shipmentDetail" text="${shipmentId}" link-type="anchor"/></default-field></field>
+            <field name="statusId"><default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+            <field name="estimatedArrivalDate"><default-field title="Expected"><display format="yyyy-MM-dd"/></default-field></field>
+        </form-list>
+        <form-single name="EnsureReceipt" transition="ensureReceipt" map="ensureValue" focus-field="submitButton">
+            <field name="orderId"><default-field><hidden/></default-field></field>
+            <field name="orderPartSeqId"><default-field><hidden/></default-field></field>
+            <field name="operationKey"><default-field><hidden/></default-field></field>
+            <field name="facilityId"><conditional-field condition="!openReceipt" title="Facility">
+                <drop-down allow-empty="true"><dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down>
+            </conditional-field><default-field><hidden/></default-field></field>
+            <field name="estimatedArrivalDate"><conditional-field condition="!openReceipt" title="Expected">
+                <date-time type="date"/></conditional-field><default-field><hidden/></default-field></field>
+            <field name="submitButton"><default-field title="${openReceipt ? 'Receive' : 'Start receipt'}"><submit/></default-field></field>
+            <field-layout><field-row-big><field-ref name="facilityId"/><field-ref name="estimatedArrivalDate"/>
+                <field-ref name="submitButton"/></field-row-big></field-layout>
+        </form-single>
+    </widgets>
+</screen>
