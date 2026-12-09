@@ -26,9 +26,63 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateProductAcquireCost"><service-call name="mantle.product.AssetServices.update#ProductAcquireCost"/>
         <default-response url="." parameter-map="{productId:productId, facilityId:facilityId}"/></transition>
 
-    <!-- No selection actions and no queue counts: an asset has no organization filter (MARBLE_USER_ORG, MANTLE_ACTIVE_ORG)
-        and update#Asset no Mantle permission check, so a status action on posted ids, or a count, would reach every
-        organization's assets. The Stock record batch adds the scoping first (plan/impl-lists-b.md). -->
+    <!-- The selected assets (row-selection, MR-Upgrade §5.3, §6.8 B), each found as the user first (MARBLE_USER_ORG's asset
+        filter: another organization's asset posted by hand is "not found"), then the visible ones through one Warehouse batch
+        that changes each in its own transaction and names each refusal (Mantle checks STOCK_ADJUST or STOCK_MOVE, the
+        user's facilities, the status flow and held stock): Hold and Quarantine with a reason, Make Available (a hold
+        released; a quarantined asset is released only by its inspection), Move to a location or container of the facility
+        (relocate#Assets). One operation key a render, so a double submit answers the first batch (plan/impl-stock.md). -->
+    <transition name="actOnSelected">
+        <parameter name="selectedAssetIds"/><parameter name="selectedAction"/><parameter name="keep"/>
+        <parameter name="operationKey"/><parameter name="reason"/>
+        <parameter name="toFacilityId"/><parameter name="toLocationSeqId"/><parameter name="toContainerId"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const wts = 'mantle.shipment.WarehouseTaskServices.'
+            const ACTIONS = {
+                hold: {verb: 'put on hold', service: wts + 'change#StockStatuses', parameters: {statusId: 'AstOnHold', reason}},
+                release: {verb: 'made available', service: wts + 'change#StockStatuses', parameters: {statusId: 'AstAvailable', reason}},
+                quarantine: {verb: 'quarantined', service: wts + 'change#StockStatuses', parameters: {statusId: 'AstQuarantine', reason}},
+                move: {verb: 'moved', service: wts + 'relocate#Assets',
+                    parameters: {toFacilityId: toFacilityId || null, toLocationSeqId: toLocationSeqId || null, toContainerId: toContainerId || null, reason}}
+            }
+            const action = ACTIONS[selectedAction]
+            if (action == null) {
+                ec.message.addError(`No action ${selectedAction} on assets`)
+            } else {
+                const rows = []
+                const visible = []
+                for (const assetId of selection.keys(selectedAssetIds)) {
+                    // found as the user: the screen's authorization and filters apply
+                    const asset = ec.entity.find('mantle.product.asset.Asset').condition('assetId', assetId).one()
+                    if (asset == null) rows.push({label: `Asset ${assetId}`, ok: false, message: 'not found'})
+                    else visible.push(assetId)
+                }
+                if (visible.length) {
+                    ec.message.pushErrors()
+                    let out = null
+                    try {
+                        out = ec.service.sync().name(action.service).parameters(Object.assign({assetIds: visible,
+                            operationKey: `${selectedAction}:${operationKey || ec.user.randomString(24)}`}, action.parameters)).call()
+                        if (ec.message.hasError()) throw new Error(ec.message.errors.join(' '))
+                    } catch (err) {
+                        for (const assetId of visible) rows.push({label: `Asset ${assetId}`, ok: false, message: String(err?.message ?? err)})
+                        out = null
+                    } finally {
+                        ec.message.clearErrors()
+                        ec.message.popErrors()
+                    }
+                    for (const row of Array.from(out?.results || []))
+                        rows.push({label: `Asset ${row.key}`, ok: !!row.ok, message: row.message})
+                }
+                selection.report(rows, action.verb)
+            }
+            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindAsset')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
@@ -43,13 +97,15 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the queues (saved finds) and the quick filter -->
         <script><![CDATA[
             const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
-            // not counted: a count would be of every organization's assets (no organization filter on assets yet)
-            queueLinks = listFind.queueLinks([{id: 'MARBLE_AST_AVAILABLE', label: 'Available', count: false},
-                    {id: 'MARBLE_AST_INCOMING', label: 'Incoming', count: false}, {id: 'MARBLE_AST_HELD', label: 'On hold', count: false},
-                    {id: 'MARBLE_AST_QUARANTINE', label: 'Defective or quarantined', count: false}], formListFindId, (id) => null)
+            // counted under the user's filters (MARBLE_USER_ORG's asset filter), kept a minute
+            queueLinks = listFind.queueLinks([{id: 'MARBLE_AST_AVAILABLE', label: 'Available'}, {id: 'MARBLE_AST_INCOMING', label: 'Incoming'},
+                    {id: 'MARBLE_AST_HELD', label: 'On hold'}, {id: 'MARBLE_AST_QUARANTINE', label: 'Defective or quarantined'}], formListFindId,
+                (id) => listFind.queueFind('mantle.product.asset.AssetFindView', id, {keyFields: 'assetId'}).count(), {cacheName: 'FindAsset'})
+            selectionOperationKey = ec.user.randomString(24)
             assetListCondition = listFind.quickCondition(quickFilter, ['assetId', 'assetName', 'serialNumber', 'pseudoId', 'productName', 'lotNumber'],
                 ['ownerPartyId'])
         ]]></script>
+        <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
     </actions>
     <widgets>
         <!-- one line: the queues, then the quick filter, New and the other asset screens (MR-Upgrade §5.3) -->
@@ -147,6 +203,54 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition-object field="assetListCondition"/>
                 <select-field field-name="pseudoId,productName"/>
             </entity-find>
+            <row-selection id-field="assetId" parameter="selectedAssetIds" list-mode="true">
+                <!-- a reason is its own confirmation -->
+                <action>
+                    <dialog button-text="Hold" title="Put the selected assets on hold"/>
+                    <form-single name="HoldSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'hold'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="reason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Hold"><submit/></default-field></field>
+                    </form-single>
+                </action>
+                <action><form-single name="ReleaseSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'release'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Make Available"><submit/></default-field></field>
+                </form-single></action>
+                <action>
+                    <dialog button-text="Quarantine" title="Quarantine the selected assets"/>
+                    <form-single name="QuarantineSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'quarantine'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                        <label text="Quarantined stock is released by its inspection's disposition." type="p"/>
+                        <field name="reason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Quarantine"><submit/></default-field></field>
+                    </form-single>
+                </action>
+                <action>
+                    <dialog button-text="Move" title="Move the selected assets"/>
+                    <form-single name="MoveSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'move'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="toFacilityId"><default-field title="Facility"><drop-down>
+                            <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                        <field name="toLocationSeqId"><default-field title="Location"><drop-down allow-empty="true">
+                            <dynamic-options transition="getLocationList" server-search="true" min-length="0">
+                                <depends-on field="toFacilityId" parameter="facilityId"/></dynamic-options></drop-down></default-field></field>
+                        <field name="toContainerId"><default-field title="Or container"><drop-down allow-empty="true">
+                            <dynamic-options transition="getContainerList" server-search="true" min-length="0">
+                                <depends-on field="toFacilityId" parameter="facilityId"/></dynamic-options></drop-down></default-field></field>
+                        <field name="reason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Move"><submit/></default-field></field>
+                    </form-single>
+                </action>
+            </row-selection>
             <row-actions>
                 <entity-find-one entity-name="mantle.facility.FacilityLocation" value-field="facLoc" cache="true"/>
                 <entity-find-one entity-name="moqui.basic.Uom" value-field="amountUom" cache="true">

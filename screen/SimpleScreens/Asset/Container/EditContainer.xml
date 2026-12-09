@@ -23,6 +23,7 @@ along with this software (see the LICENSE.md file). If not, see
         kept held, all or nothing; another facility is a transfer) -->
     <transition name="updateContainer">
         <actions>
+            <set field="moved" from="false"/>
             <entity-find-one entity-name="mantle.product.asset.Container" value-field="before"/>
             <!-- the move first: a refused one leaves the container as it was -->
             <if condition="locationSeqId &amp;&amp; before != null &amp;&amp; locationSeqId != before.locationSeqId">
@@ -31,14 +32,14 @@ along with this software (see the LICENSE.md file). If not, see
                             in-map="{operationKey:operationKey, containerId:containerId, toLocationSeqId:locationSeqId,
                                 toFacilityId:facilityId || null, reason:reason || null}"/>
                     <message type="success">Container ${containerId} moved to ${locationSeqId} with ${moved.result.assets?.length || 0} assets</message>
-                </then><else>
-                    <!-- a container placed for the first time holds nothing to move -->
-                    <service-call name="update#mantle.product.asset.Container" in-map="{containerId:containerId, locationSeqId:locationSeqId}"/>
-                </else></if>
+                    <set field="moved" from="true"/>
+                </then></if>
             </if>
-            <service-call name="update#mantle.product.asset.Container" in-map="{containerId:containerId,
+            <!-- its own fields, and the first place of a container that has none (AssetRecordServices.update#Container) -->
+            <service-call name="mantle.product.AssetRecordServices.update#Container" in-map="{containerId:containerId,
                     containerTypeEnumId:containerTypeEnumId, serialNumber:serialNumber, description:description,
-                    externalId:externalId, facilityId:before?.facilityId ? before.facilityId : facilityId}"/>
+                    externalId:externalId, facilityId:before?.facilityId ? null : (facilityId || null),
+                    locationSeqId:moved ? null : (locationSeqId || null)}"/>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
     <!-- an asset put in or taken out where it is (attach#AssetToContainer, detach#AssetFromContainer: nothing moves) -->

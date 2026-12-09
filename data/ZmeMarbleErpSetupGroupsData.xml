@@ -42,7 +42,7 @@ along with this software (see the LICENSE.md file). If not, see
         and 10-seed/PartyAndIdentity.xml), each as Mantle has it, on the organizations the user works for (filterOrgIds, set by
         marble.xml's setup#UserOrganizationInfo; none for a user with none), but for two. Facility is left unfiltered, as
         MANTLE_ACTIVE_ORG leaves it, for third-party facilities; a personal contact is MANTLE_PRIVATE_CONTACT's, which the
-        groups carry. Unlike MANTLE_USER_ORG the set allows a missing alias, as MANTLE_ACTIVE_ORG does: a view that joins a
+        groups carry. One is added: an asset by its owner (MARBLE_USER_ORG_AST), which Mantle does not filter. Unlike MANTLE_USER_ORG the set allows a missing alias, as MANTLE_ACTIVE_ORG does: a view that joins a
         filtered entity without its field (Find Order's OrderPartFindView joins Product without ownerPartyId) drops that
         term instead of answering nothing. Kept in step with Mantle by the MarbleAccess spec. -->
     <moqui.security.EntityFilterSet entityFilterSetId="MARBLE_USER_ORG" description="Marble ERP: the user's organizations" allowMissingAlias="Y">
@@ -92,6 +92,13 @@ along with this software (see the LICENSE.md file). If not, see
                 filterMap="({_join:'or',_list:[{ownerPartyId:null},{ownerPartyId:['_NA_'].concat(filterOrgIds || [])}]})"/>
         <filters entityFilterId="MARBLE_USER_ORG_D" entityName="mantle.product.store.ProductStore"
                 filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <!-- Marble's own, not Mantle's: an asset of the user's organizations (Find Asset, Asset Detail and the asset views of
+            every screen; plan/impl-stock.md). Its owner, never its facility: stock another party owns in the user's own
+            warehouse is not listed (Mantle's stock services reach it by the facility, StockScope.js). A view that joins
+            Asset without its owner drops the term (allowMissingAlias): the optional asset members of the return, party and
+            container views. -->
+        <filters entityFilterId="MARBLE_USER_ORG_AST" entityName="mantle.product.asset.Asset"
+                filterMap="({ownerPartyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_UAO" entityName="mantle.party.UserAccountOrganization"
                 filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_IORG" entityName="mantle.party.InternalOrganization"
