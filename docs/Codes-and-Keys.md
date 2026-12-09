@@ -191,5 +191,6 @@ all of your organizations. In the terminal, Enter on a row chooses it.
 
 ## Home
 
-The Marble home (`g d`) lists your saved finds of Marble's lists above the flow map; each opens its list with the find.
-Save a find from a list's Find Options.
+The Marble home (`g d`) lists your saved finds of Marble's lists, each with the count of rows it finds for you, and the
+records you last opened in Marble, in the browser or the terminal, above the flow map. A pin opens its list with the find,
+a record its screen; a record you may no longer see is left out. Save a find from a list's Find Options.

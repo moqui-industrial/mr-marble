@@ -247,6 +247,8 @@ feature(
             missing.join(",") == ""
             dashboard.status == 200
             dashboard.errors == ""
+            // the home's pins and recent records are the framework's widgets, read as this user
+            dashboard.output.includes('id="SavedFinds"') && dashboard.output.includes('id="RecentRecords"')
             legacy.admin == false
             legacy.notHeld.length == 0
             legacy.dashboard.status == 200
