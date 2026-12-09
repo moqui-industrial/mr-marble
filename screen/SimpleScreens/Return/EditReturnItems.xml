@@ -13,14 +13,47 @@ along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
-        default-menu-title="Items" default-menu-index="2">
+        default-menu-title="Items" default-menu-index="2" default-menu-include="false">
+
+    <!-- The lines of a return, one line an item, edited in the row (plan/MR-Upgrade.md §5.4). Edit Return shows them on its own
+        page (section ReturnItemsSection, with these transitions taken by transition-include), so this screen is no longer a
+        tab; it stays for a link. A customer return's lines change only while it is open, through Mantle's save#ReturnItem,
+        which keeps each line within what is left of its sale (shipped and invoiced less every other return); a supplier
+        return's lines through update#ReturnItem as before. -->
 
     <parameter name="returnId" required="true"/>
 
-    <transition name="updateReturnItem"><service-call name="mantle.order.ReturnServices.update#ReturnItem"/>
-        <default-response url="."/></transition>
-    <transition name="deleteReturnItem"><service-call name="mantle.order.ReturnServices.delete#ReturnItem"/>
-        <default-response url="."/></transition>
+    <transition name="updateReturnItem"><actions>
+        <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
+        <!-- a customer return's lines change only while it is open, through save#ReturnItem -->
+        <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                .customerReturn(itemReturnHeader) &amp;&amp; !ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                .policyLines(itemReturnHeader)">
+            <return error="true" message="RETURN_NOT_OPEN: Return ${returnId} is authorized; its lines no longer change"/></if>
+        <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                .policyLines(itemReturnHeader)"><then>
+            <service-call name="mantle.order.ReturnPolicyServices.save#ReturnItem"
+                    in-map="{returnId:returnId, returnItemSeqId:returnItemSeqId, returnQuantity:returnQuantity,
+                        returnReasonEnumId:returnReasonEnumId, returnResponseEnumId:returnResponseEnumId, description:description}"/>
+        </then><else>
+            <service-call name="mantle.order.ReturnServices.update#ReturnItem" in-map="context"/>
+        </else></if>
+    </actions><default-response url="."/></transition>
+    <transition name="deleteReturnItem"><actions>
+        <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
+        <!-- a customer return's lines change only while it is open, through save#ReturnItem -->
+        <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                .customerReturn(itemReturnHeader) &amp;&amp; !ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                .policyLines(itemReturnHeader)">
+            <return error="true" message="RETURN_NOT_OPEN: Return ${returnId} is authorized; its lines no longer change"/></if>
+        <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                .policyLines(itemReturnHeader)"><then>
+            <service-call name="mantle.order.ReturnPolicyServices.save#ReturnItem"
+                    in-map="{returnId:returnId, returnItemSeqId:returnItemSeqId, returnQuantity:0}"/>
+        </then><else>
+            <service-call name="mantle.order.ReturnServices.delete#ReturnItem" in-map="{returnId:returnId, returnItemSeqId:returnItemSeqId}"/>
+        </else></if>
+    </actions><default-response url="."/></transition>
 
     <transition name="processReturnItemResponses"><service-call name="mantle.order.ReturnServices.process#ReturnItemResponses"/>
         <default-response url="."/></transition>
@@ -39,225 +72,234 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="returnHeader"/>
         <if condition="returnHeader == null"><return error="true" message="Return not found with ID ${returnId}"/></if>
-        <set field="returnChangeable" from="['ReturnCreated', 'ReturnRequested', 'ReturnApproved'].includes(returnHeader.statusId)"/>
-
-        <entity-find entity-name="mantle.order.return.ReturnItem" list="returnItemList">
-            <econdition field-name="returnId"/>
-            <order-by field-name="returnItemSeqId"/>
-        </entity-find>
-
-        <!-- put items with parentItemSeqId in the list after their parent -->
-        <script><![CDATA[
-            returnItemWithChildrenSet = new Set()
-            returnItemList = Array.from(returnItemList)
-            const reverseList = Array.from(returnItemList).sort((a, b) => b.returnItemSeqId.localeCompare(a.returnItemSeqId))
-            for (const returnItem of reverseList) {
-                if (returnItem.parentItemSeqId) {
-                    returnItemWithChildrenSet.add(returnItem.parentItemSeqId)
-                    const sourceIndex = returnItemList.findIndex(it => it.returnItemSeqId == returnItem.returnItemSeqId)
-                    const targetIndex = returnItemList.findIndex(it => it.returnItemSeqId == returnItem.parentItemSeqId) + 1
-                    returnItemList.splice(targetIndex, 0, returnItemList.splice(sourceIndex, 1)[0])
-                }
-            }
-        ]]></script>
-
-        <set field="allResponses" from="true"/>
-        <set field="allReceived" from="true"/>
-        <set field="rootItemList" from="[]"/>
-        <iterate list="returnItemList" entry="returnItem">
-            <if condition="returnItem.responseDate == null"><set field="allResponses" from="false"/></if>
-            <if condition="['ReturnCreated', 'ReturnRequested', 'ReturnApproved', 'ReturnShipped'].includes(returnItem.statusId)">
-                <set field="allReceived" from="false"/></if>
-            <if condition="!returnItem.parentItemSeqId"><script>rootItemList.push(returnItem)</script></if>
-        </iterate>
-
-        <entity-find entity-name="mantle.shipment.ShipmentItemSource" list="allItemSisList">
-            <econdition field-name="returnId"/></entity-find>
-        <entity-find entity-name="mantle.order.return.ReturnItemBilling" list="allItemBillingList">
-            <econdition field-name="returnId"/></entity-find>
-
-        <entity-find entity-name="moqui.basic.EnumGroupMember" list="productItemTypeEgms" cache="true">
-            <econdition field-name="enumGroupEnumId" value="EngItemsProduct"/></entity-find>
-        <set field="productItemTypes" from="productItemTypeEgms.map(it => it.enumId)"/>
-
-        <set field="allOnShipments" from="true"/>
-        <iterate list="returnItemList" entry="returnItem">
-            <if condition="returnItem.productId">
-                <entity-find-one entity-name="mantle.product.Product" value-field="product" cache="true">
-                    <field-map field-name="productId" from="returnItem.productId"/></entity-find-one>
-                <set field="isProductItemType" from="productItemTypes.includes(returnItem.itemTypeEnumId)"/>
-                <set field="isShippable" from="isProductItemType &amp;&amp; product != null ? ['PtAsset', 'PtDigitalAsset', 'PtAssetUse', 'PtPickAssembly'].includes(product.productTypeEnumId) : false"/>
-
-                <if condition="isShippable">
-                    <set field="itemSisQuantity" from="allItemSisList.filter(it => it.returnItemSeqId == returnItem.returnItemSeqId).reduce((sum, it) => sum.add(it.quantity ?? 0), toDecimal(0))"/>
-                    <if condition="itemSisQuantity.compare(returnItem.returnQuantity) &lt; 0"><set field="allOnShipments" from="false"/></if>
-                </if>
-            </if>
-        </iterate>
     </actions>
     <widgets>
         <context record-entity="mantle.order.return.ReturnHeader" record-id="${returnId}" title="Return ${returnId}"/>
-        <link url="processReturnItemResponses" text="Process Item Responses" condition="!allResponses"
-                confirmation="Will process items not yet processed in Received and Completed statuses or with Immediate=Y in Approved and Shipped statuses"/>
-        <link url="receiveReturnWithoutShipment" text="Receive without Shipment" condition="!allReceived"
-                confirmation="Are you sure, and are all return quantities correct? This will cancel the return shipment, receive full quantity of all Approved or Shipped items, and process item responses."/>
+        <!-- the lines, one line an item; what does not fit is in the column picker -->
+        <section name="ReturnItemsSection"><actions>
+            <entity-find entity-name="mantle.order.return.ReturnItem" list="returnItemList">
+                <econdition field-name="returnId"/>
+                <order-by field-name="returnItemSeqId"/>
+            </entity-find>
+            <!-- put items with parentItemSeqId in the list after their parent -->
+            <script><![CDATA[
+                returnItemList = Array.from(returnItemList)
+                const reverseList = Array.from(returnItemList).sort((a, b) => b.returnItemSeqId.localeCompare(a.returnItemSeqId))
+                for (const returnItem of reverseList) {
+                    if (returnItem.parentItemSeqId) {
+                        const sourceIndex = returnItemList.findIndex(it => it.returnItemSeqId == returnItem.returnItemSeqId)
+                        const targetIndex = returnItemList.findIndex(it => it.returnItemSeqId == returnItem.parentItemSeqId) + 1
+                        returnItemList.splice(targetIndex, 0, returnItemList.splice(sourceIndex, 1)[0])
+                    }
+                }
+            ]]></script>
+            <!-- a customer return's lines are Mantle's return policy lines while it is open (save#ReturnItem), and no longer
+                change once it is authorized; a supplier return's are edited as before -->
+            <set field="policyLines" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').policyLines(returnHeader)"/>
+            <set field="customerLines" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(returnHeader)"/>
+            <service-call name="mantle.order.ReturnServices.get#ReturnSettlementMode" in-map="{returnId:returnId}" out-map="itemSettlementMode"/>
 
-        <link url="createReturnShipment" text="Create Return Shipment" condition="!allOnShipments"
-              confirmation="Create new shipment for items not already on an incoming return shipment?"/>
+            <set field="allResponses" from="true"/>
+            <set field="allReceived" from="true"/>
+            <set field="rootItemList" from="[]"/>
+            <iterate list="returnItemList" entry="returnItem">
+                <if condition="returnItem.responseDate == null"><set field="allResponses" from="false"/></if>
+                <if condition="['ReturnCreated', 'ReturnRequested', 'ReturnApproved', 'ReturnShipped'].includes(returnItem.statusId)">
+                    <set field="allReceived" from="false"/></if>
+                <if condition="!returnItem.parentItemSeqId"><script>rootItemList.push(returnItem)</script></if>
+            </iterate>
 
-        <form-list name="ReturnItemList" list="returnItemList" transition="updateReturnItem">
-            <row-actions>
-                <set field="itemChangeable" from="['ReturnCreated', 'ReturnRequested', 'ReturnApproved'].includes(statusId)"/>
-                <set field="itemStrictChangeable" from="['ReturnCreated', 'ReturnRequested'].includes(statusId)"/>
+            <entity-find entity-name="mantle.shipment.ShipmentItemSource" list="allItemSisList">
+                <econdition field-name="returnId"/></entity-find>
+            <entity-find entity-name="mantle.order.return.ReturnItemBilling" list="allItemBillingList">
+                <econdition field-name="returnId"/></entity-find>
 
-                <if condition="finAccountTransId">
-                    <entity-find-one entity-name="mantle.account.financial.FinancialAccountTrans" value-field="finAccountTrans"/>
-                    <set field="finAccountId" from="finAccountTrans.finAccountId"/>
-                </if>
-                <filter-map-list list="allItemBillingList" to-list="curItemBillingList">
-                    <field-map field-name="returnItemSeqId"/></filter-map-list>
-                <set field="invoiceId" from="curItemBillingList?.length ? curItemBillingList[0].invoiceId : null"/>
-                <filter-map-list list="allItemSisList" to-list="curItemSisList">
-                    <field-map field-name="returnItemSeqId"/></filter-map-list>
+            <entity-find entity-name="moqui.basic.EnumGroupMember" list="productItemTypeEgms" cache="true">
+                <econdition field-name="enumGroupEnumId" value="EngItemsProduct"/></entity-find>
+            <set field="productItemTypes" from="productItemTypeEgms.map(it => it.enumId)"/>
 
-                <if condition="productId">
-                    <entity-find-one entity-name="mantle.product.Product" value-field="product" cache="true"/>
-                    <set field="isProductItemType" from="productItemTypes.includes(itemTypeEnumId)"/>
+            <set field="allOnShipments" from="true"/>
+            <iterate list="returnItemList" entry="returnItem">
+                <if condition="returnItem.productId">
+                    <entity-find-one entity-name="mantle.product.Product" value-field="product" cache="true">
+                        <field-map field-name="productId" from="returnItem.productId"/></entity-find-one>
+                    <set field="isProductItemType" from="productItemTypes.includes(returnItem.itemTypeEnumId)"/>
                     <set field="isShippable" from="isProductItemType &amp;&amp; product != null ? ['PtAsset', 'PtDigitalAsset', 'PtAssetUse', 'PtPickAssembly'].includes(product.productTypeEnumId) : false"/>
-
-                    <if condition="itemStrictChangeable &amp;&amp; isProductItemType">
-                        <!-- see if current Product is a variant and if so populate variantProductList -->
-                        <entity-find entity-name="mantle.product.ProductAssoc" list="virtualAssocList">
-                            <date-filter/>
-                            <econdition field-name="toProductId" from="productId"/>
-                            <econdition field-name="productAssocTypeEnumId" value="PatVariant"/>
-                        </entity-find>
-                        <if condition="(virtualAssocList?.length > 0)">
-                            <entity-find entity-name="mantle.product.ProductAssoc" list="variantAssocList">
-                                <date-filter/>
-                                <econdition field-name="productId" operator="in" from="virtualAssocList.map(it => it.productId)"/>
-                                <econdition field-name="productAssocTypeEnumId" value="PatVariant"/>
-                            </entity-find>
-                            <set field="variantProductIdSet" from="Array.from(new Set(variantAssocList.map(it => it.toProductId)))"/>
-                            <set field="variantProductList" from="[]"/>
-                            <iterate list="variantProductIdSet" entry="variantProductId">
-                                <entity-find-one entity-name="mantle.product.Product" value-field="variantProduct" cache="true">
-                                    <field-map field-name="productId" from="variantProductId"/></entity-find-one>
-                                <script>variantProductList.push(variantProduct)</script>
-                            </iterate>
-                            <order-map-list list="variantProductList"><order-by field-name="pseudoId"/></order-map-list>
-                        </if>
+                    <if condition="isShippable">
+                        <set field="itemSisQuantity" from="allItemSisList.filter(it => it.returnItemSeqId == returnItem.returnItemSeqId).reduce((sum, it) => sum.add(it.quantity ?? 0), toDecimal(0))"/>
+                        <if condition="itemSisQuantity.compare(returnItem.returnQuantity) &lt; 0"><set field="allOnShipments" from="false"/></if>
                     </if>
                 </if>
-            </row-actions>
-            <field name="returnId"><default-field><hidden/></default-field></field>
-            <field name="returnItemSeqId"><default-field title="Item"><display/></default-field></field>
-            <field name="parentItemSeqId" align="center">
-                <conditional-field condition="itemChangeable"><drop-down allow-empty="true">
-                    <list-options list="rootItemList.filter(it => it.returnItemSeqId != returnItemSeqId)" key="${returnItemSeqId}" text="${returnItemSeqId}"/>
-                </drop-down></conditional-field>
-                <default-field title="Parent"><display/></default-field>
-            </field>
-            <field name="statusId"><default-field title="Status">
-                <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
-            <field name="returnReasonEnumId">
-                <conditional-field condition="itemChangeable">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="ReturnReason"/><set field="style" value=" "/></widget-template-include>
-                </conditional-field>
-                <default-field title="Reason"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
-            </field>
-            <field name="returnResponseEnumId">
-                <conditional-field condition="itemChangeable">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="ReturnResponse"/><set field="style" value=" "/></widget-template-include>
-                </conditional-field>
-                <default-field title="Response"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
-            </field>
-            <field name="responseImmediate">
-                <conditional-field condition="itemChangeable">
-                    <drop-down allow-empty="true"><option key="N" text="N - On Received"/><option key="Y" text="Y - On Approved"/></drop-down></conditional-field>
-                <default-field title="Immediate?"><display/></default-field>
-            </field>
-            <field name="itemTypeEnumId"><default-field title="Item Type">
-                <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
-            <field name="productId"><default-field title="Product">
-                <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
-            <field name="replacementProductId">
-                <!-- NOTE: could also allow general product search instead of only alternate variants, or perhaps if there are no alternate variants (!variantProductList) -->
-                <conditional-field condition="itemStrictChangeable &amp;&amp; variantProductList?.length"><drop-down allow-empty="true">
-                    <list-options list="variantProductList" key="${productId}" text="ProductNameTemplate"/>
-                </drop-down></conditional-field>
-                <default-field title="Replacement Product">
-                    <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field>
-            </field>
+            </iterate>
+        </actions><widgets>
+            <container style="row items-center q-gutter-xs">
+                <!-- an organization that settles returns separately responds only through Settle (settle#Return) -->
+                <link url="processReturnItemResponses" text="Process item responses" condition="!allResponses &amp;&amp; !itemSettlementMode.settlementRequired"
+                        confirmation="Will process items not yet processed in Received and Completed statuses or with Immediate=Y in Approved and Shipped statuses"/>
+                <link url="receiveReturnWithoutShipment" text="Receive without shipment" condition="!allReceived &amp;&amp; !itemSettlementMode.settlementRequired"
+                        confirmation="Are you sure, and are all return quantities correct? This will cancel the return shipment, receive full quantity of all Approved or Shipped items, and process item responses."/>
+                <link url="createReturnShipment" text="Create return shipment" condition="!allOnShipments &amp;&amp; !policyLines"
+                        confirmation="Create new shipment for items not already on an incoming return shipment?"/>
+            </container>
 
-            <field name="description">
-                <conditional-field condition="itemChangeable"><text-line size="30"/></conditional-field>
-                <default-field><display/></default-field></field>
-            <field name="orderItem"><default-field>
-                <link url="salesOrderDetail" text="${orderId}:${orderItemSeqId}" link-type="anchor"
-                      condition="orderId"/></default-field></field>
-            <field name="returnQuantity">
-                <conditional-field condition="itemChangeable &amp;&amp; !toNumber(responseAmount)"><text-line size="4"/></conditional-field>
-                <default-field><display/></default-field></field>
-            <field name="inventoryStatusId">
-                <conditional-field condition="itemChangeable &amp;&amp; isShippable">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                        <set field="statusTypeId" value="Asset"/><set field="noCurrentSelectedKey" value="AstReturned"/>
-                        <set field="style" value=" "/></widget-template-include>
-                </conditional-field>
-                <default-field title="Inventory Status"><display-entity entity-name="moqui.basic.StatusItem"/></default-field>
-            </field>
-            <field name="returnPrice">
-                <conditional-field condition="itemChangeable &amp;&amp; !toNumber(responseAmount)"><text-line size="8"/></conditional-field>
-                <default-field><display currency-unit-field="returnHeader.currencyUomId"/></default-field>
-            </field>
+            <form-list name="ReturnItemList" list="returnItemList" transition="updateReturnItem" select-columns="true" paginate="false">
+                <row-actions>
+                    <!-- a customer return's top line while open; a supplier return's while it is not yet received -->
+                    <set field="itemChangeable" from="customerLines ? policyLines &amp;&amp; !parentItemSeqId
+                        : ['ReturnCreated', 'ReturnRequested', 'ReturnApproved'].includes(statusId)"/>
+                    <set field="itemStrictChangeable" from="!customerLines &amp;&amp; ['ReturnCreated', 'ReturnRequested'].includes(statusId)"/>
+                    <set field="itemDeletable" from="customerLines ? itemChangeable
+                        : ['ReturnCreated', 'ReturnRequested', 'ReturnCancelled'].includes(statusId)"/>
 
-            <field name="receivedQuantity" from="receivedQuantity ?? 0"><default-field><display/></default-field></field>
-            <field name="shipments"><default-field>
-                <section-iterate name="ItemShipmentList" list="curItemSisList" entry="curItemSis"><widgets>
-                    <link url="shipmentDetail" text="${curItemSis.shipmentId} (${curItemSis.quantity})" link-type="anchor"
-                          parameter-map="{shipmentId:curItemSis.shipmentId}"/>
-                </widgets></section-iterate>
-            </default-field></field>
-            <field name="responseDate"><default-field><display/></default-field></field>
-            <field name="replacementOrderId"><default-field title="Replacement Order">
-                <link url="salesOrderDetail" text="${replacementOrderId}" link-type="anchor" condition="replacementOrderId"
-                      parameter-map="{orderId:replacementOrderId}"/></default-field></field>
+                    <if condition="finAccountTransId">
+                        <entity-find-one entity-name="mantle.account.financial.FinancialAccountTrans" value-field="finAccountTrans"/>
+                        <set field="finAccountId" from="finAccountTrans.finAccountId"/>
+                    </if>
+                    <filter-map-list list="allItemBillingList" to-list="curItemBillingList">
+                        <field-map field-name="returnItemSeqId"/></filter-map-list>
+                    <set field="invoiceId" from="curItemBillingList?.length ? curItemBillingList[0].invoiceId : null"/>
+                    <filter-map-list list="allItemSisList" to-list="curItemSisList">
+                        <field-map field-name="returnItemSeqId"/></filter-map-list>
+                    <set field="shipmentText" from="curItemSisList.map(it => it.shipmentId + ' (' + ec.l10n.format(it.quantity ?? 0, '#,##0.###') + ')').join(', ')"/>
 
-            <field name="responseAmount"><default-field><display currency-unit-field="returnHeader.currencyUomId"/></default-field></field>
-            <field name="finAccountTransId"><default-field title="Refund Credit Trans">
-                <link url="editFinancialAccount" text="${finAccountTransId} (Account #${finAccountId})" link-type="anchor"
-                      condition="finAccountTransId"/></default-field></field>
-            <field name="refundPaymentId"><default-field title="Refund Payment">
-                <link url="editPayment" text="P: ${refundPaymentId}" link-type="anchor" condition="refundPaymentId"
-                      parameter-map="{paymentId:refundPaymentId}"/></default-field></field>
-            <field name="invoiceId"><default-field title="Credit Memo Invoice">
-                <link url="editInvoice" text="I: ${invoiceId}" link-type="anchor" condition="invoiceId"
-                        parameter-map="{invoiceId:invoiceId}"/></default-field></field>
+                    <set field="variantProductList" from="[]"/>
+                    <if condition="productId">
+                        <entity-find-one entity-name="mantle.product.Product" value-field="product" cache="true"/>
+                        <set field="isProductItemType" from="productItemTypes.includes(itemTypeEnumId)"/>
+                        <set field="isShippable" from="isProductItemType &amp;&amp; product != null ? ['PtAsset', 'PtDigitalAsset', 'PtAssetUse', 'PtPickAssembly'].includes(product.productTypeEnumId) : false"/>
 
-            <field name="submitButton">
-                <conditional-field title="Update" condition="itemChangeable"><submit/></conditional-field>
-                <default-field title=""><display text=" "/></default-field>
-            </field>
-            <field name="buttons"><default-field title="">
-                <link url="deleteReturnItem" text="" btn-type="danger" icon="fa fa-trash"
-                        condition="['ReturnCreated', 'ReturnRequested', 'ReturnCancelled'].includes(statusId)"
-                        confirmation="Delete item ${returnItemSeqId}?"/>
-            </default-field></field>
+                        <if condition="itemStrictChangeable &amp;&amp; isProductItemType">
+                            <!-- see if current Product is a variant and if so populate variantProductList -->
+                            <entity-find entity-name="mantle.product.ProductAssoc" list="virtualAssocList">
+                                <date-filter/>
+                                <econdition field-name="toProductId" from="productId"/>
+                                <econdition field-name="productAssocTypeEnumId" value="PatVariant"/>
+                            </entity-find>
+                            <if condition="(virtualAssocList?.length > 0)">
+                                <entity-find entity-name="mantle.product.ProductAssoc" list="variantAssocList">
+                                    <date-filter/>
+                                    <econdition field-name="productId" operator="in" from="virtualAssocList.map(it => it.productId)"/>
+                                    <econdition field-name="productAssocTypeEnumId" value="PatVariant"/>
+                                </entity-find>
+                                <set field="variantProductIdSet" from="Array.from(new Set(variantAssocList.map(it => it.toProductId)))"/>
+                                <iterate list="variantProductIdSet" entry="variantProductId">
+                                    <entity-find-one entity-name="mantle.product.Product" value-field="variantProduct" cache="true">
+                                        <field-map field-name="productId" from="variantProductId"/></entity-find-one>
+                                    <script>variantProductList.push(variantProduct)</script>
+                                </iterate>
+                                <order-map-list list="variantProductList"><order-by field-name="pseudoId"/></order-map-list>
+                            </if>
+                        </if>
+                    </if>
+                </row-actions>
+                <field name="returnId"><default-field><hidden/></default-field></field>
+                <field name="returnItemSeqId" print-width="4" print-width-type="characters"><default-field title="#"><display also-hidden="true"/></default-field></field>
+                <field name="statusId" print-width="10" print-width-type="percent"><default-field title="Status">
+                    <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+                <field name="productId" print-width="22" print-width-type="percent"><default-field title="Product">
+                    <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
+                <field name="returnQuantity" align="right" print-width="6" print-width-type="characters">
+                    <conditional-field condition="itemChangeable &amp;&amp; !toNumber(responseAmount)" title="Qty"><text-line size="4"/></conditional-field>
+                    <default-field title="Qty"><display format="#,##0.###"/></default-field></field>
+                <field name="returnPrice" align="right" print-width="10" print-width-type="characters">
+                    <conditional-field condition="itemChangeable &amp;&amp; !customerLines &amp;&amp; !toNumber(responseAmount)" title="Price"><text-line size="8"/></conditional-field>
+                    <default-field title="Price"><display currency-unit-field="returnHeader.currencyUomId"/></default-field>
+                </field>
+                <field name="returnReasonEnumId">
+                    <conditional-field condition="itemChangeable" title="Reason">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                            <set field="enumTypeId" value="ReturnReason"/><set field="style" value=" "/></widget-template-include>
+                    </conditional-field>
+                    <default-field title="Reason"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
+                </field>
+                <field name="returnResponseEnumId">
+                    <conditional-field condition="itemChangeable" title="Remedy">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                            <set field="enumTypeId" value="ReturnResponse"/><set field="style" value=" "/></widget-template-include>
+                    </conditional-field>
+                    <default-field title="Remedy"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
+                </field>
+                <field name="receivedQuantity" from="receivedQuantity ?? 0" align="right"><default-field title="Received"><display format="#,##0.###"/></default-field></field>
+                <field name="responseAmount" align="right"><default-field title="Responded"><display currency-unit-field="returnHeader.currencyUomId"/></default-field></field>
+                <field name="orderItem"><default-field title="Order line">
+                    <link url="salesOrderDetail" text="${orderId}:${orderItemSeqId}" link-type="anchor" condition="orderId"/></default-field></field>
+                <field name="description">
+                    <conditional-field condition="itemChangeable"><text-line size="30"/></conditional-field>
+                    <default-field><display/></default-field></field>
 
-            <form-list-column><field-ref name="returnItemSeqId"/><field-ref name="parentItemSeqId"/></form-list-column>
-            <form-list-column><field-ref name="statusId"/><field-ref name="orderItem"/><field-ref name="itemTypeEnumId"/></form-list-column>
-            <form-list-column><field-ref name="returnReasonEnumId"/><field-ref name="inventoryStatusId"/></form-list-column>
-            <form-list-column><field-ref name="returnResponseEnumId"/><field-ref name="responseImmediate"/></form-list-column>
-            <form-list-column><field-ref name="productId"/><field-ref name="replacementProductId"/><field-ref name="description"/></form-list-column>
-            <form-list-column><field-ref name="returnQuantity"/><field-ref name="returnPrice"/></form-list-column>
-            <form-list-column><field-ref name="receivedQuantity"/><field-ref name="shipments"/>
-                <field-ref name="responseDate"/><field-ref name="replacementOrderId"/></form-list-column>
-            <form-list-column><field-ref name="responseAmount"/><field-ref name="finAccountTransId"/>
-                <field-ref name="refundPaymentId"/><field-ref name="invoiceId"/></form-list-column>
-            <form-list-column><field-ref name="submitButton"/><field-ref name="buttons"/></form-list-column>
-        </form-list>
+                <field name="parentItemSeqId" align="center">
+                    <conditional-field condition="itemChangeable &amp;&amp; !customerLines"><drop-down allow-empty="true">
+                        <list-options list="rootItemList.filter(it => it.returnItemSeqId != returnItemSeqId)" key="${returnItemSeqId}" text="${returnItemSeqId}"/>
+                    </drop-down></conditional-field>
+                    <default-field title="Parent"><display/></default-field>
+                </field>
+                <field name="responseImmediate">
+                    <conditional-field condition="itemChangeable &amp;&amp; !customerLines">
+                        <drop-down allow-empty="true"><option key="N" text="N - On Received"/><option key="Y" text="Y - On Approved"/></drop-down></conditional-field>
+                    <default-field title="Immediate?"><display/></default-field>
+                </field>
+                <field name="itemTypeEnumId"><default-field title="Item Type">
+                    <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                <field name="replacementProductId">
+                    <!-- NOTE: could also allow general product search instead of only alternate variants, or perhaps if there are no alternate variants (!variantProductList) -->
+                    <conditional-field condition="itemStrictChangeable &amp;&amp; variantProductList?.length"><drop-down allow-empty="true">
+                        <list-options list="variantProductList" key="${productId}" text="ProductNameTemplate"/>
+                    </drop-down></conditional-field>
+                    <default-field title="Replacement Product">
+                        <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field>
+                </field>
+                <field name="inventoryStatusId">
+                    <conditional-field condition="itemChangeable &amp;&amp; !customerLines &amp;&amp; isShippable">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
+                            <set field="statusTypeId" value="Asset"/><set field="noCurrentSelectedKey" value="AstReturned"/>
+                            <set field="style" value=" "/></widget-template-include>
+                    </conditional-field>
+                    <default-field title="Inventory Status"><display-entity entity-name="moqui.basic.StatusItem"/></default-field>
+                </field>
+                <field name="shipmentText"><default-field title="Shipments"><display/></default-field></field>
+                <field name="responseDate"><default-field title="Responded on"><display format="yyyy-MM-dd"/></default-field></field>
+                <field name="replacementOrderId"><default-field title="Replacement Order">
+                    <link url="salesOrderDetail" text="${replacementOrderId}" link-type="anchor" condition="replacementOrderId"
+                          parameter-map="{orderId:replacementOrderId}"/></default-field></field>
+                <field name="finAccountTransId"><default-field title="Refund Credit Trans">
+                    <link url="editFinancialAccount" text="${finAccountTransId} (Account #${finAccountId})" link-type="anchor"
+                          condition="finAccountTransId"/></default-field></field>
+                <field name="refundPaymentId"><default-field title="Refund Payment">
+                    <link url="editPayment" text="${refundPaymentId}" link-type="anchor" condition="refundPaymentId"
+                          parameter-map="{paymentId:refundPaymentId}"/></default-field></field>
+                <field name="invoiceId"><default-field title="Credit Memo">
+                    <link url="editInvoice" text="${invoiceId}" link-type="anchor" condition="invoiceId"
+                            parameter-map="{invoiceId:invoiceId}"/></default-field></field>
+
+                <field name="submitButton">
+                    <conditional-field title="Update" condition="itemChangeable"><submit/></conditional-field>
+                    <default-field title=""><display text=" "/></default-field>
+                </field>
+                <field name="buttons"><default-field title="">
+                    <link url="deleteReturnItem" text="" btn-type="danger" icon="fa fa-trash" condition="itemDeletable"
+                            confirmation="Delete item ${returnItemSeqId}?"/>
+                </default-field></field>
+
+                <columns>
+                    <column><field-ref name="returnItemSeqId"/></column>
+                    <column><field-ref name="statusId"/></column>
+                    <column><field-ref name="productId"/></column>
+                    <column><field-ref name="returnQuantity"/></column>
+                    <column><field-ref name="returnPrice"/></column>
+                    <column><field-ref name="returnReasonEnumId"/></column>
+                    <column><field-ref name="returnResponseEnumId"/></column>
+                    <column><field-ref name="receivedQuantity"/></column>
+                    <column><field-ref name="responseAmount"/></column>
+                    <column><field-ref name="orderItem"/></column>
+                    <column><field-ref name="description"/></column>
+                    <column><field-ref name="submitButton"/></column>
+                    <column><field-ref name="buttons"/></column>
+                </columns>
+                <columns type="mobile">
+                    <column><field-ref name="returnItemSeqId"/><field-ref name="productId"/></column>
+                    <column><field-ref name="returnQuantity"/><field-ref name="statusId"/></column>
+                </columns>
+            </form-list>
+        </widgets></section>
     </widgets>
 </screen>

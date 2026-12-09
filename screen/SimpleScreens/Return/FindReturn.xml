@@ -16,6 +16,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-include="false" default-menu-title="Returns">
 
     <transition name="editReturn"><default-response url="../EditReturn"/></transition>
+    <transition name="newReturn"><default-response url="../NewReturn"/></transition>
     <transition name="createReturn"><service-call name="mantle.order.ReturnServices.create#Return"/>
         <default-response url="../EditReturn"/></transition>
 
@@ -27,7 +28,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
 
     <!-- The selected returns (row-selection, MR-Upgrade §5.3): each on its own, with a message for each; one not in a status
-        the action starts from is refused here. The services are Edit Return's. The find is kept (keep). -->
+        the action starts from is refused here. The services are Edit Return's: Mantle's return policy services for a customer
+        return, authorize#SupplierReturn for a supplier return's approval. The find is kept (keep). -->
     <transition name="actOnSelected">
         <parameter name="selectedReturnIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <actions><script><![CDATA[
@@ -42,9 +44,15 @@ along with this software (see the LICENSE.md file). If not, see
             if (action == null) {
                 ec.message.addError(`No action ${selectedAction} on returns`)
             } else {
+                // a customer or supplier return through the service Edit Return calls (ReturnRecord.js selectionCall)
+                const record = ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
                 selection.run(selection.byStatus(selectedReturnIds, {entityName: 'mantle.order.return.ReturnHeader', idField: 'returnId',
                     label: (returnId) => `Return ${returnId}`, from: action.from, service: action.service,
-                    parameters: (header) => ({returnId: header.returnId})}), action.verb)
+                    parameters: (header) => ({returnId: header.returnId, header})}).map((item) => {
+                        if (item.refused) return item
+                        const call = record.selectionCall(selectedAction, item.parameters.header, null)
+                        return call ? Object.assign({}, item, call) : Object.assign({}, item, {parameters: {returnId: item.parameters.returnId}})
+                    }), action.verb)
             }
             ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindReturn')
             keptParams = selection.kept(keep)
@@ -115,6 +123,13 @@ along with this software (see the LICENSE.md file). If not, see
                                     <depends-on field="vendorPartyId"/></dynamic-options></drop-down>
                             </default-field></field>
                             <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                    <!-- a customer return from a sale, each line within what is left of it (NewReturn) -->
+                    <container-dialog id="ReturnFromSaleDialog" button-text="Customer Return from a Sale">
+                        <form-single name="ReturnFromSale" transition="newReturn">
+                            <field name="orderId"><default-field title="Order"><text-line size="20"/></default-field></field>
+                            <field name="submitButton"><default-field title="Show what is left to return"><submit/></default-field></field>
                         </form-single>
                     </container-dialog>
                     <container-dialog id="CreateSupplierReturnDialog" button-text="Supplier Return">
