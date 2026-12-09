@@ -34,20 +34,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="acctgPreference"><default-response url="../Accounting/AcctgPreference"/></transition>
 
     <transition name="editUser"><default-response url="../../User/EditUser"/></transition>
-    <transition name="setVendorRep">
-        <actions>
-            <entity-find entity-name="mantle.party.PartyRelationship" list="existingRepRelList">
-                <date-filter/><econdition-object field="{relationshipTypeEnumId:'PrtRepresentative', toPartyId:partyId}"/></entity-find>
-            <iterate list="existingRepRelList" entry="existingRepRel">
-                <set field="existingRepRel.thruDate" from="ec.user.nowTimestamp"/>
-                <entity-update value-field="existingRepRel"/>
-            </iterate>
-            <service-call name="create#mantle.party.PartyRelationship"
-                    in-map="{relationshipTypeEnumId:'PrtRepresentative', fromPartyId:repPartyId, fromRoleTypeId:'Manager',
-                        toPartyId:partyId, toRoleTypeId:'Vendor', fromDate:ec.user.nowTimestamp}"/>
-        </actions>
-        <default-response url="."/>
-    </transition>
+    <!-- the representative through Mantle (set#VendorRepresentative: SUPPLIER_PROFILE_EDIT, the current one ended) -->
+    <transition name="setVendorRep"><service-call name="mantle.party.PartyServices.set#VendorRepresentative"
+            in-map="{partyId:partyId, repPartyId:repPartyId}"/>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="getPersonList">
         <actions>
             <entity-find entity-name="mantle.party.PersonAndUserAccount" list="pauList" limit="20">

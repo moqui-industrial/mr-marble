@@ -45,16 +45,18 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="showClientRates" from="!!moneyAccess.managesMoney"/>
         <set field="showWorkerRates" from="Array.from(payAccess.employeePartyIds || []).includes(partyId) ? !!payAccess.canViewPay : !!moneyAccess.managesMoney"/>
         <!-- the person's time through Mantle's find#TimeEntries (MR-Upgrade §11 Work): the entries the user may see of them, by
-            the list's filters Mantle takes (task, employer, work type, the From period), its order and its page, with the rates
-            Mantle gives the user; the columns it does not give (facility, position class, piece counts and rates, the rate
-            records, Mod) are read for those entries by id -->
+            the list's filters (the From period, employer, task, facility, work type, position class, rate type, Mod), its order
+            and its page, all applied by Mantle, with the rates Mantle gives the user; the columns it does not give (piece counts
+            and rates, the rate records) are read for those entries by id -->
         <script><![CDATA[
             const given = ec.web?.parameters || {}
             const order = String(given.orderByField || '-fromDate')
-            const orderByField = ['fromDate', 'hours', 'partyId', 'workEffortId'].includes(order.replace(/^[-+]/, '')) ? order.replace(/^\+/, '') : '-fromDate'
+            const orderByField = order.replace(/^\+/, '')
             const [fromDate, thruDate] = Array.from(ec.user.getPeriodRange('fromDate', given) || [])
             const out = ec.service.sync().name('mantle.work.TimeServices.find#TimeEntries').parameters({partyId,
                 workEffortId: given.workEffortId || null, clientPartyId: given.clientPartyId || null, workTypeEnumId: given.workTypeEnumId || null,
+                facilityId: given.facilityId || null, emplPositionClassId: given.emplPositionClassId || null,
+                rateTypeEnumId: given.rateTypeEnumId || null, hasModifiedRates: given.hasModifiedRates || null,
                 fromDate: fromDate || null, thruDate: thruDate || null, orderByField, pageIndex: Number(given.pageIndex || 0) || 0, pageSize: 50,
                 withRates: showClientRates || showWorkerRates}).call() || {}
             const rows = Array.from(out.rowList || [])
@@ -159,7 +161,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="fromDate"><header-field show-order-by="true"><date-period/></header-field>
                 <default-field><display/></default-field>
             </field>
-            <field name="thruDate"><header-field show-order-by="true"><date-period/></header-field>
+            <field name="thruDate"><header-field show-order-by="true"/>
                 <default-field><display/></default-field>
             </field>
             <field name="hours" align="center"><header-field show-order-by="true"/>

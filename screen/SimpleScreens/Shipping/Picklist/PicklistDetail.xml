@@ -52,7 +52,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the status through Mantle (change#ShipmentLoadStatus: SHIPMENT_LOAD_EDIT, the facility scope, the status flow, the
         page's lastUpdatedStamp) -->
     <transition name="changeLoadStatus"><service-call name="mantle.work.ShipmentWorkServices.change#ShipmentLoadStatus"
-            in-map="{workEffortId:workEffortId, statusId:statusId, lastUpdatedStamp:lastUpdatedStamp || null}"/>
+            in-map="{workEffortId:workEffortId, statusId:statusId, lastUpdatedStamp:lastUpdatedStamp}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="updateShipment"><service-call name="mantle.work.ShipmentWorkServices.edit#ShipmentLoadMember"/>
         <default-response url="."/><error-response url="."/></transition>
@@ -63,8 +63,9 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="removeAssetAssign"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
             in-map="{workEffortId:workEffortId, assignmentKind:'equipment', assetId:assetId, fromDate:fromDate, endAssignment:'Y'}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateAssetAssign"><service-call name="update#mantle.work.effort.WorkEffortAssetAssign"/>
-        <default-response url="."/></transition>
+    <transition name="updateAssetAssign"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
+            in-map="{workEffortId:workEffortId, assignmentKind:'equipment', assetId:assetId, fromDate:fromDate, comments:comments ?? ''}"/>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition name="addAssignment"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
             in-map="{workEffortId:workEffortId, assignmentKind:'party', partyId:partyId, roleTypeId:roleTypeId || 'Worker'}"/>
@@ -73,8 +74,6 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="{workEffortId:workEffortId, assignmentKind:'party', partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate,
                 endAssignment:'Y'}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateAssignment"><service-call name="update#mantle.work.effort.WorkEffortParty" in-map="context"/>
-        <default-response url="."/></transition>
 
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
@@ -97,6 +96,8 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="workEffort"/>
         <set field="statusId" from="workEffort?.statusId"/>
         <set field="statusChangeTransition" value="changeLoadStatus"/>
+        <!-- the status links post the load's revision, change#ShipmentLoadStatus's stale guard (StatusWidgets.xml) -->
+        <set field="statusStamp" from="workEffort?.lastUpdatedStamp"/>
         <set field="changedEntityName" value="mantle.work.effort.WorkEffort"/>
         <set field="pkPrimaryValue" from="workEffortId"/>
 

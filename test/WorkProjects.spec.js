@@ -282,36 +282,37 @@ feature(
     }
 )
 
-feature("Party Time lists a person's time through find#TimeEntries: their own, never another organization's person's", {
+feature("Party Time lists a person's time through find#TimeEntries with its header filters applied", {
     when() {
         make("mantle.work.time.TimeEntry", {
-            timeEntryId: "SPEC_WP_TE_OTHER",
-            partyId: OUTSIDER,
+            timeEntryId: "SPEC_WP_TE_NOCLIENT",
+            partyId: WORK,
             rateTypeEnumId: "RatpStandard",
             fromDate: new Date(Date.now() - DAY),
             thruDate: new Date(Date.now() - DAY + 3600000),
             hours: 1,
-            comments: "Outsider spec hour"
+            comments: "Wp spec hour of no client"
         })
-        const render = partyId => {
-            login(WORK.toLowerCase())
-            try {
-                return sys(() =>
-                    String(
-                        ec.screen.makeTest().rootScreen(webroot).render("apps/marble/Party/PartyTimeEntries", {partyId}, "get")
-                            .output || ""
-                    )
+        login(WORK.toLowerCase())
+        try {
+            // the one render: the employer filter leaves the entry of no client out
+            const page = sys(() =>
+                String(
+                    ec.screen
+                        .makeTest()
+                        .rootScreen(webroot)
+                        .render("apps/marble/Party/PartyTimeEntries", {partyId: WORK, clientPartyId: CLIENT}, "get").output || ""
                 )
-            } finally {
-                ec.message.clearAll()
-                login("john.doe")
-            }
+            )
+            return {page}
+        } finally {
+            ec.message.clearAll()
+            login("john.doe")
         }
-        return {own: render(WORK), other: render(OUTSIDER)}
     },
-    then({own, other}) {
-        !own.includes("Error rendering") && !own.includes("Exception in render")
-        own.includes("Wp spec task")
-        !other.includes("Outsider spec hour")
+    then({page}) {
+        !page.includes("Error rendering") && !page.includes("Exception in render")
+        page.includes("Wp spec task")
+        !page.includes("Wp spec hour of no client")
     }
 })

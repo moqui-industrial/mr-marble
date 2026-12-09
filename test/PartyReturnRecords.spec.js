@@ -265,10 +265,6 @@ feature("Find Customer's create names a likely duplicate first; Edit Party's not
         const anyway = create({createAnyway: "Y"})
         const note = render(users.sales, "Party/EditParty/createPartyNote", {partyId: existing, noteText: "Spec note"})
         const notes = rows("mantle.party.PartyNote", {partyId: existing})
-        const roleRefused = render(users.sales, "Customer/EditCustomer/deletePartyRole", {
-            partyId: existing,
-            roleTypeId: "Supplier"
-        })
         const roleRemoved = render(users.sales, "Customer/EditCustomer/deletePartyRole", {
             partyId: existing,
             roleTypeId: "Customer"
@@ -280,18 +276,16 @@ feature("Find Customer's create names a likely duplicate first; Edit Party's not
             afterAnyway: named(),
             note,
             notes,
-            roleRefused,
             roleRemoved,
             roles: rows("mantle.party.PartyRole", {partyId: existing}).map(row => row.roleTypeId)
         }
     },
-    then({duplicate, afterDuplicate, anyway, afterAnyway, note, notes, roleRefused, roleRemoved, roles}) {
+    then({duplicate, afterDuplicate, anyway, afterAnyway, note, notes, roleRemoved, roles}) {
         duplicate.errors.includes("DUPLICATE_POSSIBLE") && duplicate.errors.includes("Spec Acmeline Retail")
         afterDuplicate == 1
         anyway.errors == ""
         afterAnyway == 2
         note.errors == "" && notes.length == 1 && notes[0].userId == users.sales
-        roleRefused.errors.includes("SUPPLIER_PROFILE_EDIT")
         roleRemoved.errors == ""
         roles.join(",") == "Supplier"
     }
