@@ -4,8 +4,8 @@
 // - assignedToMe: the user's party is the task's Assignee, in date;
 // - unassigned: no party is on the task as Assignee, in date (in SQL; WEFF is PartyTaskSummary's task);
 // - dueThisWeek: its due date within the next seven days; onlyOverdue: its due date passed.
-// The task's own search (queryString, the search index) stays the quick filter. Marble's own entity finds, no service; the
-// projects' unbilled queues (unbilled) read Mantle's billing and time services.
+// The task's own search (queryString, the search index) stays the quick filter. Marble's own entity finds, no service; a
+// listed project's unbilled hours (projectUnbilled) read Mantle's billing and time services.
 // CC0 plus patent grant.
 
 const listFind = ec.resource.script("component://mr-marble/template/basic/ListFind.js")
@@ -57,10 +57,33 @@ const taskLinks = (activeId, visibleCondition) =>
     listFind.queueLinks(QUEUES, activeId, id => taskFind(id, visibleCondition).count(), {cacheName: "FindTask"})
 
 // The projects with time to bill, across projects (MR-Upgrade §6.12 "the unbilled queue"; Find Project's Unbilled and To bill
-// queues): for one who manages money (check#Money) Mantle's get#UnbilledSummary over the projects the user sees (billable time
-// ended and on no client invoice; ready when its week is approved, what create#ProjectInvoice bills); for anyone else the
-// billable time not invoiced that find#TimeEntries lets the user see, by its project. The caller keeps it for its render.
-// Returns {managesMoney, byProject: {projectId: {hours, readyHours, amount, currencyUomId}}}.
+// queues): a condition on the project find, in SQL, so the list and its count are one query over the projects the user sees
+// (the find's visibility condition): a project with billable time (a rate type other than no charge) ended and on no client
+// invoice, on it or one of its items; for To bill, on an approved timesheet, what create#ProjectInvoice bills. Constant
+// fragments, nothing from the request.
+const UNBILLED_FROM =
+    "SELECT COALESCE(UWE.ROOT_WORK_EFFORT_ID, UWE.WORK_EFFORT_ID) FROM TIME_ENTRY UTE" +
+    " INNER JOIN WORK_EFFORT UWE ON UTE.WORK_EFFORT_ID = UWE.WORK_EFFORT_ID"
+const UNBILLED_WHERE =
+    " WHERE UTE.INVOICE_ID IS NULL AND UTE.THRU_DATE IS NOT NULL" +
+    " AND (UTE.RATE_TYPE_ENUM_ID IS NULL OR UTE.RATE_TYPE_ENUM_ID <> 'RatpNoCharge')"
+const UNBILLED_SQL = "WORK_EFFORT_ID IN (" + UNBILLED_FROM + UNBILLED_WHERE + ")"
+const READY_SQL =
+    "WORK_EFFORT_ID IN (" +
+    UNBILLED_FROM +
+    " INNER JOIN TIMESHEET UTS ON UTE.TIMESHEET_ID = UTS.TIMESHEET_ID" +
+    UNBILLED_WHERE +
+    " AND UTS.STATUS_ID = 'TmshApproved')"
+
+// The condition of the unbilled queues (null when neither is asked): unbilledTime, a project with unbilled time; readyToBill,
+// one with time ready to bill
+function unbilledCondition(parameters) {
+    const p = parameters || {}
+    if (p.readyToBill === "true") return cf.makeConditionWhere(READY_SQL)
+    if (p.unbilledTime === "true") return cf.makeConditionWhere(UNBILLED_SQL)
+    return null
+}
+
 // a number, of a decimal or a number
 const num = value =>
     value == null || value === ""
@@ -70,56 +93,57 @@ const num = value =>
           : value.toNumber
             ? value.toNumber()
             : Number(String(value))
-function unbilled() {
-    const byProject = {}
-    const managesMoney = !!ec.service
-        .sync()
-        .name("mantle.work.ProjectBillingServices.check#Money")
-        .parameters({need: "none"})
-        .call()?.managesMoney
+// Whether the user manages money (check#Money), so sees the time's rates and bills a project
+const managesMoney = () =>
+    !!ec.service.sync().name("mantle.work.ProjectBillingServices.check#Money").parameters({need: "none"}).call()?.managesMoney
+// One listed project's unbilled and ready hours, as the user may see them: Mantle's get#UnbilledSummary of the project for one
+// who manages money (with its amount), else the billable time not invoiced find#TimeEntries shows the user (theirs, or what
+// they manage or approve). {hours, readyHours, amount, currencyUomId}
+function projectUnbilled(workEffortId, money) {
+    const out = {hours: 0, readyHours: 0, amount: null, currencyUomId: null}
     ec.message.pushErrors()
     try {
-        if (managesMoney) {
-            const out = ec.service.sync().name("mantle.work.ProjectServices.get#UnbilledSummary").call() || {}
-            for (const row of Array.from(out.projectList || [])) {
-                if (!num(row.entryCount)) continue
-                byProject[row.workEffortId] = {
-                    hours: num(row.hours),
-                    readyHours: num(row.readyHours),
-                    amount: row.amount == null ? null : num(row.amount),
-                    currencyUomId: row.currencyUomId || null
-                }
+        if (money) {
+            const found = ec.service
+                .sync()
+                .name("mantle.work.ProjectServices.get#UnbilledSummary")
+                .parameters({workEffortId})
+                .call()
+            const row = Array.from(found?.projectList || [])[0]
+            if (row) {
+                out.hours = num(row.hours)
+                out.readyHours = num(row.readyHours)
+                out.amount = row.amount == null ? null : num(row.amount)
+                out.currencyUomId = row.currencyUomId || null
             }
         } else {
-            const out =
-                ec.service
-                    .sync()
-                    .name("mantle.work.TimeServices.find#TimeEntries")
-                    .parameters({billable: "Y", clientInvoiced: "N", pageNoLimit: true})
-                    .call() || {}
-            for (const row of Array.from(out.rowList || [])) {
-                const projectId = row.rootWorkEffortId || row.workEffortId
-                if (!projectId || row.running || row.thruDate == null) continue
-                const kept =
-                    byProject[projectId] || (byProject[projectId] = {hours: 0, readyHours: 0, amount: null, currencyUomId: null})
-                kept.hours += num(row.hours)
-                if (row.sheetStatusId === "TmshApproved") kept.readyHours += num(row.hours)
-            }
+            const hoursOf = sheetStatus =>
+                num(
+                    ec.service
+                        .sync()
+                        .name("mantle.work.TimeServices.find#TimeEntries")
+                        .parameters(
+                            Object.assign(
+                                {
+                                    rootWorkEffortId: workEffortId,
+                                    billable: "Y",
+                                    clientInvoiced: "N",
+                                    withTotals: true,
+                                    pageSize: 1
+                                },
+                                sheetStatus ? {sheetStatus} : {}
+                            )
+                        )
+                        .call()?.totals?.hours
+                )
+            out.hours = hoursOf(null)
+            out.readyHours = hoursOf("approved")
         }
     } finally {
         ec.message.clearErrors()
         ec.message.popErrors()
     }
-    return {managesMoney, byProject}
-}
-// The condition of the unbilled queues on a project find (null when neither is asked): unbilledTime, a project with unbilled
-// time; readyToBill, one with time ready to bill. found is unbilled()'s answer, or a function giving it.
-function unbilledCondition(parameters, found, field = "workEffortId") {
-    const p = parameters || {}
-    if (p.unbilledTime !== "true" && p.readyToBill !== "true") return null
-    const rows = (typeof found === "function" ? found() : found).byProject
-    const ids = Object.keys(rows).filter(id => p.readyToBill !== "true" || rows[id].readyHours > 0)
-    return cf.makeCondition(field, "in", ids.length ? ids : ["_NA_"])
+    return out
 }
 
-;({QUEUES, taskCondition, taskFind, taskLinks, unbilled, unbilledCondition})
+;({QUEUES, taskCondition, taskFind, taskLinks, unbilledCondition, managesMoney, projectUnbilled})

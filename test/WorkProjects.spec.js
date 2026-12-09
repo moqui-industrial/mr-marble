@@ -15,7 +15,8 @@ const ORG = "SPEC_WP_ORG",
     TASK = "SPEC_WP_PRJ-1",
     SHEET = "SPEC_WP_SHEET",
     RATED = "SPEC_WP_TE_RATED",
-    UNRATED = "SPEC_WP_TE_NORATE"
+    UNRATED = "SPEC_WP_TE_NORATE",
+    MEMBER = "SPEC_WP_MEMBER"
 const DAY = 24 * 60 * 60 * 1000
 
 function sys(run) {
@@ -335,16 +336,17 @@ feature(
                     )
                 return {errors: Array.from(out.errorMessages || []).join(" | "), text: String(out.output || "")}
             })
-            // the queue's condition as the outsider, under the screen's authorization as the screen calls it
+            // the queue's condition with the list's visibility, as the outsider, under the screen's authorization as the screen calls it
             const outsider = asUser(OUTSIDER, () =>
                 ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Project.xml", () => {
                     const queues = ec.resource.script("component://mr-marble/template/work/WorkQueues.js")
-                    const condition = queues.unbilledCondition({readyToBill: "true"}, queues.unbilled())
+                    const visible = ec.resource.script("component://mr-marble/template/work/WorkScreens.js").projectCondition()
                     return sys(() =>
                         ec.entity
                             .find("mantle.work.effort.WorkEffort")
                             .condition("workEffortId", PROJECT)
-                            .condition(condition)
+                            .condition(visible)
+                            .condition(queues.unbilledCondition({readyToBill: "true"}))
                             .count()
                     )
                 })
@@ -360,3 +362,83 @@ feature(
         }
     }
 )
+
+// the non-manager's path of the unbilled queue: a member of the project's organization with every project of it in view but no
+// money rights (no TIME_ENTRY_RATE) sees only the hours find#TimeEntries shows them (their own entry, not the Work user's
+// entry without a rate), and gets no Bill link (check#Money)
+feature("the unbilled queue for a member who does not manage money: only the hours find#TimeEntries shows, no Bill link", {
+    when() {
+        sys(() => {
+            make("moqui.security.UserGroup", {userGroupId: "SPEC_WP_MEMBER_G", description: "Spec: project member"})
+            make("moqui.security.UserGroupPermission", {
+                userGroupId: "SPEC_WP_MEMBER_G",
+                userPermissionId: "PROJECT_VIEW_ALL",
+                fromDate: 0
+            })
+            make("moqui.security.ArtifactAuthz", {
+                artifactAuthzId: "SPEC_WP_MEMBER_ALL",
+                userGroupId: "SPEC_WP_MEMBER_G",
+                artifactGroupId: "MarbleErpAll",
+                authzTypeEnumId: "AUTHZT_ALWAYS",
+                authzActionEnumId: "AUTHZA_ALL"
+            })
+            make("moqui.security.ArtifactAuthz", {
+                artifactAuthzId: "SPEC_WP_MEMBER_PRJ",
+                userGroupId: "SPEC_WP_MEMBER_G",
+                artifactGroupId: "SimpleScreensProject",
+                authzTypeEnumId: "AUTHZT_ALLOW",
+                authzActionEnumId: "AUTHZA_ALL"
+            })
+            make("mantle.party.Party", {partyId: MEMBER, partyTypeEnumId: "PtyPerson"})
+            make("mantle.party.Person", {partyId: MEMBER, firstName: "Member", lastName: "Wp Spec"})
+            make("moqui.security.UserAccount", {
+                userId: MEMBER,
+                username: MEMBER.toLowerCase(),
+                partyId: MEMBER,
+                currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+                passwordHashType: "SHA"
+            })
+            make("moqui.security.UserGroupMember", {userGroupId: "SPEC_WP_MEMBER_G", userId: MEMBER, fromDate: 0})
+            make("mantle.party.PartyRelationship", {
+                relationshipTypeEnumId: "PrtEmployee",
+                fromPartyId: MEMBER,
+                fromRoleTypeId: "Employee",
+                toPartyId: ORG,
+                toRoleTypeId: "OrgInternal",
+                fromDate: 0
+            })
+            const from = new Date(Date.now() - 20 * DAY)
+            make("mantle.work.time.Timesheet", {
+                timesheetId: "SPEC_WP_MSHEET",
+                partyId: MEMBER,
+                statusId: "TmshApproved",
+                fromDate: from,
+                thruDate: new Date(Number(from) + 7 * DAY)
+            })
+            make("mantle.work.time.TimeEntry", {
+                timeEntryId: "SPEC_WP_TE_MEMBER",
+                timesheetId: "SPEC_WP_MSHEET",
+                partyId: MEMBER,
+                workEffortId: TASK,
+                clientPartyId: CLIENT,
+                rateTypeEnumId: "RatpStandard",
+                fromDate: from,
+                thruDate: new Date(Number(from) + 2 * 3600000),
+                hours: 2
+            })
+        })
+        // as the screen calls them, under its authorization
+        const asScreen = (userId, run) =>
+            asUser(userId, () => ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Project.xml", run))
+        const queues = () => ec.resource.script("component://mr-marble/template/work/WorkQueues.js")
+        const member = asScreen(MEMBER, () => ({money: queues().managesMoney(), row: queues().projectUnbilled(PROJECT, false)}))
+        const manager = asScreen(WORK, () => ({money: queues().managesMoney(), row: queues().projectUnbilled(PROJECT, true)}))
+        return {member, manager}
+    },
+    then({member, manager}) {
+        member.money == false
+        member.row.hours == 2 && member.row.readyHours == 2
+        manager.money == true
+        manager.row.hours == 3 && manager.row.readyHours == 3
+    }
+})
