@@ -8,7 +8,8 @@
 //   its free material stock is the organization's own available stock;
 // - the picklist preview of Bulk Create Picklists names a held order with its reason (ORDER_HELD);
 // - a shipped shipment's Cancel (which un-ships it) is refused to a Stock user and taken from a holder of SHIPMENT_UNSHIP;
-// - Shipment Packages draws a package's details as a display form (label and value on a line), rendered once in tui.
+// - Shipment Packages draws a package's details as a display form (label and value on a line), rendered once in tui;
+// - an asset pool and its store are written through Mantle's pool services, a store already in the pool refused by name.
 // The rules are Mantle's (mr-mantle test/shipment/StockStatus, test/work/ProductionOrders, the BOM and load specs).
 // Run: ./moq test mr-marble --spec StockRecords
 const webroot = "component://webroot/screen/webroot.xml"
@@ -589,7 +590,7 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
 feature("a shipped shipment is cancelled by a holder of SHIPMENT_UNSHIP and refused to a Stock user", {
     when() {
         system(() => {
-            for (const shipmentId of ["SPEC_SR_SHIPPED", "SPEC_SR_SHIPPED2"])
+            for (const shipmentId of ["SPEC_SR_SHIPPED", "SPEC_SR_SHIPPED2"]) {
                 make("mantle.shipment.Shipment", {
                     shipmentId,
                     shipmentTypeEnumId: "ShpTpSales",
@@ -597,6 +598,12 @@ feature("a shipped shipment is cancelled by a holder of SHIPMENT_UNSHIP and refu
                     fromPartyId: ORG,
                     toPartyId: "SPEC_SR_CUST"
                 })
+                make("mantle.shipment.ShipmentRouteSegment", {
+                    shipmentId,
+                    shipmentRouteSegmentSeqId: "01",
+                    originFacilityId: FACILITY
+                })
+            }
             user("SPEC_SR_FULL", "MarbleErpFull")
         })
         const stockCancel = asUser(STOCK, () => post("Shipment/ShipmentDetail/cancelShipment", {shipmentId: "SPEC_SR_SHIPPED"}))
@@ -613,6 +620,43 @@ feature("a shipped shipment is cancelled by a holder of SHIPMENT_UNSHIP and refu
     then({stockCancel, stockStatus, fullCancel, fullStatus}) {
         stockCancel.includes("SHIPMENT_UNSHIP") && stockStatus == "ShipShipped"
         fullCancel == "" && fullStatus == "ShipCancelled"
+    }
+})
+
+// Asset pools through Mantle's store#AssetPool and store#AssetPoolStore (STOCK_POLICY_MANAGE, a reason; round 2's
+// validation): Find Asset Pool's Create makes the pool, Edit Asset Pool adds a store, and the same store again is refused
+// by name, not as a database error
+feature("a pool is created and given a store through Mantle; the store again is refused by name", {
+    when() {
+        make("mantle.product.store.ProductStore", {
+            productStoreId: "SPEC_SR_STORE",
+            storeName: "Spec store",
+            organizationPartyId: ORG
+        })
+        return asUser(STOCK, () => {
+            const created = post("Asset/AssetPool/FindAssetPool/createAssetPool", {
+                pseudoId: "SPEC-SR-POOL",
+                description: "Spec pool",
+                ownerPartyId: ORG,
+                changeReason: "spec"
+            })
+            const pool = one("mantle.product.asset.AssetPool", {pseudoId: "SPEC-SR-POOL"})
+            const store = {assetPoolId: pool?.assetPoolId, productStoreId: "SPEC_SR_STORE", changeReason: "spec"}
+            const added = post("Asset/AssetPool/EditAssetPool/createAssetPoolStore", store)
+            const again = post("Asset/AssetPool/EditAssetPool/createAssetPoolStore", store)
+            return {
+                created,
+                pool,
+                added,
+                again,
+                stores: rows("mantle.product.asset.AssetPoolStore", {assetPoolId: pool?.assetPoolId})
+            }
+        })
+    },
+    then({created, pool, added, again, stores}) {
+        created == "" && pool.ownerPartyId == ORG
+        added == "" && stores.length == 1
+        again.includes("already in this pool")
     }
 })
 
