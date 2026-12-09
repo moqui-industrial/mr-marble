@@ -3,8 +3,8 @@
 //
 // moveProduct: a quantity of a product moved from a location (or a container, or no location) of a facility to a scanned
 // location or container (Pick Location Moves' Quick Move, Select Asset in the app and the handheld), through move#Stock
-// (STOCK_MOVE, the facility scope, the asset's own facility): the product's assets there with stock on hand, the ones with
-// most available first, each moved for what is left of the quantity under the key "<form key>/<assetId>".
+// (STOCK_MOVE, the facility scope, the asset's own facility) by Mantle's move#ProductStock, which fixes the plan (the
+// assets, the most available first, and each one's quantity) at the first run, so a form sent again moves it once.
 //
 // receiveReturn and receiveTransfer: a return's or a transfer's line received on Shipment Detail through receive#ReturnItems
 // (the Warehouse return receipt: quarantine and its inspection) and receive#TransferStock; receiveAll the whole shipment.
@@ -12,20 +12,6 @@
 const blank = value => value == null || String(value).trim() === ""
 const dec = value => toDecimal(blank(value) ? 0 : value)
 const key = (formKey, part) => String(formKey || "").slice(0, 150) + "/" + part
-
-function call(name, parameters) {
-    ec.message.pushErrors()
-    try {
-        const out = ec.service.sync().name(name).parameters(parameters).requireNewTransaction(true).call() || {}
-        if (ec.message.hasError()) return {refused: ec.message.errors.join(" ")}
-        return {out}
-    } catch (error) {
-        return {refused: String(error?.message ?? error)}
-    } finally {
-        ec.message.clearErrors()
-        ec.message.popErrors()
-    }
-}
 
 // the destination of a scan: a location of the facility, else a container by id or serial number
 function destination(p) {
@@ -46,48 +32,46 @@ function destination(p) {
 
 function moveProduct(p) {
     if (blank(p.operationKey)) return ec.message.addError("Open the form again: it has no operation key")
-    if (blank(p.productId)) return ec.message.addError("Choose the product to move")
-    const quantity = dec(p.quantity)
-    if (quantity.compare(0) <= 0) return ec.message.addError("Give the quantity to move")
     if (!blank(p.verifyLocationSeqId) && p.verifyLocationSeqId !== p.locationSeqId)
         return ec.message.addError(
             `The location scanned, ${p.verifyLocationSeqId}, is not the location moved from, ${p.locationSeqId || "none"}`
         )
     const to = destination(p)
     if (!to) return ec.message.addError("Scan the location or container to move to")
-    // the product's assets there as the user (the screen's filters apply), with most available first
-    let query = ec.entity
-        .find("mantle.product.asset.Asset")
-        .condition({productId: p.productId, facilityId: p.facilityId})
-        .condition("quantityOnHandTotal", "greater", 0)
-        .orderBy("-availableToPromiseTotal,assetId")
-    if (!blank(p.containerId)) query = query.condition("containerId", p.containerId)
-    else query = query.condition("locationSeqId", blank(p.locationSeqId) ? null : p.locationSeqId)
-    if (!blank(p.assetPoolId)) query = query.condition("assetPoolId", p.assetPoolId)
-    if (!blank(p.lotId)) query = query.condition("lotId", p.lotId)
-    let left = quantity
-    let moved = 0
-    for (const asset of Array.from(query.list())) {
-        if (left.compare(0) <= 0) break
-        const take = left.compare(asset.quantityOnHandTotal) < 0 ? left : toDecimal(asset.quantityOnHandTotal)
-        const done = call(
-            "mantle.shipment.WarehouseTaskServices.move#Stock",
-            Object.assign({operationKey: key(p.operationKey, asset.assetId), assetId: asset.assetId, quantity: take}, to)
+    // Mantle plans the move at the first run and keeps the plan under the key: a form sent again moves by it, once
+    const out = ec.service
+        .sync()
+        .name("mantle.shipment.WarehouseTaskServices.move#ProductStock")
+        .parameters(
+            Object.assign(
+                {
+                    operationKey: p.operationKey,
+                    facilityId: p.facilityId,
+                    productId: p.productId,
+                    quantity: p.quantity,
+                    fromLocationSeqId: blank(p.locationSeqId) ? null : p.locationSeqId,
+                    fromContainerId: blank(p.containerId) ? null : p.containerId,
+                    assetPoolId: blank(p.assetPoolId) ? null : p.assetPoolId,
+                    lotId: blank(p.lotId) ? null : p.lotId
+                },
+                to
+            )
         )
-        if (done.refused) {
-            ec.message.addMessage(`Asset ${asset.assetId} not moved: ${done.refused}`, "warning")
-            continue
-        }
-        left = left.subtract(take)
-        moved++
-        ec.message.addMessage(`Moved ${ec.l10n.format(take, "#,##0.##")} of asset ${asset.assetId}`, "success")
+        .call()
+    if (ec.message.hasError()) return null
+    const plan = Array.from(out?.plan || [])
+    for (const row of Array.from(out?.results || [])) {
+        const quantity = plan.find(item => item.assetId === row.key)?.quantity
+        if (row.ok)
+            ec.message.addMessage(`Moved ${ec.l10n.format(toDecimal(quantity || 0), "#,##0.##")} of asset ${row.key}`, "success")
+        else ec.message.addMessage(`Asset ${row.key} not moved: ${row.message}`, "warning")
     }
-    if (left.compare(0) > 0)
+    if (dec(out?.shortQuantity).compare(0) > 0)
         ec.message.addMessage(
-            `${ec.l10n.format(left, "#,##0.##")} of ${p.productId} not moved: no more stock there to move`,
-            moved ? "warning" : "danger"
+            `${ec.l10n.format(dec(out.shortQuantity), "#,##0.##")} of ${p.productId} not moved: no more stock there`,
+            "warning"
         )
-    return {moved}
+    return out
 }
 
 // a return's line: the product's quantity spread over its return items on the shipment, in order, up to what each has

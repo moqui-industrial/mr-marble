@@ -339,54 +339,64 @@ feature("the asset calendar's events answer the user's own asset and not another
     }
 })
 
-feature("Select Asset's move of a product quantity goes through move#Stock, and the form sent again answers the first move", {
-    when() {
-        system(() => {
-            make("mantle.facility.FacilityLocation", {
-                facilityId: FACILITY,
-                locationSeqId: "BULK1",
-                locationTypeEnumId: "FltBulk"
-            })
-            make("mantle.product.Product", {
-                productId: "SPEC_SR_MV",
-                productName: "Stock spec move",
-                productTypeEnumId: "PtAsset",
-                assetTypeEnumId: "AstTpInventory",
-                amountUomId: "OTH_ea",
-                ownerPartyId: ORG
-            })
-            make("mantle.product.asset.Asset", {
-                assetId: "SPEC_SR_MV1",
-                assetTypeEnumId: "AstTpInventory",
-                statusId: "AstAvailable",
-                productId: "SPEC_SR_MV",
-                ownerPartyId: ORG,
-                facilityId: FACILITY,
-                locationSeqId: "PICK1",
-                hasQuantity: "Y",
-                quantityOnHandTotal: 5,
-                availableToPromiseTotal: 5
-            })
-        })
-        const move = () =>
-            asUser(STOCK, () =>
-                post("Asset/Asset/SelectAsset/moveProduct", {
+feature(
+    "Select Asset's move of a product quantity over two assets goes through move#ProductStock, and the form sent again moves it once",
+    {
+        when() {
+            system(() => {
+                make("mantle.facility.FacilityLocation", {
                     facilityId: FACILITY,
-                    locationSeqId: "PICK1",
-                    productId: "SPEC_SR_MV",
-                    quantity: "3",
-                    toScanLocation: "BULK1",
-                    operationKey: "spec-sr-move"
+                    locationSeqId: "BULK1",
+                    locationTypeEnumId: "FltBulk"
                 })
-            )
-        const first = move()
-        const again = move()
-        return {first, again, assets: rows("mantle.product.asset.Asset", {productId: "SPEC_SR_MV"})}
-    },
-    then({first, again, assets}) {
-        first == "" && again == ""
-        assets.length == 2
-        assets.find(a => a.locationSeqId == "BULK1").quantityOnHandTotal == 3
-        assets.find(a => a.assetId == "SPEC_SR_MV1").quantityOnHandTotal == 2
+                make("mantle.product.Product", {
+                    productId: "SPEC_SR_MV",
+                    productName: "Stock spec move",
+                    productTypeEnumId: "PtAsset",
+                    assetTypeEnumId: "AstTpInventory",
+                    amountUomId: "OTH_ea",
+                    ownerPartyId: ORG
+                })
+                for (const [assetId, quantity] of [
+                    ["SPEC_SR_MV1", 3],
+                    ["SPEC_SR_MV2", 2]
+                ])
+                    make("mantle.product.asset.Asset", {
+                        assetId,
+                        assetTypeEnumId: "AstTpInventory",
+                        statusId: "AstAvailable",
+                        productId: "SPEC_SR_MV",
+                        ownerPartyId: ORG,
+                        facilityId: FACILITY,
+                        locationSeqId: "PICK1",
+                        hasQuantity: "Y",
+                        quantityOnHandTotal: quantity,
+                        availableToPromiseTotal: quantity
+                    })
+            })
+            const move = () =>
+                asUser(STOCK, () =>
+                    post("Asset/Asset/SelectAsset/moveProduct", {
+                        facilityId: FACILITY,
+                        locationSeqId: "PICK1",
+                        productId: "SPEC_SR_MV",
+                        quantity: "4",
+                        toScanLocation: "BULK1",
+                        operationKey: "spec-sr-move"
+                    })
+                )
+            const first = move()
+            const again = move()
+            return {first, again, assets: rows("mantle.product.asset.Asset", {productId: "SPEC_SR_MV"})}
+        },
+        then({first, again, assets}) {
+            first == "" && again == ""
+            assets
+                .filter(a => a.locationSeqId == "BULK1")
+                .reduce((sum, a) => sum + toDecimal(a.quantityOnHandTotal ?? 0).toNumber(), 0) == 4
+            assets
+                .filter(a => a.locationSeqId == "PICK1")
+                .reduce((sum, a) => sum + toDecimal(a.quantityOnHandTotal ?? 0).toNumber(), 0) == 1
+        }
     }
-})
+)
