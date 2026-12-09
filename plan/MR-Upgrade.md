@@ -793,9 +793,7 @@ the project billing services, and the generic order batch (new). Added in Mantle
   for a person's call); its sources, reservations and issuances stay on the Items tab, and a transfer keeps the item
   boxes. Receive Entire Shipment of a return or a transfer takes no lot or serial (a tracked line is received in its
   dialog); Edit Container's Pick & Move and a load's equipment statuses keep the legacy services; Pack Shipment's
-  packages keep a return label each beside the whole shipment's. Marble names a run a production order by its BOM,
-  Mantle a legacy run by no BOM and no lines: a run with lines and no BOM (a subcontract's demo run) is Mantle's and
-  Marble's legacy screens show it.
+  packages keep a return label each beside the whole shipment's.
 - **Returns and parties.** Return exceptions are only decided here; Find Return's Approve without a policy is refused;
   agreements and duplicates side by side (C). `store#PartySetting` checks the value only, though its removal is
   `CONTACT_ADMIN`'s: BOSS Insights stores an organization's analytics settings through it for holders of

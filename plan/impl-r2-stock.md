@@ -106,4 +106,7 @@ Summary), short and stable; boxes in a section-iterate (a package, an item, a fi
   picklist's start.
 - Runs: mr-marble StockRecords 9/9, WorkProjects 7/7, PaymentMethodFiles 3/3; mr-mantle and mr-boss, every production,
   packing, shipping, load and order-flow spec of the changed services (56 specs): 449 of 449.
-
+- **One rule for a run's kind.** Marble's Run screens (Edit Run's two kinds, the legacy tabs and their transitions' guard,
+  Find Run's selection) ask Mantle's new `ProductionServices.get#RunKind` (`legacyRun`: no BOM and no run lines) through
+  `template/work/RunKind.js`, so a released work order with lines and no BOM (BOSS_WH_RUN) shows as a production order and the
+  legacy forms refuse it. StockRecords' legacy-run feature checks both kinds and the legacy form's refusal.
