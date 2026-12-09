@@ -27,66 +27,69 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
     <widgets>
         <label text="Scheduled Maintenance" type="h3"/>
-        <container-dialog id="AddPlannedMaintenanceDialog" button-text="Add Planned Maintenance">
-            <form-single name="AddPlannedMaintenance" transition="createAssetMaintenance">
-                <field name="assetId"><default-field><hidden/></default-field></field>
-                <field name="statusId"><default-field title="Status">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                        <set field="statusTypeId" value="AssetMaintenance"/><set field="noCurrentSelectKey" value="AsMntCreated"/></widget-template-include>
-                </default-field></field>
-                <field name="maintenanceDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
+        <!-- one New menu (MR-Upgrade §5.3) -->
+        <button-menu text="New" icon="sym_o_add">
+            <container-dialog id="AddPlannedMaintenanceDialog" button-text="Add Planned Maintenance">
+                <form-single name="AddPlannedMaintenance" transition="createAssetMaintenance">
+                    <field name="assetId"><default-field><hidden/></default-field></field>
+                    <field name="statusId"><default-field title="Status">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
+                            <set field="statusTypeId" value="AssetMaintenance"/><set field="noCurrentSelectKey" value="AsMntCreated"/></widget-template-include>
+                    </default-field></field>
+                    <field name="maintenanceDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
 
-                <field name="productMaintenanceId"><default-field title="Planned Maintenance"><drop-down>
-                    <entity-options key="${productMaintenanceId}" text="${description || maintTypeDescription || ''} - ${ec.l10n.format(intervalQuantity, null)} ${uomDescription || meterUomDescription || ''}">
-                        <entity-find entity-name="mantle.product.maintenance.ProductMaintenanceDetail">
-                            <econdition field-name="productId"/><order-by field-name="description,maintTypeDescription"/></entity-find></entity-options>
-                </drop-down></default-field></field>
+                    <field name="productMaintenanceId"><default-field title="Planned Maintenance"><drop-down>
+                        <entity-options key="${productMaintenanceId}" text="${description || maintTypeDescription || ''} - ${ec.l10n.format(intervalQuantity, null)} ${uomDescription || meterUomDescription || ''}">
+                            <entity-find entity-name="mantle.product.maintenance.ProductMaintenanceDetail">
+                                <econdition field-name="productId"/><order-by field-name="description,maintTypeDescription"/></entity-find></entity-options>
+                    </drop-down></default-field></field>
 
-                <field name="intervalQuantity"><default-field><text-line size="10"/></default-field></field>
-                <field name="comments"><default-field><text-area rows="5" cols="80"/></default-field></field>
+                    <field name="intervalQuantity"><default-field><text-line size="10"/></default-field></field>
+                    <field name="comments"><default-field><text-area rows="5" cols="80"/></default-field></field>
 
-                <!-- TODO: taskWorkEffortId, purchaseOrderId -->
+                    <!-- TODO: taskWorkEffortId, purchaseOrderId -->
 
-                <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
-        <container-dialog id="AddOtherMaintenanceDialog" button-text="Add Other Maintenance">
-            <form-single name="AddOtherMaintenance" transition="createAssetMaintenance">
-                <field name="assetId"><default-field><hidden/></default-field></field>
-                <field name="statusId"><default-field title="Status">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                        <set field="statusTypeId" value="AssetMaintenance"/><set field="noCurrentSelectKey" value="AsMntCreated"/></widget-template-include>
-                </default-field></field>
-                <field name="maintenanceDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
+                    <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="AddOtherMaintenanceDialog" button-text="Add Other Maintenance">
+                <form-single name="AddOtherMaintenance" transition="createAssetMaintenance">
+                    <field name="assetId"><default-field><hidden/></default-field></field>
+                    <field name="statusId"><default-field title="Status">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
+                            <set field="statusTypeId" value="AssetMaintenance"/><set field="noCurrentSelectKey" value="AsMntCreated"/></widget-template-include>
+                    </default-field></field>
+                    <field name="maintenanceDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
 
-                <field name="maintenanceTypeEnumId"><default-field title="Maint Type">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="MaintenanceType"/><set field="allowEmpty" value="true"/></widget-template-include>
-                </default-field></field>
+                    <field name="maintenanceTypeEnumId"><default-field title="Maint Type">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                            <set field="enumTypeId" value="MaintenanceType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                    </default-field></field>
 
-                <field name="intervalProductMeterId"><default-field title="Interval Meter">
-                    <drop-down allow-empty="true"><entity-options key="${productMeterId}" text="${meterName}${description ? ' - ' + description : ''}">
-                        <entity-find entity-name="mantle.product.maintenance.ProductMeterAndUom">
-                            <econdition field-name="productId"/><order-by field-name="meterName"/></entity-find>
-                    </entity-options></drop-down>
-                </default-field></field>
-                <field name="intervalUomId"><default-field title="or Interval UOM">
-                    <drop-down allow-empty="true"><entity-options key="${uomId}" text="${description}">
-                        <entity-find entity-name="moqui.basic.Uom">
-                            <econdition field-name="uomTypeEnumId" operator="in" value="UT_LENGTH_MEASURE,UT_TIME_FREQ_MEASURE"/>
-                            <order-by field-name="description"/>
-                        </entity-find>
-                    </entity-options></drop-down>
-                </default-field></field>
+                    <field name="intervalProductMeterId"><default-field title="Interval Meter">
+                        <drop-down allow-empty="true"><entity-options key="${productMeterId}" text="${meterName}${description ? ' - ' + description : ''}">
+                            <entity-find entity-name="mantle.product.maintenance.ProductMeterAndUom">
+                                <econdition field-name="productId"/><order-by field-name="meterName"/></entity-find>
+                        </entity-options></drop-down>
+                    </default-field></field>
+                    <field name="intervalUomId"><default-field title="or Interval UOM">
+                        <drop-down allow-empty="true"><entity-options key="${uomId}" text="${description}">
+                            <entity-find entity-name="moqui.basic.Uom">
+                                <econdition field-name="uomTypeEnumId" operator="in" value="UT_LENGTH_MEASURE,UT_TIME_FREQ_MEASURE"/>
+                                <order-by field-name="description"/>
+                            </entity-find>
+                        </entity-options></drop-down>
+                    </default-field></field>
 
-                <field name="intervalQuantity"><default-field><text-line size="10"/></default-field></field>
-                <field name="comments"><default-field><text-area rows="5" cols="80"/></default-field></field>
+                    <field name="intervalQuantity"><default-field><text-line size="10"/></default-field></field>
+                    <field name="comments"><default-field><text-area rows="5" cols="80"/></default-field></field>
 
-                <!-- TODO: taskWorkEffortId, purchaseOrderId -->
+                    <!-- TODO: taskWorkEffortId, purchaseOrderId -->
 
-                <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
+                    <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </button-menu>
 
         <form-list name="ProductMaintenanceList" list="productMaintenanceList" transition="createAssetMaintenance">
             <entity-find entity-name="mantle.product.maintenance.ProductMaintenance" list="productMaintenanceList">
@@ -128,18 +131,20 @@ along with this software (see the LICENSE.md file). If not, see
         </form-list>
 
         <label text="Maintenance History" type="h3"/>
-        <form-list name="MaintenanceListForm" list="maintenanceList" skip-form="true" header-dialog="true">
+        <!-- One line a row (MR-Upgrade §5.3): id, date, status, type, the plan and interval; the rest in the column picker -->
+        <form-list name="MaintenanceListForm" list="maintenanceList" skip-form="true" header-dialog="true" select-columns="true"
+                saved-finds="true" row-open-field="assetMaintenanceId">
             <entity-find entity-name="mantle.product.maintenance.AssetMaintenance" list="maintenanceList">
                 <search-form-inputs default-order-by="-maintenanceDate"/>
                 <econdition field-name="assetId"/>
             </entity-find>
 
-            <field name="maintenanceDate"><header-field title="Maint Date" show-order-by="true"><date-period/></header-field>
-                <default-field><display/></default-field>
+            <field name="maintenanceDate" print-width="10" print-width-type="characters"><header-field title="Maint Date" show-order-by="true"><date-period/></header-field>
+                <default-field><display format="yyyy-MM-dd"/></default-field>
             </field>
-            <field name="assetMaintenanceId"><header-field title="Maint ID" show-order-by="true"><text-find hide-options="true"/></header-field>
-                <default-field><link url="editAssetMaintenance" text="${assetMaintenanceId}"/></default-field></field>
-            <field name="statusId">
+            <field name="assetMaintenanceId" print-width="12" print-width-type="characters"><header-field title="Maint ID" show-order-by="true"><text-find hide-options="true"/></header-field>
+                <default-field><link url="editAssetMaintenance" text="${assetMaintenanceId}" link-type="anchor"/></default-field></field>
+            <field name="statusId" print-width="12" print-width-type="percent">
                 <header-field title="Status">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
                         <set field="statusTypeId" value="AssetMaintenance"/><set field="allowEmpty" value="true"/></widget-template-include>
@@ -177,6 +182,23 @@ along with this software (see the LICENSE.md file). If not, see
                 <display-entity entity-name="mantle.party.PersonAndUserAccount" text="UsernameTemplate"/></default-field></field>
 
             <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
+
+            <columns>
+                <column><field-ref name="assetMaintenanceId"/></column>
+                <column><field-ref name="maintenanceDate"/></column>
+                <column><field-ref name="statusId"/></column>
+                <column><field-ref name="maintenanceTypeEnumId"/></column>
+                <column><field-ref name="productMaintenanceId"/></column>
+                <column><field-ref name="intervalQuantity"/></column>
+                <column><field-ref name="intervalUomId"/></column>
+                <column><field-ref name="intervalProductMeterId"/></column>
+                <column><field-ref name="userId"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="assetMaintenanceId"/></column>
+                <column><field-ref name="maintenanceDate"/></column>
+                <column><field-ref name="statusId"/></column>
+            </columns>
         </form-list>
 
     </widgets>

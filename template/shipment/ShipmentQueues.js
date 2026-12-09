@@ -1,0 +1,104 @@
+// The queues and the quick filter of Find Shipment (MR-Upgrade §5.3, §6.8 "due columns and an overdue filter"): the saved
+// finds of data/ZmeMarbleListPresetsWorkData.xml, and the conditions their find fields cannot say, used by the list's
+// find (FindShipment.xml, as an econdition-object) and by the counts alike:
+// - parentShipmentType: the shipment types under Incoming or Outgoing (the screen's actions set the same set);
+// - onlyOverdue: not yet shipped and its ship-before or estimated ship date passed;
+// - arrivingSoon: its estimated arrival within a week, or passed;
+// - quickFilter: the text in the shipment id, an order id, their order or a tracking code, or a party's name or id.
+// The queues and the quick filter through template/basic/ListFind.js. Marble's own entity finds, no service. CC0 plus patent grant.
+
+const listFind = ec.resource.script("component://mr-marble/template/basic/ListFind.js")
+const cf = ec.entity.conditionFactory
+const DAY = 24 * 60 * 60 * 1000
+
+// The parts that are given, and-ed; null for none
+function and(parts) {
+    const given = parts.filter(part => part != null)
+    return given.length ? cf.makeCondition(given, "and") : null
+}
+// A list's queue: its saved find's fields, the list's base (the screen's role or type conditions) and its conditions
+const queueFind = (list, id) =>
+    listFind.queueFind(list.entity, id, {
+        skipFields: list.skipFields,
+        keyFields: list.select,
+        more: (p, find) => list.base(find, p).condition(list.condition(p))
+    })
+// The queues that exist, the user's counts kept a minute under the list's cacheName (ListFind.queueLinks)
+const queueLinks = (list, activeId) =>
+    listFind.queueLinks(list.queues, activeId, id => queueFind(list, id).count(), {cacheName: list.cacheName})
+
+// The shipment types under a parent type (ShpTpIncoming, ShpTpOutgoing), the parent included; null for none
+function shipmentTypes(parentShipmentType) {
+    if (!parentShipmentType) return null
+    const out = [parentShipmentType]
+    for (let i = 0; i < out.length; i++) {
+        for (const row of ec.entity
+            .find("moqui.basic.Enumeration")
+            .condition("parentEnumId", out[i])
+            .selectField("enumId")
+            .useCache(true)
+            .list())
+            if (!out.includes(row.enumId)) out.push(row.enumId)
+    }
+    return out
+}
+
+// A shipment's direction from its type: "In" (under Incoming), "Out" (under Outgoing), else "" (a transfer, a drop)
+function direction(shipmentTypeEnumId) {
+    if (!shipmentTypeEnumId) return ""
+    if (shipmentTypes("ShpTpIncoming").includes(shipmentTypeEnumId)) return "In"
+    if (shipmentTypes("ShpTpOutgoing").includes(shipmentTypeEnumId)) return "Out"
+    return ""
+}
+
+function shipmentBase(find, p) {
+    const types = shipmentTypes(p.parentShipmentType)
+    return types ? find.condition("shipmentTypeEnumId", "in", types) : find
+}
+
+function shipmentCondition(parameters) {
+    const p = parameters || {}
+    const now = ec.user.nowTimestamp
+    const parts = []
+    if (p.onlyOverdue === "true")
+        parts.push(
+            cf.makeCondition(
+                [cf.makeCondition("shipBeforeDate", "less", now), cf.makeCondition("estimatedShipDate", "less", now)],
+                "or"
+            )
+        )
+    if (p.arrivingSoon === "true") parts.push(cf.makeCondition("estimatedArrivalDate", "less", new Date(Number(now) + 7 * DAY)))
+    parts.push(
+        listFind.quickCondition(
+            p.quickFilter,
+            ["shipmentId", "orderId", "otherPartyOrderId", "trackingCode"],
+            ["fromPartyId", "toPartyId"]
+        )
+    )
+    return and(parts)
+}
+
+const shipment = {
+    entity: "mantle.shipment.ShipmentFindView",
+    cacheName: "FindShipment",
+    skipFields: "",
+    select: "shipmentId",
+    base: shipmentBase,
+    condition: shipmentCondition,
+    queues: [
+        {id: "MARBLE_SHP_PICK", label: "To pick"},
+        {id: "MARBLE_SHP_PACK", label: "To pack"},
+        {id: "MARBLE_SHP_SHIP", label: "To ship"},
+        {id: "MARBLE_SHP_OVERDUE", label: "Overdue"},
+        {id: "MARBLE_SHP_INCOMING", label: "Incoming due"}
+    ]
+}
+
+;({
+    shipment,
+    shipmentTypes,
+    direction,
+    shipmentLinks: activeId => queueLinks(shipment, activeId),
+    shipmentCondition,
+    shipmentFind: id => queueFind(shipment, id)
+})

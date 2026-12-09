@@ -21,35 +21,40 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getSpacePages" location="component://mr-marble/screen/SimpleScreens/Wiki/wiki.xml"/>
 
     <widgets>
-        <container-dialog id="AddBlogPageDialog" button-text="Add Blog Post from Page">
-            <form-single name="AddBlogPage" transition="createBlog">
-                <field name="title"><default-field tooltip="letters, digits, [.,-_:()!? ] only"><text-line size="100"/></default-field></field>
-                <field name="publishDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
-                <field name="author"><default-field><text-line size="60"/></default-field></field>
-                <field name="summary"><default-field><text-area cols="100" rows="6" maxlength="4000"/></default-field></field>
-                <field name="smallImage"><default-field><file /></default-field></field>
-                <field name="wikiSpaceId"><default-field title="Wiki Space">
-                    <drop-down><entity-options key="${wikiSpaceId}" text="${wikiSpaceId}: ${description}">
-                        <entity-find entity-name="moqui.resource.wiki.WikiSpace">
-                            <order-by field-name="wikiSpaceId"/></entity-find>
-                    </entity-options></drop-down>
-                </default-field></field>
-                <field name="wikiPageId"><default-field title="Wiki Page"><drop-down>
-                    <dynamic-options transition="getSpacePages" server-search="true" min-length="0"><depends-on field="wikiSpaceId"/></dynamic-options>
-                </drop-down></default-field></field>
-                <field name="blogText"><default-field><ignored/></default-field></field>
-                <field name="submitButton"><default-field title="Create Post"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
-        <container-dialog id="AddBlogTextDialog" button-text="Add Blog Post with Text" width="980">
-            <form-single name="AddBlogText" transition="createBlog" extends="AddBlogPage">
-                <field name="wikiPageId"><default-field><ignored/></default-field></field>
-                <field name="blogText"><default-field><text-area cols="120" rows="35" editor-type="html"/></default-field></field>
-            </form-single>
-            <label text="This will create a Blog Post and a Wiki Page using the title for the Page Name"/>
-        </container-dialog>
+        <!-- one New menu (MR-Upgrade §5.3) -->
+        <button-menu text="New" icon="sym_o_add">
+            <container-dialog id="AddBlogPageDialog" button-text="Blog Post from Page">
+                <form-single name="AddBlogPage" transition="createBlog">
+                    <field name="title"><default-field tooltip="letters, digits, [.,-_:()!? ] only"><text-line size="100"/></default-field></field>
+                    <field name="publishDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
+                    <field name="author"><default-field><text-line size="60"/></default-field></field>
+                    <field name="summary"><default-field><text-area cols="100" rows="6" maxlength="4000"/></default-field></field>
+                    <field name="smallImage"><default-field><file /></default-field></field>
+                    <field name="wikiSpaceId"><default-field title="Wiki Space">
+                        <drop-down><entity-options key="${wikiSpaceId}" text="${wikiSpaceId}: ${description}">
+                            <entity-find entity-name="moqui.resource.wiki.WikiSpace">
+                                <order-by field-name="wikiSpaceId"/></entity-find>
+                        </entity-options></drop-down>
+                    </default-field></field>
+                    <field name="wikiPageId"><default-field title="Wiki Page"><drop-down>
+                        <dynamic-options transition="getSpacePages" server-search="true" min-length="0"><depends-on field="wikiSpaceId"/></dynamic-options>
+                    </drop-down></default-field></field>
+                    <field name="blogText"><default-field><ignored/></default-field></field>
+                    <field name="submitButton"><default-field title="Create Post"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="AddBlogTextDialog" button-text="Blog Post with Text" width="980">
+                <form-single name="AddBlogText" transition="createBlog" extends="AddBlogPage">
+                    <field name="wikiPageId"><default-field><ignored/></default-field></field>
+                    <field name="blogText"><default-field><text-area cols="120" rows="35" editor-type="html"/></default-field></field>
+                </form-single>
+                <label text="This will create a Blog Post and a Wiki Page using the title for the Page Name"/>
+            </container-dialog>
+        </button-menu>
 
-        <form-list name="WikiBlogList" list="blogsList" skip-form="true" header-dialog="true">
+        <!-- One line a row (MR-Upgrade §5.3): one field a column; the rest in the column picker -->
+        <form-list name="WikiBlogList" list="blogsList" skip-form="true" header-dialog="true" select-columns="true"
+                saved-finds="true" row-open-field="title">
             <entity-find entity-name="moqui.resource.wiki.WikiBlogFindView" list="blogsList">
                 <search-form-inputs default-order-by="-publishDate"/>
                 <select-field field-name="wikiBlogId,wikiPageId,wikiSpaceId,pagePath"/>
@@ -63,7 +68,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="wikiBlogId"/></entity-find>
             </row-actions>
 
-            <field name="publishDate"><header-field show-order-by="case-insensitive"><date-period/></header-field>
+            <field name="publishDate" print-width="10" print-width-type="characters"><header-field show-order-by="case-insensitive"><date-period/></header-field>
                 <default-field><display format="yyyy-MM-dd"/></default-field></field>
 
             <field name="wikiPageCategoryId"><header-field title="Category"><drop-down allow-empty="true">
@@ -72,11 +77,9 @@ along with this software (see the LICENSE.md file). If not, see
                         <order-by field-name="categoryName"/></entity-find></entity-options>
             </drop-down></header-field></field>
 
-            <field name="categories"><default-field>
-                <section-iterate name="CategoryListSection" list="blogCategoryList" entry="blogCategory"><widgets>
-                    <label text="${blogCategory.categoryName}" type="div"/></widgets></section-iterate>
-            </default-field></field>
-            <field name="title"><header-field show-order-by="case-insensitive"><text-find/></header-field>
+            <field name="categories" from="blogCategoryList.map(it => it.categoryName).join(', ')"><default-field>
+                <display/></default-field></field>
+            <field name="title" print-width="40" print-width-type="percent"><header-field show-order-by="case-insensitive"><text-find/></header-field>
                 <default-field><link url="../EditWikiBlog" text="${title}" link-type="anchor"/></default-field></field>
             <field name="author">
                 <header-field show-order-by="case-insensitive"><drop-down allow-empty="true">
@@ -100,6 +103,21 @@ along with this software (see the LICENSE.md file). If not, see
                     text="Public Link" url-type="plain" link-type="anchor" target-window="_blank" condition="publicBlogLink"/></default-field></field>
 
             <field name="findButton"><header-field title="Find"><submit/></header-field></field>
+
+            <columns>
+                <column><field-ref name="title"/></column>
+                <column><field-ref name="publishDate"/></column>
+                <column><field-ref name="author"/></column>
+                <column><field-ref name="wikiSpaceId"/></column>
+                <column><field-ref name="categories"/></column>
+                <column><field-ref name="viewPage"/></column>
+                <column><field-ref name="publicPage"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="title"/></column>
+                <column><field-ref name="publishDate"/></column>
+                <column><field-ref name="author"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>
