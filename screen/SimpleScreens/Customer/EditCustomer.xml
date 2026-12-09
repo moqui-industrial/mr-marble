@@ -12,11 +12,19 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- A customer on one page (plan/MR-Upgrade.md §5.4, §6.5 A): a header band (ID, name, roles) with the customer's credit with
+    the organization (limit, exposure, what is left, the oldest overdue days: Mantle's get#CustomerCreditStatus) and what needs
+    attention (orders held for credit, over the limit), the actions in one row with their keys (Statement p, Credit limit L,
+    Release credit hold r, Find duplicates D), the party's sections (Edit Party's), and the side boxes collapsed to a line with
+    their counts. The limit is set through store#Policy with its reason, a credit hold released through release#CreditHold, each
+    checked by Mantle (a credit manager, CREDIT_HOLD_RELEASE, in the organization). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Customer" default-menu-index="1">
 
     <parameter name="partyId" required="true"/>
     <parameter name="peek"/>
+    <!-- the organization whose credit with the customer is shown (one of the user's) -->
+    <parameter name="organizationPartyId"/>
     <!-- a person who is only an applicant the user does not recruit is not available here, by Mantle's rule inside the
         user's organizations (template/party/RecordScope.js, SEC-DAT-98), on every render and transition -->
     <always-actions>
@@ -33,7 +41,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateParty"><service-call name="mantle.party.PartyServices.update#PartyDetail"/>
         <default-response url="."/></transition>
 
-    <transition name="createPartyRole"><service-call name="create#mantle.party.PartyRole"/><default-response url="."/></transition>
+    <transition name="createPartyRole"><service-call name="mantle.party.PartyServices.ensure#PartyRole" in-map="{partyId:partyId, roleTypeId:roleTypeId}"/><default-response url="."/></transition>
     <transition name="deletePartyRole"><service-call name="delete#mantle.party.PartyRole"/><default-response url="."/></transition>
 
     <transition-include name="setPartyClassification" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
@@ -99,6 +107,22 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="updateContent" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
     <transition-include name="downloadContent" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
 
+    <!-- the customer's credit with the organization: its limit with a reason, and a credit hold released with one -->
+    <transition name="storeCreditPolicy">
+        <service-call name="mantle.account.CreditServices.store#Policy" out-map="stored"
+                in-map="{organizationPartyId:organizationPartyId, customerPartyId:partyId, currencyUomId:currencyUomId || null,
+                    creditLimit:creditLimit || null, overdueDaysLimit:overdueDaysLimit || null, actionEnumId:actionEnumId || 'CpaHold',
+                    changeReason:changeReason}"/>
+        <default-response url="."/></transition>
+    <transition name="releaseCreditHold"><actions>
+        <set field="heldOrderId" from="heldOrder ? heldOrder.split(':')[0] : orderId"/>
+        <set field="heldPartSeqId" from="heldOrder &amp;&amp; heldOrder.includes(':') ? heldOrder.split(':')[1] || null : null"/>
+        <service-call name="mantle.account.CreditServices.release#CreditHold" out-map="released"
+                in-map="{orderId:heldOrderId, orderPartSeqId:heldPartSeqId, reason:reason, expireDate:expireDate || null}"/>
+        <message type="success">Released the credit hold of order ${heldOrderId}${released.stillHeld ? '; it is still held for another reason' : ''}</message>
+    </actions><default-response url="."/></transition>
+    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+
     <transition name="receivableStatement">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Accounting/Invoice/ReceivableStatement" url-type="plain">
             <parameter name="renderMode" value="xsl-fo"/><parameter name="pageNoLimit" value="true"/>
@@ -148,18 +172,94 @@ along with this software (see the LICENSE.md file). If not, see
 
         <entity-find entity-name="mantle.party.PartyRole" list="partyRoleList"><econdition field-name="partyId"/></entity-find>
         <set field="roleTypeIdList" from="partyRoleList.map(it => it.roleTypeId)"/>
+        <entity-find entity-name="mantle.party.RoleType" list="partyRoleTypeList" cache="true">
+            <econdition field-name="roleTypeId" operator="in" from="roleTypeIdList"/></entity-find>
+        <set field="partyRolesText" from="partyRoleTypeList.map(it => it.description).sort().join(', ')"/>
+
+        <!-- the customer's credit with one of the user's organizations (Mantle's, for CUSTOMER_CREDIT_VIEW) -->
+        <set field="organizationOptions" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizations().options"/>
+        <set field="organizationPartyId" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizationFor(partyId, organizationPartyId, 'customer')"/>
+        <if condition="organizationPartyId">
+            <service-call name="mantle.account.CreditServices.get#CustomerCreditStatus" out-map="credit" transaction="force-new"
+                    ignore-error="true" in-map="{organizationPartyId:organizationPartyId, customerPartyId:partyId}"/>
+        </if>
+        <set field="creditShown" from="!!credit?.currencyUomId"/>
+        <set field="creditCurrency" from="credit?.currencyUomId"/>
+        <set field="creditHolds" from="Array.from(credit?.holds ?? []).map((row) =&gt; Object.assign({}, row,
+            {heldOrder:row.orderId + ':' + (row.orderPartSeqId ?? ''), heldText:row.orderId + (row.grandTotal != null ? ' · ' +
+                ec.l10n.formatCurrency(row.grandTotal, row.currencyUomId) : '') + (row.holdComment ? ' · ' + row.holdComment : '')}))"/>
+        <set field="creditDecisions" from="Array.from(credit?.decisions ?? [])"/>
+        <set field="creditText" from="!creditShown ? '' : (credit.policy?.creditLimit != null ? 'limit ' +
+            ec.l10n.formatCurrency(credit.policy.creditLimit, creditCurrency) : 'no limit') + ' · exposure ' +
+            ec.l10n.formatCurrency(credit.exposure?.exposure ?? 0, creditCurrency) + (credit.available != null ? ' · available ' +
+            ec.l10n.formatCurrency(credit.available, creditCurrency) : '') + ' · oldest overdue ' + (credit.exposure?.overdueDays ?? 0) + ' days'"/>
+        <set field="overLimit" from="creditShown &amp;&amp; credit.available != null &amp;&amp; toDecimal(credit.available).compare(0) &lt; 0"/>
+        <set field="policyValue" from="{organizationPartyId:organizationPartyId, currencyUomId:creditCurrency,
+            creditLimit:credit?.policy?.source == 'customer' ? credit.policy.creditLimit : null,
+            overdueDaysLimit:credit?.policy?.source == 'customer' ? credit.policy.overdueDaysLimit : null,
+            actionEnumId:credit?.policy?.actionEnumId || 'CpaHold'}"/>
     </actions>
     <widgets>
         <context record-entity="mantle.party.Party" record-id="${partyId}" title="${ec.resource.expand('PartyNameTemplate', '', party)}"/>
-        <container-row><row-col lg="6">
-            <link url="findRequest" text="Requests" badge="${requestCount}" parameter-map="{partyId:partyId}"/>
+
+        <!-- ===== the header band: ID, name, roles, the credit with the organization; what needs attention ===== -->
+        <container style="m-record-header">
+            <label type="h6" text="Customer ${party.pseudoId ?? partyId} · ${ec.resource.expand('PartyNameOnlyTemplate', '', party)}${partyRolesText ? ' · ' + partyRolesText : ''}${party.disabled == 'Y' ? ' · hidden' : ''}"/>
+            <label text="Credit with ${organizationOptions.find((option) =&gt; option.partyId == organizationPartyId)?.name ?? organizationPartyId}: ${creditText}"
+                    condition="creditShown"/>
+            <label text="${creditHolds.length} order${creditHolds.length == 1 ? '' : 's'} held for credit: ${creditHolds.map((row) =&gt; row.orderId).join(', ')}"
+                    style="text-warning" condition="creditHolds.length"/>
+            <label text="Over the credit limit by ${ec.l10n.formatCurrency(toDecimal(0).subtract(credit.available), creditCurrency)}"
+                    style="text-warning" condition="overLimit"/>
+        </container>
+
+        <!-- ===== the actions in one row: the records, documents, credit, other ===== -->
+        <container style="row items-center q-gutter-xs m-record-actions">
             <link url="findOrder" text="Orders" badge="${customerOrderPartCount}" parameter-map="{customerPartyId:partyId}"/>
+            <link url="findRequest" text="Requests" badge="${requestCount}" parameter-map="{partyId:partyId}"/>
             <link url="findShipment" text="Shipments To" badge="${toShipmentCount}" parameter-map="{toPartyId:partyId}"/>
-            <link url="receivableStatement" text="Statement PDF" parameter-map="{toPartyId:partyId}"/>
-
+            <link url="receivableStatement" text="Statement PDF" shortcut="p" parameter-map="{toPartyId:partyId}"/>
+            <section name="CreditPolicySection" condition="!compact &amp;&amp; credit?.canEditPolicy"><widgets>
+                <container-dialog id="CreditPolicyDialog" button-text="Credit limit" shortcut="L">
+                    <form-single name="CreditPolicyForm" transition="storeCreditPolicy" map="policyValue">
+                        <field name="partyId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="currencyUomId"><default-field><hidden/></default-field></field>
+                        <field name="creditLimit"><default-field title="Credit limit (${creditCurrency})"><text-line size="12"/></default-field></field>
+                        <field name="overdueDaysLimit"><default-field title="Most days overdue"><text-line size="5"/></default-field></field>
+                        <field name="actionEnumId"><default-field title="When over">
+                            <radio><option key="CpaHold" text="Hold the order"/><option key="CpaWarn" text="Warn"/></radio></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Save credit limit"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <section name="ReleaseCreditHoldSection" condition="!compact &amp;&amp; credit?.canRelease &amp;&amp; creditHolds.length"><widgets>
+                <container-dialog id="ReleaseCreditHoldDialog" button-text="Release credit hold" shortcut="r">
+                    <form-single name="ReleaseCreditHold" transition="releaseCreditHold">
+                        <field name="partyId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="heldOrder" from="creditHolds[0].heldOrder"><default-field title="Order">
+                            <drop-down><list-options list="creditHolds" key="${heldOrder}" text="${heldText}"/></drop-down></default-field></field>
+                        <field name="reason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="expireDate"><default-field title="Decision stands until" tooltip="Empty: for good"><date-time type="date"/></default-field></field>
+                        <field name="submitButton"><default-field title="Release the hold"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <dynamic-dialog id="FindDuplicatesDialog" button-text="Find Duplicates" shortcut="D" transition="FindDuplicates" width="960"/>
             <section-include name="NonUserPerson" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
+            <section name="OrganizationChoiceSection" condition="!compact &amp;&amp; organizationOptions.length &gt; 1"><widgets>
+                <form-single name="CreditOrganization" transition=".">
+                    <field name="partyId"><default-field><hidden/></default-field></field>
+                    <field name="organizationPartyId"><default-field title="For">
+                        <drop-down submit-on-select="true"><list-options list="organizationOptions" key="${partyId}" text="${name}"/></drop-down>
+                    </default-field></field>
+                </form-single>
+            </widgets></section>
+        </container>
 
-            <dynamic-dialog id="FindDuplicatesDialog" button-text="Find Duplicates" transition="FindDuplicates" width="960"/>
+        <container-row><row-col lg="6">
             <section-include name="HasDuplicatesSection" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
 
             <section-include name="EditPartySection" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
@@ -171,6 +271,22 @@ along with this software (see the LICENSE.md file). If not, see
 
             <section-include name="SalesAccountContactSection" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
         </row-col><row-col lg="6">
+            <section name="CreditBox" condition="!compact &amp;&amp; creditShown"><widgets>
+                <container-box initial="closed"><box-header title="Credit holds ${creditHolds.length} · decisions ${creditDecisions.length}"/><box-body-nopad>
+                    <form-list name="CreditHoldList" list="creditHolds" skip-form="true" paginate="false">
+                        <field name="orderId"><default-field title="Order"><link url="orderDetail" text="${orderId}" link-type="anchor"/></default-field></field>
+                        <field name="grandTotal" align="right"><default-field title="Total"><display currency-unit-field="currencyUomId"/></default-field></field>
+                        <field name="placedDateText"><default-field title="Held"><display/></default-field></field>
+                        <field name="holdComment"><default-field title="Why"><display/></default-field></field>
+                    </form-list>
+                    <form-list name="CreditDecisionList" list="creditDecisions" skip-form="true" paginate="false">
+                        <field name="orderId"><default-field title="Order"><link url="orderDetail" text="${orderId ?? ''}" link-type="anchor" condition="orderId"/></default-field></field>
+                        <field name="decidedDateText"><default-field title="Released"><display/></default-field></field>
+                        <field name="reason"><default-field title="Why"><display/></default-field></field>
+                        <field name="expireDateText"><default-field title="Until"><display/></default-field></field>
+                    </form-list>
+                </box-body-nopad></container-box>
+            </widgets></section>
             <section-include name="NotesSection" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
             <section-include name="ContactInfoSection" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
             <section-include name="PaymentMethodSection" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>

@@ -225,3 +225,85 @@ feature("Find Order's New dialogs make a sales order, a quote and a purchase ord
         purchase.part.vendorPartyId == SUPPLIER
     }
 })
+
+// A line's Details dialog (EditItem) lists its reservations: the cells read the row (existingRes, assetLot), not a
+// section-iterate's entry, which threw before; and a change in its History with no user has a blank By, not "[]" (MR
+// Upgrade phase 4, plan/impl-terminal.md).
+feature("a line's details list its reservations, and a change with no user has no By", {
+    when() {
+        const orderId = "SPEC_ODA_RES"
+        make("mantle.product.Product", {
+            productId: "SPEC_ODA_GOOD",
+            productName: "ODASPEC good",
+            productTypeEnumId: "PtAsset",
+            assetTypeEnumId: "AstTpInventory",
+            ownerPartyId: SELLER
+        })
+        make("mantle.order.OrderHeader", {
+            orderId,
+            statusId: "OrderOpen",
+            currencyUomId: "USD",
+            entryDate: ec.user.nowTimestamp,
+            orderRevision: 1
+        })
+        make("mantle.order.OrderPart", {
+            orderId,
+            orderPartSeqId: "01",
+            statusId: "OrderOpen",
+            vendorPartyId: SELLER,
+            customerPartyId: CUSTOMER
+        })
+        make("mantle.order.OrderItem", {
+            orderId,
+            orderItemSeqId: "01",
+            orderPartSeqId: "01",
+            itemTypeEnumId: "ItemProduct",
+            productId: "SPEC_ODA_GOOD",
+            itemDescription: "ODASPEC good",
+            quantity: 2,
+            unitAmount: 5
+        })
+        make("mantle.product.asset.Asset", {
+            assetId: "SPEC_ODA_ASSET",
+            assetTypeEnumId: "AstTpInventory",
+            productId: "SPEC_ODA_GOOD",
+            statusId: "AstAvailable",
+            ownerPartyId: SELLER,
+            quantityOnHandTotal: 5,
+            availableToPromiseTotal: 3
+        })
+        make("mantle.product.issuance.AssetReservation", {
+            assetReservationId: "SPEC_ODA_RES",
+            assetId: "SPEC_ODA_ASSET",
+            productId: "SPEC_ODA_GOOD",
+            orderId,
+            orderItemSeqId: "01",
+            quantity: 2,
+            quantityNotAvailable: 0,
+            quantityNotIssued: 2
+        })
+        // a quantity change loaded with the data: no user
+        make("moqui.entity.EntityAuditLog", {
+            auditHistorySeqId: "SPEC_ODA_AUDIT",
+            changedEntityName: "mantle.order.OrderItem",
+            changedFieldName: "quantity",
+            pkPrimaryValue: orderId,
+            pkSecondaryValue: "01",
+            newValueText: "2",
+            changedDate: ec.user.nowTimestamp
+        })
+        const out = ec.screen
+            .makeTest()
+            .rootScreen(webroot)
+            .renderMode("html")
+            .render("apps/marble/Order/OrderDetail/EditItem", {orderId, orderItemSeqId: "01"}, null)
+        const errors = Array.from(out.errorMessages || []).join(" | ")
+        ec.message.clearAll()
+        return {errors, output: String(out.output || "")}
+    },
+    then({errors, output}) {
+        errors == ""
+        output.includes("SPEC_ODA_ASSET") && !output.includes("Error rendering")
+        output.includes("History") && !output.includes("[]")
+    }
+})

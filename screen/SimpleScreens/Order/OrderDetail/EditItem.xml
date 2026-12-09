@@ -179,13 +179,13 @@ along with this software (see the LICENSE.md file). If not, see
         <section name="ItemReservationsSection" condition="resInfoList?.length"><widgets>
             <label text="Reservations" type="h6"/>
             <form-list name="ItemReservations" list="resInfoList" skip-form="true" paginate="false">
-                <field name="assetId" from="resInfo.existingRes.assetId"><default-field title="Asset"><display/></default-field></field>
-                <field name="productId" from="resInfo.assetLot?.productId"><default-field title="Product"><display/></default-field></field>
-                <field name="quantity" from="resInfo.existingRes.quantity" align="right"><default-field title="Reserved"><display format="#,##0.###"/></default-field></field>
-                <field name="quantityNotAvailable" from="resInfo.existingRes.quantityNotAvailable" align="right"><default-field title="Not Available">
-                    <display format="#,##0.###" style="${toDecimal(quantityNotAvailable ?? 0).isZero() ? '' : 'text-danger'}"/></default-field></field>
-                <field name="quantityNotIssued" from="resInfo.existingRes.quantityNotIssued" align="right"><default-field title="Not Issued"><display format="#,##0.###"/></default-field></field>
-                <field name="lot" from="resInfo.assetLot?.lotId ? ec.resource.expand('LotNameTemplate', '', resInfo.assetLot) : ''"><default-field title="Lot"><display/></default-field></field>
+                <field name="assetId" from="existingRes?.assetId"><default-field title="Asset"><display/></default-field></field>
+                <field name="productId" from="assetLot?.productId"><default-field title="Product"><display/></default-field></field>
+                <field name="quantity" from="existingRes?.quantity" align="right"><default-field title="Reserved"><display format="#,##0.###"/></default-field></field>
+                <field name="quantityNotAvailable" from="existingRes?.quantityNotAvailable" align="right"><default-field title="Not Available">
+                    <display format="#,##0.###" style="${toDecimal(existingRes?.quantityNotAvailable ?? 0).isZero() ? '' : 'text-danger'}"/></default-field></field>
+                <field name="quantityNotIssued" from="existingRes?.quantityNotIssued" align="right"><default-field title="Not Issued"><display format="#,##0.###"/></default-field></field>
+                <field name="lot" from="assetLot?.lotId ? ec.resource.expand('LotNameTemplate', '', assetLot) : ''"><default-field title="Lot"><display/></default-field></field>
             </form-list>
             <label text="Multiple lots ${Array.from(lotIdSet || []).join(', ')}" condition="singleLot &amp;&amp; Array.from(lotIdSet || []).length &gt; 1" type="div" style="text-danger"/>
             <label text="Oldest lot ${ec.l10n.format(oldestLotExpire, 'yyyy-MM-dd')} older than last lot expire ${ec.l10n.format(newerThanExpireDate, 'yyyy-MM-dd')}"
@@ -205,7 +205,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="changedDate" from="auditLog.changedDate"><default-field title="Date"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
                 <field name="what"><default-field title="Changed"><display/></default-field></field>
                 <field name="value" align="right"><default-field title="To"><display/></default-field></field>
-                <field name="username" from="ec.resource.expand('UsernameTemplate', '', userAccount)"><default-field title="By"><display/></default-field></field>
+                <field name="username" from="userAccount ? ec.resource.expand('UsernameTemplate', '', userAccount) : ''"><default-field title="By"><display/></default-field></field>
                 <field name="reason" from="changeReasonEnum?.description ?? auditLog.changeReason ?? ''"><default-field title="Reason"><display/></default-field></field>
             </form-list>
         </widgets></section>

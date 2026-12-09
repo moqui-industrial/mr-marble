@@ -141,23 +141,18 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-list>
                 </container-dialog>
             </box-toolbar><box-body>
-                <container-row>
-                    <row-col sm="1" style="text-right"><label text="Item Type" type="strong"/></row-col>
-                    <row-col sm="3"><label text="${invoiceItem.type?.description || ''}"/></row-col>
-                    <row-col sm="1" style="text-right"><label text="Quantity" type="strong"/></row-col>
-                    <row-col sm="1"><label text="${ec.l10n.format(invoiceItem.quantity, '')}"/></row-col>
-                    <row-col sm="1" style="text-right"><label text="Detail" type="strong"/></row-col>
-                    <row-col sm="1"><label text="${ec.l10n.format(detailQuantity, '')} (${ec.l10n.format(detailQuantity.divide((toDecimal(invoiceItem.quantity ?? 0).isZero() ? toDecimal(1) : toDecimal(invoiceItem.quantity)), 4, 'HALF_UP').multiply(100), '0.0')}%)"
-                            style="${detailQuantity &lt; (invoiceItem.quantity || 1) ? 'text-warning' : (detailQuantity &gt; (invoiceItem.quantity || 1) ? 'text-danger' : 'text-success')}"/></row-col>
-                    <row-col sm="1" style="text-right"><label text="Amount" type="strong"/></row-col>
-                    <row-col sm="1"><label text="${ec.l10n.formatCurrency(invoiceItem.amount, invoice.currencyUomId)}"/></row-col>
-                    <row-col sm="1" style="text-right"><label text="Total" type="strong"/></row-col>
-                    <row-col sm="1"><label text="${ec.l10n.formatCurrency((toDecimal(invoiceItem.quantity ?? 0).isZero() ? toDecimal(1) : toDecimal(invoiceItem.quantity)).multiply(invoiceItem.amount ?? 0), invoice.currencyUomId)}"/></row-col>
-                </container-row>
-                <container-row>
-                    <row-col sm="1" style="text-right"><label text="GL Account" type="strong"/></row-col>
-                    <row-col sm="5"><label text="GlAccountNameTemplate" text-map="glAccount"/></row-col>
-                </container-row>
+                <!-- the item as label and value on a line, in the browser and the terminal -->
+                <form-single name="ItemSummary">
+                    <field name="itemType"><default-field title="Item Type"><display text="${invoiceItem.type?.description || ''}"/></default-field></field>
+                    <field name="quantity"><default-field title="Quantity"><display text="${ec.l10n.format(invoiceItem.quantity, '')}"/></default-field></field>
+                    <field name="applied"><default-field title="Detail"><display text="${ec.l10n.format(detailQuantity, '')} (${ec.l10n.format(detailQuantity.divide((toDecimal(invoiceItem.quantity ?? 0).isZero() ? toDecimal(1) : toDecimal(invoiceItem.quantity)), 4, 'HALF_UP').multiply(100), '0.0')}%)"
+                            style="${detailQuantity &lt; (invoiceItem.quantity || 1) ? 'text-warning' : (detailQuantity &gt; (invoiceItem.quantity || 1) ? 'text-danger' : 'text-success')}"/></default-field></field>
+                    <field name="amount"><default-field title="Amount"><display text="${ec.l10n.formatCurrency(invoiceItem.amount, invoice.currencyUomId)}"/></default-field></field>
+                    <field name="total"><default-field title="Total"><display text="${ec.l10n.formatCurrency((toDecimal(invoiceItem.quantity ?? 0).isZero() ? toDecimal(1) : toDecimal(invoiceItem.quantity)).multiply(invoiceItem.amount ?? 0), invoice.currencyUomId)}"/></default-field></field>
+                    <field name="glAccount"><default-field title="GL Account"><display text="GlAccountNameTemplate" text-map="glAccount"/></default-field></field>
+                    <field-layout><field-row><field-ref name="itemType"/><field-ref name="quantity"/><field-ref name="applied"/></field-row>
+                        <field-row><field-ref name="amount"/><field-ref name="total"/><field-ref name="glAccount"/></field-row></field-layout>
+                </form-single>
             </box-body><box-body-nopad>
                 <form-list name="ItemDetailList" list="itemDetailList" transition="updateInvoiceItemDetail" multi="true">
                     <hidden-parameters><parameter name="invoiceId"/></hidden-parameters>

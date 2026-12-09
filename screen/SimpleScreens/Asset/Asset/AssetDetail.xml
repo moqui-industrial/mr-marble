@@ -17,10 +17,70 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="assetId" required="true"/>
 
-    <transition name="updateAsset"><service-call name="mantle.product.AssetServices.update#Asset"/>
-        <default-response url="."/></transition>
-    <transition name="updateAssetAcquireCost"><service-call name="mantle.product.AssetServices.update#AssetAcquireCost"/>
-        <default-response url="."/></transition>
+    <!-- The asset record (MR-Upgrade §5.4, §6.1, §6.8 B; plan/impl-stock.md): a header band, the status and other actions in
+        rows with their keys, the fields as text, then the side boxes collapsed. Every write goes through Mantle:
+        - status: Hold (h) and Quarantine (q) with a reason, Release hold (r), WarehouseTaskServices.change#StockStatus (STOCK_ADJUST,
+          the user's facilities; a quarantined asset is released by its inspection's disposition, not here);
+        - fields: stock through AssetRecordServices.update#AssetMetadata (name and comments; STOCK_ADJUST), equipment through
+          MaintenanceResourceServices.store#MaintenanceEquipment (name, comments, class, serial, soft id; MAINTENANCE_RESOURCE_EDIT),
+          each with the record's stamp so a stale edit is refused;
+        - the cost and owner correction re-posts the asset's ledger history: shown and run only with ACCOUNTING_POSTED_EDIT, the
+          posted-ledger tools' permission (D12);
+        - a fixed asset's depreciation settings have no Mantle service yet (fixed assets are Accounting's, §3 Out of scope):
+          Mantle's update#Asset with those fields only, with ACCOUNTING_POSTED_EDIT, after the asset is found as the user (its
+          organization's filter) at the stamp the form read; the cost correction's new owner is one of the user's organizations.
+        The asset is read as the user (MARBLE_USER_ORG's asset filter): another organization's asset is not found. -->
+
+    <transition name="changeStatus">
+        <service-call name="mantle.shipment.WarehouseTaskServices.change#StockStatus" out-map="changed"
+                in-map="{operationKey:statusId + ':' + operationKey, assetId:assetId, statusId:statusId, reason:reason || null,
+                    expectedLastUpdatedStamp:expectedLastUpdatedStamp || null}"/>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="updateMetadata">
+        <service-call name="mantle.product.AssetRecordServices.update#AssetMetadata"
+                in-map="{assetId:assetId, assetName:assetName, comments:comments, expectedLastUpdatedStamp:expectedLastUpdatedStamp || null}"/>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="updateEquipment">
+        <service-call name="mantle.product.MaintenanceResourceServices.store#MaintenanceEquipment"
+                in-map="{assetId:assetId, assetName:assetName, comments:comments, classEnumId:classEnumId, serialNumber:serialNumber,
+                    softIdentifier:softIdentifier, expectedRevision:expectedLastUpdatedStamp || null}"/>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="updateDepreciation">
+        <actions>
+            <!-- the book of a fixed asset: the posted-ledger permission, as the cost correction; found as the user first (a
+                write by key is not filtered), at the stamp the form read -->
+            <if condition="!ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')">
+                <return error="true" message="PERMISSION_DENIED: A fixed asset's depreciation settings need the posted-ledger permission"/></if>
+            <entity-find-one entity-name="mantle.product.asset.Asset" value-field="visibleAsset"/>
+            <if condition="visibleAsset == null"><return error="true" message="RECORD_UNAVAILABLE: Asset ${assetId} is not available"/></if>
+            <if condition="expectedLastUpdatedStamp &amp;&amp; ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js').ms(visibleAsset.lastUpdatedStamp)
+                    != ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js').ms(expectedLastUpdatedStamp)">
+                <return error="true" message="RECORD_CHANGED: Asset ${assetId} was changed by someone else; open it again"/></if>
+            <if condition="['AstTpInventory', 'AstTpSupplies'].includes(visibleAsset.assetTypeEnumId)">
+                <return error="true" message="NOT_FIXED_ASSET: Asset ${assetId} is stock, not a fixed asset"/></if>
+            <service-call name="mantle.product.AssetServices.update#Asset"
+                    in-map="{assetId:assetId, depreciationTypeEnumId:depreciationTypeEnumId || null, expectedEndOfLife:expectedEndOfLife || null,
+                        salvageValue:salvageValue || null}"/>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="updateAssetAcquireCost">
+        <actions>
+            <if condition="!ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')">
+                <return error="true" message="PERMISSION_DENIED: Correcting an asset's cost re-posts its ledger history and needs the posted-ledger permission"/></if>
+            <entity-find-one entity-name="mantle.product.asset.Asset" value-field="visibleAsset"/>
+            <if condition="visibleAsset == null"><return error="true" message="RECORD_UNAVAILABLE: Asset ${assetId} is not available"/></if>
+            <!-- a new owner is one of the user's organizations -->
+            <if condition="ownerPartyId &amp;&amp; ownerPartyId != visibleAsset.ownerPartyId &amp;&amp; !Array.from(ec.user.context.userOrgIds || []).includes(ownerPartyId)">
+                <return error="true" message="OWNER_UNAVAILABLE: Organization ${ownerPartyId} is not one of yours"/></if>
+            <service-call name="mantle.product.AssetServices.update#AssetAcquireCost"
+                    in-map="{assetId:assetId, acquireCost:acquireCost, ownerPartyId:ownerPartyId || null}"/>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
     <transition name="checkAssetReservations"><service-call name="mantle.product.AssetServices.check#AssetReservations"/>
         <default-response url="."/></transition>
 
@@ -29,38 +89,132 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editContainer"><default-response url="//${appRoot}/Asset/Container/EditContainer"/></transition>
     <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
     <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="productionRun"><default-response url="//${appRoot}/Manufacturing/Run/EditRun"/></transition>
+    <transition name="moveAsset"><default-response url="../MoveAsset"/></transition>
+    <transition name="adjustStock"><default-response url="../FindSummary/AdjustStock"/></transition>
     <transition name="findTransactionEntry"><default-response url="//${appRoot}/Accounting/Transaction/FindTransactionEntry"/></transition>
     <transition name="editTransaction"><default-response url="//${appRoot}/Accounting/Transaction/EditTransaction"/></transition>
 
-    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
-    <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
-    <transition-include name="getLotList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
     <actions>
         <service-call name="mantle.product.AssetServices.get#AssetDisplayInfo" in-map="context" out-map="context"/>
-        <set field="statusChangeTransition" value="updateAsset"/>
+        <set field="isStock" from="['AstTpInventory', 'AstTpSupplies'].includes(asset.assetTypeEnumId)"/>
+        <set field="operationKey" from="ec.user.randomString(24)"/>
+        <set field="expectedLastUpdatedStamp" from="asset.lastUpdatedStamp"/>
+        <set field="canPostedEdit" from="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
+        <script><![CDATA[
+            const quantity = value => ec.l10n.format(value ?? 0, '#,##0.###')
+            const unitText = product?.['Amount#moqui.basic.Uom']?.description || 'each'
+            const facilityText = facility ? ec.resource.expand('FacilityNameTemplate', '', facility) : ''
+            const locationText = facilityLocation ? ec.resource.expand('FacilityLocationNameTemplate', '', facilityLocation) : ''
+            const owner = asset.ownerPartyId ? ec.entity.find('mantle.party.PartyDetail').condition('partyId', asset.ownerPartyId).one() : null
+            const parts = [(isStock ? 'Stock ' : 'Equipment ') + assetId, statusItem?.description || asset.statusId,
+                product ? ec.resource.expand('ProductNameTemplate', '', product) : (asset.assetName || ''),
+                [facilityText, locationText].filter(Boolean).join(' / ')]
+            if (isStock || asset.hasQuantity == 'Y') parts.push(`${quantity(asset.quantityOnHandTotal)} on hand, ${quantity(asset.availableToPromiseTotal)} available ${unitText}`)
+            if (owner) parts.push(ec.resource.expand('PartyNameTemplate', '', owner))
+            bandText = parts.filter(Boolean).join(' · ')
+        ]]></script>
     </actions>
     <widgets>
-        <container-row><row-col lg="5">
-            <link url="findTransactionEntry" text="TX Entries" link-type="anchor-button" parameter-map="{assetId:assetId}"/>
-            <link url="checkAssetReservations" text="Check Reservations" parameter-map="{assetId:assetId}"/>
-            <container-dialog id="UpdateCostDialog" button-text="Update Cost &amp; Owner">
-                <label text="This will update all GL transactions for this Asset including receipt, issuance, and physical inventory changes."/>
-                <label text="NOTE: this should only be used to correct data as it rewrites the accounting history for this asset. Do not use to change ownership for a business transaction like a sale." type="p"/>
+        <!-- the header band (MR-Upgrade §5.4): kind, id, status, product, where it is, the quantities, the owner -->
+        <label text="${bandText}" type="h5" style="m-record-band"/>
+
+        <!-- the actions, grouped and all visible, each with its key: status (h Hold, r Release hold, q Quarantine), then
+            stock (m Move, J Adjust), then other (E Edit, t TX entries, z Audit) -->
+        <container id="AssetStatusActions" style="m-action-row">
+            <container-dialog id="HoldDialog" button-text="Hold" shortcut="h" condition="isStock &amp;&amp; asset.statusId == 'AstAvailable'">
+                <form-single name="HoldAsset" transition="changeStatus">
+                    <field name="assetId"><default-field><hidden/></default-field></field>
+                    <field name="statusId" from="'AstOnHold'"><default-field><hidden/></default-field></field>
+                    <field name="operationKey"><default-field><hidden/></default-field></field>
+                    <field name="expectedLastUpdatedStamp"><default-field><hidden/></default-field></field>
+                    <field name="reason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                    <field name="submitButton"><default-field title="Hold"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <link url="changeStatus" text="Release Hold" shortcut="r" condition="isStock &amp;&amp; asset.statusId == 'AstOnHold'"
+                    parameter-map="{assetId:assetId, statusId:'AstAvailable', operationKey:operationKey,
+                        expectedLastUpdatedStamp:expectedLastUpdatedStamp}"/>
+            <container-dialog id="QuarantineDialog" button-text="Quarantine" shortcut="q"
+                    condition="isStock &amp;&amp; ['AstAvailable', 'AstOnHold'].includes(asset.statusId)">
+                <label text="Quarantined stock is released by its inspection's disposition." type="p"/>
+                <form-single name="QuarantineAsset" transition="changeStatus">
+                    <field name="assetId"><default-field><hidden/></default-field></field>
+                    <field name="statusId" from="'AstQuarantine'"><default-field><hidden/></default-field></field>
+                    <field name="operationKey"><default-field><hidden/></default-field></field>
+                    <field name="expectedLastUpdatedStamp"><default-field><hidden/></default-field></field>
+                    <field name="reason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                    <field name="submitButton"><default-field title="Quarantine"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <link url="moveAsset" text="Move" shortcut="m" condition="isStock &amp;&amp; toDecimal(asset.quantityOnHandTotal ?? 0).compare(0) &gt; 0"
+                    parameter-map="{assetId:assetId}"/>
+            <link url="adjustStock" text="Adjust" shortcut="J" condition="isStock &amp;&amp; asset.productId &amp;&amp; asset.facilityId"
+                    parameter-map="{productId:asset.productId, facilityId:asset.facilityId, locationSeqId:asset.locationSeqId,
+                        lotId:asset.lotId, ownerPartyId:asset.ownerPartyId, assetPoolId:asset.assetPoolId, statusId:asset.statusId}"/>
+        </container>
+        <container id="AssetOtherActions" style="m-action-row">
+            <container-dialog id="EditAssetDialog" button-text="Edit" shortcut="E">
+                <section name="EditStockSection" condition="isStock"><widgets>
+                    <form-single name="EditStock" map="asset" transition="updateMetadata">
+                        <field name="assetId"><default-field><hidden/></default-field></field>
+                        <field name="expectedLastUpdatedStamp" from="expectedLastUpdatedStamp"><default-field><hidden/></default-field></field>
+                        <field name="assetName"><default-field title="Name"><text-line size="60"/></default-field></field>
+                        <field name="comments"><default-field><text-area cols="60" rows="3"/></default-field></field>
+                        <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
+                    </form-single>
+                </widgets></section>
+                <section name="EditEquipmentSection" condition="!isStock"><widgets>
+                    <form-single name="EditEquipment" map="asset" transition="updateEquipment">
+                        <field name="assetId"><default-field><hidden/></default-field></field>
+                        <field name="expectedLastUpdatedStamp" from="expectedLastUpdatedStamp"><default-field><hidden/></default-field></field>
+                        <field name="assetName"><default-field title="Name"><text-line size="60"/></default-field></field>
+                        <field name="classEnumId"><default-field title="Class">
+                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                <set field="enumTypeId" value="AssetClass"/><set field="allowEmpty" value="true"/></widget-template-include>
+                        </default-field></field>
+                        <field name="serialNumber"><default-field><text-line size="40"/></default-field></field>
+                        <field name="softIdentifier"><default-field title="Soft Identifier"><text-line size="40"/></default-field></field>
+                        <field name="comments"><default-field><text-area cols="60" rows="3"/></default-field></field>
+                        <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
+                    </form-single>
+                </widgets></section>
+            </container-dialog>
+            <container-dialog id="DepreciationDialog" button-text="Depreciation" condition="!isStock &amp;&amp; canPostedEdit">
+                <form-single name="EditDepreciation" map="asset" transition="updateDepreciation">
+                    <field name="assetId"><default-field><hidden/></default-field></field>
+                    <field name="expectedLastUpdatedStamp" from="expectedLastUpdatedStamp"><default-field><hidden/></default-field></field>
+                    <field name="depreciationTypeEnumId"><default-field title="Depreciation Type">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                            <set field="enumTypeId" value="DepreciationType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                    </default-field></field>
+                    <field name="expectedEndOfLife"><default-field><date-time type="date"/></default-field></field>
+                    <field name="salvageValue"><default-field><text-line size="8" format="#,##0.00"/></default-field></field>
+                    <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="UpdateCostDialog" button-text="Correct Cost &amp; Owner" condition="canPostedEdit">
+                <label text="This re-posts every ledger transaction of this asset: its receipt, issuances and physical inventory changes. Use it only to correct data, never to change ownership for a business transaction like a sale." type="p" style="text-warning"/>
                 <form-single name="UpdateAssetAcquireCost" transition="updateAssetAcquireCost" map="asset">
                     <field name="assetId"><default-field><hidden/></default-field></field>
                     <field name="acquireCost"><default-field><text-line size="10" format="#,##0.00##"/></default-field></field>
-                    <field name="ownerPartyId"><default-field title="Owner Party">
-                        <drop-down><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
-                    </default-field></field>
-                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                    <field name="ownerPartyId"><default-field title="Owner"><drop-down>
+                        <entity-options key="${partyId}" text="PartyNameTemplate">
+                            <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                <econdition field-name="partyId" operator="in" from="ec.user.context.userOrgIds || []"/>
+                                <order-by field-name="organizationName"/></entity-find></entity-options>
+                    </drop-down></default-field></field>
+                    <field name="submitButton"><default-field title="Correct"><submit confirmation="Re-post this asset's ledger history?"/></default-field></field>
                 </form-single>
             </container-dialog>
-            <container-dialog id="AuditLogDialog" button-text="Audit Log" width="960">
+            <link url="findTransactionEntry" text="TX Entries" shortcut="t" link-type="anchor-button" parameter-map="{assetId:assetId}"/>
+            <link url="checkAssetReservations" text="Check Reservations" parameter-map="{assetId:assetId}"/>
+            <container-dialog id="AuditLogDialog" button-text="Audit Log" width="960" shortcut="z">
                 <form-list name="AuditLogList" list="auditLogList" skip-form="true">
                     <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
                         <econdition field-name="changedEntityName" value="mantle.product.asset.Asset"/>
-                        <econdition field-name="changedFieldName" operator="not-equals" value="statusId"/>
                         <econdition field-name="pkPrimaryValue" from="assetId"/>
                         <select-field field-name="changedEntityName"/>
                         <order-by field-name="-changedDate"/>
@@ -75,218 +229,190 @@ along with this software (see the LICENSE.md file). If not, see
                         <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, oldValueText)}"/></default-field></field>
                     <field name="newValueText"><default-field title="To">
                         <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, newValueText)}"/></default-field></field>
+                    <field name="changeReason"><default-field title="Reason"><display/></default-field></field>
                 </form-list>
             </container-dialog>
+        </container>
 
-            <form-single name="EditAsset" map="asset" transition="updateAsset">
-                <field name="assetId"><default-field><display/></default-field></field>
+        <!-- the fields as text (F1 under compact density), three columns -->
+        <form-single name="AssetFields" map="asset">
+            <field name="assetTypeEnumId"><default-field title="Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+            <field name="classEnumId"><default-field title="Class"><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+            <field name="productId"><default-field title="Product">
+                <link url="editProduct" text="ProductNameTemplate" entity-name="mantle.product.Product" link-type="anchor" condition="productId"/>
+            </default-field></field>
+            <field name="facilityId"><default-field title="Facility">
+                <link url="editFacility" entity-name="mantle.facility.Facility" text="FacilityNameTemplate" link-type="anchor"/></default-field></field>
+            <field name="locationSeqId"><default-field title="Location">
+                <label text="FacilityLocationNameTemplate" text-map="facilityLocation" condition="facilityLocation"/></default-field></field>
+            <field name="containerId"><default-field title="Container">
+                <link url="editContainer" text="${containerId}" link-type="anchor" condition="containerId"/></default-field></field>
+            <field name="lotId"><default-field title="Lot">
+                <display-entity entity-name="mantle.product.asset.LotAndMfgParty" text="LotNameTemplate"/></default-field></field>
+            <field name="serialNumber"><default-field title="Serial"><display/></default-field></field>
+            <field name="assetPoolId"><default-field title="Pool">
+                <display-entity entity-name="mantle.product.asset.AssetPool" text="${pseudoId}: ${description}"/></default-field></field>
+            <field name="ownerPartyId"><default-field title="Owner">
+                <display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
+            <field name="acquireCost"><default-field title="Cost">
+                <display currency-unit-field="acquireCostUomId"/>
+                <link url="orderDetail" text="PO ${asset.acquireOrderId}" parameter-map="{orderId:asset.acquireOrderId}"
+                        link-type="anchor" condition="asset.acquireOrderId"/>
+            </default-field></field>
+            <field name="acquireShipmentId"><conditional-field title="From Shipment" condition="acquireShipmentId">
+                <link url="shipmentDetail" text="${asset.acquireShipmentId}" link-type="anchor" parameter-map="{shipmentId:asset.acquireShipmentId}"/>
+            </conditional-field></field>
+            <field name="acquireWorkEffortId"><conditional-field title="From Run" condition="acquireWorkEffortId">
+                <link url="productionRun" text="${asset.acquireWorkEffortId}" link-type="anchor" parameter-map="{workEffortId:asset.acquireWorkEffortId}"/>
+            </conditional-field></field>
+            <field name="receivedDate"><default-field title="Received"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+            <field name="acquiredDate"><default-field title="Acquired"><display format="yyyy-MM-dd"/></default-field></field>
+            <field name="manufacturedDate"><default-field title="Manufactured"><display format="yyyy-MM-dd"/></default-field></field>
+            <field name="softIdentifier"><conditional-field title="Soft Identifier" condition="!isStock"><display/></conditional-field></field>
+            <field name="depreciationTypeEnumId"><conditional-field title="Depreciation" condition="!isStock">
+                <display-entity entity-name="moqui.basic.Enumeration"/></conditional-field></field>
+            <field name="expectedEndOfLife"><conditional-field title="End of Life" condition="!isStock"><display format="yyyy-MM-dd"/></conditional-field></field>
+            <field name="salvageValue"><conditional-field title="Salvage" condition="!isStock"><display currency-unit-field="acquireCostUomId"/></conditional-field></field>
+            <field name="comments"><default-field><display/></default-field></field>
+            <field-layout>
+                <field-row><field-ref name="productId"/><field-ref name="facilityId"/><field-ref name="ownerPartyId"/></field-row>
+                <field-row><field-ref name="assetTypeEnumId"/><field-ref name="locationSeqId"/><field-ref name="acquireCost"/></field-row>
+                <field-row><field-ref name="classEnumId"/><field-ref name="containerId"/><field-ref name="receivedDate"/></field-row>
+                <field-row><field-ref name="lotId"/><field-ref name="assetPoolId"/><field-ref name="acquiredDate"/></field-row>
+                <field-row><field-ref name="serialNumber"/><field-ref name="acquireShipmentId"/><field-ref name="manufacturedDate"/></field-row>
+                <field-row><field-ref name="softIdentifier"/><field-ref name="acquireWorkEffortId"/><field-ref name="depreciationTypeEnumId"/></field-row>
+                <field-row><field-ref name="expectedEndOfLife"/><field-ref name="salvageValue"/></field-row>
+                <field-ref name="comments"/>
+            </field-layout>
+        </form-single>
 
-                <field name="assetTypeEnumId"><default-field title="Type">
-                    <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
-                <field name="classEnumId"><default-field title="Class">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="AssetClass"/><set field="allowEmpty" value="true"/></widget-template-include>
+        <!-- the side boxes, collapsed with their counts -->
+        <container-box id="AssetStatusHistoryBox" initial="closed"><box-header title="Status History (${statusHistoryList?.length ?? 0})"/><box-body-nopad>
+            <form-list name="AssetStatusHistory" list="statusHistoryList" skip-form="true" paginate="false">
+                <field name="changedDate"><default-field title="Date"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                <field name="oldValueText"><default-field title="From"><display-entity entity-name="moqui.basic.StatusItem" key-field-name="statusId"/></default-field></field>
+                <field name="newValueText"><default-field title="To"><display-entity entity-name="moqui.basic.StatusItem" key-field-name="statusId"/></default-field></field>
+                <field name="changedByUserId"><default-field title="User">
+                    <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
+                <field name="changeReason"><default-field title="Reason"><display/></default-field></field>
+            </form-list>
+        </box-body-nopad></container-box>
+        <container-box id="AssetReservationsBox" initial="closed"><box-header title="Reservations (${assetReservationList?.length ?? 0})"/><box-body-nopad>
+            <form-list name="ReservationsListForm" list="assetReservationList" skip-form="true">
+                <field name="assetReservationId"><default-field title="ID"><display/></default-field></field>
+                <field name="reservedDate"><default-field title="Date"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                <field name="quantity" show-total="true" align="right"><default-field><display/></default-field></field>
+                <field name="quantityNotAvailable" show-total="true" align="right"><default-field title="Not Avail"><display/></default-field></field>
+                <field name="quantityNotIssued" show-total="true" align="right"><default-field title="Not Issued"><display/></default-field></field>
+                <field name="orderId"><default-field title="Order">
+                    <link url="orderDetail" text="${orderId}" link-type="anchor" condition="orderId"/>
                 </default-field></field>
-                <field name="productId"><default-field title="Product">
-                    <link url="editProduct" text="ProductNameTemplate" entity-name="mantle.product.Product" link-type="anchor" condition="productId"/>
-                    <!-- productId update not allowed (see mantle.product.AssetServices.update#Asset), to update productId also need to re-post asset GL tx, etc
-                    <drop-down allow-empty="true"><dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down>
-                    <link url="editProduct" text="Edit Product" link-type="anchor" parameter-map="[productId:asset.productId]" condition="asset.productId"/>
-                    -->
-                </default-field></field>
+            </form-list>
+        </box-body-nopad></container-box>
 
-                <field name="quantityOnHandTotal"><default-field title="QOH">
-                    <display text="${ec.l10n.format(asset.quantityOnHandTotal, null)} (${product?.['Amount#moqui.basic.Uom']?.description||'each'})"/></default-field></field>
-                <field name="availableToPromiseTotal"><default-field title="ATP">
-                    <display text="${ec.l10n.format(asset.availableToPromiseTotal, null)} (${product?.['Amount#moqui.basic.Uom']?.description||'each'})"/></default-field></field>
-
-                <field name="facilityId"><default-field title="Facility">
-                    <link url="editFacility" entity-name="mantle.facility.Facility" text="FacilityNameTemplate" link-type="anchor"/></default-field></field>
-                <field name="locationSeqId"><default-field title="Location">
-                    <display text="FacilityLocationNameTemplate" text-map="facilityLocation"/></default-field></field>
-                <field name="containerId"><default-field title="Container">
-                    <link url="editContainer" text="${containerId}" link-type="anchor"/></default-field></field>
-
-                <field name="assetPoolId"><default-field title="Pool">
-                    <display-entity entity-name="mantle.product.asset.AssetPool" text="${pseudoId}: ${description}"/></default-field></field>
-
-                <field name="ownerPartyId"><default-field title="Owner Party">
-                    <display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/>
-                </default-field></field>
-                <!-- <field name="acquireCostUomId"><default-field title="Cost Unit"><display-entity entity-name="moqui.basic.Uom"/></default-field></field> -->
-                <field name="acquireCost"><default-field>
-                    <display currency-unit-field="acquireCostUomId"/>
-                    <link url="orderDetail" text="PO #${asset.acquireOrderId||'N/A'}" parameter-map="{orderId:asset.acquireOrderId}"
-                            link-type="anchor" condition="asset.acquireOrderId"/>
-                </default-field></field>
-
-                <field name="acquireShipmentId"><conditional-field title="From Shipment" condition="acquireShipmentId">
-                    <link url="shipmentDetail" text="${asset.acquireShipmentId}" link-type="anchor" condition="asset.acquireShipmentId"
-                            parameter-map="{shipmentId:asset.acquireShipmentId}"/></conditional-field></field>
-                <field name="acquireWorkEffortId"><conditional-field title="From Run" condition="acquireWorkEffortId">
-                    <link url="productionRun" text="${asset.acquireWorkEffortId}" link-type="anchor" condition="asset.acquireWorkEffortId"
-                            parameter-map="{workEffortId:asset.acquireWorkEffortId}"/></conditional-field></field>
-
-                <field name="receivedDate"><default-field title="Received"><display/></default-field></field>
-                <field name="acquiredDate"><default-field title="Acquired"><date-time/></default-field></field>
-                <field name="manufacturedDate"><default-field title="Manufactured"><date-time/></default-field></field>
-
-                <field name="lotId"><default-field title="Lot"><drop-down allow-empty="true">
-                    <dynamic-options transition="getLotList" server-search="true" min-length="2"/></drop-down></default-field></field>
-
-                <field name="serialNumber"><conditional-field condition="isFixedAsset || hasQuantity != 'Y' || toDecimal(quantityOnHandTotal ?? 0).compare(1) == 0">
-                    <text-line size="40"/></conditional-field></field>
-                <field name="softIdentifier"><conditional-field title="Soft Identifier" condition="isFixedAsset || hasQuantity != 'Y' || toDecimal(quantityOnHandTotal ?? 0).compare(1) == 0">
-                    <text-line size="40"/></conditional-field></field>
-
-                <field name="assetName"><conditional-field title="Name" condition="isFixedAsset">
-                    <text-line size="60"/></conditional-field></field>
-                <field name="depreciationTypeEnumId"><conditional-field title="Depreciation Type" condition="isFixedAsset">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="DepreciationType"/><set field="allowEmpty" value="true"/></widget-template-include>
-                </conditional-field></field>
-
-                <field name="expectedEndOfLife"><conditional-field condition="isFixedAsset">
-                    <date-time type="date"/></conditional-field></field>
-                <field name="salvageValue"><conditional-field condition="isFixedAsset">
-                    <text-line size="8" format="#,##0.00"/></conditional-field></field>
-                <field name="depreciation"><conditional-field condition="isFixedAsset">
-                    <display currency-unit-field="acquireCostUomId"/></conditional-field></field>
-                <field name="yearBeginDepreciation"><conditional-field condition="isFixedAsset">
-                    <display currency-unit-field="acquireCostUomId"/></conditional-field></field>
-
-                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-
-                <field-layout>
-                    <field-row><field-ref name="assetId"/><field-ref name="assetTypeEnumId"/></field-row>
-                    <field-ref name="classEnumId"/><field-ref name="productId"/>
-                    <field-row><field-ref name="quantityOnHandTotal"/><field-ref name="availableToPromiseTotal"/></field-row>
-                    <field-ref name="facilityId"/><field-ref name="locationSeqId"/><field-ref name="containerId"/>
-                    <field-row><field-ref name="ownerPartyId"/><field-ref name="acquireCost"/></field-row>
-                    <fields-not-referenced/>
-                </field-layout>
-            </form-single>
-        </row-col><row-col lg="7">
-            <section-include name="StatusChangeSection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
-            <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
-
-            <container-box><box-header title="Reservations"/><box-body-nopad>
-                <form-list name="ReservationsListForm" list="assetReservationList" skip-form="true">
-                    <field name="assetReservationId"><default-field title="ID"><display/></default-field></field>
-                    <field name="reservedDate"><default-field title="Date"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
-                    <field name="quantity" show-total="true" align="right"><default-field><display/></default-field></field>
-                    <field name="quantityNotAvailable" show-total="true" align="right"><default-field title="Not Avail"><display/></default-field></field>
-                    <field name="quantityNotIssued" show-total="true" align="right"><default-field title="Not Issued"><display/></default-field></field>
-                    <field name="orderId"><default-field title="Order">
-                        <link url="orderDetail" text="${orderId}" link-type="anchor" condition="orderId"/>
-                    </default-field></field>
+        <section name="DetailSection"><widgets>
+            <container-box id="AssetHistoryBox" initial="closed"><box-header title="Recent Detail History (${assetDetailList?.length ?? 0})"/><box-body-nopad>
+                <form-list name="AssetDetailList" list="assetDetailList" skip-form="true">
+                    <row-actions>
+                        <entity-find-one entity-name="mantle.product.receipt.AssetReceipt" value-field="assetReceipt"/>
+                        <entity-find-one entity-name="mantle.product.issuance.AssetIssuance" value-field="assetIssuance"/>
+                        <entity-find-one entity-name="mantle.product.issuance.AssetReservation" value-field="assetReservation"/>
+                        <entity-find-one entity-name="mantle.product.asset.PhysicalInventory" value-field="physicalInventory"/>
+                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="varianceReasonEnum">
+                            <field-map field-name="enumId" from="varianceReasonEnumId"/></entity-find-one>
+                    </row-actions>
+                    <field name="effectiveDate"><default-field title="Date"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                    <field name="quantityOnHandDiff"><default-field title="QOH Diff"><display/></default-field></field>
+                    <field name="availableToPromiseDiff"><default-field title="ATP Diff"><display/></default-field></field>
+                    <field name="source">
+                        <conditional-field condition="assetReceipt">
+                            <label text="Receipt #${assetReceiptId}"/>
+                            <link url="shipmentDetail" text="${ec.l10n.localize('Shipment')} #${assetReceipt.shipmentId}"
+                                    parameter-map="{shipmentId:assetReceipt.shipmentId}" link-type="anchor"
+                                    condition="assetReceipt.shipmentId"/>
+                            <link url="orderDetail" text="PO #${assetReceipt.orderId}"
+                                    parameter-map="{orderId:assetReceipt.orderId}" link-type="anchor"
+                                    condition="assetReceipt.orderId"/>
+                        </conditional-field>
+                        <conditional-field condition="assetIssuance">
+                            <label text="Issuance #${assetIssuanceId}"/>
+                            <link url="shipmentDetail" text="${ec.l10n.localize('Shipment')} #${assetIssuance.shipmentId}"
+                                    parameter-map="{shipmentId:assetIssuance.shipmentId}" link-type="anchor"
+                                    condition="assetIssuance.shipmentId"/>
+                            <link url="orderDetail" text="SO #${assetIssuance.orderId}"
+                                    parameter-map="{orderId:assetIssuance.orderId}" link-type="anchor"
+                                    condition="assetIssuance.orderId"/>
+                        </conditional-field>
+                        <conditional-field condition="assetReservationId">
+                            <label text="Reservation #${assetReservationId}"/>
+                            <label text=" (reservation removed)" condition="!assetReservation"/>
+                            <link url="orderDetail" text="${ec.l10n.localize('Order')} #${assetReservation?.orderId || orderId}" link-type="anchor"
+                                    parameter-map="{orderId:(assetReservation?.orderId || orderId)}" condition="assetReservation?.orderId || orderId"/>
+                        </conditional-field>
+                        <conditional-field condition="otherAssetId">
+                            <link url="." text="Move, other asset: ${otherAssetId}" link-type="anchor" parameter-map="{assetId:otherAssetId}"/>
+                        </conditional-field>
+                        <conditional-field condition="physicalInventory">
+                            <label text="Physical Inventory #${physicalInventoryId}${varianceReasonEnum?.description ? ' (' + varianceReasonEnum.description + ')' : ''}"/>
+                        </conditional-field>
+                        <default-field><display text=" "/></default-field>
+                    </field>
                 </form-list>
             </box-body-nopad></container-box>
+        </widgets></section>
 
-            <section name="DetailSection"><widgets>
-                <container-box><box-header title="Recent Detail History"/><box-body-nopad>
-                    <form-list name="AssetDetailList" list="assetDetailList" skip-form="true">
-                        <row-actions>
-                            <entity-find-one entity-name="mantle.product.receipt.AssetReceipt" value-field="assetReceipt"/>
-                            <entity-find-one entity-name="mantle.product.issuance.AssetIssuance" value-field="assetIssuance"/>
-                            <entity-find-one entity-name="mantle.product.issuance.AssetReservation" value-field="assetReservation"/>
-                            <entity-find-one entity-name="mantle.product.asset.PhysicalInventory" value-field="physicalInventory"/>
-                            <entity-find-one entity-name="moqui.basic.Enumeration" value-field="varianceReasonEnum">
-                                <field-map field-name="enumId" from="varianceReasonEnumId"/></entity-find-one>
-                        </row-actions>
-                        <field name="effectiveDate"><default-field title="Date"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
-                        <field name="quantityOnHandDiff"><default-field title="QOH Diff"><display/></default-field></field>
-                        <field name="availableToPromiseDiff"><default-field title="ATP Diff"><display/></default-field></field>
-                        <field name="source">
-                            <conditional-field condition="assetReceipt">
-                                <label text="Receipt #${assetReceiptId}"/>
-                                <link url="shipmentDetail" text="${ec.l10n.localize('Shipment')} #${assetReceipt.shipmentId}"
-                                        parameter-map="{shipmentId:assetReceipt.shipmentId}" link-type="anchor"
-                                        condition="assetReceipt.shipmentId"/>
-                                <link url="orderDetail" text="PO #${assetReceipt.orderId}"
-                                        parameter-map="{orderId:assetReceipt.orderId}" link-type="anchor"
-                                        condition="assetReceipt.orderId"/>
-                            </conditional-field>
-                            <conditional-field condition="assetIssuance">
-                                <label text="Issuance #${assetIssuanceId}"/>
-                                <link url="shipmentDetail" text="${ec.l10n.localize('Shipment')} #${assetIssuance.shipmentId}"
-                                        parameter-map="{shipmentId:assetIssuance.shipmentId}" link-type="anchor"
-                                        condition="assetIssuance.shipmentId"/>
-                                <link url="orderDetail" text="SO #${assetIssuance.orderId}"
-                                        parameter-map="{orderId:assetIssuance.orderId}" link-type="anchor"
-                                        condition="assetIssuance.orderId"/>
-                            </conditional-field>
-                            <conditional-field condition="assetReservationId">
-                                <label text="Reservation #${assetReservationId}"/>
-                                <label text=" (reservation removed)" condition="!assetReservation"/>
-                                <link url="orderDetail" text="${ec.l10n.localize('Order')} #${assetReservation?.orderId || orderId}" link-type="anchor"
-                                        parameter-map="{orderId:(assetReservation?.orderId || orderId)}" condition="assetReservation?.orderId || orderId"/>
-                            </conditional-field>
-                            <conditional-field condition="otherAssetId">
-                                <link url="." text="Move, other asset: ${otherAssetId}" link-type="anchor" parameter-map="{assetId:otherAssetId}"/>
-                            </conditional-field>
-                            <conditional-field condition="physicalInventory">
-                                <label text="Physical Inventory #${physicalInventoryId}${varianceReasonEnum?.description ? ' (' + varianceReasonEnum.description + ')' : ''}"/>
-                            </conditional-field>
-                            <default-field><display text=" "/></default-field>
-                        </field>
-                    </form-list>
-                </box-body-nopad></container-box>
-            </widgets></section>
+        <section name="AssetDepreciation" condition="asset.depreciationTypeEnumId"><actions>
+            <service-call name="mantle.ledger.AssetAutoPostServices.calculate#FixedAssetDepreciation"
+                    in-map="{assetId:assetId}" out-map="curDepOut"/>
+            <entity-find entity-name="mantle.product.asset.AssetDepreciation" list="assetDepreciationList">
+                <econdition field-name="assetId"/></entity-find>
+        </actions><widgets>
+            <container-box id="AssetDepreciationBox" initial="closed"><box-header title="Depreciation"/><box-body>
+                <label text="Current Depreciation" type="h5"/>
+                <container-row>
+                    <row-col lg="3"><label text="Useful Years" type="strong"/></row-col>
+                    <row-col lg="1"><label text="${curDepOut.usefulLifeYears}"/></row-col>
+                    <row-col lg="3"><label text="Remaining" type="strong"/></row-col>
+                    <row-col lg="1"><label text="${curDepOut.yearsRemaining}"/></row-col>
+                    <row-col lg="3"><label text="Last Year Period?" type="strong"/></row-col>
+                    <row-col lg="1"><label text="${curDepOut.isLastYearPeriod ? 'Y' : 'N'}"/></row-col>
+                </container-row>
+                <container-row>
+                    <row-col lg="3"><label text="Annual Depr." type="strong"/></row-col>
+                    <row-col lg="3"><label text="${ec.l10n.formatCurrency(curDepOut.annualDepreciation, asset.acquireCostUomId)}"/></row-col>
+                    <row-col lg="3"><label text="Monthly Depr." type="strong"/></row-col>
+                    <row-col lg="3"><label text="${ec.l10n.formatCurrency(curDepOut.monthlyDepreciation, asset.acquireCostUomId)}"/></row-col>
+                </container-row>
+                <container-row>
+                    <row-col lg="3"><label text="Net Book Value" type="strong"/></row-col>
+                    <row-col lg="3"><label text="${ec.l10n.formatCurrency(curDepOut.netBookValue, asset.acquireCostUomId)}"/></row-col>
+                    <row-col lg="3"><label text="Year Begin Net Book" type="strong"/></row-col>
+                    <row-col lg="3"><label text="${ec.l10n.formatCurrency(curDepOut.yearBeginNetBookValue, asset.acquireCostUomId)}"/></row-col>
+                </container-row>
 
-            <section name="AssetDepreciation" condition="asset.depreciationTypeEnumId"><actions>
-                <service-call name="mantle.ledger.AssetAutoPostServices.calculate#FixedAssetDepreciation"
-                        in-map="{assetId:assetId}" out-map="curDepOut"/>
-                <entity-find entity-name="mantle.product.asset.AssetDepreciation" list="assetDepreciationList">
-                    <econdition field-name="assetId"/></entity-find>
-            </actions><widgets>
-                <container-box><box-header title="Depreciation"/><box-body>
-                    <label text="Current Depreciation" type="h5"/>
-                    <container-row>
-                        <row-col lg="3"><label text="Useful Years" type="strong"/></row-col>
-                        <row-col lg="1"><label text="${curDepOut.usefulLifeYears}"/></row-col>
-                        <row-col lg="3"><label text="Remaining" type="strong"/></row-col>
-                        <row-col lg="1"><label text="${curDepOut.yearsRemaining}"/></row-col>
-                        <row-col lg="3"><label text="Last Year Period?" type="strong"/></row-col>
-                        <row-col lg="1"><label text="${curDepOut.isLastYearPeriod ? 'Y' : 'N'}"/></row-col>
-                    </container-row>
-                    <container-row>
-                        <row-col lg="3"><label text="Annual Depr." type="strong"/></row-col>
-                        <row-col lg="3"><label text="${ec.l10n.formatCurrency(curDepOut.annualDepreciation, asset.acquireCostUomId)}"/></row-col>
-                        <row-col lg="3"><label text="Monthly Depr." type="strong"/></row-col>
-                        <row-col lg="3"><label text="${ec.l10n.formatCurrency(curDepOut.monthlyDepreciation, asset.acquireCostUomId)}"/></row-col>
-                    </container-row>
-                    <container-row>
-                        <row-col lg="3"><label text="Net Book Value" type="strong"/></row-col>
-                        <row-col lg="3"><label text="${ec.l10n.formatCurrency(curDepOut.netBookValue, asset.acquireCostUomId)}"/></row-col>
-                        <row-col lg="3"><label text="Year Begin Net Book" type="strong"/></row-col>
-                        <row-col lg="3"><label text="${ec.l10n.formatCurrency(curDepOut.yearBeginNetBookValue, asset.acquireCostUomId)}"/></row-col>
-                    </container-row>
-
-                    <label text="Depreciation History" type="h5"/>
-                </box-body><box-body-nopad>
-                    <form-list name="AssetDepreciationList" list="assetDepreciationList">
-                        <field name="timePeriodId"><default-field title="Period">
-                            <display-entity entity-name="mantle.party.time.TimePeriod" text="${periodName}"/>
-                        </default-field></field>
-                        <field name="usefulLifeYears"><default-field title="Useful Years"><display/></default-field></field>
-                        <field name="yearsRemaining"><default-field title="Remaining"><display/></default-field></field>
-                        <field name="isLastYearPeriod"><default-field title="Last Year Period"><display/></default-field></field>
-                        <field name="monthlyDepreciation"><default-field title="Monthly">
-                            <display currency-unit-field="asset.acquireCostUomId"/></default-field></field>
-                        <field name="annualDepreciation"><default-field title="Annual">
-                            <display currency-unit-field="asset.acquireCostUomId"/></default-field></field>
-                        <field name="yearBeginDepreciation"><default-field title="Year Begin">
-                            <display currency-unit-field="asset.acquireCostUomId"/></default-field></field>
-                        <field name="acctgTransId"><default-field title="TX"><link url="editTransaction"
-                                text="${acctgTransId}" link-type="anchor" parameter-map="{acctgTransId:acctgTransId}"/></default-field></field>
-                        <form-list-column><field-ref name="timePeriodId"/></form-list-column>
-                        <form-list-column><field-ref name="usefulLifeYears"/><field-ref name="yearsRemaining"/></form-list-column>
-                        <form-list-column><field-ref name="monthlyDepreciation"/><field-ref name="annualDepreciation"/></form-list-column>
-                        <form-list-column><field-ref name="yearBeginDepreciation"/><field-ref name="acctgTransId"/></form-list-column>
-                    </form-list>
-                </box-body-nopad></container-box>
-            </widgets></section>
-        </row-col></container-row>
+                <label text="Depreciation History" type="h5"/>
+            </box-body><box-body-nopad>
+                <form-list name="AssetDepreciationList" list="assetDepreciationList">
+                    <field name="timePeriodId"><default-field title="Period">
+                        <display-entity entity-name="mantle.party.time.TimePeriod" text="${periodName}"/>
+                    </default-field></field>
+                    <field name="usefulLifeYears"><default-field title="Useful Years"><display/></default-field></field>
+                    <field name="yearsRemaining"><default-field title="Remaining"><display/></default-field></field>
+                    <field name="isLastYearPeriod"><default-field title="Last Year Period"><display/></default-field></field>
+                    <field name="monthlyDepreciation"><default-field title="Monthly">
+                        <display currency-unit-field="asset.acquireCostUomId"/></default-field></field>
+                    <field name="annualDepreciation"><default-field title="Annual">
+                        <display currency-unit-field="asset.acquireCostUomId"/></default-field></field>
+                    <field name="yearBeginDepreciation"><default-field title="Year Begin">
+                        <display currency-unit-field="asset.acquireCostUomId"/></default-field></field>
+                    <field name="acctgTransId"><default-field title="TX"><link url="editTransaction"
+                            text="${acctgTransId}" link-type="anchor" parameter-map="{acctgTransId:acctgTransId}"/></default-field></field>
+                    <form-list-column><field-ref name="timePeriodId"/></form-list-column>
+                    <form-list-column><field-ref name="usefulLifeYears"/><field-ref name="yearsRemaining"/></form-list-column>
+                    <form-list-column><field-ref name="monthlyDepreciation"/><field-ref name="annualDepreciation"/></form-list-column>
+                    <form-list-column><field-ref name="yearBeginDepreciation"/><field-ref name="acctgTransId"/></form-list-column>
+                </form-list>
+            </box-body-nopad></container-box>
+        </widgets></section>
     </widgets>
 </screen>

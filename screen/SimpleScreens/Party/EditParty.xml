@@ -12,6 +12,11 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- A party on one page (plan/MR-Upgrade.md §5.4): a header band (kind, ID, name, roles, hidden or merged), the actions in one
+    row with their keys (Statement p, Find duplicates D), the party's fields, roles, classifications and identifications edited
+    here directly (Marble keeps them, MR-Upgrade §3; Mantle has no rule-bearing service for a role or a note, so those stay
+    entity writes), and the side boxes collapsed to a line with their counts. Its sections are Edit Customer's and Edit
+    Supplier's too. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Party" default-menu-index="1">
 
@@ -41,7 +46,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="convertPartyToPerson"><service-call name="mantle.party.PartyServices.convert#PartyToPerson"/>
         <default-response url="."/></transition>
 
-    <transition name="createPartyRole"><service-call name="create#mantle.party.PartyRole"/><default-response url="."/></transition>
+    <transition name="createPartyRole"><service-call name="mantle.party.PartyServices.ensure#PartyRole" in-map="{partyId:partyId, roleTypeId:roleTypeId}"/><default-response url="."/></transition>
     <transition name="deletePartyRole"><service-call name="delete#mantle.party.PartyRole"/><default-response url="."/></transition>
 
     <transition name="setPartyClassification"><service-call name="mantle.party.PartyServices.set#PartyClassification"/>
@@ -227,9 +232,16 @@ along with this software (see the LICENSE.md file). If not, see
 
         <entity-find entity-name="mantle.party.PartyRole" list="partyRoleList"><econdition field-name="partyId"/></entity-find>
         <set field="roleTypeIdList" from="partyRoleList.map(it => it.roleTypeId)"/>
+        <entity-find entity-name="mantle.party.RoleType" list="partyRoleTypeList" cache="true">
+            <econdition field-name="roleTypeId" operator="in" from="roleTypeIdList"/></entity-find>
+        <set field="partyRolesText" from="partyRoleTypeList.map(it => it.description).sort().join(', ')"/>
     </actions>
     <widgets>
         <context record-entity="mantle.party.Party" record-id="${partyId}" title="${ec.resource.expand('PartyNameTemplate', '', party)}"/>
+        <!-- ===== the header band: kind, ID, name, roles; what needs attention ===== -->
+        <container style="m-record-header">
+            <label type="h6" text="${party.partyTypeEnumId == 'PtyOrganization' ? 'Organization' : 'Person'} ${party.pseudoId ?? partyId} · ${ec.resource.expand('PartyNameOnlyTemplate', '', party)}${partyRolesText ? ' · ' + partyRolesText : ''}${party.disabled == 'Y' ? ' · hidden' : ''}"/>
+        </container>
         <container-row><row-col lg="6">
             <link url="findRequest" text="Requests" badge="${requestCount}" parameter-map="{partyId:partyId}" condition="requestCount"/>
             <link url="findOrder" text="Sales Orders" badge="${customerOrderPartCount}" parameter-map="{customerPartyId:partyId}" condition="customerOrderPartCount"/>
@@ -244,7 +256,7 @@ along with this software (see the LICENSE.md file). If not, see
                     parameter-map="{fromPartyId:partyId, orderByField:'-effectiveDate,-paymentId', statusId:'PmntCancelled,PmntVoid', statusId_not:'Y', statusId_op:'in'}"/>
             <link url="findPayment" text="Payments To" badge="${toPaymentCount}" condition="toPaymentCount"
                     parameter-map="{toPartyId:partyId, orderByField:'-effectiveDate,-paymentId', statusId:'PmntCancelled,PmntVoid', statusId_not:'Y', statusId_op:'in'}"/>
-            <link url="receivableStatement" text="Statement PDF" parameter-map="{toPartyId:partyId}" condition="toInvoiceCount || fromPaymentCount"/>
+            <link url="receivableStatement" text="Statement PDF" shortcut="p" parameter-map="{toPartyId:partyId}" condition="toInvoiceCount || fromPaymentCount"/>
 
             <section name="NonUserPerson" condition="!userAccount"><actions><!-- NOTE: allowing accounts for Organization too: party?.partyTypeEnumId == 'PtyPerson' &amp;&amp;  -->
                 <entity-find entity-name="mantle.party.contact.PartyContactMechInfo" list="primaryEmailList">
@@ -299,7 +311,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
             </fail-widgets></section>
 
-            <dynamic-dialog id="FindDuplicatesDialog" button-text="Find Duplicates" transition="FindDuplicates" width="960" type="warning"/>
+            <dynamic-dialog id="FindDuplicatesDialog" button-text="Find Duplicates" shortcut="D" transition="FindDuplicates" width="960" type="warning"/>
 
             <section name="HasDuplicatesSection"><actions>
                 <if condition="party.hasDuplicates != 'Y'"><service-call name="mantle.party.DuplicateServices.find#PartyHasDuplicates"
@@ -531,7 +543,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.party.PartySetting" list="settingList">
                     <econdition field-name="partyId"/><order-by field-name="partySettingTypeId"/></entity-find>
             </actions><widgets>
-                <container-box><box-header title="Settings"/><box-toolbar>
+                <container-box initial="closed"><box-header title="Settings ${settingList?.length ?? 0}"/><box-toolbar>
                     <container-dialog id="AddSettingDialog" button-text="Select Setting">
                         <form-single name="AddSettingForm" transition="storePartySetting">
                             <field name="partyId"><default-field><hidden/></default-field></field>
@@ -654,7 +666,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <order-by field-name="pseudoId,organizationName"/>
                 </entity-find>
             </actions><widgets>
-                <container-box><box-header title="Security Groups"/><box-toolbar>
+                <container-box initial="closed"><box-header title="Security groups ${userGroupMemberList?.length ?? 0}"/><box-toolbar>
                     <container-dialog id="AddGroupDialog" button-text="Add to Group">
                         <form-single name="AddGroupForm" transition="createUserGroupMember">
                             <field name="partyId"><default-field><hidden/></default-field></field>
@@ -682,7 +694,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton" align="right"><default-field title=""><submit icon="fa fa-trash" confirmation="Remove from Group?"/></default-field></field>
                     </form-list>
                 </box-body></container-box>
-                <container-box><box-header title="Internal Organization Relationships"/><box-toolbar>
+                <container-box initial="closed"><box-header title="Internal organization relationships ${userOrgRelList?.length ?? 0}"/><box-toolbar>
                     <container-dialog id="AddOrgDialog" button-text="Add to Organization">
                         <form-single name="NewToRelForm" transition="createPartyRelationship">
                             <field name="partyId"><default-field><hidden/></default-field></field>
@@ -742,7 +754,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="isSalesAccount" from="roleTypeIdList.includes('Account') || (roleTypeIdList.includes('Customer') &amp;&amp; party.partyTypeEnumId == 'PtyOrganization')"/>
             </actions><widgets>
                 <section name="AccountRelListSection" condition="isSalesContact"><widgets>
-                    <container-box><box-header title="Contact of Sales Accounts"/><box-toolbar>
+                    <container-box initial="closed"><box-header title="Contact of sales accounts ${accountRelList?.length ?? 0}"/><box-toolbar>
                         <container-dialog id="AddSalesAccountDialog" button-text="Add to Sales Account">
                             <form-single name="AddSalesAccount" transition="addContact">
                                 <field name="partyId"><default-field><hidden/></default-field></field>
@@ -778,7 +790,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <econdition field-name="relationshipTypeEnumId" value="PrtContact"/>
                     </entity-find>
                 </actions><widgets>
-                    <container-box><box-header title="Sales Account Contacts"/><box-toolbar>
+                    <container-box initial="closed"><box-header title="Sales account contacts ${contactRelList?.length ?? 0}"/><box-toolbar>
                         <container-dialog id="AddContactAssignDialog" button-text="Add Contact">
                             <form-single name="AddContactAssignForm" transition="addContact">
                                 <field name="partyId" from="contactPartyId"><default-field title="Contact"><drop-down>
@@ -834,7 +846,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <econdition field-name="relationshipTypeEnumId" value="PrtOrgRollup"/>
                     </entity-find>
                 </actions><widgets>
-                    <container-box><box-header title="Parent Sales Account"/><box-toolbar>
+                    <container-box initial="closed"><box-header title="Parent sales account ${parentAccountRelList?.length ?? 0}"/><box-toolbar>
                         <container-dialog id="AddParentAccountDialog" button-text="Add Parent Account">
                             <form-single name="AddParentAccount" transition="createPartyRelationship">
                                 <field name="partyId"><default-field><hidden/></default-field></field>
@@ -867,7 +879,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <econdition field-name="relationshipTypeEnumId" value="PrtOrgRollup"/>
                     </entity-find>
                 </actions><widgets>
-                    <container-box><box-header title="Child Sales Accounts"/><box-toolbar>
+                    <container-box initial="closed"><box-header title="Child sales accounts ${childAccountRelList?.length ?? 0}"/><box-toolbar>
                         <container-dialog id="AddChildAccountDialog" button-text="Add Child Account">
                             <form-single name="AddChildAccount" transition="createPartyRelationship">
                                 <field name="partyId"><default-field><hidden/></default-field></field>
@@ -903,7 +915,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.party.PartyNote" list="partyNoteList">
                     <econdition field-name="partyId"/><order-by field-name="-noteDate"/></entity-find>
             </actions><widgets>
-                <container-box><box-header title="Notes"/><box-toolbar>
+                <container-box initial="closed"><box-header title="Notes ${partyNoteList?.length ?? 0}"/><box-toolbar>
                     <container-dialog id="NewNoteDialog" button-text="Add Note">
                         <form-single name="NewNoteForm" transition="createPartyNote">
                             <field name="partyId"><default-field><hidden/></default-field></field>
@@ -1204,7 +1216,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <service-call name="mantle.account.PaymentMethodServices.get#PartyPaymentMethodInfoList"
                         in-map="{partyId:partyId}" out-map="ppmiOut"/>
             </actions><widgets>
-                <container-box type="success"><box-header title="Payment Methods"/><box-toolbar>
+                <container-box type="success" initial="closed"><box-header title="Payment methods ${ppmiOut?.methodInfoList?.length ?? 0}"/><box-toolbar>
                     <dynamic-dialog id="CreateCreditCardDialog" button-text="Create Credit Card"
                             transition="UpdatePaymentMethodInfo" width="800"
                             parameter-map="{partyId:partyId, paymentMethodTypeEnumId:'PmtCreditCard'}"/>
@@ -1234,7 +1246,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.account.financial.FinancialAccount" list="financialAccountList">
                     <econdition field-name="ownerPartyId" from="partyId"/></entity-find>
             </actions><widgets>
-                <container-box type="success"><box-header title="Financial Accounts"/><box-toolbar>
+                <container-box type="success" initial="closed"><box-header title="Financial accounts ${financialAccountList?.length ?? 0}"/><box-toolbar>
                     <link url="findFinancialAccount" text="Find Accounts" parameter-map="{ownerPartyId:partyId}"/>
                     <link url="findFinancialAccount" text="Create Account"
                             parameter-map="{ownerPartyId:partyId, _openDialog:'NewFinancialAccountDialog'}"/>
@@ -1263,7 +1275,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.party.PartyContent" list="contentList">
                     <econdition field-name="partyId"/><order-by field-name="-contentDate"/></entity-find>
             </actions><widgets>
-                <container-box><box-header title="Content"/><box-toolbar>
+                <container-box initial="closed"><box-header title="Files ${contentList?.length ?? 0}"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="partyId"><default-field><hidden/></default-field></field>

@@ -18,12 +18,22 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="partyId" required="true"/>
 
     <transition name="editAcctgPreferences"><default-response url="."/></transition>
-    <!-- self approval keeps its stored value unless the user holds ACCOUNTING_SELF_APPROVAL (SEC-BOS-06), as Mantle's
-        store#Preferences turns it on only for a holder -->
-    <transition name="updatePartyAcctgPreference"><service-call name="update#mantle.ledger.config.PartyAcctgPreference"
-            in-map="ec.user.hasPermission('ACCOUNTING_SELF_APPROVAL') ? context : Object.assign({}, context, {allowAccountingSelfApproval:
-                (ec.entity.find('mantle.ledger.config.PartyAcctgPreference').condition('organizationPartyId', organizationPartyId).disableAuthz().one()?.allowAccountingSelfApproval ?? 'N')})"/>
-        <default-response url="."/></transition>
+    <!-- the preferences through Mantle's store#Preferences (finance administration, ACCOUNTING_ADMIN): the fields of this form
+        as settings, with a reason and the revision the page showed, so a stale page is refused; Mantle turns self approval on
+        only for a holder of ACCOUNTING_SELF_APPROVAL (SEC-BOS-06), and this form does not set it -->
+    <transition name="updatePartyAcctgPreference">
+        <actions>
+            <set field="settings" from="Object.fromEntries(['settlementTermId', 'hourlyTimePeriodTypeId', 'salaryTimePeriodTypeId',
+                'errorGlJournalId', 'realTimeGlSummary', 'taxClassificationEnumId', 'taxFormEnumId', 'employerClassEnumId',
+                'payrollTaxFormEnumId'].map((field) =&gt; [field, context[field] || null])
+                .filter(([field, value]) =&gt; field !== 'errorGlJournalId' || value))"/>
+            <!-- an empty error journal is left out, so a save never clears it (Mantle would make a new one) -->
+            <service-call name="mantle.ledger.SetupServices.store#Preferences"
+                    in-map="{organizationPartyId:organizationPartyId, settings:settings, changeReason:changeReason,
+                        lastUpdatedStamp:lastUpdatedStamp}"/>
+        </actions>
+        <default-response url="."/>
+    </transition>
 
     <transition name="initPartyAccountingConfiguration">
         <service-call name="mantle.ledger.LedgerServices.init#PartyAccountingConfiguration"
@@ -46,6 +56,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <form-single name="EditPapForm" transition="updatePartyAcctgPreference" map="partyAcctgPreference">
                     <field name="partyId"><default-field><hidden/></default-field></field>
                     <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                    <field name="lastUpdatedStamp" from="String(Number(partyAcctgPreference.lastUpdatedStamp))"><default-field><hidden/></default-field></field>
 
                     <!-- TODO (once actually supported/used): fiscalYearStartMonth, fiscalYearStartDay -->
 
@@ -83,7 +94,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="errorGlJournalId"><default-field title="Error Journal">
                         <drop-down><entity-options key="${glJournalId}" text="${glJournalName}">
                             <entity-find entity-name="mantle.ledger.transaction.GlJournal">
-                                <econdition field-name="organizationPartyId"/><order-by field-name="glJournalName"/>
+                                <econdition field-name="organizationPartyId"/><econdition field-name="glJournalTypeEnumId" value="GLJRNL_ERROR"/>
+                                <order-by field-name="glJournalName"/>
                             </entity-find>
                         </entity-options></drop-down>
                     </default-field></field>
@@ -113,7 +125,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="orderIdPrefix"><default-field><text-line size="4"/></default-field></field>
                     -->
 
-                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                    <field name="changeReason" from="''"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
                 </form-single>
             </widgets>
             <fail-widgets>

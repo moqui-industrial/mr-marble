@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- The Close dialog of a fiscal period (EditTimePeriod's x): Mantle's close checklist (CloseServices.get#Checklist), each row
+    with its status as a word and what blocks it named, and once nothing blocks the close with a reason (close#Period, which
+    runs the checklist again under the period's lock and refuses CLOSE_BLOCKED naming the rows, FISCAL_CLOSE; an operation
+    key of this render, so a second submit answers the first close). A year's closing entries go to the organization's
+    own net income account unless another is chosen. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false" standalone="true">
+
+    <parameter name="timePeriodId" required="true"/>
+
+    <transition name="closePeriod" begin-transaction="false">
+        <service-call name="mantle.ledger.CloseServices.close#Period"
+                in-map="{organizationPartyId:organizationPartyId, timePeriodId:timePeriodId, changeReason:changeReason,
+                    netIncomeGlAccountId:netIncomeGlAccountId || null,
+                    operationKey:(operationKey ? ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
+                        .rowOperationKey('pc:', operationKey, timePeriodId, 'close') : null)}"/>
+        <default-response url=".."/>
+    </transition>
+    <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
+
+    <actions>
+        <entity-find-one entity-name="mantle.party.time.TimePeriod" value-field="timePeriod"/>
+        <set field="organizationPartyId" from="timePeriod?.partyId"/>
+        <service-call name="mantle.ledger.CloseServices.get#Checklist" out-map="checklist"
+                in-map="{organizationPartyId:organizationPartyId, timePeriodId:timePeriodId}"/>
+        <!-- each row's items joined as one line, so the terminal draws them in the cell too -->
+        <set field="checkRowList" from="Array.from(checklist?.checkRows ?? []).map((row) =&gt; Object.assign({}, row, {
+            statusText: ({clear: 'Clear', blocked: 'Blocks', warning: 'Warning', unavailable: 'Not checked'})[row.status] ?? row.status,
+            itemsText: row.message ?? Array.from(row.items ?? []).map((item) =&gt; item.text + (item.detail ? ' (' + item.detail + ')' : '')).join('; ')}))"/>
+        <set field="isYear" from="timePeriod?.timePeriodTypeId == 'FiscalYear'"/>
+        <set field="closeOperationKey" from="'close-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
+    </actions>
+    <widgets>
+        <label text="${checklist?.blockerCount ? ec.l10n.localize('Checks that block the close') + ': ' + checklist.blockerCount : ec.l10n.localize('Nothing blocks the close')}"
+                type="strong" style="${checklist?.blockerCount ? 'text-warning' : ''}"/>
+        <form-list name="CloseChecklist" list="checkRowList" skip-form="true" paginate="false">
+            <field name="title"><default-field title="Check"><display/></default-field></field>
+            <field name="statusText"><default-field title="Status"><display style="${['blocked', 'unavailable'].includes(status) ? 'text-warning' : ''}"/></default-field></field>
+            <field name="count" align="right"><default-field title="Count"><display/></default-field></field>
+            <field name="itemsText"><default-field title="What"><display/></default-field></field>
+        </form-list>
+        <section name="CloseFormSection" condition="checklist?.canClose"><widgets>
+            <form-single name="ClosePeriod" transition="closePeriod">
+                <field name="timePeriodId"><default-field><hidden/></default-field></field>
+                <field name="organizationPartyId" from="timePeriod.partyId"><default-field><hidden/></default-field></field>
+                <field name="operationKey" from="closeOperationKey"><default-field><hidden/></default-field></field>
+                <field name="netIncomeGlAccountId">
+                    <conditional-field condition="isYear" title="Net income account" tooltip="Empty for the organization's own">
+                        <drop-down allow-empty="true"><dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"
+                                parameter-map="{onlyPostingAllowed:'true', organizationPartyId:organizationPartyId}"/></drop-down>
+                    </conditional-field>
+                    <default-field><ignored/></default-field>
+                </field>
+                <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                <field name="submitButton"><default-field title="Close ${timePeriod.periodName ?? timePeriodId}"><submit/></default-field></field>
+            </form-single>
+        </widgets></section>
+    </widgets>
+</screen>

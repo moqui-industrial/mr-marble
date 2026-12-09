@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Packing and labels for Pack Shipment and Shipment Packages (MR-Upgrade §6.8 B; plan/impl-stock.md), each through
+    mantle.shipment.WarehouseTaskServices with the operation key of its form's render, so a double submit answers the first:
+    - editPackage: a package's box type and weight, or its weight computed from the box type and contents (action weigh),
+      edit#ShipmentPackage (SHIPMENT_PACK; a shipment not yet packed; a weight above the box type's maximum warns);
+    - completePack: the packed quantities checked (something packed, each packed product in a package, no empty package, a
+      weight on each, picked stock packed or put back, what is left unpacked acknowledged) and the shipment set Packed,
+      complete#Pack; no label is bought here;
+    - requestLabels: the labels of the packages bought through the shipment's gateway for the rate chosen, request#PackageLabels:
+      each package's request is recorded before it is sent, so a timeout leaves it to be asked about, never bought twice;
+    - refundLabels: the labels voided before the shipment ships, refund#PackageLabels;
+    - reopenPackage: a package's contents taken back off a packed shipment that has not shipped, with a reason (its own
+      confirmation), reopen#ShipmentPackage (a finalized invoice keeps the package closed).
+    Each answer is reported by package, with Mantle's reason codes. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
+    <transition name="editPackage">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.edit#ShipmentPackage" out-map="edited"
+                    in-map="{operationKey:(packageAction || 'update') + ':' + operationKey, shipmentId:shipmentId,
+                        action:packageAction || 'update', shipmentPackageSeqId:shipmentPackageSeqId,
+                        shipmentBoxTypeId:shipmentBoxTypeId || null, weight:weight || null, weightUomId:weightUomId || null}"/>
+            <message type="success">Package ${shipmentPackageSeqId}${edited.result.weight ? ': ' + edited.result.weight + ' ' +
+                    (edited.result.weightUomId || '') : ''}</message>
+            <iterate list="edited.result.warnings || []" entry="warning"><message type="warning">${warning.message || warning}</message></iterate>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="completePack">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.complete#Pack" out-map="packed"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId, acknowledged:acknowledged == 'Y' ? 'Y' : null}"/>
+            <message type="success">Shipment ${shipmentId} packed in ${packed.result.packageCount} package(s)${
+                    packed.result.reduced?.length ? '; left unpacked: ' + packed.result.reduced.map(row =&gt; row.productId + ' ' + row.quantity).join(', ') : ''}</message>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="requestLabels" begin-transaction="false">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.request#PackageLabels" out-map="labeled"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackageSeqId || null,
+                        carrierPartyId:carrierPartyId || null, shipmentMethodEnumId:shipmentMethodEnumId || null,
+                        shippingGatewayConfigId:shippingGatewayConfigId || null, returnLabels:returnLabels == 'Y' ? 'Y' : null,
+                        sendAgain:sendAgain == 'Y' ? 'Y' : null}"/>
+            <script><![CDATA[
+                for (const row of Array.from(labeled?.result?.packages || [])) {
+                    const label = `Package ${row.shipmentPackageSeqId}`
+                    if (row.state === 'done' || row.state === 'skipped') ec.message.addMessage(`${label}: label ${row.trackingCode || ''}`.trim(), 'success')
+                    else if (row.state === 'unknown' || row.state === 'pending')
+                        ec.message.addMessage(`${label}: no answer yet (${row.reasonCode || row.state}); asked again before any new label is bought`, 'warning')
+                    else ec.message.addMessage(`${label}: ${row.reasonCode || ''} ${row.message || ''}`.trim(), 'warning')
+                }
+            ]]></script>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="refundLabels" begin-transaction="false">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.refund#PackageLabels" out-map="refunded"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackageSeqId || null}"/>
+            <script><![CDATA[
+                for (const row of Array.from(refunded?.result?.packages || [])) {
+                    const label = `Package ${row.shipmentPackageSeqId}`
+                    if (row.state === 'done') ec.message.addMessage(`${label}: label refunded`, 'success')
+                    else ec.message.addMessage(`${label}: ${row.reasonCode || row.state} ${row.message || ''}`.trim(), 'warning')
+                }
+            ]]></script>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="reopenPackage">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.reopen#ShipmentPackage" out-map="reopened"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackageSeqId,
+                        productId:productId || null, assetId:assetId || null, quantity:quantity || null, reason:reason,
+                        confirmed:'Y'}"/>
+            <message type="success">Package ${shipmentPackageSeqId} reopened; shipment ${shipmentId} is back to Picked${
+                    reopened.result.releasedInvoiceIds?.length ? ', invoice ' + reopened.result.releasedInvoiceIds.join(', ') + ' released' : ''}</message>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+
+    <widgets>
+        <!-- the pack actions of a shipment that has run get#ShipmentDisplayInfo (shipment, shipmentPackageList, hasAnyLabels,
+            statusPrePacked, anyItemPacked, allItemsPacked): Complete Pack (C), Rates and Labels (L), Refund Labels -->
+        <section name="PackActionsSection"><actions>
+            <set field="packKey" from="'pack-' + ec.user.randomString(24)"/>
+        </actions><widgets>
+            <container-dialog id="CompletePackDialog" button-text="Complete Pack" shortcut="C" type="success"
+                    condition="statusPrePacked &amp;&amp; anyItemPacked">
+                <label text="Not all quantity of all items is packed: complete only with Ship only what is packed, and the lines are lowered to it."
+                        condition="!allItemsPacked" style="text-warning" type="p"/>
+                <form-single name="CompletePackForm" transition="completePack">
+                    <field name="shipmentId"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="packKey"><default-field><hidden/></default-field></field>
+                    <field name="acknowledged"><conditional-field title="" condition="!allItemsPacked">
+                        <check><option key="Y" text="Ship only what is packed"/></check></conditional-field></field>
+                    <field name="submitButton"><default-field title="Complete Pack"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <dynamic-dialog id="RatesLabelsDialog" button-text="Rates &amp; Labels" shortcut="L" transition="ShipmentRates" width="900"
+                    parameter-map="{shipmentId:shipmentId}"
+                    condition="['ShipPacked'].includes(shipment.statusId) &amp;&amp; !hasAllLabels"/>
+            <container-dialog id="RefundLabelsDialog" button-text="Refund Labels"
+                    condition="hasAnyLabels &amp;&amp; ['ShipPacked'].includes(shipment.statusId)">
+                <label text="A refund voids the labels and changes nothing else: the shipment then needs a new label or a tracking code to ship." type="p"/>
+                <form-single name="RefundLabelsForm" transition="refundLabels">
+                    <field name="shipmentId"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="packKey"><default-field><hidden/></default-field></field>
+                    <field name="shipmentPackageSeqId"><default-field title="Package"><drop-down allow-empty="true">
+                        <list-options list="shipmentPackageList" key="${shipmentPackageSeqId}" text="${shipmentPackageSeqId}"/>
+                    </drop-down></default-field></field>
+                    <field name="submitButton"><default-field title="Refund"><submit confirmation="Void these labels with the carrier?"/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </widgets></section>
+    </widgets>
+</screen>
