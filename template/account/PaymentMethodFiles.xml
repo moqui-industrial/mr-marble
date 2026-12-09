@@ -13,11 +13,13 @@ along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
 <!-- A bank's payment files (NACHA, positive pay), shared by Party › Payment Method › Files and Accounting › Payments › Bank
-    Files (MR-Upgrade §11, the Money group's path): a screen that includes them first runs, in its always-actions, every
-    request (the screen's, each transition's and the list's own, actions/FileList), PaymentMethodFiles.js requireRead(paymentMethodId), Mantle's check#BankAccess for the payment method (an internal
-    organization's bank account, an organization the user works in, bank or accounting read authority), and finds the file
-    types (allMethodFileTypeList). A file's own actions (send, cancel, download) need a payment run approver's authority
-    (PaymentMethodFiles.js fileOf: check#BankAccess runApprove) and only a file of the payment method. Setup is denied both
+    Files (MR-Upgrade §11, the Money group's path). A screen that includes them runs, in its always-actions, PaymentMethodFiles.js
+    requireRead(paymentMethodId) on every request that names a payment method (the screen's, each transition's and the list's
+    own, actions/FileList): Mantle's check#BankAccess (an internal organization's bank account, an organization the user works
+    in, bank or accounting read authority); and finds the file types (allMethodFileTypeList). Party's screen requires the
+    payment method; Bank Files without one is its choice of bank accounts, where a file's action is refused by fileOf
+    (BANK_FILE_UNAVAILABLE) and the list finds no file. A file's own actions (send, cancel, download) need a payment run
+    approver's authority (fileOf: check#BankAccess runApprove) and only a file of the payment method. Setup is denied both
     screens (MarbleBankFiles, data/ZmeMarbleErpSetupPermissionData.xml). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
     <transition name="findPayment"><default-response url="//${appRoot}/Accounting/Payment/FindPayment"/></transition>
@@ -89,7 +91,9 @@ along with this software (see the LICENSE.md file). If not, see
 
             <form-list name="FileList" list="fileList" skip-form="true" header-dialog="true" saved-finds="true">
                 <entity-find entity-name="mantle.account.method.PaymentMethodFile" list="fileList">
-                    <search-form-inputs default-order-by="-fileDate"/><econdition field-name="paymentMethodId"/></entity-find>
+                    <search-form-inputs default-order-by="-fileDate"/>
+                    <!-- no payment method (Bank Files' choice): no file -->
+                    <econdition field-name="paymentMethodId" from="paymentMethodId || '_NA_'"/></entity-find>
 
                 <row-actions>
                     <set field="methodFileType" from="allMethodFileTypeList.find(it => it.fileTypeEnumId == fileTypeEnumId)"/>
