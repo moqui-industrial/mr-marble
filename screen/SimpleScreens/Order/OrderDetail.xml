@@ -896,16 +896,18 @@ along with this software (see the LICENSE.md file). If not, see
                     <container id="PartFacilityContact">
                         <render-mode><text type="tui" location="component://mr-marble/template/party/ContactInfo.tui.fancy"/><text type="html,vuet,qvt" location="component://mr-marble/template/party/ContactInfo.html.fancy"/></render-mode>
                     </container>
-                    <section-iterate name="OrderPartRoleSection" list="orderPartInfo.orderPartPartyList" entry="orderPartParty"><widgets>
-                        <container>
-                            <link url="deleteOrderPartParty" text="X" link-type="hidden-form-link"
-                                    parameter-map="{orderId:orderPartParty.orderId, orderPartSeqId:orderPartParty.orderPartSeqId,
-                                        partyId:orderPartParty.partyId, roleTypeId:orderPartParty.roleTypeId}"/>
-                            <label text="${orderPartParty.description}: " type="strong"/>
-                            <label text="PartyNameTemplate" text-map="orderPartParty" type="span"/>
-                            <!-- TODO: would be nice to have a general editParty screen to link to from here and elsewhere -->
-                        </container>
-                    </widgets></section-iterate>
+                    <!-- the part's other parties, a row each: one line in the terminal, where a container's labels stack -->
+                    <section name="OrderPartRolesSection" condition="orderPartInfo.orderPartPartyList?.length"><widgets>
+                        <form-list name="OrderPartRoles" list="orderPartInfo.orderPartPartyList" skip-form="true" paginate="false">
+                            <field name="description"><default-field title="Role"><display/></default-field></field>
+                            <field name="partyId"><default-field title="Party">
+                                <link url="editParty" text="PartyNameTemplate" link-type="anchor" parameter-map="{partyId:partyId}"/></default-field></field>
+                            <field name="remove"><default-field title="">
+                                <link url="deleteOrderPartParty" text="Remove" link-type="hidden-form-link"
+                                        parameter-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, partyId:partyId, roleTypeId:roleTypeId}"/>
+                            </default-field></field>
+                        </form-list>
+                    </widgets></section>
                 </row-col>
                 <row-col lg="7">
                     <!-- Payment Information -->
