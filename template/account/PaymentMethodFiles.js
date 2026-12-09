@@ -9,6 +9,17 @@ function refused(reason, message) {
     error.moquiRefusal = true
     throw error
 }
+// The screen's reads, every request: the bank account is an internal organization's the user works in, and the user has
+// bank or accounting read authority (check#BankAccess read); else a refusal, thrown so nothing after it runs.
+function requireRead(paymentMethodId) {
+    if (!paymentMethodId) refused("BANK_UNAVAILABLE", "The bank account is not available")
+    ec.service
+        .sync()
+        .name("mantle.account.ReconciliationServices.check#BankAccess")
+        .parameters({paymentMethodId, need: "read"})
+        .call()
+    if (ec.message.hasError()) refused("PERMISSION_DENIED", "The payment method's files are not available")
+}
 // The file, when it is the payment method's and the user may act on it; else a refusal naming why.
 function fileOf(paymentMethodId, paymentMethodFileId) {
     const file = paymentMethodFileId
@@ -25,4 +36,4 @@ function fileOf(paymentMethodId, paymentMethodFileId) {
     return file
 }
 
-;({fileOf})
+;({requireRead, fileOf})
