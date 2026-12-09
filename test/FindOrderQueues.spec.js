@@ -239,13 +239,20 @@ feature("Find Order shows the queues with counts, the selection and a quick filt
 })
 
 // one selected-row action of Find Order, and the messages it gave
-function act(selectedAction, parts) {
+function act(selectedAction, parts, extra = {}) {
     const out = ec.screen
         .makeTest()
         .rootScreen(webroot)
         .render(
             "apps/marble/Order/FindOrder/actOnSelected",
-            {selectedOrderParts: parts.join(","), selectedAction, keep: JSON.stringify({formListFindId: "MARBLE_ORD_APPROVE"})},
+            Object.assign(
+                {
+                    selectedOrderParts: parts.join(","),
+                    selectedAction,
+                    keep: JSON.stringify({formListFindId: "MARBLE_ORD_APPROVE"})
+                },
+                extra
+            ),
             "post"
         )
     const messages = Array.from(ec.message.messages || [])
@@ -259,7 +266,7 @@ feature("an action on the selected order parts reports each one's result, Send o
         return {
             approve: act("approve", [ORDERS.placed + ":01", ORDERS.completed + ":01"]),
             send: act("send", [ORDERS.toShip + ":01", ORDERS.poSoon + ":01"]),
-            hold: act("hold", [TWO + ":01"]),
+            hold: act("hold", [TWO + ":01"], {holdTypeEnumId: "OhtManual", holdComment: "Spec hold of one part"}),
             placed: status(ORDERS.placed),
             completed: status(ORDERS.completed),
             toShip: status(ORDERS.toShip),

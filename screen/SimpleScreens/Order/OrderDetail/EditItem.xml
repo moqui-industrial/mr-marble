@@ -20,7 +20,9 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="pageIndex"/>
     <parameter name="pageSize"/>
 
-    <transition name="updateItem"><service-call name="mantle.order.OrderServices.update#OrderItem"/>
+    <!-- an entered price takes its reason (MR-Upgrade §6.2); the order's revision as read is the stale guard -->
+    <transition name="updateItem"><service-call name="mantle.order.OrderServices.update#OrderItem"
+                in-map="Object.assign({}, context, {requirePriceReason:true, priceSource:null})"/>
         <default-response url=".."/></transition>
 
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
@@ -120,28 +122,6 @@ along with this software (see the LICENSE.md file). If not, see
                     <text-line size="8" format="#,##0.00#"/></conditional-field>
                 <default-field title="Price"><display currency-unit-field="orderHeader.currencyUomId"/></default-field>
             </field>
-            <field name="unitAmountHist"><default-field title=" ">
-                <render-mode><text type="html,vuet"><![CDATA[
-                    <details><summary>${ec.l10n.localize('Price History')}</summary>
-                        <table><#list itemUnitAmountAuditList as auditInfo><tr>
-                            <td>${WebUtilities.encodeHtml(ec.l10n.formatCurrency(auditInfo.auditLog.newValueText, orderHeader.currencyUomId, 3))}</td>
-                            <td>${WebUtilities.encodeHtml(ec.resource.expand('UsernameTemplate', '', auditInfo.userAccount))}</td>
-                            <td>${WebUtilities.encodeHtml(ec.l10n.format(auditInfo.auditLog.changedDate, 'yyyy-MM-dd HH:mm'))}</td>
-                            <td>${WebUtilities.encodeHtml(auditInfo.changeReasonEnum?.description ?? auditInfo.auditLog.changeReason ?? '')}</td>
-                        </tr></#list></table>
-                    </details>
-                ]]></text><text type="qvt"><![CDATA[
-                    <div class="text-primary cursor-pointer">${ec.l10n.localize('Price History')}<q-tooltip>
-                        <div>${ec.resource.expand('Price History for Item ${orderItemSeqId}', null)}</div>
-                        <table style="width:100%;"><#list itemUnitAmountAuditList as auditInfo><tr>
-                            <td class="text-right">${ec.l10n.formatCurrency(auditInfo.auditLog.newValueText, orderHeader.currencyUomId, 3)}</td>
-                            <td class="text-center">${ec.resource.expand('UsernameTemplate', '', auditInfo.userAccount)}</td>
-                            <td class="text-center">${ec.l10n.format(auditInfo.auditLog.changedDate, 'yyyy-MM-dd HH:mm')}</td>
-                            <td class="text-center">${auditInfo.changeReasonEnum?.description ?? auditInfo.auditLog.changeReason ?? ''}</td>
-                        </tr></#list></table>
-                    </q-tooltip></div>
-                ]]></text></render-mode>
-            </default-field></field>
             <field name="standardCost">
                 <conditional-field condition="partEditable &amp;&amp; isProductItemType &amp;&amp; isCustomerInternalOrg">
                     <text-line size="10" format="#,##0.00#"/></conditional-field>
@@ -149,6 +129,14 @@ along with this software (see the LICENSE.md file). If not, see
                     <display currency-unit-field="orderHeader.currencyUomId"/></conditional-field>
             </field>
 
+            <field name="priceOverrideReason">
+                <conditional-field title="Price Reason" condition="partEditable &amp;&amp; isPromo != 'Y'" tooltip="Why an entered price replaces the calculated one">
+                    <text-line size="40"/></conditional-field>
+                <default-field title="Price Reason"><display/></default-field>
+            </field>
+            <field name="priceFromText" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').priceFrom(orderItem)">
+                <default-field title="Price From"><display/></default-field></field>
+            <field name="expectedOrderRevision" from="orderHeader.orderRevision"><default-field><hidden/></default-field></field>
             <field name="quantity">
                 <conditional-field condition="partEditable &amp;&amp; isPromo != 'Y'"><text-line size="5"/></conditional-field>
                 <default-field><display/></default-field>
@@ -160,28 +148,6 @@ along with this software (see the LICENSE.md file). If not, see
                 </conditional-field>
                 <default-field><ignored/></default-field>
             </field>
-            <field name="quantityHist"><default-field title=" ">
-                <render-mode><text type="html,vuet"><![CDATA[
-                    <details><summary>${ec.l10n.localize('Quantity History')}</summary>
-                        <table><#list itemQuantityAuditList as auditInfo><tr>
-                            <td>${WebUtilities.encodeHtml(auditInfo.auditLog.newValueText)}</td>
-                            <td>${WebUtilities.encodeHtml(ec.resource.expand('UsernameTemplate', '', auditInfo.userAccount))}</td>
-                            <td>${WebUtilities.encodeHtml(ec.l10n.format(auditInfo.auditLog.changedDate, 'yyyy-MM-dd HH:mm'))}</td>
-                            <td>${WebUtilities.encodeHtml(auditInfo.changeReasonEnum?.description ?? auditInfo.auditLog.changeReason ?? '')}</td>
-                        </tr></#list></table>
-                    </details>
-                ]]></text><text type="qvt"><![CDATA[
-                    <div class="text-primary cursor-pointer">${ec.l10n.localize('Quantity History')}<q-tooltip>
-                        <div>${ec.resource.expand('Quantity History for Item ${orderItemSeqId}', null)}</div>
-                        <table style="width:100%;"><#list itemQuantityAuditList as auditInfo><tr>
-                            <td class="text-right">${auditInfo.auditLog.newValueText}</td>
-                            <td class="text-center">${ec.resource.expand('UsernameTemplate', '', auditInfo.userAccount)}</td>
-                            <td class="text-center">${ec.l10n.format(auditInfo.auditLog.changedDate, 'yyyy-MM-dd HH:mm')}</td>
-                            <td class="text-center">${auditInfo.changeReasonEnum?.description ?? auditInfo.auditLog.changeReason ?? ''}</td>
-                        </tr></#list></table>
-                    </q-tooltip></div>
-                ]]></text></render-mode>
-            </default-field></field>
             <field name="quantityCancelled"><default-field title="Qty Cancelled"><display/></default-field></field>
             <field name="itemQuantityNotShipped"><default-field title="Qty Not Shipped"><display format="#,##0.###"/></default-field></field>
             <!--
@@ -200,12 +166,48 @@ along with this software (see the LICENSE.md file). If not, see
                 <field-ref name="itemTypeEnumId"/><field-ref name="productId"/>
                 <fields-not-referenced/>
                 <field-row><field-ref name="unitAmount"/><field-ref name="unitListPrice"/></field-row>
-                <field-row><field-ref name="unitAmountHist"/><field-ref name="standardCost"/></field-row>
+                <field-row><field-ref name="priceOverrideReason"/><field-ref name="priceFromText"/></field-row>
+                <field-ref name="standardCost"/>
                 <field-row><field-ref name="quantity"/><field-ref name="quantity_changeReason"/></field-row>
-                <field-row><field-ref name="quantityHist"/><field-ref name="quantityCancelled"/></field-row>
+                <field-ref name="quantityCancelled"/>
                 <field-row><field-ref name="itemQuantityNotShipped"/><field-ref name="itemNotBilled"/></field-row>
                 <field-ref name="submitButton"/>
             </field-layout>
         </form-single>
+
+        <!-- behind the order line's row (§5.4): its reservations with their lots, its returns, its price and quantity history -->
+        <section name="ItemReservationsSection" condition="resInfoList?.length"><widgets>
+            <label text="Reservations" type="h6"/>
+            <form-list name="ItemReservations" list="resInfoList" skip-form="true" paginate="false">
+                <field name="assetId" from="resInfo.existingRes.assetId"><default-field title="Asset"><display/></default-field></field>
+                <field name="productId" from="resInfo.assetLot?.productId"><default-field title="Product"><display/></default-field></field>
+                <field name="quantity" from="resInfo.existingRes.quantity" align="right"><default-field title="Reserved"><display format="#,##0.###"/></default-field></field>
+                <field name="quantityNotAvailable" from="resInfo.existingRes.quantityNotAvailable" align="right"><default-field title="Not Available">
+                    <display format="#,##0.###" style="${toDecimal(quantityNotAvailable ?? 0).isZero() ? '' : 'text-danger'}"/></default-field></field>
+                <field name="quantityNotIssued" from="resInfo.existingRes.quantityNotIssued" align="right"><default-field title="Not Issued"><display format="#,##0.###"/></default-field></field>
+                <field name="lot" from="resInfo.assetLot?.lotId ? ec.resource.expand('LotNameTemplate', '', resInfo.assetLot) : ''"><default-field title="Lot"><display/></default-field></field>
+            </form-list>
+            <label text="Multiple lots ${Array.from(lotIdSet || []).join(', ')}" condition="singleLot &amp;&amp; Array.from(lotIdSet || []).length &gt; 1" type="div" style="text-danger"/>
+            <label text="Oldest lot ${ec.l10n.format(oldestLotExpire, 'yyyy-MM-dd')} older than last lot expire ${ec.l10n.format(newerThanExpireDate, 'yyyy-MM-dd')}"
+                    condition="newerInventory &amp;&amp; newerThanExpireDate != null &amp;&amp; oldestLotExpire != null &amp;&amp; oldestLotExpire &lt; newerThanExpireDate"
+                    type="div" style="text-danger"/>
+        </widgets></section>
+        <section name="ItemReturnsSection" condition="Array.from(returnIdSet || []).length"><widgets>
+            <label text="${ec.l10n.localize('Returns')}: ${Array.from(returnIdSet).join(', ')} · ${ec.l10n.localize('Returnable')} ${ec.l10n.format(returnableOut?.returnableQuantity ?? 0, '#,##0.###')}" type="div"/>
+        </widgets></section>
+        <section name="ItemHistorySection" condition="itemUnitAmountAuditList?.length || itemQuantityAuditList?.length"><actions>
+            <set field="itemHistoryList" from="[...Array.from(itemUnitAmountAuditList || []).map(row => Object.assign({what: ec.l10n.localize('Price'),
+                    value: ec.l10n.formatCurrency(row.auditLog.newValueText, orderHeader.currencyUomId, 3)}, row)),
+                ...Array.from(itemQuantityAuditList || []).map(row => Object.assign({what: ec.l10n.localize('Quantity'), value: row.auditLog.newValueText}, row))]"/>
+        </actions><widgets>
+            <label text="History" type="h6"/>
+            <form-list name="ItemHistory" list="itemHistoryList" skip-form="true" paginate="false">
+                <field name="changedDate" from="auditLog.changedDate"><default-field title="Date"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                <field name="what"><default-field title="Changed"><display/></default-field></field>
+                <field name="value" align="right"><default-field title="To"><display/></default-field></field>
+                <field name="username" from="ec.resource.expand('UsernameTemplate', '', userAccount)"><default-field title="By"><display/></default-field></field>
+                <field name="reason" from="changeReasonEnum?.description ?? auditLog.changeReason ?? ''"><default-field title="Reason"><display/></default-field></field>
+            </form-list>
+        </widgets></section>
     </widgets>
 </screen>

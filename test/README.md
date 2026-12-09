@@ -70,6 +70,9 @@ The regression suite (`test/`):
   orders, late and delivered-not-billed included; the quick filter by id (an `_` itself), their ref and party name; one qvt
   render (the queues, the part-level selection, the peek key); the selection's actions on order parts (a refused status, a
   Send of a sales order refused, one part of two held alone).
+- `OrderDetailActions`: Order Detail's Hold dialog holds through `hold#Order` with its type and reason (none refused), one html
+  render while held (band, keys, the hold's box, Price From), Release with a comment then Approve; a row's entered price needs
+  its reason, the entry row's line keeps it; Find Order's New dialogs make a purpose-bound sales order, quote and purchase order.
 - `ListPresets`: every Marble preset names a list of its screen and that list's fields, listed for ADMIN and the full
   group; the selected-row actions of Find Return and Find Request, one done and one refused by status each.
 - `ListAccess`: as a `MarbleErpSell` and `MarbleErpWork` user with authorization on, Find Order's selection approves the
@@ -114,6 +117,10 @@ existing`) and pass `--server <url>`; `--param user=` and `--param password=` ov
 - `FindScreens` (in `acceptance/client/`): a row for every `Find*.xml` with a list, Find Options and no required
   parameter (or the one `--param screen=` names), checking the page, the list and overflow. It is a layout smoke, not a
   check of rows.
+- `OrderHoldWalk`, `OrderChangeWalk`, `OrderHoldTerminal`, `OrderChangeTerminal` (in `acceptance/client/`): the order lead
+  tasks, hold and release, change an order (the entry row; propose, approve by another user, apply), as `MarbleErpSell` and
+  `MarbleErpBuy` users of `acceptance/OrderLeadTaskFixtures`, in Chromium and over SSH's `agent-apps` at 132x43 (the suite's
+  server turns its SSH on).
 
 Every row fails on page problems (uncaught exceptions, console errors, HTTP 400 and up, render errors), leaving
 `failed-<feature>-<n>.png` and `.txt`. Output goes to `runtime/tmp/test-client/<time>-<pid>/` or `--out <dir>`. With no

@@ -70,6 +70,24 @@ function run(items, verb) {
     return {done, refused: results.length - done, results}
 }
 
+// Reports the results of a batch service that acted on each selected row itself (each {label, ok, message}), as run()
+// reports its items: a success message for a row done, a warning with the reason for one refused.
+// Returns {done, refused, results}.
+function report(rows, verb) {
+    const results = Array.from(rows || []).map(row => ({
+        label: row.label,
+        ok: !!row.ok,
+        message: row.ok ? "" : row.message || ""
+    }))
+    for (const result of results) {
+        if (result.ok) ec.message.addMessage(`${result.label} ${verb}`, "success")
+        else ec.message.addMessage(`${result.label} not ${verb}: ${result.message}`, "warning")
+    }
+    if (!results.length) ec.message.addMessage("Nothing selected", "warning")
+    const done = results.filter(result => result.ok).length
+    return {done, refused: results.length - done, results}
+}
+
 // A status's description, for a refusal
 function statusText(statusId) {
     return ec.entity.find("moqui.basic.StatusItem").condition("statusId", statusId).useCache(true).one()?.description || statusId
@@ -91,4 +109,4 @@ function byStatus(selected, {entityName, idField, statusField = "statusId", labe
     return items
 }
 
-;({keys, keepJson, kept, run, statusText, byStatus})
+;({keys, keepJson, kept, run, report, statusText, byStatus})
