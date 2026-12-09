@@ -15,7 +15,9 @@ along with this software (see the LICENSE.md file). If not, see
 <entity-facade-xml type="seed-initial">
     <moqui.basic.Enumeration description="Marble ERP App" enumId="UgtMarbleErp" enumTypeId="UserGroupType"/>
 
-    <!-- Administrators User Group -->
+    <!-- Administrators User Group: kept as it was for the accounts in it; MarbleErpFull (ZmeMarbleErpSetupGroupsData.xml) is
+        the group to give for full access. Its grants of PAYMENT_NUMBER_VIEW and ACCOUNTING_POSTED_EDIT and its registry rows
+        are in ZmeMarbleErpSetupPermissionData.xml (seed, so a database made before them gets them) -->
     <userGroups userGroupId="MarbleErpAdmin" description="Marble ERP Administrators" groupTypeEnumId="UgtMarbleErp">
         <permissions userPermissionId="INVOICE_APPROVE" fromDate="0"/>
         <permissions userPermissionId="ORDER_APPROVE" fromDate="0"/>
@@ -37,18 +39,21 @@ along with this software (see the LICENSE.md file). If not, see
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
     </artifactGroups>
 
-    <!-- Root screen (no inherit) and general screens group, for all non-admin user groups -->
+    <!-- Root screen (no inherit) and general screens group, for all non-admin user groups: the seven menu-group groups of
+        ZmeMarbleErpSetupGroupsData.xml are allowed it, and their areas on their own; Quick Search is the palette's full results
+        page -->
     <artifactGroups artifactGroupId="MarbleErpApp" description="Marble ERP App Access">
         <artifacts artifactName="component://mr-marble/screen/marble.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="N"/>
         <artifacts artifactName="component://mr-marble/screen/marble/dashboard.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
+        <artifacts artifactName="component://mr-marble/screen/SimpleScreens/QuickSearch.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <artifacts artifactName="component://mr-marble/screen/SimpleScreens/QuickLookup.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <artifacts artifactName="component://mr-marble/screen/SimpleScreens/Search.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <artifacts artifactName="component://mr-marble/screen/SimpleScreens/SimpleReport/QuickViewReport.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
     </artifactGroups>
 
     <!-- ========== User Groups ========== -->
-    <!-- NOTE: see SimpleScreensSetupData.xml for Artifact Groups for parts of SimpleScreens -->
-    <!-- TODO: revisit and redesign role specific groups, variation on those in PopCommerceAaaSetupData.xml -->
+    <!-- The full-access group and one group per menu group are in ZmeMarbleErpSetupGroupsData.xml; the artifact groups of
+        the parts of SimpleScreens are in SimpleScreensSetupData.xml -->
 
     <!-- ========== DataDocument Links ========== -->
 

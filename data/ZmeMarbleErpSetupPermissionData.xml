@@ -13,9 +13,24 @@ along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
 <!-- Seed (loaded on every seed load, so a database made before it gets it too); after ZmeMarbleErpSetupData.xml, which makes
-    the group. Marble ERP administrators see a payment method's whole card and bank numbers on Party › Payment Methods' edit
-    form (Mantle's PAYMENT_NUMBER_VIEW, 10-seed/Accounting.xml; the owner's call of Nov 16, 2026, SEC-BAP-04), as before
-    with CARD_NUMBER_EDIT, which now only types a new card number. -->
+    the group and its bundle. Marble ERP administrators see a payment method's whole card and bank numbers on Party ›
+    Payment Methods' edit form (Mantle's PAYMENT_NUMBER_VIEW, 10-seed/Accounting.xml; the owner's call of Nov 16, 2026,
+    SEC-BAP-04), as before with CARD_NUMBER_EDIT, which now only types a new card number. -->
 <entity-facade-xml type="seed">
     <moqui.security.UserGroupPermission userGroupId="MarbleErpAdmin" userPermissionId="PAYMENT_NUMBER_VIEW" fromDate="0"/>
+    <!-- Mantle's posted-ledger tools (un-post, re-post, force post, edit a posted transaction, move an entry, delete a
+        transaction) need ACCOUNTING_POSTED_EDIT since MR-Upgrade D12; Marble ERP administrators keep them as before -->
+    <moqui.security.UserGroupPermission userGroupId="MarbleErpAdmin" userPermissionId="ACCOUNTING_POSTED_EDIT" fromDate="0"/>
+    <!-- the registry's description of MarbleErpAdmin (its bundle is in ZmeMarbleErpSetupData.xml): what it carries and the
+        app it opens, so Admin's access screens show them; it describes and never grants -->
+    <moqui.security.CapabilityBundlePermission userGroupId="MarbleErpAdmin" userPermissionId="INVOICE_APPROVE" capabilityKindEnumId="CpkEdit"/>
+    <moqui.security.CapabilityBundlePermission userGroupId="MarbleErpAdmin" userPermissionId="ORDER_APPROVE" capabilityKindEnumId="CpkEdit"/>
+    <moqui.security.CapabilityBundlePermission userGroupId="MarbleErpAdmin" userPermissionId="CARD_NUMBER_EDIT" capabilityKindEnumId="CpkSensitive"/>
+    <moqui.security.CapabilityBundlePermission userGroupId="MarbleErpAdmin" userPermissionId="FISCAL_REOPEN" capabilityKindEnumId="CpkEdit"/>
+    <moqui.security.CapabilityBundlePermission userGroupId="MarbleErpAdmin" userPermissionId="PAYMENT_NUMBER_VIEW" capabilityKindEnumId="CpkSensitive"/>
+    <moqui.security.CapabilityBundlePermission userGroupId="MarbleErpAdmin" userPermissionId="ACCOUNTING_POSTED_EDIT" capabilityKindEnumId="CpkEdit"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpAdmin" artifactGroupId="MarbleErpAll" description="Marble ERP: every screen"
+            authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_ACTIVE_ORG"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpAdmin" artifactGroupId="MY_ACCOUNT" description="My Account"
+            authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL"/>
 </entity-facade-xml>
