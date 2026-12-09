@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- The queues of Marble's find screens (plan/MR-Upgrade.md §5.3 "Queues", plan/impl-lists-a.md): saved finds each find
+    screen shows as a row of links above its list, and the saved-finds menu, the drawer and the palette list for the groups
+    named. A queue is opened by its id (?formListFindId=), whoever is asking; a group here only lists it. After
+    ZmeMarbleErpSetupGroupsData.xml (the groups). Seed-initial, as the other saved finds and the groups, so an administrator's
+    changes stay. -->
+<entity-facade-xml type="seed-initial">
+    <!-- Order/FindOrder: the find fields of OrderList, with onlyLate and notBilled read by template/order/OrderQueues.js.
+        Each names its statuses, so the list's default window (open statuses, the last 90 days) does not apply. -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_ORD_APPROVE" description="To approve" orderByField="placedDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Sales"/>
+        <fields fieldName="partStatusId" fieldOperator="in" fieldValue="OrderPlaced,OrderProcessing"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpAdmin"/>
+        <userGroups userGroupId="MarbleErpSell"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_ORD_HELD" description="Held" orderByField="placedDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="partStatusId" fieldValue="OrderHold"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpAdmin"/>
+        <userGroups userGroupId="MarbleErpSell"/><userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_ORD_SHIP" description="To ship" orderByField="shipBeforeDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Sales"/>
+        <fields fieldName="partStatusId" fieldValue="OrderApproved"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpAdmin"/>
+        <userGroups userGroupId="MarbleErpSell"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_ORD_INVOICE" description="To invoice" orderByField="placedDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Sales"/>
+        <fields fieldName="partStatusId" fieldOperator="in" fieldValue="OrderApproved,OrderSent,OrderCompleted"/>
+        <fields fieldName="notBilled" fieldValue="true"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpAdmin"/>
+        <userGroups userGroupId="MarbleErpSell"/>
+    </moqui.screen.form.FormListFind>
+    <!-- open orders, not a web store's carts -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_ORD_DRAFTS" description="Drafts" orderByField="-entryDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="partStatusId" fieldValue="OrderOpen"/>
+        <fields fieldName="salesChannelEnumId" fieldValue="ScWeb" fieldNot="Y"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpAdmin"/>
+        <userGroups userGroupId="MarbleErpSell"/><userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PO_APPROVE" description="PO to approve" orderByField="placedDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Purchase"/>
+        <fields fieldName="partStatusId" fieldOperator="in" fieldValue="OrderPlaced,OrderProcessing"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpAdmin"/>
+        <userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PO_SEND" description="PO not sent" orderByField="placedDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Purchase"/>
+        <fields fieldName="partStatusId" fieldValue="OrderApproved"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpAdmin"/>
+        <userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PO_LATE" description="PO late" orderByField="estimatedDeliveryDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Purchase"/>
+        <fields fieldName="partStatusId" fieldOperator="in" fieldValue="OrderApproved,OrderSent"/>
+        <fields fieldName="onlyLate" fieldValue="true"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpAdmin"/>
+        <userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PO_BILL" description="PO received not billed" orderByField="placedDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Purchase"/>
+        <fields fieldName="partStatusId" fieldOperator="in" fieldValue="OrderApproved,OrderSent,OrderCompleted"/>
+        <fields fieldName="notBilled" fieldValue="true"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpAdmin"/>
+        <userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+</entity-facade-xml>
