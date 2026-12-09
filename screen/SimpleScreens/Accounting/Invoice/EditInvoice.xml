@@ -142,7 +142,9 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <!-- sends again only a message of this invoice, as its list finds them, never any message by its id
         (plans/archive/Security-Review-Medium.md SEC-MAIL-64) -->
-    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><actions>
+    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><parameter name="invoiceId" required="true"/><actions>
+        <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
+        <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('invoice', invoiceId)</script>
         <set field="recordEmailMessage" from="null"/>
         <if condition="emailMessageId &amp;&amp; invoiceId">
             <entity-find-one entity-name="mantle.account.invoice.InvoiceEmailMessage" value-field="recordEmailMessage">

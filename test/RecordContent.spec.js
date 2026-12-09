@@ -2,7 +2,9 @@
 // parent's id and its own together, and the parent as the user. On Edit Party and Edit Invoice, as a MarbleErpFull user of
 // one organization with artifact authorization on: another record's content named with the user's own record is refused
 // (CONTENT_UNAVAILABLE), another organization's record with its own content is refused (RECORD_UNAVAILABLE), a request with no
-// parent id is refused (400, a required parameter), and the user's own record's content downloads.
+// parent id is refused (400, a required parameter), and the user's own record's content downloads. The file of a work
+// effort that is no task (an event here; a production run or a project the same) is refused through Task Summary, and
+// another organization's bank account documents are refused while the user's own organization's download.
 // Run: ./moq test mr-marble --spec RecordContent
 const webroot = "component://webroot/screen/webroot.xml"
 const ORG_A = "SPEC_RC_ORG_A",
@@ -59,7 +61,17 @@ spec({
                 invoiceDate: ec.user.nowTimestamp
             })
             make("mantle.account.invoice.InvoiceContent", {invoiceContentId: org + "_IC", invoiceId: org + "_INV", contentLocation: LOCATION})
+            // a bank account of each organization, with a document
+            make("mantle.account.method.PaymentMethod", {paymentMethodId: org + "_BANK", paymentMethodTypeEnumId: "PmtBankAccount", ownerPartyId: org})
+            make("mantle.account.method.PaymentMethodContent", {
+                paymentMethodContentId: org + "_PMC",
+                paymentMethodId: org + "_BANK",
+                contentLocation: LOCATION
+            })
         }
+        // an event (a work effort that is no task, as a production run or a project is not) with a file
+        make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_RC_RUN", workEffortTypeEnumId: "WetEvent", workEffortName: "Spec event"})
+        make("mantle.work.effort.WorkEffortContent", {workEffortContentId: "SPEC_RC_RUN_C", workEffortId: "SPEC_RC_RUN", contentLocation: LOCATION})
         make("mantle.party.Party", {partyId: USER, partyTypeEnumId: "PtyPerson"})
         make("mantle.party.Person", {partyId: USER, firstName: "Spec", lastName: "Full"})
         make("moqui.security.UserAccount", {
@@ -97,11 +109,27 @@ feature("a party's and an invoice's files: only the content of a record the user
     then(r) {
         served(r.partyOwn) && r.partyOwn.errors == ""
         !served(r.partyOtherContent) && r.partyOtherContent.errors.includes("CONTENT_UNAVAILABLE")
-        !served(r.partyOtherRecord) && r.partyOtherRecord.errors != ""
+        !served(r.partyOtherRecord) && r.partyOtherRecord.errors.includes("RECORD_UNAVAILABLE")
         // the parent id is a required parameter: the transition answers 400 before its actions
         !served(r.partyNoParent) && r.partyNoParent.output.includes("Missing required parameter partyId")
         served(r.invoiceOwn) && r.invoiceOwn.errors == ""
         !served(r.invoiceOtherContent) && r.invoiceOtherContent.errors.includes("CONTENT_UNAVAILABLE")
-        !served(r.invoiceOtherRecord) && r.invoiceOtherRecord.errors != ""
+        !served(r.invoiceOtherRecord) && r.invoiceOtherRecord.errors.includes("RECORD_UNAVAILABLE")
+    }
+})
+
+feature("a task's files are a task's only; a bank account's documents are its own organization's", {
+    when() {
+        const bank = "Party/PaymentMethod/EditPaymentMethod/downloadContent"
+        return {
+            runAsTask: download("Task/TaskSummary/downloadContent", {workEffortId: "SPEC_RC_RUN", workEffortContentId: "SPEC_RC_RUN_C"}),
+            bankOwn: download(bank, {paymentMethodId: ORG_A + "_BANK", paymentMethodContentId: ORG_A + "_PMC"}),
+            bankOther: download(bank, {paymentMethodId: ORG_B + "_BANK", paymentMethodContentId: ORG_B + "_PMC"})
+        }
+    },
+    then(r) {
+        !served(r.runAsTask) && r.runAsTask.errors.includes("RECORD_UNAVAILABLE")
+        served(r.bankOwn) && r.bankOwn.errors == ""
+        !served(r.bankOther) && r.bankOther.errors.includes("RECORD_UNAVAILABLE")
     }
 })

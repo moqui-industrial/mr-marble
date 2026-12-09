@@ -19,7 +19,9 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- sends again only a message of this party's, as the list below finds them (by the party's users or its email
         addresses), never any message by its id (plans/archive/Security-Review-Medium.md SEC-MAIL-64) -->
-    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><actions>
+    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><parameter name="partyId" required="true"/><actions>
+        <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
+        <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('party', partyId)</script>
         <entity-find entity-name="moqui.security.UserAccount" list="userAccountList">
             <econdition field-name="partyId"/></entity-find>
         <set field="userIdList" from="userAccountList.map(it => it.userId)"/>

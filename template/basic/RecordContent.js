@@ -18,6 +18,35 @@ function refused(reason, message) {
 const asUser = (entity, conditions) => ec.entity.find(entity).condition(conditions).useCache(false).one()
 const exists = (entity, conditions) => ec.entity.find(entity).condition(conditions).useCache(false).count() > 0
 
+const isInternal = partyId => {
+    const wasDisabled = ec.artifactExecution.disableAuthz()
+    try {
+        return ec.entity.find("mantle.party.PartyRole").condition({partyId, roleTypeId: "OrgInternal"}).useCache(true).count() > 0
+    } finally {
+        if (!wasDisabled) ec.artifactExecution.enableAuthz()
+    }
+}
+// the user's organizations, as the Marble filters read them (Mantle's setup#UserOrganizationInfo)
+function userOrgIds() {
+    if (ec.user.context.filterOrgIds === undefined && ec.user.userId)
+        ec.service.sync().name("mantle.party.PartyServices.setup#UserOrganizationInfo").call()
+    return Array.from(ec.user.context.filterOrgIds || []).map(String)
+}
+// a field's value as compared: a timestamp by its milliseconds (a request's text or number, a row's timestamp), else text
+function keyText(value) {
+    if (value == null) return ""
+    if (typeof value.getTime === "function") return String(value.getTime())
+    return String(value)
+}
+function sameKey(rowValue, asked) {
+    if (rowValue != null && typeof rowValue.getTime === "function") {
+        const text = String(asked ?? "")
+        const parsed = /^\d+$/.test(text) ? Number(text) : ec.l10n.parseTimestamp(text, null)?.getTime()
+        return parsed != null && String(parsed) === keyText(rowValue)
+    }
+    return keyText(rowValue) === keyText(asked)
+}
+
 // whether the user sees the parent record, by its kind
 const parents = {
     task(workEffortId) {
@@ -28,17 +57,22 @@ const parents = {
         } finally {
             if (!wasDisabled) ec.artifactExecution.enableAuthz()
         }
-        if (!task || scope().taskHidden(workEffortId)) return false
-        if (task.workEffortTypeEnumId !== "WetTask") return true
+        // a task only: WorkEffort has no organization filter, and its content is also a production run's, a project's or
+        // a maintenance's, each with its own rule
+        if (!task || task.workEffortTypeEnumId !== "WetTask" || scope().taskHidden(workEffortId)) return false
         return !!ec.resource
             .script("component://mr-marble/template/work/WorkScreens.js")
             .access(workEffortId, task.rootWorkEffortId).visible
     },
     request: requestId => !!asUser("mantle.request.Request", {requestId}) && !scope().requestHidden(requestId),
     party: partyId => !!asUser("mantle.party.Party", {partyId}) && !scope().partyHidden(partyId),
+    // a payment method by its owner: an internal organization's (a bank account's documents) only when it is one of the
+    // user's organizations (filterOrgIds; the ADMIN group, every one); another party's by the party rule
     paymentMethod(paymentMethodId) {
         const method = asUser("mantle.account.method.PaymentMethod", {paymentMethodId})
-        return !!method && !!method.ownerPartyId && parents.party(method.ownerPartyId)
+        if (!method || !method.ownerPartyId) return false
+        if (isInternal(method.ownerPartyId)) return ec.user.isInGroup("ADMIN") || userOrgIds().includes(method.ownerPartyId)
+        return parents.party(method.ownerPartyId)
     },
     agreement: agreementId => !!asUser("mantle.party.agreement.Agreement", {agreementId}),
     invoice: invoiceId => !!asUser("mantle.account.invoice.Invoice", {invoiceId}),
@@ -70,10 +104,26 @@ function content(kind, entity, parentField, parentId, childKeys) {
     // a list, and each field compared again: a find whose conditions hold the whole primary key answers the row by its key
     // alone, so the parent's field would not be checked
     const row = Array.from(ec.entity.find(entity).condition(conditions).useCache(false).list()).find(found =>
-        Object.entries(conditions).every(([field, value]) => String(found[field] ?? "") === String(value))
+        Object.entries(conditions).every(([field, value]) => sameKey(found[field], value))
     )
     if (!row) refused("CONTENT_UNAVAILABLE", "The content is not the record's")
     return row
 }
 
-;({requireParent, content})
+// a wiki blog, when the user may view its page (the framework's get#WikiPageAccess); else a refusal
+function wikiBlog(wikiBlogId) {
+    const blog = wikiBlogId ? ec.entity.find("moqui.resource.wiki.WikiBlog").condition({wikiBlogId}).useCache(false).one() : null
+    if (!blog || !blog.wikiPageId) refused("RECORD_UNAVAILABLE", "The blog is not available")
+    ec.message.pushErrors()
+    let access
+    try {
+        access = ec.service.sync().name("org.moqui.resource.WikiServices.get#WikiPageAccess").parameters({wikiPageId: blog.wikiPageId}).call()
+    } finally {
+        ec.message.clearErrors()
+        ec.message.popErrors()
+    }
+    if (!access?.canView) refused("RECORD_UNAVAILABLE", "The blog is not available")
+    return blog
+}
+
+;({requireParent, content, wikiBlog})

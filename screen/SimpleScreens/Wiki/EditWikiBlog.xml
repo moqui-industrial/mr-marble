@@ -28,8 +28,10 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="getSpacePages" location="component://mr-marble/screen/SimpleScreens/Wiki/wiki.xml"/>
     <transition name="downloadSmallImage" read-only="true">
+        <parameter name="wikiBlogId" required="true"/>
         <actions>
-            <entity-find-one entity-name="moqui.resource.wiki.WikiBlog" value-field="wikiBlog"/>
+            <!-- a blog's image only for a user who may view its page (get#WikiPageAccess; template/basic/RecordContent.js) -->
+            <set field="wikiBlog" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').wikiBlog(wikiBlogId)"/>
             <script>ec.web.sendResourceResponse(wikiBlog?.smallImageLocation)</script>
         </actions>
         <default-response type="none"/>
