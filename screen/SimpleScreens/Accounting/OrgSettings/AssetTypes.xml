@@ -86,24 +86,49 @@ along with this software (see the LICENSE.md file). If not, see
             </form-single>
         </container-dialog>
 
-        <form-list name="AllConfigList" list="allConfigList" transition="updateConfig" extends="AddConfigForm">
-            <field name="assetTypeGlAccountId"><default-field><hidden/></default-field></field>
-            <field name="assetTypeEnumId"><default-field><ignored/></default-field></field>
-            <field name="classEnumId"><default-field><ignored/></default-field></field>
-
+        <!-- the mappings as a display list, a line a row, each changed in its dialog; the other accounts are in the column picker -->
+        <form-list name="AllConfigList" list="allConfigList" skip-form="true" select-columns="true">
             <field name="assetTypeDescription"><default-field title="Asset Type"><display/></default-field></field>
             <field name="assetClassDescription"><default-field title="Asset Class"><display/></default-field></field>
+            <field name="assetGlAccountId"><default-field title="Asset Account">
+                <display-entity entity-name="mantle.ledger.account.GlAccount" text="GlAccountNameTemplate"/></default-field></field>
+            <field name="receiptGlAccountId"><default-field title="Receipt Account">
+                <display-entity entity-name="mantle.ledger.account.GlAccount" text="GlAccountNameTemplate"/></default-field></field>
+            <field name="issuanceGlAccountId"><default-field title="Issuance Account">
+                <display-entity entity-name="mantle.ledger.account.GlAccount" text="GlAccountNameTemplate"/></default-field></field>
+            <field name="transferGlAccountId"><default-field title="Transfer Account">
+                <display-entity entity-name="mantle.ledger.account.GlAccount" text="GlAccountNameTemplate"/></default-field></field>
+            <field name="accDepreciationGlAccountId"><default-field title="Accumulated Depr Account">
+                <display-entity entity-name="mantle.ledger.account.GlAccount" text="GlAccountNameTemplate"/></default-field></field>
+            <field name="depreciationGlAccountId"><default-field title="Depreciation Account">
+                <display-entity entity-name="mantle.ledger.account.GlAccount" text="GlAccountNameTemplate"/></default-field></field>
+            <field name="profitGlAccountId"><default-field title="Profit Account">
+                <display-entity entity-name="mantle.ledger.account.GlAccount" text="GlAccountNameTemplate"/></default-field></field>
+            <field name="lossGlAccountId"><default-field title="Loss Account">
+                <display-entity entity-name="mantle.ledger.account.GlAccount" text="GlAccountNameTemplate"/></default-field></field>
+            <field name="foundGlAccountId"><default-field title="Found Account">
+                <display-entity entity-name="mantle.ledger.account.GlAccount" text="GlAccountNameTemplate"/></default-field></field>
+            <field name="shrinkageGlAccountId"><default-field title="Shrinkage Account">
+                <display-entity entity-name="mantle.ledger.account.GlAccount" text="GlAccountNameTemplate"/></default-field></field>
+            <field name="receiptTransTypeEnumId"><default-field title="Receipt TX Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+            <field name="issuanceTransTypeEnumId"><default-field title="Issuance TX Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+            <field name="editButton"><default-field title="">
+                <container-dialog id="EditConfig_${assetTypeGlAccountId}" button-text="Edit" title="${assetTypeDescription} ${assetClassDescription ?? ''}">
+                    <form-single name="EditConfigForm" transition="updateConfig" extends="AddConfigForm">
+                        <field name="assetTypeGlAccountId"><default-field><hidden/></default-field></field>
+                        <field name="assetTypeEnumId"><default-field><ignored/></default-field></field>
+                        <field name="classEnumId"><default-field><ignored/></default-field></field>
+                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </default-field></field>
 
-            <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-
-            <form-list-column><field-ref name="assetTypeDescription"/><field-ref name="assetClassDescription"/></form-list-column>
-            <form-list-column><field-ref name="assetGlAccountId"/><field-ref name="receiptGlAccountId"/>
-                <field-ref name="issuanceGlAccountId"/><field-ref name="transferGlAccountId"/></form-list-column>
-            <form-list-column><field-ref name="receiptTransTypeEnumId"/><field-ref name="issuanceTransTypeEnumId"/></form-list-column>
-            <form-list-column><field-ref name="accDepreciationGlAccountId"/><field-ref name="depreciationGlAccountId"/></form-list-column>
-            <form-list-column><field-ref name="profitGlAccountId"/><field-ref name="lossGlAccountId"/></form-list-column>
-            <form-list-column><field-ref name="foundGlAccountId"/><field-ref name="shrinkageGlAccountId"/></form-list-column>
-            <form-list-column><field-ref name="submitButton"/></form-list-column>
+            <form-list-column><field-ref name="assetTypeDescription"/></form-list-column>
+            <form-list-column><field-ref name="assetClassDescription"/></form-list-column>
+            <form-list-column><field-ref name="assetGlAccountId"/></form-list-column>
+            <form-list-column><field-ref name="receiptGlAccountId"/></form-list-column>
+            <form-list-column><field-ref name="issuanceGlAccountId"/></form-list-column>
+            <form-list-column><field-ref name="editButton"/></form-list-column>
         </form-list>
     </widgets>
 </screen>
