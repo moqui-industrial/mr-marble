@@ -50,16 +50,6 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getTaskResolutions" read-only="true">
-        <actions>
-            <entity-find entity-name="moqui.basic.Enumeration" list="enumList" cache="true">
-                <econdition field-name="enumTypeId" value="WorkEffortResolution"/>
-                <order-by field-name="description"/>
-            </entity-find>
-            <script>ec.web.sendJsonResponse(Object.fromEntries(Array.from(enumList).map(item => [item.enumId, item.description])))</script>
-        </actions>
-        <default-response type="none"/>
-    </transition>
     <transition name="setStatus"><service-call name="mantle.work.TaskServices.set#TaskStatus"
             in-map="{workEffortId:workEffortId, statusId:statusId, resolutionEnumId:resolutionEnumId || null}"/>
         <default-response url="."/><error-response url="."/></transition>
@@ -345,9 +335,14 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="estimatedCompletionDate"><default-field title="Due"><display format="yyyy-MM-dd"/></default-field></field>
             <field name="resolutionText"><default-field title="Resolution">
                 <section name="ResolutionEdit" condition="canUpdate"><widgets>
+                    <!-- the choices in the element, so the terminal's editor has them too (an editable-load is the browser's only) -->
                     <editable id="TaskResolution" text="${resolutionEnum?.description ?? ''}" transition="updateTaskResolution"
-                            parameter-name="resolutionEnumId" widget-type="select" parameter-map="{workEffortId:workEffortId}">
-                        <editable-load transition="getTaskResolutions"/></editable>
+                            parameter-name="resolutionEnumId" widget-type="select" value="${task.resolutionEnumId ?? ''}"
+                            parameter-map="{workEffortId:workEffortId}" display-if-empty="true">
+                        <entity-options key="${enumId}" text="${description}">
+                            <entity-find entity-name="moqui.basic.Enumeration" cache="true">
+                                <econdition field-name="enumTypeId" value="WorkEffortResolution"/><order-by field-name="description"/></entity-find>
+                        </entity-options></editable>
                 </widgets><fail-widgets><label text="${resolutionEnum?.description ?? ''}"/></fail-widgets></section>
             </default-field></field>
             <field name="estimatedWorkTime"><default-field title="Estimated"><display format="#,##0.##"/></default-field></field>
