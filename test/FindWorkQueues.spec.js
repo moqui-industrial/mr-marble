@@ -197,6 +197,14 @@ spec({
             holdReasonEnumId: "IhrApReview",
             placedDate: ec.user.nowTimestamp
         })
+        // a warehouse of each organization, a shipment's origin (out) or destination (in): Mantle's cancel#Shipment finds a
+        // person's shipment by its facility
+        for (const ownerPartyId of [ORG, OTHER_ORG])
+            make("mantle.facility.Facility", {
+                facilityId: ownerPartyId + "_WH",
+                facilityTypeEnumId: "FcTpWarehouse",
+                ownerPartyId
+            })
         for (const [shipmentId, shipmentTypeEnumId, statusId, fromPartyId, toPartyId, dates] of Object.values(SHIPMENTS)) {
             make(
                 "mantle.shipment.Shipment",
@@ -206,7 +214,12 @@ spec({
                 )
             )
             // a route segment, which Find Shipment's view joins
-            make("mantle.shipment.ShipmentRouteSegment", {shipmentId, shipmentRouteSegmentSeqId: "01"})
+            const incoming = shipmentTypeEnumId === "ShpTpPurchase"
+            make("mantle.shipment.ShipmentRouteSegment", {
+                shipmentId,
+                shipmentRouteSegmentSeqId: "01",
+                [incoming ? "destinationFacilityId" : "originFacilityId"]: (incoming ? toPartyId : fromPartyId) + "_WH"
+            })
         }
         const johnPartyId = sys(
             () => ec.entity.find("moqui.security.UserAccount").condition("username", "john.doe").one().partyId
