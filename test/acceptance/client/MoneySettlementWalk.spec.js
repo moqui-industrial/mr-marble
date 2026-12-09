@@ -91,12 +91,12 @@ feature("in the terminal at 132 x 43: one payment applied to two invoices, revie
         overlayText(entry).includes("Apply")
         screenText(entry).includes("WALK_MNY_INV1_T")
         screenText(entry).includes("WALK_MNY_INV2_T")
+        // the review comes back in the same dialog, which the terminal opens as the page comes (_openDialog)
         const reviewed = apps.command("do Review")
         reviewed.ok
         !!reviewed.parameters.settlePreviewId
-        screenText(reviewed).includes("A settlement review is waiting")
-        const review = apps.command("do Apply")
-        screenText(review).includes("Open after")
+        overlayText(reviewed).includes("Apply")
+        screenText(reviewed).includes("Open after")
         const applied = apps.command("do ApplySettlement.submitButton")
         applied.ok
         applied.message.includes("Applied: 2 application(s)")
