@@ -28,39 +28,71 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <actions>
+        <!-- the queues (saved finds) with their counts, and the quick filter (MR-Upgrade §5.3) -->
+        <script><![CDATA[
+            const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            queueLinks = listFind.queueLinks([{id: 'MARBLE_FAC_WAREHOUSE', label: 'Warehouses'}, {id: 'MARBLE_FAC_PRODUCTION', label: 'Plants and lines'},
+                    {id: 'MARBLE_FAC_STORE', label: 'Retail stores'}], formListFindId,
+                (id) => listFind.queueFind('mantle.facility.Facility', id, {keyFields: 'facilityId'}).count(), {cacheName: 'FindFacility'})
+            facilityListCondition = listFind.quickCondition(quickFilter, ['facilityId', 'pseudoId', 'facilityName'], ['ownerPartyId'])
+        ]]></script>
         <entity-find entity-name="mantle.facility.Facility" list="facilityList">
-            <search-form-inputs default-order-by="facilityName"/></entity-find>
+            <search-form-inputs default-order-by="facilityName"/>
+            <econdition-object field="facilityListCondition"/>
+        </entity-find>
     </actions>
     <widgets>
-        <container-dialog id="NewFacilityDialog" button-text="New Facility">
-            <form-single name="NewFacilityForm" transition="createFacility">
-                <field name="pseudoId"><default-field title="ID"><text-line size="15"/></default-field></field>
-                <field name="facilityName"><default-field required="true"><text-line/></default-field></field>
-                <field name="facilityTypeEnumId"><default-field title="Facility Type">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="FacilityType"/><set field="noCurrentSelectedKey" value="FcTpWarehouse"/></widget-template-include>
-                </default-field></field>
-                <field name="ownerPartyId"><default-field title="Owner"><drop-down>
-                    <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
+        <!-- one line: the queues, then the quick filter, New and the shipping setup (MR-Upgrade §5.3) -->
+        <container-row id="FacilityListHead"><row-col lg="7" md="6">
+            <container id="FacilityQueues" style="row">
+                <section-iterate name="FacilityQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+        </row-col><row-col lg="5" md="6" style="text-right">
+            <container id="FacilityListTools" style="row">
+                <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
+                    <field name="quickFilter"><default-field title="Facility, name or owner"><text-line size="24"/></default-field></field>
+                    <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+                <container-dialog id="NewFacilityDialog" button-text="New Facility">
+                    <form-single name="NewFacilityForm" transition="createFacility">
+                        <field name="pseudoId"><default-field title="ID"><text-line size="15"/></default-field></field>
+                        <field name="facilityName"><default-field required="true"><text-line/></default-field></field>
+                        <field name="facilityTypeEnumId"><default-field title="Facility Type">
+                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                <set field="enumTypeId" value="FacilityType"/><set field="noCurrentSelectedKey" value="FcTpWarehouse"/></widget-template-include>
+                        </default-field></field>
+                        <field name="ownerPartyId"><default-field title="Owner"><drop-down>
+                            <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
 
-                <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
-        <link url="../BoxTypes" text="Box Types"/>
-        <link url="../CarrierShipMethods" text="Carrier Ship Methods"/>
+                        <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <button-menu text="More" icon="sym_o_more_horiz" btn-type="default">
+                    <link url="../BoxTypes" text="Box Types"/>
+                    <link url="../CarrierShipMethods" text="Carrier Ship Methods"/>
+                </button-menu>
+            </container>
+        </row-col></container-row>
 
+        <!-- One line a row (MR-Upgrade §5.3); the rest in the column picker -->
         <form-list name="FacilityListForm" list="facilityList" skip-form="true" header-dialog="true" select-columns="true"
-                   saved-finds="true" show-csv-button="true">
-            <field name="pseudoId">
+                   saved-finds="true" show-csv-button="true" row-open-field="pseudoId">
+            <field name="pseudoId" print-width="14" print-width-type="characters">
                 <header-field title="Facility ID" show-order-by="case-insensitive"><text-find size="15" hide-options="true"/></header-field>
                 <default-field><link url="editFacility" text="${pseudoId}" link-type="anchor"/></default-field>
             </field>
-            <field name="facilityName">
+            <field name="facilityName" print-width="30" print-width-type="percent">
                 <header-field title="Name" show-order-by="case-insensitive"><text-find size="50" hide-options="true"/></header-field>
                 <default-field><link url="editFacility" text="${facilityName}" link-type="anchor"/></default-field>
             </field>
 
-            <field name="facilityTypeEnumId">
+            <field name="facilityTypeEnumId" print-width="14" print-width-type="percent">
                 <header-field title="Type" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                         <set field="enumTypeId" value="FacilityType"/><set field="allowEmpty" value="true"/></widget-template-include>
@@ -73,8 +105,25 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field>
             </field>
 
-            <field name="submitButton"><header-field title="Find"><submit/></header-field>
-                <default-field><display text=" "/></default-field></field>
+            <field name="parentFacilityId"><header-field title="Parent" show-order-by="true"><text-find size="15" hide-options="true"/></header-field>
+                <default-field><display-entity entity-name="mantle.facility.Facility" text="FacilityNameTemplate"/></default-field></field>
+            <field name="openedDate"><header-field title="Opened" show-order-by="true"><date-period/></header-field>
+                <default-field><display format="yyyy-MM-dd"/></default-field></field>
+
+            <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
+
+            <columns>
+                <column><field-ref name="pseudoId"/></column>
+                <column><field-ref name="facilityName"/></column>
+                <column><field-ref name="facilityTypeEnumId"/></column>
+                <column><field-ref name="ownerPartyId"/></column>
+                <column><field-ref name="parentFacilityId"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="pseudoId"/></column>
+                <column><field-ref name="facilityName"/></column>
+                <column><field-ref name="facilityTypeEnumId"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

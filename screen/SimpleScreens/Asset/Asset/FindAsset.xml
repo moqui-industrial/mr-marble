@@ -26,6 +26,33 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateProductAcquireCost"><service-call name="mantle.product.AssetServices.update#ProductAcquireCost"/>
         <default-response url="." parameter-map="{productId:productId, facilityId:facilityId}"/></transition>
 
+    <!-- The selected assets (row-selection, MR-Upgrade §5.3): each on its own, in a transaction of its own, with a message for
+        each; an asset not in a status the action starts from (its status flow) is refused here. The service is the one Asset
+        Detail's status links call (update#Asset with the status). -->
+    <transition name="actOnSelected">
+        <parameter name="selectedAssetIds"/><parameter name="selectedAction"/><parameter name="keep"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const ACTIONS = {
+                hold: {verb: 'held', from: ['AstIncoming', 'AstAvailable', 'AstReturned', 'AstDeactivated'], statusId: 'AstOnHold'},
+                release: {verb: 'made available', from: ['AstOnHold', 'AstQuarantine'], statusId: 'AstAvailable'},
+                quarantine: {verb: 'quarantined', from: ['AstIncoming', 'AstAvailable', 'AstOnHold'], statusId: 'AstQuarantine'}
+            }
+            const action = ACTIONS[selectedAction]
+            if (action == null) {
+                ec.message.addError(`No action ${selectedAction} on assets`)
+            } else {
+                selection.run(selection.byStatus(selectedAssetIds, {entityName: 'mantle.product.asset.Asset', idField: 'assetId',
+                    label: (assetId) => `Asset ${assetId}`, from: action.from, service: 'mantle.product.AssetServices.update#Asset',
+                    parameters: (asset) => ({assetId: asset.assetId, statusId: action.statusId})}), action.verb)
+            }
+            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindAsset')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
+
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getLotList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
@@ -35,63 +62,97 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getLocationList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
     <transition-include name="getContainerList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
 
+    <actions>
+        <!-- the queues (saved finds) with their counts, the quick filter, and the find kept by the selected-row actions -->
+        <script><![CDATA[
+            const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            queueLinks = listFind.queueLinks([{id: 'MARBLE_AST_AVAILABLE', label: 'Available'}, {id: 'MARBLE_AST_INCOMING', label: 'Incoming'},
+                    {id: 'MARBLE_AST_HELD', label: 'On hold'}, {id: 'MARBLE_AST_QUARANTINE', label: 'Defective or quarantined'}], formListFindId,
+                (id) => listFind.queueFind('mantle.product.asset.AssetFindView', id, {keyFields: 'assetId'}).count(), {cacheName: 'FindAsset'})
+            assetListCondition = listFind.quickCondition(quickFilter, ['assetId', 'assetName', 'serialNumber', 'pseudoId', 'productName', 'lotNumber'],
+                ['ownerPartyId'])
+            keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
+        ]]></script>
+    </actions>
     <widgets>
-        <link url="../FindSummary" text="Asset Summary Find"/>
-        <link url="../SelectAsset" text="Move Asset"/>
-        <link url="../../Container" text="Containers"/>
-        <link url="../../EditLots" text="Lots"/>
-        <link url="../../AssetPool" text="Pools"/>
+        <!-- one line: the queues, then the quick filter, New and the other asset screens (MR-Upgrade §5.3) -->
+        <container-row id="AssetListHead"><row-col lg="7" md="6">
+            <container id="AssetQueues" style="row">
+                <section-iterate name="AssetQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+        </row-col><row-col lg="5" md="6" style="text-right">
+            <container id="AssetListTools" style="row">
+                <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
+                    <field name="quickFilter"><default-field title="Asset, serial, lot, product or owner"><text-line size="24"/></default-field></field>
+                    <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+                <container-dialog id="NewEquipmentDialog" button-text="New Equipment">
+                    <label text="NOTE: for accounting and other traceability record equipment purchase using a purchase order, incoming shipment, and payable invoice; this form is for existing or third party equipment" type="p"/>
+                    <label text="Use the Asset screen after create for depreciation and other settings." type="p"/>
+                    <form-single name="CreateEquipment" transition="createEquipment">
+                        <field name="assetName"><default-field><text-line size="40"/></default-field></field>
+                        <field name="classEnumId"><default-field title="Asset Class">
+                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                <set field="enumTypeId" value="AssetClass"/></widget-template-include>
+                        </default-field></field>
+                        <field name="productId"><default-field title="Model Product"><drop-down>
+                            <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                        <field name="statusId"><default-field title="Initial Status">
+                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
+                                <set field="statusTypeId" value="Asset"/><set field="noCurrentSelectedKey" value="AstInUse"/></widget-template-include>
+                        </default-field></field>
 
-        <container-dialog id="UpdateProductCostDialog" button-text="Bulk Cost Update">
-            <label text="This will update all GL transactions for this Asset including receipt, issuance, and physical inventory changes."/>
-            <label text="NOTE: this should only be used to correct data as it rewrites the accounting history for this asset. Do not use to change ownership for a business transaction like a sale." type="p"/>
-            <form-single name="UpdateProductCost" transition="updateProductAcquireCost">
-                <field name="productId"><default-field title="Product"><drop-down>
-                    <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
-                <field name="facilityId"><default-field title="Facility"><drop-down allow-empty="true">
-                    <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                        <field name="ownerPartyId"><default-field title="Owner Party"><drop-down>
+                            <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
+                        <field name="facilityId"><default-field title="Facility"><drop-down allow-empty="true">
+                            <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                        <field name="acquiredDate"><default-field><date-time/></default-field></field>
 
-                <field name="receivedDate_from"><default-field title="Received From"><date-time/></default-field></field>
-                <field name="receivedDate_thru"><default-field title="Received Thru"><date-time/></default-field></field>
+                        <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <button-menu text="More" icon="sym_o_more_horiz" btn-type="default">
+                    <link url="../FindSummary" text="Asset Summary Find"/>
+                    <link url="../SelectAsset" text="Move Asset"/>
+                    <link url="../../Container" text="Containers"/>
+                    <link url="../../EditLots" text="Lots"/>
+                    <link url="../../AssetPool" text="Pools"/>
+                    <container-dialog id="UpdateProductCostDialog" button-text="Bulk Cost Update">
+                        <label text="This will update all GL transactions for this Asset including receipt, issuance, and physical inventory changes."/>
+                        <label text="NOTE: this should only be used to correct data as it rewrites the accounting history for this asset. Do not use to change ownership for a business transaction like a sale." type="p"/>
+                        <form-single name="UpdateProductCost" transition="updateProductAcquireCost">
+                            <field name="productId"><default-field title="Product"><drop-down>
+                                <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                            <field name="facilityId"><default-field title="Facility"><drop-down allow-empty="true">
+                                <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down></default-field></field>
 
-                <field name="acquireCost"><default-field><text-line size="10" format="#,##0.00##"/></default-field></field>
-                <field name="ownerPartyId"><default-field title="Owner Party">
-                    <drop-down><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
-                </default-field></field>
-                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
+                            <field name="receivedDate_from"><default-field title="Received From"><date-time/></default-field></field>
+                            <field name="receivedDate_thru"><default-field title="Received Thru"><date-time/></default-field></field>
 
-        <container-dialog id="NewEquipmentDialog" button-text="New Equipment">
-            <label text="NOTE: for accounting and other traceability record equipment purchase using a purchase order, incoming shipment, and payable invoice; this form is for existing or third party equipment" type="p"/>
-            <label text="Use the Asset screen after create for depreciation and other settings." type="p"/>
-            <form-single name="CreateEquipment" transition="createEquipment">
-                <field name="assetName"><default-field><text-line size="40"/></default-field></field>
-                <field name="classEnumId"><default-field title="Asset Class">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="AssetClass"/></widget-template-include>
-                </default-field></field>
-                <field name="productId"><default-field title="Model Product"><drop-down>
-                    <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
-                <field name="statusId"><default-field title="Initial Status">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                        <set field="statusTypeId" value="Asset"/><set field="noCurrentSelectedKey" value="AstInUse"/></widget-template-include>
-                </default-field></field>
+                            <field name="acquireCost"><default-field><text-line size="10" format="#,##0.00##"/></default-field></field>
+                            <field name="ownerPartyId"><default-field title="Owner Party">
+                                <drop-down><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
+                            </default-field></field>
+                            <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </button-menu>
+            </container>
+        </row-col></container-row>
 
-                <field name="ownerPartyId"><default-field title="Owner Party"><drop-down>
-                    <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
-                <field name="facilityId"><default-field title="Facility"><drop-down allow-empty="true">
-                    <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down></default-field></field>
-                <field name="acquiredDate"><default-field><date-time/></default-field></field>
-
-                <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
-
+        <!-- One line a row (MR-Upgrade §5.3): id, product, status, where it is, the quantities, the dates; the rest in the
+            column picker -->
         <form-list name="ListAssets" list="assetList" skip-form="true" header-dialog="true" select-columns="true" saved-finds="true"
-                show-csv-button="true" show-xlsx-button="true">
+                show-csv-button="true" show-xlsx-button="true" row-open-field="assetId">
             <entity-find entity-name="mantle.product.asset.AssetFindView" list="assetList" use-clone="true">
-                <search-form-inputs default-order-by="-receivedDate,-assetId" require-parameters="true"/>
+                <!-- a quick filter is a find of its own -->
+                <search-form-inputs default-order-by="-receivedDate,-assetId" require-parameters="${quickFilter ? 'false' : 'true'}"/>
                 <econditions combine="or">
                     <econdition field-name="acquireCost" operator="is-null" ignore="onlyNoAcquireCost != 'true'"/>
                     <econdition field-name="acquireCost" from="0.0" ignore="onlyNoAcquireCost != 'true'"/>
@@ -105,6 +166,8 @@ along with this software (see the LICENSE.md file). If not, see
                 </econditions>
                 -->
                 <!-- NOTE: at some point consider separate inventory and equipment/supplies screens, filtering here by type -->
+                <!-- the quick filter (ListFind.quickCondition) -->
+                <econdition-object field="assetListCondition"/>
                 <select-field field-name="pseudoId,productName"/>
             </entity-find>
             <row-actions>
@@ -112,12 +175,29 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find-one entity-name="moqui.basic.Uom" value-field="amountUom" cache="true">
                     <field-map field-name="uomId" from="amountUomId"/></entity-find-one>
             </row-actions>
+            <row-selection id-field="assetId" parameter="selectedAssetIds" list-mode="true">
+                <action><form-single name="HoldSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'hold'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Hold"><submit/></default-field></field>
+                </form-single></action>
+                <action><form-single name="ReleaseSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'release'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Make Available"><submit/></default-field></field>
+                </form-single></action>
+                <action><form-single name="QuarantineSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'quarantine'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Quarantine"><submit/></default-field></field>
+                </form-single></action>
+            </row-selection>
 
-            <field name="assetId">
+            <field name="assetId" print-width="12" print-width-type="characters">
                 <header-field title="Asset ID" show-order-by="case-insensitive"><text-find size="15" hide-options="true"/></header-field>
                 <default-field><link url="assetDetail" text="${assetId}" link-type="anchor" condition="assetId"/></default-field>
             </field>
-            <field name="productId">
+            <field name="productId" print-width="24" print-width-type="percent">
                 <header-field title="Product" show-order-by="case-insensitive"><drop-down allow-empty="true">
                     <dynamic-options transition="getProductList" server-search="true" min-length="2"/></drop-down>
                 </header-field>
@@ -128,7 +208,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field>
                 <default-field><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field>
             </field>
-            <field name="acquireCost" align="right"><header-field><range-find size="5"/></header-field>
+            <field name="acquireCost" align="right"><header-field title="Acquire Cost"><range-find size="5"/></header-field>
                 <default-field><display format="#,##0.00"/></default-field></field>
 
             <field name="assetTypeEnumId">
@@ -147,7 +227,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>
-            <field name="statusId">
+            <field name="statusId" print-width="12" print-width-type="percent">
                 <header-field title="Status" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
                         <set field="statusTypeId" value="Asset"/><set field="allowMultiple" value="true"/>
@@ -160,7 +240,7 @@ along with this software (see the LICENSE.md file). If not, see
                         parameter-map="{orderId:acquireOrderId}"/></default-field>
             </field>
 
-            <field name="facilityId">
+            <field name="facilityId" print-width="16" print-width-type="percent">
                 <header-field title="Facility" show-order-by="case-insensitive"><drop-down allow-empty="true">
                     <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down></header-field>
                 <default-field><link url="editFacility" entity-name="mantle.facility.Facility" text="FacilityNameTemplate" link-type="anchor"/></default-field>
@@ -193,32 +273,47 @@ along with this software (see the LICENSE.md file). If not, see
             </field>
 
             <field name="receivedDate"><header-field show-order-by="true"><date-period/></header-field>
-                <default-field><display/></default-field></field>
+                <default-field><display format="yyyy-MM-dd"/></default-field></field>
             <field name="manufacturedDate"><header-field show-order-by="true" title="Mfg Date"><date-period/></header-field>
-                <default-field><display/></default-field></field>
+                <default-field><display format="yyyy-MM-dd"/></default-field></field>
 
-            <field name="availableToPromiseTotal" show-total="true" align="right">
+            <field name="availableToPromiseTotal" show-total="sum" align="right" print-width="9" print-width-type="characters">
                 <header-field title="Available" show-order-by="true"><range-find size="5"/></header-field>
-                <default-field><display text="${ec.l10n.format(availableToPromiseTotal, null)} (${amountUom?.description||'each'})"/></default-field>
+                <default-field><display/></default-field>
             </field>
-            <field name="quantityOnHandTotal" show-total="true" align="right">
+            <field name="quantityOnHandTotal" show-total="sum" align="right" print-width="9" print-width-type="characters">
                 <header-field title="On Hand" show-order-by="true"><range-find size="5"/></header-field>
-                <default-field><display text="${ec.l10n.format(quantityOnHandTotal, null)} (${amountUom?.description||'each'})"/></default-field>
+                <default-field><display/></default-field>
             </field>
+
+            <field name="amountUomId"><default-field title="Unit">
+                <display text="${amountUom?.description || 'each'}"/></default-field></field>
 
             <field name="onlyNoAcquireCost"><header-field title="Acquire Cost">
                 <check><option key="true" text="Only No Cost"/></check></header-field></field>
             <field name="onlyAcquireMatchPo"><header-field title="Acquire Cost">
                 <check><option key="true" text="Only Cost Matches PO Amount"/></check></header-field></field>
 
-            <field name="submitButton"><header-field title="Find"><submit/></header-field>
-                <default-field><link url="assetDetail" text="Detail" link-type="anchor-button" condition="assetId"/></default-field></field>
+            <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
 
-            <form-list-column><field-ref name="submitButton"/></form-list-column>
-            <form-list-column><field-ref name="assetId"/><field-ref name="productId"/><field-ref name="assetTypeEnumId"/><field-ref name="classEnumId"/></form-list-column>
-            <form-list-column><field-ref name="statusId"/><field-ref name="ownerPartyId"/><field-ref name="assetPoolId"/><field-ref name="acquireOrderId"/></form-list-column>
-            <form-list-column><field-ref name="facilityId"/><field-ref name="locationSeqId"/><field-ref name="containerId"/><field-ref name="lotId"/></form-list-column>
-            <form-list-column><field-ref name="receivedDate"/><field-ref name="manufacturedDate"/><field-ref name="availableToPromiseTotal"/><field-ref name="quantityOnHandTotal"/></form-list-column>
+            <columns>
+                <column><field-ref name="assetId"/></column>
+                <column><field-ref name="productId"/></column>
+                <column><field-ref name="statusId"/></column>
+                <column><field-ref name="availableToPromiseTotal"/></column>
+                <column><field-ref name="quantityOnHandTotal"/></column>
+                <column><field-ref name="facilityId"/></column>
+                <column><field-ref name="locationSeqId"/></column>
+                <column><field-ref name="receivedDate"/></column>
+                <column><field-ref name="ownerPartyId"/></column>
+                <column><field-ref name="lotId"/></column>
+                <column><field-ref name="assetTypeEnumId"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="assetId"/></column>
+                <column><field-ref name="statusId"/></column>
+                <column><field-ref name="quantityOnHandTotal"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>
