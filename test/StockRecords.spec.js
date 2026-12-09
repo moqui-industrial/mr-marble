@@ -17,7 +17,8 @@ const ORG = "SPEC_SR_ORG",
     STOCK = "SPEC_SR_STOCK",
     MAKE = "SPEC_SR_MAKE",
     FIN = "SPEC_SR_FIN",
-    RM = "SPEC_SR_RM"
+    RM = "SPEC_SR_RM",
+    OTHER_MAKE = "SPEC_SR_OMAKE"
 const since = "2000-01-01T00:00:00Z"
 const state = {}
 
@@ -81,7 +82,7 @@ function organization(partyId, facilityId) {
     make("mantle.facility.Facility", {facilityId, facilityTypeEnumId: "FcTpWarehouse", ownerPartyId: partyId})
     make("mantle.facility.FacilityLocation", {facilityId, locationSeqId: "PICK1", locationTypeEnumId: "FltPick"})
 }
-function user(partyId, userGroupId) {
+function user(partyId, userGroupId, organizationPartyId = ORG) {
     make("mantle.party.Party", {partyId, partyTypeEnumId: "PtyPerson"})
     make("mantle.party.Person", {partyId, firstName: "Spec", lastName: partyId})
     make("moqui.security.UserAccount", {
@@ -94,7 +95,7 @@ function user(partyId, userGroupId) {
     make("moqui.security.UserGroupMember", {userGroupId, userId: partyId, fromDate: since})
     make("mantle.party.PartyRelationship", {
         fromPartyId: partyId,
-        toPartyId: ORG,
+        toPartyId: organizationPartyId,
         relationshipTypeEnumId: "PrtAgent",
         toRoleTypeId: "OrgInternal",
         fromDate: since
@@ -148,6 +149,7 @@ spec({
                 })
             user(STOCK, "MarbleErpStock")
             user(MAKE, "MarbleErpMake")
+            user(OTHER_MAKE, "MarbleErpMake", OTHER)
             stock("SPEC_SR_A1", ORG, FACILITY)
             stock("SPEC_SR_A2", ORG, FACILITY)
             stock("SPEC_SR_B1", OTHER, OTHER_FACILITY)
@@ -440,6 +442,7 @@ feature("the selected counts, picklists and runs: own changed, another organizat
                 otherCount: count(OTHER_FACILITY),
                 ownLoad: load(FACILITY),
                 otherLoad: load(OTHER_FACILITY),
+                heldLoad: load(FACILITY),
                 legacy
             }
         })
@@ -456,6 +459,10 @@ feature("the selected counts, picklists and runs: own changed, another organizat
                 selectedAction: "start"
             })
         )
+        // a user without SHIPMENT_LOAD_EDIT (Make's) is refused a picklist's start
+        const nonHolder = asUser(MAKE, () =>
+            selected("Shipping/Picklist/FindPicklist/actOnSelected", {selectedPicklistIds: ids.heldLoad, selectedAction: "start"})
+        )
         const runs = asUser(MAKE, () =>
             selected("Manufacturing/Run/FindRun/actOnSelected", {
                 selectedRunIds: order?.workEffortId + "," + ids.legacy,
@@ -470,22 +477,40 @@ feature("the selected counts, picklists and runs: own changed, another organizat
             order,
             counts,
             loads,
+            nonHolder,
             runs,
             ownCount: status("mantle.product.asset.PhysicalInventory", "physicalInventoryId", ids.ownCount),
             otherCount: status("mantle.product.asset.PhysicalInventory", "physicalInventoryId", ids.otherCount),
             ownLoad: status("mantle.work.effort.WorkEffort", "workEffortId", ids.ownLoad),
             otherLoad: status("mantle.work.effort.WorkEffort", "workEffortId", ids.otherLoad),
+            heldLoad: status("mantle.work.effort.WorkEffort", "workEffortId", ids.heldLoad),
             orderStatus: status("mantle.work.effort.WorkEffort", "workEffortId", order?.workEffortId),
             legacyStatus: status("mantle.work.effort.WorkEffort", "workEffortId", ids.legacy)
         }
     },
-    then({ids, order, counts, loads, runs, ownCount, otherCount, ownLoad, otherLoad, orderStatus, legacyStatus}) {
+    then({
+        ids,
+        order,
+        counts,
+        loads,
+        nonHolder,
+        runs,
+        ownCount,
+        otherCount,
+        ownLoad,
+        otherLoad,
+        heldLoad,
+        orderStatus,
+        legacyStatus
+    }) {
         counts.errors == "" && counts.messages.includes(`Count ${ids.ownCount} started`)
         counts.messages.includes(`Count ${ids.otherCount} not started`)
         ownCount == "PIInProgress" && otherCount == "PIInPlanning"
         loads.errors == "" && loads.messages.includes(`Picklist ${ids.ownLoad} started`)
         loads.messages.includes(`Picklist ${ids.otherLoad} not started`)
         ownLoad == "WeInProgress" && otherLoad == "WeInPlanning"
+        heldLoad == "WeInPlanning" &&
+            (nonHolder.errors != "" || nonHolder.messages.includes(`Picklist ${ids.heldLoad} not started`))
         !!order && runs.errors == "" && runs.messages.includes(`Run ${order.workEffortId} cancelled`)
         runs.messages.includes(`Run ${ids.legacy} not cancelled: a legacy run`)
         orderStatus == "WeCancelled" && legacyStatus == "WeInPlanning"
@@ -506,10 +531,26 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
                 toPartyId: "SPEC_SR_CUST",
                 otherPartyOrderId: "SPEC-PO-77"
             })
+            // the customer's shipping address, drawn by the screen's terminal text (ContactInfo.tui.fancy)
+            make("mantle.party.contact.ContactMech", {contactMechId: "SPEC_SR_ADDR", contactMechTypeEnumId: "CmtPostalAddress"})
+            make("mantle.party.contact.PostalAddress", {
+                contactMechId: "SPEC_SR_ADDR",
+                toName: "Spec Receiving Dock",
+                address1: "12 Spec Street",
+                city: "Springfield",
+                postalCode: "12345"
+            })
+            make("mantle.party.contact.PartyContactMech", {
+                partyId: "SPEC_SR_CUST",
+                contactMechId: "SPEC_SR_ADDR",
+                contactMechPurposeId: "PostalShippingDest",
+                fromDate: since
+            })
             make("mantle.shipment.ShipmentRouteSegment", {
                 shipmentId: "SPEC_SR_OUT",
                 shipmentRouteSegmentSeqId: "01",
-                originFacilityId: FACILITY
+                originFacilityId: FACILITY,
+                destPostalContactMechId: "SPEC_SR_ADDR"
             })
             make("mantle.shipment.ShipmentItem", {shipmentId: "SPEC_SR_OUT", productId: FIN, quantity: 3})
         })
@@ -520,6 +561,8 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
         output.includes("Lines 1")
         output.includes("Stock spec " + FIN)
         output.includes("SPEC-PO-77")
+        // the destination address, the screen's own terminal text
+        output.includes("12 Spec Street") && output.includes("To: Spec Receiving Dock")
         output.includes("Edit")
         !output.includes("Shipment Items")
         !output.includes("Error rendering")
@@ -528,7 +571,9 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
 
 // a run's equipment and people through Mantle's production services (store#ProductionEquipment, store#ProductionParty), on a
 // legacy run made on Find Run, which takes its facility's organization so Mantle finds it
-feature("a legacy run's equipment and people go through Mantle: assigned, and the equipment released", {
+// a legacy run made on Find Run has no organization: Mantle scopes its equipment and people by its facility's (MR-Upgrade D6), and
+// refuses its lifecycle (LEGACY_RUN) to a direct post of Edit Run's transition
+feature("a legacy run's equipment and people go through Mantle in its facility's organization; its lifecycle is refused", {
     when() {
         system(() =>
             make("mantle.product.asset.Asset", {
@@ -575,6 +620,20 @@ feature("a legacy run's equipment and people go through Mantle: assigned, and th
                 assetId: "SPEC_SR_EQ1",
                 end: "true"
             })
+            const started = post("Manufacturing/Run/EditRun/transitionRun", {
+                workEffortId: run.workEffortId,
+                operationKey: "spec-sr-legacy-start",
+                expectedRevision: revision(),
+                runAction: "start"
+            })
+            const outsider = asUser(OTHER_MAKE, () =>
+                post("Manufacturing/Run/EditRun/storeEquipment", {
+                    workEffortId: run.workEffortId,
+                    operationKey: "spec-sr-eq-other",
+                    expectedRevision: revision(),
+                    assetId: "SPEC_SR_EQ1"
+                })
+            )
             return {
                 created,
                 run,
@@ -582,17 +641,22 @@ feature("a legacy run's equipment and people go through Mantle: assigned, and th
                 person,
                 stale,
                 released,
+                started,
+                outsider,
+                statusId: one("mantle.work.effort.WorkEffort", {workEffortId: run.workEffortId}).statusId,
                 assigns: rows("mantle.work.effort.WorkEffortAssetAssign", {workEffortId: run.workEffortId}),
                 parties: rows("mantle.work.effort.WorkEffortParty", {workEffortId: run.workEffortId, roleTypeId: "Assignee"})
             }
         })
     },
-    then({created, run, assigned, person, stale, released, assigns, parties}) {
-        created == "" && run?.ownerPartyId == ORG && !run?.productBomId
+    then({created, run, assigned, person, stale, released, started, outsider, statusId, assigns, parties}) {
+        created == "" && run?.ownerPartyId == null && !run?.productBomId
         assigned == "" && person == ""
         stale.includes("REVISION_CHANGED")
         released == ""
         assigns.length == 1 && assigns[0].thruDate != null
         parties.some(row => row.partyId == MAKE)
+        started.includes("LEGACY_RUN") && statusId == run.statusId
+        outsider != ""
     }
 })

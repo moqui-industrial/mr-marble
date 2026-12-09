@@ -17,13 +17,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="parentFacilityId"/>
 
-    <!-- a legacy run is its facility's organization's, as a production order is, so Mantle's production services (its equipment
-        and people) find it in the user's organizations -->
-    <transition name="createProductionRun"><actions>
-        <entity-find-one entity-name="mantle.facility.Facility" value-field="runFacility"/>
-        <service-call name="mantle.work.ManufacturingServices.create#ProductionRun" out-map="context"
-                in-map="Object.assign({}, context, {ownerPartyId:runFacility?.ownerPartyId || null})"/>
-    </actions><default-response url="../EditRun"/></transition>
+    <transition name="createProductionRun"><service-call name="mantle.work.ManufacturingServices.create#ProductionRun"/>
+        <default-response url="../EditRun"/></transition>
     <!-- New Run from a released BOM: template/work/ProductionOrder.xml -->
     <transition-include name="createProductionOrder" location="component://mr-marble/template/work/ProductionOrder.xml"/>
     <transition-include name="getReleasedBoms" location="component://mr-marble/template/work/ProductionOrder.xml"/>
@@ -187,7 +182,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <filter-map-list list="allProdList" to-list="produceList"><field-map field-name="typeEnumId" value="WeptProduce"/></filter-map-list>
                         <order-map-list list="produceList"><order-by field-name="pseudoId"/></order-map-list>
                     </row-actions>
-                    <!-- a production order's lifecycle (actOnSelected); a reason is its own confirmation -->
+                    <!-- a production order's lifecycle (actOnSelected); a reason is Hold's and Cancel's confirmation, Complete asks -->
                     <row-selection id-field="workEffortId" parameter="selectedRunIds" list-mode="true">
                         <action><form-single name="ReleaseSelected" transition="actOnSelected">
                             <field name="selectedAction" from="'release'"><default-field><hidden/></default-field></field>
@@ -221,7 +216,8 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="selectedAction" from="'complete'"><default-field><hidden/></default-field></field>
                             <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                             <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
-                            <field name="submitButton"><default-field title="Complete"><submit/></default-field></field>
+                            <field name="submitButton"><default-field title="Complete"><submit
+                                    confirmation="Complete each selected production order? A completed order takes no more issues or receipts."/></default-field></field>
                         </form-single></action>
                         <action>
                             <dialog button-text="Cancel" title="Cancel the selected runs"/>
