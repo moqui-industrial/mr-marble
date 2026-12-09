@@ -243,10 +243,12 @@ along with this software (see the LICENSE.md file). If not, see
                 </entity-options></drop-down>
             </header-field></field>
             <field name="orderParties"><default-field>
-                <section-iterate name="OtherPartyListSection" list="orderPartyList" entry="partParty"><widgets><container>
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
+                <section-iterate name="OtherPartyListSection" list="orderPartyList" entry="partParty"><widgets>
                     <link url="editParty" link-type="anchor" text="${ec.resource.expand('PartyNameTemplate','',partParty)} - ${partParty.description||'N/A'}"
                             parameter-map="{partyId:partParty.partyId}"/>
-                </container></widgets></section-iterate>
+                    <label text="&lt;br&gt;" encode="false"/>
+                </widgets></section-iterate>
             </default-field></field>
 
             <field name="trackingCode"><header-field><text-find default-operator="begins"/></header-field></field>
@@ -258,9 +260,10 @@ along with this software (see the LICENSE.md file). If not, see
             </header-field></field>
 
             <field name="trackingCodes"><default-field>
-                <section-iterate name="TrackingSprsList" list="sprsList" entry="sprs"><widgets><container>
-                    <label text="${sprs.trackingCode||''}${sprs.returnTrackingCode ? ' R: ' + sprs.returnTrackingCode :''}"/>
-                </container></widgets></section-iterate>
+                <!-- a block label, not a container: the terminal draws no container in a list cell -->
+                <section-iterate name="TrackingSprsList" list="sprsList" entry="sprs"><widgets>
+                    <label type="div" text="${sprs.trackingCode||''}${sprs.returnTrackingCode ? ' R: ' + sprs.returnTrackingCode :''}"/>
+                </widgets></section-iterate>
             </default-field></field>
             <field name="orderIds"><default-field title="Orders">
                 <section-iterate name="OrderSisList" list="orderHeaderList" entry="orderHeader"><widgets>

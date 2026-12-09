@@ -128,10 +128,12 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="idValue"><header-field title="Other ID"><text-find default-operator="begins"/></header-field></field>
 
             <field name="prodAssocFroms"><default-field title="Assoc From">
-                <section-iterate name="AssocFromSection" list="prodAssocFromList" entry="prodAssoc"><widgets><container>
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
+                <section-iterate name="AssocFromSection" list="prodAssocFromList" entry="prodAssoc"><widgets>
                     <link url="editProduct" link-type="anchor" parameter-map="{productId:prodAssoc.productId}"
                             text="${ec.resource.expand('ProductNameTemplate', '', prodAssoc.product)} (${prodAssoc.type?.description||''})"/>
-                </container></widgets></section-iterate>
+                    <label text="&lt;br&gt;" encode="false"/>
+                </widgets></section-iterate>
             </default-field></field>
             <field name="assocFromProductId"><header-field title="Assoc From (Virtual, BOM)">
                 <drop-down allow-multiple="true"><dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down>

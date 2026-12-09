@@ -77,9 +77,11 @@ along with this software (see the LICENSE.md file). If not, see
                       parameter-map="{toPartyId:partyId, statusId:'InvoiceReceived,InvoiceApproved', statusId_op:'in'}"/>
             </default-field></field>
             <field name="paymentMethods"><default-field title="Bank Accounts">
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
                 <section-iterate name="PaymentMethodList" list="paymentMethodList" entry="paymentMethod"><widgets>
-                    <container><link url="paymentMethodTrans" text="${paymentMethod.description || paymentMethod.paymentMethodId}${paymentMethod.ledgerBalance != null &amp;&amp; !toDecimal(paymentMethod.ledgerBalance).isZero() ? ' ' + ec.l10n.format(paymentMethod.ledgerBalance, '#,##0.00') : ''}${paymentMethod.balanceDate ? ' (' + ec.l10n.format(paymentMethod.balanceDate, 'yyyy-MM-dd') + ')' : ''}"
-                            link-type="anchor" parameter-map="{paymentMethodId:paymentMethod.paymentMethodId}"/></container>
+                    <link url="paymentMethodTrans" text="${paymentMethod.description || paymentMethod.paymentMethodId}${paymentMethod.ledgerBalance != null &amp;&amp; !toDecimal(paymentMethod.ledgerBalance).isZero() ? ' ' + ec.l10n.format(paymentMethod.ledgerBalance, '#,##0.00') : ''}${paymentMethod.balanceDate ? ' (' + ec.l10n.format(paymentMethod.balanceDate, 'yyyy-MM-dd') + ')' : ''}"
+                            link-type="anchor" parameter-map="{paymentMethodId:paymentMethod.paymentMethodId}"/>
+                    <label text="&lt;br&gt;" encode="false"/>
                 </widgets></section-iterate>
             </default-field></field>
             <field name="settings"><default-field title="">

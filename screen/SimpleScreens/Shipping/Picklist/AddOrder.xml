@@ -175,10 +175,12 @@ along with this software (see the LICENSE.md file). If not, see
                 <display-entity entity-name="mantle.party.Party" text="${carrierPartyId == '_NA_' ? 'N/A' : pseudoId}"/>
             </default-field></field>
             <field name="shipments"><default-field>
-                <section-iterate name="ShipmentListSection" list="oissList" entry="oiss"><widgets><container>
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
+                <section-iterate name="ShipmentListSection" list="oissList" entry="oiss"><widgets>
                     <link url="shipmentDetail" link-type="anchor" text="${oiss.shipmentId}" parameter-map="{shipmentId:oiss.shipmentId}"/>
                     <label text=" (${ec.l10n.format(oiss.quantityHandled, null)} of ${ec.l10n.format(oiss.shipmentQuantity, null)})"/>
-                </container></widgets></section-iterate>
+                    <label text="&lt;br&gt;" encode="false"/>
+                </widgets></section-iterate>
             </default-field></field>
             <field name="excludeOnPicklist"><header-field title="Exclude On Picklist">
                 <radio><option key="true" text="Yes"/><option key="false" text="No"/></radio>
