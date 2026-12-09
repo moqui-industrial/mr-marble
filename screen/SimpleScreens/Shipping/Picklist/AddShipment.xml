@@ -177,7 +177,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field>
                     <link url="editCustomer" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"
                             link-type="anchor" parameter-map="{partyId:toPartyId}"/>
-                    <label text=" - ${custPcaaList.map(it => it.description).join(', ')}" condition="(custPcaaList?.length > 0)"/>
                 </default-field>
             </field>
             <field name="customerClassificationId"><header-field title="Customer Class">
@@ -188,6 +187,10 @@ along with this software (see the LICENSE.md file). If not, see
                             <order-by field-name="description"/></entity-find></entity-options>
                 </drop-down>
             </header-field></field>
+            <!-- the customer's classes in a column of their own, so a row is one line in the terminal (they were a label after
+                the party's link); not the find's customerClassificationId, which would select the view's classification member -->
+            <field name="toPartyClasses"><default-field title="Customer Class">
+                <display text="${custPcaaList?.map(it => it.description).join(', ') || ''}"/></default-field></field>
 
             <field name="orderPartyId"><header-field>
                 <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
@@ -246,6 +249,7 @@ along with this software (see the LICENSE.md file). If not, see
             <form-list-column><field-ref name="shipmentId"/></form-list-column>
             <form-list-column><field-ref name="statusId"/></form-list-column>
             <form-list-column><field-ref name="toPartyId"/></form-list-column>
+            <form-list-column><field-ref name="toPartyClasses"/></form-list-column>
             <form-list-column><field-ref name="orderIds"/></form-list-column>
             <form-list-column><field-ref name="shipmentTypeEnumId"/></form-list-column>
             <form-list-column><field-ref name="originFacilityId"/></form-list-column>
