@@ -126,7 +126,11 @@ Run Pick Document (a PDF) and Produce Asset's row dialog are not ticked. Work: a
 moved to a project, begun, commented, timed and its time entered; a request reviewed, taken, made a task, and one
 accepted from the selection; a project approved, a milestone added; a rate added; a wiki page created. Not ticked: Task
 Summary and Edit Request (a comment BOSS wrote shows its HTML tags), Project Summary (its tabs leave out Milestones, Wiki
-Pages and Repositories), and the comment, milestone, commit, blog and compare screens not opened.
+Pages and Repositories), and the comment, milestone, commit, blog and compare screens not opened. Setup: a party
+updated and given a phone, the Organization screen's choice and All organizations, the gateways; Setup is refused a
+bank's files. Not ticked: the contact dialogs (their rows' pieces a line each in the terminal), a bank's lines (Setup
+adds a line, which needs no bank permission, and cannot reconcile; Money cannot open them), the agreement, time entry
+and payment dialogs not opened. Catalog, which the Setup menu also holds, is the other batch's.
 
 | Screen | Migrated | Validated |
 | --- | :-: | :-: |
@@ -323,13 +327,13 @@ Pages and Repositories), and the comment, milestone, commit, blog and compare sc
 | `SimpleScreens/Facility/FacilityCalendar` | [x] | [ ] |
 | `SimpleScreens/Facility/FindFacility` | [x] | [ ] |
 | `SimpleScreens/Facility/PrintBoxTypes` | [x] | [ ] |
-| `SimpleScreens/Gateway` | [x] | [ ] |
-| `SimpleScreens/Gateway/Payment` | [x] | [ ] |
-| `SimpleScreens/Gateway/Payment/EditPaymentGateway` | [x] | [ ] |
-| `SimpleScreens/Gateway/Payment/FindPaymentGateway` | [x] | [ ] |
-| `SimpleScreens/Gateway/Shipping` | [x] | [ ] |
+| `SimpleScreens/Gateway` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Gateway/Payment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Gateway/Payment/EditPaymentGateway` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Gateway/Payment/FindPaymentGateway` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Gateway/Shipping` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Gateway/Shipping/EditShippingGateway` | [x] | [ ] |
-| `SimpleScreens/Gateway/Shipping/FindShippingGateway` | [x] | [ ] |
+| `SimpleScreens/Gateway/Shipping/FindShippingGateway` | [x] | TUI (Dec 9) |
 | `SimpleScreens/HumanRes` | [x] | TUI (Dec 9) |
 | `SimpleScreens/HumanRes/dashboard` | [x] | TUI (Dec 9) |
 | `SimpleScreens/HumanRes/EditRateAmounts` | [x] | TUI (Dec 9) |
@@ -354,31 +358,31 @@ Pages and Repositories), and the comment, milestone, commit, blog and compare sc
 | `SimpleScreens/Order/OrderItems` | [x] | [ ] |
 | `SimpleScreens/Order/PrintOrder` | [x] | [ ] |
 | `SimpleScreens/Order/QuickItems` | [x] | [ ] |
-| `SimpleScreens/Party` | [x] | [ ] |
-| `SimpleScreens/Party/EditParty` | [x] | [ ] |
-| `SimpleScreens/Party/EditParty/ExpiredContactOther` | [x] | [ ] |
-| `SimpleScreens/Party/EditParty/ExpiredPostal` | [x] | [ ] |
-| `SimpleScreens/Party/EditParty/FindDuplicates` | [x] | [ ] |
+| `SimpleScreens/Party` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/EditParty` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/EditParty/ExpiredContactOther` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/EditParty/ExpiredPostal` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/EditParty/FindDuplicates` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/EditParty/UpdateContactInfo` | [x] | [ ] |
 | `SimpleScreens/Party/EditParty/UpdatePaymentMethodInfo` | [x] | [ ] |
-| `SimpleScreens/Party/FinancialInfo` | [x] | [ ] |
-| `SimpleScreens/Party/FindParty` | [x] | [ ] |
-| `SimpleScreens/Party/PartyAgreements` | [x] | [ ] |
+| `SimpleScreens/Party/FinancialInfo` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/FindParty` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyAgreements` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/PartyAgreements/EditAgreement` | [x] | [ ] |
-| `SimpleScreens/Party/PartyAgreements/FindAgreement` | [x] | [ ] |
-| `SimpleScreens/Party/PartyCalendar` | [x] | [ ] |
-| `SimpleScreens/Party/PartyEmails` | [x] | [ ] |
-| `SimpleScreens/Party/PartyMessages` | [x] | [ ] |
-| `SimpleScreens/Party/PartyProjects` | [x] | [ ] |
-| `SimpleScreens/Party/PartyRelated` | [x] | [ ] |
-| `SimpleScreens/Party/PartyRequests` | [x] | [ ] |
-| `SimpleScreens/Party/PartyTasks` | [x] | [ ] |
-| `SimpleScreens/Party/PartyTimeEntries` | [x] | [ ] |
+| `SimpleScreens/Party/PartyAgreements/FindAgreement` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyCalendar` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyEmails` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyMessages` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyProjects` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyRelated` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyRequests` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyTasks` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyTimeEntries` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/PartyTimeEntries/EditTimeEntry` | [x] | [ ] |
-| `SimpleScreens/Party/PaymentMethod` | [x] | [ ] |
-| `SimpleScreens/Party/PaymentMethod/EditPaymentMethod` | [x] | [ ] |
-| `SimpleScreens/Party/PaymentMethod/PaymentGatewayResponses` | [x] | [ ] |
-| `SimpleScreens/Party/PaymentMethod/PaymentMethodChecks` | [x] | [ ] |
+| `SimpleScreens/Party/PaymentMethod` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PaymentMethod/EditPaymentMethod` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PaymentMethod/PaymentGatewayResponses` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PaymentMethod/PaymentMethodChecks` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/PaymentMethod/PaymentMethodFiles` | [x] | [ ] |
 | `SimpleScreens/Party/PaymentMethod/PaymentMethodTrans` | [x] | [ ] |
 | `SimpleScreens/Party/PaymentMethod/PaymentMethodTrans/CreatePayment` | [x] | [ ] |
