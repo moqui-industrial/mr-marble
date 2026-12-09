@@ -7,12 +7,13 @@ no ordinary load does for it. A new database needs none of them.
 
 With the server stopped, load the seed type: `./moq load seed` in a checkout, `moqui load types=seed` on an installed
 server. It brings, from mr-marble, the grants of the record codes, quick create and the Organization screen
-(`data/ZmeMarbleErpShellSeedData.xml`), `MarbleErpAdmin`'s added permissions and registry rows
-(`data/ZmeMarbleErpSetupPermissionData.xml`) and the lists' queues (`data/ZmeMarbleListPresetsData.xml`,
-`data/ZmeMarbleListPresetsWorkData.xml`), and from mr-mantle the permissions the moved writes check
+(`data/ZmeMarbleErpShellSeedData.xml`); `MarbleErpAdmin`'s added permissions, Full's and Work's `PROJECT_VIEW_ALL` and
+`PROJECT_MANAGE`, Full's `RECORD_NOTE_ADMIN`, Setup's refusal of a bank's payment files and their registry rows
+(`data/ZmeMarbleErpSetupPermissionData.xml`); and the lists' queues (`data/ZmeMarbleListPresetsData.xml`,
+`data/ZmeMarbleListPresetsWorkData.xml`); and from mr-mantle the permissions the moved writes check
 (`ACCOUNTING_POSTED_EDIT`, `SHIPMENT_UNSHIP`, `PROJECT_VIEW_ALL`, `PROJECT_MANAGE`, `RECORD_NOTE_ADMIN`), each granted
-to `ADMIN`. Without it a Marble area user has no codes, quick create or queues, and `ADMIN` loses the posted-ledger
-tools and Un-Ship.
+to `ADMIN`. Without it a Marble area user has no codes, quick create or queues, a Setup user still opens a bank's
+payment files, and `ADMIN` loses the posted-ledger tools and Un-Ship.
 
 The queues are the app's definitions: each seed load writes them again, so a change to a `MARBLE_*` saved find is made
 in the data file, and a user's own queue is a saved find of another id.
@@ -28,7 +29,7 @@ by loading the file:
 ```
 
 This writes the groups' rows as the file has them again: their permissions (among the later ones `SHIPMENT_UNSHIP`,
-`COMMERCE_MERCHANDISE`, `SALES_TEAM_VIEW`, `PROJECT_VIEW_ALL`, `PROJECT_MANAGE`, `RECORD_NOTE_ADMIN`), their filter sets
+`COMMERCE_MERCHANDISE`, `SALES_TEAM_VIEW`), their filter sets
 (`MARBLE_USER_ORG` with its asset filter) and their compact-density preferences. Redo an administrator's own changes to
 those groups afterwards.
 
