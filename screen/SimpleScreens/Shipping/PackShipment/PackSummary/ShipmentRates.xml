@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a 
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Rates and labels of a packed shipment (MR-Upgrade §6.8 B), the dialog of Pack Shipment's Rates & Labels: the rates of its
+    packages from each provider that serves it (WarehouseTaskServices.get#ShipmentRates: the gateways, else the local rules;
+    a provider that fails is named and the others shown), each with Buy, which buys the packages' labels for that carrier and
+    method through request#PackageLabels (each package's request recorded before it is sent, so a timeout is asked about
+    before any second label is bought). One operation key a render. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false" standalone="true">
+
+    <parameter name="shipmentId" required="true"/>
+
+    <transition name="buyLabels" begin-transaction="false">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.request#PackageLabels" out-map="labeled"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId, carrierPartyId:carrierPartyId || null,
+                        shipmentMethodEnumId:shipmentMethodEnumId || null, shippingGatewayConfigId:shippingGatewayConfigId || null,
+                        returnLabels:returnLabels == 'Y' ? 'Y' : null}"/>
+            <script><![CDATA[
+                for (const row of Array.from(labeled?.result?.packages || [])) {
+                    const label = `Package ${row.shipmentPackageSeqId}`
+                    if (row.state === 'done' || row.state === 'skipped') ec.message.addMessage(`${label}: label ${row.trackingCode || ''}`.trim(), 'success')
+                    else if (row.state === 'unknown' || row.state === 'pending')
+                        ec.message.addMessage(`${label}: no answer yet (${row.reasonCode || row.state}); asked again before any new label is bought`, 'warning')
+                    else ec.message.addMessage(`${label}: ${row.reasonCode || ''} ${row.message || ''}`.trim(), 'warning')
+                }
+            ]]></script>
+        </actions>
+        <default-response url=".."/><error-response url=".."/>
+    </transition>
+
+    <actions>
+        <service-call name="mantle.shipment.WarehouseTaskServices.get#ShipmentRates" out-map="rates" in-map="{shipmentId:shipmentId}"
+                transaction="force-new" ignore-error="true"/>
+        <set field="rateRows" from="Array.from(rates?.rateRows || [])"/>
+        <set field="providerErrors" from="Array.from(rates?.providerErrors || [])"/>
+        <set field="labelKey" from="'label-' + ec.user.randomString(24)"/>
+    </actions>
+    <widgets>
+        <label text="${rates?.packageCount ?? 0} package(s), ${rates?.weighedCount ?? 0} weighed, ${rates?.totalWeight ?? 0} in all" type="p"/>
+        <section-iterate name="ProviderErrors" list="providerErrors" entry="providerError"><widgets>
+            <label text="${providerError.provider}: ${providerError.reasonCode} ${providerError.message || ''}" type="p" style="text-warning"/>
+        </widgets></section-iterate>
+        <form-list name="RateRows" list="rateRows" skip-form="true" paginate="false">
+            <field name="carrierName"><default-field title="Carrier"><display/></default-field></field>
+            <field name="methodName"><default-field title="Method"><display text="${methodName || serviceName || shipmentMethodEnumId}"/></default-field></field>
+            <field name="shippingTotal" align="right"><default-field title="Rate"><display currency-unit-field="currency"/></default-field></field>
+            <field name="days" align="right"><default-field title="Days"><display/></default-field></field>
+            <field name="gatewayName"><default-field title="From"><display text="${gatewayName || rateSource}${testMode ? ' (test)' : ''}"/></default-field></field>
+            <field name="chosen"><default-field title=""><display text="${chosen ? 'chosen' : ''}"/></default-field></field>
+            <field name="buy"><default-field title="">
+                <link url="buyLabels" text="Buy" condition="canLabel" parameter-map="{shipmentId:shipmentId, operationKey:labelKey + ':' + (shippingGatewayConfigId || '') + ':' + (carrierPartyId || '') + ':' + (shipmentMethodEnumId || ''),
+                    carrierPartyId:carrierPartyId, shipmentMethodEnumId:shipmentMethodEnumId, shippingGatewayConfigId:shippingGatewayConfigId}"/>
+            </default-field></field>
+        </form-list>
+        <label text="No rates: record the tracking code by hand (Tracking)." condition="!rateRows.length" type="p"/>
+    </widgets>
+</screen>

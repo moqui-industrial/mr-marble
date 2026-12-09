@@ -23,9 +23,29 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editSupplier"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
     <transition name="editCustomer"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
 
+    <!-- Preview, then create (MR-Upgrade §6.8 B): Preview Picklists shows the groups the find's order parts make and each order
+        part left out with its reason (ShipmentWorkServices.preview#ShipmentLoadsForOrders: held, not approved, another
+        facility, already on a picklist, nothing to ship, not reserved at a pick location with the shortfall); Create Picklists
+        makes those groups through the guarded create#ShipmentLoadsForOrders (SHIPMENT_LOAD_EDIT, the facility's organization,
+        each group checked again under its locks and created in its own transaction, a group that fails named). One operation
+        key a preview, so a double submit answers the first wave. -->
     <transition name="createPicklists" begin-transaction="false">
-        <service-call name="mantle.work.ShipmentWorkServices.create#ShipmentLoadsForOrders"/>
-        <default-response url="." parameter-map="ec.web?.requestParameters"/>
+        <parameter name="groupsJson"/>
+        <actions>
+            <service-call name="mantle.work.ShipmentWorkServices.create#ShipmentLoadsForOrders" out-map="created"
+                    in-map="{facilityId:facilityId, workEffortName:workEffortName || 'Picklist', ordersPerPicklist:ordersPerPicklist || 10,
+                        estimatedStartDate:estimatedStartDate || null, operationKey:operationKey, groups:groupsJson,
+                        excludeOnPicklist:'true', excludeNotPickLoc:excludeNotPickLoc || 'true', inputFieldsMap:{}}"/>
+            <script><![CDATA[
+                for (const group of Array.from(created.groupResults || [])) {
+                    if (group.ok) ec.message.addMessage(`Picklist ${group.workEffortId} created with ${group.added?.length ?? 0} order parts` +
+                            (group.excluded?.length ? `, ${group.excluded.length} left out` : ''), 'success')
+                    else ec.message.addMessage(`Group ${group.groupKey} not created: ${group.message || group.reasonCode}`, 'warning')
+                }
+            ]]></script>
+        </actions>
+        <default-response url="../FindPicklist" parameter-map="{facilityId:facilityId}"/>
+        <error-response url="."/>
     </transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
@@ -44,27 +64,63 @@ along with this software (see the LICENSE.md file). If not, see
 
         <service-call name="mantle.work.ShipmentWorkServices.make#ShipmentLoadOrderConditions" out-map="context"
                 in-map="{excludeOnPicklist:excludeOnPicklist, inventoryCategoryId:inventoryCategoryId}"/>
+
+        <!-- the preview of the picklists the find makes, with the order parts left out and why -->
+        <if condition="previewPicklists == 'true' &amp;&amp; facilityId">
+            <service-call name="mantle.work.ShipmentWorkServices.preview#ShipmentLoadsForOrders" out-map="preview"
+                    in-map="{facilityId:facilityId, workEffortName:workEffortName || 'Picklist', ordersPerPicklist:ordersPerPicklist || 10,
+                        orderByField:orderByField, inputFieldsMap:ec.web?.requestParameters, excludeOnPicklist:'true',
+                        excludeNotPickLoc:excludeNotPickLoc}"/>
+            <set field="groupRows" from="Array.from(preview?.groups || []).map(group =&gt; ({groupKey: group.groupKey,
+                    workEffortName: group.workEffortName, partCount: group.orderParts?.length ?? 0,
+                    orders: Array.from(group.orderParts || []).map(part =&gt; part.orderId + ':' + part.orderPartSeqId).join(', ')}))"/>
+            <set field="excludedRows" from="Array.from(preview?.excludedRows || [])"/>
+            <set field="groupsJson" from="JSON.stringify(Array.from(preview?.groups || []))"/>
+            <set field="waveOperationKey" from="ec.user.randomString(24)"/>
+        </if>
     </actions>
     <widgets>
         <label text="Use Find Options to search for orders and when you have the set you want use the form to create picklists." type="p"/>
         <section name="CheckOptionsSection" condition="facilityId"><widgets>
-            <form-single name="CreatePicklistsForm" transition="createPicklists" pass-through-parameters="true">
+            <form-single name="CreatePicklistsForm" transition="." pass-through-parameters="true">
+                <field name="previewPicklists" from="'true'"><default-field><hidden/></default-field></field>
                 <field name="facilityId"><default-field title="Facility">
                     <display-entity entity-name="mantle.facility.Facility" text="FacilityNameTemplate"/></default-field></field>
                 <field name="workEffortName"><default-field title="Name Prefix"><text-line size="30"/></default-field></field>
-                <field name="ordersPerPicklist"><default-field title="Orders per Pick"><text-line size="8"/></default-field></field>
-                <field name="estimatedStartDate" from="ec.user.nowTimestamp">
-                    <default-field title="Start Date"><date-time/></default-field></field>
-                <field name="estimatedWorkDuration"><default-field title="Est. Hours">
-                    <text-line size="4" default-value="1"/></default-field></field>
-
-                <field name="submitButton"><default-field title="Create Picklists">
-                    <submit confirmation="Do the current find options and orders displayed match what you want to create picklists for?"/>
-                </default-field></field>
+                <field name="ordersPerPicklist"><default-field title="Orders per Pick"><text-line size="8" default-value="10"/></default-field></field>
+                <field name="submitButton"><default-field title="Preview Picklists"><submit shortcut="w"/></default-field></field>
 
                 <field-layout><field-row-big><field-ref name="facilityId"/><field-ref name="workEffortName"/><field-ref name="ordersPerPicklist"/>
-                    <field-ref name="estimatedStartDate"/><field-ref name="estimatedWorkDuration"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                    <field-ref name="submitButton"/></field-row-big></field-layout>
             </form-single>
+
+            <section name="PicklistPreviewSection" condition="previewPicklists == 'true'"><widgets>
+                <label text="${groupRows.length} picklist(s) of ${groupRows.reduce((sum, row) =&gt; sum + row.partCount, 0)} order parts; ${excludedRows.length} left out" type="h6"/>
+                <form-list name="PreviewGroups" list="groupRows" skip-form="true" paginate="false">
+                    <field name="groupKey"><default-field title="#"><display/></default-field></field>
+                    <field name="workEffortName"><default-field title="Picklist"><display/></default-field></field>
+                    <field name="partCount" align="right"><default-field title="Parts"><display/></default-field></field>
+                    <field name="orders"><default-field title="Order parts"><display/></default-field></field>
+                </form-list>
+                <form-list name="PreviewExcluded" list="excludedRows" skip-form="true" paginate="false">
+                    <field name="orderId"><default-field title="Order"><link url="orderDetail" text="${orderId}" link-type="anchor"/></default-field></field>
+                    <field name="orderPartSeqId"><default-field title="Part"><display/></default-field></field>
+                    <field name="reasonCode"><default-field title="Left out"><display/></default-field></field>
+                    <field name="message"><default-field title="Why"><display/></default-field></field>
+                    <field name="shortfall" align="right"><default-field title="Short"><display/></default-field></field>
+                </form-list>
+                <form-single name="CreatePreviewedPicklists" transition="createPicklists">
+                    <field name="facilityId"><default-field><hidden/></default-field></field>
+                    <field name="workEffortName"><default-field><hidden/></default-field></field>
+                    <field name="ordersPerPicklist"><default-field><hidden/></default-field></field>
+                    <field name="groupsJson"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="waveOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="estimatedStartDate" from="ec.user.nowTimestamp"><default-field title="Start Date"><date-time/></default-field></field>
+                    <field name="submitButton"><conditional-field title="Create Picklists" condition="groupRows.length">
+                        <submit shortcut="W"/></conditional-field></field>
+                    <field-layout><field-row-big><field-ref name="estimatedStartDate"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+            </widgets></section>
         </widgets><fail-widgets>
             <label text="You must at least select a Facility." style="text-warning" type="p"/>
         </fail-widgets></section>

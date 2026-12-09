@@ -394,7 +394,7 @@ Since Dec 5, 2026 a row is ticked Validated when its screen has had the screen p
 | `SimpleScreens/Shipping/PackShipment/PackItems` | [x] | [ ] |
 | `SimpleScreens/Shipping/PackShipment/PackPackages` | [x] | [ ] |
 | `SimpleScreens/Shipping/PackShipment/PackSummary` | [x] | [ ] |
-| `SimpleScreens/Shipping/PackShipment/PackSummary/PackCompleted` | [x] | [ ] |
+| `SimpleScreens/Shipping/PackShipment/PackSummary/ShipmentRates` (PackCompleted replaced by Complete Pack and Rates & Labels, plan/impl-stock.md) | [x] | [ ] |
 | `SimpleScreens/Shipping/Picklist` | [x] | [ ] |
 | `SimpleScreens/Shipping/Picklist/AddOrder` | [x] | [ ] |
 | `SimpleScreens/Shipping/Picklist/AddShipment` | [x] | [ ] |
