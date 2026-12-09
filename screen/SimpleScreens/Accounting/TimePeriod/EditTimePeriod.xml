@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-This software is in the public domain under CC0 1.0 Universal plus a 
+This software is in the public domain under CC0 1.0 Universal plus a
 Grant of Patent License.
 
 To the extent possible under law, the author(s) have dedicated all
@@ -12,6 +12,13 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- A time period on one page (plan/MR-Upgrade.md §5.4, §6.11): a header band (name, type, open or closed, organization,
+    dates), the actions in one row by group with their keys (status: Close x, Reopen u; make: the next, previous and first
+    child period, one at a time as Marble keeps them, §3), the period's fields, and the side boxes collapsed to a line with
+    their counts (the periods within it, the close history). A fiscal period closes through Mantle's period close
+    (CloseServices): the Close dialog loads its checklist (get#Checklist), each row with its status and the records that
+    block it, and closes with a reason once nothing blocks (close#Period, FISCAL_CLOSE, an operation key of the dialog's
+    render); Reopen takes a reason (reopen#Period, FISCAL_REOPEN). Both are refused in Mantle without the permission. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Time Period" default-menu-index="1">
@@ -36,11 +43,23 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.party.TimeServices.create#TimePeriod" in-map="{nextPeriodId:nextPeriodId, fromDate:fromDate}"/>
         <default-response url="."/>
     </transition>
+    <!-- reopen a closed fiscal period with a reason; its close run is kept, marked reopened -->
+    <transition name="reopenPeriod">
+        <service-call name="mantle.ledger.CloseServices.reopen#Period"
+                in-map="{organizationPartyId:organizationPartyId, timePeriodId:timePeriodId, changeReason:changeReason}"/>
+        <default-response url="."/>
+    </transition>
 
     <actions>
         <entity-find-one entity-name="mantle.party.time.TimePeriod" value-field="timePeriod"/>
         <if condition="timePeriod == null"><return error="true" message="Could not find Period with ID ${timePeriodId}"/></if>
         <set field="timePeriodType" from="timePeriod.type"/>
+        <set field="organizationPartyId" from="timePeriod.partyId"/>
+        <set field="isFiscal" from="timePeriodType?.periodPurposeEnumId == 'Fiscal'"/>
+        <set field="periodClosed" from="timePeriod.isClosed == 'Y'"/>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="orgDetail">
+            <field-map field-name="partyId" from="timePeriod.partyId"/></entity-find-one>
+        <set field="orgName" from="orgDetail ? ec.resource.expand('PartyNameTemplate', '', orgDetail) : (timePeriod.partyId ?? '')"/>
 
         <entity-find-one entity-name="mantle.party.time.TimePeriod" value-field="parentPeriod">
             <field-map field-name="timePeriodId" from="timePeriod.parentPeriodId"/></entity-find-one>
@@ -67,96 +86,143 @@ along with this software (see the LICENSE.md file). If not, see
         </entity-find>
         <set field="childPeriodTypeList" from="Array.from(childTypeFindList)"/>
         <script>childPeriodTypeList.push(...Array.from(grandchildTypeFindList))</script>
+
+        <!-- the close history: each close run, a reopen kept on it -->
+        <entity-find entity-name="mantle.ledger.transaction.AccountingCloseRun" list="closeRunList">
+            <econdition field-name="timePeriodId"/>
+            <order-by field-name="-closedDate,-closeRunId"/>
+        </entity-find>
+        <!-- what the user may do, by Mantle's finance capabilities (the services refuse the rest) -->
+        <service-call name="mantle.ledger.AccountingServices.get#Access" out-map="financeAccess" transaction="force-new" ignore-error="true"/>
+        <set field="canClose" from="isFiscal &amp;&amp; !periodClosed &amp;&amp; !!financeAccess?.capabilities?.fiscalClose"/>
+        <set field="canReopen" from="isFiscal &amp;&amp; periodClosed &amp;&amp; !!financeAccess?.capabilities?.fiscalReopen"/>
+        <set field="periodTitle" from="ec.resource.expand('TimePeriodNameTemplate', '', timePeriod)"/>
+        <!-- a period's days as the calendar dates they are (not moved into the user's zone) -->
+        <set field="entityLib" from="ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js')"/>
+        <set field="fromDayText" from="entityLib.calendarDateText(timePeriod.fromDate)"/>
+        <set field="thruDayText" from="entityLib.calendarDateText(timePeriod.thruDate)"/>
+        <set field="nextFromText" from="entityLib.calendarDateText(Number(timePeriod.thruDate) + 86400000)"/>
+        <set field="previousThruText" from="entityLib.calendarDateText(Number(timePeriod.fromDate) - 86400000)"/>
     </actions>
     <widgets>
         <context record-entity="mantle.party.time.TimePeriod" record-id="${timePeriodId}" title="Period ${timePeriodId}${timePeriod?.periodName ? ': ' + timePeriod.periodName : ''}"/>
-        <!-- Parent and Previous -->
-        <link url="editTimePeriod" text="Parent: ${parentPeriod.periodName}"
-                parameter-map="{timePeriodId:parentPeriod.timePeriodId}" condition="parentPeriod != null"/>
-        <link url="editTimePeriod" text="Previous: ${previousPeriod.periodName}"
-                parameter-map="{timePeriodId:previousPeriod.timePeriodId}" condition="previousPeriod != null"/>
 
-        <!-- Next period link or create -->
-        <link url="editTimePeriod" text="Next: ${nextPeriod.periodName}"
-                parameter-map="{timePeriodId:nextPeriod.timePeriodId}" condition="nextPeriod != null"/>
-        <container-dialog id="CreateNextDialog" button-text="Create Next Period" condition="nextPeriod == null">
-            <form-single name="CreateNextPeriod" transition="createNextTimePeriod">
-                <field name="previousPeriodId" from="timePeriodId"><default-field><hidden/></default-field></field>
-                <field name="timePeriodTypeId"><default-field title="Type">
-                    <display text="${description}" text-map="timePeriodType"/></default-field></field>
-                <field name="fromDate" from="new Date(Number(timePeriod.thruDate) + 86400000).toISOString().slice(0, 10)"><default-field><display/></default-field></field>
-                <field name="thruDate"><default-field tooltip="Optional, leave empty to calculate with from date and period type">
-                    <date-time type="date"/></default-field></field>
-                <field name="createBtn"><default-field title="Create"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
-        <!-- <link url="createNextTimePeriod" text="Create Next Period" condition="nextPeriod == null" parameter-map="[previousPeriodId:timePeriodId]"/> -->
+        <!-- ===== the header band: name, type, open or closed, organization, dates ===== -->
+        <container style="m-record-header">
+            <label type="h6" text="Period ${timePeriod.periodName ?? timePeriodId} · ${timePeriodType?.description ?? timePeriod.timePeriodTypeId} · ${periodClosed ? ec.l10n.localize('Closed') : ec.l10n.localize('Open')} · ${orgName} · ${fromDayText} to ${thruDayText}"/>
+        </container>
 
-        <!-- Previous period link or create -->
-        <link url="editTimePeriod" text="Previous: ${previousPeriod.periodName}"
-                parameter-map="{timePeriodId:previousPeriod.timePeriodId}" condition="previousPeriod != null"/>
-        <container-dialog id="CreatePreviousDialog" button-text="Create Previous Period" condition="previousPeriod == null">
-            <form-single name="CreatePreviousPeriod" transition="createPreviousTimePeriod">
-                <field name="nextPeriodId" from="timePeriodId"><default-field><hidden/></default-field></field>
-                <field name="timePeriodTypeId"><default-field title="Type">
-                    <display text="${description}" text-map="timePeriodType"/></default-field></field>
-                <field name="fromDate"><default-field tooltip="Optional, leave empty to calculate with thru date and period type">
-                    <date-time type="date"/></default-field></field>
-                <field name="thruDate" from="new Date(Number(timePeriod.fromDate) - 86400000).toISOString().slice(0, 10)"><default-field>
-                    <display/></default-field></field>
-                <field name="createBtn"><default-field title="Create"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
-
-        <link url="deleteTimePeriod" text="Delete Period" btn-type="danger" confirmation="Delete period ${timePeriod.periodName}?"
-                parameter-map="{timePeriodId:timePeriodId, parentPeriodId:timePeriod.parentPeriodId, previousPeriodId:timePeriod.previousPeriodId}"
-                condition="nextPeriod == null &amp;&amp; !childTimePeriodList?.length &amp;&amp; timePeriod.isClosed != 'Y'"/>
-
-
-        <container-row><row-col md="5">
-            <form-single name="ViewTimePeriod" map="timePeriod">
-                <field name="partyId">
-                    <default-field>
-                        <display-entity entity-name="mantle.party.PartyDetail" also-hidden="false" key-field-name="partyId"
-                                text="${organizationName||''} ${firstName||''} ${lastName||''} [${pseudoId}]"/>
-                    </default-field>
-                </field>
-                <field name="periodName"><default-field><display/></default-field></field>
-                <field name="timePeriodTypeId"><default-field title="Type">
-                    <display-entity entity-name="mantle.party.time.TimePeriodType"/></default-field></field>
-                <field name="periodNum"><default-field><display format="####"/></default-field></field>
-                <field name="fromDate"><default-field><display/></default-field></field>
-                <field name="thruDate"><default-field><display/></default-field></field>
-                <field name="isClosed"><default-field title="Closed"><display/></default-field></field>
-            </form-single>
-        </row-col><row-col md="7">
-            <container-box><box-header title="Child Periods"/><box-toolbar>
-                <container-dialog id="CreateChildDialog" button-text="Create First Child" condition="!childTimePeriodList?.length &amp;&amp; childPeriodTypeList?.length">
-                    <form-single name="CreateChild" transition="createTimePeriod">
-                        <field name="parentPeriodId" from="timePeriodId"><default-field><hidden/></default-field></field>
-                        <field name="partyId" from="timePeriod.partyId"><default-field><hidden/></default-field></field>
-                        <field name="fromDate" from="timePeriod.fromDate"><default-field><display/></default-field></field>
-                        <field name="periodNum" from="1"><default-field><display/></default-field></field>
-                        <field name="timePeriodTypeId"><default-field title="Type"><drop-down>
-                            <list-options list="childPeriodTypeList" key="${timePeriodTypeId}" text="${description}"/>
-                        </drop-down></default-field></field>
-                        <field name="thruDate"><default-field tooltip="Optional, leave empty to calculate with from date and period type">
-                            <date-time type="date"/></default-field></field>
-                        <field name="createBtn"><default-field title="Create"><submit/></default-field></field>
+        <!-- ===== the actions, in one row by group: status, make, other ===== -->
+        <container style="row items-center q-gutter-xs m-record-actions">
+            <!-- status: the checklist loads with the dialog (ClosePeriod), and closes the period once nothing blocks -->
+            <dynamic-dialog id="ClosePeriodDialog" button-text="Close" shortcut="x" transition="ClosePeriod" width="1000"
+                    condition="canClose">
+                <parameter name="timePeriodId"/></dynamic-dialog>
+            <section name="ReopenSection" condition="canReopen"><widgets>
+                <container-dialog id="ReopenPeriodDialog" button-text="Reopen" shortcut="u" type="danger">
+                    <form-single name="ReopenPeriod" transition="reopenPeriod">
+                        <field name="timePeriodId"><default-field><hidden/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Reopen ${timePeriod.periodName ?? ''}"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-                <!-- TODO add create all children service and form (by parent, type) -->
-            </box-toolbar><box-body-nopad>
-                <!-- TODO add create next button for convenience, may be recommended primary workflow for manual periods -->
-                <form-list name="TimePeriodList" list="childTimePeriodList" skip-form="true">
-                    <field name="periodNum"><default-field><display format="####"/></default-field></field>
-                    <field name="periodName"><default-field>
-                        <link url="editTimePeriod" text="${periodName}" link-type="anchor"/></default-field></field>
-                    <field name="fromDate"><default-field><display/></default-field></field>
-                    <field name="thruDate"><default-field><display/></default-field></field>
-                    <field name="isClosed"><default-field title="Closed"><display/></default-field></field>
+            </widgets></section>
+
+            <!-- make: one period at a time (Marble keeps single-period create, plan/MR-Upgrade.md §3) -->
+            <container-dialog id="CreateNextDialog" button-text="Create next period" condition="nextPeriod == null">
+                <form-single name="CreateNextPeriod" transition="createNextTimePeriod">
+                    <field name="previousPeriodId" from="timePeriodId"><default-field><hidden/></default-field></field>
+                    <field name="timePeriodTypeId"><default-field title="Type">
+                        <display text="${description}" text-map="timePeriodType"/></default-field></field>
+                    <field name="fromDate" from="nextFromText"><default-field><display/></default-field></field>
+                    <field name="thruDate"><default-field tooltip="Optional, leave empty to calculate with from date and period type">
+                        <date-time type="date"/></default-field></field>
+                    <field name="createBtn"><default-field title="Create"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="CreatePreviousDialog" button-text="Create previous period" condition="previousPeriod == null">
+                <form-single name="CreatePreviousPeriod" transition="createPreviousTimePeriod">
+                    <field name="nextPeriodId" from="timePeriodId"><default-field><hidden/></default-field></field>
+                    <field name="timePeriodTypeId"><default-field title="Type">
+                        <display text="${description}" text-map="timePeriodType"/></default-field></field>
+                    <field name="fromDate"><default-field tooltip="Optional, leave empty to calculate with thru date and period type">
+                        <date-time type="date"/></default-field></field>
+                    <field name="thruDate" from="previousThruText"><default-field>
+                        <display/></default-field></field>
+                    <field name="createBtn"><default-field title="Create"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="CreateChildDialog" button-text="Create first period within" condition="!childTimePeriodList?.length &amp;&amp; childPeriodTypeList?.length">
+                <form-single name="CreateChild" transition="createTimePeriod">
+                    <field name="parentPeriodId" from="timePeriodId"><default-field><hidden/></default-field></field>
+                    <field name="partyId" from="timePeriod.partyId"><default-field><hidden/></default-field></field>
+                    <field name="fromDate" from="timePeriod.fromDate"><default-field><display/></default-field></field>
+                    <field name="periodNum" from="1"><default-field><display/></default-field></field>
+                    <field name="timePeriodTypeId"><default-field title="Type"><drop-down>
+                        <list-options list="childPeriodTypeList" key="${timePeriodTypeId}" text="${description}"/>
+                    </drop-down></default-field></field>
+                    <field name="thruDate"><default-field tooltip="Optional, leave empty to calculate with from date and period type">
+                        <date-time type="date"/></default-field></field>
+                    <field name="createBtn"><default-field title="Create"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+
+            <!-- other -->
+            <link url="deleteTimePeriod" text="Delete" btn-type="danger" confirmation="Delete period ${periodTitle}?"
+                    parameter-map="{timePeriodId:timePeriodId, parentPeriodId:timePeriod.parentPeriodId, previousPeriodId:timePeriod.previousPeriodId}"
+                    condition="nextPeriod == null &amp;&amp; !childTimePeriodList?.length &amp;&amp; !periodClosed"/>
+        </container>
+
+        <!-- ===== the period's fields, with its neighbors ===== -->
+        <form-single name="ViewTimePeriod" map="timePeriod">
+            <field name="partyId"><default-field title="Organization"><display text="${orgName}" also-hidden="false"/></default-field></field>
+            <field name="timePeriodTypeId"><default-field title="Type"><display text="${timePeriodType?.description ?? ''}" also-hidden="false"/></default-field></field>
+            <field name="periodNum"><default-field title="Number"><display format="####" also-hidden="false"/></default-field></field>
+            <field name="fromDate"><default-field title="From"><display format="yyyy-MM-dd" also-hidden="false"/></default-field></field>
+            <field name="thruDate"><default-field title="Through"><display format="yyyy-MM-dd" also-hidden="false"/></default-field></field>
+            <field name="isClosed"><default-field title="Closed"><display text="${periodClosed ? 'Yes' : 'No'}" also-hidden="false"/></default-field></field>
+            <field name="parentPeriodId"><default-field title="Within">
+                <link url="editTimePeriod" text="${parentPeriod?.periodName ?? ''}" link-type="anchor"
+                        parameter-map="{timePeriodId:parentPeriod?.timePeriodId}" condition="parentPeriod != null"/></default-field></field>
+            <field name="previousPeriodId"><default-field title="Previous">
+                <link url="editTimePeriod" text="${previousPeriod?.periodName ?? ''}" link-type="anchor"
+                        parameter-map="{timePeriodId:previousPeriod?.timePeriodId}" condition="previousPeriod != null"/></default-field></field>
+            <field name="nextPeriodId"><default-field title="Next">
+                <link url="editTimePeriod" text="${nextPeriod?.periodName ?? ''}" link-type="anchor"
+                        parameter-map="{timePeriodId:nextPeriod?.timePeriodId}" condition="nextPeriod != null"/></default-field></field>
+            <field-layout>
+                <field-row><field-ref name="partyId"/><field-ref name="timePeriodTypeId"/><field-ref name="periodNum"/></field-row>
+                <field-row><field-ref name="fromDate"/><field-ref name="thruDate"/><field-ref name="isClosed"/></field-row>
+                <field-row><field-ref name="parentPeriodId"/><field-ref name="previousPeriodId"/><field-ref name="nextPeriodId"/></field-row>
+            </field-layout>
+        </form-single>
+
+        <!-- ===== the side boxes, collapsed: the periods within it, the close history ===== -->
+        <container-box initial="closed"><box-header title="Periods within ${childTimePeriodList.length}"/><box-body-nopad>
+            <form-list name="TimePeriodList" list="childTimePeriodList" skip-form="true" paginate="false">
+                <field name="periodNum"><default-field title="#"><display format="####"/></default-field></field>
+                <field name="periodName"><default-field title="Period">
+                    <link url="editTimePeriod" text="${periodName}" link-type="anchor"/></default-field></field>
+                <field name="fromDate"><default-field title="From"><display format="yyyy-MM-dd"/></default-field></field>
+                <field name="thruDate"><default-field title="Through"><display format="yyyy-MM-dd"/></default-field></field>
+                <field name="isClosed"><default-field title="Closed"><display text="${isClosed == 'Y' ? 'Closed' : 'Open'}"/></default-field></field>
+            </form-list>
+        </box-body-nopad></container-box>
+        <section name="CloseHistorySection" condition="isFiscal"><widgets>
+            <container-box initial="closed"><box-header title="Close history ${closeRunList.length}"/><box-body-nopad>
+                <form-list name="CloseRunList" list="closeRunList" skip-form="true" paginate="false">
+                    <field name="closeRunId"><default-field title="Run"><display/></default-field></field>
+                    <field name="statusId"><default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+                    <field name="closedDate"><default-field title="Closed"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                    <field name="closedByUserId"><default-field title="By">
+                        <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
+                    <field name="closeReason"><default-field title="Reason"><display/></default-field></field>
+                    <field name="reopenedDate"><default-field title="Reopened"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                    <field name="reopenedByUserId"><default-field title="By">
+                        <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
+                    <field name="reopenReason"><default-field title="Reopen reason"><display/></default-field></field>
                 </form-list>
             </box-body-nopad></container-box>
-        </row-col></container-row>
+        </widgets></section>
     </widgets>
 </screen>

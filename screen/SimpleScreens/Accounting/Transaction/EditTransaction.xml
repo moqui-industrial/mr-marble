@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-This software is in the public domain under CC0 1.0 Universal plus a 
+This software is in the public domain under CC0 1.0 Universal plus a
 Grant of Patent License.
 
 To the extent possible under law, the author(s) have dedicated all
@@ -12,37 +12,112 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- A journal entry on one page (plan/MR-Upgrade.md §5.4, §6.11): a header band (id, posted or draft, organization, other
+    party, type, date, debits and credits), the actions in one row by group with their keys (Post T, Reverse E, Correct
+    description C; the posted-ledger tools Un-post O, Force post, Edit references; Add line L; Audit z), the header fields
+    (edited in place on a draft), the lines as the screen, and the audit log in a dialog. Every write is Mantle's journal
+    service with the guard it names (JournalServices: store#DraftEntry, store#DraftLine and delete#DraftLine with the
+    row's lastUpdatedStamp; preview#Entry, then post#Entry with the preview's fingerprint, a reason and an operation key;
+    reverse#Entry with a date, a reason and an operation key; update#PostedMetadata with a reason and the stamp). The
+    posted-ledger tools show only with ACCOUNTING_POSTED_EDIT, which Mantle checks too (PostingGuard.js requirePostedEdit;
+    plan/impl-access.md, D12). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Transaction" default-menu-index="1" default-menu-include="false">
 
     <parameter name="acctgTransId" required="true"/>
+    <parameter name="journalPreviewId"/>
 
     <transition name="editTransaction"><default-response url="."/></transition>
-    <transition name="updateAcctgTrans"><service-call name="mantle.ledger.LedgerServices.update#AcctgTrans"/><default-response url="."/></transition>
-    <transition name="updateAcctgTransPosted"><service-call name="mantle.ledger.LedgerServices.update#AcctgTransPosted"/><default-response url="."/></transition>
-    <transition name="deleteAcctgTrans"><service-call name="mantle.ledger.LedgerServices.delete#AcctgTrans"/>
-        <default-response url=".."/></transition>
-    <transition name="postAcctgTrans"><service-call name="mantle.ledger.LedgerServices.post#AcctgTrans"/><default-response url="."/></transition>
-    <transition name="unpostAcctgTrans"><service-call name="mantle.ledger.LedgerServices.unpost#AcctgTrans"/><default-response url="."/></transition>
-    <transition name="postReverseAcctgTrans"><service-call name="mantle.ledger.LedgerServices.post#ReverseAcctgTrans"/><default-response url="."/></transition>
 
-    <transition name="createAcctgTransEntry"><service-call name="mantle.ledger.LedgerServices.create#AcctgTransEntry"/><default-response url="."/></transition>
-    <transition name="updateAcctgTransEntry"><service-call name="mantle.ledger.LedgerServices.update#AcctgTransEntry"/><default-response url="."/></transition>
-    <transition name="deleteAcctgTransEntry"><service-call name="mantle.ledger.LedgerServices.delete#AcctgTransEntry"/><default-response url="."/></transition>
+    <!-- a draft's header and lines, each with the revision the page showed -->
+    <transition name="storeDraftEntry">
+        <service-call name="mantle.ledger.JournalServices.store#DraftEntry" out-map="stored"
+                in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId,
+                    acctgTransTypeEnumId:acctgTransTypeEnumId, transactionDate:transactionDate, amountUomId:amountUomId,
+                    description:description, glJournalId:glJournalId || null, otherPartyId:otherPartyId || null,
+                    lastUpdatedStamp:lastUpdatedStamp}"/>
+        <default-response url="."/>
+    </transition>
+    <transition name="storeDraftLine">
+        <service-call name="mantle.ledger.JournalServices.store#DraftLine" out-map="storedLine"
+                in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId,
+                    acctgTransEntrySeqId:acctgTransEntrySeqId || null, glAccountId:glAccountId, debitCreditFlag:debitCreditFlag,
+                    amount:amount, description:description || null, costCenterId:costCenterId || null,
+                    facilityId:facilityId || null, productId:productId || null, assetId:assetId || null,
+                    lastUpdatedStamp:acctgTransEntrySeqId ? lastUpdatedStamp : null}"/>
+        <default-response url="."/>
+    </transition>
+    <transition name="deleteDraftLine">
+        <service-call name="mantle.ledger.JournalServices.delete#DraftLine"
+                in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId,
+                    acctgTransEntrySeqId:acctgTransEntrySeqId, lastUpdatedStamp:lastUpdatedStamp}"/>
+        <default-response url="."/>
+    </transition>
+    <transition name="deleteDraftEntry">
+        <service-call name="mantle.ledger.JournalServices.delete#DraftEntry"
+                in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId, lastUpdatedStamp:lastUpdatedStamp}"/>
+        <default-response url="../FindTransaction"><parameter name="acctgTransId" value=""/></default-response>
+    </transition>
+
+    <!-- post after the findings are shown: Review is preview#Entry, and the page comes back with the review in the Post dialog;
+        Post is post#Entry with the review's fingerprint, a reason and an operation key of the page's render -->
+    <transition name="previewEntry">
+        <service-call name="mantle.ledger.JournalServices.preview#Entry" out-map="reviewed"
+                in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId}"/>
+        <default-response url=".">
+            <parameter name="journalPreviewId" from="reviewed.previewId"/>
+            <parameter name="_openDialog" value="PostEntryDialog"/>
+        </default-response>
+    </transition>
+    <transition name="postEntry">
+        <service-call name="mantle.ledger.JournalServices.post#Entry" out-map="posted"
+                in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId, previewId:previewId,
+                    inputFingerprint:inputFingerprint, changeReason:changeReason,
+                    operationKey:(operationKey ? ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
+                        .rowOperationKey('tp:', operationKey, acctgTransId, 'post') : null)}"/>
+        <default-response url="."><parameter name="journalPreviewId" value=""/></default-response>
+    </transition>
+    <!-- a dated reversal with a reason, posted once per operation key; the original is kept and links to it -->
+    <transition name="reverseEntry">
+        <service-call name="mantle.ledger.JournalServices.reverse#Entry" out-map="reversal"
+                in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId, reversalDate:reversalDate,
+                    changeReason:changeReason,
+                    operationKey:(operationKey ? ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
+                        .rowOperationKey('tr:', operationKey, acctgTransId, 'reverse') : null)}"/>
+        <default-response url="."/>
+    </transition>
+    <!-- a posted entry's description, corrected with a reason (no financial field) -->
+    <transition name="correctDescription">
+        <service-call name="mantle.ledger.JournalServices.update#PostedMetadata"
+                in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId, description:description,
+                    changeReason:changeReason, lastUpdatedStamp:lastUpdatedStamp}"/>
+        <default-response url="."/>
+    </transition>
+
+    <!-- the posted-ledger tools (D12): Mantle refuses each without ACCOUNTING_POSTED_EDIT -->
+    <transition name="unpostAcctgTrans"><service-call name="mantle.ledger.LedgerServices.unpost#AcctgTrans"
+            in-map="{acctgTransId:acctgTransId}"/><default-response url="."/></transition>
+    <transition name="forcePostAcctgTrans"><service-call name="mantle.ledger.LedgerServices.post#AcctgTrans"
+            in-map="{acctgTransId:acctgTransId, forcePost:true}"/><default-response url="."/></transition>
+    <transition name="updateAcctgTransPosted"><service-call name="mantle.ledger.LedgerServices.update#AcctgTransPosted"/>
+        <default-response url="."/></transition>
 
     <transition name="editInvoice"><default-response url="../../Invoice/EditInvoice"/></transition>
     <transition name="editPayment"><default-response url="../../Payment/EditPayment"/></transition>
     <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
     <transition name="assetDetail"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
     <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="editGlAccount"><default-response url="../../GlAccount/EditGlAccount"/></transition>
 
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
+    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <actions>
         <entity-find-one entity-name="mantle.ledger.transaction.AcctgTrans" value-field="acctgTrans"/>
         <if condition="acctgTrans == null"><return error="true" message="Transaction not found with ID ${acctgTransId}"/></if>
         <set field="organizationPartyId" from="acctgTrans.organizationPartyId"/>
+        <set field="transPosted" from="acctgTrans.isPosted == 'Y'"/>
         <service-call name="mantle.ledger.LedgerServices.calculate#AcctgTransTrialBalance"
                 in-map="{acctgTransId:acctgTransId}" out-map="context"/>
 
@@ -50,18 +125,41 @@ along with this software (see the LICENSE.md file). If not, see
             <field-map field-name="partyId" from="acctgTrans.organizationPartyId"/></entity-find-one>
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="otherDetail">
             <field-map field-name="partyId" from="acctgTrans.otherPartyId"/></entity-find-one>
-
-        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="typeEnum">
+        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="typeEnum" cache="true">
             <field-map field-name="enumId" from="acctgTrans.acctgTransTypeEnumId"/></entity-find-one>
-        <entity-find-one entity-name="moqui.basic.Uom" value-field="amountUom">
-            <field-map field-name="uomId" from="acctgTrans.amountUomId"/></entity-find-one>
-        <entity-find-one entity-name="moqui.basic.Uom" value-field="origCurrencyAmountUom">
-            <field-map field-name="uomId" from="acctgTrans.originalCurrencyUomId"/></entity-find-one>
-
         <set field="glJournal" from="acctgTrans['mantle.ledger.transaction.GlJournal']"/>
+        <set field="orgName" from="orgDetail ? ec.resource.expand('PartyNameTemplate', '', orgDetail) : acctgTrans.organizationPartyId"/>
+        <set field="otherName" from="otherDetail ? ec.resource.expand('PartyNameTemplate', '', otherDetail) : ''"/>
 
         <entity-find entity-name="mantle.ledger.transaction.AcctgTransEntry" list="entryList">
             <econdition field-name="acctgTransId"/><order-by field-name="acctgTransEntrySeqId"/></entity-find>
+
+        <!-- what the user may do: GL posting is Mantle's journal authority, the posted edit the posted-ledger tools' (D12) -->
+        <service-call name="mantle.ledger.AccountingServices.get#Access" out-map="financeAccess" transaction="force-new" ignore-error="true"/>
+        <set field="canGlPost" from="!!financeAccess?.capabilities?.glPost"/>
+        <set field="canPostedEdit" from="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
+        <set field="isClosingEntry" from="['AttPeriodClosing', 'AttNetIncomeClosing'].includes(acctgTrans.acctgTransTypeEnumId)"/>
+        <set field="transStamp" from="String(Number(acctgTrans.lastUpdatedStamp))"/>
+        <!-- one key per render: a second submit of the same form answers the first result -->
+        <set field="transOperationKey" from="'ledger-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
+        <set field="transTitle" from="'transaction ' + acctgTransId + (acctgTrans.description ? ' (' + acctgTrans.description + ')' : '')"/>
+
+        <!-- the posting review the Post dialog shows, read again: valid only while nothing changed and it has not expired -->
+        <set field="postReview" from="null"/>
+        <if condition="journalPreviewId &amp;&amp; !transPosted">
+            <service-call name="mantle.ledger.JournalServices.get#Preview" out-map="postReview" transaction="force-new" ignore-error="true"
+                    in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId, previewId:journalPreviewId}"/>
+            <set field="postFindings" from="Array.from(postReview?.findings ?? [])"/>
+        </if>
+
+        <!-- the cost centres of a line: the organization and those that roll up to it; its facilities -->
+        <entity-find entity-name="mantle.party.PartyRelationship" list="rollupList">
+            <date-filter/>
+            <econdition field-name="toPartyId" from="organizationPartyId"/>
+            <econdition field-name="relationshipTypeEnumId" value="PrtOrgRollup"/>
+            <select-field field-name="fromPartyId"/>
+        </entity-find>
+        <set field="costCenterIds" from="[organizationPartyId].concat(Array.from(rollupList).map((row) =&gt; row.fromPartyId))"/>
 
         <set field="glAccountCodeMask" from="ec.user.getPreference('GlAccountCodeMask')"/>
         <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
@@ -80,298 +178,357 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
     <widgets>
         <context record-entity="mantle.ledger.transaction.AcctgTrans" record-id="${acctgTransId}" title="Transaction ${acctgTransId}${acctgTrans?.description ? ': ' + acctgTrans.description : ''}"/>
-        <section name="NotPostedSection"><condition><expression>acctgTrans.isPosted != "Y"</expression></condition><widgets>
-            <link url="postAcctgTrans" text="Post Transaction" confirmation="Post transaction?"/>
-            <!-- the posted-ledger tools (Force Post, Un-post, the posted edit, Move) only for a holder of ACCOUNTING_POSTED_EDIT,
-                which Mantle checks too (PostingGuard.js requirePostedEdit; plan/impl-access.md) -->
-            <link url="postAcctgTrans" text="Force Post" confirmation="Force post transaction, ignoring closed periods?"
-                    btn-type="danger" condition="ec.user.hasPermission('GL_POST_CLOSED') &amp;&amp; ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"
-                    parameter-map="{forcePost:'true'}"/>
-            <link url="deleteAcctgTrans" text="Delete Transaction" confirmation="Really delete this transaction?"/>
 
-            <container-dialog id="UpdateTxDialog" button-text="Update Transaction" width="900">
-                <form-single name="UpdateAcctgTrans" map="acctgTrans" transition="updateAcctgTrans">
-                    <field name="acctgTransId"><default-field><hidden/></default-field></field>
-                    <field name="acctgTransTypeEnumId"><default-field title="TX Type">
-                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                            <set field="enumTypeId" value="AcctgTransType"/></widget-template-include>
-                    </default-field></field>
-                    <field name="organizationPartyId"><default-field title="Organization">
-                        <display text="${orgDetail.organizationName||''} [${orgDetail.pseudoId}]"/>
-                    </default-field></field>
+        <!-- ===== the header band: id, state, organization and other party, type, date, debits and credits ===== -->
+        <container style="m-record-header">
+            <label type="h6" text="Transaction ${acctgTransId} · ${transPosted ? ec.l10n.localize('Posted') : ec.l10n.localize('Draft')} · ${orgName}${otherName ? ' → ' + otherName : ''} · ${typeEnum?.description ?? acctgTrans.acctgTransTypeEnumId ?? ''} · ${ec.l10n.format(acctgTrans.transactionDate, 'yyyy-MM-dd')} · ${ec.l10n.localize('Debit')} ${ec.l10n.formatCurrency(debitTotal, acctgTrans.amountUomId)} · ${ec.l10n.localize('Credit')} ${ec.l10n.formatCurrency(creditTotal, acctgTrans.amountUomId)}"/>
+            <label text="Out of balance by ${ec.l10n.formatCurrency(debitTotal.subtract(creditTotal).abs(), acctgTrans.amountUomId)}" style="text-warning"
+                    condition="debitTotal != null &amp;&amp; creditTotal != null &amp;&amp; toDecimal(debitTotal).compare(toDecimal(creditTotal)) != 0"/>
+            <label text="Not posted: ${acctgTrans.postingFailureCode}: ${acctgTrans.postingFailureMessage ?? ''}" style="text-warning"
+                    condition="!transPosted &amp;&amp; acctgTrans.postingFailureCode"/>
+            <label text="A posting review is waiting: open Post to confirm it." type="strong" condition="postReview?.previewId"/>
+        </container>
 
-                    <field name="transactionDate"><default-field><date-time/></default-field></field>
-                    <field name="amountUomId"><default-field title="Currency">
-                        <drop-down><entity-options key="${uomId}" text="${description} [${uomId}]">
-                            <entity-find entity-name="moqui.basic.Uom">
-                                <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/>
-                                <order-by field-name="description"/>
-                            </entity-find>
-                        </entity-options></drop-down>
-                    </default-field></field>
-                    <field name="originalCurrencyUomId"><default-field title="Orig. Currency">
-                        <drop-down allow-empty="true"><entity-options key="${uomId}" text="${description} [${uomId}]">
-                            <entity-find entity-name="moqui.basic.Uom">
-                                <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/>
-                                <order-by field-name="description"/>
-                            </entity-find>
-                        </entity-options></drop-down>
-                    </default-field></field>
-                    <field name="glJournalId"><default-field title="Journal">
-                        <drop-down allow-empty="true">
-                            <entity-options key="${glJournalId}" text="${glJournalName}">
-                                <entity-find entity-name="mantle.ledger.transaction.GlJournal">
-                                    <econdition field-name="isPosted" operator="not-equals" value="Y" or-null="true"/>
-                                    <order-by field-name="glJournalName"/></entity-find>
-                            </entity-options>
-                        </drop-down>
-                    </default-field></field>
+        <!-- ===== the actions, in one row by group: status, the posted-ledger tools, make, other ===== -->
+        <container style="row items-center q-gutter-xs m-record-actions">
+            <!-- status: post a draft after its findings are shown -->
+            <section name="PostSection" condition="!transPosted &amp;&amp; canGlPost &amp;&amp; !isClosingEntry"><widgets>
+                <container-dialog id="PostEntryDialog" button-text="Post" shortcut="T" width="800">
+                    <section name="PostReviewSection" condition="postReview?.previewId"><widgets>
+                        <label text="Debits ${ec.l10n.formatCurrency(postReview.debitTotal, acctgTrans.amountUomId)} · credits ${ec.l10n.formatCurrency(postReview.creditTotal, acctgTrans.amountUomId)} · ${postReview.valid ? ec.l10n.localize('ready to post') : ec.l10n.localize('not ready to post')}"
+                                type="strong" style="${postReview.valid ? '' : 'text-warning'}"/>
+                        <section name="PostFindingsSection" condition="postFindings?.length"><widgets>
+                            <form-list name="PostFindings" list="postFindings" skip-form="true" paginate="false">
+                                <field name="code"><default-field title="Finding"><display/></default-field></field>
+                                <field name="message"><default-field><display/></default-field></field>
+                            </form-list>
+                        </widgets></section>
+                        <section name="PostFormSection" condition="postReview.valid"><widgets>
+                        <form-single name="PostEntry" transition="postEntry">
+                            <field name="acctgTransId"><default-field><hidden/></default-field></field>
+                            <field name="previewId" from="postReview.previewId"><default-field><hidden/></default-field></field>
+                            <field name="inputFingerprint" from="postReview.inputFingerprint"><default-field><hidden/></default-field></field>
+                            <field name="operationKey" from="transOperationKey"><default-field><hidden/></default-field></field>
+                            <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                            <field name="submitButton"><default-field title="Post"><submit/></default-field></field>
+                        </form-single>
+                        </widgets><fail-widgets>
+                            <label text="Correct what is found, then review again." type="p"/>
+                        </fail-widgets></section>
+                        <link url="previewEntry" text="Review again" parameter-map="{acctgTransId:acctgTransId}"/>
+                    </widgets><fail-widgets>
+                        <label text="Posting checks the balance, the accounts and their dimensions, the period and the locks, and shows what it finds before anything is posted." type="p"/>
+                        <form-single name="ReviewPosting" transition="previewEntry">
+                            <field name="acctgTransId"><default-field><hidden/></default-field></field>
+                            <field name="submitButton"><default-field title="Review"><submit/></default-field></field>
+                        </form-single>
+                    </fail-widgets></section>
+                </container-dialog>
+            </widgets></section>
+            <!-- status: a dated reversal of a posted entry -->
+            <section name="ReverseSection" condition="transPosted &amp;&amp; canGlPost &amp;&amp; !acctgTrans.reversedByAcctgTransId &amp;&amp; !isClosingEntry"><widgets>
+                <container-dialog id="ReverseEntryDialog" button-text="Reverse" shortcut="E">
+                    <form-single name="ReverseEntry" transition="reverseEntry">
+                        <field name="acctgTransId"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="transOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="reversalDate" from="ec.user.nowTimestamp"><default-field title="Reversal date"><date-time type="date"/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Post the reversal"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <section name="CorrectSection" condition="transPosted &amp;&amp; canGlPost"><widgets>
+                <container-dialog id="CorrectDescriptionDialog" button-text="Correct description" shortcut="C">
+                    <form-single name="CorrectDescription" transition="correctDescription" map="acctgTrans">
+                        <field name="acctgTransId"><default-field><hidden/></default-field></field>
+                        <field name="lastUpdatedStamp" from="transStamp"><default-field><hidden/></default-field></field>
+                        <field name="description"><default-field><text-line size="60"/></default-field></field>
+                        <field name="changeReason" from="''"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Correct"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <link url="deleteDraftEntry" text="Delete" btn-type="danger" confirmation="Delete draft ${transTitle} and its lines?"
+                    parameter-map="{acctgTransId:acctgTransId, lastUpdatedStamp:transStamp}" condition="!transPosted &amp;&amp; canGlPost"/>
 
-                    <field name="description"><default-field><text-area cols="80" rows="2"/></default-field></field>
+            <!-- the posted-ledger tools (D12): only for a holder of ACCOUNTING_POSTED_EDIT -->
+            <section name="PostedToolsSection" condition="canPostedEdit"><widgets>
+                <link url="forcePostAcctgTrans" text="Force post" btn-type="danger" confirmation="Force post ${transTitle}, ignoring closed periods?"
+                        condition="!transPosted &amp;&amp; ec.user.hasPermission('GL_POST_CLOSED')"/>
+                <link url="unpostAcctgTrans" text="Un-post" shortcut="O" btn-type="danger" confirmation="Un-post ${transTitle}?"
+                        condition="transPosted"/>
+                <container-dialog id="UpdatePostedDialog" button-text="Edit references" width="900">
+                    <form-single name="UpdateAcctgTransPosted" map="acctgTrans" transition="updateAcctgTransPosted">
+                        <field name="acctgTransId"><default-field><hidden/></default-field></field>
+                        <field name="acctgTransTypeEnumId"><default-field title="TX Type">
+                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                <set field="enumTypeId" value="AcctgTransType"/></widget-template-include>
+                        </default-field></field>
+                        <field name="glJournalId"><default-field title="Journal">
+                            <drop-down allow-empty="true">
+                                <entity-options key="${glJournalId}" text="${glJournalName}">
+                                    <entity-find entity-name="mantle.ledger.transaction.GlJournal">
+                                        <econdition field-name="organizationPartyId" from="organizationPartyId"/>
+                                        <order-by field-name="glJournalName"/></entity-find>
+                                </entity-options>
+                            </drop-down>
+                        </default-field></field>
+                        <field name="description"><default-field><text-area cols="80" rows="2"/></default-field></field>
+                        <field name="invoiceId"><default-field title="Invoice ID"><text-line size="20"/></default-field></field>
+                        <field name="paymentId"><default-field title="Payment ID"><text-line size="20"/></default-field></field>
+                        <field name="paymentApplicationId"><default-field><text-line size="20"/></default-field></field>
+                        <field name="finAccountTransId"><default-field><text-line size="20"/></default-field></field>
+                        <field name="otherPartyId"><default-field title="Other Party ID"><text-line/></default-field></field>
+                        <field name="voucherRef"><default-field><text-line size="20"/></default-field></field>
+                        <field name="voucherDate"><default-field><date-time/></default-field></field>
+                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                        <field-layout>
+                            <fields-not-referenced/>
+                            <field-row><field-ref name="invoiceId"/><field-ref name="paymentApplicationId"/></field-row>
+                            <field-row><field-ref name="paymentId"/><field-ref name="finAccountTransId"/></field-row>
+                            <field-row><field-ref name="voucherRef"/><field-ref name="voucherDate"/></field-row>
+                            <field-row><field-ref name="submitButton"/></field-row>
+                        </field-layout>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
 
-                    <field name="invoiceId"><default-field title="Invoice ID"><text-line size="20"/>
-                        <link url="editInvoice" text="${invoiceId||''}" link-type="anchor"/></default-field></field>
-                    <field name="paymentId"><default-field title="Payment ID"><text-line size="20"/>
-                        <link url="editPayment" text="${paymentId||''}" link-type="anchor"/></default-field></field>
-                    <field name="paymentApplicationId"><default-field><text-line size="20"/></default-field></field>
+            <!-- make: the lines of a draft, one after another (the dialog stays open, F7) -->
+            <section name="AddLineSection" condition="!transPosted &amp;&amp; canGlPost"><widgets>
+                <container-dialog id="AddLineDialog" button-text="Add line" shortcut="L" keep-open="true" keep-values="costCenterId,facilityId">
+                    <form-single name="AddLine" transition="storeDraftLine" focus-field="glAccountId">
+                        <field name="acctgTransId"><default-field><hidden/></default-field></field>
+                        <field name="glAccountId"><default-field title="GL account" required="true"><drop-down allow-empty="true">
+                            <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"
+                                    parameter-map="{onlyPostingAllowed:'true', organizationPartyId:organizationPartyId}"/>
+                        </drop-down></default-field></field>
+                        <field name="debitCreditFlag"><default-field title="Debit or credit">
+                            <drop-down no-current-selected-key="D"><option key="D" text="Debit"/><option key="C" text="Credit"/></drop-down></default-field></field>
+                        <field name="amount"><default-field required="true"><text-line size="12" format="#,##0.00##"/></default-field></field>
+                        <field name="description"><default-field><text-line size="40"/></default-field></field>
+                        <field name="costCenterId"><default-field title="Cost centre">
+                            <drop-down allow-empty="true"><entity-options key="${partyId}" text="PartyNameTemplate">
+                                <entity-find entity-name="mantle.party.PartyDetail">
+                                    <econdition field-name="partyId" operator="in" from="costCenterIds"/>
+                                    <order-by field-name="organizationName"/></entity-find>
+                            </entity-options></drop-down>
+                        </default-field></field>
+                        <field name="facilityId"><default-field title="Facility">
+                            <drop-down allow-empty="true"><entity-options key="${facilityId}" text="${facilityName ?? facilityId}">
+                                <entity-find entity-name="mantle.facility.Facility">
+                                    <econdition field-name="ownerPartyId" from="organizationPartyId"/>
+                                    <order-by field-name="facilityName"/></entity-find>
+                            </entity-options></drop-down>
+                        </default-field></field>
+                        <field name="submitButton"><default-field title="Add line"><submit/></default-field></field>
+                        <field-layout>
+                            <field-row><field-ref name="glAccountId"/><field-ref name="debitCreditFlag"/></field-row>
+                            <field-row><field-ref name="amount"/><field-ref name="description"/></field-row>
+                            <field-row><field-ref name="costCenterId"/><field-ref name="facilityId"/></field-row>
+                            <fields-not-referenced/>
+                        </field-layout>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
 
-                    <field name="finAccountTransId"><default-field><text-line size="20"/></default-field></field>
-                    <field name="otherPartyId"><default-field title="Other Party ID"><text-line/></default-field></field>
+            <!-- other -->
+            <container-dialog id="AuditLogDialog" button-text="Audit log" shortcut="z" width="960">
+                <form-list name="AuditLogList" list="auditLogList" skip-form="true">
+                    <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
+                        <econdition field-name="changedEntityName" operator="in"
+                                from="['mantle.ledger.transaction.AcctgTrans', 'mantle.ledger.transaction.AcctgTransEntry']"/>
+                        <econdition field-name="pkPrimaryValue" from="acctgTransId"/>
+                        <select-field field-name="changedEntityName"/>
+                        <order-by field-name="-changedDate,pkSecondaryValue"/>
+                    </entity-find>
 
-                    <field name="voucherRef"><default-field><text-line size="20"/></default-field></field>
-                    <field name="voucherDate"><default-field><date-time/></default-field></field>
-
-                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-
-                    <field-layout>
-                        <fields-not-referenced/>
-                        <field-row><field-ref name="invoiceId"/><field-ref name="paymentApplicationId"/></field-row>
-                        <field-row><field-ref name="paymentId"/><field-ref name="finAccountTransId"/></field-row>
-                        <field-row><field-ref name="otherPartyId"/></field-row>
-                        <field-row><field-ref name="voucherRef"/><field-ref name="voucherDate"/></field-row>
-                        <field-row><field-ref name="submitButton"/></field-row>
-                    </field-layout>
-                </form-single>
+                    <field name="changedDate"><default-field title="Date"><display/></default-field></field>
+                    <field name="changedByUserId"><default-field title="User">
+                        <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
+                    <field name="pkSecondaryValue"><default-field title="Line"><display/></default-field></field>
+                    <field name="changedFieldName"><default-field title="Field">
+                        <display text="${StringUtilities.camelCaseToPretty(changedFieldName)}"/></default-field></field>
+                    <field name="oldValueText"><default-field title="From">
+                        <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, oldValueText)}"/></default-field></field>
+                    <field name="newValueText"><default-field title="To">
+                        <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, newValueText)}"/></default-field></field>
+                </form-list>
             </container-dialog>
+        </container>
 
-            <section-iterate name="GlBasisWarnings" list="glBasisWarnings" entry="basis"><widgets>
-                <label text="WARNING: This GL Transaction is based on ${basis}, manual changes to Transaction Date, Amounts, etc may cause reconciliation exceptions or audit flags."
-                        type="p" style="text-danger"/>
-            </widgets></section-iterate>
+        <section-iterate name="GlBasisWarnings" list="glBasisWarnings" entry="basis"><condition><expression>!transPosted</expression></condition><widgets>
+            <label text="WARNING: This GL Transaction is based on ${basis}, manual changes to Transaction Date, Amounts, etc may cause reconciliation exceptions or audit flags."
+                    type="p" style="text-danger"/>
+        </widgets></section-iterate>
 
-        </widgets><fail-widgets>
-            <link url="unpostAcctgTrans" text="Un-post Transaction" confirmation="Un-post transaction?"
-                    condition="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
-            <link url="postReverseAcctgTrans" text="Create Reverse Transaction (don't post)" parameter-map="{createOnly:'true'}"
-                    condition="!acctgTrans.reversedByAcctgTransId"/>
-            <link url="postReverseAcctgTrans" text="Create and Post Reverse Transaction"
-                    condition="!acctgTrans.reverseOfAcctgTransId &amp;&amp; !acctgTrans.reversedByAcctgTransId"
-                    confirmation="Create and post a new transaction that reverses this?"/>
-            <container-dialog id="UpdatePostedDialog" button-text="Update Transaction" width="900"
-                    condition="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')">
-                <form-single name="UpdateAcctgTransPosted" map="acctgTrans" transition="updateAcctgTransPosted" extends="UpdateAcctgTrans">
-                    <field name="organizationPartyId"><default-field><ignored/></default-field></field>
-                    <field name="transactionDate"><default-field><ignored/></default-field></field>
-                    <field name="amountUomId"><default-field><ignored/></default-field></field>
-                    <field name="originalCurrencyUomId"><default-field><ignored/></default-field></field>
+        <!-- ===== the header fields: edited in place on a draft, text once posted ===== -->
+        <form-single name="TransactionHeader" map="acctgTrans" transition="storeDraftEntry">
+            <field name="acctgTransId"><default-field><hidden/></default-field></field>
+            <field name="lastUpdatedStamp" from="transStamp"><default-field><hidden/></default-field></field>
+            <field name="acctgTransTypeEnumId">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="Type">
+                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                        <set field="enumTypeId" value="AcctgTransType"/></widget-template-include>
+                </conditional-field>
+                <default-field title="Type"><display text="${typeEnum?.description ?? ''}" also-hidden="false"/></default-field>
+            </field>
+            <field name="transactionDate">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="Date"><date-time/></conditional-field>
+                <default-field title="Date"><display also-hidden="false"/></default-field>
+            </field>
+            <field name="amountUomId">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="Currency">
+                    <drop-down><entity-options key="${uomId}" text="${description} [${uomId}]">
+                        <entity-find entity-name="moqui.basic.Uom">
+                            <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/>
+                            <order-by field-name="description"/>
+                        </entity-find>
+                    </entity-options></drop-down>
+                </conditional-field>
+                <default-field title="Currency"><display also-hidden="false"/></default-field>
+            </field>
+            <field name="glJournalId">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="Journal">
+                    <drop-down allow-empty="true">
+                        <entity-options key="${glJournalId}" text="${glJournalName}">
+                            <entity-find entity-name="mantle.ledger.transaction.GlJournal">
+                                <econdition field-name="organizationPartyId" from="organizationPartyId"/>
+                                <econdition field-name="isPosted" operator="not-equals" value="Y" or-null="true"/>
+                                <order-by field-name="glJournalName"/></entity-find>
+                        </entity-options>
+                    </drop-down>
+                </conditional-field>
+                <default-field title="Journal"><display text="${glJournal?.glJournalName ?? ''}" also-hidden="false"/></default-field>
+            </field>
+            <field name="otherPartyId">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="Other party">
+                    <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true"/></drop-down>
+                </conditional-field>
+                <default-field title="Other party"><display text="${otherName}" also-hidden="false"/></default-field>
+            </field>
+            <field name="description">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost"><text-line size="60"/></conditional-field>
+                <default-field><display also-hidden="false"/></default-field>
+            </field>
+            <field name="postedDate"><default-field title="Posted"><display also-hidden="false"/></default-field></field>
+            <field name="invoiceId"><default-field title="Invoice">
+                <link url="editInvoice" text="${invoiceId ?? ''}" link-type="anchor" parameter-map="{invoiceId:acctgTrans.invoiceId}" condition="invoiceId"/></default-field></field>
+            <field name="paymentId"><default-field title="Payment">
+                <link url="editPayment" text="${paymentId ?? ''}" link-type="anchor" parameter-map="{paymentId:acctgTrans.paymentId}" condition="paymentId"/></default-field></field>
+            <field name="shipmentId"><default-field title="Shipment">
+                <link url="shipmentDetail" text="${shipmentId ?? ''}" link-type="anchor" parameter-map="{shipmentId:acctgTrans.shipmentId}" condition="shipmentId"/></default-field></field>
+            <field name="assetId"><default-field title="Asset">
+                <link url="assetDetail" text="${assetId ?? ''}" link-type="anchor" parameter-map="{assetId:acctgTrans.assetId}" condition="assetId"/></default-field></field>
+            <field name="voucherRef"><default-field title="Voucher"><display also-hidden="false"/></default-field></field>
+            <field name="reverseOfAcctgTransId"><default-field title="Reverse of">
+                <link url="editTransaction" text="${reverseOfAcctgTransId ?? ''}" link-type="anchor"
+                        parameter-map="{acctgTransId:acctgTrans.reverseOfAcctgTransId}" condition="reverseOfAcctgTransId"/></default-field></field>
+            <field name="reversedByAcctgTransId"><default-field title="Reversed by">
+                <link url="editTransaction" text="${reversedByAcctgTransId ?? ''}" link-type="anchor"
+                        parameter-map="{acctgTransId:acctgTrans.reversedByAcctgTransId}" condition="reversedByAcctgTransId"/></default-field></field>
+            <field name="submitButton">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="Save"><submit/></conditional-field>
+                <default-field><ignored/></default-field>
+            </field>
+            <field-layout>
+                <field-row><field-ref name="acctgTransTypeEnumId"/><field-ref name="transactionDate"/><field-ref name="amountUomId"/></field-row>
+                <field-row><field-ref name="glJournalId"/><field-ref name="otherPartyId"/><field-ref name="postedDate"/></field-row>
+                <field-row><field-ref name="invoiceId"/><field-ref name="paymentId"/><field-ref name="shipmentId"/></field-row>
+                <field-row><field-ref name="assetId"/><field-ref name="voucherRef"/><field-ref name="reverseOfAcctgTransId"/></field-row>
+                <field-row><field-ref name="reversedByAcctgTransId"/><field-ref name="description"/></field-row>
+                <fields-not-referenced/>
+            </field-layout>
+        </form-single>
 
-                    <field name="invoiceId"><default-field title="Invoice ID"><text-line size="20"/>
-                        <link url="editInvoice" text="${invoiceId||''}" link-type="anchor"/></default-field></field>
-                    <field name="paymentId"><default-field title="Payment ID"><text-line size="20"/>
-                        <link url="editPayment" text="${paymentId||''}" link-type="anchor"/></default-field></field>
-                    <field name="paymentApplicationId"><default-field><text-line size="20"/></default-field></field>
+        <!-- ===== the lines: edited in the row on a draft (store#DraftLine with the line's revision) ===== -->
+        <!-- the reconciliation, product, asset, original amount, account type and invoice item in the column picker -->
+        <form-list name="EntryListForm" list="entryList" transition="storeDraftLine" paginate="false" select-columns="true">
+            <row-actions>
+                <set field="lineStamp" from="String(Number(lastUpdatedStamp))"/>
+            </row-actions>
+            <field name="acctgTransId"><default-field><hidden/></default-field></field>
+            <field name="lastUpdatedStamp" from="lineStamp"><default-field><hidden/></default-field></field>
+            <field name="acctgTransEntrySeqId"><default-field title="#"><display/></default-field></field>
+            <field name="glAccountId">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="GL account"><drop-down allow-empty="true">
+                    <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"
+                            parameter-map="{onlyPostingAllowed:'true', organizationPartyId:organizationPartyId}"/>
+                </drop-down></conditional-field>
+                <default-field title="GL account"><link url="editGlAccount" entity-name="mantle.ledger.account.GlAccount"
+                        text="GlAccountNameTemplate" link-type="anchor" parameter-map="{glAccountId:glAccountId}"/></default-field>
+            </field>
+            <field name="debitCreditFlag">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="D/C">
+                    <drop-down><option key="D" text="Debit"/><option key="C" text="Credit"/></drop-down>
+                </conditional-field>
+                <default-field title="D/C"><display text="${debitCreditFlag == 'C' ? ec.l10n.localize('Credit') : ec.l10n.localize('Debit')}"/></default-field>
+            </field>
+            <field name="amount" align="right">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost"><text-line size="12" format="#,##0.00##"/></conditional-field>
+                <default-field><display currency-unit-field="acctgTrans.amountUomId"/></default-field>
+            </field>
+            <field name="description">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost"><text-line size="24"/></conditional-field>
+                <default-field><display/></default-field>
+            </field>
+            <field name="costCenterId">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="Cost centre">
+                    <drop-down allow-empty="true"><entity-options key="${partyId}" text="PartyNameTemplate">
+                        <entity-find entity-name="mantle.party.PartyDetail">
+                            <econdition field-name="partyId" operator="in" from="costCenterIds"/>
+                            <order-by field-name="organizationName"/></entity-find>
+                    </entity-options></drop-down>
+                </conditional-field>
+                <default-field title="Cost centre"><display-entity entity-name="mantle.party.PartyDetail" key-field-name="partyId" text="PartyNameTemplate"/></default-field>
+            </field>
+            <field name="facilityId">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="Facility">
+                    <drop-down allow-empty="true"><entity-options key="${facilityId}" text="${facilityName ?? facilityId}">
+                        <entity-find entity-name="mantle.facility.Facility">
+                            <econdition field-name="ownerPartyId" from="organizationPartyId"/>
+                            <order-by field-name="facilityName"/></entity-find>
+                    </entity-options></drop-down>
+                </conditional-field>
+                <default-field title="Facility"><display-entity entity-name="mantle.facility.Facility" text="${facilityName ?? facilityId}"/></default-field>
+            </field>
+            <field name="originalCurrencyAmount" align="right"><default-field title="Orig. amount">
+                <display currency-unit-field="acctgTrans.originalCurrencyUomId"/></default-field></field>
+            <field name="glAccountTypeEnumId"><default-field title="Account type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+            <field name="reconcileStatusId"><default-field title="Reconciled"><display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+            <field name="invoiceItemSeqId"><default-field title="Invoice item"><display/></default-field></field>
+            <field name="productId"><default-field title="Product">
+                <link url="editProduct" entity-name="mantle.product.Product" text="ProductNameTemplate" link-type="anchor" condition="productId"/>
+            </default-field></field>
+            <field name="assetId"><default-field title="Asset">
+                <link url="assetDetail" text="${assetId ?? ''}" link-type="anchor" condition="assetId"/></default-field></field>
 
-                    <field name="finAccountTransId"><default-field><text-line size="20"/></default-field></field>
-                    <field name="otherPartyId"><default-field title="Other Party ID"><text-line/></default-field></field>
+            <field name="submitButton">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost" title=""><submit text="Save"/></conditional-field>
+                <default-field title="">
+                    <!-- move a posted line to another account: a posted-ledger tool (D12) -->
+                    <dynamic-dialog id="MoveEntryDialog" button-text="Move" transition="MoveEntry" condition="canPostedEdit">
+                        <parameter name="acctgTransId"/><parameter name="acctgTransEntrySeqId"/></dynamic-dialog>
+                </default-field>
+            </field>
+            <field name="removeLink">
+                <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="">
+                    <link url="deleteDraftLine" text="Remove" confirmation="Remove line ${acctgTransEntrySeqId}?"
+                            parameter-map="{acctgTransId:acctgTransId, acctgTransEntrySeqId:acctgTransEntrySeqId, lastUpdatedStamp:lineStamp}"/>
+                </conditional-field>
+                <default-field title=""><display text=""/></default-field>
+            </field>
 
-                    <field name="voucherRef"><default-field><text-line size="20"/></default-field></field>
-                    <field name="voucherDate"><default-field><date-time/></default-field></field>
-                </form-single>
-            </container-dialog>
-        </fail-widgets></section>
-
-        <container-row>
-            <row-col lg="1"><label text="ID" type="strong"/></row-col>
-            <row-col lg="3"><label text="${acctgTransId}" type="strong" style="${acctgTrans.reversedByAcctgTransId || acctgTrans.reverseOfAcctgTransId ? 'text-warning' : 'text-info'}"/></row-col>
-            <row-col lg="1"><label text="Organization" type="strong"/></row-col>
-            <row-col lg="3"><label text="${orgDetail.organizationName||''} [${orgDetail.pseudoId}]" type="p"/></row-col>
-            <row-col lg="1"><label text="TX Type" type="strong"/></row-col>
-            <row-col lg="3"><label text="${typeEnum?.description||''}"/></row-col>
-        </container-row>
-        <container-row>
-            <row-col lg="1"><label text="Journal" type="strong"/></row-col>
-            <row-col lg="3"><label text="${glJournal?.glJournalName||''} [${acctgTrans.glJournalId||''}]" type="p"/></row-col>
-            <row-col lg="1"><label text="Currency" type="strong"/></row-col>
-            <row-col lg="3"><label text="${amountUom?.description} [${amountUom?.uomId}]" type="p"/></row-col>
-            <row-col lg="1"><label text="Orig. Currency" type="strong"/></row-col>
-            <row-col lg="3"><label text="${origCurrencyAmountUom?.description||''} [${origCurrencyAmountUom?.uomId||''}]"/></row-col>
-        </container-row>
-        <container-row>
-            <row-col lg="1"><label text="TX Date" type="strong"/></row-col>
-            <row-col lg="3"><label text="${ec.l10n.format(acctgTrans.transactionDate, null)}"/></row-col>
-            <row-col lg="1"><label text="Is Posted" type="strong"/></row-col>
-            <row-col lg="3"><label text="${acctgTrans.isPosted}"/></row-col>
-            <row-col lg="1"><label text="Posted Date" type="strong"/></row-col>
-            <row-col lg="3"><label text="${ec.l10n.format(acctgTrans.postedDate, null)}"/></row-col>
-        </container-row>
-        <container-row>
-            <row-col lg="1"><label text="Invoice" type="strong"/></row-col>
-            <row-col lg="3"><link url="editInvoice" text="${acctgTrans.invoiceId||''}" link-type="anchor" parameter-map="{invoiceId:acctgTrans.invoiceId}"/></row-col>
-            <row-col lg="1"><label text="Payment" type="strong"/></row-col>
-            <row-col lg="3"><link url="editPayment" text="${acctgTrans.paymentId||''}" link-type="anchor" parameter-map="{paymentId:acctgTrans.paymentId}"/></row-col>
-            <row-col lg="1"><label text="Pmnt Appl" type="strong"/></row-col>
-            <row-col lg="3"><label text="${acctgTrans.paymentApplicationId||''}"/></row-col>
-        </container-row>
-        <container-row>
-            <row-col lg="1"><label text="Shipment" type="strong"/></row-col>
-            <row-col lg="3"><link url="shipmentDetail" text="${acctgTrans.shipmentId||''}" link-type="anchor" parameter-map="{shipmentId:acctgTrans.shipmentId}"/></row-col>
-            <row-col lg="1"><label text="Asset" type="strong"/></row-col>
-            <row-col lg="3"><link url="assetDetail" text="${acctgTrans.assetId||''}" link-type="anchor" parameter-map="{assetId:acctgTrans.assetId}"/></row-col>
-            <row-col lg="1"><label text="Voucher Ref" type="strong"/></row-col>
-            <row-col lg="3"><label text="${acctgTrans.voucherRef||''}"/></row-col>
-        </container-row>
-        <container-row>
-            <row-col lg="1"><label text="Fin Acct TX" type="strong"/></row-col>
-            <row-col lg="3"><label text="${acctgTrans.finAccountTransId||''}"/></row-col>
-            <row-col lg="1"><label text="Other Party" type="strong"/></row-col>
-            <row-col lg="3"><label text="${otherDetail?.organizationName||''}${otherDetail?.firstName||''} ${otherDetail?.lastName||''} [${otherDetail?.pseudoId||''}]"/></row-col>
-            <row-col lg="1"><label text="Voucher Date" type="strong"/></row-col>
-            <row-col lg="3"><label text="${ec.l10n.format(acctgTrans.voucherDate, null)}"/></row-col>
-        </container-row>
-        <container-row>
-            <row-col lg="1"><label text="Description" type="strong"/></row-col>
-            <row-col lg="11"><label text="${acctgTrans.description||''}" type="p"/></row-col>
-        </container-row>
-        <container-row>
-            <row-col lg="1"><label text="Reverse Of" type="strong"/></row-col>
-            <row-col lg="3"><link url="editTransaction" text="${acctgTrans.reverseOfAcctgTransId}" link-type="anchor-button"
-                    parameter-map="{acctgTransId:acctgTrans.reverseOfAcctgTransId}" condition="acctgTrans.reverseOfAcctgTransId"/></row-col>
-            <row-col lg="1"><label text="Reversed By" type="strong"/></row-col>
-            <row-col lg="3"><link url="editTransaction" text="${acctgTrans.reversedByAcctgTransId}" link-type="anchor-button"
-                    parameter-map="{acctgTransId:acctgTrans.reversedByAcctgTransId}" condition="acctgTrans.reversedByAcctgTransId"/></row-col>
-        </container-row>
-        <container-row>
-            <row-col lg="1"><label text="Debit" type="strong"/></row-col>
-            <row-col lg="3"><label text="${ec.l10n.formatCurrency(debitTotal, acctgTrans.amountUomId)}"/></row-col>
-            <row-col lg="1"><label text="Credit" type="strong"/></row-col>
-            <row-col lg="3"><label text="${ec.l10n.formatCurrency(creditTotal, acctgTrans.amountUomId)}"/></row-col>
-        </container-row>
-        <label text="&amp;nbsp;" type="p" encode="false"/>
-
-        <container-box><box-header title="Transaction Entries"/><box-toolbar>
-            <container-dialog id="AddEntryDialog" button-text="Add Entry" condition="acctgTrans.isPosted != 'Y'">
-                <form-single name="AddEntryForm" transition="createAcctgTransEntry">
-                    <field name="acctgTransId"><default-field><hidden/></default-field></field>
-                    <field name="acctgTransEntrySeqId"><default-field><hidden/></default-field></field>
-
-                    <field name="amount"><default-field><text-line size="8"/></default-field></field>
-                    <field name="originalCurrencyAmount"><default-field title="Orig Currency Amt"><text-line size="8"/></default-field></field>
-                    <field name="debitCreditFlag"><default-field title="Debit Credit">
-                        <drop-down><option key="D"/><option key="C"/></drop-down></default-field></field>
-                    <field name="glAccountTypeEnumId"><default-field title="Entry Acct Type">
-                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                            <set field="enumTypeId" value="GlAccountType"/><set field="allowEmpty" value="true"/></widget-template-include>
-                    </default-field></field>
-                    <field name="glAccountId"><default-field title="GL Account"><drop-down allow-empty="true">
-                        <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"
-                                parameter-map="{onlyPostingAllowed:'true', organizationPartyId:organizationPartyId}"/>
-                    </drop-down></default-field></field>
-
-                    <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                </form-single>
-            </container-dialog>
-        </box-toolbar><box-body-nopad>
-            <form-list name="EntryListForm" list="entryList" transition="updateAcctgTransEntry">
-                <field name="acctgTransId"><default-field><hidden/></default-field></field>
-                <field name="acctgTransEntrySeqId"><default-field><hidden/></default-field></field>
-
-                <field name="amount" align="right">
-                    <conditional-field condition="acctgTrans.isPosted != 'Y'"><text-line size="12" format="#,##0.00##"/></conditional-field>
-                    <default-field container-style="${debitCreditFlag == 'C' ? 'text-success' : 'text-info'}"><display currency-unit-field="acctgTrans.amountUomId"/></default-field>
-                </field>
-                <field name="originalCurrencyAmount" align="right">
-                    <conditional-field condition="acctgTrans.isPosted != 'Y'"><text-line size="10"/></conditional-field>
-                    <default-field title="Orig Currency Amt"><display currency-unit-field="acctgTrans.originalCurrencyUomId"/></default-field>
-                </field>
-                <field name="debitCreditFlag">
-                    <conditional-field condition="acctgTrans.isPosted != 'Y'">
-                        <drop-down><option key="D"/><option key="C"/></drop-down>
-                    </conditional-field>
-                    <default-field title="Dbt Cdt" container-style="text-strong ${debitCreditFlag == 'C' ? 'text-success' : 'text-info'}"><display/></default-field>
-                </field>
-                <field name="glAccountTypeEnumId">
-                    <conditional-field condition="acctgTrans.isPosted != 'Y'">
-                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                            <set field="enumTypeId" value="GlAccountType"/><set field="allowEmpty" value="true"/></widget-template-include>
-                    </conditional-field>
-                    <default-field title="Entry Acct Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
-                </field>
-                <field name="glAccountId">
-                    <conditional-field condition="acctgTrans.isPosted != 'Y'"><drop-down allow-empty="true">
-                        <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"
-                                parameter-map="{onlyPostingAllowed:'true', organizationPartyId:organizationPartyId}"/>
-                    </drop-down></conditional-field>
-                    <default-field title="GL Account"><display-entity entity-name="mantle.ledger.account.GlAccount"
-                            text="GlAccountNameTemplate"/>
-                    </default-field>
-                </field>
-                <field name="reconcileStatusId"><default-field title="Reconciled">
-                    <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
-                <field name="invoiceItemSeqId"><default-field title="Invc Itm"><display/></default-field></field>
-                <field name="productId"><default-field title="Product">
-                    <link url="editProduct" entity-name="mantle.product.Product" text="ProductNameTemplate" link-type="anchor"/>
-                </default-field></field>
-                <field name="assetId"><default-field title="Asset">
-                    <link url="assetDetail" text="${assetId||''}" link-type="anchor"/></default-field></field>
-
-                <field name="submitButton">
-                    <conditional-field condition="acctgTrans.isPosted != 'Y'" title="Update"><submit/></conditional-field>
-                    <default-field title="">
-                        <dynamic-dialog id="MoveEntryDialog" button-text="Move" transition="MoveEntry"
-                                condition="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')">
-                            <parameter name="acctgTransId"/><parameter name="acctgTransEntrySeqId"/></dynamic-dialog>
-                    </default-field>
-                </field>
-                <field name="removeLink">
-                    <conditional-field condition="acctgTrans.isPosted != 'Y'" title="Update">
-                        <link url="deleteAcctgTransEntry" text="Remove" confirmation="Really remove entry?"/>
-                    </conditional-field>
-                    <default-field title=""><display/></default-field>
-                </field>
-
-                <form-list-column><field-ref name="amount"/><field-ref name="originalCurrencyAmount"/></form-list-column>
-                <form-list-column><field-ref name="debitCreditFlag"/></form-list-column>
-                <form-list-column><field-ref name="glAccountId"/><field-ref name="glAccountTypeEnumId"/></form-list-column>
-                <form-list-column><field-ref name="reconcileStatusId"/></form-list-column>
-                <form-list-column><field-ref name="invoiceItemSeqId"/></form-list-column>
-                <form-list-column><field-ref name="productId"/></form-list-column>
-                <form-list-column><field-ref name="assetId"/></form-list-column>
-                <form-list-column><field-ref name="submitButton"/></form-list-column>
-                <form-list-column><field-ref name="removeLink"/></form-list-column>
-            </form-list>
-        </box-body-nopad></container-box>
-
-        <container-box><box-header title="Audit Log"/><box-body>
-            <form-list name="AuditLogList" list="auditLogList" skip-form="true">
-                <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
-                    <econdition field-name="changedEntityName" operator="in"
-                            from="['mantle.ledger.transaction.AcctgTrans', 'mantle.ledger.transaction.AcctgTransEntry']"/>
-                    <econdition field-name="pkPrimaryValue" from="acctgTransId"/>
-                    <select-field field-name="changedEntityName"/>
-                    <order-by field-name="-changedDate,pkSecondaryValue"/>
-                </entity-find>
-
-                <field name="changedDate"><default-field title="Date"><display/></default-field></field>
-                <field name="changedByUserId"><default-field title="User">
-                    <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
-                <field name="pkSecondaryValue"><default-field title="Entry"><display/></default-field></field>
-                <field name="changedFieldName"><default-field title="Field">
-                    <display text="${StringUtilities.camelCaseToPretty(changedFieldName)}"/></default-field></field>
-                <field name="oldValueText"><default-field title="From">
-                    <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, oldValueText)}"/></default-field></field>
-                <field name="newValueText"><default-field title="To">
-                    <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, newValueText)}"/></default-field></field>
-            </form-list>
-        </box-body></container-box>
+            <columns>
+                <column><field-ref name="acctgTransEntrySeqId"/></column>
+                <column><field-ref name="glAccountId"/></column>
+                <column><field-ref name="debitCreditFlag"/></column>
+                <column><field-ref name="amount"/></column>
+                <column><field-ref name="description"/></column>
+                <column><field-ref name="costCenterId"/></column>
+                <column><field-ref name="facilityId"/></column>
+                <column><field-ref name="submitButton"/></column>
+                <column><field-ref name="removeLink"/></column>
+            </columns>
+        </form-list>
     </widgets>
 </screen>

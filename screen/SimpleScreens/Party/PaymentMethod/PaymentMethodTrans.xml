@@ -29,12 +29,45 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="matchReconcile"><service-call name="mantle.account.ReconciliationServices.match#PaymentMethodTransUnmatched"/>
         <default-response url="."/></transition>
 
-    <transition name="reconcile"><service-call name="mantle.account.ReconciliationServices.reconcile#PaymentMethodTrans"/>
-        <default-response url="." parameter-map="Object.assign({}, ec.web.requestParameters, {fitId:null, paymentId:null, acctgTransId:null, moquiFormName:null})"/></transition>
-    <transition name="unreconcile"><service-call name="mantle.account.ReconciliationServices.unreconcile#PaymentMethodTrans"/>
-        <default-response url="." parameter-map="Object.assign({}, ec.web.requestParameters, {fitId:null, submitButton:null})"/></transition>
-    <transition name="noReconcile"><service-call name="mantle.account.ReconciliationServices.noReconcile#PaymentMethodTrans"/>
-        <default-response url="." parameter-map="Object.assign({}, ec.web.requestParameters, {fitId:null, moquiFormName:null, submitButton:null})"/></transition>
+    <!-- A bank line is reconciled with one of its candidates (plan/MR-Upgrade.md §6.11): a payment, deposit or ledger entry of
+        the same bank, direction and amount dated near the line, as Mantle's find#BankLineCandidates lists them, never a typed
+        id; reconcile#BankLine checks under the line's lock that it is still open and the record still a candidate, and
+        BANK_RECONCILE. Not reconciled takes a reason; it and Unreconcile check BANK_RECONCILE for the bank first
+        (check#BankAccess), as BOSS's bank account screen does. -->
+    <transition name="bankLineCandidates" read-only="true">
+        <parameter name="fitId"/><parameter name="term"/>
+        <actions>
+            <service-call name="mantle.account.ReconciliationServices.find#BankLineCandidates" out-map="found"
+                    in-map="{paymentMethodId:paymentMethodId, fitId:fitId, term:term}"/>
+            <script>ec.web.sendJsonResponse(Array.from(found?.candidateRows ?? []).map((row) =&gt; ({value:row.value, label:row.label})))</script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="reconcileLine">
+        <service-call name="mantle.account.ReconciliationServices.reconcile#BankLine"
+                in-map="{paymentMethodId:paymentMethodId, fitId:fitId, candidate:candidate}"/>
+        <default-response url="." parameter-map="{fitId:null, candidate:null, moquiFormName:null, submitButton:null}"/>
+    </transition>
+    <transition name="unreconcile">
+        <actions>
+            <service-call name="mantle.account.ReconciliationServices.check#BankAccess"
+                    in-map="{paymentMethodId:paymentMethodId, need:'reconcile'}"/>
+            <service-call name="mantle.account.ReconciliationServices.unreconcile#PaymentMethodTrans"
+                    in-map="{paymentMethodId:paymentMethodId, fitId:fitId}"/>
+        </actions>
+        <default-response url="." parameter-map="{fitId:null, submitButton:null}"/>
+    </transition>
+    <transition name="noReconcile">
+        <actions>
+            <if condition="!String(noReconcileReason ?? '').trim()">
+                <return error="true" message="Give the reason the line is not reconciled"/></if>
+            <service-call name="mantle.account.ReconciliationServices.check#BankAccess"
+                    in-map="{paymentMethodId:paymentMethodId, need:'reconcile'}"/>
+            <service-call name="mantle.account.ReconciliationServices.noReconcile#PaymentMethodTrans"
+                    in-map="{paymentMethodId:paymentMethodId, fitId:fitId, noReconcileReason:noReconcileReason}"/>
+        </actions>
+        <default-response url="." parameter-map="{fitId:null, noReconcileReason:null, moquiFormName:null, submitButton:null}"/>
+    </transition>
 
     <transition name="uploadOfxVersion1"><service-call name="mantle.ext.account.OfxServices.upload#OfxVersion1"/>
         <default-response url="."/></transition>
@@ -69,9 +102,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="checkNumber"><default-field><text-line size="15"/></default-field></field>
                 <field name="refNumber"><default-field><text-line size="15"/></default-field></field>
 
-                <field name="paymentId"><default-field><text-line size="15"/></default-field></field>
-                <field name="acctgTransId"><default-field title="GL Trans ID"><text-line size="15"/></default-field></field>
-
+                <!-- reconciled afterwards with one of its matches (Reconcile on the line), not by typed ids -->
                 <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
             </form-single>
         </container-dialog>
@@ -116,7 +147,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition field-name="paymentId" operator="is-null" ignore="onlyNotRec != 'true'"/>
                 <econdition field-name="acctgTransId" operator="is-null" ignore="onlyNotRec != 'true'"/>
                 <econdition field-name="noReconcile" value="N" or-null="true" ignore="onlyNotRec != 'true'"/>
-                <select-field field-name="paymentMethodId,fitId,paymentId,acctgTransId,acctgTransEntrySeqId,noReconcile"/>
+                <select-field field-name="paymentMethodId,fitId,paymentId,acctgTransId,acctgTransEntrySeqId,paymentDepositId,noReconcile,noReconcileReason"/>
             </entity-find>
 
             <row-actions>
@@ -209,7 +240,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <label text="From ${ec.resource.expand('PartyNameTemplate', null, pmtFromParty)}" condition="pmtFromParty"/>
                 <label text="To ${ec.resource.expand('PartyNameTemplate', null, pmtToParty)}" condition="pmtToParty"/>
 
-                <label text="No Rec" condition="noReconcile == 'Y'"/>
+                <label text="Not reconciled: ${noReconcileReason ?? ''}" condition="noReconcile == 'Y'"/>
             </default-field></field>
             <field name="acctgTransInfo"><default-field title="GL Trans Info">
                 <!-- moved to separate fields: ${ec.l10n.formatCurrency(acctgTransEntry?.amount, acctgTrans?.amountUomId)} ${ec.l10n.format(acctgTrans?.transactionDate, 'yyyy-MM-dd')} -->
@@ -222,30 +253,33 @@ along with this software (see the LICENSE.md file). If not, see
                 <dynamic-dialog id="CreatePmtDialog" button-text="New Payment" transition="CreatePayment"
                         parameter-map="{paymentMethodId:paymentMethodId, fitId:fitId, pageIndex:pageIndex}"
                         condition="!(paymentId || acctgTransId || noReconcile == 'Y')"/>
-                <container-dialog id="ManRecDialog" button-text="Manual Rec" title="Manual Reconcile"
-                        condition="(!paymentId || !acctgTransId) &amp;&amp; noReconcile != 'Y'">
+                <container-dialog id="ManRecDialog_${fitId}" button-text="Reconcile" title="Reconcile with a match"
+                        condition="!(paymentId || acctgTransId || paymentDepositId || noReconcile == 'Y')">
                     <label text="${ec.l10n.localize('Name')}: ${transName}" type="p" condition="transName"/>
                     <label text="${ec.l10n.localize('Memo')}: ${transMemo}" type="p" condition="transMemo"/>
                     <label text="Ref: ${refNumber}" type="p" condition="refNumber"/>
-                    <label text="If Payment and GL Trans are associated you can enter one or the other" type="p" style="text-info"/>
-
-                    <form-single name="ManRecForm" transition="reconcile" pass-through-parameters="true">
+                    <form-single name="ReconcileLine" transition="reconcileLine">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="paymentMethodId"><default-field><hidden/></default-field></field>
                         <field name="fitId"><default-field><hidden/></default-field></field>
-                        <field name="pageIndex"><default-field><hidden/></default-field></field>
-
-                        <field name="paymentId"><default-field><text-line size="20"/></default-field></field>
-                        <field name="acctgTransId"><default-field title="GL Trans ID"><text-line size="20"/></default-field></field>
-
+                        <field name="candidate"><default-field title="Match" tooltip="Same amount and bank, dated near the line">
+                            <drop-down><dynamic-options transition="bankLineCandidates" server-search="true" min-length="0"
+                                    parameter-map="{paymentMethodId:paymentMethodId, fitId:fitId}"/></drop-down></default-field></field>
                         <field name="submitButton"><default-field title="Reconcile"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-
-                <link url="noReconcile" text="No Rec" parameter-map="Object.assign({}, ec.web.requestParameters, {fitId:fitId, pageIndex:pageIndex})"
-                        condition="!(paymentId || acctgTransId || noReconcile == 'Y')"/>
-                <link url="unreconcile" text="Unrec" parameter-map="Object.assign({}, ec.web.requestParameters, {fitId:fitId, pageIndex:pageIndex})"
-                        condition="paymentId || acctgTransId || noReconcile == 'Y'"/>
+                <container-dialog id="NoRecDialog_${fitId}" button-text="Not reconciled"
+                        condition="!(paymentId || acctgTransId || paymentDepositId || noReconcile == 'Y')">
+                    <form-single name="NoReconcileLine" transition="noReconcile">
+                        <field name="partyId"><default-field><hidden/></default-field></field>
+                        <field name="paymentMethodId"><default-field><hidden/></default-field></field>
+                        <field name="fitId"><default-field><hidden/></default-field></field>
+                        <field name="noReconcileReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Mark not reconciled"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <link url="unreconcile" text="Unreconcile" parameter-map="{partyId:partyId, paymentMethodId:paymentMethodId, fitId:fitId}"
+                        condition="paymentId || acctgTransId || paymentDepositId || noReconcile == 'Y'"/>
             </default-field></field>
 
             <field name="submitButton">
