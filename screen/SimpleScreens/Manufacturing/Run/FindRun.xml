@@ -31,11 +31,28 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <if condition="parentFacilityId"><entity-find-one entity-name="mantle.facility.Facility" value-field="warehouseFacility">
             <field-map field-name="facilityId" from="parentFacilityId"/></entity-find-one></if>
+        <!-- the queues (saved finds) with their counts on the first render, and the quick filter (MR-Upgrade §5.3) -->
+        <script><![CDATA[
+            const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            queueLinks = listFind.queueLinks(
+                [{id: 'MARBLE_RUN_START', label: 'To start'}, {id: 'MARBLE_RUN_PROGRESS', label: 'In progress'}], formListFindId,
+                (id) => listFind.queueFind('mantle.work.effort.WorkEffortProductionRunFind', id, {keyFields: 'workEffortId',
+                    more: (p, find) => find.condition('purposeEnumId', 'WepProductionRun')}).count(), {cacheName: 'FindRun'})
+            runListCondition = listFind.quickCondition(quickFilter, ['workEffortId', 'workEffortName'], [])
+        ]]></script>
     </actions>
     <widgets>
         <container-box>
             <box-header title="Runs"/>
             <box-toolbar>
+                <container id="RunQueues" style="row">
+                    <section-iterate name="RunQueueLinks" list="queueLinks" entry="queue"><widgets>
+                        <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                                btn-type="primary" condition="queue.active"/>
+                        <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                                btn-type="default" condition="!queue.active"/>
+                    </widgets></section-iterate>
+                </container>
                 <container-dialog id="NewRunContainer" button-text="New Production Run">
                     <label text="Warehouse: ${warehouseFacility?.facilityName || ''}" condition="warehouseFacility" type="strong"/>
                     <form-single name="NewRunForm" transition="createProductionRun">
@@ -56,11 +73,22 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
             </box-toolbar>
             <box-body-nopad>
-                <form-list name="RunList" list="runList" skip-form="true" header-dialog="true" saved-finds="true" select-columns="true">
+                <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
+                    <field name="quickFilter"><default-field title="Run id or name"><text-line size="20"/></default-field></field>
+                    <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+                <!-- One line a row (MR-Upgrade §5.3): run, status, date, line, then what it produces and consumes, a line each.
+                    No selection: Edit Run changes a run's status by a direct WorkEffort update, which phase 5 moves to Mantle's
+                    production services (§6.9). -->
+                <form-list name="RunList" list="runList" skip-form="true" header-dialog="true" saved-finds="true" select-columns="true"
+                        row-open-field="workEffortId">
                     <entity-find entity-name="mantle.work.effort.WorkEffortProductionRunFind" list="runList" distinct="true">
+                        <!-- the quick filter finds in every status -->
                         <search-form-inputs default-order-by="estimatedStartDate,workEffortId">
-                            <default-parameters statusId="WeInPlanning,WeApproved,WeInProgress,WeOnHold" statusId_op="in"/></search-form-inputs>
+                            <default-parameters statusId="${quickFilter ? '' : 'WeInPlanning,WeApproved,WeInProgress,WeOnHold'}" statusId_op="in"/></search-form-inputs>
                         <econdition field-name="purposeEnumId" value="WepProductionRun"/>
+                        <econdition-object field="runListCondition"/>
                         <econdition field-name="consumeTypeEnumId" value="WeptConsume" ignore="!consumeProductId"/>
                         <econdition field-name="produceTypeEnumId" value="WeptProduce" ignore="!produceProductId"/>
                         <select-field field-name="workEffortName"/>
@@ -74,18 +102,18 @@ along with this software (see the LICENSE.md file). If not, see
                         <order-map-list list="produceList"><order-by field-name="pseudoId"/></order-map-list>
                     </row-actions>
 
-                    <field name="workEffortId">
+                    <field name="workEffortId" print-width="24" print-width-type="percent">
                         <header-field title="Run ID" show-order-by="case-insensitive"><text-find size="10" hide-options="true"/></header-field>
                         <default-field><link url="runDetail" text="WorkEffortNameTemplate" link-type="anchor"/></default-field>
                     </field>
-                    <field name="facilityId">
+                    <field name="facilityId" print-width="16" print-width-type="percent">
                         <header-field title="WH/Line" show-order-by="true"><drop-down allow-empty="true">
                             <dynamic-options transition="getFacilityList" server-search="true" min-length="0" parameter-map="{facilityTypeEnumId:'FcTpLine,FcTpPlant,FcTpWarehouse'}"/>
                         </drop-down></header-field>
                         <default-field><link url="editFacility" text="FacilityNameTemplate" entity-name="mantle.facility.Facility" link-type="anchor"/></default-field>
                     </field>
 
-                    <field name="statusId">
+                    <field name="statusId" print-width="12" print-width-type="percent">
                         <header-field title="Status" show-order-by="true">
                             <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
                                 <set field="statusTypeId" value="WorkEffort"/><set field="allowEmpty" value="true"/>
@@ -93,8 +121,9 @@ along with this software (see the LICENSE.md file). If not, see
                         </header-field>
                         <default-field><display-entity entity-name="moqui.basic.StatusItem"/></default-field>
                     </field>
-                    <field name="estimatedStartDate"><header-field title="Start Date" show-order-by="true"><date-period/></header-field>
-                        <default-field><display/></default-field></field>
+                    <field name="estimatedStartDate" print-width="10" print-width-type="characters">
+                        <header-field title="Start Date" show-order-by="true"><date-period/></header-field>
+                        <default-field><display format="yyyy-MM-dd"/></default-field></field>
 
                     <!-- produceProductId and consumeProductId are fields of the find entity: as columns they would be selected,
                         and a run would be listed once for each product pair; they are only find fields, and the columns
@@ -108,25 +137,29 @@ along with this software (see the LICENSE.md file). If not, see
                             <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></header-field>
                     </field>
                     <field name="produceColumn">
-                        <default-field title="Produce">
-                            <section-iterate name="ProduceList" list="produceList" entry="product"><widgets>
-                                <link url="editProduct" text="${product.pseudoId}" link-type="anchor" parameter-map="{productId:product.productId}"/>
-                                <label text="${product.productName}" type="p" style="no-margin"/>
-                                <label text="${ec.l10n.format(product.estimatedQuantity, null)} ${ec.resource.expand('ProductAmountNameTemplate', '', product)}" type="p"/>
-                            </widgets></section-iterate>
-                        </default-field>
+                        <!-- one line: each product's id and quantity (the product opens from the run) -->
+                        <default-field title="Produce"><display text="${produceList.map(product => product.pseudoId + ' ' + ec.l10n.format(product.estimatedQuantity, null)).join(', ')}"/></default-field>
                     </field>
                     <field name="consumeColumn">
-                        <default-field title="Consume">
-                            <section-iterate name="ConsumeList" list="consumeList" entry="product"><widgets>
-                                <link url="editProduct" text="${product.pseudoId}" link-type="anchor" parameter-map="{productId:product.productId}"/>
-                                <label text="${product.productName}" type="p" style="no-margin"/>
-                                <label text="${ec.l10n.format(product.estimatedQuantity, null)} ${ec.resource.expand('ProductAmountNameTemplate', '', product)}" type="p"/>
-                            </widgets></section-iterate>
-                        </default-field>
+                        <!-- one line: each product's id and quantity (the product opens from the run) -->
+                        <default-field title="Consume"><display text="${consumeList.map(product => product.pseudoId + ' ' + ec.l10n.format(product.estimatedQuantity, null)).join(', ')}"/></default-field>
                     </field>
 
                     <field name="findButton"><header-field title="Find"><submit/></header-field></field>
+
+                    <columns>
+                        <column><field-ref name="workEffortId"/></column>
+                        <column><field-ref name="statusId"/></column>
+                        <column><field-ref name="estimatedStartDate"/></column>
+                        <column><field-ref name="facilityId"/></column>
+                        <column><field-ref name="produceColumn"/></column>
+                        <column><field-ref name="consumeColumn"/></column>
+                    </columns>
+                    <columns type="mobile">
+                        <column><field-ref name="workEffortId"/></column>
+                        <column><field-ref name="statusId"/></column>
+                        <column><field-ref name="estimatedStartDate"/></column>
+                    </columns>
                 </form-list>
             </box-body-nopad>
         </container-box>
