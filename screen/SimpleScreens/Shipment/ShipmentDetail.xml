@@ -16,6 +16,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Shipment" default-menu-index="1">
 
     <parameter name="shipmentId" required="true"/>
+    <parameter name="peek"/>
 
     <transition name="packShipmentScreen"><default-response url="//${appRoot}/Shipping/PackShipment"/></transition>
     <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
@@ -190,6 +191,8 @@ along with this software (see the LICENSE.md file). If not, see
         <subscreens-item name="UpdateContactInfo" location="component://mr-marble/screen/SimpleScreens/Party/EditParty/UpdateContactInfo.xml"/>
     </subscreens>
     <actions>
+        <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
+        <set field="compact" from="peek === 'true'"/>
         <set field="defaultItemLimit" from="ec.user.getPreference('shipment.detail.item.limit') || '10'"/>
         <set field="pageSize" from="pageSize || defaultItemLimit"/>
 
@@ -300,6 +303,7 @@ along with this software (see the LICENSE.md file). If not, see
             <order-by field-name="description,printerName"/></entity-find>
     </actions>
     <widgets>
+        <context record-entity="mantle.shipment.Shipment" record-id="${shipmentId}" title="Shipment ${shipmentId}"/>
         <container-row><row-col md="6">
             <label text="${isIncoming ? 'Incoming' : (isOutgoing ? 'Outgoing' : (isTransfer ? 'Transfer' : 'Unknown Type'))} Shipment #${shipmentId}" type="h4"/>
 
@@ -739,7 +743,9 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </widgets></section>
 
-            <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+            <section name="StatusHistoryBox" condition="!compact"><widgets>
+                <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+            </widgets></section>
 
             <section name="CustomerNotesSection" condition="isOutgoing"><actions>
                 <entity-find entity-name="mantle.party.PartyNote" list="customerNoteList">
@@ -780,43 +786,45 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body></container-box>
             </widgets></section>
 
-            <container-box><box-header title="Payments"/><box-body-nopad>
-                <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList">
-                    <entity-find entity-name="mantle.shipment.ShipmentOrderPayment" list="shipmentPaymentList" distinct="true">
-                        <econdition field-name="shipmentId"/>
-                        <select-field field-name="orderId,paymentId,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
-                        <order-by field-name="orderId,paymentId"/>
-                    </entity-find>
-                    <field name="orderId"><default-field title="Order">
-                        <link url="orderDetail" text="${orderId}" link-type="anchor"/></default-field></field>
-                    <field name="paymentId"><default-field title="Payment">
-                        <link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
-                    <field name="amount"><default-field title="Amount"><display currency-unit-field="amountUomId"/></default-field></field>
-                    <field name="paymentInstrumentEnumId"><default-field title="Instrument">
-                        <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
-                    <field name="statusId"><default-field title="Status" container-style="strong ${['PmntDelivered','PmntConfirmed'].includes(statusId) ? 'text-success' : 'text-danger'}">
-                        <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
-                    <field name="paymentRefNum" from="payment?.paymentRefNum"><default-field title="Ref"><display/></default-field></field>
-                </form-list>
-                <form-list name="ShipmentInvoicePaymentList" list="shipmentPaymentList">
-                    <entity-find entity-name="mantle.shipment.ShipmentInvoicePayment" list="shipmentPaymentList" distinct="true">
-                        <econdition field-name="shipmentId"/>
-                        <select-field field-name="invoiceId,paymentId,amountApplied,appliedDate,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
-                        <order-by field-name="invoiceId,paymentId"/>
-                    </entity-find>
-                    <field name="invoiceId"><default-field title="Invoice">
-                        <link url="editInvoice" text="${invoiceId}" link-type="anchor"/></default-field></field>
-                    <field name="paymentId"><default-field title="Payment">
-                        <link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
-                    <field name="amountApplied"><default-field title="Amount"><display currency-unit-field="amountUomId"/></default-field></field>
-                    <field name="appliedDate"><default-field title="Applied"><display/></default-field></field>
-                    <field name="paymentInstrumentEnumId"><default-field title="Instrument">
-                        <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
-                    <field name="statusId"><default-field title="Status" container-style="strong ${['PmntDelivered','PmntConfirmed'].includes(statusId) ? 'text-success' : 'text-danger'}">
-                        <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
-                    <field name="paymentRefNum" from="payment?.paymentRefNum"><default-field title="Ref"><display/></default-field></field>
-                </form-list>
-            </box-body-nopad></container-box>
+            <section name="PaymentsBox" condition="!compact"><widgets>
+                <container-box><box-header title="Payments"/><box-body-nopad>
+                    <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList">
+                        <entity-find entity-name="mantle.shipment.ShipmentOrderPayment" list="shipmentPaymentList" distinct="true">
+                            <econdition field-name="shipmentId"/>
+                            <select-field field-name="orderId,paymentId,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
+                            <order-by field-name="orderId,paymentId"/>
+                        </entity-find>
+                        <field name="orderId"><default-field title="Order">
+                            <link url="orderDetail" text="${orderId}" link-type="anchor"/></default-field></field>
+                        <field name="paymentId"><default-field title="Payment">
+                            <link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
+                        <field name="amount"><default-field title="Amount"><display currency-unit-field="amountUomId"/></default-field></field>
+                        <field name="paymentInstrumentEnumId"><default-field title="Instrument">
+                            <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                        <field name="statusId"><default-field title="Status" container-style="strong ${['PmntDelivered','PmntConfirmed'].includes(statusId) ? 'text-success' : 'text-danger'}">
+                            <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+                        <field name="paymentRefNum" from="payment?.paymentRefNum"><default-field title="Ref"><display/></default-field></field>
+                    </form-list>
+                    <form-list name="ShipmentInvoicePaymentList" list="shipmentPaymentList">
+                        <entity-find entity-name="mantle.shipment.ShipmentInvoicePayment" list="shipmentPaymentList" distinct="true">
+                            <econdition field-name="shipmentId"/>
+                            <select-field field-name="invoiceId,paymentId,amountApplied,appliedDate,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
+                            <order-by field-name="invoiceId,paymentId"/>
+                        </entity-find>
+                        <field name="invoiceId"><default-field title="Invoice">
+                            <link url="editInvoice" text="${invoiceId}" link-type="anchor"/></default-field></field>
+                        <field name="paymentId"><default-field title="Payment">
+                            <link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
+                        <field name="amountApplied"><default-field title="Amount"><display currency-unit-field="amountUomId"/></default-field></field>
+                        <field name="appliedDate"><default-field title="Applied"><display/></default-field></field>
+                        <field name="paymentInstrumentEnumId"><default-field title="Instrument">
+                            <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                        <field name="statusId"><default-field title="Status" container-style="strong ${['PmntDelivered','PmntConfirmed'].includes(statusId) ? 'text-success' : 'text-danger'}">
+                            <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+                        <field name="paymentRefNum" from="payment?.paymentRefNum"><default-field title="Ref"><display/></default-field></field>
+                    </form-list>
+                </box-body-nopad></container-box>
+            </widgets></section>
 
             <container-box><box-header title="Parties"/><box-toolbar>
                 <container-dialog id="AddPartyDialog" button-text="Add Party">
@@ -851,44 +859,46 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-list>
             </box-body-nopad></container-box>
 
-            <container-box><box-header title="Content"/><box-toolbar>
-                <container-dialog id="NewContentDialog" button-text="Add Content">
-                    <form-single name="NewContentForm" transition="createContent">
-                        <field name="shipmentId"><default-field><hidden/></default-field></field>
-                        <field name="contentFile"><default-field><file/></default-field></field>
-                        <field name="description"><default-field><text-line size="60"/></default-field></field>
-                        <field name="submitButton"><default-field title="Add Attachment"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
-            </box-toolbar><box-body>
-                <section-iterate name="ContentIterateSection" list="contentList" entry="content"><actions>
-                    <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
-                        <field-map field-name="userId" from="content.userId"/></entity-find-one>
-                    <set field="noteByFirst" from="paua?.firstName || ''"/>
-                    <set field="noteByLast" from="paua?.lastName || ''"/>
-                    <set field="noteByUser" from="paua?.username || content.userId"/>
-                    <set field="noteByWhen" from="ec.l10n.format(content.contentDate, 'yyyy-MM-dd HH:mm')"/>
-                </actions><widgets>
-                    <container>
-                        <link url="downloadContent" condition="content.contentLocation"
-                                parameter-map="{shipmentContentId:content.shipmentContentId}"
-                                text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
-                        <container-dialog id="UpdateContentContainer" button-text="Edit Attachment">
-                            <form-single name="UpdateContentForm" transition="updateContent" map="content">
-                                <field name="shipmentContentId"><default-field><hidden/></default-field></field>
-                                <field name="shipmentId"><default-field><hidden/></default-field></field>
-                                <field name="contentFile"><default-field><file/></default-field></field>
-                                <field name="description"><default-field><text-line size="60"/></default-field></field>
-                                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                            </form-single>
-                        </container-dialog>
-                        <container><label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}"/></container>
-                        <label text="${content.description || 'No Description'}" type="p"/>
-                    </container>
-                </widgets></section-iterate>
-            </box-body></container-box>
+            <section name="ContentBox" condition="!compact"><widgets>
+                <container-box><box-header title="Content"/><box-toolbar>
+                    <container-dialog id="NewContentDialog" button-text="Add Content">
+                        <form-single name="NewContentForm" transition="createContent">
+                            <field name="shipmentId"><default-field><hidden/></default-field></field>
+                            <field name="contentFile"><default-field><file/></default-field></field>
+                            <field name="description"><default-field><text-line size="60"/></default-field></field>
+                            <field name="submitButton"><default-field title="Add Attachment"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </box-toolbar><box-body>
+                    <section-iterate name="ContentIterateSection" list="contentList" entry="content"><actions>
+                        <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
+                            <field-map field-name="userId" from="content.userId"/></entity-find-one>
+                        <set field="noteByFirst" from="paua?.firstName || ''"/>
+                        <set field="noteByLast" from="paua?.lastName || ''"/>
+                        <set field="noteByUser" from="paua?.username || content.userId"/>
+                        <set field="noteByWhen" from="ec.l10n.format(content.contentDate, 'yyyy-MM-dd HH:mm')"/>
+                    </actions><widgets>
+                        <container>
+                            <link url="downloadContent" condition="content.contentLocation"
+                                    parameter-map="{shipmentContentId:content.shipmentContentId}"
+                                    text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
+                            <container-dialog id="UpdateContentContainer" button-text="Edit Attachment">
+                                <form-single name="UpdateContentForm" transition="updateContent" map="content">
+                                    <field name="shipmentContentId"><default-field><hidden/></default-field></field>
+                                    <field name="shipmentId"><default-field><hidden/></default-field></field>
+                                    <field name="contentFile"><default-field><file/></default-field></field>
+                                    <field name="description"><default-field><text-line size="60"/></default-field></field>
+                                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                                </form-single>
+                            </container-dialog>
+                            <container><label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}"/></container>
+                            <label text="${content.description || 'No Description'}" type="p"/>
+                        </container>
+                    </widgets></section-iterate>
+                </box-body></container-box>
+            </widgets></section>
 
-            <section name="EmailMessageSection"><widgets>
+            <section name="EmailMessageSection" condition="!compact"><widgets>
                 <container-box><box-header title="Email Messages"/><box-toolbar>
                     <section name="SendPlacedEmailSection" condition="['ShipPacked', 'ShipShipped', 'ShipDelivered'].includes(shipment.statusId)"><actions>
                         <if condition="shipment.toPartyId">

@@ -16,6 +16,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Supplier" default-menu-index="1">
 
     <parameter name="partyId" required="true"/>
+    <parameter name="peek"/>
     <!-- a person who is only an applicant the user does not recruit is not available here, by Mantle's rule inside the
         user's organizations (template/party/RecordScope.js, SEC-DAT-98), on every render and transition -->
     <always-actions>
@@ -76,6 +77,8 @@ along with this software (see the LICENSE.md file). If not, see
     </subscreens>
 
     <actions>
+        <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
+        <set field="compact" from="peek === 'true'"/>
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="party"/>
         <if condition="party == null"><return error="true" message="Supplier not found with ID ${partyId}"/></if>
 
@@ -84,6 +87,7 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="supplierRole == null"><return error="true" message="Party ${partyId} is not a Supplier"/></if>
     </actions>
     <widgets>
+        <context record-entity="mantle.party.Party" record-id="${partyId}" title="${ec.resource.expand('PartyNameTemplate', '', party)}"/>
         <container-row><row-col lg="6">
             <link url="findOrder" text="Orders" parameter-map="{vendorPartyId:partyId}"/>
             <dynamic-dialog id="FindDuplicatesDialog" button-text="Find Duplicates" transition="FindDuplicates" width="960"/>
