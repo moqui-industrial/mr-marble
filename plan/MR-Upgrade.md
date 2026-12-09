@@ -803,21 +803,21 @@ the project billing services, and the generic order batch (new). Added in Mantle
 
 ### Decided on the way
 
-For the user to confirm or revisit; each note gives the reason. The user's answers of Dec 9, 2026 are marked
-**Confirmed (Dec 9)** (kept as built) or **Changed (Dec 9)**; a decision with no mark is still to confirm.
+Each note gives the reason. The user answered on Dec 9, 2026: every decision below is **Confirmed (Dec 9)** (kept as
+built) but the three marked **Changed (Dec 9)**.
 
 - **Density.** **Confirmed (Dec 9):** compact everywhere, a group preference that applies to the user in every app
   ([9.5](#9-open-questions)).
-- **Access.** `MarbleErpFull` holds the 47 permissions an `ADMIN` member passes only by Mantle's bypass, and the
-  `*_ALL_ORGANIZATIONS` scopes and `ACCOUNTING_SELF_APPROVAL` stay `ADMIN`'s. `MARBLE_USER_ORG` is Marble's own filter
-  set (`MANTLE_USER_ORG` with missing aliases allowed, Facility left out), with an asset filter by owner or facility
-  (**Confirmed (Dec 9)**: the asset filter). Sell holds both the edit and the approve permissions of orders (Mantle's
-  maker-checker only where an approval policy is on), and `SALES_TEAM_VIEW` (**Confirmed (Dec 9)**: Sell's edit and
-  approve); `COMMERCE_MERCHANDISE` is Sell's; `CREDIT_HOLD_RELEASE` is Money's. Full and Work see every project of their
+- **Access.** **Confirmed (Dec 9)**, but for the two changes under it. `MarbleErpFull` holds the 47 permissions an
+  `ADMIN` member passes only by Mantle's bypass, and the `*_ALL_ORGANIZATIONS` scopes and `ACCOUNTING_SELF_APPROVAL`
+  stay `ADMIN`'s. `MARBLE_USER_ORG` is Marble's own filter set (`MANTLE_USER_ORG` with missing aliases allowed,
+  Facility left out), with an asset filter by owner or facility. Sell holds both the edit and the approve permissions
+  of orders (Mantle's maker-checker only where an approval policy is on), and `SALES_TEAM_VIEW`;
+  `COMMERCE_MERCHANDISE` is Sell's; `CREDIT_HOLD_RELEASE` is Money's. Full and Work see every project of their
   organizations (`PROJECT_VIEW_ALL`), not `ADMIN`'s every project, and manage those they see (`PROJECT_MANAGE`); these
-  and Full's `RECORD_NOTE_ADMIN` are in the seed file `ZmeMarbleErpSetupPermissionData.xml`. A bank's payment files are
-  Full's, not Setup's. ([impl-access](impl-access.md), [impl-orders](impl-orders.md), [impl-catalog](impl-catalog.md),
-  [impl-projects](impl-projects.md))
+  and Full's `RECORD_NOTE_ADMIN` are in the seed file `ZmeMarbleErpSetupPermissionData.xml`. A bank's payment files
+  are Full's, not Setup's. ([impl-access](impl-access.md), [impl-orders](impl-orders.md),
+  [impl-catalog](impl-catalog.md), [impl-projects](impl-projects.md))
   - **Changed (Dec 9): `MarbleErpAdmin` is retired** into `MarbleErpFull`, where it had been kept and given
     `ACCOUNTING_POSTED_EDIT`, `SALES_VIEW`, `SALES_ORDER_EDIT`, `PURCHASE_ORDER_EDIT` and `SHIPMENT_UNSHIP`. MR Moqui has
     no step that runs once on an upgrade to move its members, so it stays as a deprecated group for the accounts in it,
@@ -830,13 +830,13 @@ For the user to confirm or revisit; each note gives the reason. The user's answe
 - **The posted-ledger tools.** **Confirmed (Dec 9).** The permission is Mantle's seed, so an existing database gets it;
   it applies to a person's or an app's call, judged by the artifact stack, not a flag; deleting a draft transaction is
   not guarded.
-- **Orders.** `hold#Order`, not `hold#SalesOrder` (every order, purchase orders included, by the type's permission)
-  (**Confirmed (Dec 9)**); the status bar is read only and the statuses are keyed buttons; the price reason is a
-  caller's parameter, not a rule for every caller (**Confirmed (Dec 9)**).
-- **Money.** Uncancel is Reinstate (`change#InvoiceState` `reinstate`, with a reason) (**Confirmed (Dec 9)**); cancel
+- **Orders.** **Confirmed (Dec 9).** `hold#Order`, not `hold#SalesOrder` (every order, purchase orders included, by
+  the type's permission); the status bar is read only and the statuses are keyed buttons; the price reason is a
+  caller's parameter, not a rule for every caller.
+- **Money.** **Confirmed (Dec 9).** Uncancel is Reinstate (`change#InvoiceState` `reinstate`, with a reason); cancel
   with payments is a new guarded action; a payment's status stays on `update#Payment`; a selection's stale guard is
   read when it runs; Draft bill is offered to all and refused by Mantle without `PAYABLE_EDIT`.
-- **Lists.** Queue counts are kept 60 s per user. **Changed (Dec 9):** the queues, seeded saved finds, are seed-initial
+- **Lists.** **Confirmed (Dec 9):** queue counts are kept 60 s per user. **Changed (Dec 9):** the queues, seeded saved finds, are seed-initial
   rather than seed, so an administrator's edit of one survives a later seed load; a database made before loads the
   files by hand ([Upgrading](../docs/Upgrading.md), [impl-r2-decide](impl-r2-decide.md)).
 - **Stock.** **Confirmed (Dec 9).** Un-Ship has a permission of its own, Full's alone; quarantine is released only by
@@ -844,7 +844,7 @@ For the user to confirm or revisit; each note gives the reason. The user's answe
 - **Catalog.** **Confirmed (Dec 9).** A rental's meters and maintenance are read-only (Mantle keeps them for
   equipment).
 - **Returns.** **Confirmed (Dec 9).** An authorized customer return's lines are read-only.
-- **Ledger.** A reason field is the confirmation of Post, Reverse, Close and Reopen (**Confirmed (Dec 9)**); an
+- **Ledger.** **Confirmed (Dec 9).** A reason field is the confirmation of Post, Reverse, Close and Reopen; an
   approved budget changes only by Revise.
 - **Keys.** **Confirmed (Dec 9).** One scheme: twenty letters fixed for every record, the rest one action within a
   part of Marble ([Codes and keys](../docs/Codes-and-Keys.md)).

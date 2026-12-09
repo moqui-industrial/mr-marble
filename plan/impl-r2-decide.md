@@ -26,8 +26,8 @@ seed-initial, `MarbleErpAdmin` retired into `MarbleErpFull`, a demo user per Mar
   `marble.stock`, `marble.make`, `marble.money`, `marble.work`, `marble.setup`, password `moqui` (the SHA hash
   john.doe's demo account uses), each a person, an agent (`PrtAgent`) of `ORG_ZIZI_CORP`, whose four child
   organizations are theirs too under `MARBLE_USER_ORG`, and a member of its group alone. In the README.
-- **The plan.** §11 "Decided on the way" marked **Confirmed (Dec 9)** or **Changed (Dec 9)** item by item, §9.5
-  confirmed. Left untouched: §11 "Left".
+- **The plan.** §11 "Decided on the way" marked: the three changes **Changed (Dec 9)**, every other decision
+  **Confirmed (Dec 9)**, as the approved plan has it; §9.5 confirmed. Left untouched: §11 "Left".
 
 ## Decided
 
@@ -38,11 +38,6 @@ seed-initial, `MarbleErpAdmin` retired into `MarbleErpFull`, a demo user per Mar
 
 ## Left
 
-- Decisions in §11 the user named neither way stay unmarked: Full's 47 bypass permissions and `MARBLE_USER_ORG` itself,
-  `COMMERCE_MERCHANDISE` (Sell) and `CREDIT_HOLD_RELEASE` (Money), `PROJECT_VIEW_ALL` for Full and Work, the bank files
-  being Full's, Order Detail's read-only status bar, the other Money items (cancel with payments, payment status on
-  `update#Payment`, the selection's stale guard, Draft bill for all), the 60 s queue counts, and a budget changed only
-  by Revise.
 - Hits outside mr-marble (not edited): mr-boss `docs/security/Attack-Surface-Apps-BOSS.md` describes `MarbleErpAdmin`'s
   old root authz and lists it beside Full; mr-boss `plan/` notes and mr-moqui `plans/archive/Security-Review-*.md` name
   it in dated records.
