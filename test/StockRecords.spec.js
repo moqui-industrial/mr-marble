@@ -17,7 +17,8 @@ const ORG = "SPEC_SR_ORG",
     STOCK = "SPEC_SR_STOCK",
     MAKE = "SPEC_SR_MAKE",
     FIN = "SPEC_SR_FIN",
-    RM = "SPEC_SR_RM"
+    RM = "SPEC_SR_RM",
+    OTHER_MAKE = "SPEC_SR_OMAKE"
 const since = "2000-01-01T00:00:00Z"
 const state = {}
 
@@ -81,7 +82,7 @@ function organization(partyId, facilityId) {
     make("mantle.facility.Facility", {facilityId, facilityTypeEnumId: "FcTpWarehouse", ownerPartyId: partyId})
     make("mantle.facility.FacilityLocation", {facilityId, locationSeqId: "PICK1", locationTypeEnumId: "FltPick"})
 }
-function user(partyId, userGroupId) {
+function user(partyId, userGroupId, organizationPartyId = ORG) {
     make("mantle.party.Party", {partyId, partyTypeEnumId: "PtyPerson"})
     make("mantle.party.Person", {partyId, firstName: "Spec", lastName: partyId})
     make("moqui.security.UserAccount", {
@@ -94,7 +95,7 @@ function user(partyId, userGroupId) {
     make("moqui.security.UserGroupMember", {userGroupId, userId: partyId, fromDate: since})
     make("mantle.party.PartyRelationship", {
         fromPartyId: partyId,
-        toPartyId: ORG,
+        toPartyId: organizationPartyId,
         relationshipTypeEnumId: "PrtAgent",
         toRoleTypeId: "OrgInternal",
         fromDate: since
@@ -148,6 +149,7 @@ spec({
                 })
             user(STOCK, "MarbleErpStock")
             user(MAKE, "MarbleErpMake")
+            user(OTHER_MAKE, "MarbleErpMake", OTHER)
             stock("SPEC_SR_A1", ORG, FACILITY)
             stock("SPEC_SR_A2", ORG, FACILITY)
             stock("SPEC_SR_B1", OTHER, OTHER_FACILITY)
@@ -400,3 +402,344 @@ feature(
         }
     }
 )
+
+// the selected rows of Physical Inventory, Picklists and Production Runs (plan/impl-r2-stock.md): each acted on by Mantle with a
+// result for each, the user's own record changed and another organization's refused (by Mantle, or not found as the user);
+// a legacy run is refused by the screen, its status changed only on its page
+function selected(path, parameters) {
+    const out = ec.screen
+        .makeTest()
+        .rootScreen(webroot)
+        .render("apps/marble/" + path, Object.assign({keep: "{}"}, parameters), "post")
+    const result = {
+        errors: Array.from(out.errorMessages || []).join(" | "),
+        messages: Array.from(ec.message.messages || []).join(" | ")
+    }
+    ec.message.clearAll()
+    return result
+}
+feature("the selected counts, picklists and runs: own changed, another organization's and a legacy run refused", {
+    when() {
+        const ids = system(() => {
+            const count = facilityId =>
+                serve("mantle.product.InventoryCountServices.create#Count", {
+                    facilityId,
+                    assetIds: [facilityId == FACILITY ? "SPEC_SR_A2" : "SPEC_SR_B1"]
+                }).physicalInventoryId
+            const load = facilityId =>
+                serve("mantle.work.ShipmentWorkServices.create#ShipmentLoadShip", {
+                    facilityId,
+                    workEffortName: "Spec load",
+                    estimatedStartDate: ec.user.nowTimestamp
+                }).workEffortId
+            const legacy = serve("mantle.work.ManufacturingServices.create#ProductionRun", {
+                facilityId: FACILITY,
+                ownerPartyId: ORG,
+                workEffortName: "Spec legacy run"
+            }).workEffortId
+            return {
+                ownCount: count(FACILITY),
+                otherCount: count(OTHER_FACILITY),
+                ownLoad: load(FACILITY),
+                otherLoad: load(OTHER_FACILITY),
+                heldLoad: load(FACILITY),
+                legacy
+            }
+        })
+        const order = rows("mantle.work.effort.WorkEffort", {purposeEnumId: "WepProductionRun"}).find(row => row.productBomId)
+        const counts = asUser(STOCK, () =>
+            selected("Asset/PhysicalInventory/FindPhysicalInventory/actOnSelected", {
+                selectedPhysicalInventoryIds: ids.ownCount + "," + ids.otherCount,
+                selectedAction: "start"
+            })
+        )
+        const loads = asUser(STOCK, () =>
+            selected("Shipping/Picklist/FindPicklist/actOnSelected", {
+                selectedPicklistIds: ids.ownLoad + "," + ids.otherLoad,
+                selectedAction: "start"
+            })
+        )
+        // a user without SHIPMENT_LOAD_EDIT (Make's) is refused a picklist's start
+        const nonHolder = asUser(MAKE, () =>
+            selected("Shipping/Picklist/FindPicklist/actOnSelected", {selectedPicklistIds: ids.heldLoad, selectedAction: "start"})
+        )
+        const runs = asUser(MAKE, () =>
+            selected("Manufacturing/Run/FindRun/actOnSelected", {
+                selectedRunIds: order?.workEffortId + "," + ids.legacy,
+                selectedAction: "cancel",
+                reason: "Spec cancel",
+                operationKey: "spec-sr-runs"
+            })
+        )
+        const status = (entity, key, id) => one(entity, {[key]: id})?.statusId
+        return {
+            ids,
+            order,
+            counts,
+            loads,
+            nonHolder,
+            runs,
+            ownCount: status("mantle.product.asset.PhysicalInventory", "physicalInventoryId", ids.ownCount),
+            otherCount: status("mantle.product.asset.PhysicalInventory", "physicalInventoryId", ids.otherCount),
+            ownLoad: status("mantle.work.effort.WorkEffort", "workEffortId", ids.ownLoad),
+            otherLoad: status("mantle.work.effort.WorkEffort", "workEffortId", ids.otherLoad),
+            heldLoad: status("mantle.work.effort.WorkEffort", "workEffortId", ids.heldLoad),
+            orderStatus: status("mantle.work.effort.WorkEffort", "workEffortId", order?.workEffortId),
+            legacyStatus: status("mantle.work.effort.WorkEffort", "workEffortId", ids.legacy)
+        }
+    },
+    then({
+        ids,
+        order,
+        counts,
+        loads,
+        nonHolder,
+        runs,
+        ownCount,
+        otherCount,
+        ownLoad,
+        otherLoad,
+        heldLoad,
+        orderStatus,
+        legacyStatus
+    }) {
+        counts.errors == "" && counts.messages.includes(`Count ${ids.ownCount} started`)
+        counts.messages.includes(`Count ${ids.otherCount} not started`)
+        ownCount == "PIInProgress" && otherCount == "PIInPlanning"
+        loads.errors == "" && loads.messages.includes(`Picklist ${ids.ownLoad} started`)
+        loads.messages.includes(`Picklist ${ids.otherLoad} not started`)
+        ownLoad == "WeInProgress" && otherLoad == "WeInPlanning"
+        heldLoad == "WeInPlanning" &&
+            (nonHolder.errors != "" || nonHolder.messages.includes(`Picklist ${ids.heldLoad} not started`))
+        !!order && runs.errors == "" && runs.messages.includes(`Run ${order.workEffortId} cancelled`)
+        runs.messages.includes(`Run ${ids.legacy} not cancelled: a legacy run`)
+        orderStatus == "WeCancelled" && legacyStatus == "WeInPlanning"
+    }
+})
+
+// an outgoing shipment's lines on Shipment Detail (plan/impl-r2-stock.md): one line a product with what is packed and left, the
+// header's fields as text with Edit; rendered once in tui (ReceivePurchase renders a receipt's in qvt; the screen has terminal
+// texts of its own)
+feature("Shipment Detail lists an outgoing shipment's lines with what is packed and left", {
+    when() {
+        system(() => {
+            make("mantle.shipment.Shipment", {
+                shipmentId: "SPEC_SR_OUT",
+                shipmentTypeEnumId: "ShpTpSales",
+                statusId: "ShipPicked",
+                fromPartyId: ORG,
+                toPartyId: "SPEC_SR_CUST",
+                otherPartyOrderId: "SPEC-PO-77"
+            })
+            // the customer's shipping address, drawn by the screen's terminal text (ContactInfo.tui.fancy)
+            make("mantle.party.contact.ContactMech", {contactMechId: "SPEC_SR_ADDR", contactMechTypeEnumId: "CmtPostalAddress"})
+            make("mantle.party.contact.PostalAddress", {
+                contactMechId: "SPEC_SR_ADDR",
+                toName: "Spec Receiving Dock",
+                address1: "12 Spec Street",
+                city: "Springfield",
+                postalCode: "12345"
+            })
+            make("mantle.party.contact.PartyContactMech", {
+                partyId: "SPEC_SR_CUST",
+                contactMechId: "SPEC_SR_ADDR",
+                contactMechPurposeId: "PostalShippingDest",
+                fromDate: since
+            })
+            make("mantle.shipment.ShipmentRouteSegment", {
+                shipmentId: "SPEC_SR_OUT",
+                shipmentRouteSegmentSeqId: "01",
+                originFacilityId: FACILITY,
+                destPostalContactMechId: "SPEC_SR_ADDR"
+            })
+            make("mantle.shipment.ShipmentItem", {shipmentId: "SPEC_SR_OUT", productId: FIN, quantity: 3})
+        })
+        return asUser(STOCK, () => render("Shipment/ShipmentDetail", {shipmentId: "SPEC_SR_OUT"}, "tui"))
+    },
+    then({output, errors}) {
+        errors == ""
+        output.includes("Lines 1")
+        output.includes("Stock spec " + FIN)
+        output.includes("SPEC-PO-77")
+        // the destination address, the screen's own terminal text
+        output.includes("12 Spec Street") && output.includes("To: Spec Receiving Dock")
+        output.includes("Edit")
+        !output.includes("Shipment Items")
+        !output.includes("Error rendering")
+    }
+})
+
+// a run's equipment and people through Mantle's production services (store#ProductionEquipment, store#ProductionParty), on a
+// legacy run made on Find Run, which takes its facility's organization so Mantle finds it
+// a legacy run made on Find Run has no organization: Mantle scopes its equipment and people by its facility's (MR-Upgrade D6), and
+// refuses its lifecycle (LEGACY_RUN) to a direct post of Edit Run's transition. The kind is Mantle's (get#RunKind): a run with
+// run lines and no BOM (a subcontract's work order) is a work order, refused the legacy forms
+feature("a legacy run's equipment and people go through Mantle in its facility's organization; its lifecycle is refused", {
+    when() {
+        system(() => {
+            make("mantle.product.asset.Asset", {
+                assetId: "SPEC_SR_EQ1",
+                assetTypeEnumId: "AstTpEquipment",
+                statusId: "AstAvailable",
+                assetName: "Spec press",
+                ownerPartyId: ORG,
+                facilityId: FACILITY
+            })
+            make("mantle.work.effort.WorkEffort", {
+                workEffortId: "SPEC_SR_LINED",
+                workEffortTypeEnumId: "WetTask",
+                purposeEnumId: "WepProductionRun",
+                statusId: "WeApproved",
+                facilityId: FACILITY,
+                ownerPartyId: ORG,
+                workEffortName: "Spec lined work order",
+                productionRevision: 1
+            })
+            make("mantle.work.production.ProductionRunLine", {
+                productionRunLineId: "SPEC_SR_LINED_OUT",
+                workEffortId: "SPEC_SR_LINED",
+                lineRoleEnumId: "PrlrOutput",
+                lineSeqNum: 10,
+                productId: FIN,
+                quantity: 1,
+                quantityUomId: "OTH_ea",
+                stockQuantity: 1,
+                stockUomId: "OTH_ea",
+                conversionFactor: 1
+            })
+        })
+        return asUser(MAKE, () => {
+            const created = post("Manufacturing/Run/FindRun/createProductionRun", {
+                workEffortName: "Spec legacy line run",
+                facilityId: FACILITY
+            })
+            const run = rows("mantle.work.effort.WorkEffort", {workEffortName: "Spec legacy line run"})[0]
+            const revision = () =>
+                Number(one("mantle.work.effort.WorkEffort", {workEffortId: run.workEffortId}).productionRevision || 0)
+            const assigned = post("Manufacturing/Run/EditRun/storeEquipment", {
+                workEffortId: run.workEffortId,
+                operationKey: "spec-sr-eq",
+                expectedRevision: revision(),
+                assetId: "SPEC_SR_EQ1"
+            })
+            const person = post("Manufacturing/Run/EditRun/storeParty", {
+                workEffortId: run.workEffortId,
+                operationKey: "spec-sr-pp",
+                expectedRevision: revision(),
+                partyId: MAKE,
+                roleTypeId: "Assignee"
+            })
+            const stale = post("Manufacturing/Run/EditRun/storeEquipment", {
+                workEffortId: run.workEffortId,
+                operationKey: "spec-sr-eq-stale",
+                expectedRevision: 0,
+                assetId: "SPEC_SR_EQ1",
+                end: "true"
+            })
+            const released = post("Manufacturing/Run/EditRun/storeEquipment", {
+                workEffortId: run.workEffortId,
+                operationKey: "spec-sr-eq-end",
+                expectedRevision: revision(),
+                assetId: "SPEC_SR_EQ1",
+                end: "true"
+            })
+            const started = post("Manufacturing/Run/EditRun/transitionRun", {
+                workEffortId: run.workEffortId,
+                operationKey: "spec-sr-legacy-start",
+                expectedRevision: revision(),
+                runAction: "start"
+            })
+            // the kind as the screens ask it (RunKind.js, Mantle's get#RunKind), under their authorization
+            const kindOf = workEffortId =>
+                ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Manufacturing.xml", () =>
+                    ec.resource.script("component://mr-marble/template/work/RunKind.js").productionOrder(workEffortId)
+                )
+            const legacyKind = kindOf(run.workEffortId)
+            const linedKind = kindOf("SPEC_SR_LINED")
+            const linedLegacyEdit = post("Manufacturing/Run/EditRun/updateRun", {
+                workEffortId: "SPEC_SR_LINED",
+                workEffortName: "Renamed by the legacy form"
+            })
+            // the legacy form (update#LegacyRun): its name changes, its facility and BOM never
+            const renamed = post("Manufacturing/Run/EditRun/updateRun", {
+                workEffortId: run.workEffortId,
+                workEffortName: "Spec legacy line run renamed"
+            })
+            const moved = post("Manufacturing/Run/EditRun/updateRun", {
+                workEffortId: run.workEffortId,
+                facilityId: OTHER_FACILITY
+            })
+            const bomSet = post("Manufacturing/Run/EditRun/updateRun", {
+                workEffortId: run.workEffortId,
+                productBomId: "SPEC_SR_ANY"
+            })
+            const outsider = asUser(OTHER_MAKE, () => ({
+                equipment: post("Manufacturing/Run/EditRun/storeEquipment", {
+                    workEffortId: run.workEffortId,
+                    operationKey: "spec-sr-eq-other",
+                    expectedRevision: revision(),
+                    assetId: "SPEC_SR_EQ1"
+                }),
+                update: post("Manufacturing/Run/EditRun/updateRun", {
+                    workEffortId: run.workEffortId,
+                    workEffortName: "Renamed elsewhere"
+                })
+            }))
+            return {
+                created,
+                run,
+                assigned,
+                person,
+                stale,
+                released,
+                started,
+                outsider,
+                renamed,
+                moved,
+                bomSet,
+                after: one("mantle.work.effort.WorkEffort", {workEffortId: run.workEffortId}),
+                legacyKind,
+                linedKind,
+                linedLegacyEdit,
+                linedName: one("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_SR_LINED"}).workEffortName,
+                statusId: one("mantle.work.effort.WorkEffort", {workEffortId: run.workEffortId}).statusId,
+                assigns: rows("mantle.work.effort.WorkEffortAssetAssign", {workEffortId: run.workEffortId}),
+                parties: rows("mantle.work.effort.WorkEffortParty", {workEffortId: run.workEffortId, roleTypeId: "Assignee"})
+            }
+        })
+    },
+    then({
+        created,
+        run,
+        assigned,
+        person,
+        stale,
+        released,
+        started,
+        outsider,
+        renamed,
+        moved,
+        bomSet,
+        after,
+        legacyKind,
+        linedKind,
+        linedLegacyEdit,
+        linedName,
+        statusId,
+        assigns,
+        parties
+    }) {
+        created == "" && run?.ownerPartyId == null && !run?.productBomId
+        assigned == "" && person == ""
+        stale.includes("REVISION_CHANGED")
+        released == ""
+        assigns.length == 1 && assigns[0].thruDate != null
+        parties.some(row => row.partyId == MAKE)
+        started.includes("LEGACY_RUN") && statusId == run.statusId
+        legacyKind == false && linedKind == true
+        linedLegacyEdit.includes("PRODUCTION_ORDER") && linedName == "Spec lined work order"
+        outsider.equipment != "" && outsider.update.includes("RECORD_UNAVAILABLE")
+        renamed == "" && moved.includes("FIELD_FIXED") && bomSet.includes("FIELD_FIXED")
+        after.workEffortName == "Spec legacy line run renamed" && after.facilityId == FACILITY && after.productBomId == null
+    }
+})

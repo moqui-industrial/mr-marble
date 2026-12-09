@@ -14,7 +14,7 @@ along with this software (see the LICENSE.md file). If not, see
 -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Assets Produced"
-        default-menu-include="!workEffortId || !ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', workEffortId).one()?.productBomId" default-menu-index="4">
+        default-menu-include="!workEffortId || !ec.resource.script('component://mr-marble/template/work/RunKind.js').productionOrder(workEffortId)" default-menu-index="4">
 
     <parameter name="workEffortId" required="true"/>
 
@@ -26,14 +26,14 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="issueAssetToWorkEffort"><actions>
             <!-- a production order (made from a released BOM) changes only through Mantle's production services, on Edit Run -->
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
-            <if condition="guardRun?.productBomId"><return error="true"
+            <if condition="ec.resource.script('component://mr-marble/template/work/RunKind.js').productionOrder(guardRun?.workEffortId)"><return error="true"
                     message="PRODUCTION_ORDER: Run ${workEffortId} is a production order; issue, return and receive on its Production Run page"/></if>
             <service-call name="mantle.product.AssetServices.issue#AssetToWorkEffort" in-map="context" out-map="context"/></actions>
         <default-response url="."/></transition>
     <transition name="receiveAsset"><actions>
             <!-- a production order (made from a released BOM) changes only through Mantle's production services, on Edit Run -->
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
-            <if condition="guardRun?.productBomId"><return error="true"
+            <if condition="ec.resource.script('component://mr-marble/template/work/RunKind.js').productionOrder(guardRun?.workEffortId)"><return error="true"
                     message="PRODUCTION_ORDER: Run ${workEffortId} is a production order; issue, return and receive on its Production Run page"/></if>
             <service-call name="mantle.product.AssetServices.receive#Asset" in-map="context" out-map="context"/></actions>
         <default-response url="."/></transition>

@@ -30,6 +30,37 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updatePhysicalInventoryDate"><service-call name="mantle.product.AssetServices.update#PhysicalInventoryDate"/>
         <default-response url="."/></transition>
 
+    <!-- The selected counts (row-selection, MR-Upgrade §5.3), each through Mantle's InventoryCountServices in a transaction of
+        its own with a message for each: Start a planned count (start#Count, its snapshot), Submit a count being counted
+        (submit#Count), Review a submitted one (review#Count: approved and conflicting lines) and Cancel an open one with a
+        reason (cancel#Count, the reason its comments). A count is found as the user first; Mantle checks STOCK_COUNT or
+        STOCK_COUNT_REVIEW, the facility's organization and the status, and refuses a physical inventory that is not a count
+        (one posted by hand) as not available. Posting stays a reviewed count's own step. -->
+    <transition name="actOnSelected">
+        <parameter name="selectedPhysicalInventoryIds"/><parameter name="selectedAction"/><parameter name="keep"/><parameter name="reason"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const counts = 'mantle.product.InventoryCountServices.'
+            const ACTIONS = {
+                start: {verb: 'started', service: counts + 'start#Count', from: ['PIInPlanning']},
+                submit: {verb: 'submitted for review', service: counts + 'submit#Count', from: ['PIInProgress']},
+                review: {verb: 'reviewed', service: counts + 'review#Count', from: ['PIInValidation']},
+                cancel: {verb: 'cancelled', service: counts + 'cancel#Count', from: ['PIInPlanning', 'PIInProgress', 'PIInValidation'],
+                    parameters: {comments: reason}}
+            }
+            const action = ACTIONS[selectedAction]
+            if (action == null) ec.message.addError(`No action ${selectedAction} on counts`)
+            else if (selectedAction == 'cancel' && !String(reason ?? '').trim()) ec.message.addError('Give the reason to cancel')
+            else selection.run(selection.byStatus(selectedPhysicalInventoryIds, {entityName: 'mantle.product.asset.PhysicalInventory',
+                idField: 'physicalInventoryId', label: (id) => `Count ${id}`, from: action.from, service: action.service,
+                parameters: (count) => Object.assign({physicalInventoryId: count.physicalInventoryId}, action.parameters || {})}), action.verb)
+            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindPhysicalInventory')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
+
     <actions>
         <!-- the queues (saved finds) with their counts -->
         <script><![CDATA[
@@ -37,6 +68,7 @@ along with this software (see the LICENSE.md file). If not, see
             queueLinks = listFind.queueLinks([{id: 'MARBLE_PHI_PLANNING', label: 'In planning'}, {id: 'MARBLE_PHI_PROGRESS', label: 'In progress'},
                     {id: 'MARBLE_PHI_VALIDATE', label: 'To validate'}], formListFindId,
                 (id) => listFind.queueFind('mantle.product.asset.PhysicalInventory', id, {keyFields: 'physicalInventoryId'}).count(), {cacheName: 'FindPhysicalInventory'})
+            keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
         ]]></script>
     </actions>
     <widgets>
@@ -66,6 +98,33 @@ along with this software (see the LICENSE.md file). If not, see
                     <order-by field-name="pseudoId"/>
                 </entity-find>
             </row-actions>
+            <!-- the status actions of a count (actOnSelected); a reason is its own confirmation -->
+            <row-selection id-field="physicalInventoryId" parameter="selectedPhysicalInventoryIds" list-mode="true">
+                <action><form-single name="StartSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'start'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Start"><submit/></default-field></field>
+                </form-single></action>
+                <action><form-single name="SubmitSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'submit'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Submit for review"><submit/></default-field></field>
+                </form-single></action>
+                <action><form-single name="ReviewSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'review'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Review"><submit/></default-field></field>
+                </form-single></action>
+                <action>
+                    <dialog button-text="Cancel" title="Cancel the selected counts"/>
+                    <form-single name="CancelSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'cancel'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="reason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Cancel counts"><submit type="danger"/></default-field></field>
+                    </form-single>
+                </action>
+            </row-selection>
 
             <field name="physicalInventoryId" print-width="12" print-width-type="characters"><header-field title="Phys. Inv. ID" show-order-by="true"><text-find default-operator="begins"/></header-field>
                 <default-field><link url="editPhysicalInventory" text="${physicalInventoryId}" link-type="anchor"/></default-field></field>

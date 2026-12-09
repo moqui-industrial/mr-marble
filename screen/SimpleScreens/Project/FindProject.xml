@@ -20,6 +20,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="findProject"><default-response url="."/></transition>
     <transition name="projectSummary"><default-response url="../ProjectSummary"/></transition>
     <transition name="editProject"><default-response url="../EditProject"/></transition>
+    <!-- a project's unbilled time and its Bill project dialog (ProjectTimeEntries.xml, create#ProjectInvoice) -->
+    <transition name="billProject"><default-response url="../ProjectTimeEntries"/></transition>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <actions>
@@ -29,12 +31,22 @@ along with this software (see the LICENSE.md file). If not, see
             // only the projects the user sees (get#VisibleProjectInfo, MR-Upgrade §6.1): a Work group project of others is not
             // listed, nor counted
             projectVisibleCondition = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectCondition()
+            // the cross-project unbilled queues (Unbilled, To bill: WorkQueues.js unbilledCondition, one query with the list's
+            // visibility); a listed project's hours only when one is shown
+            const workQueues = ec.resource.script('component://mr-marble/template/work/WorkQueues.js')
+            // one who does not manage money sees only their own time (WorkQueues.js unbilledCondition)
+            const money = workQueues.managesMoney()
             queueLinks = listFind.queueLinks(
-                [{id: 'MARBLE_PRJ_ACTIVE', label: 'Active'}, {id: 'MARBLE_PRJ_HELD', label: 'On hold'}], formListFindId,
+                [{id: 'MARBLE_PRJ_ACTIVE', label: 'Active'}, {id: 'MARBLE_PRJ_HELD', label: 'On hold'},
+                    {id: 'MARBLE_PRJ_UNBILLED', label: 'Unbilled'}, {id: 'MARBLE_PRJ_TO_BILL', label: 'To bill'}], formListFindId,
                 (id) => listFind.queueFind('mantle.work.effort.WorkEffort', id, {keyFields: 'workEffortId',
-                    more: (p, find) => find.condition('workEffortTypeEnumId', 'WetProject').condition(projectVisibleCondition)}).count(),
+                    more: (p, find) => find.condition('workEffortTypeEnumId', 'WetProject').condition(projectVisibleCondition)
+                        .condition(workQueues.unbilledCondition(p, money))}).count(),
                 {cacheName: 'FindProject'})
             projectListCondition = listFind.quickCondition(quickFilter, ['workEffortId', 'workEffortName'], [])
+            projectUnbilledCondition = workQueues.unbilledCondition({unbilledTime, readyToBill}, money)
+            unbilledShown = unbilledTime == 'true' || readyToBill == 'true'
+            billShown = unbilledShown && money
         ]]></script>
     </actions>
     <widgets>
@@ -91,7 +103,11 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
                 <econdition-object field="projectListCondition"/>
                 <econdition-object field="projectVisibleCondition"/>
+                <econdition-object field="projectUnbilledCondition"/>
             </entity-find>
+            <row-actions>
+                <set field="rowUnbilled" from="unbilledShown ? ec.resource.script('component://mr-marble/template/work/WorkQueues.js').projectUnbilled(workEffortId, billShown) : null"/>
+            </row-actions>
 
             <field name="workEffortId" print-width="12" print-width-type="characters">
                 <header-field title="Project" show-order-by="case-insensitive"><text-find/></header-field>
@@ -133,6 +149,18 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display format="0.00"/></default-field></field>
             <field name="actualWorkTime" align="right" show-total="sum"><header-field title="Actual Hours" show-order-by="true"><range-find/></header-field>
                 <default-field><display format="0.00"/></default-field></field>
+            <!-- the unbilled queues' fields (WorkQueues.js unbilledCondition), and what waits to be billed on each project they find -->
+            <field name="unbilledTime"><header-field title="Unbilled">
+                <check><option key="true" text="Billable time not invoiced"/></check></header-field></field>
+            <field name="readyToBill"><header-field title="To bill">
+                <check><option key="true" text="Approved time to invoice"/></check></header-field></field>
+            <field name="unbilledHours" from="rowUnbilled?.hours" align="right">
+                <default-field title="Unbilled h"><display format="#,##0.##" also-hidden="false"/></default-field></field>
+            <field name="readyHours" from="rowUnbilled?.readyHours" align="right">
+                <default-field title="Ready h"><display format="#,##0.##" also-hidden="false"/></default-field></field>
+            <field name="billLink"><conditional-field condition="billShown &amp;&amp; rowUnbilled?.readyHours &gt; 0" title="">
+                <link url="billProject" text="Bill" parameter-map="{rootWorkEffortId:workEffortId, timeList:'unbilled', _openDialog:'BillProjectDialog'}"/>
+            </conditional-field><default-field title=""><display text=" " also-hidden="false"/></default-field></field>
             <field name="searchButton"><header-field title="Find Project"><submit/></header-field></field>
 
             <columns>
@@ -144,6 +172,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <column><field-ref name="purposeEnumId"/></column>
                 <column><field-ref name="estimatedWorkTime"/></column>
                 <column><field-ref name="actualWorkTime"/></column>
+                <column><field-ref name="unbilledHours"/></column>
+                <column><field-ref name="readyHours"/></column>
+                <column><field-ref name="billLink"/></column>
             </columns>
             <columns type="mobile">
                 <column><field-ref name="workEffortId"/></column>
