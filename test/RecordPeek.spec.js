@@ -1,5 +1,6 @@
 // A record screen in a list's Peek pane (MR-Upgrade §5.3, docs/ui/Qvt-Client.md "Peek"): asked with peek=true, Order Detail
-// renders without its side boxes (promo codes, status history, notes, attachments, emails) and keeps its header and lines,
+// renders without its side boxes (promo codes, status history, notes, attachments, emails) and keeps its header, its lines
+// and the customer's notes, a warning box a shipper must not miss,
 // and its context line names the order with the other party for the shell (§5.2). One qvt render.
 // Run: ./moq test mr-marble --spec RecordPeek
 const webroot = "component://webroot/screen/webroot.xml"
@@ -52,10 +53,11 @@ spec({
             unitAmount: 3
         })
         make("mantle.order.OrderNote", {orderId: ORDER, noteDate: ec.user.nowTimestamp, noteText: "PEEKSPEC note"})
+        make("mantle.party.PartyNote", {partyId: CUSTOMER, noteDate: ec.user.nowTimestamp, noteText: "PEEKSPEC hold all orders"})
     }
 })
 
-feature("Order Detail with peek=true has its header, lines and context, and none of its side boxes", {
+feature("Order Detail with peek=true has its header, lines, customer notes and context, and none of its side boxes", {
     when() {
         const out = ec.screen
             .makeTest()
@@ -72,6 +74,7 @@ feature("Order Detail with peek=true has its header, lines and context, and none
         output.includes("HeaderForm")
         output.includes('<m-screen-context record-entity="mantle.order.OrderHeader" record-id="' + ORDER + '"')
         output.includes("Order " + ORDER + ": Peek spec order · " + CUSTOMER + ": Peek Spec Buyer")
+        output.includes("PEEKSPEC hold all orders")
         !output.includes("PEEKSPEC note")
         !output.includes("Order Notes")
         !output.includes("Status History")

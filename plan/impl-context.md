@@ -55,19 +55,38 @@ status actions and the lines. Hidden in a peek:
 
 | Screen | Hidden |
 | --- | --- |
-| OrderDetail | Promo Codes, Status History, Customer Notes, Order Notes, Attachments, Email Messages, System Messages, Child Orders |
+| OrderDetail | Promo Codes, Status History, Order Notes, Attachments, Email Messages, System Messages, Child Orders |
 | EditInvoice | Content, Email Messages, Status History, Promised Order Payments, Applicable Payments, Applicable Unpaid Invoices, GL Transactions |
 | EditPayment | Status History, Refund Payments, Applicable Unpaid Invoices, Applicable Payments, GL Transactions, Content, Gateway Responses |
-| ShipmentDetail | Status History, Customer and Order Notes, Payments, Content, Email Messages |
+| ShipmentDetail | Status History, Payments, Content, Email Messages |
 | EditProduct | Other Identification, Dimensions, UOM Dimensions, Facility Locations, Meters, Scheduled Maintenance |
 | EditParty, EditCustomer, EditSupplier | Settings, Security Groups, Sales account contacts, Notes, Payment Methods, Financial Accounts, Content |
 | EditReturn | Status History |
-| TaskSummary | Comments, Status History, Related, Requests, Wiki Pages, Commits, Branches and Tags, Content |
+| TaskSummary | Status History, Related, Requests, Wiki Pages, Commits, Branches and Tags, Content |
+
+A peek never hides a warning: the danger boxes stay, OrderDetail's Customer Notes and ShipmentDetail's Customer and
+Order Notes, so a shipper who peeks a shipment still sees a "hold" or "do not ship" before Pack or Ship (no other peek
+screen has one). TaskSummary keeps its Comments in a peek, as BOSS's peek keeps Chatter.
 
 EditProject is a form with no side box and renders as it is; ProjectSummary was not changed. The lists' `peek-url` is
 the next wave's.
 
+## Decisions
+
+- EditInvoice and EditPayment hide Applicable Payments, Applicable Unpaid Invoices and Promised Order Payments in a peek:
+  applying a payment is work for the full screen, one click away by Open full.
+- Category/Content.xml and Party/PaymentMethod.xml were placeholders a server-static qvt render could serve; with their
+  context line they render on the server like the other record screens.
+- The titles are English literals (`Order ${orderId}`, `Project ...`), as BOSS's are; they go through l10n in the l10n
+  pass.
+- The title's other party on an invoice and a payment is one PartyDetail find in the actions (`otherPartyDetail`). The
+  From and To fields look their party up in the form's own render, after the context line, so there is nothing to reuse.
+
 ## Limits
+
+- `peek` is a declared parameter, as in BOSS's WorkItemDetail, so a URL built for the screen carries it: a submit
+  inside a peek that redirects the window would open a compact page. The framework is to drop `peek` from the carried
+  parameters, as it does `peekId`; the screens keep their declaration.
 
 - The terminal draws nothing of a `context` (ScreenTui.js lists it with the elements it does not draw), so `moqui tui
   --snapshot /apps/marble/Order/OrderDetail?orderId=100000 --size 132x43` looks the same as before; with `&peek=true`
@@ -79,7 +98,8 @@ the next wave's.
 ## Tests
 
 - `test/RecordPeek.spec.js` (new, regression): one qvt render of OrderDetail with `peek=true`, checking the header, the
-  line, the context line and its title, and that no side box or note is there. Checked to fail with `peek=false`.
+  line, the customer's note (a danger box, kept), the context line and its title, and that no side box or order note is
+  there. Checked to fail with `peek=false`.
 - `./moq test mr-marble --release --nobuild`: 61 features, 61 passed (RecordScreenScope, ScreenDocuments,
   MyAccountRecords, EditPartySecurity among them). The component's feature time is over its 5 s budget on this loaded
   machine both with and without this branch (6.4 s and 11.0 s in back-to-back runs); RecordPeek adds 0.3 to 0.45 s.
