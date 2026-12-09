@@ -39,8 +39,10 @@ the same pattern on a plain list with no module of its own, the shorter example.
    ```
 
 3. **Enter and peek.** `row-open-field="<id field>"` on the form-list, and `peek-url="../<RecordScreen>"` where the
-   record screen takes `peek=true`. The peek's key is the first hidden field, else the row-selection `id-field`; name
-   the id field so it is the record screen's parameter (Find Order: `orderId`, no hidden fields).
+   record screen takes `peek=true`. The peek's key is the first hidden field, else the row-selection `id-field`, and it
+   goes as a parameter of its own name, so make the record's id a hidden field (first among the hidden ones) when the
+   selection's key is another (Find Order: `orderId` hidden, its column `orderPart` the link, the selection's key
+   `orderPartKey`, set in `row-actions`). The id column then sorts by nothing of its own; the list's default order stays.
 
 4. **Queues.** Saved finds in `data/ZmeMarbleListPresetsData.xml` (`FormListFind` with its `fields`, and `userGroups`
    ADMIN, MarbleErpFull, MarbleErpAdmin and the menu group's), `formLocation` the screen's location and
@@ -56,7 +58,8 @@ the same pattern on a plain list with no module of its own, the shorter example.
    ```
 
    `queueLinks` is set in the screen's actions by `template/basic/ListFind.js` `queueLinks(queues, formListFindId,
-   countOf)`: the queues in the order shown (`{id, label}`, `count: false` for one not counted), and a count by
+   countOf, {cacheName})` (a queue whose saved find is not in the database is left out; with `cacheName` the user's
+   counts are kept 60 seconds, per user and active organization): the queues in the order shown (`{id, label}`, `count: false` for one not counted), and a count by
    `ListFind.queueFind(entityName, id, {skipFields, keyFields, more}).count()` (the saved find's fields through
    `searchFormMap`, `more(parameters, find)` adding the list's own conditions, `keyFields` distinct). Find Return's:
 
@@ -78,9 +81,11 @@ the same pattern on a plain list with no module of its own, the shorter example.
    keep it. A script module cannot be kept in the context (its functions do not survive): call `ec.resource.script(...)`
    where it is used, in a `<script>` or a `from`.
 
-5. **Quick filter.** A `form-single` with `transition="."` and one `text-line` (`quickFilter`) and a submit, beside
-   New. `ListFind.quickCondition(text, idFields, partyFields)` makes an `or` over the id fields (`like`, ignore case)
-   and the party fields in the ids whose name or pseudo id has every word (`PartyDetail`, at most 200). With a quick
+5. **Quick filter.** A `form-single` with `transition="."` and one `text-line` (`quickFilter`, title Find) beside New,
+   and no submit: Enter finds, and the form takes one line in the terminal (a submit is a line of its own there).
+   `ListFind.quickCondition(text, idFields, partyFields)` makes an `or` over the id fields (`like`, ignore case, its `%`
+   and `_` matching themselves) and the party fields in the ids whose name or pseudo id has every word (`PartyDetail`,
+   the first 200 parties). With a quick
    filter the list's default window goes: `default-parameters partStatusId="${quickFilter ? '' : '...'}"`. A list on
    the search index (the party finds) keeps its search field as the quick filter.
 
@@ -103,8 +108,10 @@ the same pattern on a plain list with no module of its own, the shorter example.
    its own transaction (`requireNewTransaction`), a success or warning message for each, and an item's
    `check(out)` for a refusal the service answers without an error (credit held). The response keeps the find:
    `<default-response url="." parameter-map="keptParams"/>` with `keptParams = selection.kept(keep)`; screen actions set
-   `keepJson = ec.resource.script('.../ListSelection.js').keepJson()`. The services are the ones the record screen calls
-   for the same action. A confirmation only on what cannot be undone (Close).
+   `keepJson = ec.resource.script('.../ListSelection.js').keepJson()`. The services, and the statuses each starts from,
+   are the ones the record screen has for the same action. The record is found as the user (the screen's entity filters
+   apply), so another organization's is not found. A confirmation only on what cannot be undone (Close). After the
+   action, `ListFind.forgetCounts('<cacheName>')` so the queue counts are counted again.
 
 7. **One New button** and the other links: a `button-menu text="New"` holding the create `container-dialog`s (their ids
    and form names unchanged), and reports in a `button-menu` of their own.
@@ -121,10 +128,11 @@ in for it.
 
 **Find Order** (`Order/FindOrder.xml`): nine flat columns (Order, Type, Status, Customer / Supplier, Total, Placed,
 Their Ref, Ship By, Facility), the rest in the picker (the customer classification split off as its own column); the
-queues To approve, Held, To ship, To invoice, Drafts, PO to approve, PO not sent, PO late and PO received not billed,
-with counts but for the two billing ones (their find reads every delivery and billing of the orders after approval);
+queues To approve, Held, To ship, To invoice, Drafts, PO to approve, PO not sent, PO late and PO to bill (PO received
+not billed), with counts but for the two billing ones;
 two new find-dialog checks, Late and Delivered not billed; a quick filter on the order id, their ref, the external id
-and party names; selection with Approve, Place, Hold, Send, Complete and Close; peek to Order Detail; New (Sales Order,
+and party names; selection of order parts with Approve, Place, Hold, Send (purchase orders), Complete and Close; peek to
+Order Detail; New (Sales Order,
 Purchase Order) and Reports menus. The "apply to everything the filter matches" dialogs (Approve Orders, Close Orders,
 `change#OrderPartsStatus` with `pass-through-parameters`) are gone.
 
@@ -157,31 +165,44 @@ Not changed: Find Promotion (an editable multi-row list), Catalog Search, and th
 
 ## Decisions
 
-- A selection is of orders (`id-field="orderId"`), as the peek needs the order id. An action acts on each part of each
-  order selected, each part reported on its own (`Order 100000:02 not approved: it is Completed`). Marble makes one
-  part an order; a list row that shows a second part is rare.
-- The statuses an action starts from are the screen's, so a bulk action never takes an order backwards where the
-  status flow would allow it (Approve on a Completed order, Place on an Approved one): Approve from Placed, Processing,
-  Held; Place from Open, Proposed, Held; Hold from Open, Placed, Processing, Approved; Send from Approved; Complete from
-  Approved, Sent; Close (`cancel#OrderPart`) from any open status. The services are Order Detail's (`approve#Order`,
-  `place#Order`, `update#OrderStatus` for Hold and Send, `complete#OrderPart`, `cancel#OrderPart`); phase 3 moves them
-  to the rule-bearing ones. There is no Release: `approve#Order` refuses an order with an open hold reason
-  (`ORDER_HOLD_OPEN`), which the row's message says; `release#OrderHold` comes with phase 3.
-- The queue counts run on each render of Find Order: seven counts of `OrderPartFindView`.
-
+- A selection is of order parts (`orderId:orderPartSeqId`), as a row is: an action acts on the selected parts only, so
+  Close or Hold on one part leaves the order's other parts alone. Approve too is by part (`approve#Order` takes the
+  part, as Order Detail's Approve Part).
+- The statuses an action starts from are Order Detail's for a part, so a bulk action never takes an order backwards where
+  the status flow would allow it: Approve from Placed, Processing, Held; Place from Open, Proposed, Being Changed, Held;
+  Hold from Placed, Processing, Approved; Send from Approved and only a purchase order (Order Detail offers Order Sent
+  only when the customer is an internal organization; a sales order's row is refused "not a purchase order"); Complete
+  from Approved, Sent; Close (`cancel#OrderPart`, Close Part) from Open, Placed, Processing, Approved, Held. The services
+  are Order Detail's (`approve#Order`, `place#Order`, `update#OrderStatus` for Hold and Send, `complete#OrderPart`,
+  `cancel#OrderPart`); phase 3 moves them to the rule-bearing ones. There is no Release: `approve#Order` refuses an
+  order with an open hold reason (`ORDER_HOLD_OPEN`), which the row's message says; `release#OrderHold` comes with
+  phase 3.
+- Delivered not billed is found in the database: `entity/MarbleOrderViews.xml` `marble.order.OrderItemDeliveryBilling`,
+  a line with its part and the issued, received and billed quantities, each a sub-select sum (as Mantle's
+  `OrderItemShipBillSummary`), so a condition on the line compares them; the orders found (at most 5000) are the list's
+  `orderId in` condition. It was every order part after approval read into the script, with three IN lists of their ids.
+- The queue counts are kept for the user (and active organization) for 60 seconds, so paging, sorting and filtering
+  the list do not count again, and each list's selection action forgets them. On the demo data (the spec fixture), a qvt
+  render of Find Order took 40 ms counting (seven counts of `OrderPartFindView`, about 10 ms) and 30 ms with the counts
+  kept; one grouped count would not cover the late and channel conditions.
+- A shared helper's change is backward compatible: `ListFind.queueLinks` takes an optional fourth argument
+  (`{cacheName}`) and leaves out a queue whose saved find is missing; `forgetCounts`, `likeAnywhere` and `savedFind` are
+  new; the saved finds are read without the user's authorization (configuration, as the framework reads them); the
+  quick filter escapes `%` and `_`. `ListSelection` is unchanged since the first review.
 - Each queue is a saved find listed for ADMIN, `MarbleErpFull`, `MarbleErpAdmin` and the menu group of its screen
-  (Sell, Buy, Work, Setup), and opened by its id for anyone who may open the screen. Seed-initial, as the groups and
-  the other saved finds, after `ZmeMarbleErpSetupGroupsData.xml`; a database made before needs it loaded by hand
-  (`moqui load location=component://mr-marble/data/ZmeMarbleListPresetsData.xml`).
+  (Sell, Buy, Work, Setup), and opened by its id for anyone who may open the screen. Seed, as the shell's
+  `ZmeMarbleErpShellSeedData.xml`, so a database made before gets them on its next seed load (its groups, seed-initial,
+  loaded once as `impl-access.md` says); until then a list shows no queue rather than a count of the whole table.
 - The selection-row actions are buttons, not dialogs, as §5.1 wants every action visible; in the terminal they are the
   list's forms after the list, a line each (six on Find Order and Find Request), until F3 gives the browser list keys and
-  the terminal keeps F10.
+  the terminal keeps F10. The header above the list (queues, the quick filter, New) is four lines at 80 columns and two
+  at 132.
 - `print-width` sizes the first columns in the terminal only; the browser keeps its own widths.
 
 ## Left
 
-- The two billing queues of Find Order have no count; their find reads the issuances, receipts and billings of every
-  order after approval, fine on demo data and to be measured on a large one.
+- The two billing queues of Find Order have no count, and name at most 5000 orders; the view's query is to be measured
+  on a large database.
 - Hold with a reason, Release and the purpose-bound sales and purchase verbs are phase 3 (§6.2, §6.3); the selection's
   transitions name their services in one table each, so that change is a line an action.
 - No narrower column set under 1280 px (see above).
@@ -200,14 +221,19 @@ Not changed: Find Promotion (an editable multi-row list), Catalog Search, and th
 ## Tests
 
 - `test/FindOrderQueues.spec.js` (new, regression): each of the nine order queues finds exactly its spec orders (sales and
-  purchase, late by date, delivered and billed lines); the quick filter by id, their ref and party name; one qvt render
-  of Find Order with a quick filter (the queues, the selection forms, the order found and one not); one post of the
-  selection's approve (a Placed order approved, a Completed one refused by status). Checked to fail with a wrong
-  expectation.
+  purchase, late by date, a line issued twice and billed once in all); the quick filter by id (with `_`), their ref and
+  party name; one qvt render of Find Order with a quick filter (the queues, the selection forms, a part's key and the
+  peek's); the selection's actions on parts: approve (one refused by status), Send (a sales order refused, a purchase
+  order sent), Hold on one part of two. Checked to fail with a wrong expectation.
 - `test/ListPresets.spec.js` (new, regression): every preset names a list of its screen and only that list's fields, and
   is listed for ADMIN and the full group; an approve over two selected returns and a start over two selected requests,
   one done and one refused by status, each.
-- Run on the release binary: `FindOrderQueues`, `ListPresets`, `OrderRoleFilters`, `CreateDialogValues`,
+- `test/ListAccess.spec.js` (new, regression, authorization on): a `MarbleErpSell` and `MarbleErpWork` member of one
+  organization approves its order from the selection and gets "not found" for another organization's posted by hand
+  (unchanged); a hidden HR case is not found by Find Request's selection (unchanged); a queue's count as the user is 1
+  where an administrator's is 2.
+- Run on the release binary: `FindOrderQueues`, `ListPresets`, `ListAccess`, `OrderRoleFilters`, `CreateDialogValues`,
   `LookupDocumentType`, `PromoCodeWrites`, `RecordScreenScope`, `AppRootLinks`, `ScreenDocuments`, `ScheduledFindEdit`,
-  `RecordPeek`, `MarbleAccess`: 42 features, 42 passed, 2.4 s of mr-marble's feature time; `./moq test-client mr-marble
-  --serve --spec BrowserSmoke` (Find Customer in Chromium): 3 passed.
+  `RecordPeek`, `MarbleAccess`, `RecordCodes`: 47 features, 47 passed, 3.0 s of mr-marble's feature time; `moqui test
+  mr-marble --skills` recall@3 1.00 (`skill/place-sales-order.md` now opens the New menu); `./moq test-client mr-marble
+  --serve --spec BrowserSmoke` (first review): 3 passed.
