@@ -17,8 +17,12 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
     <transition name="editStore"><default-response url="../EditProductStore"/></transition>
-    <transition name="createStore"><service-call name="create#mantle.product.store.ProductStore"/>
-        <default-response url="../EditProductStore"/></transition>
+    <!-- a new store of one of the user's organizations through Mantle (its currency and locale from the organization) -->
+    <transition name="createStore">
+        <service-call name="mantle.product.StoreAdminServices.store#Store" out-map="created"
+                in-map="{storeName:storeName, organizationPartyId:organizationPartyId}"/>
+        <default-response url="../EditProductStore"><parameter name="productStoreId" from="created.productStoreId"/></default-response>
+        <error-response url="."/></transition>
 
     <actions>
         <entity-find entity-name="mantle.product.store.ProductStore" list="storeList">
@@ -28,9 +32,8 @@ along with this software (see the LICENSE.md file). If not, see
     <widgets>
         <container-dialog id="NewStoreDialog" button-text="New Store">
             <form-single name="NewStoreForm" transition="createStore">
-                <field name="productStoreId"><default-field title="ID"><text-line size="20"/></default-field></field>
-                <field name="storeName"><default-field title="Name"><text-line size="40"/></default-field></field>
-                <field name="organizationPartyId"><default-field title="Organization Party"><drop-down>
+                <field name="storeName" from="null"><default-field title="Name"><text-line size="40"/></default-field></field>
+                <field name="organizationPartyId" from="activeOrgId || null"><default-field title="Organization Party"><drop-down>
                     <entity-options key="${partyId}" text="PartyNameTemplate">
                         <entity-find entity-name="mantle.party.PartyDetailAndRole">
                             <econdition field-name="roleTypeId" value="OrgInternal"/>
