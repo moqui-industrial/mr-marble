@@ -16,6 +16,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Invoice" default-menu-index="1">
 
     <parameter name="invoiceId" required="true"/>
+    <parameter name="peek"/>
 
     <transition name="editPayment"><default-response url="../../Payment/EditPayment"/></transition>
     <transition name="editTransaction"><default-response url="../../Transaction/EditTransaction"/></transition>
@@ -114,6 +115,8 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <actions>
+        <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
+        <set field="compact" from="peek === 'true'"/>
         <service-call name="mantle.account.InvoiceServices.get#InvoiceDisplayInfo" in-map="{invoiceId:invoiceId}" out-map="context"/>
         <if condition="invoice == null"><return error="true" message="Invoice ${invoiceId} not found"/></if>
         <!-- set statusId for StatusChangeSection -->
@@ -326,7 +329,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </field-layout>
             </form-single>
 
-            <section name="ContentSection"><actions>
+            <section name="ContentSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.account.invoice.InvoiceContent" list="contentList">
                     <econdition field-name="invoiceId"/><order-by field-name="-contentDate"/></entity-find>
             </actions><widgets>
@@ -374,7 +377,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body></container-box>
             </widgets></section>
 
-            <section name="EmailMessageSection"><widgets>
+            <section name="EmailMessageSection" condition="!compact"><widgets>
                 <container-box><box-header title="Email Messages"/><box-toolbar>
                     <section name="SendFinalizedEmailSection" condition="!isPayableInvoice &amp;&amp; ['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoicePmtRecvd'].includes(invoice.statusId)"><actions>
                         <if condition="invoice.toPartyId">
@@ -451,7 +454,9 @@ along with this software (see the LICENSE.md file). If not, see
             <label text="Receivable Invoice ${invoiceId} for ${ec.resource.expand('PartyNameTemplate', null, organizationParty)}" condition="!isPayableInvoice"/>
 
             <section-include name="StatusChangeSection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
-            <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+            <section name="StatusHistoryBox" condition="!compact"><widgets>
+                <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+            </widgets></section>
 
             <container-box><box-header title="Payment Applications"/><box-toolbar>
                 <container-dialog id="NewCreditMemoDialog" button-text="New Credit Memo" condition="!toDecimal(unpaidTotal ?? 0).isZero()">
@@ -559,7 +564,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-list>
             </box-body-nopad></container-box>
 
-            <section name="RecordPaymentSection" condition="canRecordPayments"><widgets>
+            <section name="RecordPaymentSection" condition="!compact &amp;&amp; canRecordPayments"><widgets>
                 <container-box><box-header title="Promised Order Payments"/><box-body-nopad>
                     <form-list name="OrderPromisedPaymentList" list="orderPromisedPaymentList" transition="sendPromisedPayment">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
@@ -573,7 +578,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-list>
                 </box-body-nopad></container-box>
             </widgets></section>
-            <section name="ApplyPaymentSection" condition="canRecordPayments"><widgets>
+            <section name="ApplyPaymentSection" condition="!compact &amp;&amp; canRecordPayments"><widgets>
                 <container-box><box-header title="Applicable Payments"/><box-body-nopad>
                     <form-list name="UnappliedPaymentList" list="unappliedPaymentInfoList" transition="applyInvoicePayment">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
@@ -601,7 +606,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-list>
                 </box-body-nopad></container-box>
             </widgets></section>
-            <section name="ApplyToInvoiceSection" condition="canRecordPayments"><widgets>
+            <section name="ApplyToInvoiceSection" condition="!compact &amp;&amp; canRecordPayments"><widgets>
                 <container-box><box-header title="Applicable Unpaid Invoices"/><box-body-nopad>
                     <form-list name="UnpaidInvoiceList" list="unpaidInvoiceInfoList" transition="applyInvoiceToInvoice">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
@@ -628,7 +633,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body-nopad></container-box>
             </widgets></section>
 
-            <section name="GlTransactionsSection"><actions>
+            <section name="GlTransactionsSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.ledger.transaction.AcctgTrans" list="acctgTransList">
                     <econditions combine="or">
                         <econdition field-name="invoiceId"/>

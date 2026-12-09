@@ -17,6 +17,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Payment" default-menu-index="1" default-menu-include="false">
 
     <parameter name="paymentId" required="true"/>
+    <parameter name="peek"/>
 
     <transition name="editPayment"><default-response url="."/></transition>
     <transition name="editPaymentMethod"><default-response url="//${appRoot}/Party/PaymentMethod/EditPaymentMethod"/></transition>
@@ -93,6 +94,8 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <actions>
+        <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
+        <set field="compact" from="peek === 'true'"/>
         <set field="thisPaymentId" from="paymentId"/>
         <service-call name="mantle.account.PaymentServices.get#PaymentDisplayInfo" in-map="{paymentId:paymentId}" out-map="context"/>
         <if condition="payment == null"><return error="true" message="Payment ${paymentId} not found"/></if>
@@ -467,9 +470,11 @@ along with this software (see the LICENSE.md file). If not, see
 
             <!-- status change and history -->
             <section-include name="StatusChangeSection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
-            <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+            <section name="StatusHistoryBox" condition="!compact"><widgets>
+                <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+            </widgets></section>
 
-            <section name="RefundPaymentSection" condition="refundPaymentList?.length > 0"><widgets>
+            <section name="RefundPaymentSection" condition="!compact &amp;&amp; refundPaymentList?.length > 0"><widgets>
                 <container-box><box-header title="Refund Payments"/><box-body-nopad>
                     <form-list name="RefundPaymentList" list="refundPaymentList" skip-form="true">
                         <field name="paymentId"><default-field title="Payment">
@@ -515,7 +520,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-list>
             </box-body-nopad></container-box>
 
-            <section name="ApplyToInvoiceSection" condition="(isInvoicePayment || payment?.paymentTypeEnumId == 'PtRefund') &amp;&amp; toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0"><widgets>
+            <section name="ApplyToInvoiceSection" condition="!compact &amp;&amp; ((isInvoicePayment || payment?.paymentTypeEnumId == 'PtRefund') &amp;&amp; toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0)"><widgets>
                 <container-box><box-header title="Applicable Unpaid Invoices"/><box-body-nopad>
                     <form-list name="UnpaidInvoiceList" list="unpaidInvoiceInfoList" transition="applyInvoicePayment">
                         <field name="paymentId"><default-field><hidden/></default-field></field>
@@ -543,7 +548,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-list>
                 </box-body-nopad></container-box>
             </widgets></section>
-            <section name="ApplyPaymentSection" condition="(isInvoicePayment || payment?.paymentTypeEnumId == 'PtRefund') &amp;&amp; toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0"><widgets>
+            <section name="ApplyPaymentSection" condition="!compact &amp;&amp; ((isInvoicePayment || payment?.paymentTypeEnumId == 'PtRefund') &amp;&amp; toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0)"><widgets>
                 <container-box><box-header title="Applicable Payments"/><box-body-nopad>
                     <form-list name="UnappliedPaymentList" list="unappliedPaymentInfoList" transition="applyPaymentToPayment">
                         <field name="paymentId" from="thisPaymentId"><default-field><hidden/></default-field></field>
@@ -570,7 +575,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body-nopad></container-box>
             </widgets></section>
 
-            <section name="GlTransactionsSection"><actions>
+            <section name="GlTransactionsSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.ledger.transaction.AcctgTrans" list="acctgTransList">
                     <econditions combine="or">
                         <econdition field-name="paymentId"/>
@@ -655,7 +660,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body-nopad></container-box>
             </widgets></section>
 
-            <section name="ContentSection"><actions>
+            <section name="ContentSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.account.payment.PaymentContent" list="contentList">
                     <econdition field-name="paymentId"/><order-by field-name="-contentDate"/></entity-find>
             </actions><widgets>
@@ -703,7 +708,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body></container-box>
             </widgets></section>
 
-            <section name="GatewayResponseSection"><actions>
+            <section name="GatewayResponseSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.account.method.PaymentGatewayResponse" list="gatewayResponseList">
                     <econdition field-name="paymentId"/><order-by field-name="-transactionDate"/></entity-find>
             </actions><widgets>

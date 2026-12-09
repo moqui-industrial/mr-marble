@@ -16,6 +16,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Party" default-menu-index="1">
 
     <parameter name="partyId" required="true"/>
+    <parameter name="peek"/>
     <!-- a person who is only an applicant the user does not recruit is not available here, by Mantle's rule inside the
         user's organizations (template/party/RecordScope.js, SEC-DAT-98), on every render and transition -->
     <always-actions>
@@ -166,6 +167,8 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <actions>
+        <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
+        <set field="compact" from="peek === 'true'"/>
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="party"/>
         <if condition="party == null"><return error="true" message="Party not found with ID ${partyId}"/></if>
 
@@ -517,7 +520,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body-nopad></container-box>
             </widgets></section>
 
-            <section name="PartySettingSection"><actions>
+            <section name="PartySettingSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.party.PartySetting" list="settingList">
                     <econdition field-name="partyId"/><order-by field-name="partySettingTypeId"/></entity-find>
             </actions><widgets>
@@ -633,7 +636,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </widgets></section>
                 </box-body></container-box>
             </widgets></section>
-            <section name="UserAuthzSection" condition="userAccount"><actions>
+            <section name="UserAuthzSection" condition="!compact &amp;&amp; userAccount"><actions>
                 <entity-find entity-name="moqui.security.UserGroupMember" list="userGroupMemberList">
                     <date-filter/><econdition field-name="userId" from="userAccount?.userId"/></entity-find>
                 <set field="userOrgRelationshipTypes" from="['PrtAgent', 'PrtEmployee', 'PrtMember', 'PrtTeamMember']"/>
@@ -722,7 +725,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body></container-box>
             </widgets></section>
 
-            <section name="SalesAccountContactSection"><actions>
+            <section name="SalesAccountContactSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.party.PartyToAndRelationship" list="accountRelList">
                     <date-filter/><econdition field-name="fromPartyId" from="partyId"/>
                     <econdition field-name="relationshipTypeEnumId" value="PrtContact"/>
@@ -889,7 +892,7 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col><row-col lg="6">
             <!-- ========== Right Column ========== -->
 
-            <section name="NotesSection"><actions>
+            <section name="NotesSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.party.PartyNote" list="partyNoteList">
                     <econdition field-name="partyId"/><order-by field-name="-noteDate"/></entity-find>
             </actions><widgets>
@@ -1190,7 +1193,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <!-- Payment Methods -->
-            <section name="PaymentMethodSection"><actions>
+            <section name="PaymentMethodSection" condition="!compact"><actions>
                 <service-call name="mantle.account.PaymentMethodServices.get#PartyPaymentMethodInfoList"
                         in-map="{partyId:partyId}" out-map="ppmiOut"/>
             </actions><widgets>
@@ -1220,7 +1223,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container>
                 </box-body></container-box>
             </widgets></section>
-            <section name="FinancialAccountSection"><actions>
+            <section name="FinancialAccountSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.account.financial.FinancialAccount" list="financialAccountList">
                     <econdition field-name="ownerPartyId" from="partyId"/></entity-find>
             </actions><widgets>
@@ -1249,7 +1252,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body></container-box>
             </widgets></section>
 
-            <section name="ContentSection"><actions>
+            <section name="ContentSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.party.PartyContent" list="contentList">
                     <econdition field-name="partyId"/><order-by field-name="-contentDate"/></entity-find>
             </actions><widgets>

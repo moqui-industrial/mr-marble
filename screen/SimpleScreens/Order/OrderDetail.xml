@@ -16,6 +16,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Order Detail" default-menu-index="1">
 
     <parameter name="orderId" required="true"/>
+    <parameter name="peek"/>
 
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
     <transition name="editSupplier"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
@@ -196,6 +197,8 @@ along with this software (see the LICENSE.md file). If not, see
         <subscreens-item name="UpdatePaymentMethodInfo" location="component://mr-marble/screen/SimpleScreens/Party/EditParty/UpdatePaymentMethodInfo.xml"/>
     </subscreens>
     <actions>
+        <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
+        <set field="compact" from="peek === 'true'"/>
         <set field="defaultItemLimit" from="ec.user.getPreference('order.detail.item.limit') || '10'"/>
         <set field="itemLimit" from="itemLimit || defaultItemLimit"/>
         <service-call name="mantle.order.OrderInfoServices.get#OrderDisplayInfo" in-map="{orderId:orderId, itemLimit:(itemLimit == null ? null : Math.trunc(toDecimal(itemLimit).toNumber()))}" out-map="context"/>
@@ -422,7 +425,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </field-layout>
                 </form-single>
 
-                <section name="OrderPromoCodeSection"><actions>
+                <section name="OrderPromoCodeSection" condition="!compact"><actions>
                     <entity-find entity-name="mantle.product.store.PartyPromoCodeDetail" list="partyPromoCodeDetailList">
                         <date-filter valid-date="orderHeader.placedDate"/>
                         <date-filter from-field-name="promoFromDate" thru-field-name="promoThruDate" valid-date="orderHeader.placedDate"/>
@@ -476,9 +479,11 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </widgets></section>
 
-                <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+                <section name="StatusHistoryBox" condition="!compact"><widgets>
+                    <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+                </widgets></section>
 
-                <section name="CustomerNotesSection"><actions>
+                <section name="CustomerNotesSection" condition="!compact"><actions>
                     <entity-find entity-name="mantle.party.PartyNote" list="customerNoteList">
                         <econdition field-name="partyId" from="firstPartInfo.orderPart.customerPartyId"/>
                         <order-by field-name="-noteDate"/>
@@ -501,7 +506,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </widgets></section>
                 </widgets></section>
 
-                <section name="NotesSection"><widgets>
+                <section name="NotesSection" condition="!compact"><widgets>
                     <container-box><box-header title="Order Notes"/><box-toolbar>
                         <container-dialog id="NewNoteDialog" button-text="Add Note">
                             <form-single name="NewNoteForm" transition="createNote">
@@ -535,7 +540,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </box-body></container-box>
                 </widgets></section>
 
-                <section name="ContentSection"><actions>
+                <section name="ContentSection" condition="!compact"><actions>
                     <entity-find entity-name="mantle.order.OrderContent" list="contentList">
                         <econdition field-name="orderId"/><order-by field-name="-contentDate"/></entity-find>
                 </actions><widgets>
@@ -577,7 +582,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </box-body></container-box>
                 </widgets></section>
 
-                <section name="EmailMessageSection"><widgets>
+                <section name="EmailMessageSection" condition="!compact"><widgets>
                     <container-box><box-header title="Email Messages"/><box-toolbar>
                         <section name="SendPlacedEmailSection" condition="!(['OrderBeingChanged'].includes(orderHeader.statusId))"><actions>
                             <set field="customerPartyId" from="orderPartList[0].customerPartyId"/>
@@ -620,7 +625,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </box-body-nopad></container-box>
                 </widgets></section>
 
-                <section name="SystemMessageSection" condition="systemMessageList?.length"><widgets>
+                <section name="SystemMessageSection" condition="!compact &amp;&amp; systemMessageList?.length"><widgets>
                     <container-box><box-header title="System Messages"/><box-body-nopad>
                         <form-list name="SystemMessageList" list="systemMessageList" skip-form="true">
                             <field name="systemMessageId"><default-field title="Message">
@@ -639,7 +644,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </box-body-nopad></container-box>
                 </widgets></section>
 
-                <section name="ChildOrders" condition="childOrderList?.length"><widgets>
+                <section name="ChildOrders" condition="!compact &amp;&amp; childOrderList?.length"><widgets>
                     <container-box><box-header title="Child/Cloned Orders"/><box-body>
                         <form-list name="ChildOrderList" list="childOrderList" skip-form="true">
                             <field name="orderId"><default-field title="Order">
