@@ -22,7 +22,31 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="filterProductId"/><parameter name="onlyRemaining"/>
     <parameter name="pageIndex"/>
 
-    <transition name="receive"><service-call name="mantle.shipment.ShipmentServices.receive#ShipmentProduct"/>
+    <!-- a purchase receipt's line through mantle.shipment.WarehouseTaskServices.receive#ShipmentStock (MR-Upgrade §6.1, §6.3 A):
+        STOCK_RECEIVE, the facility scope, the over-receipt tolerance, the lot and serial policy, quarantine and the receipt
+        steps, the closed period; the status, owner, pool, cost and container are the policy's and the order's, not entered.
+        A return or a transfer keeps Mantle's receive#ShipmentProduct: their receipts are the Returns and Transfers ports'. -->
+    <transition name="receive">
+        <actions>
+            <entity-find-one entity-name="mantle.shipment.Shipment" value-field="receiveShipment"/>
+            <if condition="receiveShipment?.shipmentTypeEnumId == 'ShpTpPurchase'"><then>
+                <set field="serialList" from="String(serialNumbers || serialNumber || '').split(/[\r\n,]+/)
+                        .map(value =&gt; value.trim()).filter(Boolean)"/>
+                <service-call name="mantle.shipment.WarehouseTaskServices.receive#ShipmentStock" out-map="received"
+                        in-map="{operationKey:operationKey, shipmentId:shipmentId, productId:productId,
+                            quantityAccepted:quantityAccepted || 0, quantityRejected:quantityRejected || 0,
+                            rejectionReasonEnumId:rejectionReasonEnumId || null, lotId:lotId || null,
+                            lotNumber:lotNumber || null, expirationDate:expirationDate || null, mfgPartyId:mfgPartyId || null,
+                            serialNumbers:serialList.length ? serialList : null, locationSeqId:locationSeqId || null}"/>
+                <message type="success">${received.result.alreadyApplied ? 'Already received' : 'Received'}
+                    ${received.result.quantityAccepted} of ${received.result.productId}${received.result.locationSeqId ? ' to '
+                        + received.result.locationSeqId : ''}; ${received.result.remainingQuantity} still due</message>
+                <if condition="received.result.putawayExplanation">
+                    <message type="info">Putaway: ${received.result.putawayExplanation}</message></if>
+            </then><else>
+                <service-call name="mantle.shipment.ShipmentServices.receive#ShipmentProduct" in-map="context"/>
+            </else></if>
+        </actions>
         <default-response url=".."/></transition>
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getLotList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
@@ -44,6 +68,8 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="shipmentItem == null"><return error="true" message="Shipment ${shipmentId} item ${productId} not found"/></if>
 
         <service-call name="mantle.shipment.ShipmentServices.get#ShipmentDisplayInfo" in-map="{shipmentId:shipmentId}" out-map="context"/>
+        <set field="isPurchaseReceipt" from="shipment?.shipmentTypeEnumId == 'ShpTpPurchase'"/>
+        <set field="receiveKey" from="'receive-' + ec.user.randomString(24)"/>
         <service-call name="org.moqui.impl.BasicServices.find#Enumeration" in-map="{enumTypeId:'RejectionReason'}" out-map="reasonOut"/>
         <set field="facilityId" from="shipmentRouteSegmentList?.length ? shipmentRouteSegmentList[shipmentRouteSegmentList.length-1].destinationFacilityId : null"/>
 
@@ -140,12 +166,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <drop-down allow-empty="true"><dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down>
                 </default-field>
             </field>
-            <field name="statusId"><default-field title="Status" tooltip="For inventory defaults to Available, otherwise defaults to In Storage">
+            <field name="statusId"><conditional-field condition="!isPurchaseReceipt" title="Status" tooltip="For inventory defaults to Available, otherwise defaults to In Storage">
                 <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
                     <set field="statusTypeId" value="Asset"/><set field="allowEmpty" value="true"/></widget-template-include>
-            </default-field></field>
+            </conditional-field><default-field><ignored/></default-field></field>
 
-            <field name="receivedDate" from="ec.user.nowTimestamp"><default-field title="Received Date"><date-time/></default-field></field>
+            <field name="receivedDate" from="ec.user.nowTimestamp"><conditional-field condition="!isPurchaseReceipt" title="Received Date"><date-time/></conditional-field><default-field><ignored/></default-field></field>
 
             <field name="mfgPartyId"><default-field title="Manufacturer"><drop-down allow-empty="true">
                 <dynamic-options transition="searchPartyList" server-search="true" min-length="0" parameter-map="{roleTypeId:'Supplier,Manufacturer'}"/>
@@ -157,28 +183,33 @@ along with this software (see the LICENSE.md file). If not, see
             
             <field name="lotNumber"><default-field tooltip="For new lot enter Lot Number (and Dates), for existing select above">
                 <text-line size="20"/></default-field></field>
-            <field name="manufacturedDate"><default-field title="Manufactured"><date-time type="date"/></default-field></field>
-            <field name="expectedEndOfLife"><default-field title="Expiration"><date-time type="date"/></default-field></field>
+            <field name="manufacturedDate"><conditional-field condition="!isPurchaseReceipt" title="Manufactured"><date-time type="date"/></conditional-field><default-field><ignored/></default-field></field>
+            <field name="expectedEndOfLife"><conditional-field condition="!isPurchaseReceipt" title="Expiration"><date-time type="date"/></conditional-field>
+                <default-field><ignored/></default-field></field>
+            <field name="expirationDate"><conditional-field condition="isPurchaseReceipt" title="Expiration" tooltip="Empty: the lot's, else the policy's shelf life">
+                <date-time type="date"/></conditional-field><default-field><ignored/></default-field></field>
+            <field name="operationKey" from="receiveKey"><default-field><hidden/></default-field></field>
 
-            <field name="ownerPartyId"><default-field title="Owner">
+            <field name="ownerPartyId"><conditional-field condition="!isPurchaseReceipt" title="Owner">
                 <label text="Default Asset Owner (${ownerPartyId}) different from Facility owner (${destinationFacility.ownerPartyId}), if not consignment inventory change now" style="text-warning"
                         condition="ownerPartyId &amp;&amp; destinationFacility?.ownerPartyId &amp;&amp; ownerPartyId != destinationFacility.ownerPartyId"/>
                 <drop-down allow-empty="true">
                     <dynamic-options transition="searchPartyList" server-search="true" min-length="0" parameter-map="{roleTypeId:'Supplier,OrgInternal'}"/>
                 </drop-down>
-            </default-field></field>
-            <field name="assetPoolId"><default-field title="Pool"><drop-down allow-empty="true">
+            </conditional-field><default-field><ignored/></default-field></field>
+            <field name="assetPoolId"><conditional-field condition="!isPurchaseReceipt" title="Pool"><drop-down allow-empty="true">
                 <dynamic-options transition="getAssetPoolList" server-search="true" min-length="0" depends-optional="true">
                     <depends-on field="ownerPartyId"/></dynamic-options>
-            </drop-down></default-field></field>
+            </drop-down></conditional-field><default-field><ignored/></default-field></field>
 
-            <field name="acquireCost"><default-field tooltip="Defaults to Standard Cost or Price (Unit Amount) on related order item">
-                <text-line size="8" format="#,##0.00"/></default-field></field>
+            <field name="acquireCost"><conditional-field condition="!isPurchaseReceipt" tooltip="Defaults to Standard Cost or Price (Unit Amount) on related order item">
+                <text-line size="8" format="#,##0.00"/></conditional-field><default-field><ignored/></default-field></field>
 
             <field name="quantityAccepted"><default-field><text-line size="8"/></default-field></field>
             <field name="quantityRejected"><default-field><text-line size="8"/></default-field></field>
-            <field name="serialNumber"><default-field tooltip="If specified Quantity Accepted will be set to 1 (one) unless Quantity Rejected is 1">
-                <text-line size="25"/></default-field></field>
+            <field name="serialNumber"><conditional-field condition="!isPurchaseReceipt" tooltip="If specified Quantity Accepted will be set to 1 (one) unless Quantity Rejected is 1">
+                <text-line size="25"/></conditional-field>
+                <default-field title="Serial Numbers" tooltip="One for each accepted unit, a line or a comma apart"><text-area rows="2" cols="30"/></default-field></field>
 
             <field name="rejectionReasonEnumId"><default-field title="Rejection Reason">
                 <drop-down allow-empty="true"><list-options list="reasonOut.enumerationList" key="${enumId}" text="${description}"/></drop-down>
@@ -190,14 +221,14 @@ along with this software (see the LICENSE.md file). If not, see
                 <dynamic-options transition="getLocationList" server-search="true" min-length="0">
                     <depends-on field="facilityId"/></dynamic-options>
             </drop-down></default-field></field>
-            <field name="containerId"><default-field title="Container"><drop-down>
+            <field name="containerId"><conditional-field condition="!isPurchaseReceipt" title="Container"><drop-down>
                 <!-- NOTE: don't allow-empty, if there is at least one container in the location it should go in a container, for movable bin support -->
                 <!-- TODO: would be nice to allow-empty but auto-select first if there is at least one -->
                 <dynamic-options transition="getContainerList" server-search="true" min-length="0">
                     <depends-on field="facilityId"/><depends-on field="locationSeqId"/></dynamic-options>
-            </drop-down></default-field></field>
+            </drop-down></conditional-field><default-field><ignored/></default-field></field>
 
-            <field name="comments"><default-field title="Notes"><text-area cols="80" rows="3"/></default-field></field>
+            <field name="comments"><conditional-field condition="!isPurchaseReceipt" title="Notes"><text-area cols="80" rows="3"/></conditional-field><default-field><ignored/></default-field></field>
 
             <field name="submitButton"><default-field title="Receive"><submit/></default-field></field>
 
@@ -208,7 +239,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field-ref name="mfgPartyId"/>
                 <field-ref name="lotId"/>
                 <field-ref name="lotNumber"/>
-                <field-row><field-ref name="manufacturedDate"/><field-ref name="expectedEndOfLife"/></field-row>
+                <field-row><field-ref name="manufacturedDate"/><field-ref name="expectedEndOfLife"/><field-ref name="expirationDate"/></field-row>
                 <field-ref name="ownerPartyId"/>
                 <field-ref name="assetPoolId"/>
                 <field-ref name="acquireCost"/>

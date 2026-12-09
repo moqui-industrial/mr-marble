@@ -1,0 +1,189 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Picking an outgoing shipment on Shipment Detail (MR-Upgrade §6.8 A, §5.6 entry loops), through
+    mantle.shipment.WarehouseTaskServices, which holds the rules (SHIPMENT_PICK, the facility scope, the reserved stock at
+    the location, held stock, the pick container):
+    - pickLine: a line picked (pick#ShipmentStock), the line chosen by the scanned product, or a row's line with the scanned
+      product checked against it: a product not on the shipment, or not the row's, is refused (PRODUCT_MISMATCH), as BOSS's
+      Pick refuses it; the entry row answers with the cursor back on the product;
+    - shortPick: what was not found (record#ShortPick: a pick exception and a recount; on hand is not changed);
+    - putBack: picked stock returned to where it was picked from, once confirmed (reverse#Pick);
+    - finishPick: the shipment set Picked, what is left unpicked backordered (finish#Pick).
+    Each form carries the operation key of its render (pickKey). -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
+    <transition name="pickLine">
+        <actions>
+            <service-call name="mantle.product.ProductServices.find#ProductByIdValue" out-map="scanned"
+                    in-map="{idValue:scanProduct, shipmentId:shipmentId}"/>
+            <set field="scannedProductId" from="scanned.productId || scanProduct"/>
+            <entity-find entity-name="mantle.shipment.ShipmentItemSource" list="pickSources">
+                <econdition field-name="shipmentId"/>
+                <econdition field-name="statusId" operator="not-equals" value="SisCancelled" or-null="true"/>
+                <order-by field-name="shipmentItemSourceId"/>
+            </entity-find>
+            <if condition="shipmentItemSourceId"><then>
+                <!-- a row's line: the scanned product must be the line's (the scanner cannot change the product) -->
+                <set field="pickSource" from="pickSources.find(row =&gt; row.shipmentItemSourceId == shipmentItemSourceId)"/>
+                <if condition="pickSource &amp;&amp; scanProduct &amp;&amp; scannedProductId != pickSource.productId">
+                    <return error="true" message="PRODUCT_MISMATCH: Scanned ${scannedProductId}, but line ${shipmentItemSourceId} is ${pickSource.productId}"/>
+                </if>
+            </then><else>
+                <!-- the entry row: the first line of the scanned product with something left to pick -->
+                <if condition="!scanProduct">
+                    <return error="true" message="PRODUCT_REQUIRED: Scan the product to pick"/></if>
+                <set field="productSources" from="pickSources.filter(row =&gt; row.productId == scannedProductId)"/>
+                <if condition="!productSources.length">
+                    <return error="true" message="PRODUCT_MISMATCH: ${scannedProductId} is not on shipment ${shipmentId}"/>
+                </if>
+                <set field="pickSource" from="productSources.find(row =&gt;
+                        toDecimal(row.quantity ?? 0).subtract(row.quantityPicked ?? 0).compare(0) &gt; 0) || productSources[0]"/>
+            </else></if>
+            <service-call name="mantle.shipment.WarehouseTaskServices.pick#ShipmentStock" out-map="picked"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId,
+                        shipmentItemSourceId:pickSource?.shipmentItemSourceId || shipmentItemSourceId,
+                        quantity:quantity || null, locationSeqId:scanLocation || null}"/>
+            <message type="success">${picked.result.alreadyApplied ? 'Already picked' : 'Picked'} ${picked.result.quantity}
+                of ${picked.result.productId}; ${picked.result.remainingQuantity} left on the line</message>
+            <iterate list="picked.result.warnings || []" entry="warning">
+                <message type="warning">${warning.assetId}: ${warning.message}</message>
+            </iterate>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
+    <transition name="shortPick">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.record#ShortPick" out-map="shorted"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentItemSourceId:shipmentItemSourceId,
+                        quantityShort:quantityShort, locationSeqId:locationSeqId || null, reasonEnumId:reasonEnumId,
+                        resolutionEnumId:resolutionEnumId || null, comments:comments || null}"/>
+            <message type="success">Short ${shorted.result.quantityShort} of ${shorted.result.productId} recorded${
+                    shorted.result.physicalInventoryId ? '; recount ' + shorted.result.physicalInventoryId : ''}</message>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
+    <transition name="putBack">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.reverse#Pick" out-map="putBackOut"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentItemSourceId:shipmentItemSourceId,
+                        quantity:quantity || null, toLocationSeqId:toLocationSeqId || null, confirmed:confirmed}"/>
+            <message type="success">Put back ${putBackOut.result.quantity} of ${putBackOut.result.productId};
+                ${putBackOut.result.quantityPicked} still picked</message>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
+    <transition name="finishPick">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.finish#Pick" out-map="finished"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId, backorderRemaining:backorderRemaining || null,
+                        comments:comments || null}"/>
+            <set field="backorderText" from="(finished.result.backordered || []).map(row =&gt; row.quantity + ' of ' + row.productId)
+                    .join(', ')"/>
+            <message type="success">Shipment ${shipmentId} is picked${backorderText ? '; backordered ' + backorderText : ''}</message>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
+
+    <widgets>
+        <!-- the pick actions, in Shipment Detail's action row while the shipment is not yet picked -->
+        <section name="PickActionsSection" condition="pickOpen"><widgets>
+            <container-dialog id="FinishPickDialog" button-text="Finish pick" shortcut="m">
+                <form-single name="FinishPickForm" transition="finishPick" focus-field="submitButton">
+                    <field name="shipmentId"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="pickKey"><default-field><hidden/></default-field></field>
+                    <field name="backorderRemaining"><default-field title="Backorder what is not picked">
+                        <check><option key="Y" text=" "/></check></default-field></field>
+                    <field name="comments"><default-field title="Comments"><text-line size="40"/></default-field></field>
+                    <field name="submitButton"><default-field title="Finish pick"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="ShortPickDialog" button-text="Short pick" shortcut="M">
+                <form-single name="ShortPickForm" transition="shortPick" focus-field="shipmentItemSourceId">
+                    <field name="shipmentId"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="pickKey"><default-field><hidden/></default-field></field>
+                    <field name="shipmentItemSourceId"><default-field title="Line"><drop-down>
+                        <list-options list="pickLineList" key="${shipmentItemSourceId}" text="${productText} (${left} left)"/></drop-down>
+                    </default-field></field>
+                    <field name="quantityShort"><default-field title="Not found"><text-line size="6"/></default-field></field>
+                    <field name="locationSeqId"><default-field title="Location"><drop-down allow-empty="true">
+                        <dynamic-options transition="getLocationList" server-search="true" min-length="0"
+                                parameter-map="{facilityId:originFacility?.facilityId}"/></drop-down></default-field></field>
+                    <field name="reasonEnumId"><default-field title="Reason"><drop-down>
+                        <list-options list="shortReasonList" key="${enumId}" text="${description}"/></drop-down></default-field></field>
+                    <field name="resolutionEnumId"><default-field title="Resolution"><drop-down allow-empty="true">
+                        <list-options list="shortResolutionList" key="${enumId}" text="${description}"/></drop-down></default-field></field>
+                    <field name="comments"><default-field title="Comments"><text-line size="40"/></default-field></field>
+                    <field name="submitButton"><default-field title="Record short pick"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </widgets></section>
+        <section name="PutBackActionSection" condition="isOutgoing &amp;&amp; anyPicked &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId)"><widgets>
+            <container-dialog id="PutBackDialog" button-text="Put back">
+                <form-single name="PutBackForm" transition="putBack" focus-field="shipmentItemSourceId">
+                    <field name="shipmentId"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="pickKey"><default-field><hidden/></default-field></field>
+                    <field name="shipmentItemSourceId"><default-field title="Line"><drop-down>
+                        <list-options list="pickedLineList" key="${shipmentItemSourceId}"
+                                text="${productText} (${picked} picked)"/></drop-down></default-field></field>
+                    <field name="quantity"><default-field title="Quantity" tooltip="Empty: all picked and not packed">
+                        <text-line size="6"/></default-field></field>
+                    <field name="toLocationSeqId"><default-field title="To location" tooltip="Empty: where each pick took it from">
+                        <drop-down allow-empty="true"><dynamic-options transition="getLocationList" server-search="true" min-length="0"
+                                parameter-map="{facilityId:originFacility?.facilityId}"/></drop-down></default-field></field>
+                    <field name="confirmed"><default-field title="Put the stock back"><check><option key="Y" text=" "/></check></default-field></field>
+                    <field name="submitButton"><default-field title="Put back"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </widgets></section>
+
+        <!-- the lines to pick, each with its own pick, then the scan row: Enter picks and answers with the cursor on the product -->
+        <section name="PickLinesSection" condition="pickOpen"><widgets>
+            <form-list name="PickLines" list="pickLineList" transition="pickLine">
+                <field name="shipmentId"><default-field><hidden/></default-field></field>
+                <field name="operationKey" from="pickKey + '/' + shipmentItemSourceId"><default-field><hidden/></default-field></field>
+                <field name="shipmentItemSourceId"><default-field><hidden/></default-field></field>
+                <field name="productText"><default-field title="Product"><display/></default-field></field>
+                <field name="orderText"><default-field title="Order"><display/></default-field></field>
+                <field name="ordered"><default-field title="Qty"><display format="#,##0.##"/></default-field></field>
+                <field name="picked"><default-field title="Picked"><display format="#,##0.##"/></default-field></field>
+                <field name="shortQty"><default-field title="Short"><display format="#,##0.##"/></default-field></field>
+                <field name="left"><default-field title="Left">
+                    <display format="#,##0.##" style="${left &gt; 0 ? 'text-warning' : 'text-success'}"/></default-field></field>
+                <field name="scanProduct"><conditional-field condition="left &gt; 0" title="Scan product"><text-line size="12"/></conditional-field>
+                    <default-field title="Scan product"><display text=" "/></default-field></field>
+                <field name="quantity"><conditional-field condition="left &gt; 0" title="Quantity"><text-line size="5"/></conditional-field>
+                    <default-field title="Quantity"><display text=" "/></default-field></field>
+                <field name="scanLocation"><conditional-field condition="left &gt; 0" title="From location"><text-line size="10"/></conditional-field>
+                    <default-field title="From location"><display text=" "/></default-field></field>
+                <field name="pickButton"><conditional-field condition="left &gt; 0" title=""><submit text="Pick"/></conditional-field>
+                    <default-field title=""><display text=" "/></default-field></field>
+            </form-list>
+            <form-single name="PickScanForm" transition="pickLine" focus-field="scanProduct">
+                <field name="shipmentId"><default-field><hidden/></default-field></field>
+                <field name="operationKey" from="pickKey"><default-field><hidden/></default-field></field>
+                <field name="scanProduct" from="null"><default-field title="Product"><text-line size="16"/></default-field></field>
+                <field name="quantity" from="null"><default-field title="Quantity" tooltip="Empty: what is left on the line">
+                    <text-line size="5"/></default-field></field>
+                <field name="scanLocation" from="null"><default-field title="From location"><text-line size="12"/></default-field></field>
+                <field name="pickButton"><default-field title=""><submit text="Pick${pickContainerId ? ' into ' + pickContainerId : ''}"/></default-field></field>
+                <field-layout><field-row-big><field-ref name="scanProduct"/><field-ref name="quantity"/>
+                    <field-ref name="scanLocation"/><field-ref name="pickButton"/></field-row-big></field-layout>
+            </form-single>
+        </widgets></section>
+    </widgets>
+</screen>
