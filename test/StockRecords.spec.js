@@ -564,13 +564,30 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
                 trackingCode: "SPECTRACK1"
             })
         })
-        return asUser(STOCK, () =>
-            Object.assign(render("Shipment/ShipmentDetail", {shipmentId: "SPEC_SR_OUT"}, "tui"), {
+        return asUser(STOCK, () => {
+            // the package weighed on Pack Shipment: its message names the unit (lb), not its id (WT_lb)
+            ec.screen.makeTest().rootScreen(webroot).render(
+                "apps/marble/Shipping/PackShipment/PackSummary/editPackage",
+                {
+                    shipmentId: "SPEC_SR_OUT",
+                    shipmentPackageSeqId: "01",
+                    packageAction: "update",
+                    operationKey: "spec-sr-weigh",
+                    weight: "3",
+                    weightUomId: "WT_lb"
+                },
+                "post"
+            )
+            const weighed = Array.from(ec.message.messages || []).join(" | ")
+            ec.message.clearAll()
+            return Object.assign(render("Shipment/ShipmentDetail", {shipmentId: "SPEC_SR_OUT"}, "tui"), {
+                weighed,
                 packages: render("Shipment/ShipmentPackages", {shipmentId: "SPEC_SR_OUT"}, "tui")
             })
-        )
+        })
     },
-    then({output, errors, packages}) {
+    then({output, errors, weighed, packages}) {
+        weighed.includes("Package 01: 3 lb")
         // the Packages tab's package details: label and value on a line, three a row (round 2's validation)
         packages.errors == "" && packages.output.includes("PackageInfo") && packages.output.includes("SPECTRACK1")
         errors == ""
