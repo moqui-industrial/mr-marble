@@ -135,7 +135,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <date-filter from-field-name="categoryFromDate" thru-field-name="categoryThruDate" ignore="!productCategoryId"/>
                 <date-filter from-field-name="featureFromDate" thru-field-name="featureThruDate" ignore="!productFeatureId"/>
                 <econdition-object field="productListCondition"/>
-                <select-field field-name="productId"/>
+                <select-field field-name="productId,salesDiscontinuationDate"/>
             </entity-find>
             <row-selection id-field="productId" parameter="selectedProductIds" list-mode="true">
                 <!-- the review is the confirmation: nothing changes until Apply on Price Change -->
@@ -193,6 +193,8 @@ along with this software (see the LICENSE.md file). If not, see
                 </action>
             </row-selection>
             <row-actions>
+                <!-- no status reads Active, or Discontinued after the sales discontinuation date, as Mantle reads it -->
+                <set field="lifecycleText" from="ec.resource.script('component://mr-marble/template/product/ProductFind.js').statusText(statusId, salesDiscontinuationDate)"/>
                 <entity-find entity-name="mantle.product.ProductIdentification" list="prodIdentList">
                     <econdition field-name="productId"/><order-by field-name="productIdTypeEnumId"/></entity-find>
                 <entity-find entity-name="mantle.product.ProductAssoc" list="prodAssocFromList">
@@ -282,7 +284,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <drop-down allow-multiple="true"><dynamic-options transition="getFeatureList" server-search="true" min-length="0"/></drop-down>
             </header-field></field>
             <field name="statusId"><default-field title="Status">
-                <display-entity entity-name="moqui.basic.StatusItem" default-text="Active" also-hidden="false"/></default-field></field>
+                <display text="${lifecycleText}" also-hidden="false"/></default-field></field>
             <field name="lifecycle"><header-field title="Lifecycle"><drop-down allow-empty="true">
                 <option key="PrdDraft" text="Draft"/><option key="PrdActive" text="Active"/>
                 <option key="PrdDiscontinued" text="Discontinued"/><option key="PrdObsolete" text="Obsolete"/></drop-down></header-field></field>

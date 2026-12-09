@@ -28,15 +28,27 @@ function productCondition({quickFilter, lifecycle, supplierItemCode, identifierE
         .quickCondition(quickFilter, ["productId", "pseudoId", "productName"], [])
     if (quick) all.push(quick)
     const status = String(lifecycle ?? "").trim()
-    if (LIFECYCLE.includes(status))
+    if (LIFECYCLE.includes(status)) {
+        // no status is Active, or Discontinued once its sales discontinuation date has passed (Mantle's effectiveStatus)
+        const now = ec.user.nowTimestamp,
+            noStatus = cf.makeCondition("statusId", "is-null", null),
+            ended = cf.makeCondition("salesDiscontinuationDate", "less-equals", now),
+            notEnded = cf.makeCondition(
+                [
+                    cf.makeCondition("salesDiscontinuationDate", "is-null", null),
+                    cf.makeCondition("salesDiscontinuationDate", "greater", now)
+                ],
+                "or"
+            )
+        const byStatus = cf.makeCondition("statusId", "equals", status)
         all.push(
             status === "PrdActive"
-                ? cf.makeCondition(
-                      [cf.makeCondition("statusId", "equals", status), cf.makeCondition("statusId", "is-null", null)],
-                      "or"
-                  )
-                : cf.makeCondition("statusId", "equals", status)
+                ? cf.makeCondition([byStatus, cf.makeCondition([noStatus, notEnded], "and")], "or")
+                : status === "PrdDiscontinued"
+                  ? cf.makeCondition([byStatus, cf.makeCondition([noStatus, ended], "and")], "or")
+                  : byStatus
         )
+    }
     const code = String(supplierItemCode ?? "").trim()
     if (code && mayReadSupplierPrices()) {
         const ids = productIds(
@@ -63,4 +75,13 @@ function productCondition({quickFilter, lifecycle, supplierItemCode, identifierE
     return all.length ? cf.makeCondition(all, "and") : null
 }
 
-;({productCondition, mayReadSupplierPrices})
+// The lifecycle of a product row as Mantle reads it, and its word
+function statusText(statusId, salesDiscontinuationDate) {
+    const ended = salesDiscontinuationDate != null && Number(salesDiscontinuationDate) <= Number(ec.user.nowTimestamp)
+    const effective = statusId || (ended ? "PrdDiscontinued" : "PrdActive")
+    return (
+        ec.entity.find("moqui.basic.StatusItem").condition("statusId", effective).useCache(true).one()?.description || effective
+    )
+}
+
+;({productCondition, mayReadSupplierPrices, statusText})

@@ -83,7 +83,8 @@ The regression suite (`test/`):
   settlement previews and applies one payment across two invoices with a write-off; one html render of Edit Invoice.
 - `CatalogPrices`: as a `MarbleErpSetup` user with authorization on, a price changes from a date with its reason through
   `replace#ProductPrice`, a correction with a stale revision is refused, Find Product's Change prices is reviewed with
-  nothing changed and applied row by row on Price Change, and a draft is activated from Edit Product (one qvt render).
+  nothing changed and applied row by row on Price Change, a draft is activated from Edit Product (one qvt render), and a
+  product with no status past its discontinuation date is Discontinued in Find Product.
 - `ScreenReport`: lists every screen with whether a sweep, a targeted spec or the browser smoke reaches it, and its
   companion files; ignored unless `mrss_screen_report` names the file. The checklist in `../plan/MIGRATION-STATUS.md` is
   ticked by hand.

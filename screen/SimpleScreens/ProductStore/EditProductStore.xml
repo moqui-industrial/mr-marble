@@ -110,6 +110,7 @@ along with this software (see the LICENSE.md file). If not, see
             <script>if (lcl.locale) localeStringList.push(lcl)</script></iterate>
         <order-map-list list="localeStringList"><order-by field-name="name"/></order-map-list>
         <set field="storeStamp" from="String(Number(store.lastUpdatedStamp))"/>
+        <set field="canStorePolicy" from="ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js').has('STOCK_POLICY_MANAGE')"/>
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="storeOrgDetail">
             <field-map field-name="partyId" from="store.organizationPartyId"/></entity-find-one>
         <set field="storeOrgName" from="storeOrgDetail ? ec.resource.expand('PartyNameTemplate', '', storeOrgDetail) : (store.organizationPartyId || '')"/>
@@ -175,9 +176,11 @@ along with this software (see the LICENSE.md file). If not, see
                         </entity-find></entity-options>
                     </drop-down>
                 </default-field></field>
-                <field name="inventoryFacilityId"><default-field title="Facility">
+                <!-- the reservation settings are Warehouse's (STOCK_POLICY_MANAGE): read-only without it -->
+                <field name="inventoryFacilityId"><conditional-field title="Facility" condition="canStorePolicy">
                     <drop-down allow-empty="true"><dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down>
-                </default-field></field>
+                </conditional-field>
+                    <default-field title="Facility"><display-entity entity-name="mantle.facility.Facility" text="${facilityName ?? ''} [${facilityId}]" also-hidden="false"/></default-field></field>
                 <!-- these are not yet fully supported so best not included in the screen:
                 <field name="reservationOrderEnumId"><default-field title="Reservation Order">
                     <drop-down allow-empty="true"><entity-options key="${enumId}" text="EnumerationNameTemplate">
@@ -188,16 +191,18 @@ along with this software (see the LICENSE.md file). If not, see
                     </entity-options></drop-down>
                 </default-field></field>
                 -->
-                <field name="reservationAutoEnumId"><default-field title="Auto Reservation">
+                <field name="reservationAutoEnumId"><conditional-field title="Auto Reservation" condition="canStorePolicy">
                     <drop-down allow-empty="true"><entity-options key="${enumId}" text="EnumerationNameTemplate">
                         <entity-find entity-name="moqui.basic.Enumeration">
                             <econdition field-name="enumTypeId" value="AssetReservationAuto"/>
                             <order-by field-name="enumId"/>
                         </entity-find>
                     </entity-options></drop-down>
-                </default-field></field>
-                <field name="requireInventory"><default-field title="Require Inventory">
-                    <radio no-current-selected-key="N"><option key="Y"/><option key="N"/></radio></default-field></field>
+                </conditional-field>
+                    <default-field title="Auto Reservation"><display-entity entity-name="moqui.basic.Enumeration" also-hidden="false"/></default-field></field>
+                <field name="requireInventory"><conditional-field title="Require Inventory" condition="canStorePolicy">
+                    <radio no-current-selected-key="N"><option key="Y"/><option key="N"/></radio></conditional-field>
+                    <default-field title="Require Inventory"><display also-hidden="false"/></default-field></field>
                 <field name="defaultDisablePromotions"><default-field>
                     <radio no-current-selected-key="N"><option key="Y"/><option key="N"/></radio></default-field></field>
                 <field name="defaultDisableShippingCalc"><default-field>

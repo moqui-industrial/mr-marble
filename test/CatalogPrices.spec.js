@@ -3,7 +3,8 @@
 // ADMIN, changes a price from a date (the row ends there, its successor starts, with the reason), is refused a correction
 // posted with a stale revision, changes two products' prices by a percent through a review that changes nothing until Apply,
 // then each row on its own, and activates a draft from Edit Product, rendered once in qvt with its header band, lifecycle,
-// actions and price lines. The rules are Mantle's (mr-mantle test/product/ProductPricePolicy, ProductPriceLists,
+// actions and price lines; Find Product reads a product with no status past its sales discontinuation date as Discontinued.
+// The rules are Mantle's (mr-mantle test/product/ProductPricePolicy, ProductPriceLists,
 // ProductLifecycleMoves); this checks the screens' wiring. Artifact authorization is on for the user's requests.
 // Run: ./moq test mr-marble --spec CatalogPrices
 const webroot = "component://webroot/screen/webroot.xml"
@@ -11,7 +12,8 @@ const ORG = "SPEC_CP_ORG",
     SETUP = "SPEC_CP_SETUP",
     P1 = "SPEC_CP_P1",
     P2 = "SPEC_CP_P2",
-    DRAFT = "SPEC_CP_DRAFT"
+    DRAFT = "SPEC_CP_DRAFT",
+    OLD = "SPEC_CP_OLD"
 const since = "2000-01-01T00:00:00Z"
 const state = {}
 
@@ -93,6 +95,15 @@ spec({
                     price,
                     fromDate: since
                 }).productPriceId
+            // no status and a past sales discontinuation date: Discontinued, as Mantle reads it
+            make("mantle.product.Product", {
+                productId: OLD,
+                productName: "Catalog spec discontinued",
+                productTypeEnumId: "PtAsset",
+                amountUomId: "OTH_ea",
+                ownerPartyId: ORG,
+                salesDiscontinuationDate: since
+            })
             make("mantle.party.Party", {partyId: SETUP, partyTypeEnumId: "PtyPerson"})
             make("mantle.party.Person", {partyId: SETUP, firstName: "Spec", lastName: "Setup"})
             make("moqui.security.UserAccount", {
@@ -226,5 +237,31 @@ feature("Edit Product shows the header band, lifecycle, actions and price lines,
         output.includes("NewSupplierPriceDialog")
         activated == ""
         status == "PrdActive"
+    }
+})
+
+feature("Find Product reads a product with no status and a past sales discontinuation date as Discontinued", {
+    when() {
+        return asSetup(() => {
+            const productFind = ec.resource.script("component://mr-marble/template/product/ProductFind.js")
+            // the condition as the list makes it, counted outside a screen with authorization off
+            const matches = lifecycle => {
+                const condition = productFind.productCondition({lifecycle})
+                return system(() =>
+                    ec.entity.find("mantle.product.Product").condition(condition).condition("productId", OLD).count()
+                )
+            }
+            const old = one("mantle.product.Product", {productId: OLD})
+            return {
+                active: matches("PrdActive"),
+                discontinued: matches("PrdDiscontinued"),
+                text: system(() => productFind.statusText(old.statusId, old.salesDiscontinuationDate))
+            }
+        })
+    },
+    then({active, discontinued, text}) {
+        active == 0
+        discontinued == 1
+        text == "Discontinued"
     }
 })

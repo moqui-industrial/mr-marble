@@ -26,7 +26,8 @@ submit opens the first review) → `Catalog/Product/PriceChange.xml` lists each 
 **Apply** (`a`) is `apply#PriceChanges` with the review's token, each row on its own, and the screen then shows each result.
 
 **Find Product (6.6 B)**: a Status column (no status reads Active); filters Lifecycle, Exact identifier (id, pseudo id or a
-product or other identification's value) and Supplier item code (shown and applied only with `SUPPLIER_PRICE_VIEW`/`_EDIT`)
+product or other identification's value) and Supplier item code; a product with no status reads Active, or Discontinued once
+its sales discontinuation date has passed, in both the column and the filter, as Mantle's `effectiveStatus` reads it (shown and applied only with `SUPPLIER_PRICE_VIEW`/`_EDIT`)
 in `template/product/ProductFind.js`; selected rows **Add to category** and **Add feature** through
 `CatalogRecordServices.ensure#CatalogAssignment`, each with its result. New Product is `store#Product` (`createOnly`): a draft
 of the active organization (the owner list starts with the organizations, N/A last), opened in Edit Product to activate.
@@ -37,7 +38,8 @@ Discontinued → Active or Obsolete, an `expectedStatusId` that moved refused, a
 fields, identifiers, conversions, kit cycles) finds no error, delete only of an unused draft with no association; the
 permission check is Mantle's catalog edit scope (`PRODUCT_CATALOG_EDIT`/`_ADMIN` over the owner), where BOSS read it through
 its own `get#CatalogRecord`. BOSS's copies are **removed** (no delegate): `Shared/Product360.xml` calls the Mantle services after
-its own access check, and BOSS's three Products specs call them by their Mantle names (a reader's refusal now reads "Catalog
+its own access check and its app root's edit gate (`canEdit`, so Purchasing, Warehouse, Manufacturing, Sales and Customer
+Service roots still may not change a product's lifecycle), and BOSS's three Products specs call them by their Mantle names (a reader's refusal now reads "Catalog
 edit authority is required").
 
 **Edit Product (§5.4)**: header band (kind, id, status, name, type, owner), the lifecycle as a read-only status bar, one action
@@ -47,7 +49,9 @@ row: **a** Activate (Draft or Discontinued), **x** Discontinue, **X** Obsolete (
 change); type and unit change only on an unused draft (Mantle). Mantle's `store#Product` now also keeps
 `signatureRequiredEnumId` and `shippingInsuranceReqd`, which Edit Product had and Mantle dropped. Then the prices, then the side
 boxes closed with their counts. Identifiers go through `store#ProductIdentifier`, features, unit dimensions, meters and
-maintenance through `store#CatalogRow` (a feature's Remove ends it now).
+maintenance through `store#CatalogRow` (a feature's Remove ends it now). Facility locations go through
+`FacilityServices.store#ProductFacilityPolicy` (minimum stock, move quantity, Remove with a reason, the row's stamp;
+STOCK_POLICY_PLAN or _MANAGE), read-only for a user without either.
 
 **Other catalog writes**: categories of a product and products of a category through `store#CatalogRow` kind `category`
 (`ProductTransitions.xml` `storeCategoryMember`, `endCategoryMember`; delete became End). Associations (every type kept, §3): a
@@ -56,7 +60,8 @@ check), the other types directly.
 
 **Product Store**: Edit Product Store has a header band and actions (**y** Clone, **z** Audit log), and one Save that calls
 `StoreAdminServices.store#Store` (the store's fields, the page's stamp, a Reason for policy fields), then, when they changed,
-`WarehousePolicyServices.update#StoreReservation` (facility, auto reservation, require inventory; STOCK_POLICY_MANAGE) and a
+`WarehousePolicyServices.update#StoreReservation` (facility, auto reservation, require inventory; STOCK_POLICY_MANAGE, and
+read-only without it) and a
 direct update of the label, insurance, profile path, wiki space and remote fields. Shipping options (`store#ShippingOption`),
 payment gateways (`store#StorePaymentGateway`), a shipping gateway's removal (`store#StoreShippingGateway`) and search documents
 (`store#StoreContentBinding`) go through Mantle; a removal takes its reason in a row dialog. New Store is `store#Store` (an id
@@ -69,19 +74,22 @@ Promotions: `store#Promotion` (create, the list's rows, Edit Promotion with its 
 
 Category master data (`ProductCategory`, its rollups, identifications and feature-group links: `FindCategory`, `EditCategory`,
 `Category/EditProducts` updateCategory), features and feature groups (`EditFeature`, `EditFeatureGroup`, `FindFeatureGroup`),
-legacy `ProductDimension`, `ProductFacilityLocation`, the deletes of identifications, unit dimensions, meters and maintenance
+legacy `ProductDimension`, the deletes of identifications, unit dimensions, meters and maintenance
 rows, associations of types other than substitutes, spare parts and kit components, a store's label/insurance/profile/wiki/remote
 fields, and a store party in a role other than StoreStaff (Mantle writes only staff rows). 92 direct writes in Catalog and
-ProductStore before, 38 after. The category tree's guarded move and unused check (§6.14's second row) are tier C.
+ProductStore before, 36 after. A promotion is ended by its Thru Date (`store#Promotion`), never deleted. The category tree's guarded move and unused check (§6.14's second row) are tier C.
 
 ## Grants and open points
 
 - Setup holds the catalog grants this batch needs (PRODUCT_CATALOG_*, PRICE_*, SUPPLIER_PRICE_*, PRODUCT_COST_*).
-- **Missing**: `COMMERCE_MERCHANDISE`, which `store#StoreCategory` checks, is in no Marble group; Product Store is Sell's, so
-  Sell (and Full) would need it for Store Categories. `STOCK_POLICY_MANAGE` (store reservation settings) is Stock's and
-  Full's, not Sell's: a Sell user saving a changed reservation setting is refused by Mantle.
-- Meters and maintenance: Mantle's row writer takes an equipment product only (`AstTpEquipment`); Edit Product still shows the
-  boxes for a rental (`AstTpRental`), whose writes Mantle now refuses.
+- `COMMERCE_MERCHANDISE` (`store#StoreCategory`) is granted to `MarbleErpSell` and `MarbleErpFull`
+  (`data/ZmeMarbleErpSetupGroupsData.xml`, permission and bundle rows; seed-initial, so a database made before needs the file
+  loaded by hand). `STOCK_POLICY_MANAGE` stays Stock's and Full's: Edit Product Store shows the reservation settings
+  read-only to a Sell user.
+- **Decision for the user: rentals.** Mantle's row writer keeps meters and maintenance for equipment products only
+  (`AstTpEquipment`). Edit Product shows a rental's (`AstTpRental`) existing meters and maintenance read-only, with no Add.
+  If rentals should be maintainable, widen Mantle's check in `CatalogRecords.js` (the meter and maintenance kinds) rather
+  than the screen.
 - Focus on the entry row scrolls Edit Product to the prices on load (the receiving entry row does the same).
 - Shared promotion product removal no longer confirms (it can be added again); a shipping option, gateway or store row End
   takes no confirmation, the reason being its own.
@@ -90,12 +98,14 @@ ProductStore before, 38 after. The category tree's guarded move and unused check
 
 - mr-mantle `test/product/ProductLifecycleMoves.spec.js` (new): an editor activates a draft only after the checks pass (named
   failure, skipped move, stale status refused), discontinues it, another organization's is unavailable, a reader is refused; a
-  linked draft and a moved product are refused deletion, an unused draft is deleted with its unit dimension; `store#Product`
+  linked draft, a draft an order line names and a moved product are refused deletion, an unused draft is deleted with its unit dimension; `store#Product`
   keeps the signature and insurance fields and refuses an unknown signature value. 3 features.
 - mr-marble `test/CatalogPrices.spec.js` (new, regression, a MarbleErpSetup user, authz on): a stale correction refused and a
   price changed from a date with its reason; Change prices reviewed (a product without a price left out, nothing changed) and
   applied; Edit Product rendered once in qvt (band, status bar, Activate and its key, Delete draft, entry row, supplier dialog)
-  and a draft activated. 3 features.
+  and a draft activated; a product with no status past its discontinuation date is Discontinued in Find Product's filter and
+  column. 4 features. `PromoCodeWrites` gains Edit Promotion's parameter post (`parameterName_N`, `parameterValue_N`) through
+  `store#PromotionParameters`.
 - mr-boss ProductsChecks, ProductsAccess, ProductsCatalog, ProductsSharedContext: pass with the Mantle names.
 - Checked by hand: Edit Product, Find Product, Edit Product Store, Edit Promotion, Edit Associations, Edit Categories in the
   terminal at 132 × 43 (Edit Product also 80 × 24); Edit Product in the browser client as a MarbleErpSetup user: a price
