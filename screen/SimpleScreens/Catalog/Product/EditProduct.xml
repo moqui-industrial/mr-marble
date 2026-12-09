@@ -12,32 +12,54 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- A product (plan/MR-Upgrade.md §5.4, §6.6): the header band with the lifecycle, the actions in one row with their keys
+    (a Activate, x Discontinue, X Obsolete, y Clone, z Audit; Delete draft and Find Assets without one), the product's fields
+    saved through Mantle's CatalogRecordServices.store#Product with the page's lastUpdatedStamp (a stale save refused), the
+    prices as lines (component://mr-marble/template/product/ProductPrices.xml), then the side boxes, closed, with their counts.
+    The lifecycle moves are Mantle's transition#ProductStatus (an activation runs the catalog checks and names what fails) and
+    delete#UnusedDraft. Identifiers, features, unit dimensions, meters and maintenance are written through Mantle's catalog
+    services; legacy dimensions, facility locations and the deletes Mantle has no service for are written directly. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Product" default-menu-index="1">
 
     <parameter name="productId" required="true"/>
     <parameter name="peek"/>
+    <parameter name="priceAsOfDate"/>
+    <parameter name="priceEnded"/>
 
     <transition name="findAssetSummary"><default-response url="//${appRoot}/Asset/FindSummary"/></transition>
     <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
 
-    <transition name="updateProduct"><service-call name="update#mantle.product.Product"/>
+    <transition name="updateProduct"><service-call name="mantle.product.CatalogRecordServices.store#Product" in-map="context"/>
         <default-response url="."/></transition>
-    <transition name="cloneProduct"><service-call name="mantle.product.ProductServices.clone#Product"/>
-        <default-response url="."/></transition>
+    <transition name="transitionStatus">
+        <service-call name="mantle.product.CatalogRecordServices.transition#ProductStatus"
+                in-map="{productId:productId, statusId:statusId, expectedStatusId:expectedStatusId}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="deleteDraft">
+        <service-call name="mantle.product.CatalogRecordServices.delete#UnusedDraft" in-map="{productId:productId}"/>
+        <default-response url="../FindProduct"><parameter name="productId" value=""/></default-response><error-response url="."/></transition>
+    <transition name="cloneProduct"><service-call name="mantle.product.ProductServices.clone#Product" out-map="cloned"/>
+        <default-response url="."><parameter name="productId" from="cloned?.productId || productId"/></default-response></transition>
 
-    <transition name="createProductIdentification">
-        <service-call name="create#mantle.product.ProductIdentification"/><default-response url="."/></transition>
-    <transition name="updateProductIdentification">
-        <service-call name="update#mantle.product.ProductIdentification"/><default-response url="."/></transition>
+    <transition-include name="storePrice" location="component://mr-marble/template/product/ProductPrices.xml"/>
+    <transition-include name="replacePrice" location="component://mr-marble/template/product/ProductPrices.xml"/>
+    <transition-include name="expirePrice" location="component://mr-marble/template/product/ProductPrices.xml"/>
+    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
+
+    <!-- identifiers through Mantle's store#ProductIdentifier (the type's format and uniqueness checked); a delete is direct -->
+    <transition name="storeProductIdentification">
+        <service-call name="mantle.product.ProductServices.store#ProductIdentifier"
+                in-map="{productId:productId, productIdTypeEnumId:productIdTypeEnumId, idValue:idValue}"/>
+        <default-response url="."/></transition>
     <transition name="deleteProductIdentification">
         <parameter name="productIdTypeEnumId"/>
         <service-call name="delete#mantle.product.ProductIdentification"/><default-response url="."/></transition>
 
-    <transition name="createProductOtherIdentification"><parameter name="idValue" required="true"/>
-        <service-call name="create#mantle.product.ProductOtherIdentification"/>
-        <default-response url="."/></transition>
-    <transition name="updateProductOtherIdentification"><service-call name="update#mantle.product.ProductOtherIdentification"/>
+    <transition name="storeProductOtherIdentification"><parameter name="idValue" required="true"/>
+        <service-call name="mantle.product.ProductServices.store#ProductIdentifier"
+                in-map="{productId:productId, productOtherIdentId:productOtherIdentId, other:true, productIdTypeEnumId:productIdTypeEnumId,
+                    idValue:idValue, productStoreId:productStoreId, marketSegmentId:marketSegmentId}"/>
         <default-response url="."/></transition>
     <transition name="deleteProductOtherIdentification">
         <parameter name="productOtherIdentId"/><parameter name="productIdTypeEnumId"/>
@@ -50,7 +72,16 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="applyProductFeatures"><service-call name="mantle.product.ProductServices.apply#ProductFeatures"/>
         <default-response url="."/></transition>
-    <transition name="updateProductFeatureAppl"><service-call name="update#mantle.product.feature.ProductFeatureAppl"/>
+    <!-- a feature assignment through Mantle's catalog row writer (a distinguishing feature fixed once active, no dated overlap);
+        Remove ends it now -->
+    <transition name="updateProductFeatureAppl">
+        <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+                in-map="{kind:'feature', productId:productId, productFeatureId:productFeatureId, fromDate:fromDate, sequenceNum:sequenceNum,
+                    amount:amount, applTypeEnumId:applTypeEnumId}"/>
+        <default-response url="."/></transition>
+    <transition name="endProductFeatureAppl">
+        <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+                in-map="{kind:'feature', operation:'expire', productId:productId, productFeatureId:productFeatureId, fromDate:fromDate}"/>
         <default-response url="."/></transition>
     <transition name="editFeature"><default-response url="../../Feature/EditFeature"/></transition>
 
@@ -60,31 +91,37 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="deleteProductDimension"><service-call name="delete#mantle.product.ProductDimension"/>
         <default-response url="."/></transition>
-    <transition name="createProductUomDimension"><service-call name="create#mantle.product.ProductUomDimension"/>
-        <default-response url="."/></transition>
-    <transition name="updateProductUomDimension"><service-call name="update#mantle.product.ProductUomDimension"/>
+    <transition name="storeProductUomDimension">
+        <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+                in-map="{kind:'dimension', productId:productId, productUomDimensionId:productUomDimensionId, uomDimensionTypeId:uomDimensionTypeId,
+                    value:value, uomId:uomId}"/>
         <default-response url="."/></transition>
     <transition name="deleteProductUomDimension"><service-call name="delete#mantle.product.ProductUomDimension"/>
         <default-response url="."/></transition>
 
+    <!-- a product's place in a facility location through Mantle's warehouse policy (STOCK_POLICY_PLAN or _MANAGE, an open
+        location, audit-logged with the reason, a stale row refused); Remove takes its reason -->
+    <transition name="storeProductLocation">
+        <service-call name="mantle.facility.FacilityServices.store#ProductFacilityPolicy"
+                in-map="{productId:productId, facilityId:facilityId, locationSeqId:locationSeqId, minimumStock:minimumStock,
+                    moveQuantity:moveQuantity, removeLocation:(removeLocation == 'true'), changeReason:changeReason,
+                    expectedLastUpdatedStamp:expectedLastUpdatedStamp || null}"/>
+        <default-response url="."/></transition>
 
-    <transition name="createProductLocation"><service-call name="create#mantle.facility.ProductFacilityLocation"/>
-        <default-response url="."/></transition>
-    <transition name="updateProductLocation"><service-call name="update#mantle.facility.ProductFacilityLocation"/>
-        <default-response url="."/></transition>
-    <transition name="deleteProductLocation"><service-call name="delete#mantle.facility.ProductFacilityLocation"/>
-        <default-response url="."/></transition>
-
-    <transition name="createProductMeter"><service-call name="create#mantle.product.maintenance.ProductMeter"/>
-        <default-response url="."/></transition>
-    <transition name="updateProductMeter"><service-call name="update#mantle.product.maintenance.ProductMeter"/>
+    <!-- meters and maintenance defaults through Mantle's catalog row writer (an equipment product, a positive interval, a
+        maintenance procedure as the template, the interval meter on this product); a delete is direct -->
+    <transition name="storeProductMeter">
+        <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+                in-map="{kind:'meter', productId:productId, productMeterId:productMeterId, productMeterTypeId:productMeterTypeId,
+                    meterUomId:meterUomId, meterName:meterName}"/>
         <default-response url="."/></transition>
     <transition name="deleteProductMeter"><service-call name="delete#mantle.product.maintenance.ProductMeter"/>
         <default-response url="."/></transition>
-
-    <transition name="createProductMaintenance"><service-call name="create#mantle.product.maintenance.ProductMaintenance"/>
-        <default-response url="."/></transition>
-    <transition name="updateProductMaintenance"><service-call name="update#mantle.product.maintenance.ProductMaintenance"/>
+    <transition name="storeProductMaintenance">
+        <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+                in-map="{kind:'maintenance', productId:productId, productMaintenanceId:productMaintenanceId,
+                    maintenanceTypeEnumId:maintenanceTypeEnumId, description:description, intervalQuantity:intervalQuantity,
+                    intervalProductMeterId:intervalProductMeterId, intervalUomId:intervalUomId, repeatCount:repeatCount}"/>
         <default-response url="."/></transition>
     <transition name="deleteProductMaintenance"><service-call name="delete#mantle.product.maintenance.ProductMaintenance"/>
         <default-response url="."/></transition>
@@ -98,6 +135,19 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="compact" from="peek === 'true'"/>
         <entity-find-one entity-name="mantle.product.Product" value-field="product" cache="false"/>
         <if condition="product == null"><return error="true" message="Product not found with ID ${productId}"/></if>
+
+        <!-- the lifecycle as Mantle reads it (no status: Active, or Discontinued after the sales discontinuation date) -->
+        <set field="effectiveStatusId" from="ec.resource.script('component://mr-mantle/service/mantle/product/CatalogRecords.js').effectiveStatus(product)"/>
+        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true">
+            <field-map field-name="statusId" from="effectiveStatusId"/></entity-find-one>
+        <set field="productStamp" from="String(Number(product.lastUpdatedStamp))"/>
+        <set field="canCatalogEdit" from="ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js').has('PRODUCT_CATALOG_EDIT') ||
+            ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js').has('PRODUCT_CATALOG_ADMIN')"/>
+        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="productTypeEnum" cache="true">
+            <field-map field-name="enumId" from="product.productTypeEnumId"/></entity-find-one>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="ownerDetail">
+            <field-map field-name="partyId" from="product.ownerPartyId"/></entity-find-one>
+        <set field="ownerName" from="ownerDetail ? ec.resource.expand('PartyNameTemplate', '', ownerDetail) : ''"/>
 
         <entity-find entity-name="moqui.basic.Enumeration" limit="200" cache="true" list="productIdentificationTypeList">
             <econdition field-name="enumTypeId" value="ProductIdentificationType"/>
@@ -115,18 +165,60 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="productId"/></entity-find>
         <set field="productIdOtherTypeEnumIds" from="productOtherIdentificationList.map(it => it.productIdTypeEnumId)"/>
 
+        <!-- meters and maintenance: shown for equipment and rentals, written only for equipment (Mantle's row writer takes an
+            equipment product only), so a rental's rows are read-only -->
         <set field="isEquipment" from="['AstTpEquipment', 'AstTpRental'].includes(product.assetTypeEnumId)"/>
+        <set field="isMaintainable" from="product.assetTypeEnumId == 'AstTpEquipment' &amp;&amp; canCatalogEdit"/>
+        <set field="canStockPolicy" from="ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js').has('STOCK_POLICY_PLAN') ||
+            ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js').has('STOCK_POLICY_MANAGE')"/>
         <set field="isInventory" from="product.assetTypeEnumId == 'AstTpInventory'"/>
+
+        <!-- the side boxes' counts -->
+        <entity-find-count entity-name="mantle.product.feature.ProductFeatureAppl" count-field="featureCount">
+            <date-filter/><econdition field-name="productId"/></entity-find-count>
+        <entity-find-count entity-name="mantle.product.ProductDimension" count-field="dimensionCount">
+            <econdition field-name="productId"/></entity-find-count>
+        <entity-find-count entity-name="mantle.product.ProductUomDimension" count-field="uomDimensionCount">
+            <econdition field-name="productId"/></entity-find-count>
+        <entity-find-count entity-name="mantle.facility.ProductFacilityLocation" count-field="locationCount">
+            <econdition field-name="productId"/></entity-find-count>
+        <entity-find-count entity-name="mantle.product.maintenance.ProductMeter" count-field="meterCount">
+            <econdition field-name="productId"/></entity-find-count>
+        <entity-find-count entity-name="mantle.product.maintenance.ProductMaintenance" count-field="maintenanceCount">
+            <econdition field-name="productId"/></entity-find-count>
     </actions>
     <widgets>
         <context record-entity="mantle.product.Product" record-id="${productId}" title="${ec.resource.expand('ProductNameTemplate', '', product)}"/>
-        <container-row><row-col lg="6">
-            <container-dialog id="CloneProductDialog" button-text="Clone Product">
+
+        <!-- ===== the header band: kind, id, status, name, type, owner; then the lifecycle stages ===== -->
+        <label text="Product ${product.pseudoId || productId} · ${statusItem?.description || effectiveStatusId} · ${product.productName || ''}${productTypeEnum ? ' · ' + productTypeEnum.description : ''}${ownerName ? ' · ' + ownerName : ''}"
+                type="h5" style="m-record-band"/>
+        <status-bar id="ProductStatusBar" status-id="${effectiveStatusId}" status-flow-id="Default" stages="PrdDraft,PrdActive,PrdDiscontinued,PrdObsolete" read-only="true"/>
+
+        <!-- ===== the actions, in one row by group, each with its key: status, then make and other ===== -->
+        <container id="ProductActions" style="m-action-row">
+            <section name="LifecycleActions" condition="canCatalogEdit"><widgets>
+                <link url="transitionStatus" text="Activate" shortcut="a" link-type="hidden-form" btn-type="success"
+                        parameter-map="{productId:productId, statusId:'PrdActive', expectedStatusId:effectiveStatusId}"
+                        condition="['PrdDraft', 'PrdDiscontinued'].includes(effectiveStatusId)"/>
+                <link url="transitionStatus" text="Discontinue" shortcut="x" link-type="hidden-form"
+                        parameter-map="{productId:productId, statusId:'PrdDiscontinued', expectedStatusId:effectiveStatusId}"
+                        condition="effectiveStatusId == 'PrdActive'"/>
+                <link url="transitionStatus" text="Obsolete" shortcut="X" link-type="hidden-form" btn-type="danger"
+                        parameter-map="{productId:productId, statusId:'PrdObsolete', expectedStatusId:effectiveStatusId}"
+                        confirmation="Make ${product.productName || productId} obsolete? It cannot be activated again."
+                        condition="effectiveStatusId == 'PrdDiscontinued'"/>
+                <link url="deleteDraft" text="Delete draft" link-type="hidden-form" btn-type="danger"
+                        parameter-map="{productId:productId}" confirmation="Delete the draft ${product.productName || productId}? It cannot be undone."
+                        condition="effectiveStatusId == 'PrdDraft'"/>
+            </widgets></section>
+
+            <container-dialog id="CloneProductDialog" button-text="Clone" shortcut="y">
                 <form-single name="CloneProductForm" transition="cloneProduct">
                     <field name="productId"><default-field><hidden/></default-field></field>
                     <field name="baseProductId" from="productId"><default-field><hidden/></default-field></field>
-                    <field name="pseudoId"><default-field title="New ID"><text-line size="10"/></default-field></field>
-                    <field name="productName"><default-field title="New Name"><text-line size="50"/></default-field></field>
+                    <field name="pseudoId" from="null"><default-field title="New ID"><text-line size="10"/></default-field></field>
+                    <field name="productName" from="null"><default-field title="New Name"><text-line size="50"/></default-field></field>
 
                     <field name="copyCategories"><default-field><radio no-current-selected-key="true">
                         <option key="true" text="Yes"/><option key="false" text="No"/></radio></default-field></field>
@@ -148,156 +240,166 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="submitButton"><default-field title="Clone"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
-            <link url="findAssetSummary" text="Find Assets" parameter-map="{productId:productId}"/>
+            <container-dialog id="AuditLogDialog" button-text="Audit log" shortcut="z" width="960">
+                <form-list name="AuditLogList" list="auditLogList" skip-form="true">
+                    <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList" limit="200">
+                        <econdition field-name="changedEntityName" value="mantle.product.Product"/>
+                        <econdition field-name="pkPrimaryValue" from="productId"/>
+                        <order-by field-name="-changedDate"/>
+                    </entity-find>
+                    <field name="changedDate"><default-field title="Date"><display/></default-field></field>
+                    <field name="changedByUserId"><default-field title="User">
+                        <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
+                    <field name="changedFieldName"><default-field title="Field">
+                        <display/></default-field></field>
+                    <field name="oldValueText"><default-field title="From">
+                        <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, oldValueText)}"/></default-field></field>
+                    <field name="newValueText"><default-field title="To">
+                        <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, newValueText)}"/></default-field></field>
+                    <field name="changeReason"><default-field title="Reason"><display/></default-field></field>
+                </form-list>
+            </container-dialog>
+            <link url="findAssetSummary" text="Find Assets" parameter-map="{productId:productId}" link-type="anchor-button"/>
+        </container>
 
-            <form-single name="EditProductForm" map="product" transition="updateProduct">
-                <field name="productId"><default-field><hidden/></default-field></field>
-                <field name="pseudoId"><default-field title="ID"><text-line size="40"/></default-field></field>
-                <field name="productName"><default-field title="Name"><text-line size="80"/></default-field></field>
-                <field name="description"><default-field><text-area cols="80" rows="8"/></default-field></field>
-                <field name="comments"><default-field title="Internal Comments"><text-area cols="80" rows="4"/></default-field></field>
+        <!-- ===== the product's fields, saved with the page's revision ===== -->
+        <form-single name="EditProductForm" map="product" transition="updateProduct">
+            <field name="productId"><default-field><hidden/></default-field></field>
+            <field name="expectedLastUpdatedStamp" from="productStamp"><default-field><hidden/></default-field></field>
+            <field name="pseudoId"><default-field title="ID"><text-line size="30"/></default-field></field>
+            <field name="productName"><default-field title="Name"><text-line size="60"/></default-field></field>
+            <field name="description"><default-field><text-area cols="80" rows="3"/></default-field></field>
+            <field name="comments"><default-field title="Internal Comments"><text-area cols="80" rows="2"/></default-field></field>
 
-                <field name="productTypeEnumId"><default-field title="Type">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="ProductType"/></widget-template-include>
-                </default-field></field>
-                <field name="productClassEnumId"><default-field title="Class">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="ProductClass"/><set field="allowEmpty" value="true"/></widget-template-include>
-                </default-field></field>
-                <field name="assetTypeEnumId"><conditional-field title="Asset Type" condition="['PtAsset', 'PtDigitalAsset', 'PtAssetUse', 'PtPickAssembly'].includes(productTypeEnumId)">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="AssetType"/><set field="allowEmpty" value="true"/></widget-template-include>
-                </conditional-field></field>
-                <field name="assetClassEnumId"><conditional-field title="Asset Class" condition="['PtAsset', 'PtDigitalAsset', 'PtAssetUse', 'PtPickAssembly'].includes(productTypeEnumId)">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="AssetClass"/><set field="allowEmpty" value="true"/></widget-template-include>
-                </conditional-field></field>
+            <field name="productTypeEnumId"><default-field title="Type" tooltip="Changed only on an unused draft">
+                <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                    <set field="enumTypeId" value="ProductType"/></widget-template-include>
+            </default-field></field>
+            <field name="productClassEnumId"><default-field title="Class">
+                <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                    <set field="enumTypeId" value="ProductClass"/><set field="allowEmpty" value="true"/></widget-template-include>
+            </default-field></field>
+            <field name="assetTypeEnumId"><conditional-field title="Asset Type" condition="['PtAsset', 'PtDigitalAsset', 'PtAssetUse', 'PtPickAssembly'].includes(productTypeEnumId)">
+                <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                    <set field="enumTypeId" value="AssetType"/><set field="allowEmpty" value="true"/></widget-template-include>
+            </conditional-field></field>
+            <field name="assetClassEnumId"><conditional-field title="Asset Class" condition="['PtAsset', 'PtDigitalAsset', 'PtAssetUse', 'PtPickAssembly'].includes(productTypeEnumId)">
+                <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                    <set field="enumTypeId" value="AssetClass"/><set field="allowEmpty" value="true"/></widget-template-include>
+            </conditional-field></field>
 
-                <field name="ownerPartyId"><default-field title="Owned By Org"><drop-down allow-empty="true">
-                    <option key="_NA_" text="N/A"/>
-                    <entity-options key="${partyId}" text="PartyNameTemplate">
-                        <entity-find entity-name="mantle.party.PartyDetailAndRole">
-                            <econdition field-name="roleTypeId" value="OrgInternal"/>
-                            <econdition field-name="disabled" value="N" or-null="true"/>
-                            <order-by field-name="organizationName"/>
-                        </entity-find>
-                    </entity-options>
-                </drop-down></default-field></field>
+            <!-- a product's owner is fixed (Mantle refuses a change) -->
+            <field name="ownerPartyId"><default-field title="Owned By Org">
+                <display text="${ownerName || (product.ownerPartyId == '_NA_' ? 'N/A' : (product.ownerPartyId || ''))}"/></default-field></field>
 
-                <field name="amountFixed"><default-field title="Amount Included"><text-line size="10" format="0.######"/></default-field></field>
-                <field name="amountUomId">
-                    <default-field title="UOM">
-                        <drop-down allow-empty="true">
-                            <entity-options key="${uomId}" text="${description} [${abbreviation}]">
-                                <entity-find entity-name="moqui.basic.Uom">
-                                    <econdition field-name="uomId" operator="in" value="OTH_ct,OTH_ea"/>
-                                    <order-by field-name="description"/>
-                                </entity-find>
-                            </entity-options>
-                            <entity-options key="${uomId}" text="${typeDescription} - ${description} [${abbreviation}]">
-                                <entity-find entity-name="moqui.basic.UomAndType">
-                                    <!-- allow any UOM, need currencies for gift cards and few enough that okay in searchable dropdown:
-                                        <econdition field-name="uomTypeEnumId" operator="in" value="UT_VOLUME_DRY_MEAS,UT_VOLUME_LIQ_MEAS,UT_WEIGHT_MEASURE,UT_LENGTH_MEASURE"/> -->
-                                    <econdition field-name="uomId" operator="not-in" value="OTH_ct,OTH_ea"/>
-                                    <order-by field-name="typeDescription,description"/>
-                                </entity-find>
-                            </entity-options>
-                        </drop-down>
-                    </default-field>
-                </field>
-
-                <field name="salesIntroductionDate"><default-field title="Sales Intro"><date-time/></default-field></field>
-                <field name="salesDiscontinuationDate"><default-field title="Sales Discontinue"><date-time/></default-field></field>
-                <field name="signatureRequiredEnumId"><default-field title="Sign Req.">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="SignatureRequired"/><set field="allowEmpty" value="true"/></widget-template-include>
-                </default-field></field>
-                <field name="shippingInsuranceReqd"><default-field title="Ship Insure Reqd">
-                    <radio no-current-selected-key="N"><option key="Y"/><option key="N"/></radio></default-field></field>
-                <field name="originGeoId"><default-field title="Country of Origin">
+            <field name="amountFixed"><default-field title="Amount Included"><text-line size="10" format="0.######"/></default-field></field>
+            <field name="amountUomId">
+                <default-field title="UOM" tooltip="Changed only on an unused draft">
                     <drop-down allow-empty="true">
-                        <entity-options key="${geoId}" text="${geoCodeAlpha3} - ${geoName}">
-                            <entity-find entity-name="moqui.basic.Geo" list="geoList">
-                                <econdition field-name="geoTypeEnumId" value="GEOT_COUNTRY"/>
-                                <order-by field-name="geoCodeAlpha2"/>
+                        <entity-options key="${uomId}" text="${description} [${abbreviation}]">
+                            <entity-find entity-name="moqui.basic.Uom">
+                                <econdition field-name="uomId" operator="in" value="OTH_ct,OTH_ea"/>
+                                <order-by field-name="description"/>
+                            </entity-find>
+                        </entity-options>
+                        <entity-options key="${uomId}" text="${typeDescription} - ${description} [${abbreviation}]">
+                            <entity-find entity-name="moqui.basic.UomAndType">
+                                <econdition field-name="uomId" operator="not-in" value="OTH_ct,OTH_ea"/>
+                                <order-by field-name="typeDescription,description"/>
                             </entity-find>
                         </entity-options>
                     </drop-down>
-                </default-field></field>
+                </default-field>
+            </field>
 
-                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+            <field name="salesAllowed"><default-field title="Sell"><drop-down allow-empty="true">
+                <option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
+            <field name="purchaseAllowed"><default-field title="Buy"><drop-down allow-empty="true">
+                <option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
+            <field name="taxable"><default-field title="Taxable"><drop-down allow-empty="true">
+                <option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
+            <field name="returnable"><default-field title="Returnable"><drop-down allow-empty="true">
+                <option key="Y" text="Yes"/><option key="N" text="No"/></drop-down></default-field></field>
+            <field name="salesIntroductionDate"><default-field title="Sales Intro"><date-time/></default-field></field>
+            <field name="salesDiscontinuationDate"><default-field title="Sales Discontinue"><date-time/></default-field></field>
+            <field name="supportDiscontinuationDate"><default-field title="Support Ends"><date-time/></default-field></field>
+            <field name="signatureRequiredEnumId"><default-field title="Sign Req.">
+                <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                    <set field="enumTypeId" value="SignatureRequired"/><set field="allowEmpty" value="true"/></widget-template-include>
+            </default-field></field>
+            <field name="shippingInsuranceReqd"><default-field title="Ship Insure Reqd">
+                <radio no-current-selected-key="N"><option key="Y"/><option key="N"/></radio></default-field></field>
+            <field name="originGeoId"><default-field title="Country of Origin">
+                <drop-down allow-empty="true">
+                    <entity-options key="${geoId}" text="${geoCodeAlpha3} - ${geoName}">
+                        <entity-find entity-name="moqui.basic.Geo" list="geoList">
+                            <econdition field-name="geoTypeEnumId" value="GEOT_COUNTRY"/>
+                            <order-by field-name="geoCodeAlpha2"/>
+                        </entity-find>
+                    </entity-options>
+                </drop-down>
+            </default-field></field>
 
-                <field-layout>
-                    <fields-not-referenced/>
-                    <field-row><field-ref name="productTypeEnumId"/><field-ref name="productClassEnumId"/></field-row>
-                    <field-row><field-ref name="assetTypeEnumId"/><field-ref name="assetClassEnumId"/></field-row>
-                    <field-ref name="ownerPartyId"/>
-                    <field-row><field-ref name="amountFixed"/><field-ref name="amountUomId"/></field-row>
-                    <field-row><field-ref name="salesIntroductionDate"/><field-ref name="salesDiscontinuationDate"/></field-row>
-                    <field-row><field-ref name="signatureRequiredEnumId"/><field-ref name="shippingInsuranceReqd"/></field-row>
-                    <field-row><field-ref name="originGeoId"/></field-row>
-                    <field-ref name="submitButton"/>
-                </field-layout>
+            <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
 
-            </form-single>
+            <field-layout>
+                <field-row><field-ref name="pseudoId"/><field-ref name="productName"/></field-row>
+                <field-row><field-ref name="productTypeEnumId"/><field-ref name="productClassEnumId"/></field-row>
+                <field-row><field-ref name="assetTypeEnumId"/><field-ref name="assetClassEnumId"/></field-row>
+                <field-row><field-ref name="ownerPartyId"/><field-ref name="originGeoId"/></field-row>
+                <field-row><field-ref name="amountFixed"/><field-ref name="amountUomId"/></field-row>
+                <field-row><field-ref name="salesAllowed"/><field-ref name="purchaseAllowed"/></field-row>
+                <field-row><field-ref name="taxable"/><field-ref name="returnable"/></field-row>
+                <field-row><field-ref name="salesIntroductionDate"/><field-ref name="salesDiscontinuationDate"/></field-row>
+                <field-row><field-ref name="supportDiscontinuationDate"/><field-ref name="signatureRequiredEnumId"/></field-row>
+                <field-row><field-ref name="shippingInsuranceReqd"/></field-row>
+                <field-row><field-ref name="description"/><field-ref name="comments"/></field-row>
+                <fields-not-referenced/>
+                <field-ref name="submitButton"/>
+            </field-layout>
+        </form-single>
 
-        </row-col><row-col lg="6">
+        <!-- ===== the lines: the prices ===== -->
+        <section-include name="PricesSection" location="component://mr-marble/template/product/ProductPrices.xml"/>
 
-            <container-box><box-header title="Identification"/><box-toolbar>
-                <container-dialog id="AddIdentificationDialog" button-text="Add Identification">
-                    <form-single name="AddIdentificationForm" transition="createProductIdentification">
-                        <field name="productId"><default-field><hidden/></default-field></field>
-                        <field name="productIdTypeEnumId"><default-field title="ID Type">
-                            <drop-down><list-options list="productIdentificationTypeList.filter(it => !productIdTypeEnumIds.includes(it.enumId))" key="${enumId}" text="${description}"/></drop-down>
-                        </default-field></field>
-                        <field name="idValue"><default-field><text-line size="20"/></default-field></field>
-                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
-            </box-toolbar><box-body>
-                <form-list name="IdentificationsForm" list="productIdentificationList" transition="updateProductIdentification">
+        <!-- ===== the side boxes, closed, each with its count ===== -->
+        <container-box initial="closed"><box-header title="Identification ${productIdentificationList.length}"/><box-toolbar>
+            <container-dialog id="AddIdentificationDialog" button-text="Add Identification">
+                <form-single name="AddIdentificationForm" transition="storeProductIdentification">
                     <field name="productId"><default-field><hidden/></default-field></field>
                     <field name="productIdTypeEnumId"><default-field title="ID Type">
-                        <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                        <drop-down><list-options list="productIdentificationTypeList.filter(it => !productIdTypeEnumIds.includes(it.enumId))" key="${enumId}" text="${description}"/></drop-down>
+                    </default-field></field>
                     <field name="idValue"><default-field><text-line size="20"/></default-field></field>
-                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                    <field name="removeButton"><default-field title=""><link url="deleteProductIdentification"
-                            icon="fa fa-trash" confirmation="Delete this ID?"/></default-field></field>
-                </form-list>
-            </box-body></container-box>
+                    <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </box-toolbar><box-body>
+            <form-list name="IdentificationsForm" list="productIdentificationList" transition="storeProductIdentification">
+                <field name="productId"><default-field><hidden/></default-field></field>
+                <field name="productIdTypeEnumId"><default-field title="ID Type">
+                    <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                <field name="idValue"><default-field><text-line size="20"/></default-field></field>
+                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                <field name="removeButton"><default-field title=""><link url="deleteProductIdentification"
+                        icon="fa fa-trash" confirmation="Delete this ID?"/></default-field></field>
+            </form-list>
+        </box-body></container-box>
 
-            <section name="OtherIdentificationBox" condition="!compact"><widgets>
-                <container-box><box-header title="Other Identification"/><box-toolbar>
-                    <form-single name="GenerateOtherIdentification" transition="generateUrlSlugOtherIdent">
-                        <field name="productId"><default-field><hidden/></default-field></field>
-                        <field name="productName" from="product?.productName"><default-field><hidden/></default-field></field>
-                        <field name="submitButton"><conditional-field title="Generate Url Slug" tooltip="Generate Url Slug from the Product's Name"
-                            condition="!productOtherIdentificationList?.some(it => it.productIdTypeEnumId == 'PidtUrlSlug')">
-                            <submit/></conditional-field></field></form-single>
-                    <container-dialog id="AddOtherIdentificationDialog" button-text="Add Other Identification">
-                        <form-single name="AddOtherIdentificationForm" transition="createProductOtherIdentification">
-                            <field name="productId"><default-field><hidden/></default-field></field>
-                            <field name="productIdTypeEnumId"><default-field title="ID Type">
-                                <drop-down><list-options list="productIdentificationTypeList" key="${enumId}" text="${description}"/></drop-down>
-                            </default-field></field>
-                            <field name="productStoreId"><default-field>
-                                <drop-down allow-empty="true"><list-options list="productStoreList" key="${productStoreId}" text="${storeName}"/></drop-down>
-                            </default-field></field>
-                            <field name="marketSegmentId"><default-field>
-                                <drop-down allow-empty="true"><list-options list="marketSegmentList" key="${marketSegmentId}" text="${description}"/></drop-down>
-                            </default-field></field>
-                            <field name="idValue"><default-field><text-line size="20"/></default-field></field>
-                            <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                        </form-single>
-                    </container-dialog>
-                </box-toolbar><box-body>
-                    <form-list name="OtherIdentificationsForm" list="productOtherIdentificationList" transition="updateProductOtherIdentification">
-                        <field name="productOtherIdentId"><default-field><hidden/></default-field></field>
+        <section name="OtherIdentificationBox" condition="!compact"><widgets>
+            <container-box initial="closed"><box-header title="Other Identification ${productOtherIdentificationList.length}"/><box-toolbar>
+                <form-single name="GenerateOtherIdentification" transition="generateUrlSlugOtherIdent">
+                    <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="productName" from="product?.productName"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><conditional-field title="Generate Url Slug" tooltip="Generate Url Slug from the Product's Name"
+                        condition="!productOtherIdentificationList?.some(it => it.productIdTypeEnumId == 'PidtUrlSlug')">
+                        <submit/></conditional-field></field></form-single>
+                <container-dialog id="AddOtherIdentificationDialog" button-text="Add Other Identification">
+                    <form-single name="AddOtherIdentificationForm" transition="storeProductOtherIdentification">
                         <field name="productId"><default-field><hidden/></default-field></field>
                         <field name="productIdTypeEnumId"><default-field title="ID Type">
-                            <drop-down><list-options list="productIdentificationTypeList" key="${enumId}" text="${description}"/></drop-down></default-field>
-                        </field>
+                            <drop-down><list-options list="productIdentificationTypeList" key="${enumId}" text="${description}"/></drop-down>
+                        </default-field></field>
                         <field name="productStoreId"><default-field>
                             <drop-down allow-empty="true"><list-options list="productStoreList" key="${productStoreId}" text="${storeName}"/></drop-down>
                         </default-field></field>
@@ -305,117 +407,116 @@ along with this software (see the LICENSE.md file). If not, see
                             <drop-down allow-empty="true"><list-options list="marketSegmentList" key="${marketSegmentId}" text="${description}"/></drop-down>
                         </default-field></field>
                         <field name="idValue"><default-field><text-line size="20"/></default-field></field>
-                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                        <field name="removeButton"><default-field title="">
-                            <link url="deleteProductOtherIdentification" icon="fa fa-trash" btn-type="danger" confirmation="Delete this ID?"/></default-field></field>
-                        <columns>
-                            <column><field-ref name="productIdTypeEnumId"/><field-ref name="productStoreId"/></column>
-                            <column><field-ref name="idValue"/><field-ref name="marketSegmentId"/></column>
-                            <column><field-ref name="submitButton"/><field-ref name="removeButton"/></column>
-                        </columns>
-                    </form-list>
-                </box-body></container-box>
-            </widgets></section>
-
-            <container-box><box-header title="Features"/><box-toolbar>
-                <container-dialog id="NewFeatureDialog" button-text="Apply New Feature">
-                    <form-single name="NewFeatureForm" transition="createProductFeature">
-                        <field name="productId"><default-field><hidden/></default-field></field>
-                        <field name="productFeatureTypeEnumId"><default-field title="Feature Type">
-                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                                <set field="enumTypeId" value="ProductFeatureType"/></widget-template-include>
-                        </default-field></field>
-                        <field name="abbrev"><default-field title="Abbreviation"><text-line size="10"/></default-field></field>
-                        <field name="description"><default-field><text-line/></default-field></field>
-                        <field name="applTypeEnumId"><default-field title="Appl. Type"><drop-down no-current-selected-key="PfatStandard">
-                            <entity-options key="${enumId}" text="${description}"><entity-find entity-name="moqui.basic.Enumeration">
-                                <econdition field-name="enumTypeId" value="ProductFeatureApplType"/>
-                                <order-by field-name="description"/>
-                            </entity-find></entity-options></drop-down>
-                        </default-field></field>
-                        <field name="sequenceNum"><default-field title="Seq #"><text-line size="4"/></default-field></field>
-                        <field name="amount"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
-                        <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
-                <container-dialog id="AddFeatureDialog" button-text="Apply Feature">
-                    <form-single name="AddFeatureForm" transition="applyProductFeatures">
-                        <field name="productId"><default-field><hidden/></default-field></field>
-                        <field name="productFeatureTypeEnumId"><default-field title="Type">
-                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                                <set field="enumTypeId" value="ProductFeatureType"/><set field="allowEmpty" value="true"/></widget-template-include>
-                        </default-field></field>
-                        <field name="productFeatureIdList"><default-field title="Feature">
-                            <drop-down allow-multiple="true"><dynamic-options transition="getFeatureList" server-search="true" min-length="0">
-                                <depends-on field="productFeatureTypeEnumId"/></dynamic-options></drop-down>
-                        </default-field></field>
-                        <field name="applTypeEnumId"><default-field title="Appl. Type"><drop-down no-current-selected-key="PfatStandard">
-                            <entity-options key="${enumId}" text="${description}"><entity-find entity-name="moqui.basic.Enumeration">
-                                <econdition field-name="enumTypeId" value="ProductFeatureApplType"/>
-                                <order-by field-name="description"/>
-                            </entity-find></entity-options></drop-down>
-                        </default-field></field>
-                        <field name="sequenceNum"><default-field title="Seq #"><text-line size="4"/></default-field></field>
-                        <field name="amount"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
                         <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-            </box-toolbar><box-body-nopad>
-                <form-list name="FeaturesForm" list="pfaaList" transition="updateProductFeatureAppl" multi="true">
-                    <entity-find entity-name="mantle.product.feature.ProductFeatureAndAppl" list="pfaaList">
-                        <date-filter/><econdition field-name="productId"/>
-                        <select-field field-name="productId,description,abbrev"/>
-                        <order-by field-name="typeDescription,sequenceNum,description"/>
-                    </entity-find>
-                    <hidden-parameters><parameter name="productId"/></hidden-parameters>
-                    <field name="fromDate"><default-field><hidden/></default-field></field>
-
-                    <field name="typeDescription"><default-field title="Type"><display/></default-field></field>
-                    <field name="sequenceNum"><default-field title="Seq #"><text-line size="4"/></default-field></field>
-                    <field name="productFeatureId"><default-field title="Feature"><display text=" "/>
-                        <link url="editFeature" text="ProductFeatureNameTemplate" link-type="anchor"/>
+            </box-toolbar><box-body>
+                <form-list name="OtherIdentificationsForm" list="productOtherIdentificationList" transition="storeProductOtherIdentification">
+                    <field name="productOtherIdentId"><default-field><hidden/></default-field></field>
+                    <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="productIdTypeEnumId"><default-field title="ID Type">
+                        <drop-down><list-options list="productIdentificationTypeList" key="${enumId}" text="${description}"/></drop-down></default-field>
+                    </field>
+                    <field name="productStoreId"><default-field>
+                        <drop-down allow-empty="true"><list-options list="productStoreList" key="${productStoreId}" text="${storeName}"/></drop-down>
                     </default-field></field>
-                    <field name="applTypeEnumId"><default-field title="Appl. Type">
-                        <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
-                    <field name="amount"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
-
-                    <field name="removeButton"><default-field title="">
-                        <link url="updateProductFeatureAppl" icon="fa fa-trash" btn-type="danger" confirmation="Remove this feature?"
-                                parameter-map="{productId:productId, productFeatureId:productFeatureId, fromDate:fromDate, thruDate:ec.user.nowTimestamp}"/>
+                    <field name="marketSegmentId"><default-field>
+                        <drop-down allow-empty="true"><list-options list="marketSegmentList" key="${marketSegmentId}" text="${description}"/></drop-down>
                     </default-field></field>
+                    <field name="idValue"><default-field><text-line size="20"/></default-field></field>
                     <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                    <field name="removeButton"><default-field title="">
+                        <link url="deleteProductOtherIdentification" icon="fa fa-trash" btn-type="danger" confirmation="Delete this ID?"/></default-field></field>
+                    <columns>
+                        <column><field-ref name="productIdTypeEnumId"/><field-ref name="productStoreId"/></column>
+                        <column><field-ref name="idValue"/><field-ref name="marketSegmentId"/></column>
+                        <column><field-ref name="submitButton"/><field-ref name="removeButton"/></column>
+                    </columns>
                 </form-list>
-            </box-body-nopad></container-box>
+            </box-body></container-box>
+        </widgets></section>
 
-            <section name="DimensionBoxes" condition="!compact"><widgets>
-                <container-box><box-header title="Dimensions"/><box-toolbar>
-                    <container-dialog id="AddDimensionDialog" button-text="Add Dimension">
-                        <form-single name="AddDimensionForm" transition="createProductDimension">
-                            <field name="productId"><default-field><hidden/></default-field></field>
-                            <field name="dimensionTypeId"><default-field title="Type">
-                                <drop-down><entity-options key="${dimensionTypeId}" text="${description}">
-                                    <entity-find entity-name="mantle.product.ProductDimensionType">
-                                        <order-by field-name="description"/></entity-find>
-                                </entity-options></drop-down>
-                            </default-field></field>
-                            <field name="value"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
-                            <field name="valueUomId"><default-field title="Unit">
-                                <drop-down allow-empty="true"><entity-options key="${uomId}" text="${typeDescription}: ${description}">
-                                    <entity-find entity-name="moqui.basic.UomAndType">
-                                        <order-by field-name="typeDescription,description"/></entity-find>
-                                </entity-options></drop-down>
-                            </default-field></field>
-                            <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                        </form-single>
-                    </container-dialog>
-                </box-toolbar><box-body-nopad>
-                    <form-list name="DimensionsForm" list="dimensionList" transition="updateProductDimension">
-                        <entity-find entity-name="mantle.product.ProductDimensionAndType" list="dimensionList">
-                            <econdition field-name="productId"/><order-by field-name="description"/></entity-find>
+        <container-box initial="closed"><box-header title="Features ${featureCount}"/><box-toolbar>
+            <container-dialog id="NewFeatureDialog" button-text="Apply New Feature">
+                <form-single name="NewFeatureForm" transition="createProductFeature">
+                    <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="productFeatureTypeEnumId"><default-field title="Feature Type">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                            <set field="enumTypeId" value="ProductFeatureType"/></widget-template-include>
+                    </default-field></field>
+                    <field name="abbrev"><default-field title="Abbreviation"><text-line size="10"/></default-field></field>
+                    <field name="description"><default-field><text-line/></default-field></field>
+                    <field name="applTypeEnumId"><default-field title="Appl. Type"><drop-down no-current-selected-key="PfatStandard">
+                        <entity-options key="${enumId}" text="${description}"><entity-find entity-name="moqui.basic.Enumeration">
+                            <econdition field-name="enumTypeId" value="ProductFeatureApplType"/>
+                            <order-by field-name="description"/>
+                        </entity-find></entity-options></drop-down>
+                    </default-field></field>
+                    <field name="sequenceNum"><default-field title="Seq #"><text-line size="4"/></default-field></field>
+                    <field name="amount"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
+                    <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="AddFeatureDialog" button-text="Apply Feature">
+                <form-single name="AddFeatureForm" transition="applyProductFeatures">
+                    <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="productFeatureTypeEnumId"><default-field title="Type">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                            <set field="enumTypeId" value="ProductFeatureType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                    </default-field></field>
+                    <field name="productFeatureIdList"><default-field title="Feature">
+                        <drop-down allow-multiple="true"><dynamic-options transition="getFeatureList" server-search="true" min-length="0">
+                            <depends-on field="productFeatureTypeEnumId"/></dynamic-options></drop-down>
+                    </default-field></field>
+                    <field name="applTypeEnumId"><default-field title="Appl. Type"><drop-down no-current-selected-key="PfatStandard">
+                        <entity-options key="${enumId}" text="${description}"><entity-find entity-name="moqui.basic.Enumeration">
+                            <econdition field-name="enumTypeId" value="ProductFeatureApplType"/>
+                            <order-by field-name="description"/>
+                        </entity-find></entity-options></drop-down>
+                    </default-field></field>
+                    <field name="sequenceNum"><default-field title="Seq #"><text-line size="4"/></default-field></field>
+                    <field name="amount"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
+                    <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </box-toolbar><box-body-nopad>
+            <form-list name="FeaturesForm" list="pfaaList" transition="updateProductFeatureAppl">
+                <entity-find entity-name="mantle.product.feature.ProductFeatureAndAppl" list="pfaaList">
+                    <date-filter/><econdition field-name="productId"/>
+                    <select-field field-name="productId,description,abbrev"/>
+                    <order-by field-name="typeDescription,sequenceNum,description"/>
+                </entity-find>
+                <hidden-parameters><parameter name="productId"/></hidden-parameters>
+                <field name="fromDate"><default-field><hidden/></default-field></field>
 
+                <field name="typeDescription"><default-field title="Type"><display/></default-field></field>
+                <field name="sequenceNum"><default-field title="Seq #"><text-line size="4"/></default-field></field>
+                <field name="productFeatureId"><default-field title="Feature"><display text=" "/>
+                    <link url="editFeature" text="ProductFeatureNameTemplate" link-type="anchor"/>
+                </default-field></field>
+                <field name="applTypeEnumId"><default-field title="Appl. Type">
+                    <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                <field name="amount"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
+
+                <field name="removeButton"><default-field title="">
+                    <link url="endProductFeatureAppl" icon="fa fa-trash" btn-type="danger"
+                            parameter-map="{productId:productId, productFeatureId:productFeatureId, fromDate:fromDate}"/>
+                </default-field></field>
+                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+            </form-list>
+        </box-body-nopad></container-box>
+
+        <section name="DimensionBoxes" condition="!compact"><widgets>
+            <container-box initial="closed"><box-header title="Dimensions ${dimensionCount}"/><box-toolbar>
+                <container-dialog id="AddDimensionDialog" button-text="Add Dimension">
+                    <form-single name="AddDimensionForm" transition="createProductDimension">
                         <field name="productId"><default-field><hidden/></default-field></field>
-                        <field name="dimensionTypeId"><default-field><hidden/></default-field></field>
-                        <field name="description"><default-field title="Type"><display/></default-field></field>
+                        <field name="dimensionTypeId"><default-field title="Type">
+                            <drop-down><entity-options key="${dimensionTypeId}" text="${description}">
+                                <entity-find entity-name="mantle.product.ProductDimensionType">
+                                    <order-by field-name="description"/></entity-find>
+                            </entity-options></drop-down>
+                        </default-field></field>
                         <field name="value"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
                         <field name="valueUomId"><default-field title="Unit">
                             <drop-down allow-empty="true"><entity-options key="${uomId}" text="${typeDescription}: ${description}">
@@ -423,40 +524,40 @@ along with this software (see the LICENSE.md file). If not, see
                                     <order-by field-name="typeDescription,description"/></entity-find>
                             </entity-options></drop-down>
                         </default-field></field>
-                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                        <field name="deleteButton"><default-field title=""><link url="deleteProductDimension" confirmation="Remove dimension?"
-                                icon="fa fa-trash" btn-type="danger" parameter-map="{productId:productId, dimensionTypeId:dimensionTypeId}"/></default-field></field>
-                    </form-list>
-                </box-body-nopad></container-box>
+                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </box-toolbar><box-body-nopad>
+                <form-list name="DimensionsForm" list="dimensionList" transition="updateProductDimension">
+                    <entity-find entity-name="mantle.product.ProductDimensionAndType" list="dimensionList">
+                        <econdition field-name="productId"/><order-by field-name="description"/></entity-find>
 
-                <container-box><box-header title="UOM Dimensions"/><box-toolbar>
-                    <container-dialog id="AddUomDimensionDialog" button-text="Add UOM Dimension">
-                        <form-single name="AddUomDimensionForm" transition="createProductUomDimension">
-                            <field name="productId"><default-field><hidden/></default-field></field>
-                            <field name="uomDimensionTypeId"><default-field title="Type">
-                                <drop-down><entity-options key="${uomDimensionTypeId}" text="${description}">
-                                    <entity-find entity-name="moqui.basic.UomDimensionType">
-                                        <order-by field-name="description"/></entity-find>
-                                </entity-options></drop-down>
-                            </default-field></field>
-                            <field name="value"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
-                            <field name="uomId"><default-field title="Unit">
-                                <drop-down allow-empty="true"><entity-options key="${uomId}" text="${typeDescription}: ${description}">
-                                    <entity-find entity-name="moqui.basic.UomAndType">
-                                        <order-by field-name="typeDescription,description"/></entity-find>
-                                </entity-options></drop-down>
-                            </default-field></field>
-                            <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                        </form-single>
-                    </container-dialog>
-                </box-toolbar><box-body-nopad>
-                    <form-list name="UomDimensionsForm" list="uomDimensionList" transition="updateProductUomDimension">
-                        <entity-find entity-name="mantle.product.ProductUomDimensionAndType" list="uomDimensionList">
-                            <econdition field-name="productId"/><order-by field-name="description"/></entity-find>
+                    <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="dimensionTypeId"><default-field><hidden/></default-field></field>
+                    <field name="description"><default-field title="Type"><display/></default-field></field>
+                    <field name="value"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
+                    <field name="valueUomId"><default-field title="Unit">
+                        <drop-down allow-empty="true"><entity-options key="${uomId}" text="${typeDescription}: ${description}">
+                            <entity-find entity-name="moqui.basic.UomAndType">
+                                <order-by field-name="typeDescription,description"/></entity-find>
+                        </entity-options></drop-down>
+                    </default-field></field>
+                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                    <field name="deleteButton"><default-field title=""><link url="deleteProductDimension" confirmation="Remove dimension?"
+                            icon="fa fa-trash" btn-type="danger" parameter-map="{productId:productId, dimensionTypeId:dimensionTypeId}"/></default-field></field>
+                </form-list>
+            </box-body-nopad></container-box>
 
+            <container-box initial="closed"><box-header title="UOM Dimensions ${uomDimensionCount}"/><box-toolbar>
+                <container-dialog id="AddUomDimensionDialog" button-text="Add UOM Dimension">
+                    <form-single name="AddUomDimensionForm" transition="storeProductUomDimension">
                         <field name="productId"><default-field><hidden/></default-field></field>
-                        <field name="productUomDimensionId"><default-field><hidden/></default-field></field>
-                        <field name="description"><default-field title="Type"><display/></default-field></field>
+                        <field name="uomDimensionTypeId"><default-field title="Type">
+                            <drop-down><entity-options key="${uomDimensionTypeId}" text="${description}">
+                                <entity-find entity-name="moqui.basic.UomDimensionType">
+                                    <order-by field-name="description"/></entity-find>
+                            </entity-options></drop-down>
+                        </default-field></field>
                         <field name="value"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
                         <field name="uomId"><default-field title="Unit">
                             <drop-down allow-empty="true"><entity-options key="${uomId}" text="${typeDescription}: ${description}">
@@ -464,94 +565,105 @@ along with this software (see the LICENSE.md file). If not, see
                                     <order-by field-name="typeDescription,description"/></entity-find>
                             </entity-options></drop-down>
                         </default-field></field>
-                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                        <field name="deleteButton"><default-field title=""><link url="deleteProductUomDimension" confirmation="Remove dimension?"
-                                icon="fa fa-trash" btn-type="danger" parameter-map="{productId:productId, productUomDimensionId:productUomDimensionId}"/></default-field></field>
-                    </form-list>
-                </box-body-nopad></container-box>
-            </widgets></section>
+                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </box-toolbar><box-body-nopad>
+                <form-list name="UomDimensionsForm" list="uomDimensionList" transition="storeProductUomDimension">
+                    <entity-find entity-name="mantle.product.ProductUomDimensionAndType" list="uomDimensionList">
+                        <econdition field-name="productId"/><order-by field-name="description"/></entity-find>
 
-            <section name="FacilityLocationSection" condition="!compact &amp;&amp; isInventory"><widgets>
-                <container-box><box-header title="Facility Locations"/><box-toolbar>
-                    <container-dialog id="AddLocationDialog" button-text="Add Location">
-                        <form-single name="CreateProductLocation" transition="createProductLocation">
-                            <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="productUomDimensionId"><default-field><hidden/></default-field></field>
+                    <field name="description"><default-field title="Type"><display/></default-field></field>
+                    <field name="value"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
+                    <field name="uomId"><default-field title="Unit">
+                        <drop-down allow-empty="true"><entity-options key="${uomId}" text="${typeDescription}: ${description}">
+                            <entity-find entity-name="moqui.basic.UomAndType">
+                                <order-by field-name="typeDescription,description"/></entity-find>
+                        </entity-options></drop-down>
+                    </default-field></field>
+                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                    <field name="deleteButton"><default-field title=""><link url="deleteProductUomDimension" confirmation="Remove dimension?"
+                            icon="fa fa-trash" btn-type="danger" parameter-map="{productId:productId, productUomDimensionId:productUomDimensionId}"/></default-field></field>
+                </form-list>
+            </box-body-nopad></container-box>
+        </widgets></section>
 
-                            <field name="facilityId"><default-field title="Facility"><drop-down>
-                                <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/>
-                            </drop-down></default-field></field>
-                            <field name="locationSeqId"><default-field title="Location"><drop-down>
-                                <dynamic-options transition="getLocationList" server-search="true" min-length="0">
-                                    <depends-on field="facilityId"/></dynamic-options>
-                            </drop-down></default-field></field>
-
-                            <field name="minimumStock"><default-field><text-line size="4"/></default-field></field>
-                            <field name="moveQuantity"><default-field><text-line size="4"/></default-field></field>
-
-                            <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                        </form-single>
-                    </container-dialog>
-                </box-toolbar><box-body-nopad>
-                    <form-list name="ProductLocationList" list="productLocationList" transition="updateProductLocation">
-                        <entity-find entity-name="mantle.facility.ProductFacilityLocation" list="productLocationList">
-                            <econdition field-name="productId"/><order-by field-name="facilityId,locationSeqId"/></entity-find>
-                        <row-actions>
-                            <entity-find-one entity-name="mantle.facility.FacilityLocation" value-field="facLoc" cache="true">
-                                <field-map field-name="facilityId"/><field-map field-name="locationSeqId"/></entity-find-one>
-                        </row-actions>
-
+        <section name="FacilityLocationSection" condition="!compact &amp;&amp; isInventory"><widgets>
+            <container-box initial="closed"><box-header title="Facility Locations ${locationCount}"/><box-toolbar>
+                <container-dialog id="AddLocationDialog" button-text="Add Location" condition="canStockPolicy">
+                    <form-single name="CreateProductLocation" transition="storeProductLocation">
                         <field name="productId"><default-field><hidden/></default-field></field>
 
-                        <field name="facilityId"><default-field><hidden/></default-field></field>
-                        <field name="locationSeqId"><default-field><hidden/></default-field></field>
+                        <field name="facilityId"><default-field title="Facility"><drop-down>
+                            <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/>
+                        </drop-down></default-field></field>
+                        <field name="locationSeqId"><default-field title="Location"><drop-down>
+                            <dynamic-options transition="getLocationList" server-search="true" min-length="0">
+                                <depends-on field="facilityId"/></dynamic-options>
+                        </drop-down></default-field></field>
 
-                        <field name="facility" from="facilityId"><default-field title="Facility">
-                            <link url="editFacility" text="FacilityNameTemplate" entity-name="mantle.facility.Facility" link-type="anchor"/>
-                        </default-field></field>
-                        <field name="location"><default-field>
-                            <label text="FacilityLocationNameTemplate" text-map="facLoc"/></default-field></field>
+                        <field name="minimumStock"><default-field><text-line size="4"/></default-field></field>
+                        <field name="moveQuantity"><default-field><text-line size="4"/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
 
-                        <field name="minimumStock"><default-field title="Min Stock"><text-line size="4"/></default-field></field>
-                        <field name="moveQuantity"><default-field title="Move Qty"><text-line size="4"/></default-field></field>
+                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </box-toolbar><box-body-nopad>
+                <form-list name="ProductLocationList" list="productLocationList" transition="storeProductLocation">
+                    <entity-find entity-name="mantle.facility.ProductFacilityLocation" list="productLocationList">
+                        <econdition field-name="productId"/><order-by field-name="facilityId,locationSeqId"/></entity-find>
+                    <row-actions>
+                        <entity-find-one entity-name="mantle.facility.FacilityLocation" value-field="facLoc" cache="true">
+                            <field-map field-name="facilityId"/><field-map field-name="locationSeqId"/></entity-find-one>
+                    </row-actions>
 
-                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                        <field name="deleteButton"><default-field title=""><link url="deleteProductLocation" confirmation="Remove location?"
-                                icon="fa fa-trash" btn-type="danger" parameter-map="{productId:productId, facilityId:facilityId, locationSeqId:locationSeqId}"/></default-field></field>
-                    </form-list>
-                </box-body-nopad></container-box>
-            </widgets></section>
+                    <field name="productId"><default-field><hidden/></default-field></field>
 
-            <section name="MeterSection" condition="!compact &amp;&amp; isEquipment"><widgets>
-                <container-box><box-header title="Meters"/><box-toolbar>
-                    <container-dialog id="AddMeterDialog" button-text="Add Meter">
-                        <form-single name="CreateProductMeter" transition="createProductMeter">
-                            <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="facilityId"><default-field><hidden/></default-field></field>
+                    <field name="locationSeqId"><default-field><hidden/></default-field></field>
 
-                            <field name="productMeterTypeId"><default-field title="Type">
-                                <drop-down><entity-options key="${productMeterTypeId}" text="${description}">
-                                    <entity-find entity-name="mantle.product.maintenance.ProductMeterType">
-                                        <order-by field-name="description"/></entity-find>
-                                </entity-options></drop-down>
-                            </default-field></field>
-                            <field name="meterUomId"><default-field title="UOM">
-                                <drop-down allow-empty="true"><entity-options key="${uomId}" text="${description}">
-                                    <entity-find entity-name="moqui.basic.Uom">
-                                        <econdition field-name="uomTypeEnumId" operator="in" value="UT_LENGTH_MEASURE,UT_TIME_FREQ_MEASURE"/>
-                                        <order-by field-name="description"/></entity-find>
-                                </entity-options></drop-down>
-                            </default-field></field>
-                            <field name="meterName"><default-field><text-line size="40"/></default-field></field>
+                    <field name="facility" from="facilityId"><default-field title="Facility">
+                        <link url="editFacility" text="FacilityNameTemplate" entity-name="mantle.facility.Facility" link-type="anchor"/>
+                    </default-field></field>
+                    <field name="location"><default-field>
+                        <label text="FacilityLocationNameTemplate" text-map="facLoc"/></default-field></field>
 
-                            <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                        </form-single>
-                    </container-dialog>
-                </box-toolbar><box-body-nopad>
-                    <form-list name="ProductMeterList" list="productMeterList" transition="updateProductMeter">
-                        <entity-find entity-name="mantle.product.maintenance.ProductMeter" list="productMeterList">
-                            <econdition field-name="productId"/><order-by field-name="productMeterTypeId"/></entity-find>
+                    <field name="expectedLastUpdatedStamp" from="String(Number(lastUpdatedStamp))"><default-field><hidden/></default-field></field>
+                    <!-- read-only without the stock policy permissions -->
+                    <field name="minimumStock"><conditional-field title="Min Stock" condition="canStockPolicy"><text-line size="4"/></conditional-field>
+                        <default-field title="Min Stock"><display/></default-field></field>
+                    <field name="moveQuantity"><conditional-field title="Move Qty" condition="canStockPolicy"><text-line size="4"/></conditional-field>
+                        <default-field title="Move Qty"><display/></default-field></field>
+                    <field name="changeReason"><conditional-field title="Reason" condition="canStockPolicy"><text-line size="20"/></conditional-field>
+                        <default-field><ignored/></default-field></field>
 
+                    <field name="submitButton"><conditional-field title="Update" condition="canStockPolicy"><submit/></conditional-field>
+                        <default-field><ignored/></default-field></field>
+                    <field name="deleteButton"><conditional-field title="" condition="canStockPolicy">
+                        <container-dialog id="RemoveLocation_${facilityId}_${locationSeqId}" button-text="Remove" type="danger">
+                            <form-single name="RemoveLocation_${facilityId}_${locationSeqId}" transition="storeProductLocation"
+                                    map="{productId:productId, facilityId:facilityId, locationSeqId:locationSeqId}">
+                                <field name="productId"><default-field><hidden/></default-field></field>
+                                <field name="facilityId"><default-field><hidden/></default-field></field>
+                                <field name="locationSeqId"><default-field><hidden/></default-field></field>
+                                <field name="removeLocation" from="'true'"><default-field><hidden/></default-field></field>
+                                <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                                <field name="submitButton"><default-field title="Remove location"><submit type="danger"/></default-field></field>
+                            </form-single>
+                        </container-dialog>
+                    </conditional-field><default-field><ignored/></default-field></field>
+                </form-list>
+            </box-body-nopad></container-box>
+        </widgets></section>
+
+        <section name="MeterSection" condition="!compact &amp;&amp; isEquipment"><widgets>
+            <container-box initial="closed"><box-header title="Meters ${meterCount}"/><box-toolbar>
+                <container-dialog id="AddMeterDialog" button-text="Add Meter" condition="isMaintainable">
+                    <form-single name="CreateProductMeter" transition="storeProductMeter">
                         <field name="productId"><default-field><hidden/></default-field></field>
-                        <field name="productMeterId"><default-field><hidden/></default-field></field>
 
                         <field name="productMeterTypeId"><default-field title="Type">
                             <drop-down><entity-options key="${productMeterTypeId}" text="${description}">
@@ -566,21 +678,47 @@ along with this software (see the LICENSE.md file). If not, see
                                     <order-by field-name="description"/></entity-find>
                             </entity-options></drop-down>
                         </default-field></field>
-                        <field name="meterName"><default-field><text-line size="20"/></default-field></field>
+                        <field name="meterName"><default-field><text-line size="40"/></default-field></field>
 
-                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                        <field name="deleteButton"><default-field title=""><link url="deleteProductMeter" confirmation="Remove meter?"
-                                icon="fa fa-trash" btn-type="danger" parameter-map="{productMeterId:productMeterId}"/></default-field></field>
-                    </form-list>
-                </box-body-nopad></container-box>
-            </widgets></section>
+                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </box-toolbar><box-body-nopad>
+                <form-list name="ProductMeterList" list="productMeterList" transition="storeProductMeter">
+                    <entity-find entity-name="mantle.product.maintenance.ProductMeter" list="productMeterList">
+                        <econdition field-name="productId"/><order-by field-name="productMeterTypeId"/></entity-find>
 
-        </row-col></container-row>
+                    <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="productMeterId"><default-field><hidden/></default-field></field>
 
+                    <field name="productMeterTypeId"><conditional-field title="Type" condition="isMaintainable">
+                        <drop-down><entity-options key="${productMeterTypeId}" text="${description}">
+                            <entity-find entity-name="mantle.product.maintenance.ProductMeterType">
+                                <order-by field-name="description"/></entity-find>
+                        </entity-options></drop-down>
+                    </conditional-field>
+                        <default-field title="Type"><display-entity entity-name="mantle.product.maintenance.ProductMeterType"/></default-field></field>
+                    <field name="meterUomId"><conditional-field title="UOM" condition="isMaintainable">
+                        <drop-down allow-empty="true"><entity-options key="${uomId}" text="${description}">
+                            <entity-find entity-name="moqui.basic.Uom">
+                                <econdition field-name="uomTypeEnumId" operator="in" value="UT_LENGTH_MEASURE,UT_TIME_FREQ_MEASURE"/>
+                                <order-by field-name="description"/></entity-find>
+                        </entity-options></drop-down>
+                    </conditional-field>
+                        <default-field title="UOM"><display-entity entity-name="moqui.basic.Uom"/></default-field></field>
+                    <field name="meterName"><conditional-field condition="isMaintainable"><text-line size="20"/></conditional-field>
+                        <default-field><display/></default-field></field>
+
+                    <field name="submitButton"><conditional-field title="Update" condition="isMaintainable"><submit/></conditional-field><default-field><ignored/></default-field></field>
+                    <field name="deleteButton"><conditional-field title="" condition="isMaintainable"><link url="deleteProductMeter" confirmation="Remove meter?"
+                            icon="fa fa-trash" btn-type="danger" parameter-map="{productMeterId:productMeterId}"/></conditional-field><default-field><ignored/></default-field></field>
+                </form-list>
+            </box-body-nopad></container-box>
+        </widgets></section>
         <section name="MaintenanceSection" condition="!compact &amp;&amp; isEquipment"><widgets>
-            <container-box><box-header title="Scheduled Maintenance"/><box-toolbar>
-                <container-dialog id="AddMaintenanceDialog" button-text="Add Maintenance">
-                    <form-single name="CreateProductMaintenance" transition="createProductMaintenance">
+            <container-box initial="closed"><box-header title="Scheduled Maintenance ${maintenanceCount}"/><box-toolbar>
+                <container-dialog id="AddMaintenanceDialog" button-text="Add Maintenance" condition="isMaintainable">
+                    <form-single name="CreateProductMaintenance" transition="storeProductMaintenance">
                         <field name="productId"><default-field><hidden/></default-field></field>
                         <field name="productMaintenanceId"><default-field><hidden/></default-field></field>
 
@@ -611,39 +749,45 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
             </box-toolbar><box-body-nopad>
-                <form-list name="ProductMaintenanceList" list="productMaintenanceList" transition="updateProductMaintenance">
+                <form-list name="ProductMaintenanceList" list="productMaintenanceList" transition="storeProductMaintenance">
                     <entity-find entity-name="mantle.product.maintenance.ProductMaintenance" list="productMaintenanceList">
                         <econdition field-name="productId"/><order-by field-name="maintenanceTypeEnumId"/></entity-find>
 
                     <field name="productId"><default-field><hidden/></default-field></field>
                     <field name="productMaintenanceId"><default-field><hidden/></default-field></field>
 
-                    <field name="maintenanceTypeEnumId"><default-field title="Type">
+                    <field name="maintenanceTypeEnumId"><conditional-field title="Type" condition="isMaintainable">
                         <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                             <set field="enumTypeId" value="MaintenanceType"/><set field="style" value=" "/></widget-template-include>
-                    </default-field></field>
-                    <field name="description"><default-field><text-line size="40"/></default-field></field>
+                    </conditional-field>
+                        <default-field title="Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                    <field name="description"><conditional-field condition="isMaintainable"><text-line size="40"/></conditional-field>
+                        <default-field><display/></default-field></field>
 
-                    <field name="intervalQuantity"><default-field><text-line size="8"/></default-field></field>
-                    <field name="intervalProductMeterId"><default-field title="Interval Meter">
+                    <field name="intervalQuantity"><conditional-field condition="isMaintainable"><text-line size="8"/></conditional-field>
+                        <default-field><display/></default-field></field>
+                    <field name="intervalProductMeterId"><conditional-field title="Interval Meter" condition="isMaintainable">
                         <drop-down allow-empty="true"><entity-options key="${productMeterId}" text="${meterName}">
                             <entity-find entity-name="mantle.product.maintenance.ProductMeter">
                                 <econdition field-name="productId"/><order-by field-name="meterName"/></entity-find>
                         </entity-options></drop-down>
-                    </default-field></field>
-                    <field name="intervalUomId"><default-field title="OR Interval UOM">
+                    </conditional-field>
+                        <default-field title="Interval Meter"><display-entity entity-name="mantle.product.maintenance.ProductMeter" text="${meterName}"/></default-field></field>
+                    <field name="intervalUomId"><conditional-field title="OR Interval UOM" condition="isMaintainable">
                         <drop-down allow-empty="true"><entity-options key="${uomId}" text="${description}">
                             <entity-find entity-name="moqui.basic.Uom">
                                 <econdition field-name="uomTypeEnumId" operator="in" value="UT_LENGTH_MEASURE,UT_TIME_FREQ_MEASURE"/>
                                 <order-by field-name="description"/>
                             </entity-find>
                         </entity-options></drop-down>
-                    </default-field></field>
-                    <field name="repeatCount"><default-field><text-line size="4"/></default-field></field>
+                    </conditional-field>
+                        <default-field title="OR Interval UOM"><display-entity entity-name="moqui.basic.Uom"/></default-field></field>
+                    <field name="repeatCount"><conditional-field condition="isMaintainable"><text-line size="4"/></conditional-field>
+                        <default-field><display/></default-field></field>
 
-                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                    <field name="deleteButton"><default-field title=""><link url="deleteProductMaintenance" confirmation="Remove scheduled maintenance?"
-                            icon="fa fa-trash" btn-type="danger" parameter-map="{productMaintenanceId:productMaintenanceId}"/></default-field></field>
+                    <field name="submitButton"><conditional-field title="Update" condition="isMaintainable"><submit/></conditional-field><default-field><ignored/></default-field></field>
+                    <field name="deleteButton"><conditional-field title="" condition="isMaintainable"><link url="deleteProductMaintenance" confirmation="Remove scheduled maintenance?"
+                            icon="fa fa-trash" btn-type="danger" parameter-map="{productMaintenanceId:productMaintenanceId}"/></conditional-field><default-field><ignored/></default-field></field>
                 </form-list>
             </box-body-nopad></container-box>
         </widgets></section>

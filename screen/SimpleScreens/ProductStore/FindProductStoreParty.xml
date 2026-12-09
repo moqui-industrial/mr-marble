@@ -19,11 +19,38 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
-    <transition name="createProductStoreParty"><service-call name="create#mantle.product.store.ProductStoreParty"/>
+    <!-- Store staff through Mantle's store#StoreParty (a person who works for the store's organization; a current staff row
+        limits that person to their stores); Mantle writes no other role's row, so a customer's or another role's row is
+        written directly -->
+    <transition name="createProductStoreParty">
+        <actions><if condition="roleTypeId == 'StoreStaff'"><then>
+            <service-call name="mantle.product.StoreAdminServices.store#StoreParty"
+                    in-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate, thruDate:thruDate}"/>
+        </then><else>
+            <service-call name="create#mantle.product.store.ProductStoreParty"
+                    in-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate || ec.user.nowTimestamp,
+                        thruDate:thruDate, sequenceNum:sequenceNum}"/>
+        </else></if></actions>
         <default-response url="."/></transition>
-    <transition name="updateProductStoreParty"><service-call name="update#mantle.product.store.ProductStoreParty"/>
+    <transition name="updateProductStoreParty">
+        <actions><if condition="roleTypeId == 'StoreStaff'"><then>
+            <service-call name="mantle.product.StoreAdminServices.store#StoreParty"
+                    in-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate, thruDate:thruDate}"/>
+        </then><else>
+            <service-call name="update#mantle.product.store.ProductStoreParty"
+                    in-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate,
+                        thruDate:thruDate, sequenceNum:sequenceNum}"/>
+        </else></if></actions>
         <default-response url="."/></transition>
-    <transition name="deleteProductStoreParty"><service-call name="delete#mantle.product.store.ProductStoreParty"/>
+    <transition name="endProductStoreParty">
+        <actions><if condition="roleTypeId == 'StoreStaff'"><then>
+            <service-call name="mantle.product.StoreAdminServices.store#StoreParty"
+                    in-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate, end:true}"/>
+        </then><else>
+            <service-call name="update#mantle.product.store.ProductStoreParty"
+                    in-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate,
+                        thruDate:ec.user.nowTimestamp}"/>
+        </else></if></actions>
         <default-response url="."/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
@@ -74,9 +101,8 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="submitButton" align="right"><header-field title="Find"><submit/></header-field><default-field title="Update"><submit/></default-field></field>
             <field name="deleteButton" align="right"><default-field title="">
-                <link url="deleteProductStoreParty" icon="fa fa-trash"
-                      parameter-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate}"
-                      confirmation="Are you sure you want to remove this Party?"/>
+                <link url="endProductStoreParty" text="End" condition="!thruDate"
+                      parameter-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate}"/>
             </default-field></field>
         </form-list>
     </widgets>

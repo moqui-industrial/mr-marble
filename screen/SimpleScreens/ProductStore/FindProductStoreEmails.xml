@@ -18,11 +18,14 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="productStoreId" required="true"/>
 
-    <transition name="createStoreEmail"><service-call name="create#mantle.product.store.ProductStoreEmail"/>
+    <!-- the store's email of a type from a date through Mantle (a registered template, site paths, copy addresses), ending the
+        row it replaces; End ends the row in effect (or withdraws one that starts later) -->
+    <transition name="storeStoreEmail"><service-call name="mantle.product.StoreAdminServices.store#StoreEmail"
+            in-map="{productStoreId:productStoreId, emailTypeEnumId:emailTypeEnumId, emailTemplateId:emailTemplateId, fromDate:fromDate,
+                thruDate:thruDate, headerImagePath:headerImagePath, detailLinkPath:detailLinkPath, webOrderBcc:webOrderBcc}"/>
         <default-response url="."/></transition>
-    <transition name="updateStoreEmail"><service-call name="update#mantle.product.store.ProductStoreEmail"/>
-        <default-response url="."/></transition>
-    <transition name="deleteStoreEmail"><service-call name="delete#mantle.product.store.ProductStoreEmail"/>
+    <transition name="endStoreEmail"><service-call name="mantle.product.StoreAdminServices.store#StoreEmail"
+            in-map="{productStoreId:productStoreId, emailTypeEnumId:emailTypeEnumId, fromDate:fromDate, end:true}"/>
         <default-response url="."/></transition>
 
     <actions>
@@ -34,7 +37,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <widgets>
         <container-dialog id="NewStoreEmailDialog" button-text="New Store Email">
-            <form-single name="NewStoreEmailForm" transition="createStoreEmail">
+            <form-single name="NewStoreEmailForm" transition="storeStoreEmail">
                 <field name="productStoreId"><default-field><hidden/></default-field></field>
                 <field name="emailTypeEnumId"><default-field title="Email Type">
                     <drop-down><entity-options key="${enumId}" text="EnumerationNameTemplate">
@@ -57,7 +60,7 @@ along with this software (see the LICENSE.md file). If not, see
             </form-single>
         </container-dialog>
 
-        <form-list name="StoreEmailsForm" list="storeEmails" header-dialog="true" transition="updateStoreEmail">
+        <form-list name="StoreEmailsForm" list="storeEmails" header-dialog="true" transition="storeStoreEmail">
             <field name="productStoreId"><default-field><hidden/></default-field></field>
 
             <field name="emailTypeEnumId">
@@ -98,9 +101,8 @@ along with this software (see the LICENSE.md file). If not, see
             </field>
             <field name="submitButton" align="right"><header-field title="Find"><submit/></header-field><default-field title="Update"><submit/></default-field></field>
             <field name="deleteButton" align="right"><default-field title="">
-                <link url="deleteStoreEmail" icon="fa fa-trash"
-                      parameter-map="{productStoreId:productStoreId, emailTypeEnumId:emailTypeEnumId, fromDate:fromDate}"
-                      confirmation="Are you sure you want to remove this Email?"/>
+                <link url="endStoreEmail" text="End" condition="!thruDate"
+                      parameter-map="{productStoreId:productStoreId, emailTypeEnumId:emailTypeEnumId, fromDate:fromDate}"/>
             </default-field></field>
         </form-list>
     </widgets>
