@@ -26,6 +26,33 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
 
+    <!-- The selected returns (row-selection, MR-Upgrade §5.3): each on its own, with a message for each; one not in a status
+        the action starts from is refused here. The services are Edit Return's. The find is kept (keep). -->
+    <transition name="actOnSelected">
+        <parameter name="selectedReturnIds"/><parameter name="selectedAction"/><parameter name="keep"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const ACTIONS = {
+                request: {verb: 'requested', from: ['ReturnCreated'], service: 'mantle.order.ReturnServices.request#Return'},
+                approve: {verb: 'approved', from: ['ReturnCreated', 'ReturnRequested'], service: 'mantle.order.ReturnServices.approve#Return'},
+                cancel: {verb: 'cancelled', from: ['ReturnCreated', 'ReturnRequested', 'ReturnApproved'],
+                    service: 'mantle.order.ReturnServices.cancel#Return'}
+            }
+            const action = ACTIONS[selectedAction]
+            if (action == null) {
+                ec.message.addError(`No action ${selectedAction} on returns`)
+            } else {
+                selection.run(selection.byStatus(selectedReturnIds, {entityName: 'mantle.order.return.ReturnHeader', idField: 'returnId',
+                    label: (returnId) => `Return ${returnId}`, from: action.from, service: action.service,
+                    parameters: (header) => ({returnId: header.returnId})}), action.verb)
+            }
+            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindReturn')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
+
     <transition name="getWhFacilitiesByVendor">
         <service-call name="mantle.facility.FacilityServices.get#FacilitiesByOwner"
                 in-map="{ownerPartyId:vendorPartyId, facilityTypeEnumId:'FcTpWarehouse'}" web-send-json-response="resultList"/>
@@ -38,79 +65,138 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="customerRole" value="Customer,CustomerBillTo"/>
 
         <set field="defaultFacilityId" from="ec.user.getPreference('FacilityGeneralDefault')"/>
+
+        <!-- the queues (saved finds) with their counts, the quick filter's condition, the find kept by the selected-row actions -->
+        <script><![CDATA[
+            const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            queueLinks = listFind.queueLinks([{id: 'MARBLE_RTN_AUTHORIZE', label: 'To authorize'},
+                    {id: 'MARBLE_RTN_GOODS', label: 'Awaiting goods'}, {id: 'MARBLE_RTN_SETTLE', label: 'To settle'}], formListFindId,
+                (id) => listFind.queueFind('mantle.order.return.ReturnHeaderDetail', id, {skipFields: 'orderId', keyFields: 'returnId'}).count(), {cacheName: 'FindReturn'})
+            returnListCondition = listFind.quickCondition(quickFilter, ['returnId', 'orderId', 'orderDisplayId', 'supplierRmaId'],
+                ['customerPartyId', 'vendorPartyId'])
+            keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
+        ]]></script>
     </actions>
     <widgets>
-        <container-dialog id="CreateReturnDialog" button-text="Create Customer Return">
-            <form-single name="CreateReturn" transition="createReturn">
-                <field name="customerPartyId"><default-field title="Customer"><drop-down>
-                    <dynamic-options transition="searchPartyList" server-search="true" min-length="2" parameter-map="{roleTypeId:'Customer'}"/>
-                </drop-down></default-field></field>
-                <field name="vendorPartyId"><default-field title="Vendor Org">
-                    <drop-down><entity-options key="${partyId}" text="PartyNameTemplate">
-                        <entity-find entity-name="mantle.party.PartyDetailAndRole">
-                            <econdition field-name="roleTypeId" value="OrgInternal"/>
-                            <econdition field-name="partyId" from="activeOrgId" ignore="!activeOrgId"/>
-                            <econdition field-name="disabled" value="N" or-null="true"/>
-                            <order-by field-name="organizationName,firstName,lastName"/>
-                        </entity-find>
-                    </entity-options></drop-down>
-                </default-field></field>
-                <field name="facilityId" from="facilityId || defaultFacilityId"><default-field title="Vendor Warehouse">
-                    <drop-down><dynamic-options transition="getWhFacilitiesByVendor" value-field="facilityId" label-field="label">
-                        <depends-on field="vendorPartyId"/></dynamic-options></drop-down>
-                </default-field></field>
-                <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
-        <container-dialog id="CreateSupplierReturnDialog" button-text="Create Supplier Return">
-            <form-single name="CreateSupplierReturn" transition="createReturn">
-                <field name="vendorPartyId"><default-field title="Supplier"><drop-down>
-                    <dynamic-options transition="searchPartyList" server-search="true" min-length="2" parameter-map="{roleTypeId:vendorRole}"/>
-                </drop-down></default-field></field>
-                <field name="customerPartyId"><default-field title="Customer Org">
-                    <drop-down><entity-options key="${partyId}" text="PartyNameTemplate">
-                        <entity-find entity-name="mantle.party.PartyDetailAndRole">
-                            <econdition field-name="roleTypeId" value="OrgInternal"/>
-                            <econdition field-name="partyId" from="activeOrgId" ignore="!activeOrgId"/>
-                            <econdition field-name="disabled" value="N" or-null="true"/>
-                            <order-by field-name="organizationName,firstName,lastName"/>
-                        </entity-find>
-                    </entity-options></drop-down>
-                </default-field></field>
-                <field name="facilityId" from="facilityId || defaultFacilityId"><default-field title="Facility">
-                    <drop-down><dynamic-options transition="getFacilityList" server-search="true" min-length="0"
-                            parameter-map="{facilityTypeEnumId:'FcTpWarehouse'}"/></drop-down>
-                </default-field></field>
-                <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
+        <!-- one line: the queues, then the quick filter and New (MR-Upgrade §5.3) -->
+        <container-row id="ReturnListHead"><row-col lg="8" md="7">
+            <container id="ReturnQueues" style="row">
+                <section-iterate name="ReturnQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+        </row-col><row-col lg="4" md="5" style="text-right">
+            <container id="ReturnListTools" style="row">
+                <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
+                    <!-- Enter finds: no button, so it takes one line -->
+                    <field name="quickFilter"><default-field title="Find" tooltip="Return, order or party; Enter finds"><text-line size="24"/></default-field></field>
+                </form-single>
+                <button-menu text="New" icon="sym_o_add">
+                    <container-dialog id="CreateReturnDialog" button-text="Customer Return">
+                        <form-single name="CreateReturn" transition="createReturn">
+                            <field name="customerPartyId"><default-field title="Customer"><drop-down>
+                                <dynamic-options transition="searchPartyList" server-search="true" min-length="2" parameter-map="{roleTypeId:'Customer'}"/>
+                            </drop-down></default-field></field>
+                            <field name="vendorPartyId"><default-field title="Vendor Org">
+                                <drop-down><entity-options key="${partyId}" text="PartyNameTemplate">
+                                    <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                        <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                        <econdition field-name="partyId" from="activeOrgId" ignore="!activeOrgId"/>
+                                        <econdition field-name="disabled" value="N" or-null="true"/>
+                                        <order-by field-name="organizationName,firstName,lastName"/>
+                                    </entity-find>
+                                </entity-options></drop-down>
+                            </default-field></field>
+                            <field name="facilityId" from="facilityId || defaultFacilityId"><default-field title="Vendor Warehouse">
+                                <drop-down><dynamic-options transition="getWhFacilitiesByVendor" value-field="facilityId" label-field="label">
+                                    <depends-on field="vendorPartyId"/></dynamic-options></drop-down>
+                            </default-field></field>
+                            <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                    <container-dialog id="CreateSupplierReturnDialog" button-text="Supplier Return">
+                        <form-single name="CreateSupplierReturn" transition="createReturn">
+                            <field name="vendorPartyId"><default-field title="Supplier"><drop-down>
+                                <dynamic-options transition="searchPartyList" server-search="true" min-length="2" parameter-map="{roleTypeId:vendorRole}"/>
+                            </drop-down></default-field></field>
+                            <field name="customerPartyId"><default-field title="Customer Org">
+                                <drop-down><entity-options key="${partyId}" text="PartyNameTemplate">
+                                    <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                        <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                        <econdition field-name="partyId" from="activeOrgId" ignore="!activeOrgId"/>
+                                        <econdition field-name="disabled" value="N" or-null="true"/>
+                                        <order-by field-name="organizationName,firstName,lastName"/>
+                                    </entity-find>
+                                </entity-options></drop-down>
+                            </default-field></field>
+                            <field name="facilityId" from="facilityId || defaultFacilityId"><default-field title="Facility">
+                                <drop-down><dynamic-options transition="getFacilityList" server-search="true" min-length="0"
+                                        parameter-map="{facilityTypeEnumId:'FcTpWarehouse'}"/></drop-down>
+                            </default-field></field>
+                            <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </button-menu>
+            </container>
+        </row-col></container-row>
 
-        <form-list name="ReturnHeaderList" list="returnHeaderList" skip-form="true" header-dialog="true" saved-finds="true">
+        <!-- one line a row (MR-Upgrade §5.3): id, type, status, the other party, the dates, by importance; the rest in the picker -->
+        <form-list name="ReturnHeaderList" list="returnHeaderList" skip-form="true" header-dialog="true" saved-finds="true"
+                select-columns="true" show-csv-button="true" row-open-field="returnId" peek-url="../EditReturn">
             <entity-find entity-name="mantle.order.return.ReturnHeaderDetail" list="returnHeaderList" distinct="true" use-clone="true">
                 <search-form-inputs default-order-by="-entryDate,returnId" skip-fields="orderId">
-                    <default-parameters statusId="ReturnCreated,ReturnRequested,ReturnApproved,ReturnShipped,ReturnReceived" statusId_op="in"
-                            entryDate_poffset="-3" entryDate_period="30d"/>
+                    <!-- the quick filter finds in every status and date -->
+                    <default-parameters statusId="${quickFilter ? '' : 'ReturnCreated,ReturnRequested,ReturnApproved,ReturnShipped,ReturnReceived'}"
+                            statusId_op="in" entryDate_poffset="${quickFilter ? '' : '-3'}" entryDate_period="${quickFilter ? '' : '30d'}"/>
                 </search-form-inputs>
                 <econdition field-name="vendorRoleTypeId" value="OrgInternal" ignore="returnType?.toLowerCase() !== 'customer'"/>
                 <econdition field-name="customerRoleTypeId" value="OrgInternal" ignore="returnType?.toLowerCase() !== 'supplier'"/>
+                <econdition-object field="returnListCondition"/>
+                <select-field field-name="vendorPartyId,customerPartyId"/>
             </entity-find>
             <row-actions>
+                <!-- a customer's return to us, or ours to a supplier, and the other party -->
+                <set field="rowKind" from="ec.resource.script('component://mr-marble/template/order/OrderQueues.js').rowKind(vendorPartyId, customerPartyId)"/>
+                <set field="returnKind" from="rowKind.kind == 'PO' ? 'Supplier' : 'Customer'"/>
+                <set field="tradePartyId" from="rowKind.otherPartyId"/>
                 <entity-find entity-name="mantle.order.return.ReturnItem" list="returnOrderList" distinct="true">
                     <econdition field-name="returnId"/>
                     <econdition field-name="statusId" operator="not-equals" value="ReturnCancelled"/>
                     <select-field field-name="orderId"/>
                 </entity-find>
             </row-actions>
+            <row-selection id-field="returnId" parameter="selectedReturnIds" list-mode="true">
+                <action><form-single name="RequestSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'request'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Request"><submit/></default-field></field>
+                </form-single></action>
+                <action><form-single name="ApproveSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'approve'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Approve"><submit/></default-field></field>
+                </form-single></action>
+                <action><form-single name="CancelSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'cancel'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Cancel"><submit type="danger"
+                            confirmation="Cancel the selected returns?"/></default-field></field>
+                </form-single></action>
+            </row-selection>
 
             <field name="returnType"><header-field><radio no-current-selected-key="Any">
                 <option key="Any"/><option key="Customer"/><option key="Supplier"/></radio></header-field></field>
 
-            <field name="returnId">
-                <header-field show-order-by="case-insensitive"><text-find hide-options="true" size="10"/></header-field>
+            <field name="returnId" print-width="12" print-width-type="characters">
+                <header-field title="Return" show-order-by="case-insensitive"><text-find hide-options="true" size="10"/></header-field>
                 <default-field><link url="editReturn" text="${returnId}" link-type="anchor"/></default-field>
             </field>
 
-            <field name="statusId">
+            <field name="returnKind" print-width="8" print-width-type="characters"><default-field title="Type"><display/></default-field></field>
+            <field name="statusId" print-width="15" print-width-type="percent">
                 <header-field title="Status" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
                         <set field="statusTypeId" value="Return"/><set field="allowEmpty" value="true"/>
@@ -118,10 +204,18 @@ along with this software (see the LICENSE.md file). If not, see
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.StatusItem"/></default-field>
             </field>
-            <field name="entryDate">
-                <header-field show-order-by="case-insensitive"><date-period/></header-field>
-                <default-field><display/></default-field>
+            <field name="entryDate" print-width="10" print-width-type="characters">
+                <header-field title="Entered" show-order-by="case-insensitive"><date-period/></header-field>
+                <default-field><display format="yyyy-MM-dd"/></default-field>
             </field>
+            <field name="tradePartyId" print-width="28" print-width-type="percent"><default-field title="Customer / Supplier">
+                <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"
+                        parameter-map="{partyId:tradePartyId}" condition="tradePartyId"/>
+            </default-field></field>
+            <field name="supplierRmaId"><header-field title="Supplier RMA"><text-find hide-options="true" size="20"/></header-field>
+                <default-field><display/></default-field></field>
+            <field name="displayId"><header-field show-order-by="true"><text-find hide-options="true" default-operator="begins"/></header-field>
+                <default-field><display/></default-field></field>
 
             <field name="vendorPartyId">
                 <header-field title="Vendor">
@@ -147,7 +241,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="orderId"><header-field><text-find default-operator="begins" hide-options="true"/></header-field></field>
             <field name="orderDisplayId"><header-field><text-find default-operator="begins" hide-options="true"/></header-field></field>
-            <field name="orderIds"><default-field>
+            <field name="orderIds"><default-field title="Orders">
                 <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
                 <section-iterate name="OrderListSection" list="returnOrderList" entry="orderInfo"><widgets>
                     <link url="orderDetail" link-type="anchor" text="${orderInfo.orderId}" parameter-map="{orderId:orderInfo.orderId}"
@@ -157,6 +251,21 @@ along with this software (see the LICENSE.md file). If not, see
             </default-field></field>
 
             <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
+
+            <columns>
+                <column><field-ref name="returnId"/></column>
+                <column><field-ref name="returnKind"/></column>
+                <column><field-ref name="statusId"/></column>
+                <column><field-ref name="tradePartyId"/></column>
+                <column><field-ref name="entryDate"/></column>
+                <column><field-ref name="orderIds"/></column>
+                <column><field-ref name="facilityId"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="returnId"/></column>
+                <column><field-ref name="statusId"/></column>
+                <column><field-ref name="tradePartyId"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

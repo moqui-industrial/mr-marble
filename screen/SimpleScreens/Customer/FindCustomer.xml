@@ -41,37 +41,54 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="disabled" from="disabled || 'N'"/>
 
         <service-call name="mantle.party.PartyServices.search#Party" in-map="context" out-map="context"/>
+        <!-- the queues: saved finds, no count (each would be a search of its own) -->
+        <set field="queueLinks" from="ec.resource.script('component://mr-marble/template/basic/ListFind.js').queueLinks(
+                [{id:'MARBLE_CUST_DUPS', label:'Possible duplicates', count:false}, {id:'MARBLE_CUST_HIDDEN', label:'Hidden', count:false}], formListFindId, null)"/>
     </actions>
     <widgets>
-        <container-dialog id="CreatePersonDialog" button-text="New Person Customer">
-            <form-single name="CreatePersonForm" transition="createPersonCustomer"
-                    extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreatePersonCustForm">
-                <field name="roleTypeId"><default-field><hidden/></default-field></field>
-            </form-single>
-        </container-dialog>
-        <!-- more confusing than helpful, best to always use New Sales Account:
-        <container-dialog id="CreateOrganizationDialog" button-text="New Organization Customer">
-            <form-single name="CreateOrganizationForm" transition="createOrganization"
-                    extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreateOrganizationForm"/>
-        </container-dialog>
-        -->
+        <!-- one line: the queues, then the search and New (MR-Upgrade §5.3) -->
+        <container-row id="CustomerListHead"><row-col lg="5" md="4">
+            <container id="CustomerQueues" style="row">
+                <section-iterate name="CustomerQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}" parameter-map="{formListFindId:queue.id}" btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}" parameter-map="{formListFindId:queue.id}" btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+        </row-col><row-col lg="7" md="8" style="text-right">
+            <container id="CustomerListTools" style="row">
+                <link url="https://docs.opensearch.org/latest/query-dsl/full-text/query-string/#query-string-syntax"
+                        url-type="plain" link-type="anchor" target-window="_blank" text="Search String Reference"/>
+                <form-single name="OuterSearchForm" extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#OuterSearchForm"/>
+                <button-menu text="New" icon="sym_o_add">
+                    <container-dialog id="CreatePersonDialog" button-text="Person Customer">
+                        <form-single name="CreatePersonForm" transition="createPersonCustomer"
+                                extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreatePersonCustForm">
+                            <field name="roleTypeId"><default-field><hidden/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                    <!-- more confusing than helpful, best to always use New Sales Account:
+                    <container-dialog id="CreateOrganizationDialog" button-text="Organization Customer">
+                        <form-single name="CreateOrganizationForm" transition="createOrganization"
+                                extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreateOrganizationForm"/>
+                    </container-dialog>
+                    -->
 
-        <container-dialog id="CreateAccountDialog" button-text="New Sales Account (Organization Customer)">
-            <form-single name="CreateAccountForm" transition="createAccount"
-                    extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreateAccountForm"/>
-        </container-dialog>
-        <container-dialog id="CreateContactDialog" button-text="New Sales Contact">
-            <form-single name="CreateContactForm" transition="createContact"
-                    extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreateContactForm"/>
-        </container-dialog>
+                    <container-dialog id="CreateAccountDialog" button-text="Sales Account (Organization Customer)">
+                        <form-single name="CreateAccountForm" transition="createAccount"
+                                extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreateAccountForm"/>
+                    </container-dialog>
+                    <container-dialog id="CreateContactDialog" button-text="Sales Contact">
+                        <form-single name="CreateContactForm" transition="createContact"
+                                extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreateContactForm"/>
+                    </container-dialog>
 
-        <link url="../CustomerData" text="Customer Data"/>
+                    <link url="../CustomerData" text="Customer Data"/>
+                </button-menu>
+                <link url="../CustomerData" text="Customer Data" btn-type="default"/>
+            </container>
+        </row-col></container-row>
 
-        <link url="https://docs.opensearch.org/latest/query-dsl/full-text/query-string/#query-string-syntax"
-                url-type="plain" link-type="anchor" target-window="_blank" text="Search String Reference"/>
-        <form-single name="OuterSearchForm" extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#OuterSearchForm"/>
-
-        <form-list name="CustomerListForm" list="documentList" skip-form="true" header-dialog="true"
+        <form-list name="CustomerListForm" list="documentList" skip-form="true" header-dialog="true" peek-url="../EditCustomer"
                 extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#PartyListForm">
             <field name="pseudoId"><default-field><link url="editCustomer" text="${pseudoId}" link-type="anchor"/></default-field></field>
             <field name="combinedName"><default-field><link url="editCustomer" text="PartyNameOnlyTemplate" text-map="party" link-type="anchor"/></default-field></field>

@@ -9,14 +9,15 @@ services: [mantle.order.OrderServices.create#Order, mantle.order.OrderServices.a
 requires: [screen-use]
 risk: confirm
 ---
-A sales order is entered on Marble's Order screens, as the signed-in user: Create Sales Order on Find Order makes an
+A sales order is entered on Marble's Order screens, as the signed-in user: Sales Order in Find Order's New menu makes an
 Open order for a store, a vendor organization, a facility and a customer, and its Order Detail page adds the product
 items. Placing it and approving it are separate steps the user confirms each; this skill stops before them.
 
 ## Steps
 1. Find the customer first: the Customer drop-down searches by name (two letters or more). One match is the customer;
    several: the user picks; none: ask before creating a customer (that is its own step, on Customer or Party).
-2. `screen go=/apps/marble/Order/FindOrder?orderType=Sales`, then `do Create Sales Order`.
+2. `screen go=/apps/marble/Order/FindOrder?orderType=Sales`, then `do New`: the menu opens at its first item, Sales
+   Order, and `key Enter` opens its dialog.
 3. `set` in the dialog: Store first (Vendor Org and Facility follow it and list only what fits), then Vendor Org and
    Facility when the store does not fill them, then Customer. Their Order ID, Ship Before Date and Delivery Date only
    when the user gave them; leave the priority as it is.

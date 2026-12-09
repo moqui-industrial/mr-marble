@@ -65,11 +65,20 @@ The regression suite (`test/`):
 - `RecordCodes`: as a `MarbleErpSell` user with authorization on, the palette's record codes (`so <id>`, `so`, `so <name>`, a
   bare id) answer the order, its find and the filtered find, never another organization's order nor an area the user is
   not given (`iv`); the Organization screen's Choose sets the active organization and refuses another one.
+- `FindOrderQueues`: Find Order's queues (the seeded saved finds with `template/order/OrderQueues.js`) each find their spec
+  orders, late and delivered-not-billed included; the quick filter by id (an `_` itself), their ref and party name; one qvt
+  render (the queues, the part-level selection, the peek key); the selection's actions on order parts (a refused status, a
+  Send of a sales order refused, one part of two held alone).
+- `ListPresets`: every Marble preset names a list of its screen and that list's fields, listed for ADMIN and the full
+  group; the selected-row actions of Find Return and Find Request, one done and one refused by status each.
+- `ListAccess`: as a `MarbleErpSell` and `MarbleErpWork` user with authorization on, Find Order's selection approves the
+  user's organization's order and answers another organization's not found; Find Request's answers a hidden HR case not
+  found; a queue's count leaves the other organization's order out.
 - `ScreenReport`: lists every screen with whether a sweep, a targeted spec or the browser smoke reaches it, and its
   companion files; ignored unless `mrss_screen_report` names the file. The checklist in `../plan/MIGRATION-STATUS.md` is
   ticked by hand.
 
-Tests disable authz around features, but for `MarbleAccess`, which checks it. Passing does not establish production
+Tests disable authz around features, but for `MarbleAccess`, `RecordCodes` and `ListAccess`, which check it. Passing does not establish production
 authorization, organization isolation, CSRF enforcement, every browser interaction or physical printing.
 
 ## Client specs

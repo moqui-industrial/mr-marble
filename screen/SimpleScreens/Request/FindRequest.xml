@@ -27,82 +27,160 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
+    <!-- The selected requests (row-selection, MR-Upgrade §5.3): each on its own, with a message for each; one hidden from the
+        user (SEC-DAT-98) or not in a status the action starts from is refused here. The status is set as Edit Request sets it
+        (update#Request). The find is kept (keep). -->
+    <transition name="actOnSelected">
+        <parameter name="selectedRequestIds"/><parameter name="selectedAction"/><parameter name="keep"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const scope = ec.resource.script('component://mr-marble/template/party/RecordScope.js')
+            const open = ['ReqSubmitted', 'ReqReviewed', 'ReqInProgress', 'ReqWaitingCustomer', 'ReqOnHold']
+            const ACTIONS = {
+                submit: {verb: 'submitted', from: ['ReqDraft'], statusId: 'ReqSubmitted'},
+                review: {verb: 'reviewed', from: ['ReqSubmitted'], statusId: 'ReqReviewed'},
+                start: {verb: 'started', from: ['ReqSubmitted', 'ReqReviewed', 'ReqWaitingCustomer', 'ReqOnHold'], statusId: 'ReqInProgress'},
+                hold: {verb: 'held', from: ['ReqSubmitted', 'ReqReviewed', 'ReqInProgress'], statusId: 'ReqOnHold'},
+                complete: {verb: 'completed', from: open, statusId: 'ReqCompleted'},
+                cancel: {verb: 'cancelled', from: ['ReqDraft'].concat(open), statusId: 'ReqCancelled'}
+            }
+            const action = ACTIONS[selectedAction]
+            if (action == null) {
+                ec.message.addError(`No action ${selectedAction} on requests`)
+            } else {
+                selection.run(selection.byStatus(selectedRequestIds, {entityName: 'mantle.request.Request', idField: 'requestId',
+                    label: (requestId) => `Request ${requestId}`, from: action.from, hidden: (requestId) => scope.requestHidden(requestId),
+                    service: 'mantle.request.RequestServices.update#Request',
+                    parameters: (request) => ({requestId: request.requestId, statusId: action.statusId})}), action.verb)
+            }
+            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindRequest')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
+
     <actions>
         <set field="partyId" from="partyId || findPartyId"/>
+
+        <!-- the queues (saved finds) with their counts, the overdue and quick filter conditions, the find kept by the
+            selected-row actions -->
+        <script><![CDATA[
+            const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            const cf = ec.entity.conditionFactory
+            // a confidential HR case is never in Marble's request finds (SEC-DAT-98), nor counted
+            const listCondition = (p) => {
+                const parts = [cf.makeCondition('requestTypeEnumId', 'not-equals', 'RqtHrCase', true)]
+                if (p.onlyOverdue === 'true') parts.push(cf.makeCondition('responseRequiredDate', 'less', ec.user.nowTimestamp))
+                const quick = listFind.quickCondition(p.quickFilter, ['requestId', 'requestName'], [])
+                if (quick) parts.push(quick)
+                return cf.makeCondition(parts, 'and')
+            }
+            queueLinks = listFind.queueLinks([{id: 'MARBLE_REQ_REVIEW', label: 'To review'}, {id: 'MARBLE_REQ_PROGRESS', label: 'In progress'},
+                    {id: 'MARBLE_REQ_WAITING', label: 'Waiting'}, {id: 'MARBLE_REQ_OVERDUE', label: 'Overdue'}, {id: 'MARBLE_REQ_DRAFTS', label: 'Drafts'}],
+                formListFindId, (id) => listFind.queueFind('mantle.request.RequestAndParty', id, {keyFields: 'requestId',
+                    more: (p, find) => find.condition(listCondition(p))}).count(), {cacheName: 'FindRequest'})
+            requestListCondition = listCondition({onlyOverdue, quickFilter})
+            keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
+        ]]></script>
     </actions>
     <widgets>
-        <container-dialog id="NewRequestContainer" button-text="New Request">
-            <form-single name="NewRequestForm" transition="createRequest">
-                <field name="customerPartyId"><default-field title="Customer">
-                    <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"
-                            parameter-map="{roleTypeId:'Customer'}"/></drop-down>
-                </default-field></field>
-                <field name="productStoreId"><default-field title="Store">
-                    <drop-down allow-empty="true">
-                        <entity-options key="${productStoreId}" text="${productStoreId}: ${storeName}">
-                            <entity-find entity-name="mantle.product.store.ProductStore">
-                                <order-by field-name="storeName"/></entity-find></entity-options>
-                    </drop-down>
-                </default-field></field>
-                <field name="rootWorkEffortId"><default-field title="Project">
-                    <drop-down allow-empty="true">
-                        <entity-options key="${workEffortId}" text="WorkEffortNameTemplate">
-                            <entity-find entity-name="mantle.work.effort.WorkEffortAndParty">
-                                <econditions combine="or">
-                                    <econdition field-name="visibilityEnumId" operator="in" value="WevGeneral,WevAllUsers"/>
-                                    <econditions><date-filter/><econdition field-name="partyId" from="ec.user.userAccount.partyId"/></econditions>
-                                </econditions>
-                                <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
-                                <order-by field-name="workEffortId"/>
-                            </entity-find>
-                        </entity-options>
-                    </drop-down>
-                </default-field></field>
-                <field name="facilityId"><default-field title="Facility">
-                    <drop-down allow-empty="true">
-                        <entity-options key="${facilityId}" text="FacilityNameTemplate">
-                            <entity-find entity-name="mantle.facility.Facility" list="facilityList">
-                                <econdition field-name="facilityTypeEnumId" value="FcTpWarehouse"/>
-                                <order-by field-name="facilityName"/>
-                            </entity-find>
-                        </entity-options>
-                    </drop-down></default-field></field>
-                <field name="assignToPartyId"><default-field title="Assign To" tooltip="If empty will be assigned to current user">
-                    <drop-down><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
-                </default-field></field>
+        <!-- one line: the queues, then the quick filter and New (MR-Upgrade §5.3) -->
+        <container-row id="RequestListHead"><row-col lg="8" md="7">
+            <container id="RequestQueues" style="row">
+                <section-iterate name="RequestQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+        </row-col><row-col lg="4" md="5" style="text-right">
+            <container id="RequestListTools" style="row">
+                <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
+                    <!-- Enter finds: no button, so it takes one line -->
+                    <field name="quickFilter"><default-field title="Find" tooltip="Request id or name; Enter finds"><text-line size="24"/></default-field></field>
+                </form-single>
+                <container-dialog id="NewRequestContainer" button-text="New Request">
+                    <form-single name="NewRequestForm" transition="createRequest">
+                        <field name="customerPartyId"><default-field title="Customer">
+                            <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"
+                                    parameter-map="{roleTypeId:'Customer'}"/></drop-down>
+                        </default-field></field>
+                        <field name="productStoreId"><default-field title="Store">
+                            <drop-down allow-empty="true">
+                                <entity-options key="${productStoreId}" text="${productStoreId}: ${storeName}">
+                                    <entity-find entity-name="mantle.product.store.ProductStore">
+                                        <order-by field-name="storeName"/></entity-find></entity-options>
+                            </drop-down>
+                        </default-field></field>
+                        <field name="rootWorkEffortId"><default-field title="Project">
+                            <drop-down allow-empty="true">
+                                <entity-options key="${workEffortId}" text="WorkEffortNameTemplate">
+                                    <entity-find entity-name="mantle.work.effort.WorkEffortAndParty">
+                                        <econditions combine="or">
+                                            <econdition field-name="visibilityEnumId" operator="in" value="WevGeneral,WevAllUsers"/>
+                                            <econditions><date-filter/><econdition field-name="partyId" from="ec.user.userAccount.partyId"/></econditions>
+                                        </econditions>
+                                        <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
+                                        <order-by field-name="workEffortId"/>
+                                    </entity-find>
+                                </entity-options>
+                            </drop-down>
+                        </default-field></field>
+                        <field name="facilityId"><default-field title="Facility">
+                            <drop-down allow-empty="true">
+                                <entity-options key="${facilityId}" text="FacilityNameTemplate">
+                                    <entity-find entity-name="mantle.facility.Facility" list="facilityList">
+                                        <econdition field-name="facilityTypeEnumId" value="FcTpWarehouse"/>
+                                        <order-by field-name="facilityName"/>
+                                    </entity-find>
+                                </entity-options>
+                            </drop-down></default-field></field>
+                        <field name="assignToPartyId"><default-field title="Assign To" tooltip="If empty will be assigned to current user">
+                            <drop-down><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
+                        </default-field></field>
 
-                <field name="priority"><default-field>
-                    <drop-down no-current-selected-key="5"><option key="1"/><option key="2"/><option key="3"/><option key="4"/>
-                        <option key="5"/><option key="6"/><option key="7"/><option key="8"/><option key="9"/></drop-down>
-                </default-field></field>
-                <field name="responseRequiredDate"><default-field title="Due Date">
-                    <date-time type="date-time"/></default-field></field>
-                <field name="requestTypeEnumId"><default-field title="Type">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="RequestType"/><set field="noCurrentSelectedKey" value="RqtSupport"/>
-                    </widget-template-include>
-                </default-field></field>
-                <!-- from null: the find's statusId (a list of statuses) is not a new request's; the drop-down's default applies -->
-                <field name="statusId" from="null"><default-field title="Initial Status">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                        <set field="statusTypeId" value="Request"/><set field="noCurrentSelectedKey" value="ReqSubmitted"/></widget-template-include>
-                </default-field></field>
+                        <field name="priority"><default-field>
+                            <drop-down no-current-selected-key="5"><option key="1"/><option key="2"/><option key="3"/><option key="4"/>
+                                <option key="5"/><option key="6"/><option key="7"/><option key="8"/><option key="9"/></drop-down>
+                        </default-field></field>
+                        <field name="responseRequiredDate"><default-field title="Due Date">
+                            <date-time type="date-time"/></default-field></field>
+                        <field name="requestTypeEnumId"><default-field title="Type">
+                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                <set field="enumTypeId" value="RequestType"/><set field="noCurrentSelectedKey" value="RqtSupport"/>
+                            </widget-template-include>
+                        </default-field></field>
+                        <!-- from null: the find's statusId (a list of statuses) is not a new request's; the drop-down's default applies -->
+                        <field name="statusId" from="null"><default-field title="Initial Status">
+                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
+                                <set field="statusTypeId" value="Request"/><set field="noCurrentSelectedKey" value="ReqSubmitted"/></widget-template-include>
+                        </default-field></field>
 
-                <field name="requestName"><default-field title="Request Name"><text-line size="60"/></default-field></field>
-                <field name="description"><default-field title="Description"><text-area rows="10"/></default-field></field>
+                        <field name="requestName"><default-field title="Request Name"><text-line size="60"/></default-field></field>
+                        <field name="description"><default-field title="Description"><text-area rows="10"/></default-field></field>
 
-                <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
+                        <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </container>
+        </row-col></container-row>
 
+        <!-- one line a row (MR-Upgrade §5.3): id, name, status, priority, the customer, due date and assignee; the rest in the
+            picker -->
         <form-list name="ListRequests" list="requestList" skip-form="true" header-dialog="true"
-                select-columns="true" saved-finds="true" show-page-size="true">
+                select-columns="true" saved-finds="true" show-page-size="true" row-open-field="requestId">
             <entity-find entity-name="mantle.request.RequestAndParty" list="requestList" distinct="true">
                 <search-form-inputs default-order-by="priority,requestDate">
-                    <default-parameters statusId="ReqDraft,ReqSubmitted,ReqReviewed,ReqInProgress" statusId_op="in"/></search-form-inputs>
+                    <!-- the quick filter finds in every status -->
+                    <default-parameters statusId="${quickFilter ? '' : 'ReqDraft,ReqSubmitted,ReqReviewed,ReqInProgress'}" statusId_op="in"/>
+                </search-form-inputs>
                 <date-filter ignore="!partyId"/>
                 <!-- a confidential HR case is never in Marble's request finds (SEC-DAT-98) -->
                 <econdition field-name="requestTypeEnumId" operator="not-equals" value="RqtHrCase" or-null="true"/>
+                <!-- overdue, the quick filter (and the HR case rule again) -->
+                <econdition-object field="requestListCondition"/>
             </entity-find>
             <row-actions>
                 <!-- a request kept from the user inside their organizations shows no name or link (SEC-DAT-98) -->
@@ -112,6 +190,41 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="customerRp" from="partyList.find(it => it.roleTypeId == 'Customer')"/>
                 <set field="assigneeRp" from="partyList.find(it => it.roleTypeId == 'Assignee')"/>
             </row-actions>
+            <row-selection id-field="requestId" parameter="selectedRequestIds" list-mode="true">
+                <action><form-single name="SubmitSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'submit'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Submit"><submit/></default-field></field>
+                </form-single></action>
+                <action><form-single name="ReviewSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'review'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Reviewed"><submit/></default-field></field>
+                </form-single></action>
+                <action><form-single name="StartSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'start'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Start"><submit/></default-field></field>
+                </form-single></action>
+                <action><form-single name="HoldSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'hold'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Hold"><submit/></default-field></field>
+                </form-single></action>
+                <action><form-single name="CompleteSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'complete'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Complete"><submit/></default-field></field>
+                </form-single></action>
+                <action><form-single name="CancelSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'cancel'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Cancel"><submit type="danger" confirmation="Cancel the selected requests?"/></default-field></field>
+                </form-single></action>
+            </row-selection>
+            <field name="onlyOverdue"><header-field title="Overdue">
+                <check><option key="true" text="Due date passed"/></check>
+            </header-field></field>
             <!-- called findPartyId instead of partyId so form-list.entity-find doesn't automatically select partyId
                 (don't want unless querying by partyId to avoid duplicate records from the RequestParty join) -->
             <field name="findPartyId"><header-field title="Party">
@@ -126,19 +239,19 @@ along with this software (see the LICENSE.md file). If not, see
                 </drop-down>
             </header-field></field>
 
-            <field name="priority">
+            <field name="priority" print-width="3" print-width-type="characters">
                 <header-field show-order-by="true" title="Pri">
                     <drop-down allow-empty="true"><option key="1"/><option key="2"/><option key="3"/><option key="4"/>
                         <option key="5"/><option key="6"/><option key="7"/><option key="8"/><option key="9"/></drop-down>
                 </header-field>
                 <default-field><display/></default-field>
             </field>
-            <field name="requestId">
-                <header-field title="ID"><text-find size="10" hide-options="true"/></header-field>
+            <field name="requestId" print-width="10" print-width-type="characters">
+                <header-field title="ID" show-order-by="true"><text-find size="10" hide-options="true"/></header-field>
                 <conditional-field condition="rowHidden"><display text="${requestId}"/></conditional-field>
                 <default-field><link url="editRequest" text="${requestId}" link-type="anchor"/></default-field>
             </field>
-            <field name="requestName">
+            <field name="requestName" print-width="30" print-width-type="percent">
                 <header-field title="Name" show-order-by="true"><text-find size="30"/></header-field>
                 <conditional-field condition="rowHidden"><display text="Not available"/></conditional-field>
                 <default-field><link url="editRequest" text="${requestName}" link-type="anchor"/></default-field>
@@ -185,7 +298,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>
-            <field name="statusId">
+            <field name="statusId" print-width="12" print-width-type="percent">
                 <header-field title="Status" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
                         <set field="statusTypeId" value="Request"/><set field="allowEmpty" value="true"/>
@@ -202,12 +315,12 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>
             <field name="requestDate">
-                <header-field title="Request Date" show-order-by="true"><date-period allow-empty="true"/></header-field>
-                <default-field><display/></default-field>
+                <header-field title="Requested" show-order-by="true"><date-period allow-empty="true"/></header-field>
+                <default-field><display format="yyyy-MM-dd"/></default-field>
             </field>
             <field name="responseRequiredDate">
-                <header-field title="Due Date" show-order-by="true"><date-period allow-empty="true"/></header-field>
-                <default-field><display/></default-field>
+                <header-field title="Due" show-order-by="true"><date-period allow-empty="true"/></header-field>
+                <default-field><display format="yyyy-MM-dd"/></default-field>
             </field>
 
             <field name="customerPartyId" from="customerRp?.partyId"><default-field title="Customer">
@@ -219,13 +332,17 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
 
-            <form-list-column><field-ref name="priority"/></form-list-column>
-            <form-list-column><field-ref name="requestDate"/><field-ref name="responseRequiredDate"/></form-list-column>
-            <form-list-column><field-ref name="requestName"/><field-ref name="requestId"/></form-list-column>
-            <form-list-column><field-ref name="productStoreId"/><field-ref name="rootWorkEffortId"/><field-ref name="facilityId"/></form-list-column>
-            <form-list-column><field-ref name="requestTypeEnumId"/></form-list-column>
-            <form-list-column><field-ref name="statusId"/><field-ref name="requestResolutionEnumId"/></form-list-column>
-            <form-list-column><field-ref name="customerPartyId"/><field-ref name="assignToPartyId"/></form-list-column>
+            <columns>
+                <column><field-ref name="requestId"/></column>
+                <column><field-ref name="requestName"/></column>
+                <column><field-ref name="statusId"/></column>
+                <column><field-ref name="priority"/></column>
+                <column><field-ref name="customerPartyId"/></column>
+                <column><field-ref name="responseRequiredDate"/></column>
+                <column><field-ref name="assignToPartyId"/></column>
+                <column><field-ref name="requestTypeEnumId"/></column>
+                <column><field-ref name="requestDate"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>
