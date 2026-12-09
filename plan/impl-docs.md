@@ -28,9 +28,12 @@ receipt `W`→`F`, Finish pick `m`→`F`; Rates & Labels `L`→`B`; Bulk Picklis
 presses a changed key (the walks press `h`, `r`, `m`).
 
 **After the terminal and projects branches merged**: Order Detail's Sent `t` → `S` (Send, as on invoices) and Edit
-Payment's Void payment and invoices `V` → `X` (Cancel for good, as the invoice's Cancel with payments). Left to another
-worker: Task Summary's Reassign `A` → `I` (`A` is Apply everywhere; `I` is Assign) and Clock in `w` → `W` (`w` is Receive
-everywhere).
+Payment's Void payment and invoices `V` → `X` (Cancel for good, as the invoice's Cancel with payments). Pending the
+terminal2 batch's merge, which applies them on its branch: Task Summary's Reassign `A` → `I` (`A` is Apply everywhere; `I`
+is Assign) and Clock in `w` → `W` (`w` is Receive everywhere); docs/Codes-and-Keys.md already shows them.
+
+**Status-bar keys (fw4).** Edit Invoice's status bar has `shortcuts="InvoiceApproved:a, InvoiceFinalized:F"`, so Approve
+and Finalize have their keys. Order Detail's bar is read only (its status actions are keyed buttons), so it has none.
 
 The rest of the projects branch's letters fit: `m` Assign to me, `D` Set due, `M` Move to project, `t` timer, `E`
 Edit, `y` Clone, `Q` To request, `T` Make task, `i` Bill project and Time and billing.
@@ -66,14 +69,23 @@ any payment method file, payees' account numbers) and the send and cancel of a f
 - Setup is denied the screen: artifact group `MarbleBankFiles` with an `AUTHZT_DENY` row and its bundle row
   (`data/ZmeMarbleErpSetupPermissionData.xml`, seed, so an existing database gets it). Full, `MarbleErpAdmin` and
   `ADMIN` keep it through the root's ALWAYS.
-- Every request, the screen's and each transition's, passes `check#BankAccess` read for the payment method first (the
-  screen's `always-actions`).
+- Every request, the screen's, each transition's and the list's own `actions/FileList`, passes `check#BankAccess` read
+  for the payment method first (the screen's `always-actions`, `PaymentMethodFiles.js` `requireRead`, which throws, as a
+  `<return error>` there would not stop the implicit `actions` transition). The file types the rows read are found there
+  too, as `actions/FileList` runs the row-actions without the screen's actions (it failed on them before).
 - Send, cancel and download act only on a file of that payment method, for a payment run approver of its organization
   (`template/account/PaymentMethodFiles.js` `fileOf`: `BANK_FILE_UNAVAILABLE`, `check#BankAccess` runApprove), as
   generating a file needs.
 - A Money ALWAYS grant on the screen was tried and dropped: the Party screens above it read the payment method in their
   always-actions, which a Money member has no grant for, so Money still cannot open the files. A Money path under
   Accounting is left (MR-Upgrade §11).
+
+## Seed rather than seed-initial
+
+Quick Search's grant in `MarbleErpApp` moved from `ZmeMarbleErpSetupData.xml` (seed-initial) to the seed file
+`ZmeMarbleErpShellSeedData.xml`, and the screens' help rows (`ScreenDocument`, which name mr-mantle `docs/screen/` since
+Dec 5) from `SimpleScreensSetupData.xml` to the new seed file `SimpleScreensDocumentData.xml`, so a database made before
+gets both on its next seed load (docs/Upgrading.md).
 
 ## Tests
 
@@ -87,3 +99,7 @@ any payment method file, payees' account numbers) and the send and cancel of a f
   cancel, the bank's own Full user downloading; checked to fail on the old screen and data), with `MarbleAccess`,
   `OrderDetailActions`, `RecordPeek`, `MoneyRecords` and `FindWorkQueues`: 22 of 22. `lint --screens`: 0 keys that never
   act. No skill names the changed letters.
+- After the review: `PaymentMethodFiles` 2 of 2 (a new feature: another payment method's file named with the bank's own
+  refused `BANK_FILE_UNAVAILABLE`, a reader without `PAYMENT_RUN_APPROVE` refused the download, `actions/FileList`
+  refused to another organization's Full user and answering the bank's own). The `actions/FileList` case passes with
+  the old `<return error>` too under the test renderer, so it guards the answer, not the difference.

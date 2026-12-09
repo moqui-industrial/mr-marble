@@ -9,7 +9,8 @@
 Marble ERP is the ERP application of Moqui on [MR Moqui](https://github.com/moqui/mr-moqui), the Moqui framework in
 Rust: **the one compact app for people who know the business and the system**, who want every record within a few
 keystrokes and would rather have speed than guidance. It plans and manages businesses that produce goods and services
-and sell to individuals (B2C) and organizations (B2B), on [Mantle](https://github.com/moqui/mr-mantle)'s data.
+and sell to individuals and organizations, on [Mantle](https://github.com/moqui/mr-mantle)'s data, from procure to pay
+and order to cash.
 
 | | [IronStone BOSS](https://github.com/moqui/mr-boss) | Marble ERP |
 | --- | --- | --- |
@@ -29,9 +30,6 @@ same record in the other. Marble does not depend on BOSS. This repository has it
   them (`component://mr-marble/screen/SimpleScreens/...`), and takes their changes as they come.
 - **My Account**: a person's own messages, calendar, tasks, requests, time entries, expenses and account settings,
   at `/qapps/my`.
-
-Its activities are in three categories by the primary roles in the system, Internal, Supplier and Customer, combined
-into end to end flows such as Procure to Pay and Order to Cash.
 
 ![The Marble ERP dashboard: customer, internal and supplier activities side by side.](docs/images/marble-dashboard.png)
 
@@ -79,7 +77,7 @@ Read mr-moqui's [AGENTS.md](https://github.com/moqui/mr-moqui/blob/master/AGENTS
 The suites and their specs are in [test/README.md](test/README.md). The help on the order, invoice, payment,
 shipment and GL account screens is Mantle's reference notes, in mr-mantle's
 [docs/screen/](https://github.com/moqui/mr-mantle/tree/master/docs/screen), attached to the screens in
-`data/SimpleScreensSetupData.xml`. The skills an agent uses on Marble's screens are in `skill/`, checked by
+`data/SimpleScreensDocumentData.xml`. The skills an agent uses on Marble's screens are in `skill/`, checked by
 `moqui test mr-marble --skills` against `test/skill-retrieval.json`.
 
 ## Coming from Moqui Java

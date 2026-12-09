@@ -376,7 +376,7 @@ phases do not wait for them. Density needs none: compact is a group preference (
 | | Need | For | Built |
 | --- | --- | --- | --- |
 | F1 | Read-only fields as label and value text under compact density, no box | Record headers at a third of the height | Built (mr-moqui `plans/MR-Upgrade-Framework.md`, batch fw2) |
-| F2 | A key on a link, button or dialog (`shortcut`), registered in the browser's key scope and its `?` list, and shown on the terminal's key line | Record action keys in both clients | Built (fw1); a `status-bar`'s transitions take no key yet |
+| F2 | A key on a link, button or dialog (`shortcut`), registered in the browser's key scope and its `?` list, and shown on the terminal's key line | Record action keys in both clients | Built (fw1); a `status-bar`'s keys (`shortcuts`) in fw4 |
 | F3 | Row keys on a browser list: move, open, edit, select, find | The terminal has them; the browser has none for a plain list | Built (fw3) |
 | F4 | The terminal reads the apps' `keymap` chords | Go-to keys in the terminal | Built (fw1) |
 | F5 | Next and previous record over the last find's result | `[` and `]` on a record, in both clients | Built (fw2), over the page the list showed |
@@ -384,6 +384,12 @@ phases do not wait for them. Density needs none: compact is a group preference (
 | F7 | A dialog that stays open after a successful create | Entering several records in a row | Built (fw3): `keep-open`, `keep-values` |
 | F8 | A nested section inside a list cell draws in the terminal | Open in the review notes; Marble can also stop using the pattern | Not needed: Marble's list cells hold links and labels, no container ([impl-notes](impl-notes.md)); still worth having for new screens |
 | F9 | A search drop-down with `min-length="0"` lists its choices before typing | Open in the review notes; hurts every GL account and product field | Existed: fixed in both clients before phase 0 |
+
+The record passes asked for more, which mr-moqui built as batch fw4 (`plans/MR-Upgrade-Framework.md`, Fixes from the
+record passes): a `status-bar`'s keys (`shortcuts`), a dialog named by `_openDialog` opened in the terminal and in a
+server-static browser screen, a form's `focus-field` after its own submit in both clients, a box that remembers how the
+user left it, plain HTML's `accesskey` on a dialog's button, no extra terminal line for a blank text in a list cell, and a
+`field-row-big`'s title as its row's label in the terminal; the lint now reads `template/` for the TUI worklist.
 
 ## 6. What to port, by area
 
@@ -760,16 +766,13 @@ the project billing services, and the generic order batch (new). Added in Mantle
   group member) was done only for the lead tasks and a few screens per area ([MIGRATION-STATUS](MIGRATION-STATUS.md),
   The screen pass by area). mr-marble's regression suite is over its 5 s budget; the user agreed to raise it to the
   measured share.
-- **Framework.** A `status-bar`'s transitions take no `shortcut` (Approve and Finalize on Edit Invoice; Order Detail's
-  bar is read only for it). The terminal does not reopen a dialog from `_openDialog` (a settlement or posting review,
-  a saved proposal: the key opens it again), and the browser did not for Edit Supplier's Buying profile. A form's
-  `focus-field` after its own submit (the entry rows of orders, prices and receipts). A box's collapsed state is not
-  remembered (`container-box initial`). Plain HTML writes no `accesskey` on a dialog's button. `peek` is carried in a
-  screen's URLs. No column set by window width. The terminal draws no shell indicator (the organization chip) and its
-  quick create has no record to prefill from. A blank text beside a link in a list cell takes a second terminal line;
-  a `field-row-big`'s titles do not draw in the terminal; the lint does not read `template/`. A disabled link in a qvt
-  list row shows the first row's text. Home: no pin or count of a saved find and no server list of recent records.
-  `m-record-band` and `m-action-row` have no CSS.
+- **Framework.** Left in mr-moqui: a form-list's `focus-field`; no column set by window width; `peek` carried in a
+  screen's URLs; the terminal draws no shell indicator (the organization chip) and its quick create has no record to
+  prefill from; home has no pin or count of a saved find and no server list of recent records. What fw4 built is for
+  Marble to use where it has not yet: Edit Invoice's Approve `a` and Finalize `F` are its status bar's keys, but Order
+  Detail's bar stays read only beside its keyed buttons; the pages that say "a review is waiting" could drop the text now
+  that both clients open the dialog; a box remembers only with an `id`, which most of the record screens' side boxes do
+  not have. `m-record-band` and `m-action-row` have no CSS.
 - **Orders.** Notes and order part parties are direct writes (no Mantle service). Approve has a key only without
   approval warnings. Tier B: the approval rules, quotes, resending the confirmation, shipments on the order; tier C:
   recurring orders. The two billing queues are not counted.
@@ -794,7 +797,8 @@ the project billing services, and the generic order batch (new). Added in Mantle
   project only); Party Time reads entries by an entity
   find; Project Summary keeps its browser-only bars; no cross-project unbilled queue; Request Resolve and Convert,
   rates' which-rate, task labels and repeat (C).
-- **Keys.** Task Summary's Reassign `A` → `I` and Clock in `w` → `W`, to match the scheme ([impl-docs](impl-docs.md)).
+- **Keys.** Task Summary's Reassign `A` → `I` and Clock in `w` → `W`, applied on the terminal2 batch's branch, pending its
+  merge ([impl-docs](impl-docs.md)).
 - **Money group and bank files.** A bank's payment files (Party › Payment Method › Files) are guarded and denied to
   Setup, but a Money member cannot open them either (the Party screens above them read the payment method without a
   grant of Money's); they are Full's. A Money path to them, under Accounting, is left.
