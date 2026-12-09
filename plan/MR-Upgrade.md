@@ -1,6 +1,7 @@
 # MR Upgrade: Marble ERP as the power-user app
 
-Dec 5, 2026 — first draft, with the decisions of §4 made the same day. Nothing here is built.
+Dec 5, 2026 — first draft, with the decisions of §4 made the same day. Phases 0 to 5 were built on Dec 9, 2026;
+[11 Implementation status](#11-implementation-status) says what was built, what was left and what was decided on the way.
 
 Marble ERP came to MR Moqui as a port of the Moqui Java application. IronStone BOSS has since been built beside it on
 the same Mantle data: sixteen apps, each for a role, designed to be easy to learn. This plan gives Marble a purpose of
@@ -22,7 +23,7 @@ Sections: [1 Position](#1-position) · [2 Where Marble is today](#2-where-marble
 [4 Decisions](#4-decisions) · [5 UI direction](#5-ui-direction) ·
 [6 What to port, by area](#6-what-to-port-by-area) · [7 Work plan](#7-work-plan) ·
 [8 Tests and documents](#8-tests-and-documents) · [9 Open questions](#9-open-questions) ·
-[10 How this was researched](#10-how-this-was-researched)
+[10 How this was researched](#10-how-this-was-researched) · [11 Implementation status](#11-implementation-status)
 
 Paths without a component are in this repository. `mr-boss/...` and `mr-mantle/...` are the sibling repositories under
 `runtime/components/addon/`, and `docs/...` is mr-moqui's.
@@ -372,17 +373,23 @@ Marble's part is XML and data. These are the changes it would ask of mr-moqui, e
 framework and designed there before it is relied on. The first four carry most of the direction; the plan's early
 phases do not wait for them. Density needs none: compact is a group preference (D7).
 
-| | Need | For |
-| --- | --- | --- |
-| F1 | Read-only fields as label and value text under compact density, no box | Record headers at a third of the height |
-| F2 | A key on a link, button or dialog (`shortcut`), registered in the browser's key scope and its `?` list, and shown on the terminal's key line | Record action keys in both clients |
-| F3 | Row keys on a browser list: move, open, edit, select, find | The terminal has them; the browser has none for a plain list |
-| F4 | The terminal reads the apps' `keymap` chords | Go-to keys in the terminal |
-| F5 | Next and previous record over the last find's result | `[` and `]` on a record, in both clients |
-| F6 | `status-bar` without the confirmation, by attribute | Status changes that act at once |
-| F7 | A dialog that stays open after a successful create | Entering several records in a row |
-| F8 | A nested section inside a list cell draws in the terminal | Open in the review notes; Marble can also stop using the pattern |
-| F9 | A search drop-down with `min-length="0"` lists its choices before typing | Open in the review notes; hurts every GL account and product field |
+| | Need | For | Built |
+| --- | --- | --- | --- |
+| F1 | Read-only fields as label and value text under compact density, no box | Record headers at a third of the height | Built (mr-moqui `plans/MR-Upgrade-Framework.md`, batch fw2) |
+| F2 | A key on a link, button or dialog (`shortcut`), registered in the browser's key scope and its `?` list, and shown on the terminal's key line | Record action keys in both clients | Built (fw1); a `status-bar`'s keys (`shortcuts`) in fw4 |
+| F3 | Row keys on a browser list: move, open, edit, select, find | The terminal has them; the browser has none for a plain list | Built (fw3) |
+| F4 | The terminal reads the apps' `keymap` chords | Go-to keys in the terminal | Built (fw1) |
+| F5 | Next and previous record over the last find's result | `[` and `]` on a record, in both clients | Built (fw2), over the page the list showed |
+| F6 | `status-bar` without the confirmation, by attribute | Status changes that act at once | Existed: `confirm="false"` (Edit Return's Request) |
+| F7 | A dialog that stays open after a successful create | Entering several records in a row | Built (fw3): `keep-open`, `keep-values` |
+| F8 | A nested section inside a list cell draws in the terminal | Open in the review notes; Marble can also stop using the pattern | Not needed: Marble's list cells hold links and labels, no container ([impl-notes](impl-notes.md)); still worth having for new screens |
+| F9 | A search drop-down with `min-length="0"` lists its choices before typing | Open in the review notes; hurts every GL account and product field | Existed: fixed in both clients before phase 0 |
+
+The record passes asked for more, which mr-moqui built as batch fw4 (`plans/MR-Upgrade-Framework.md`, Fixes from the
+record passes): a `status-bar`'s keys (`shortcuts`), a dialog named by `_openDialog` opened in the terminal and in a
+server-static browser screen, a form's `focus-field` after its own submit in both clients, a box that remembers how the
+user left it, plain HTML's `accesskey` on a dialog's button, no extra terminal line for a blank text in a list cell, and a
+`field-row-big`'s title as its row's label in the terminal; the lint now reads `template/` for the TUI worklist.
 
 ## 6. What to port, by area
 
@@ -682,18 +689,32 @@ batch.
 
 ## 9. Open questions
 
-The questions of the first draft are decided in [4](#4-decisions). What is left:
+The questions of the first draft are decided in [4](#4-decisions). What is left, with what the implementation answered
+(Dec 9, 2026) under each:
 
 1. **Limits of direct edit.** D2 keeps it. Is there any change Marble should stop allowing directly, because BOSS
    users may be working the same order through a proposal at the same time?
+   *Answered by the revision guard, nothing stopped:* a line's row edit, its Calc and the proposal's Apply post the
+   order's revision (`expectedOrderRevision`), so an edit made against an order a proposal changed since, or the
+   reverse, is refused `REVISION_CHANGED` rather than lost ([impl-orders](impl-orders.md)).
 2. **Orders with no purpose.** Which `Sales*` services accept an order that Marble's old `create#Order` made
    (D10). To check in phase 3, not to decide.
+   *Checked:* once placed, such an order is a sales order to `approve#`, `hold#`, `clone#SalesOrder`,
+   `release#SalesOrderHold`, `cancel#SalesOrderRemainder` and the order change services, within the Sales scope; the
+   draft line services, `place#SalesOrder` and `update#SalesOrderFacility` refuse it, and an Open one is not seen. Marble
+   keeps the generic verbs for it ([impl-orders](impl-orders.md), Open question §9.2).
 3. **The ledger permission.** Its name, and whether it is in Mantle's permission data or Marble's (D12).
+   *Answered:* `ACCOUNTING_POSTED_EDIT`, in Mantle's seed data (`data/10-seed/Accounting.xml`), since the check is in
+   Mantle's services (`PostingGuard.js` `requirePostedEdit`) ([impl-access](impl-access.md)).
 4. **The record codes.** The list in [5.2](#52-the-shell) is a first proposal.
+   *Built as proposed*, the 25 codes ([impl-shell](impl-shell.md)); still open to change after use.
 5. **Compact across apps.** D7 makes compact a group preference, which applies to the user everywhere. If that turns
    out to be unwelcome in BOSS, the app-level setting (a `compact` value for a screen's `density`) is the fallback.
+   *Built as decided*, with the drawer closed by the same kind of preference (`QUASAR_LEFT_OPEN`, `TUI_DRAWER_OPEN`),
+   which also applies everywhere; not yet tried on users.
 6. **The conversation and files.** D4 is revisited after the record pass. The likely answer is that mr-boss adds its
    panels to Marble's root by a `screen-extend` when both are installed.
+   *Not revisited*: phase 6.
 
 ## 10. How this was researched
 
@@ -717,3 +738,102 @@ What was not done:
 - The Mantle services are named from their definitions; their script bodies were mostly not read.
 - BOSS's Admin screens (organizations, gateway connections) and several `.qvue` components were not opened.
 - The framework needs of §5.7 are candidates. Each was checked only as far as "the framework does not do this today".
+
+## 11. Implementation status
+
+Dec 9, 2026. Each batch's note in this folder has what it built, decided and left, with its tests.
+
+### Built
+
+| Phase | What was built | Notes |
+| --- | --- | --- |
+| 0 Ground | `MarbleErpFull` and one group per menu group with `MARBLE_USER_ORG`, compact by default (D3, D7); `ACCOUNTING_POSTED_EDIT` checked in Mantle (D12); the review notes' blockers (`appRoot`, the second picklist, the nested cells, `EventDetail`); F1 to F5 and F7 built in mr-moqui | [impl-access](impl-access.md), [impl-notes](impl-notes.md), mr-moqui `plans/MR-Upgrade-Framework.md` |
+| 1 Shell | Record codes, palette actions, twelve quick-create kinds, 22 go-to keys, the Organization screen and chip, menu groups, saved finds on the home; a `context` line on 96 record screens and `peek` on eight | [impl-shell](impl-shell.md), [impl-context](impl-context.md) |
+| 2 Lists | Every find one line a row, with queues (seeded saved finds), a quick filter, selection with per-row results, one New menu, `row-open-field`, totals and peek | [impl-lists-a](impl-lists-a.md), [impl-lists-b](impl-lists-b.md) |
+| 3 Orders and money | Order Detail and Edit Invoice/Payment as one-page records; holds with reasons and release; purpose-bound order verbs (D10) and `apply#OrderBatch`; price reasons and provenance; the order-change proposal (D2); invoice status through `change#InvoiceState`, bill entry, settlement across invoices; receiving from the order with the entry row, ship with readiness, pick, Un-Ship (`SHIPMENT_UNSHIP`), stock moves and adjustments through WTS | [impl-orders](impl-orders.md), [impl-money](impl-money.md), [impl-receiving](impl-receiving.md) |
+| 4 Terminal | The worklist cleared in the merged areas, stacked list columns flattened, entry loops checked; one key scheme across the records; skills for the lead tasks | [impl-terminal](impl-terminal.md), [impl-docs](impl-docs.md) |
+| 5 The other areas | Returns with ceilings and settlement, customer credit, the supplier profile, prices, terms and duplicate find; prices through `PriceServices`, the bulk price change and the product lifecycle; journal entries, GL accounts, period close, budgets, preferences and bank lines through Mantle; assets scoped and their status actions, shipping tier B, BOMs and production orders beside legacy runs (D6); projects, tasks, requests, time and My Account through Mantle's access rules, Find Task's views (D13) | [impl-parties](impl-parties.md), [impl-catalog](impl-catalog.md), [impl-ledger](impl-ledger.md), [impl-stock](impl-stock.md), [impl-projects](impl-projects.md) |
+| 6 Later | Not started: the C ports, the report builder mount (D8), the conversation and files (D4) | |
+
+Moved to Mantle under 6.14: the product lifecycle, the supplier duplicate find, the task and project access checks and
+the project billing services, and the generic order batch (new). Added in Mantle on the way: `unship#Shipment`,
+`change#StockStatus(es)`, `update#Budget`, `update#ReturnHeader`, `update#Container`, `submit#ExpenseInvoice`,
+`get#InvoiceCapabilities`, and `change#InvoiceState`'s `cancelWithPayments` and `reinstate`.
+
+### Left
+
+- **Validation.** No screen is ticked Validated: item 5 of the screen pass (every form in the browser as a non-ADMIN
+  group member) was done only for the lead tasks and a few screens per area ([MIGRATION-STATUS](MIGRATION-STATUS.md),
+  The screen pass by area). mr-marble's regression suite is over its 5 s budget; the user agreed to raise it to the
+  measured share.
+- **Framework.** Left in mr-moqui: a form-list's `focus-field`; no column set by window width; `peek` carried in a
+  screen's URLs; the terminal draws no shell indicator (the organization chip) and its quick create has no record to
+  prefill from; home has no pin or count of a saved find and no server list of recent records. What fw4 built is for
+  Marble to use where it has not yet: Edit Invoice's Approve `a` and Finalize `F` are its status bar's keys, but Order
+  Detail's bar stays read only beside its keyed buttons; the pages that say "a review is waiting" could drop the text now
+  that both clients open the dialog; a box remembers only with an `id`, which most of the record screens' side boxes do
+  not have. `m-record-band` and `m-action-row` have no CSS.
+- **Orders.** Notes and order part parties are direct writes (no Mantle service). Approve has a key only without
+  approval warnings. Tier B: the approval rules, quotes, resending the confirmation, shipments on the order; tier C:
+  recurring orders. The two billing queues are not counted.
+- **Invoices and payments.** Payment status through `update#Payment`, not `preview#`/`change#PaymentState`; the
+  invoice header and lines through `update#Invoice`/`update#InvoiceItem` (no stale guard); Edit Payment's
+  `cancel#PaymentAndInvoices` is the legacy service. Intercompany bills need a Mantle action. The quick-create New bill
+  still makes a draft, not `import#Bill`. A settlement is dated today. Tier B: bill hold and release, credit memo
+  application, the invoice batch.
+- **Ledger.** Org Settings' posting mappings (tier C), financial account edits and status, GL journals and Find
+  Transaction's selected Post (`post#AcctgTrans`) are direct or legacy. `noReconcile#`/`unreconcile#PaymentMethodTrans`
+  check nothing in Mantle (the screen checks `check#BankAccess`). A year is closed month by month (no bulk close).
+- **Stock and shipping.** Returns' and transfers' receipts, Pick Location Moves, Select Asset and Quick Move use the
+  legacy services; an outgoing shipment's lines are still item boxes; Shipment Detail is long at 80 × 24. No selection
+  on Physical Inventory, Find Run or Find Picklist. Box types, carrier methods, facility products and locations, legacy
+  runs and picklist statuses keep direct writes; production equipment and parties are not ported; return labels are
+  per package. Asset Calendar and Facility Calendar have browser-only parts.
+- **Returns and parties.** Return exceptions are only decided here; Find Return's Approve without a policy is refused;
+  Find Customer's create has no duplicate check; agreements and duplicates side by side (C); role deletes and party
+  notes are direct writes.
+- **Catalog.** Category and feature master data are direct writes; the category tree's guarded move (C).
+- **Work.** `create#Task` and `add#WorkEffortParty` check no access in Mantle (Marble's quick-add takes a visible
+  project only); Party Time reads entries by an entity
+  find; Project Summary keeps its browser-only bars; no cross-project unbilled queue; Request Resolve and Convert,
+  rates' which-rate, task labels and repeat (C).
+- **Keys.** Task Summary's Reassign `A` → `I` and Clock in `w` → `W`, applied on the terminal2 batch's branch, pending its
+  merge ([impl-docs](impl-docs.md)).
+- **Money group and bank files.** A bank's payment files (Party › Payment Method › Files) are guarded and denied to
+  Setup, but a Money member cannot open them either (the Party screens above them read the payment method without a
+  grant of Money's); they are Full's. A Money path to them, under Accounting, is left.
+
+### Decided on the way
+
+For the user to confirm or revisit; each note gives the reason.
+
+- **Access.** `MarbleErpFull` holds the 47 permissions an `ADMIN` member passes only by Mantle's bypass, and the
+  `*_ALL_ORGANIZATIONS` scopes and `ACCOUNTING_SELF_APPROVAL` stay `ADMIN`'s. `MARBLE_USER_ORG` is Marble's own filter
+  set (`MANTLE_USER_ORG` with missing aliases allowed, Facility left out), with an asset filter by owner or facility.
+  `MarbleErpAdmin` is kept, not retired, and gained `ACCOUNTING_POSTED_EDIT`, `SALES_VIEW`, `SALES_ORDER_EDIT`,
+  `PURCHASE_ORDER_EDIT` and `SHIPMENT_UNSHIP`. Sell holds both the edit and the approve permissions of orders (Mantle's
+  maker-checker only where an approval policy is on), and `SALES_TEAM_VIEW`; `COMMERCE_MERCHANDISE` is Sell's;
+  `CREDIT_HOLD_RELEASE` is Money's. Full and Work see every project of their organizations (`PROJECT_VIEW_ALL`), not
+  `ADMIN`'s every project, and manage those they see (`PROJECT_MANAGE`); these and Full's `RECORD_NOTE_ADMIN` are in the
+  seed file `ZmeMarbleErpSetupPermissionData.xml`. A task of no project is changed by `ADMIN` and by a holder of
+  `PROJECT_MANAGE` in its organization (Mantle's projects rule, which Marble and the REST root ask); BOSS Commons keeps
+  its own rule, the owner and the assignees. A bank's payment files are Full's, not Setup's. ([impl-access](impl-access.md), [impl-orders](impl-orders.md),
+  [impl-catalog](impl-catalog.md), [impl-projects](impl-projects.md))
+- **The posted-ledger tools.** The permission is Mantle's seed, so an existing database gets it; it applies to a
+  person's or an app's call, judged by the artifact stack, not a flag; deleting a draft transaction is not guarded.
+- **Orders.** `hold#Order`, not `hold#SalesOrder` (every order, purchase orders included, by the type's permission);
+  the status bar is read only and the statuses are keyed buttons; the price reason is a caller's parameter, not a
+  rule for every caller.
+- **Money.** Uncancel is Reinstate (`change#InvoiceState` `reinstate`, with a reason); cancel with payments is a new
+  guarded action; a payment's status stays on `update#Payment`; a selection's stale guard is read when it runs; Draft
+  bill is offered to all and refused by Mantle without `PAYABLE_EDIT`.
+- **Lists.** Queue counts are kept 60 s per user; the queues are seeded saved finds, so a seed load undoes an
+  administrator's edit of one.
+- **Stock.** Un-Ship has a permission of its own, Full's alone; quarantine is released only by its inspection; Ship is
+  confirmed on a list; the BOM screens are under Manufacturing.
+- **Catalog.** A rental's meters and maintenance are read-only (Mantle keeps them for equipment).
+- **Returns.** An authorized customer return's lines are read-only.
+- **Ledger.** A reason field is the confirmation of Post, Reverse, Close and Reopen; an approved budget changes only by
+  Revise.
+- **Keys.** One scheme: twenty letters fixed for every record, the rest one action within a part of Marble
+  ([Codes and keys](../docs/Codes-and-Keys.md)).
