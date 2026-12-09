@@ -22,9 +22,20 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="returnId" required="true"/>
     <parameter name="lookBackDays"/>
 
+    <!-- the service is chosen on the server: a customer return takes lines only while open, a product line through
+        save#ReturnItem (its lock and ceiling) and only a charge line through add#OrderItemToReturn -->
     <transition name="addOrderItemToReturn"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="addReturnHeader"/>
-        <if condition="isProductItemType == 'true' &amp;&amp; addReturnHeader != null &amp;&amp;
+        <if condition="addReturnHeader == null"><return error="true" message="Return ${returnId} not found"/></if>
+        <entity-find-one entity-name="mantle.order.OrderItem" value-field="addOrderItem">
+            <field-map field-name="orderId"/><field-map field-name="orderItemSeqId"/></entity-find-one>
+        <entity-find-one entity-name="moqui.basic.EnumGroupMember" value-field="addProductTypeMember" cache="true">
+            <field-map field-name="enumGroupEnumId" value="EngItemsProduct"/>
+            <field-map field-name="enumId" from="addOrderItem?.itemTypeEnumId ?? '_NA_'"/></entity-find-one>
+        <if condition="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(addReturnHeader)
+                &amp;&amp; !ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').policyLines(addReturnHeader)">
+            <return error="true" message="RETURN_NOT_OPEN: Return ${returnId} is authorized; its lines no longer change"/></if>
+        <if condition="addProductTypeMember != null &amp;&amp;
                 ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').policyLines(addReturnHeader)"><then>
             <service-call name="mantle.order.ReturnPolicyServices.save#ReturnItem"
                     in-map="{returnId:returnId, orderId:orderId, orderItemSeqId:orderItemSeqId, returnQuantity:returnQuantity,
@@ -76,7 +87,6 @@ along with this software (see the LICENSE.md file). If not, see
                     <set field="leftQuantity" from="ceiling ? ceiling.eligibleQuantity : (returnableQuantity != null ? ec.l10n.format(returnableQuantity, '#,##0.###') : '')"/>
                 </row-actions>
                 <field name="returnId"><default-field><hidden/></default-field></field>
-                <field name="isProductItemType" from="String(!!isProductItemType)"><default-field><hidden/></default-field></field>
                 <field name="orderId"><default-field><hidden/></default-field></field>
                 <field name="orderItemSeqId"><default-field><hidden/></default-field></field>
                 <field name="orderLink" print-width="16" print-width-type="characters"><default-field title="Order line">

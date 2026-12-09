@@ -25,6 +25,11 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="updateReturnItem"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
+        <!-- a customer return's lines change only while it is open, through save#ReturnItem -->
+        <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                .customerReturn(itemReturnHeader) &amp;&amp; !ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                .policyLines(itemReturnHeader)">
+            <return error="true" message="RETURN_NOT_OPEN: Return ${returnId} is authorized; its lines no longer change"/></if>
         <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
                 .policyLines(itemReturnHeader)"><then>
             <service-call name="mantle.order.ReturnPolicyServices.save#ReturnItem"
@@ -36,6 +41,11 @@ along with this software (see the LICENSE.md file). If not, see
     </actions><default-response url="."/></transition>
     <transition name="deleteReturnItem"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
+        <!-- a customer return's lines change only while it is open, through save#ReturnItem -->
+        <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                .customerReturn(itemReturnHeader) &amp;&amp; !ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                .policyLines(itemReturnHeader)">
+            <return error="true" message="RETURN_NOT_OPEN: Return ${returnId} is authorized; its lines no longer change"/></if>
         <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
                 .policyLines(itemReturnHeader)"><then>
             <service-call name="mantle.order.ReturnPolicyServices.save#ReturnItem"

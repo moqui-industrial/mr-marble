@@ -12,11 +12,12 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
-<!-- A supplier's prices (plan/MR-Upgrade.md §6.5 B): the purchase prices of the products it sells to the user's organizations,
-    one line a price with the supplier's item code and name, the minimum quantity, the price, the lead time, the order
-    increment and the preferred order, each read through Mantle's find#ProductPrices (supplier price read authority; a price
-    the user may not read is left out there). The first 50 products, by ID. Prices are changed on the product
-    (Catalog, Edit Product's prices). -->
+<!-- A supplier's prices (plan/MR-Upgrade.md §6.5 B): the purchase prices in effect of the products it sells to the user's
+    organizations, one line a price with the supplier's item code and name, the minimum quantity, the price, the lead time,
+    the order increment and the preferred order. One find of the supplier's prices, each row kept only when Mantle's price
+    access (PricePolicy.js access, as find#ProductPrices checks it: the product's owner, both counterparties, supplier price
+    read authority) lets the user read it; a row refused is left out and the others shown. The first 200 rows by product.
+    Prices are changed on the product (Catalog, Edit Product's prices). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Prices" default-menu-index="2">
 
@@ -25,37 +26,29 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
 
     <actions>
-        <!-- the products the supplier has a price for, then each product's prices through Mantle, the supplier's kept -->
-        <entity-find entity-name="mantle.product.ProductPrice" list="supplierProductList" distinct="true" limit="51">
+        <entity-find entity-name="mantle.product.ProductPrice" list="supplierPriceList" limit="201">
+            <date-filter/>
             <econdition field-name="vendorPartyId" from="partyId"/>
-            <select-field field-name="productId"/>
-            <order-by field-name="productId"/>
+            <order-by field-name="productId"/><order-by field-name="minQuantity"/>
         </entity-find>
-        <set field="morePrices" from="supplierProductList.length &gt; 50"/>
+        <set field="morePrices" from="supplierPriceList.length &gt; 200"/>
         <script><![CDATA[
+            const pricePolicy = ec.resource.script('component://mr-mantle/service/mantle/product/PricePolicy.js')
             priceRows = []
-            priceError = null
-            for (const product of Array.from(supplierProductList).slice(0, 50)) {
-                ec.message.pushErrors()
+            withheldCount = 0
+            for (const row of Array.from(supplierPriceList).slice(0, 200)) {
                 try {
-                    const found = ec.service.sync().name('mantle.product.PriceServices.find#ProductPrices')
-                        .parameters({productId: product.productId, direction: 'purchase'}).call() || {}
-                    if (ec.message.hasError()) { priceError = ec.message.getErrorsString(); break }
-                    for (const row of Array.from(found.productPriceList ?? [])) if (row.vendorPartyId === partyId) priceRows.push(row)
+                    if (pricePolicy.execute('access', row).direction === 'purchase') priceRows.push(row)
                 } catch (error) {
-                    priceError = String(error.message || error)
-                    break
-                } finally {
-                    ec.message.clearErrors()
-                    ec.message.popErrors()
+                    withheldCount++
                 }
             }
         ]]></script>
     </actions>
     <widgets>
         <context record-entity="mantle.party.Party" record-id="${partyId}" title="Prices of ${partyId}"/>
-        <label text="Supplier prices are not available to you" style="text-warning" condition="priceError"/>
-        <label text="The first 50 products of this supplier" style="text-caption" condition="morePrices"/>
+        <label text="${withheldCount} price${withheldCount == 1 ? ' is' : 's are'} not available to you" style="text-caption" condition="withheldCount"/>
+        <label text="The first 200 prices of this supplier" style="text-caption" condition="morePrices"/>
         <form-list name="SupplierPriceList" list="priceRows" skip-form="true" paginate="false" select-columns="true">
             <field name="productId" print-width="22" print-width-type="percent"><default-field title="Product">
                 <link url="editProduct" entity-name="mantle.product.Product" text="ProductNameTemplate" link-type="anchor"

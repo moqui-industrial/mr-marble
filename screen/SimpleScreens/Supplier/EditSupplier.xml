@@ -133,8 +133,17 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="fromRoleTypeId" value="Buyer"/>
             <econdition field-name="toPartyId" from="partyId"/>
         </entity-find>
-        <set field="currentBuyer" from="buyerRelList[0] ?? null"/>
-        <set field="currentBuyerPartyId" from="currentBuyer?.partyId ?? currentBuyer?.fromPartyId ?? null"/>
+        <!-- the organization's buyer: one of its people, as Mantle's store#SupplierBuyer reads it (another organization's buyer
+            of a shared supplier is not this one's) -->
+        <entity-find entity-name="mantle.party.PartyRelationship" list="organizationPeopleList">
+            <date-filter/>
+            <econdition field-name="toPartyId" from="organizationPartyId"/>
+            <econdition field-name="relationshipTypeEnumId" operator="in" value="PrtAgent,PrtEmployee,PrtMember"/>
+            <select-field field-name="fromPartyId"/>
+        </entity-find>
+        <set field="organizationPeople" from="organizationPeopleList.map((row) =&gt; row.fromPartyId)"/>
+        <set field="currentBuyer" from="Array.from(buyerRelList).find((row) =&gt; organizationPeople.includes(row.fromPartyId)) ?? null"/>
+        <set field="currentBuyerPartyId" from="currentBuyer?.fromPartyId ?? null"/>
         <set field="approvalText" from="profile?.approvalStatusId ? (ec.entity.find('moqui.basic.StatusItem')
             .condition('statusId', profile.approvalStatusId).useCache(true).one()?.description ?? profile.approvalStatusId) : 'no approval required'"/>
         <set field="incotermText" from="profile?.incotermEnumId ? (ec.entity.find('moqui.basic.Enumeration')
@@ -194,13 +203,12 @@ along with this software (see the LICENSE.md file). If not, see
                                     <econdition field-name="parentEnumId" value="TtInco"/><order-by field-name="description"/></entity-find>
                             </entity-options></drop-down></default-field></field>
                         <field name="buyerPartyId"><default-field title="Buyer">
-                            <drop-down allow-empty="true"><entity-options key="${partyId}" text="PartyNameOnlyTemplate">
+                            <drop-down allow-empty="true"><entity-options key="${fromPartyId}" text="PartyNameOnlyTemplate">
                                 <entity-find entity-name="mantle.party.PartyFromAndRelationship">
                                     <date-filter/>
                                     <econdition field-name="toPartyId" from="organizationPartyId"/>
                                     <econdition field-name="relationshipTypeEnumId" operator="in" value="PrtAgent,PrtEmployee,PrtMember"/>
                                     <econdition field-name="partyTypeEnumId" value="PtyPerson"/>
-                                    <select-field field-name="partyId,firstName,lastName,organizationName"/>
                                     <order-by field-name="firstName,lastName"/>
                                 </entity-find>
                             </entity-options></drop-down></default-field></field>

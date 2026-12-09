@@ -159,6 +159,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="createReturnFromOrder"><service-call name="mantle.order.ReturnServices.create#ReturnFromOrder"/>
         <default-response url="."/></transition>
     <transition name="editReturn"><default-response url="//${appRoot}/Return/EditReturn"/></transition>
+    <!-- a customer return from a sale part, each line within what is left of it (Return/NewReturn, submit#CustomerReturn) -->
+    <transition name="newReturn"><default-response url="//${appRoot}/Return/NewReturn"/></transition>
 
     <transition name="createOrderPartParty"><service-call name="create#mantle.order.OrderPartParty"/>
         <default-response url="."/></transition>
@@ -463,6 +465,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <link url="receivePurchase" text="Receive${makePartText}" shortcut="w"
                             parameter-map="{orderId:orderId, orderPartSeqId:makePartSeqId}"
                             condition="makePartInfo.isCustomerInternalOrg &amp;&amp; !makePartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent'].includes(makePartInfo.orderPart.statusId) &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0"/>
+                    <link url="newReturn" text="Return${makePartText}…" parameter-map="{orderId:orderId, orderPartSeqId:makePartSeqId}"
+                            condition="makePartInfo.isVendorInternalOrg &amp;&amp; !makePartInfo.isCustomerInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(makePartInfo.orderPart.statusId)"/>
                 </widgets></section-iterate>
 
                 <!-- other -->

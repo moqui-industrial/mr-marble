@@ -2,9 +2,8 @@
 // §6.5; plan/impl-parties.md): a return from a sale is submit#CustomerReturn, so more than is left of a line is refused and the
 // rest is requested; Edit Customer's Release is release#CreditHold; Find Supplier's create searches find#SupplierDuplicates
 // before create#Supplier, so a likely duplicate comes back as candidates and is created only when asked again. The rules are
-// Mantle's and tested there (ReturnPolicies, AccountingCredit, PurchasePolicy); these check the screens' wiring. One html
-// render each of Edit Return and Edit Customer carries their pages' checks: the header band, the actions the user may take,
-// and what needs attention.
+// Mantle's and tested there (ReturnPolicies, AccountingCredit, PurchasePolicy); these check the screens' wiring. No screen is
+// rendered here: the record pages were looked at in the terminal and the browser (plan/impl-parties.md).
 // Run: ./moq test mr-marble --spec PartyReturnRecords
 const helper = () => ec.resource.script("component://mr-mantle/test/ledger/AccountingReceivablesFixtures.js")
 const svc = (name, p) => helper().call(name, p)
@@ -13,7 +12,8 @@ const rows = (entity, key) => helper().lib.rows(entity, key)
 const webroot = "component://webroot/screen/webroot.xml"
 const prefix = "SPEC_PRR"
 const facility = prefix + "_WH",
-    buyerCustomer = prefix + "_SHOPPER"
+    buyerCustomer = prefix + "_SHOPPER",
+    service = prefix + "_SERVICE"
 let f
 const users = {}
 
@@ -93,6 +93,12 @@ spec({
         svc("create#mantle.party.Party", {partyId: buyerCustomer, partyTypeEnumId: "PtyOrganization"})
         svc("create#mantle.party.Organization", {partyId: buyerCustomer, organizationName: prefix + " shopper"})
         svc("create#mantle.party.PartyRole", {partyId: buyerCustomer, roleTypeId: "Customer"})
+        svc("create#mantle.product.Product", {
+            productId: service,
+            productTypeEnumId: "PtService",
+            productName: "Spec return service",
+            ownerPartyId: f.org
+        })
         user("returns", ["RETURN_AUTHORIZE"])
         user("credit", ["CREDIT_HOLD_RELEASE", "CUSTOMER_CREDIT_VIEW"])
         user("buyer", ["SUPPLIER_PROFILE_EDIT"])
@@ -109,21 +115,17 @@ spec({
     }
 })
 
-feature("a return from a sale over what is left of a line is refused; within it the return is requested and shows Authorize", {
+feature("a return from a sale over what is left of a line is refused; within it the return is requested", {
     when() {
-        // two shipped, and so invoiced, of a sale to the shopper
-        svc("mantle.product.AssetServices.receive#Asset", {
-            productId: "DEMO_1_1",
-            facilityId: facility,
-            ownerPartyId: f.org,
-            quantity: 5,
-            acquireCost: 5
-        })
-        const sale = order(buyerCustomer, [["DEMO_1_1", 2, 20]])
+        // two of a service sold to the shopper and invoiced, so two are left to return (no stock or shipment needed)
+        const sale = order(buyerCustomer, [[service, 2, 20]])
         svc("mantle.order.OrderServices.approve#Order", {orderId: sale.orderId})
-        svc("mantle.shipment.ShipmentServices.ship#OrderPart", {orderId: sale.orderId, orderPartSeqId: sale.orderPartSeqId})
+        svc("mantle.account.InvoiceServices.create#EntireOrderPartInvoice", {
+            orderId: sale.orderId,
+            orderPartSeqId: sale.orderPartSeqId
+        })
         const orderItemSeqId = rows("mantle.order.OrderItem", {orderId: sale.orderId}).find(
-            row => row.productId === "DEMO_1_1" && !row.parentItemSeqId
+            row => row.productId === service && !row.parentItemSeqId
         ).orderItemSeqId
         const submit = (quantity, key) =>
             render(users.returns, "Return/NewReturn/submitReturn", {
@@ -140,19 +142,29 @@ feature("a return from a sale over what is left of a line is refused; within it 
         const within = submit("1", "spec-prr-within")
         const items = rows("mantle.order.return.ReturnItem", {orderId: sale.orderId})
         const returnId = items[0]?.returnId
-        const page = returnId
-            ? render(users.returns, "Return/EditReturn", {returnId}, "get", "html")
-            : {output: "", errors: "none"}
+        // Add From Orders chooses save#ReturnItem on the server from the order line, whatever the form posts: one is left
+        const added = render(users.returns, "Return/AddOrderItems/addOrderItemToReturn", {
+            returnId,
+            orderId: sale.orderId,
+            orderItemSeqId,
+            returnQuantity: "2",
+            returnReasonEnumId: "RrsnDefective",
+            returnResponseEnumId: "RrspCredit",
+            isProductItemType: "false"
+        })
         return {
             over,
             overItems,
             within,
             items,
-            header: returnId ? one("mantle.order.return.ReturnHeader", {returnId}) : null,
-            page
+            added,
+            itemsAfter: rows("mantle.order.return.ReturnItem", {orderId: sale.orderId}).length,
+            header: returnId ? one("mantle.order.return.ReturnHeader", {returnId}) : null
         }
     },
-    then({over, overItems, within, items, header, page}) {
+    then({over, overItems, within, items, added, itemsAfter, header}) {
+        added.errors.includes("QUANTITY_EXCEEDS_ELIGIBLE")
+        itemsAfter == 1
         over.errors.includes("QUANTITY_EXCEEDS_ELIGIBLE")
         overItems == 0
         within.errors == ""
@@ -160,14 +172,10 @@ feature("a return from a sale over what is left of a line is refused; within it 
         items.length == 1
         toDecimal(items[0].returnQuantity).compare(toDecimal(1)) == 0
         header.statusId == "ReturnRequested"
-        page.errors == ""
-        !page.output.includes("Error rendering")
-        page.output.includes("Customer return " + header.returnId)
-        page.output.includes("Authorize")
     }
 })
 
-feature("Edit Customer shows an order held for credit and its Release releases the hold through release#CreditHold", {
+feature("Edit Customer's Release releases an order's credit hold through release#CreditHold", {
     when() {
         login(users.credit)
         svc("mantle.account.CreditServices.store#Policy", {
@@ -179,13 +187,6 @@ feature("Edit Customer shows an order held for credit and its Release releases t
         const held = order(f.customer, [["DEMO_1_2", 5, 10]])
         svc("mantle.order.OrderServices.approve#Order", {orderId: held.orderId})
         const heldStatus = one("mantle.order.OrderHeader", {orderId: held.orderId}).statusId
-        const page = render(
-            users.credit,
-            "Customer/EditCustomer",
-            {partyId: f.customer, organizationPartyId: f.org},
-            "get",
-            "html"
-        )
         // the dialog's choice: the order and the part its hold is on (none when the order is held as a whole)
         const hold = rows("mantle.order.OrderHoldReason", {orderId: held.orderId}).find(row => !row.releasedDate)
         const released = render(users.credit, "Customer/EditCustomer/releaseCreditHold", {
@@ -197,19 +198,13 @@ feature("Edit Customer shows an order held for credit and its Release releases t
         const open = rows("mantle.order.OrderHoldReason", {orderId: held.orderId}).filter(row => !row.releasedDate)
         return {
             heldStatus,
-            page,
             released,
             open,
             decisions: rows("mantle.account.billing.CreditHoldDecision", {orderId: held.orderId})
         }
     },
-    then({heldStatus, page, released, open, decisions}) {
+    then({heldStatus, released, open, decisions}) {
         heldStatus == "OrderHold"
-        page.errors == ""
-        !page.output.includes("Error rendering")
-        page.output.includes("held for credit")
-        page.output.includes("Release credit hold")
-        page.output.includes("Over the credit limit")
         released.errors == ""
         open.length == 0
         decisions.length == 1

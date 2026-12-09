@@ -31,6 +31,9 @@ function selectionCall(action, header, renderKey) {
                 service: "mantle.order.ReturnPolicyServices.submit#CustomerReturn",
                 parameters: {returnId, operationKey: operationKey("rq:", renderKey, returnId, "request")}
             }
+        // a manual review (no return policy) is authorized with a reason, which a selection does not ask for
+        if (action === "approve" && header.manualReview === "Y")
+            return {refused: "it has no return policy and needs a reason: authorize it on Edit Return"}
         if (action === "approve")
             return {
                 service: "mantle.order.ReturnPolicyServices.authorize#Return",
