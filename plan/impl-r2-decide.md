@@ -16,8 +16,10 @@ seed-initial, `MarbleErpAdmin` retired into `MarbleErpFull`, a demo user per Mar
   run once, no component version check; [impl-access](impl-access.md) has the search), so it is kept as a deprecated
   group: its grants are exactly Full's, kept in step in the same files (the groups file, and the seed permission file
   for the three Full has there), its old authz ids reused, its description "deprecated: use MarbleErpFull", its bundle
-  `disabled` (a new membership is refused `UNREGISTERED_BUNDLE`, ADMIN's too; ending one works), and no group type (so
-  Marble's Add to Group lists leave it out). Its registry rows are dropped. Nothing new names it: the 75 queue rows that
+  `disabled` (a new membership is refused `UNREGISTERED_BUNDLE`, ADMIN's too; ending one works), and its group type
+  cleared with `groupTypeEnumId=""` (the loader writes an empty attribute as null; loading the file over the old row
+  cleared it), so Marble's Add to Group lists leave it out. On an older database both take effect only once the groups
+  file is loaded, in the same downtime as the seed load ([Upgrading](../docs/Upgrading.md)). Its registry rows are dropped. Nothing new names it: the 75 queue rows that
   listed it are gone (each already named Full), and `EditPartySecurity` and `MarbleAccess` use Full, `PaymentMethodFiles`
   a spec group of its own with the app root's `ALWAYS` (its reader must lack `PAYMENT_RUN_APPROVE`, which Full holds).
   Nothing of Admin's was missing from Full; the differences kept are Full's on purpose (`MARBLE_USER_ORG` on the app

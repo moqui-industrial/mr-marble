@@ -35,12 +35,17 @@ The first writes the groups' rows as the file has them again: their permissions 
 compact-density preferences; the other two the queues, their fields and the groups they are listed for. Redo an
 administrator's own changes to those groups and queues afterwards. Without them a Marble area user has no queues.
 
+Do the seed load and these loads in the same downtime, the server stopped for both. Between them, a `MarbleErpAdmin`
+member would hold the seed load's `PROJECT_VIEW_ALL`, `PROJECT_MANAGE` and `RECORD_NOTE_ADMIN` while the group still
+reaches every organization, before the groups file brings its `MARBLE_USER_ORG` filter.
+
 ## MarbleErpAdmin, retired
 
 `MarbleErpAdmin`, the group of the older Marble, is deprecated: give `MarbleErpFull`. MR Moqui has no step that runs
-once on an upgrade, so the group is kept for the accounts already in it, with grants exactly Full's, and its bundle is
-disabled, so Admin's access screens give it to no one new. The load of `ZmeMarbleErpSetupGroupsData.xml` above brings
-it in step with Full: it gains Full's permissions, the handheld app and the compact preferences, and its access to the
+once on an upgrade, so the group is kept for the accounts already in it, with grants exactly Full's, its bundle
+disabled, so Admin's access screens give it to no one new, and its group type cleared, so Edit Party's Add to Group does
+not offer it. Both take effect only once `ZmeMarbleErpSetupGroupsData.xml` is loaded as above; until then an older
+database offers and gives it as before. That load also brings it in step with Full: it gains Full's permissions, the handheld app and the compact preferences, and its access to the
 app is narrowed to the organizations each member works for (`MARBLE_USER_ORG`), as Full's is, where it was every
 organization while none was chosen. A member who works for no organization sees no records afterwards: relate them to
 their organizations first. To move the members to Full, add each to `MarbleErpFull` and end their `MarbleErpAdmin`

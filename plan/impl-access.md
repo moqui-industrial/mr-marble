@@ -130,7 +130,9 @@ grants exactly Full's in the same files: Full's 109 permissions there and its th
 authz keep their old ids (`MARBLE_ERP_MERP_ADMIN`, `MarbleAdminMyAccount`), so a load of the groups file brings an
 older database's rows in step rather than adding beside them. Its description says to use `MarbleErpFull`; its bundle
 is `disabled`, so `store#Membership` refuses a new member (`UNREGISTERED_BUNDLE`), ADMIN included, while ending a
-membership still works; it has no group type, so Marble's Add to Group and new-account lists do not offer it; its
+membership still works; its group type is cleared (`groupTypeEnumId=""`, which the loader writes as null, so a load
+of the file clears an older database's `UgtMarbleErp`; checked by loading the old row and then the file), so Marble's
+Add to Group and new-account lists do not offer it; its
 registry rows (`CapabilityBundlePermission`, `CapabilityBundleArtifact`) are dropped from the data, as a disabled bundle
 describes nothing. The six grants it gained after its members' databases were made stay in the seed file, so a seed
 load alone keeps their tools. Nothing new names it: the queues list Full and no longer it, and the specs that used it
