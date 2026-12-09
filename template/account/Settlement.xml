@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- One payment or credit applied across many invoices, or many payments and credits to one invoice, with a discount or
+    write-off line, in one confirm (plan/MR-Upgrade.md §6.10): Mantle's two steps, find#OpenItems then preview#Settlement,
+    whose review is the confirmation, then apply#Settlement. A library, not rendered: a record screen takes each transition
+    with a transition-include (previewSettlement, applySettlement, getSettlementAccounts), declares the parameter
+    settlePreviewId, sets the anchor in its actions and includes the section SettlementDialog:
+        settleAnchorKey     the record's settlement key, kind:id (payment:100000, invoice:55400, credit:55401)
+        settleAnchorRole    source (a payment or credit applied to invoices) or target (an invoice paid by them)
+        settleOrganizationPartyId, settlePartyId, settleDirection (receivable or payable), settleCurrencyUomId
+    The review comes back in the same dialog: the page is answered with settlePreviewId and _openDialog=SettleDialog. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false">
+
+    <!-- The entry's rows (multi form-list SettleEntry): an item row's amount allocates it against the anchor, the
+        adjustment row is a discount or write-off on an invoice; the versions are those the rows were shown with, so a
+        record changed since is refused (STALE_PREVIEW). -->
+    <transition name="previewSettlement">
+        <parameter name="settleAnchorKey"/><parameter name="settleAnchorVersion"/><parameter name="settleAnchorRole"/>
+        <parameter name="settleOrganizationPartyId"/><parameter name="settlePartyId"/><parameter name="settleDirection"/>
+        <parameter name="settleCurrencyUomId"/>
+        <actions>
+            <script><![CDATA[
+                const posted = ec.web.parameters
+                const indexes = Object.keys(posted).filter((name) => /^rowKind_\d+$/.test(name)).map((name) => name.slice(8))
+                const text = (value) => String(value ?? "").replace(/,/g, "").trim()
+                const anchorKey = String(settleAnchorKey || "")
+                settleVersions = {[anchorKey]: settleAnchorVersion || null}
+                for (const index of indexes)
+                    if (posted["rowKind_" + index] === "item") settleVersions[posted["itemKey_" + index]] = posted["itemVersion_" + index] || null
+                settleAllocations = []
+                settleAdjustments = []
+                for (const index of indexes) {
+                    const amount = text(posted["amount_" + index])
+                    if (!amount) continue
+                    if (posted["rowKind_" + index] === "item") {
+                        const itemKey = String(posted["itemKey_" + index] || "")
+                        settleAllocations.push(settleAnchorRole === "source"
+                            ? {sourceKey: anchorKey, targetKey: itemKey, amount}
+                            : {sourceKey: itemKey, targetKey: anchorKey, amount})
+                    } else if (posted["rowKind_" + index] === "adjust") {
+                        settleAdjustments.push({invoiceId: posted["recordId_" + index] || null,
+                            itemTypeEnumId: posted["adjustTypeEnumId_" + index] || null, amount,
+                            glAccountId: posted["glAccountId_" + index] || null, reason: posted["reason_" + index] || null})
+                    }
+                }
+            ]]></script>
+            <service-call name="mantle.account.PaymentServices.preview#Settlement" out-map="settleReviewed"
+                    in-map="{organizationPartyId:settleOrganizationPartyId, partyId:settlePartyId, direction:settleDirection,
+                        currencyUomId:settleCurrencyUomId, effectiveDate:ec.user.nowTimestamp, allocations:settleAllocations,
+                        adjustments:settleAdjustments, sourceVersions:settleVersions}"/>
+        </actions>
+        <default-response url=".">
+            <parameter name="settlePreviewId" from="settleReviewed.previewId"/>
+            <parameter name="_openDialog" value="SettleDialog"/>
+        </default-response>
+    </transition>
+
+    <!-- Confirms the review the dialog shows, with the operation key Mantle gave it: a second submit answers the first
+        result. -->
+    <transition name="applySettlement">
+        <parameter name="previewId"/><parameter name="inputFingerprint"/><parameter name="operationKey"/>
+        <actions>
+            <service-call name="mantle.account.PaymentServices.apply#Settlement" out-map="settleApplied"
+                    in-map="{previewId:previewId, inputFingerprint:inputFingerprint, operationKey:operationKey}"/>
+            <message>Applied: ${(settleApplied.applicationIds ?? []).length} application(s)${(settleApplied.adjustmentInvoiceIds ?? []).length ? ', credit ' + Array.from(settleApplied.adjustmentInvoiceIds).join(', ') : ''}</message>
+        </actions>
+        <default-response url="."><parameter name="settlePreviewId" value=""/></default-response>
+    </transition>
+
+    <!-- The accounts a discount or write-off may post to, Mantle's own find for the organization on today's date -->
+    <transition name="getSettlementAccounts" read-only="true">
+        <parameter name="organizationPartyId"/><parameter name="direction"/><parameter name="term"/><parameter name="pageIndex"/>
+        <actions>
+            <service-call name="mantle.account.PaymentServices.find#SettlementAdjustmentAccounts" out-map="accountsOut"
+                    in-map="{organizationPartyId:organizationPartyId, direction:direction || 'receivable',
+                        effectiveDate:ec.user.nowTimestamp, text:term || null, selectedIdList:(term ? [term] : null),
+                        pageIndex:Number(pageIndex || 0), pageSize:20}"/>
+            <script>
+                const rows = Array.from(accountsOut.selectedRows ?? []).concat(Array.from(accountsOut.rows ?? []))
+                const seen = new Set()
+                const options = []
+                for (const row of rows) {
+                    if (seen.has(row.glAccountId)) continue
+                    seen.add(row.glAccountId)
+                    options.push({value:row.glAccountId, label:(row.accountCode || row.glAccountId) + ' ' + (row.accountName || '')})
+                }
+                ec.web.sendJsonResponse({options, pageIndex:accountsOut.pageIndex, pageMaxIndex:accountsOut.pageMaxIndex})
+            </script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+
+    <widgets>
+        <section name="SettlementDialog" condition="settleAnchorKey"><actions>
+            <set field="settleReview" from="null"/>
+            <if condition="settlePreviewId">
+                <service-call name="mantle.account.PaymentServices.get#SettlementPreview" out-map="settleReview"
+                        in-map="{previewId:settlePreviewId}" transaction="force-new" ignore-error="true"/>
+            </if>
+            <!-- a review that is confirmed, expired or no longer the user's gives the entry again -->
+            <set field="settleReviewing" from="!!(settleReview?.previewId &amp;&amp; settleReview.canApply)"/>
+            <set field="settleOpenToApply" from="false"/>
+            <set field="settleAnchorRemaining" from="toDecimal(0)"/>
+            <if condition="settleReviewing"><then>
+                <set field="settleAllocationRows" from="Array.from(settleReview.allocationRows ?? [])"/>
+                <set field="settleAdjustmentRows" from="Array.from(settleReview.adjustmentRows ?? [])"/>
+                <set field="settleBalanceRows" from="Array.from(settleReview.beforeBalances ?? []).map((before) =&gt;
+                    Object.assign({}, before, {after:(Array.from(settleReview.afterBalances ?? [])
+                        .find((row) =&gt; row.sourceKey == before.sourceKey) ?? {}).remaining}))"/>
+                <set field="settleLedgerRows" from="settleReview.capabilities?.canReadLedger ? Array.from(settleReview.ledgerPreview ?? []) : []"/>
+            </then><else>
+                <service-call name="mantle.account.PaymentServices.find#OpenItems" out-map="settleOpen"
+                        in-map="{organizationPartyId:settleOrganizationPartyId, partyId:settlePartyId, direction:settleDirection,
+                            currencyUomId:settleCurrencyUomId, selectedKeyList:[settleAnchorKey], pageSize:50}"
+                        transaction="force-new" ignore-error="true"/>
+                <script><![CDATA[
+                    const anchor = Array.from(settleOpen?.selectedRows ?? []).find((row) => row.sourceKey == settleAnchorKey)
+                    settleAnchorVersion = anchor?.version ?? null
+                    settleAnchorRemaining = anchor ? toDecimal(anchor.remaining) : toDecimal(0)
+                    settleOpenToApply = !!(anchor && !anchor.reasons?.length && settleOpen?.capabilities?.canApply)
+                    const kindTitles = {invoice: "Invoice", credit: "Credit", payment: "Payment", paymentTarget: "Payment"}
+                    const lists = settleAnchorRole === "source" ? ["invoiceRows"] : ["paymentRows", "creditRows"]
+                    // oldest first, as Mantle orders them, each up to what the anchor has left
+                    let left = settleAnchorRemaining
+                    settleRowList = []
+                    settleAdjustTargets = []
+                    for (const list of lists)
+                        for (const row of Array.from(settleOpen?.[list] ?? [])) {
+                            if (!row.capabilities?.canAllocate) continue
+                            const remaining = toDecimal(row.remaining)
+                            const take = left.compare(remaining) < 0 ? left : remaining
+                            left = left.subtract(take)
+                            const title = kindTitles[row.sourceKind] + " " + row.sourceId
+                            settleRowList.push({rowKind: "item", itemKey: row.sourceKey, itemVersion: row.version, recordId: row.sourceId,
+                                recordText: title, dateText: row.dateText, dueDateText: String(row.dueDateText || "").slice(0, 10),
+                                remaining, amount: take.compare(0) > 0 ? String(take) : null})
+                            if (row.sourceKind === "invoice") settleAdjustTargets.push({invoiceId: row.sourceId, text: title})
+                        }
+                    if (settleAnchorRole === "target" && settleAnchorKey.startsWith("invoice:"))
+                        settleAdjustTargets.push({invoiceId: settleAnchorKey.slice(8), text: "Invoice " + settleAnchorKey.slice(8)})
+                    settleRowList.push({rowKind: "adjust"})
+                ]]></script>
+            </else></if>
+        </actions><widgets>
+            <label text="A settlement review is waiting: open Apply to confirm it." type="strong" condition="settleReviewing"/>
+            <section name="SettleDialogSection" condition="settleReviewing || settleOpenToApply"><widgets>
+                <container-dialog id="SettleDialog" button-text="Apply" shortcut="A" width="1100">
+                    <section name="SettleReviewSection" condition="settleReviewing"><widgets>
+                        <label text="${settleReview.partyName ?? ''}: booked ${settleReview.accountingDateText ?? ''}" type="strong"/>
+                        <form-list name="SettleReviewAllocations" list="settleAllocationRows" skip-form="true" paginate="false">
+                            <field name="sourceId"><default-field title="From"><display text="${sourceKind} ${sourceId}"/></default-field></field>
+                            <field name="targetId"><default-field title="To"><display text="${targetKind} ${targetId}"/></default-field></field>
+                            <field name="amount" align="right"><default-field><display currency-unit-field="currencyUomId"/></default-field></field>
+                        </form-list>
+                        <form-list name="SettleReviewAdjustments" list="settleAdjustmentRows" skip-form="true" paginate="false">
+                            <field name="invoiceId"><default-field title="Invoice"><display/></default-field></field>
+                            <field name="itemTypeDescription"><default-field title="Adjustment"><display/></default-field></field>
+                            <field name="amount" align="right"><default-field><display currency-unit-field="currencyUomId"/></default-field></field>
+                            <field name="accountName"><default-field title="Account"><display text="${accountCode ?? ''} ${accountName ?? ''}"/></default-field></field>
+                            <field name="reason"><default-field><display/></default-field></field>
+                        </form-list>
+                        <form-list name="SettleReviewBalances" list="settleBalanceRows" skip-form="true" paginate="false">
+                            <field name="sourceId"><default-field title="Record"><display text="${sourceKind} ${sourceId}"/></default-field></field>
+                            <field name="original" align="right"><default-field title="Total"><display currency-unit-field="currencyUomId"/></default-field></field>
+                            <field name="remaining" align="right"><default-field title="Open now"><display currency-unit-field="currencyUomId"/></default-field></field>
+                            <field name="after" align="right"><default-field title="Open after"><display currency-unit-field="currencyUomId"/></default-field></field>
+                        </form-list>
+                        <form-list name="SettleReviewLedger" list="settleLedgerRows" skip-form="true" paginate="false">
+                            <field name="glAccountId"><default-field title="GL account"><display/></default-field></field>
+                            <field name="debitCreditFlag"><default-field title="D/C"><display/></default-field></field>
+                            <field name="amount" align="right"><default-field><display format="#,##0.00"/></default-field></field>
+                        </form-list>
+                        <form-single name="ApplySettlement" transition="applySettlement">
+                            <!-- the record's own parameter, so the page comes back on the record -->
+                            <field name="paymentId" from="String(settleAnchorKey).startsWith('payment:') ? decodeURIComponent(String(settleAnchorKey).slice(8)) : ''">
+                                <default-field><hidden/></default-field></field>
+                            <field name="invoiceId" from="/^(invoice|credit):/.test(String(settleAnchorKey)) ? decodeURIComponent(String(settleAnchorKey).replace(/^[a-z]+:/, '')) : ''">
+                                <default-field><hidden/></default-field></field>
+                            <field name="previewId" from="settleReview.previewId"><default-field><hidden/></default-field></field>
+                            <field name="inputFingerprint" from="settleReview.inputFingerprint"><default-field><hidden/></default-field></field>
+                            <field name="operationKey" from="settleReview.operationKey"><default-field><hidden/></default-field></field>
+                            <field name="submitButton"><default-field title="Apply"><submit/></default-field></field>
+                        </form-single>
+                        <link url="." text="Change" parameter-map="{settlePreviewId:'', _openDialog:'SettleDialog'}"/>
+                    </widgets></section>
+                    <section name="SettleEntrySection" condition="!settleReviewing"><widgets>
+                        <label text="Open ${ec.l10n.formatCurrency(settleAnchorRemaining, settleCurrencyUomId)}: enter an amount on each line to apply, and a discount or write-off on the last line" type="p"/>
+                        <form-list name="SettleEntry" list="settleRowList" transition="previewSettlement" multi="true" paginate="false">
+                            <hidden-parameters>
+                                <parameter name="settleAnchorKey"/><parameter name="settleAnchorVersion"/>
+                                <parameter name="settleAnchorRole"/><parameter name="settleOrganizationPartyId"/>
+                                <parameter name="settlePartyId"/><parameter name="settleDirection"/>
+                                <parameter name="settleCurrencyUomId"/>
+                            </hidden-parameters>
+                            <field name="rowKind"><default-field><hidden/></default-field></field>
+                            <field name="itemKey"><default-field><hidden/></default-field></field>
+                            <field name="itemVersion"><default-field><hidden/></default-field></field>
+                            <field name="recordId">
+                                <conditional-field condition="rowKind == 'adjust'" title="Record">
+                                    <drop-down allow-empty="true"><list-options list="settleAdjustTargets" key="${invoiceId}" text="${text}"/></drop-down>
+                                </conditional-field>
+                                <default-field title="Record"><display text="${recordText}" also-hidden="false"/></default-field>
+                            </field>
+                            <field name="remaining" align="right">
+                                <conditional-field condition="rowKind == 'adjust'" title="Open"><display text=""/></conditional-field>
+                                <default-field title="Open"><display currency-unit-field="settleCurrencyUomId" also-hidden="false"/></default-field>
+                            </field>
+                            <field name="amount" align="right"><default-field><text-line size="10"/></default-field></field>
+                            <field name="adjustTypeEnumId">
+                                <conditional-field condition="rowKind == 'adjust'" title="Kind">
+                                    <drop-down allow-empty="true">
+                                        <option key="ItemWriteOff" text="Write-off"/>
+                                        <option key="ItemPromptDiscount" text="Discount"/>
+                                    </drop-down>
+                                </conditional-field>
+                                <default-field title="Kind"><display text="Apply"/></default-field>
+                            </field>
+                            <field name="glAccountId">
+                                <conditional-field condition="rowKind == 'adjust'" title="Account">
+                                    <drop-down allow-empty="true"><dynamic-options transition="getSettlementAccounts" server-search="true"
+                                            min-length="0" parameter-map="{organizationPartyId:settleOrganizationPartyId, direction:settleDirection}"/></drop-down>
+                                </conditional-field>
+                                <default-field title="Account"><display text=""/></default-field>
+                            </field>
+                            <field name="reason">
+                                <conditional-field condition="rowKind == 'adjust'" title="Reason"><text-line size="24"/></conditional-field>
+                                <default-field title="Reason"><display text=""/></default-field>
+                            </field>
+                            <field name="dateText">
+                                <conditional-field condition="rowKind == 'adjust'" title="Date"><display text=""/></conditional-field>
+                                <default-field title="Date"><display text="${dateText}${dueDateText ? ', due ' + dueDateText : ''}" also-hidden="false"/></default-field>
+                            </field>
+                            <field name="submitButton"><default-field title="Review"><submit/></default-field></field>
+                        </form-list>
+                    </widgets></section>
+                </container-dialog>
+            </widgets></section>
+        </widgets></section>
+    </widgets>
+</screen>

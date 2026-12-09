@@ -12,12 +12,18 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- A payment on one page (plan/MR-Upgrade.md §5.4): a header band (kind, id, status, parties, amount, applied and
+    unapplied), the status bar, the actions in one row by group with their keys (status: Cancel x, Void V; documents: Check
+    PDF p; make: Apply A, Refund R; other: Audit z), the header fields, and the side boxes collapsed to a line with their
+    counts. Apply applies the payment to several invoices with a discount or write-off line in one confirm, through
+    Mantle's settlement (template/account/Settlement.xml). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Payment" default-menu-index="1" default-menu-include="false">
 
     <parameter name="paymentId" required="true"/>
     <parameter name="peek"/>
+    <parameter name="settlePreviewId"/>
 
     <transition name="editPayment"><default-response url="."/></transition>
     <transition name="editPaymentMethod"><default-response url="//${appRoot}/Party/PaymentMethod/EditPaymentMethod"/></transition>
@@ -67,6 +73,10 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
 
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
+    <!-- this payment applied to invoices, with a discount or write-off, in one confirm -->
+    <transition-include name="previewSettlement" location="component://mr-marble/template/account/Settlement.xml"/>
+    <transition-include name="applySettlement" location="component://mr-marble/template/account/Settlement.xml"/>
+    <transition-include name="getSettlementAccounts" location="component://mr-marble/template/account/Settlement.xml"/>
 
     <transition name="createContent"><service-call name="mantle.account.PaymentServices.create#PaymentContent"/>
         <default-response url="."/></transition>
@@ -111,27 +121,51 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the other party, for the context's title -->
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="otherPartyDetail">
             <field-map field-name="partyId" from="isFromPartyOrgInternal ? payment.toPartyId : payment.fromPartyId"/></entity-find-one>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="fromPartyDetail">
+            <field-map field-name="partyId" from="payment.fromPartyId"/></entity-find-one>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="toPartyDetail">
+            <field-map field-name="partyId" from="payment.toPartyId"/></entity-find-one>
+        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true"/>
+        <set field="canPostedEdit" from="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
+        <set field="paymentTitle" from="'payment ' + paymentId + ' of ' + ec.l10n.formatCurrency(payment.amount, payment.amountUomId)"/>
+
+        <!-- the settlement dialog's anchor: a delivered payment with something left to apply, to or from one of the
+            organizations (not between two of them) -->
+        <set field="isIncoming" from="isToPartyOrgInternal &amp;&amp; !isFromPartyOrgInternal"/>
+        <set field="isOutgoing" from="isFromPartyOrgInternal &amp;&amp; !isToPartyOrgInternal"/>
+        <set field="settleAnchorKey" from="!compact &amp;&amp; paymentDelivered &amp;&amp; (isIncoming || isOutgoing) &amp;&amp;
+            toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0 ? 'payment:' + encodeURIComponent(paymentId) : null"/>
+        <set field="settleAnchorRole" value="source"/>
+        <set field="settleOrganizationPartyId" from="isIncoming ? payment.toPartyId : payment.fromPartyId"/>
+        <set field="settlePartyId" from="isIncoming ? payment.fromPartyId : payment.toPartyId"/>
+        <set field="settleDirection" from="isIncoming ? 'receivable' : 'payable'"/>
+        <set field="settleCurrencyUomId" from="payment.amountUomId"/>
     </actions>
     <widgets>
         <context record-entity="mantle.account.payment.Payment" record-id="${paymentId}" title="Payment ${paymentId}${otherPartyDetail ? ' · ' + ec.resource.expand('PartyNameTemplate', '', otherPartyDetail) : ''}"/>
-        <container-row><row-col lg="6">
-            <container>
-                <section-iterate name="InvoiceLinks" list="invoiceIdSet" entry="invoiceId"><widgets>
-                    <link url="editInvoice" text="Invoice ${invoiceId}"/>
-                </widgets></section-iterate>
-                <section-iterate name="ReturnLinks" list="returnIdSet" entry="returnId"><widgets>
-                    <link url="editReturn" text="Return ${returnId}" link-type="anchor-button"/>
-                </widgets></section-iterate>
-                <!-- not needed now that GL Transactions section exists below:
-                <section-iterate name="AcctgTransLinks" list="acctgTransIdSet" entry="acctgTransId"><widgets>
-                    <link url="editTransaction" text="TX ${acctgTransId}" link-type="anchor-button"/>
-                </widgets></section-iterate>
-                -->
+        <!-- ===== the header band: kind, id, status, parties, amount, applied and unapplied; then the status bar ===== -->
+        <container style="m-record-header">
+            <label type="h6" text="${isInvoicePayment ? 'Payment' : (payment.type?.description ?? 'Payment')} ${paymentId} · ${statusItem?.description ?? statusId} · ${fromPartyDetail ? ec.resource.expand('PartyNameTemplate', '', fromPartyDetail) : payment.fromPartyId} → ${toPartyDetail ? ec.resource.expand('PartyNameTemplate', '', toPartyDetail) : payment.toPartyId} · ${ec.l10n.formatCurrency(payment.amount, payment.amountUomId)} · applied ${ec.l10n.formatCurrency(appliedTotal, payment.amountUomId)} · unapplied ${ec.l10n.formatCurrency(unappliedTotal, payment.amountUomId)}"/>
+            <!-- the payment's own status moves, as before (Mantle's reviewed change#PaymentState is §6.10's tier B) -->
+            <status-bar id="PaymentStatusBar" status-id="${statusId}" transition="updateStatus" title="${paymentTitle}"
+                    parameter-map="{paymentId:paymentId}"/>
+        </container>
 
-                <link url="PaymentCheck.pdf" text="Check PDF" condition="isCheck &amp;&amp; isFromPartyOrgInternal"/>
-                <link url="PaymentDetail.pdf" text="Detail PDF" condition="isCheck &amp;&amp; isFromPartyOrgInternal"/>
-
-                <container-dialog id="RefundDialog" button-text="Create Refund" condition="paymentDelivered">
+        <!-- ===== the actions, in one row by group: status, documents, make, other ===== -->
+        <container style="row items-center q-gutter-xs m-record-actions">
+            <!-- status -->
+            <link url="cancelPaymentAndInvoices" text="Cancel payment and invoices" shortcut="x" btn-type="danger"
+                    confirmation="Cancel ${paymentTitle} and cancel all invoices it is applied to?"
+                    condition="['PmntProposed', 'PmntPromised'].includes(statusId)"/>
+            <link url="cancelPaymentAndInvoices" text="Void payment and invoices" shortcut="V" btn-type="danger"
+                    confirmation="Void ${paymentTitle} and cancel all invoices it is applied to?"
+                    condition="['PmntAuthorized', 'PmntDelivered'].includes(statusId)"/>
+            <!-- documents -->
+            <link url="PaymentCheck.pdf" text="Check PDF" shortcut="p" condition="isCheck &amp;&amp; isFromPartyOrgInternal"/>
+            <link url="PaymentDetail.pdf" text="Detail PDF" condition="isCheck &amp;&amp; isFromPartyOrgInternal"/>
+            <!-- make -->
+            <section-include name="SettlementDialog" location="component://mr-marble/template/account/Settlement.xml"/>
+                <container-dialog id="RefundDialog" button-text="Refund" shortcut="R" condition="!compact &amp;&amp; paymentDelivered">
                     <form-single name="RefundPaymentForm" transition="createRefundPayment">
                         <field name="paymentId"><default-field title="Original Payment"><display/></default-field></field>
                         <field name="statusId" from="paymentStatusId"><default-field title="Status">
@@ -167,7 +201,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Create Refund Payment"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-                <container-dialog id="AuditLogDialog" button-text="Audit Log" width="960">
+                <container-dialog id="AuditLogDialog" button-text="Audit log" shortcut="z" width="960" condition="!compact">
                     <form-list name="AuditLogList" list="auditLogList" skip-form="true">
                         <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
                             <econdition field-name="changedEntityName" value="mantle.account.payment.Payment"/>
@@ -188,8 +222,96 @@ along with this software (see the LICENSE.md file). If not, see
                             <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, newValueText)}"/></default-field></field>
                     </form-list>
                 </container-dialog>
-            </container>
+            <!-- the gateway and refund actions -->
+            <section name="PaymentGatewayActionsSection" condition="!compact &amp;&amp; payment.paymentMethodId &amp;&amp; (payment.paymentGatewayConfigId || payment.paymentInstrumentEnumId == 'PiFinancialAccount')"><widgets>
+                <container-dialog id="GatewayAuthorizeDialog" button-text="Gateway Authorize" condition="['PmntPromised', 'PmntProposed', 'PmntDeclined'].includes(payment.statusId)">
+                    <form-single name="GatewayAuthorizeForm" map="payment" transition="gatewayAuthorize">
+                        <field name="paymentId"><default-field><hidden/></default-field></field>
+                        <field name="cardSecurityCode"><default-field><text-line size="4"/></default-field></field>
+                        <field name="submitButton"><default-field title="Authorize"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <container-dialog id="GatewayCaptureDialog" button-text="Gateway Capture" condition="payment.statusId == 'PmntAuthorized'">
+                    <form-single name="GatewayCaptureForm" map="payment" transition="gatewayCapture">
+                        <field name="paymentId"><default-field><hidden/></default-field></field>
+                        <field name="amount"><default-field><text-line size="10"/></default-field></field>
+                        <field name="submitButton"><default-field title="Capture"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <link url="gatewayRelease" text="Gateway Release Auth" condition="payment.statusId == 'PmntAuthorized'" parameter-map="{payment:null}"/>
+                <container-dialog id="GatewayRefundDialog" button-text="Gateway Refund" condition="paymentDelivered">
+                    <form-single name="GatewayRefundForm" map="payment" transition="gatewayRefund">
+                        <field name="paymentId"><default-field><hidden/></default-field></field>
+                        <field name="amount" from="unappliedTotal"><default-field><text-line size="10"/></default-field></field>
+                        <field name="submitButton"><default-field title="Refund"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <link url="gatewayDetails" text="Get Gateway Status" parameter-map="{payment:null}" condition="payment.paymentRefNum"/>
+            </widgets></section>
 
+            <section name="SetRefundForSection" condition="isFromPartyOrgInternal &amp;&amp; !payment.refundForPaymentId &amp;&amp; ['PmntPromised', 'PmntAuthorized'].includes(payment.statusId)"><actions>
+                <!-- find applicable original payments to set refund for, only credit card payments for now -->
+                <entity-find entity-name="mantle.account.payment.Payment" list="originalPaymentList">
+                    <econdition field-name="fromPartyId" from="payment.toPartyId"/>
+                    <econdition field-name="toPartyId" from="payment.fromPartyId"/>
+                    <econdition field-name="paymentInstrumentEnumId" value="PiCreditCard"/>
+                    <econdition field-name="statusId" operator="in" value="PmntDelivered,PmntConfirmed"/>
+                    <econdition field-name="paymentGatewayConfigId" operator="is-not-null"/>
+                    <econdition field-name="paymentRefNum" operator="is-not-null"/>
+                    <econdition field-name="amount" operator="greater-equals" from="payment.amount"/>
+                </entity-find>
+            </actions><widgets>
+                <container-dialog id="SetRefundForDialog" button-text="Set Refund For Payment" condition="(originalPaymentList?.length > 0)">
+                    <form-list name="SetRefundForForm" list="originalPaymentList" transition="setPaymentRefundFor">
+                        <row-actions>
+                            <entity-find entity-name="mantle.account.payment.Payment" list="otherRefundPaymentList">
+                                <econdition field-name="refundForPaymentId" from="paymentId"/>
+                                <econdition field-name="statusId" operator="not-in" value="PmntCancelled,PmntVoid,PmntDeclined"/>
+                                <select-field field-name="paymentId,amount"/>
+                            </entity-find>
+                            <set field="otherRefundTotal" from="Array.from(otherRefundPaymentList ?? []).reduce((sum, it) => sum.add(it.amount ?? 0), toDecimal(0))"/>
+                            <set field="refundRemaining" from="toDecimal(amount ?? 0).subtract(otherRefundTotal)"/>
+                        </row-actions>
+                        <field name="paymentId" from="thisPaymentId"><default-field><hidden/></default-field></field>
+                        <field name="refundForPaymentId" from="paymentId"><default-field><hidden/></default-field></field>
+
+                        <field name="payment"><default-field><link url="editPayment" text="${paymentId}"/></default-field></field>
+                        <field name="effectiveDate"><default-field><display format="yyyy-MM-dd"/></default-field></field>
+                        <field name="amount"><default-field><display currency-unit-field="amountUomId"/></default-field></field>
+                        <field name="refundRemaining"><default-field>
+                            <display currency-unit-field="amountUomId" style="${toDecimal(refundRemaining ?? 0).compare(payment.amount ?? 0) &lt; 0 ? 'text-danger' : ''}"/>
+                        </default-field></field>
+
+                        <field name="submitButton"><default-field title="Set Refund For"><submit/></default-field></field>
+                    </form-list>
+                </container-dialog>
+            </widgets></section>
+
+            <link text="Refund For Payment ${payment.refundForPaymentId}" url="editPayment" condition="payment.refundForPaymentId"
+                    parameter-map="{paymentId:payment.refundForPaymentId}"/>
+            <container-dialog id="GatewayRefundForDialog" button-text="Process Gateway Refund"
+                    condition="payment.refundForPaymentId &amp;&amp; ['PmntPromised', 'PmntAuthorized'].includes(payment.statusId)">
+                <form-single name="GatewayRefundForForm" transition="gatewayRefund">
+                    <field name="refundPaymentId" from="thisPaymentId"><default-field><hidden/></default-field></field>
+                    <field name="paymentId" from="payment.refundForPaymentId"><default-field title="Original Payment"><display/></default-field></field>
+                    <!-- TODO: show payment method, other original payment info? -->
+                    <field name="amount" from="payment.amount"><default-field><display currency-unit-field="payment.amountUomId"/></default-field></field>
+                    <field name="submitButton"><default-field title="Refund"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+
+        </container>
+        <!-- the records this payment is for -->
+        <container style="row items-center q-gutter-sm">
+            <section-iterate name="InvoiceLinks" list="invoiceIdSet" entry="invoiceId"><widgets>
+                <link url="editInvoice" text="Invoice ${invoiceId}" link-type="anchor"/>
+            </widgets></section-iterate>
+            <section-iterate name="ReturnLinks" list="returnIdSet" entry="returnId"><widgets>
+                <link url="editReturn" text="Return ${returnId}" link-type="anchor"/>
+            </widgets></section-iterate>
+        </container>
+
+        <!-- ===== the header fields ===== -->
             <form-single name="EditPayment" transition="updatePayment" map="payment">
                 <field name="paymentId"><default-field><display/></default-field></field>
                 <field name="effectiveDate">
@@ -200,12 +322,10 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="fromPartyId"><default-field title="From">
                     <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"
                             parameter-map="{partyId:fromPartyId}"/>
-                    <display text=""/>
                 </default-field></field>
                 <field name="toPartyId"><default-field title="To">
                     <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"
                             parameter-map="{partyId:toPartyId}"/>
-                    <display text=""/>
                 </default-field></field>
 
                 <field name="orderId">
@@ -222,7 +342,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <default-field><ignored/></default-field>
                 </field>
 
-                <field name="amount">
+                <field name="amount" align="right">
                     <conditional-field condition="paymentEditable"><text-line size="12" format="#,##0.00"/></conditional-field>
                     <default-field><display format="#,##0.00"/></default-field>
                 </field>
@@ -268,9 +388,9 @@ along with this software (see the LICENSE.md file). If not, see
                     <default-field><ignored/></default-field>
                 </field>
                 <field name="overrideGlAccountId">
-                    <conditional-field title="Override (Cash) GL Account" condition="paymentEditable"><drop-down allow-empty="true">
+                    <conditional-field title="Cash account" condition="paymentEditable"><drop-down allow-empty="true">
                         <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></conditional-field>
-                    <default-field title="Override (Cash) GL Account"><display-entity entity-name="mantle.ledger.account.GlAccount"
+                    <default-field title="Cash account"><display-entity entity-name="mantle.ledger.account.GlAccount"
                             text="GlAccountNameTemplate"/></default-field>
                 </field>
 
@@ -367,7 +487,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <set field="enumTypeId" value="PayDistributionGroup"/><set field="allowEmpty" value="true"/></widget-template-include>
                 </default-field></field>
                 -->
-                <field name="originalCurrencyAmount"><default-field><text-line size="12" format="0.00"/></default-field></field>
+                <field name="originalCurrencyAmount"><default-field title="Original amount"><text-line size="12" format="0.00"/></default-field></field>
                 <field name="originalCurrencyUomId"><default-field title="Original Currency">
                     <drop-down allow-empty="true"><entity-options key="${uomId}" text="${description} [${uomId}]">
                         <entity-find entity-name="moqui.basic.Uom">
@@ -380,102 +500,35 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
 
                 <field-layout>
-                    <field-row><field-ref name="paymentId"/><field-ref name="effectiveDate"/></field-row>
-                    <field-row><field-ref name="fromPartyId"/><field-ref name="toPartyId"/></field-row>
-                    <field-row><field-ref name="orderId"/><field-ref name="forInvoiceId"/></field-row>
-                    <field-row><field-ref name="amount"/><field-ref name="amountUomId"/></field-row>
-                    <field-row><field-ref name="paymentAuthCode"/><field-ref name="paymentRefNum"/></field-row>
+                    <field-row><field-ref name="paymentId"/><field-ref name="effectiveDate"/><field-ref name="amount"/></field-row>
+                    <field-row><field-ref name="fromPartyId"/><field-ref name="toPartyId"/><field-ref name="amountUomId"/></field-row>
+                    <field-row><field-ref name="orderId"/><field-ref name="forInvoiceId"/><field-ref name="paymentRefNum"/></field-row>
+                    <field-row><field-ref name="paymentAuthCode"/></field-row>
                     <field-ref name="dupWarning"/>
                     <field-row><field-ref name="settlementDate"/><field-ref name="dueDate"/></field-row>
                     <fields-not-referenced/>
                 </field-layout>
             </form-single>
-        </row-col><row-col lg="6">
-            <section name="PaymentGatewayActionsSection" condition="payment.paymentMethodId &amp;&amp; (payment.paymentGatewayConfigId || payment.paymentInstrumentEnumId == 'PiFinancialAccount')"><widgets>
-                <container-dialog id="GatewayAuthorizeDialog" button-text="Gateway Authorize" condition="['PmntPromised', 'PmntProposed', 'PmntDeclined'].includes(payment.statusId)">
-                    <form-single name="GatewayAuthorizeForm" map="payment" transition="gatewayAuthorize">
-                        <field name="paymentId"><default-field><hidden/></default-field></field>
-                        <field name="cardSecurityCode"><default-field><text-line size="4"/></default-field></field>
-                        <field name="submitButton"><default-field title="Authorize"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
-                <container-dialog id="GatewayCaptureDialog" button-text="Gateway Capture" condition="payment.statusId == 'PmntAuthorized'">
-                    <form-single name="GatewayCaptureForm" map="payment" transition="gatewayCapture">
-                        <field name="paymentId"><default-field><hidden/></default-field></field>
-                        <field name="amount"><default-field><text-line size="10"/></default-field></field>
-                        <field name="submitButton"><default-field title="Capture"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
-                <link url="gatewayRelease" text="Gateway Release Auth" condition="payment.statusId == 'PmntAuthorized'" parameter-map="{payment:null}"/>
-                <container-dialog id="GatewayRefundDialog" button-text="Gateway Refund" condition="paymentDelivered">
-                    <form-single name="GatewayRefundForm" map="payment" transition="gatewayRefund">
-                        <field name="paymentId"><default-field><hidden/></default-field></field>
-                        <field name="amount" from="unappliedTotal"><default-field><text-line size="10"/></default-field></field>
-                        <field name="submitButton"><default-field title="Refund"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
-                <link url="gatewayDetails" text="Get Gateway Status" parameter-map="{payment:null}" condition="payment.paymentRefNum"/>
-            </widgets></section>
 
-            <section name="SetRefundForSection" condition="isFromPartyOrgInternal &amp;&amp; !payment.refundForPaymentId &amp;&amp; ['PmntPromised', 'PmntAuthorized'].includes(payment.statusId)"><actions>
-                <!-- find applicable original payments to set refund for, only credit card payments for now -->
-                <entity-find entity-name="mantle.account.payment.Payment" list="originalPaymentList">
-                    <econdition field-name="fromPartyId" from="payment.toPartyId"/>
-                    <econdition field-name="toPartyId" from="payment.fromPartyId"/>
-                    <econdition field-name="paymentInstrumentEnumId" value="PiCreditCard"/>
-                    <econdition field-name="statusId" operator="in" value="PmntDelivered,PmntConfirmed"/>
-                    <econdition field-name="paymentGatewayConfigId" operator="is-not-null"/>
-                    <econdition field-name="paymentRefNum" operator="is-not-null"/>
-                    <econdition field-name="amount" operator="greater-equals" from="payment.amount"/>
-                </entity-find>
-            </actions><widgets>
-                <container-dialog id="SetRefundForDialog" button-text="Set Refund For Payment" condition="(originalPaymentList?.length > 0)">
-                    <form-list name="SetRefundForForm" list="originalPaymentList" transition="setPaymentRefundFor">
-                        <row-actions>
-                            <entity-find entity-name="mantle.account.payment.Payment" list="otherRefundPaymentList">
-                                <econdition field-name="refundForPaymentId" from="paymentId"/>
-                                <econdition field-name="statusId" operator="not-in" value="PmntCancelled,PmntVoid,PmntDeclined"/>
-                                <select-field field-name="paymentId,amount"/>
-                            </entity-find>
-                            <set field="otherRefundTotal" from="Array.from(otherRefundPaymentList ?? []).reduce((sum, it) => sum.add(it.amount ?? 0), toDecimal(0))"/>
-                            <set field="refundRemaining" from="toDecimal(amount ?? 0).subtract(otherRefundTotal)"/>
-                        </row-actions>
-                        <field name="paymentId" from="thisPaymentId"><default-field><hidden/></default-field></field>
-                        <field name="refundForPaymentId" from="paymentId"><default-field><hidden/></default-field></field>
-
-                        <field name="payment"><default-field><link url="editPayment" text="${paymentId}"/></default-field></field>
-                        <field name="effectiveDate"><default-field><display format="yyyy-MM-dd"/></default-field></field>
-                        <field name="amount"><default-field><display currency-unit-field="amountUomId"/></default-field></field>
-                        <field name="refundRemaining"><default-field>
-                            <display currency-unit-field="amountUomId" style="${toDecimal(refundRemaining ?? 0).compare(payment.amount ?? 0) &lt; 0 ? 'text-danger' : ''}"/>
-                        </default-field></field>
-
-                        <field name="submitButton"><default-field title="Set Refund For"><submit/></default-field></field>
-                    </form-list>
-                </container-dialog>
-            </widgets></section>
-
-            <link text="Refund For Payment ${payment.refundForPaymentId}" url="editPayment" condition="payment.refundForPaymentId"
-                    parameter-map="{paymentId:payment.refundForPaymentId}"/>
-            <container-dialog id="GatewayRefundForDialog" button-text="Process Gateway Refund"
-                    condition="payment.refundForPaymentId &amp;&amp; ['PmntPromised', 'PmntAuthorized'].includes(payment.statusId)">
-                <form-single name="GatewayRefundForForm" transition="gatewayRefund">
-                    <field name="refundPaymentId" from="thisPaymentId"><default-field><hidden/></default-field></field>
-                    <field name="paymentId" from="payment.refundForPaymentId"><default-field title="Original Payment"><display/></default-field></field>
-                    <!-- TODO: show payment method, other original payment info? -->
-                    <field name="amount" from="payment.amount"><default-field><display currency-unit-field="payment.amountUomId"/></default-field></field>
-                    <field name="submitButton"><default-field title="Refund"><submit/></default-field></field>
-                </form-single>
-            </container-dialog>
-
-            <!-- status change and history -->
-            <section-include name="StatusChangeSection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+        <!-- ===== the side boxes, each collapsed to its title line with a count ===== -->
+        <container-row><row-col lg="6">
             <section name="StatusHistoryBox" condition="!compact"><widgets>
-                <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+                <container-box initial="closed"><box-header title="Status history ${statusHistoryList?.length ?? 0}"/><box-body-nopad>
+                    <form-list name="PaymentStatusHistory" list="statusHistoryList" skip-form="true" paginate="false">
+                        <field name="changedDate"><default-field title="Date"><display/></default-field></field>
+                        <field name="changedByUserId"><default-field title="User">
+                            <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
+                        <field name="oldValueText"><default-field title="From">
+                            <display-entity entity-name="moqui.basic.StatusItem" key-field-name="statusId"/></default-field></field>
+                        <field name="newValueText"><default-field title="To">
+                            <display-entity entity-name="moqui.basic.StatusItem" key-field-name="statusId"/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason"><display/></default-field></field>
+                    </form-list>
+                </box-body-nopad></container-box>
             </widgets></section>
 
             <section name="RefundPaymentSection" condition="!compact &amp;&amp; refundPaymentList?.length > 0"><widgets>
-                <container-box><box-header title="Refund Payments"/><box-body-nopad>
+                <container-box initial="closed"><box-header title="Refund payments ${refundPaymentList.length}"/><box-body-nopad>
                     <form-list name="RefundPaymentList" list="refundPaymentList" skip-form="true">
                         <field name="paymentId"><default-field title="Payment">
                             <link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
@@ -492,15 +545,8 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body-nopad></container-box>
             </widgets></section>
 
-            <container-box><box-header title="Payment Applications"/><box-toolbar>
-                <link url="cancelPaymentAndInvoices" text="Cancel Payment and Invoices" confirmation="Cancel this payment and cancel all invoices it is applied to?"
-                        condition="['PmntProposed', 'PmntPromised'].includes(statusId)"/>
-                <link url="cancelPaymentAndInvoices" text="Void Payment and Invoices" confirmation="Void this payment and cancel all invoices it is applied to?"
-                        condition="['PmntAuthorized', 'PmntDelivered'].includes(statusId)"/>
-            </box-toolbar><box-body>
-                <label text="Applied ${ec.l10n.formatCurrency(appliedTotal, payment.amountUomId)}, Unapplied ${ec.l10n.formatCurrency(unappliedTotal, payment.amountUomId)}" type="strong"/>
-            </box-body><box-body-nopad>
-                <form-list name="PaymentApplicationList" list="paymentApplicationList">
+            <container-box initial="closed"><box-header title="Applications ${paymentApplicationList?.length ?? 0} · applied ${ec.l10n.formatCurrency(appliedTotal, payment.amountUomId)} · unapplied ${ec.l10n.formatCurrency(unappliedTotal, payment.amountUomId)}"/><box-body-nopad>
+                <form-list name="PaymentApplicationList" list="paymentApplicationList" skip-form="true" paginate="false">
                     <row-actions>
                         <set field="otherPaymentId" from="toPaymentId ? (toPaymentId == payment.paymentId ? paymentId : toPaymentId) : null"/>
                     </row-actions>
@@ -520,8 +566,9 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-list>
             </box-body-nopad></container-box>
 
-            <section name="ApplyToInvoiceSection" condition="!compact &amp;&amp; ((isInvoicePayment || payment?.paymentTypeEnumId == 'PtRefund') &amp;&amp; toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0)"><widgets>
-                <container-box><box-header title="Applicable Unpaid Invoices"/><box-body-nopad>
+            <!-- one invoice at a time, as Marble has done; Apply (A) does several with a write-off in one confirm -->
+            <section name="ApplyToInvoiceSection" condition="!compact &amp;&amp; ((isInvoicePayment || payment?.paymentTypeEnumId == 'PtRefund') &amp;&amp; toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0) &amp;&amp; unpaidInvoiceInfoList?.length"><widgets>
+                <container-box initial="closed"><box-header title="Applicable unpaid invoices ${unpaidInvoiceInfoList.length}"/><box-body-nopad>
                     <form-list name="UnpaidInvoiceList" list="unpaidInvoiceInfoList" transition="applyInvoicePayment">
                         <field name="paymentId"><default-field><hidden/></default-field></field>
                         <field name="invoiceId" from="invoice.invoiceId"><default-field title="Invoice">
@@ -548,8 +595,8 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-list>
                 </box-body-nopad></container-box>
             </widgets></section>
-            <section name="ApplyPaymentSection" condition="!compact &amp;&amp; ((isInvoicePayment || payment?.paymentTypeEnumId == 'PtRefund') &amp;&amp; toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0)"><widgets>
-                <container-box><box-header title="Applicable Payments"/><box-body-nopad>
+            <section name="ApplyPaymentSection" condition="!compact &amp;&amp; ((isInvoicePayment || payment?.paymentTypeEnumId == 'PtRefund') &amp;&amp; toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0) &amp;&amp; unappliedPaymentInfoList?.length"><widgets>
+                <container-box initial="closed"><box-header title="Applicable payments ${unappliedPaymentInfoList.length}"/><box-body-nopad>
                     <form-list name="UnappliedPaymentList" list="unappliedPaymentInfoList" transition="applyPaymentToPayment">
                         <field name="paymentId" from="thisPaymentId"><default-field><hidden/></default-field></field>
                         <field name="toPaymentId" from="payment.paymentId"><default-field title="Payment">
@@ -575,6 +622,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body-nopad></container-box>
             </widgets></section>
 
+        </row-col><row-col lg="6">
             <section name="GlTransactionsSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.ledger.transaction.AcctgTrans" list="acctgTransList">
                     <econditions combine="or">
@@ -615,13 +663,14 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="glAccountCodeMask" from="ec.user.getPreference('GlAccountCodeMask')"/>
                 <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
             </actions><widgets>
-                <container-box><box-header title="GL Transactions"/><box-toolbar>
+                <container-box initial="closed"><box-header title="GL transactions ${acctgTransList.length}"/><box-toolbar>
                     <link url="postPayment" text="Post Payment" condition="!acctgTransList?.length &amp;&amp; !unpostableStatus"
                             confirmation="This will attempt to create and post a GL transaction for this payment. Post now?"/>
-                    <link url="repostPaymentAndApplications" text="Re-post Payment and Applications" condition="(acctgTransList?.length > 0) &amp;&amp; !unpostableStatus"
+                    <!-- a posted-ledger tool: only for a holder of ACCOUNTING_POSTED_EDIT, which Mantle checks too -->
+                    <link url="repostPaymentAndApplications" text="Re-post Payment and Applications" condition="canPostedEdit &amp;&amp; (acctgTransList?.length > 0) &amp;&amp; !unpostableStatus"
                             confirmation="This will delete the current payment and payment application transactions and post new ones based on the current state of the payment. Re-post this payment?"/>
                 </box-toolbar><box-body-nopad>
-                    <form-list name="PaymentTxList" list="acctgTransList" skip-form="true">
+                    <form-list name="PaymentTxList" list="acctgTransList" skip-form="true" paginate="false">
                         <row-actions>
                             <service-call name="mantle.ledger.LedgerServices.calculate#AcctgTransTrialBalance"
                                     in-map="{acctgTransId:acctgTransId}" out-map="context"/>
@@ -664,7 +713,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.account.payment.PaymentContent" list="contentList">
                     <econdition field-name="paymentId"/><order-by field-name="-contentDate"/></entity-find>
             </actions><widgets>
-                <container-box><box-header title="Content"/><box-toolbar>
+                <container-box initial="closed"><box-header title="Files ${contentList.length}"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="paymentId"><default-field><hidden/></default-field></field>
@@ -712,7 +761,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.account.method.PaymentGatewayResponse" list="gatewayResponseList">
                     <econdition field-name="paymentId"/><order-by field-name="-transactionDate"/></entity-find>
             </actions><widgets>
-                <container-box><box-header title="Gateway Responses"/><box-body-nopad>
+                <container-box initial="closed"><box-header title="Gateway responses ${gatewayResponseList.length}"/><box-body-nopad>
                     <form-list name="GatewayResponseList" list="gatewayResponseList" skip-form="true">
                         <field name="paymentGatewayConfigId"><default-field title="Gateway Config">
                             <display-entity entity-name="mantle.account.method.PaymentGatewayConfig" text="${description}"/></default-field></field>
