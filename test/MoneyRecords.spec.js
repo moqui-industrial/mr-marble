@@ -9,7 +9,7 @@
 const settle = () => ec.resource.script("component://mr-mantle/test/account/AccountingSettlementFixtures.js")
 const webroot = "component://webroot/screen/webroot.xml"
 const base = "apps/marble/Accounting/"
-let f, arUser, apUser, payUser, otherOrgUser
+let f, arUser, apUser, payUser, otherOrgUser, holdUser, releaseUser
 
 // a transition or screen of Marble's as the user, artifact authorization off (the rules are Mantle's, by permission)
 function render(username, path, parameters, method = "post", mode = null) {
@@ -57,6 +57,9 @@ spec({
             "PAYABLE_VIEW",
             "ACCOUNTING_POSTED_EDIT"
         ])
+        // a bill's hold placed by an AP clerk who may release holds but not their own, released by another user (round 2 tier B)
+        holdUser = settle().user(f, "HOLD", ["INVOICE_HOLD", "INVOICE_HOLD_RELEASE", "PAYABLE_EDIT", "PAYABLE_VIEW"])
+        releaseUser = settle().user(f, "RELEASE", ["INVOICE_HOLD_RELEASE", "PAYABLE_VIEW"])
     },
     setup() {
         ec.artifactExecution.disableAuthz()
@@ -356,10 +359,181 @@ feature("Edit Invoice shows the header band, the status bar's move and the actio
         output.includes("SendInvoiceDialog")
         output.includes("SettleDialog")
         !output.includes("CancelInvoiceDialog")
+        // an issued invoice's linked credit; a bill's hold is not a customer invoice's
+        output.includes("NewCreditMemoDialog") && !output.includes("HoldInvoiceDialog")
         output.includes("PDF")
         !output.includes("Re-post Invoice")
         output.includes("Files 0")
         // the invoice's posting, in its collapsed box
         output.includes("GL transactions 1")
+    }
+})
+
+// round 2 tier B (plan/impl-r2-tierb.md): a bill's hold and release, a linked credit applied to its original, the invoice batch
+
+feature("a bill is held with its reason, released by another user with a comment, and the selection holds only bills", {
+    when() {
+        login("john.doe")
+        const bill = settle().invoice(f, "40", "payable")
+        const second = settle().invoice(f, "45", "payable")
+        const receivable = settle().invoice(f, "50")
+        const hold = render(holdUser, "Invoice/EditInvoice/holdInvoice", {
+            invoiceId: bill,
+            organizationPartyId: f.org,
+            holdReasonEnumId: "IhrApReview",
+            holdComment: "Spec review"
+        })
+        const held = settle().lib.rows("mantle.account.invoice.InvoiceHold", {invoiceId: bill})
+        const releaseOwn = render(holdUser, "Invoice/EditInvoice/releaseInvoiceHold", {
+            invoiceId: bill,
+            organizationPartyId: f.org,
+            invoiceHoldId: held[0]?.invoiceHoldId,
+            releaseComment: "Mine"
+        })
+        const release = render(releaseUser, "Invoice/EditInvoice/releaseInvoiceHold", {
+            invoiceId: bill,
+            organizationPartyId: f.org,
+            invoiceHoldId: held[0]?.invoiceHoldId,
+            releaseComment: "Reviewed"
+        })
+        login(holdUser)
+        const wasDisabled = ec.artifactExecution.disableAuthz()
+        let selection
+        try {
+            const out = ec.screen
+                .makeTest()
+                .rootScreen(webroot)
+                .render(
+                    base + "Invoice/FindInvoice/actOnSelected",
+                    {
+                        selectedInvoiceIds: second + "," + receivable,
+                        selectedAction: "hold",
+                        holdReasonEnumId: "IhrSupplierDispute",
+                        holdComment: "Spec dispute",
+                        keep: "{}"
+                    },
+                    "post"
+                )
+            selection = {
+                errors: Array.from(out.errorMessages || []).join(" | "),
+                messages: Array.from(ec.message.messages || []).join(" | ")
+            }
+            ec.message.clearAll()
+        } finally {
+            if (!wasDisabled) ec.artifactExecution.enableAuthz()
+            login("john.doe")
+        }
+        return {
+            bill,
+            second,
+            receivable,
+            hold,
+            held,
+            releaseOwn,
+            release,
+            selection,
+            after: settle().lib.one("mantle.account.invoice.InvoiceHold", {invoiceHoldId: held[0]?.invoiceHoldId}),
+            secondHolds: settle().lib.rows("mantle.account.invoice.InvoiceHold", {invoiceId: second}).length
+        }
+    },
+    then({bill, second, receivable, hold, held, releaseOwn, release, selection, after, secondHolds}) {
+        hold.errors == "" && held.length == 1 && held[0].holdComment == "Spec review"
+        releaseOwn.errors.includes("HOLD_RELEASE_SELF")
+        release.errors == "" && after.releasedDate != null && after.releaseComment == "Reviewed"
+        selection.errors == "" && secondHolds == 1
+        selection.messages.includes(`Invoice ${second} held`)
+        selection.messages.includes(`Invoice ${receivable} not held: it is not a bill`)
+    }
+})
+
+feature("a credit memo is linked to an issued invoice and applied to it through apply#InvoiceCredit", {
+    when() {
+        login("john.doe")
+        const original = settle().invoice(f, "100")
+        const made = render(arUser, "Invoice/EditInvoice/createCreditMemo", {
+            originalInvoiceId: original,
+            organizationPartyId: f.org,
+            amount: "30",
+            description: "Spec credit",
+            allocateToLines: "Y",
+            operationKey: "spec-mny-cm"
+        })
+        const credit = settle().lib.rows("mantle.account.invoice.Invoice", {creditForInvoiceId: original})[0]
+        // a linked customer credit is issued by an approver who did not draft it
+        login(f.users.approve)
+        settle().call("mantle.account.InvoiceServices.change#InvoiceState", {
+            organizationPartyId: f.org,
+            invoiceId: credit?.invoiceId,
+            action: "approve",
+            lastUpdatedStamp: credit?.lastUpdatedStamp,
+            operationKey: "spec-mny-cm-final"
+        })
+        login("john.doe")
+        const applied = render(arUser, "Invoice/EditInvoice/applyCredit", {
+            invoiceId: credit?.invoiceId,
+            toInvoiceId: original,
+            organizationPartyId: f.org,
+            operationKey: "spec-mny-ac"
+        })
+        return {
+            made,
+            credit,
+            applied,
+            applications: settle().lib.rows("mantle.account.payment.PaymentApplication", {
+                invoiceId: credit?.invoiceId,
+                toInvoiceId: original
+            })
+        }
+    },
+    then({made, credit, applied, applications}) {
+        made.errors == "" && credit != null && credit.invoiceTypeEnumId == "InvoiceCreditMemo"
+        applied.errors == ""
+        applications.length == 1 && String(applications[0].amountApplied) == "30"
+    }
+})
+
+// Send rather than Print: the batch and its results are the same, and a PDF's render is the slowest part (the list of a print's
+// PDFs reads get#InvoiceBatchResult, Mantle's)
+feature("the selection sends customer invoices through process#InvoiceBatch, each its result, a bill refused by name", {
+    when() {
+        login("john.doe")
+        const invoice = settle().invoice(f, "60")
+        const bill = settle().invoice(f, "65", "payable")
+        login(arUser)
+        const wasDisabled = ec.artifactExecution.disableAuthz()
+        let printed
+        try {
+            const out = ec.screen
+                .makeTest()
+                .rootScreen(webroot)
+                .render(
+                    base + "Invoice/FindInvoice/actOnSelected",
+                    {
+                        selectedInvoiceIds: invoice + "," + bill,
+                        selectedAction: "send",
+                        operationKey: "spec-mny-send",
+                        keep: "{}"
+                    },
+                    "post"
+                )
+            printed = {
+                errors: Array.from(out.errorMessages || []).join(" | "),
+                messages: Array.from(ec.message.messages || []).join(" | "),
+                location: String(out.header("Location") ?? "")
+            }
+            ec.message.clearAll()
+        } finally {
+            if (!wasDisabled) ec.artifactExecution.enableAuthz()
+            login("john.doe")
+        }
+        return {invoice, bill, printed}
+    },
+    then({invoice, bill, printed}) {
+        printed.errors == ""
+        // the spec's customer has no billing address: Mantle's refusal for that invoice, named without its code
+        printed.messages.includes(`Invoice ${invoice} not sent: Choose at least one invoice recipient`)
+        printed.messages.includes(`Invoice ${bill} not sent: it is not a customer invoice`)
+        // nothing printed, so no list of PDFs
+        !printed.location.includes("printedBatches")
     }
 })
