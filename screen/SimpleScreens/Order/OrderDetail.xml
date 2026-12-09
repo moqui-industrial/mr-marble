@@ -914,9 +914,10 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
 
-                    <!-- a supplier return from a purchase part (the legacy create#ReturnFromOrder); a sale part's return is the
-                        order's Return… (NewReturn, Mantle's customer return policy and its ceilings) -->
-                    <link url="createReturnFromOrder" text="Create Return" condition="!orderPartInfo.openReturnList?.length &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; orderPartInfo.isCustomerInternalOrg &amp;&amp; !orderPartInfo.isVendorInternalOrg"
+                    <!-- a supplier return from a purchase part (the legacy create#ReturnFromOrder, which takes an approved, sent
+                        or completed part); a sale part's return is the order's Return… (NewReturn, Mantle's customer return
+                        policy and its ceilings) -->
+                    <link url="createReturnFromOrder" text="Create Return" condition="!orderPartInfo.openReturnList?.length &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; orderPartInfo.isCustomerInternalOrg &amp;&amp; !orderPartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(orderPartInfo.orderPart.statusId)"
                             confirmation="Really create return for this order part?"
                             parameter-map="{orderId:orderId, orderPartSeqId:orderPart.orderPartSeqId}"/>
                     <!-- the open returns between the part's parties (find#OrderOpenReturns), which a line's Return adds to, so
