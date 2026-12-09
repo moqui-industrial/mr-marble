@@ -400,3 +400,199 @@ feature(
         }
     }
 )
+
+// the selected rows of Physical Inventory, Picklists and Production Runs (plan/impl-r2-stock.md): each acted on by Mantle with a
+// result for each, the user's own record changed and another organization's refused (by Mantle, or not found as the user);
+// a legacy run is refused by the screen, its status changed only on its page
+function selected(path, parameters) {
+    const out = ec.screen
+        .makeTest()
+        .rootScreen(webroot)
+        .render("apps/marble/" + path, Object.assign({keep: "{}"}, parameters), "post")
+    const result = {
+        errors: Array.from(out.errorMessages || []).join(" | "),
+        messages: Array.from(ec.message.messages || []).join(" | ")
+    }
+    ec.message.clearAll()
+    return result
+}
+feature("the selected counts, picklists and runs: own changed, another organization's and a legacy run refused", {
+    when() {
+        const ids = system(() => {
+            const count = facilityId =>
+                serve("mantle.product.InventoryCountServices.create#Count", {
+                    facilityId,
+                    assetIds: [facilityId == FACILITY ? "SPEC_SR_A2" : "SPEC_SR_B1"]
+                }).physicalInventoryId
+            const load = facilityId =>
+                serve("mantle.work.ShipmentWorkServices.create#ShipmentLoadShip", {
+                    facilityId,
+                    workEffortName: "Spec load",
+                    estimatedStartDate: ec.user.nowTimestamp
+                }).workEffortId
+            const legacy = serve("mantle.work.ManufacturingServices.create#ProductionRun", {
+                facilityId: FACILITY,
+                ownerPartyId: ORG,
+                workEffortName: "Spec legacy run"
+            }).workEffortId
+            return {
+                ownCount: count(FACILITY),
+                otherCount: count(OTHER_FACILITY),
+                ownLoad: load(FACILITY),
+                otherLoad: load(OTHER_FACILITY),
+                legacy
+            }
+        })
+        const order = rows("mantle.work.effort.WorkEffort", {purposeEnumId: "WepProductionRun"}).find(row => row.productBomId)
+        const counts = asUser(STOCK, () =>
+            selected("Asset/PhysicalInventory/FindPhysicalInventory/actOnSelected", {
+                selectedPhysicalInventoryIds: ids.ownCount + "," + ids.otherCount,
+                selectedAction: "start"
+            })
+        )
+        const loads = asUser(STOCK, () =>
+            selected("Shipping/Picklist/FindPicklist/actOnSelected", {
+                selectedPicklistIds: ids.ownLoad + "," + ids.otherLoad,
+                selectedAction: "start"
+            })
+        )
+        const runs = asUser(MAKE, () =>
+            selected("Manufacturing/Run/FindRun/actOnSelected", {
+                selectedRunIds: order?.workEffortId + "," + ids.legacy,
+                selectedAction: "cancel",
+                reason: "Spec cancel",
+                operationKey: "spec-sr-runs"
+            })
+        )
+        const status = (entity, key, id) => one(entity, {[key]: id})?.statusId
+        return {
+            ids,
+            order,
+            counts,
+            loads,
+            runs,
+            ownCount: status("mantle.product.asset.PhysicalInventory", "physicalInventoryId", ids.ownCount),
+            otherCount: status("mantle.product.asset.PhysicalInventory", "physicalInventoryId", ids.otherCount),
+            ownLoad: status("mantle.work.effort.WorkEffort", "workEffortId", ids.ownLoad),
+            otherLoad: status("mantle.work.effort.WorkEffort", "workEffortId", ids.otherLoad),
+            orderStatus: status("mantle.work.effort.WorkEffort", "workEffortId", order?.workEffortId),
+            legacyStatus: status("mantle.work.effort.WorkEffort", "workEffortId", ids.legacy)
+        }
+    },
+    then({ids, order, counts, loads, runs, ownCount, otherCount, ownLoad, otherLoad, orderStatus, legacyStatus}) {
+        counts.errors == "" && counts.messages.includes(`Count ${ids.ownCount} started`)
+        counts.messages.includes(`Count ${ids.otherCount} not started`)
+        ownCount == "PIInProgress" && otherCount == "PIInPlanning"
+        loads.errors == "" && loads.messages.includes(`Picklist ${ids.ownLoad} started`)
+        loads.messages.includes(`Picklist ${ids.otherLoad} not started`)
+        ownLoad == "WeInProgress" && otherLoad == "WeInPlanning"
+        !!order && runs.errors == "" && runs.messages.includes(`Run ${order.workEffortId} cancelled`)
+        runs.messages.includes(`Run ${ids.legacy} not cancelled: a legacy run`)
+        orderStatus == "WeCancelled" && legacyStatus == "WeInPlanning"
+    }
+})
+
+// an outgoing shipment's lines on Shipment Detail (plan/impl-r2-stock.md): one line a product with what is packed and left, the
+// header's fields as text with Edit; rendered once in tui (ReceivePurchase renders a receipt's in qvt; the screen has terminal
+// texts of its own)
+feature("Shipment Detail lists an outgoing shipment's lines with what is packed and left", {
+    when() {
+        system(() => {
+            make("mantle.shipment.Shipment", {
+                shipmentId: "SPEC_SR_OUT",
+                shipmentTypeEnumId: "ShpTpSales",
+                statusId: "ShipPicked",
+                fromPartyId: ORG,
+                toPartyId: "SPEC_SR_CUST",
+                otherPartyOrderId: "SPEC-PO-77"
+            })
+            make("mantle.shipment.ShipmentRouteSegment", {
+                shipmentId: "SPEC_SR_OUT",
+                shipmentRouteSegmentSeqId: "01",
+                originFacilityId: FACILITY
+            })
+            make("mantle.shipment.ShipmentItem", {shipmentId: "SPEC_SR_OUT", productId: FIN, quantity: 3})
+        })
+        return asUser(STOCK, () => render("Shipment/ShipmentDetail", {shipmentId: "SPEC_SR_OUT"}, "tui"))
+    },
+    then({output, errors}) {
+        errors == ""
+        output.includes("Lines 1")
+        output.includes("Stock spec " + FIN)
+        output.includes("SPEC-PO-77")
+        output.includes("Edit")
+        !output.includes("Shipment Items")
+        !output.includes("Error rendering")
+    }
+})
+
+// a run's equipment and people through Mantle's production services (store#ProductionEquipment, store#ProductionParty), on a
+// legacy run made on Find Run, which takes its facility's organization so Mantle finds it
+feature("a legacy run's equipment and people go through Mantle: assigned, and the equipment released", {
+    when() {
+        system(() =>
+            make("mantle.product.asset.Asset", {
+                assetId: "SPEC_SR_EQ1",
+                assetTypeEnumId: "AstTpEquipment",
+                statusId: "AstAvailable",
+                assetName: "Spec press",
+                ownerPartyId: ORG,
+                facilityId: FACILITY
+            })
+        )
+        return asUser(MAKE, () => {
+            const created = post("Manufacturing/Run/FindRun/createProductionRun", {
+                workEffortName: "Spec legacy line run",
+                facilityId: FACILITY
+            })
+            const run = rows("mantle.work.effort.WorkEffort", {workEffortName: "Spec legacy line run"})[0]
+            const revision = () =>
+                Number(one("mantle.work.effort.WorkEffort", {workEffortId: run.workEffortId}).productionRevision || 0)
+            const assigned = post("Manufacturing/Run/EditRun/storeEquipment", {
+                workEffortId: run.workEffortId,
+                operationKey: "spec-sr-eq",
+                expectedRevision: revision(),
+                assetId: "SPEC_SR_EQ1"
+            })
+            const person = post("Manufacturing/Run/EditRun/storeParty", {
+                workEffortId: run.workEffortId,
+                operationKey: "spec-sr-pp",
+                expectedRevision: revision(),
+                partyId: MAKE,
+                roleTypeId: "Assignee"
+            })
+            const stale = post("Manufacturing/Run/EditRun/storeEquipment", {
+                workEffortId: run.workEffortId,
+                operationKey: "spec-sr-eq-stale",
+                expectedRevision: 0,
+                assetId: "SPEC_SR_EQ1",
+                end: "true"
+            })
+            const released = post("Manufacturing/Run/EditRun/storeEquipment", {
+                workEffortId: run.workEffortId,
+                operationKey: "spec-sr-eq-end",
+                expectedRevision: revision(),
+                assetId: "SPEC_SR_EQ1",
+                end: "true"
+            })
+            return {
+                created,
+                run,
+                assigned,
+                person,
+                stale,
+                released,
+                assigns: rows("mantle.work.effort.WorkEffortAssetAssign", {workEffortId: run.workEffortId}),
+                parties: rows("mantle.work.effort.WorkEffortParty", {workEffortId: run.workEffortId, roleTypeId: "Assignee"})
+            }
+        })
+    },
+    then({created, run, assigned, person, stale, released, assigns, parties}) {
+        created == "" && run?.ownerPartyId == ORG && !run?.productBomId
+        assigned == "" && person == ""
+        stale.includes("REVISION_CHANGED")
+        released == ""
+        assigns.length == 1 && assigns[0].thruDate != null
+        parties.some(row => row.partyId == MAKE)
+    }
+})

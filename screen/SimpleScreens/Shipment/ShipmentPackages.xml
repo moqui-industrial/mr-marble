@@ -51,6 +51,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="printShipmentLabels"><service-call name="mantle.shipment.ShipmentServices.print#ShipmentLabels"/>
         <default-response url="."/></transition>
 
+    <!-- the return labels of the whole shipment through the Warehouse (template/shipment/ShipmentPacking.xml) -->
+    <transition-include name="requestLabels" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
     <transition-include name="getPackageWeight" location="component://mr-marble/template/shipment/ShipmentTransitions.xml"/>
     <transition-include name="getShipmentLabel" location="component://mr-marble/template/shipment/ShipmentTransitions.xml"/>
 
@@ -102,7 +104,7 @@ along with this software (see the LICENSE.md file). If not, see
         <context record-entity="mantle.shipment.Shipment" record-id="${shipmentId}" title="Shipment ${shipmentId}"/>
         <!-- Packages -->
         <section name="ShipmentPackageSection"><widgets>
-            <container-box><box-header title="Packages##Shipment"/><box-toolbar>
+            <container-box id="ShipmentPackageBoxes"><box-header title="Packages##Shipment"/><box-toolbar>
                 <section-include name="ShipActionsSection" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
 
                 <section name="RequestLabelsSection" condition="shippingGatewayConfigId &amp;&amp; !hasAllLabels &amp;&amp; (isOutgoing || isTransfer) &amp;&amp;
@@ -114,6 +116,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
                 </widgets></section>
                 <link url="trackShipmentLabels" text="Track Labels" condition="shippingGatewayConfigId &amp;&amp; hasAnyLabels"/>
+                <section-include name="ReturnLabelsSection" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
 
                 <section name="PrintLabelsSection" condition="hasAnyLabels &amp;&amp; (networkPrinterList?.length > 0)"><widgets>
                     <container-dialog id="PrintLabelsDialog" button-text="Net Print Labels">
@@ -222,28 +225,6 @@ along with this software (see the LICENSE.md file). If not, see
                                         shipmentRouteSegmentSeqId:packageRouteSeg.shipmentRouteSegmentSeqId}"/>
                         </container-dialog>
 
-                        <container-dialog id="RequestRetLabelDialog" button-text="Get Return Label"
-                                condition="shippingGatewayConfigId &amp;&amp; hasLabel &amp;&amp; !hasReturnLabel">
-                            <form-single name="RequestRetLabel" transition="requestShipmentLabels">
-                                <field name="shipmentId"><default-field><hidden/></default-field></field>
-                                <!-- FILTER PASS THROUGH -->
-                                <field name="filterProductId"><default-field><hidden/></default-field></field>
-
-                                <field name="shipmentPackageSeqId" from="shipmentPackage.shipmentPackageSeqId">
-                                    <default-field><hidden/></default-field></field>
-                                <field name="shipmentRouteSegmentSeqId" from="packageRouteSeg.shipmentRouteSegmentSeqId">
-                                    <default-field><hidden/></default-field></field>
-                                <field name="getReturnLabels" from="'true'"><default-field><hidden/></default-field></field>
-                                <field name="shipmentMethodEnumId" from="firstRouteSegment.shipmentMethodEnumId"><default-field title="Return By"><drop-down>
-                                    <entity-options key="${shipmentMethodEnumId}" text="${description}">
-                                        <entity-find entity-name="mantle.shipment.carrier.CarrierShipmentMethod" list="carrierShipmentMethods">
-                                            <econdition field-name="carrierPartyId" from="firstRouteSegment.carrierPartyId"/>
-                                            <order-by field-name="sequenceNum,description"/></entity-find>
-                                    </entity-options>
-                                </drop-down></default-field></field>
-                                <field name="submitButton"><default-field title="Get Return Label"><submit/></default-field></field>
-                            </form-single>
-                        </container-dialog>
 
                         <link url="refundShipmentLabels" text="Refund Label" btn-type="danger"
                                 confirmation="Request refund? If package has not yet shipped a refund will be processed and label will not be valid for shipping."

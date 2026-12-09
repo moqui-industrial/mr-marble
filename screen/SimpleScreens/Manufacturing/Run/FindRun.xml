@@ -17,12 +17,72 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="parentFacilityId"/>
 
-    <transition name="createProductionRun"><service-call name="mantle.work.ManufacturingServices.create#ProductionRun"/>
-        <default-response url="../EditRun"/></transition>
+    <!-- a legacy run is its facility's organization's, as a production order is, so Mantle's production services (its equipment
+        and people) find it in the user's organizations -->
+    <transition name="createProductionRun"><actions>
+        <entity-find-one entity-name="mantle.facility.Facility" value-field="runFacility"/>
+        <service-call name="mantle.work.ManufacturingServices.create#ProductionRun" out-map="context"
+                in-map="Object.assign({}, context, {ownerPartyId:runFacility?.ownerPartyId || null})"/>
+    </actions><default-response url="../EditRun"/></transition>
     <!-- New Run from a released BOM: template/work/ProductionOrder.xml -->
     <transition-include name="createProductionOrder" location="component://mr-marble/template/work/ProductionOrder.xml"/>
     <transition-include name="getReleasedBoms" location="component://mr-marble/template/work/ProductionOrder.xml"/>
     <transition name="runDetail"><default-response url="../EditRun"/></transition>
+
+    <!-- The selected runs (row-selection, MR-Upgrade §5.3): a production order (made from a released BOM, D6) through Mantle's
+        batch#ProductionAction, each run in a transaction of its own through transition#ProductionOrder at its current
+        revision, with its permission (PRODUCTION_PLAN to release, PRODUCTION_SUPERVISE for the rest), its status and its
+        gates (shortage, quantities, quality) checked there, and a result for each; Hold and Cancel take a reason. A legacy
+        run is refused here: its status is changed on its own page. Each run is found as the user first. One operation key a
+        render, so a double submit answers the first batch. -->
+    <transition name="actOnSelected">
+        <parameter name="selectedRunIds"/><parameter name="selectedAction"/><parameter name="keep"/>
+        <parameter name="operationKey"/><parameter name="reason"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const ACTIONS = {release: 'released', start: 'started', hold: 'put on hold', resume: 'resumed', complete: 'completed',
+                cancel: 'cancelled'}
+            const verb = ACTIONS[selectedAction]
+            if (verb == null) {
+                ec.message.addError(`No action ${selectedAction} on runs`)
+            } else if (['hold', 'cancel'].includes(selectedAction) && !String(reason ?? '').trim()) {
+                ec.message.addError('Give the reason')
+            } else {
+                const rows = []
+                const orders = []
+                for (const workEffortId of selection.keys(selectedRunIds)) {
+                    // found as the user: the screen's authorization and filters apply
+                    const run = ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', workEffortId).one()
+                    if (run == null || run.purposeEnumId != 'WepProductionRun') rows.push({label: `Run ${workEffortId}`, ok: false, message: 'not found'})
+                    else if (!run.productBomId) rows.push({label: `Run ${workEffortId}`, ok: false, message: 'a legacy run; change its status on its page'})
+                    else orders.push(workEffortId)
+                }
+                if (orders.length) {
+                    ec.message.pushErrors()
+                    let out = null
+                    try {
+                        out = ec.service.sync().name('mantle.work.ProductionServices.batch#ProductionAction').parameters({
+                            operationKey: `${selectedAction}:${operationKey || ec.user.randomString(24)}`, action: selectedAction,
+                            workEffortIds: orders, reason: reason || null}).call()
+                        if (ec.message.hasError()) throw new Error(ec.message.errors.join(' '))
+                    } catch (err) {
+                        for (const workEffortId of orders) rows.push({label: `Run ${workEffortId}`, ok: false, message: String(err?.message ?? err)})
+                        out = null
+                    } finally {
+                        ec.message.clearErrors()
+                        ec.message.popErrors()
+                    }
+                    for (const row of Array.from(out?.results || []))
+                        rows.push({label: `Run ${row.workEffortId}`, ok: row.outcome == 'success', message: row.message})
+                }
+                selection.report(rows, verb)
+            }
+            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindRun')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
 
     <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
     <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
@@ -43,6 +103,8 @@ along with this software (see the LICENSE.md file). If not, see
                     more: (p, find) => find.condition('purposeEnumId', 'WepProductionRun')}).count(), {cacheName: 'FindRun'})
             runListCondition = listFind.quickCondition(quickFilter, ['workEffortId', 'workEffortName'], [])
             newRunKey = 'mpo-' + ec.user.randomString(24)
+            selectionOperationKey = 'runs-' + ec.user.randomString(24)
+            keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
         ]]></script>
     </actions>
     <widgets>
@@ -103,9 +165,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
                     <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
                 </form-single>
-                <!-- One line a row (MR-Upgrade §5.3): run, status, date, line, then what it produces and consumes, a line each.
-                    No selection: Edit Run changes a run's status by a direct WorkEffort update, which phase 5 moves to Mantle's
-                    production services (§6.9). -->
+                <!-- One line a row (MR-Upgrade §5.3): run, status, date, line, then what it produces and consumes, a line each;
+                    the selected production orders' lifecycle actions (actOnSelected) -->
                 <form-list name="RunList" list="runList" skip-form="true" header-dialog="true" saved-finds="true" select-columns="true"
                         row-open-field="workEffortId">
                     <entity-find entity-name="mantle.work.effort.WorkEffortProductionRunFind" list="runList" distinct="true">
@@ -126,6 +187,53 @@ along with this software (see the LICENSE.md file). If not, see
                         <filter-map-list list="allProdList" to-list="produceList"><field-map field-name="typeEnumId" value="WeptProduce"/></filter-map-list>
                         <order-map-list list="produceList"><order-by field-name="pseudoId"/></order-map-list>
                     </row-actions>
+                    <!-- a production order's lifecycle (actOnSelected); a reason is its own confirmation -->
+                    <row-selection id-field="workEffortId" parameter="selectedRunIds" list-mode="true">
+                        <action><form-single name="ReleaseSelected" transition="actOnSelected">
+                            <field name="selectedAction" from="'release'"><default-field><hidden/></default-field></field>
+                            <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                            <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                            <field name="submitButton"><default-field title="Release"><submit/></default-field></field>
+                        </form-single></action>
+                        <action><form-single name="StartSelected" transition="actOnSelected">
+                            <field name="selectedAction" from="'start'"><default-field><hidden/></default-field></field>
+                            <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                            <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                            <field name="submitButton"><default-field title="Start"><submit/></default-field></field>
+                        </form-single></action>
+                        <action>
+                            <dialog button-text="Hold" title="Put the selected runs on hold"/>
+                            <form-single name="HoldSelected" transition="actOnSelected">
+                                <field name="selectedAction" from="'hold'"><default-field><hidden/></default-field></field>
+                                <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                                <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                                <field name="reason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                                <field name="submitButton"><default-field title="Hold"><submit/></default-field></field>
+                            </form-single>
+                        </action>
+                        <action><form-single name="ResumeSelected" transition="actOnSelected">
+                            <field name="selectedAction" from="'resume'"><default-field><hidden/></default-field></field>
+                            <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                            <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                            <field name="submitButton"><default-field title="Resume"><submit/></default-field></field>
+                        </form-single></action>
+                        <action><form-single name="CompleteSelected" transition="actOnSelected">
+                            <field name="selectedAction" from="'complete'"><default-field><hidden/></default-field></field>
+                            <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                            <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                            <field name="submitButton"><default-field title="Complete"><submit/></default-field></field>
+                        </form-single></action>
+                        <action>
+                            <dialog button-text="Cancel" title="Cancel the selected runs"/>
+                            <form-single name="CancelSelected" transition="actOnSelected">
+                                <field name="selectedAction" from="'cancel'"><default-field><hidden/></default-field></field>
+                                <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                                <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                                <field name="reason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                                <field name="submitButton"><default-field title="Cancel"><submit type="danger"/></default-field></field>
+                            </form-single>
+                        </action>
+                    </row-selection>
 
                     <field name="workEffortId" print-width="24" print-width-type="percent">
                         <header-field title="Run ID" show-order-by="case-insensitive"><text-find size="10" hide-options="true"/></header-field>

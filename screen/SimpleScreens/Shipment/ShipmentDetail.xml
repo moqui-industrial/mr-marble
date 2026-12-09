@@ -50,6 +50,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="shipShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
     <transition-include name="recordTracking" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
     <transition-include name="unshipShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
+    <!-- the return labels of the whole shipment (template/shipment/ShipmentPacking.xml) -->
+    <transition-include name="requestLabels" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
     <transition name="deliverShipment"><service-call name="mantle.shipment.ShipmentServices.deliver#Shipment"/>
         <default-response url="."/></transition>
     <!-- receiving a purchase receipt (MR-Upgrade §6.3 A, §6.8 A): the line entry loop, receive all as expected, a short
@@ -336,6 +338,30 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="activePackage" from="shipmentPackageList?.find(it => it.weight == null || it.shipmentBoxTypeId == null)"/>
         <set field="activePackageSeqId" from="activePackage?.shipmentPackageSeqId"/>
 
+        <!-- an outgoing shipment's lines as a list, one line a product (MR-Upgrade §5.4 "The lines are the screen"): quantity,
+            picked, packed (issued), in a package and left, packed in the row; the sources, reservations and issuances of a line
+            are behind it, on the Items tab filtered by its product -->
+        <set field="outgoingLineList" from="[]"/>
+        <set field="packOpen" from="isOutgoing &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId)"/>
+        <if condition="isOutgoing">
+            <script><![CDATA[
+                const sum = (rows, field) => rows.reduce((total, row) => total + toDecimal(row[field] ?? 0).toNumber(), 0)
+                for (const sid of Array.from(shipmentItemDetailList || [])) {
+                    const sources = Array.from(shipmentItemSourceList || []).filter(row => row.productId === sid.productId && row.statusId !== 'SisCancelled')
+                    const contents = Array.from(allShipmentPackageContentList || []).filter(row => row.productId === sid.productId)
+                    const quantity = toDecimal(sid.quantity ?? 0).toNumber()
+                    const packed = toDecimal(sid.quantityTotal ?? 0).toNumber()
+                    const unit = sid.amountUomId ? ec.entity.find('moqui.basic.Uom').condition('uomId', sid.amountUomId).useCache(true).one() : null
+                    outgoingLineList.push({shipmentId, productId: sid.productId,
+                        productText: ec.resource.expand('ProductNameTemplate', '', sid),
+                        orderText: [...new Set(sources.map(row => row.orderId).filter(Boolean))].join(', '),
+                        quantity, picked: sum(sources, 'quantityPicked'), packed, inPackage: sum(contents, 'quantity'),
+                        left: Math.max(0, quantity - packed), unitText: unit?.abbreviation || unit?.description || '',
+                        canPack: packOpen && quantity - packed > 0})
+                }
+            ]]></script>
+        </if>
+
         <set field="filteredShipmentPackageList" from="shipmentPackageList"/>
         <if condition="filterProductId">
             <filter-map-list list="allShipmentPackageContentList" to-list="filteredShipmentPackageContentList">
@@ -445,8 +471,8 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- the actions, grouped and all visible, each with its key (MR-Upgrade §5.4, F2): status, documents and labels,
             make and other. Keys shared with the other records: d Ship, x Cancel, i Invoice (the draft bill), p PDF,
-            z Audit, w Receive all, F Finish (the receipt or the pick, docs/Codes-and-Keys.md); a shipment's own: M Short
-            pick, b Pack, t Tracking, D Un-Ship -->
+            z Audit, w Receive all, F Finish (the receipt or the pick, docs/Codes-and-Keys.md), E Edit (the header's fields);
+            a shipment's own: M Short pick, b Pack, t Tracking, D Un-Ship -->
         <container id="ShipmentStatusActions" style="m-action-row">
             <link url="scheduleShipment" text="Set Scheduled" btn-type="success" condition="shipment.statusId == 'ShipInput'"
                     parameter-map="{lastUpdatedStamp:shipment.lastUpdatedStamp}"/>
@@ -497,11 +523,152 @@ along with this software (see the LICENSE.md file). If not, see
             <link url="requestShipmentLabels" text="Get Labels" condition="isIncoming &amp;&amp; shipment.statusId == 'ShipScheduled' &amp;&amp; shippingGatewayConfigId &amp;&amp; !hasAllLabels"/>
             <section-include name="RequestLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
             <link url="trackShipmentLabels" text="Track Labels" condition="shippingGatewayConfigId &amp;&amp; hasAnyLabels"/>
+            <section-include name="ReturnLabelsSection" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
             <section-include name="PrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
             <section-include name="QzPrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
         </container>
         <container id="ShipmentOtherActions" style="m-action-row">
             <link url="packShipmentScreen" text="Pack Screen" shortcut="b" condition="isOutgoing || isTransfer"/>
+            <container-dialog id="EditShipmentDialog" button-text="Edit" shortcut="E" width="900">
+                <form-single name="EditShipment" transition="updateShipment" map="shipment">
+                    <field name="shipmentId"><default-field><hidden/></default-field></field>
+
+                    <field name="originPostalContactMechId" from="firstRouteSegment.originPostalContactMechId">
+                        <conditional-field title="Origin Address"
+                                condition="isIncoming &amp;&amp; (allowUpdate || shipment.statusId == 'ShipPacked')">
+                            <drop-down allow-empty="true">
+                                <list-options list="shippingPostalAddressList" key="${postalContactMechId}" text="PostalAddressInfoTemplate"/>
+                            </drop-down>
+                        </conditional-field>
+                        <default-field><hidden/></default-field>
+                    </field>
+                    <field name="destPostalContactMechId" from="lastRouteSegment.destPostalContactMechId">
+                        <conditional-field title="Destination Address"
+                                condition="(isOutgoing || isTransfer) &amp;&amp; (allowUpdate || shipment.statusId == 'ShipPacked')">
+                            <drop-down allow-empty="true">
+                                <list-options list="shippingPostalAddressList" key="${postalContactMechId}" text="PostalAddressInfoTemplate"/>
+                            </drop-down>
+                        </conditional-field>
+                        <default-field><hidden/></default-field>
+                    </field>
+
+                    <field name="carrierAndShipmentMethod">
+                        <conditional-field title="Ship By" condition="!hasAllLabels || !packageRouteSegList?.length">
+                            <drop-down allow-empty="true" no-current-selected-key="${firstRouteSegment.carrierPartyId ? firstRouteSegment.carrierPartyId + ':' + firstRouteSegment.shipmentMethodEnumId : ''}">
+                                <list-options list="shippingOptions" key="${carrierPartyId}:${shipmentMethodEnumId}"
+                                        text="${description ? description : (carrierPartyId != '_NA_' ? (carrierName + ' - ') : '') + shipmentMethodDescription}${shippingTotal != null ? ' ' + ec.l10n.formatCurrency(shippingTotal, orderHeader.currencyUomId) : ''}"/>
+                                <dynamic-options transition="getShippingOptions"/>
+                            </drop-down>
+                        </conditional-field>
+                        <default-field title="Ship By">
+                            <display text="${curCarrierShipmentMethod?.description ? curCarrierShipmentMethod?.description : (curCarrierDetail ? curCarrierDetail.pseudoId : 'N/A') + (curShipmentMethodEnum ? curShipmentMethodEnum.description : 'None')}"/>
+                        </default-field>
+                    </field>
+
+                    <field name="shipmentTypeEnumId"><default-field title="Type">
+                        <display text="${shipmentTypeEnum.description}" also-hidden="false"/></default-field></field>
+                    <field name="statusId"><default-field title="Status">
+                        <display text="${statusItem.description}" also-hidden="false"/></default-field></field>
+                    <field name="shipWorkEffortId"><conditional-field condition="shipWorkEffortId" title="Picklist">
+                        <link url="picklistDetail" text="${shipWorkEffortId}" link-type="anchor"
+                                parameter-map="{workEffortId:shipWorkEffortId}" condition="shipWorkEffortId"/>
+                    </conditional-field></field>
+
+                    <field name="fromPartyId">
+                        <conditional-field title="From Party" condition="isIncoming &amp;&amp; allowUpdate">
+                            <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
+                            <link url="editSupplier" text="${ec.resource.expand('PartyNameTemplate', '', fromPartyDetail)}" link-type="anchor"
+                                    condition="toPartyDetail" parameter-map="{partyId:fromPartyId}"/>
+                        </conditional-field>
+                        <conditional-field title="From Party" condition="fromPartyId">
+                            <link url="editSupplier" text="${ec.resource.expand('PartyNameTemplate', '', fromPartyDetail)}" link-type="anchor"
+                                    condition="toPartyDetail" parameter-map="{partyId:fromPartyId}"/>
+                        </conditional-field>
+                    </field>
+                    <field name="toPartyId">
+                        <conditional-field title="To Party" condition="(isOutgoing || isTransfer) &amp;&amp; allowUpdate">
+                            <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
+                            <link url="editCustomer" text="${ec.resource.expand('PartyNameTemplate', '', toPartyDetail)}" link-type="anchor"
+                                    condition="toPartyDetail" parameter-map="{partyId:toPartyId}"/>
+                        </conditional-field>
+                        <conditional-field condition="toPartyId" title="To Party">
+                            <link url="editCustomer" text="${ec.resource.expand('PartyNameTemplate', '', toPartyDetail)}" link-type="anchor"
+                                    condition="toPartyDetail" parameter-map="{partyId:toPartyId}"/>
+                        </conditional-field>
+                    </field>
+
+                    <field name="originFacilityId" from="firstRouteSegment.originFacilityId">
+                        <conditional-field title="Origin Facility" condition="(isOutgoing || isTransfer) &amp;&amp; allowUpdate">
+                            <drop-down><list-options list="facilityList" key="${facilityId}" text="FacilityNameTemplate"/></drop-down>
+                        </conditional-field>
+                        <conditional-field title="Origin Facility" condition="isOutgoing || isTransfer">
+                            <link url="editFacility" text="${ec.resource.expand('FacilityNameTemplate', '', originFacility)}" link-type="anchor"
+                                    parameter-map="{facilityId:firstRouteSegment.originFacilityId}"/>
+                        </conditional-field>
+                    </field>
+                    <field name="destinationFacilityId" from="lastRouteSegment.destinationFacilityId">
+                        <conditional-field title="Destination Facility" condition="(isIncoming || isTransfer) &amp;&amp; allowUpdate">
+                            <drop-down><list-options list="facilityList" key="${facilityId}" text="FacilityNameTemplate"/></drop-down>
+                            <link url="editFacility" text="${ec.resource.expand('FacilityNameTemplate', '', destinationFacility)}" link-type="anchor"
+                                    parameter-map="{facilityId:lastRouteSegment.destinationFacilityId}"/>
+                        </conditional-field>
+                        <conditional-field title="Destination Facility" condition="isIncoming || isTransfer">
+                            <link url="editFacility" text="${ec.resource.expand('FacilityNameTemplate', '', destinationFacility)}" link-type="anchor"
+                                    parameter-map="{facilityId:lastRouteSegment.destinationFacilityId}"/>
+                        </conditional-field>
+                    </field>
+
+                    <field name="pickContainerId">
+                        <conditional-field title="Pick Container" condition="(isOutgoing || isTransfer) &amp;&amp; allowUpdate">
+                            <drop-down allow-empty="true"><dynamic-options transition="getContainerList" server-search="true" min-length="2"/></drop-down>
+                        </conditional-field>
+                        <conditional-field condition="(isOutgoing || isTransfer) &amp;&amp; pickContainerId" title="Pick Container">
+                            <display-entity entity-name="mantle.product.asset.Container" text="ContainerNameTemplate"/>
+                        </conditional-field>
+                    </field>
+
+                    <field name="priority"><default-field><radio no-current-selected-key="5">
+                        <option key="1"/><option key="2"/><option key="3"/><option key="4"/><option key="5"/>
+                        <option key="6"/><option key="7"/><option key="8"/><option key="9"/>
+                    </radio></default-field></field>
+                    <field name="handlingInstructions"><default-field title="Shipping Instructions">
+                        <text-area rows="3" cols="80"/></default-field></field>
+                    <field name="otherPartyOrderId"><conditional-field condition="!isTransfer" title="Their Order" tooltip="Other party purchase or sales order ID">
+                        <text-line size="40"/></conditional-field></field>
+                    <field name="signatureRequiredEnumId"><conditional-field title="Sign Req." condition="isOutgoing">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                            <set field="enumTypeId" value="SignatureRequired"/><set field="allowEmpty" value="true"/></widget-template-include>
+                    </conditional-field></field>
+                    <field name="shipAfterDate"><default-field title="Ship After"><date-time/></default-field></field>
+                    <field name="shipBeforeDate"><default-field title="Ship Before"><date-time/></default-field></field>
+
+                    <field name="estimatedReadyDate"><conditional-field condition="isOutgoing || isTransfer" title="Est Ready"><date-time/></conditional-field></field>
+                    <field name="entryDate"><default-field title="Entry"><display/></default-field></field>
+                    <field name="packedDate"><default-field title="Packed"><display/></default-field></field>
+                    <field name="estimatedShipDate"><default-field title="Est Ship"><date-time/></default-field></field>
+                    <field name="estimatedArrivalDate"><default-field title="Est Arrival"><date-time/></default-field></field>
+
+                    <field name="actualStartDate" from="firstRouteSegment.actualStartDate"><default-field title="Actual Start"><display/></default-field></field>
+                    <field name="actualArrivalDate" from="lastRouteSegment.actualArrivalDate"><default-field title="Actual Arrival"><display/></default-field></field>
+
+                    <field name="submitButton"><default-field title="Update Shipment"><submit/></default-field></field>
+
+                    <field-layout>
+                        <field-ref name="originPostalContactMechId"/>
+                        <field-ref name="destPostalContactMechId"/>
+                        <field-ref name="carrierAndShipmentMethod"/>
+                        <field-row><field-ref name="shipmentTypeEnumId"/><field-ref name="statusId"/></field-row>
+                        <fields-not-referenced/>
+                        <field-row><field-ref name="otherPartyOrderId"/><field-ref name="signatureRequiredEnumId"/></field-row>
+                        <field-row><field-ref name="shipAfterDate"/><field-ref name="shipBeforeDate"/></field-row>
+                        <field-row><field-ref name="estimatedReadyDate"/></field-row>
+                        <field-row><field-ref name="estimatedShipDate"/><field-ref name="estimatedArrivalDate"/></field-row>
+                        <field-row><field-ref name="entryDate"/><field-ref name="packedDate"/></field-row>
+                        <field-row><field-ref name="actualStartDate"/><field-ref name="actualArrivalDate"/></field-row>
+                        <field-ref name="submitButton"/>
+                    </field-layout>
+                </form-single>
+            </container-dialog>
             <container-dialog id="AuditLogDialog" button-text="Audit Log" width="960" shortcut="z">
                 <form-list name="AuditLogList" list="auditLogList" skip-form="true">
                     <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
@@ -538,6 +705,52 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the lines of a purchase receipt with the entry row, and the lines to pick with the scan row: the work of the screen -->
         <section-include name="ReceiptLinesSection" location="component://mr-marble/template/shipment/ShipmentReceive.xml"/>
         <section-include name="PickLinesSection" location="component://mr-marble/template/shipment/ShipmentPicking.xml"/>
+        <!-- an outgoing shipment's lines (outgoingLineList): one line a product, packed in the row (pack#ShipmentProduct, into
+            the package chosen or a new one); Items opens the line's sources, reservations and issuances. While it is picked the
+            pick lines above are its lines. -->
+        <section name="OutgoingLinesSection" condition="isOutgoing"><widgets>
+            <container-box id="ShipmentLines"><box-header title="Lines ${outgoingLineList.length}"/><box-toolbar>
+                <container-dialog id="AddLineDialog" button-text="Add Item" condition="['ShipInput', 'ShipScheduled'].includes(shipment.statusId)">
+                    <label text="An item added here is on no order and does not count toward an order item's shipped quantity." type="p" style="text-warning"/>
+                    <form-single name="AddLineForm" transition="addItem" focus-field="productId">
+                        <field name="shipmentId"><default-field><hidden/></default-field></field>
+                        <field name="productId"><default-field title="Product">
+                            <drop-down><dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down>
+                        </default-field></field>
+                        <field name="quantity"><default-field><text-line size="10"/></default-field></field>
+                        <field name="submitButton"><default-field title="Add Item"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <link url="../ShipmentItems" text="Items"/>
+            </box-toolbar><box-body-nopad>
+                <section name="OutgoingLinesList" condition="!pickOpen"><widgets>
+                <form-list name="OutgoingLines" list="outgoingLineList" transition="packItem" paginate="false">
+                    <field name="shipmentId"><default-field><hidden/></default-field></field>
+                    <field name="productId"><default-field title="Product">
+                        <link url="../ShipmentItems" text="${productText}" link-type="anchor" parameter-map="{shipmentId:shipmentId, filterProductId:productId}"/>
+                    </default-field></field>
+                    <field name="lineQuantity" from="quantity" align="right"><default-field title="Qty">
+                        <display format="#,##0.##" also-hidden="false"/></default-field></field>
+                    <field name="picked" align="right"><default-field title="Picked"><display format="#,##0.##" also-hidden="false"/></default-field></field>
+                    <field name="packed" align="right"><default-field title="Packed"><display format="#,##0.##" also-hidden="false"/></default-field></field>
+                    <field name="inPackage" align="right"><default-field title="In pkg"><display format="#,##0.##" also-hidden="false"/></default-field></field>
+                    <field name="left" align="right"><default-field title="Left">
+                        <display format="#,##0.##" style="${left &gt; 0 ? 'text-warning' : 'text-success'}" also-hidden="false"/></default-field></field>
+                    <field name="unitText"><default-field title="Unit"><display also-hidden="false"/></default-field></field>
+                    <field name="shipmentPackageSeqId" from="activePackageSeqId"><conditional-field condition="canPack" title="Package">
+                        <drop-down><option key="" text="New"/>
+                            <list-options list="shipmentPackageList" key="${shipmentPackageSeqId}" text="${shipmentPackageSeqId}"/></drop-down>
+                    </conditional-field><default-field title="Package"><display text=" "/></default-field></field>
+                    <field name="quantity" from="left"><conditional-field condition="canPack" title="Pack qty"><text-line size="5"/></conditional-field>
+                        <default-field title="Pack qty"><display text=" " also-hidden="false"/></default-field></field>
+                    <field name="packButton"><conditional-field condition="canPack" title=""><submit text="Pack"/></conditional-field>
+                        <default-field title=""><display text=" "/></default-field></field>
+                    <field name="orderText"><default-field title="Orders"><display also-hidden="false"/></default-field></field>
+                </form-list>
+                </widgets></section>
+                <label text="Picking: the pick lines above are the shipment's lines." condition="pickOpen" type="p"/>
+            </box-body-nopad></container-box>
+        </widgets></section>
 
         <container-row><row-col md="6">
 
@@ -614,178 +827,38 @@ along with this software (see the LICENSE.md file). If not, see
                     <display text="${orderCarrierShipmentMethod?.description ? orderCarrierShipmentMethod.description : (orderCarrierDetail ? orderCarrierDetail.pseudoId : 'N/A') + ' ' + (orderShipmentMethodEnum ? orderShipmentMethodEnum.description : 'None')}" also-hidden="false"/></default-field></field>
             </form-single>
 
-            <!-- Main/Header Form -->
-            <form-single name="EditShipment" transition="updateShipment" map="shipment">
-                <field name="shipmentId"><default-field><hidden/></default-field></field>
-
-                <field name="originPostalContactMechId" from="firstRouteSegment.originPostalContactMechId">
-                    <conditional-field title="Origin Address"
-                            condition="isIncoming &amp;&amp; (allowUpdate || shipment.statusId == 'ShipPacked')">
-                        <drop-down allow-empty="true">
-                            <list-options list="shippingPostalAddressList" key="${postalContactMechId}" text="PostalAddressInfoTemplate"/>
-                        </drop-down>
-                    </conditional-field>
-                    <default-field><hidden/></default-field>
-                </field>
-                <field name="destPostalContactMechId" from="lastRouteSegment.destPostalContactMechId">
-                    <conditional-field title="Destination Address"
-                            condition="(isOutgoing || isTransfer) &amp;&amp; (allowUpdate || shipment.statusId == 'ShipPacked')">
-                        <drop-down allow-empty="true">
-                            <list-options list="shippingPostalAddressList" key="${postalContactMechId}" text="PostalAddressInfoTemplate"/>
-                        </drop-down>
-                    </conditional-field>
-                    <default-field><hidden/></default-field>
-                </field>
-
-                <field name="carrierAndShipmentMethod">
-                    <conditional-field title="Ship By" condition="!hasAllLabels || !packageRouteSegList?.length">
-                        <drop-down allow-empty="true" no-current-selected-key="${firstRouteSegment.carrierPartyId ? firstRouteSegment.carrierPartyId + ':' + firstRouteSegment.shipmentMethodEnumId : ''}">
-                            <list-options list="shippingOptions" key="${carrierPartyId}:${shipmentMethodEnumId}"
-                                    text="${description ? description : (carrierPartyId != '_NA_' ? (carrierName + ' - ') : '') + shipmentMethodDescription}${shippingTotal != null ? ' ' + ec.l10n.formatCurrency(shippingTotal, orderHeader.currencyUomId) : ''}"/>
-                            <dynamic-options transition="getShippingOptions"/>
-                        </drop-down>
-                    </conditional-field>
-                    <default-field title="Ship By">
-                        <display text="${curCarrierShipmentMethod?.description ? curCarrierShipmentMethod?.description : (curCarrierDetail ? curCarrierDetail.pseudoId : 'N/A') + (curShipmentMethodEnum ? curShipmentMethodEnum.description : 'None')}"/>
-                    </default-field>
-                </field>
-
-                <field name="shipmentTypeEnumId"><default-field title="Type">
-                    <display text="${shipmentTypeEnum.description}" also-hidden="false"/></default-field></field>
-                <field name="statusId"><default-field title="Status">
-                    <display text="${statusItem.description}" also-hidden="false"/></default-field></field>
+            <!-- the header's fields as text (MR-Upgrade §5.4); Edit (E) changes them -->
+            <form-single name="ShipmentFields" map="shipment">
+                <field name="shipBy"><default-field title="Ship by">
+                    <display text="${curCarrierShipmentMethod?.description ? curCarrierShipmentMethod?.description : (curCarrierDetail ? curCarrierDetail.pseudoId + ' ' : '') + (curShipmentMethodEnum ? curShipmentMethodEnum.description : 'None')}" also-hidden="false"/></default-field></field>
+                <field name="otherPartyOrderId"><conditional-field condition="!isTransfer &amp;&amp; otherPartyOrderId" title="Their order">
+                    <display also-hidden="false"/></conditional-field></field>
+                <field name="priority"><default-field title="Priority"><display also-hidden="false"/></default-field></field>
                 <field name="shipWorkEffortId"><conditional-field condition="shipWorkEffortId" title="Picklist">
-                    <link url="picklistDetail" text="${shipWorkEffortId}" link-type="anchor"
-                            parameter-map="{workEffortId:shipWorkEffortId}" condition="shipWorkEffortId"/>
+                    <link url="picklistDetail" text="${shipWorkEffortId}" link-type="anchor" parameter-map="{workEffortId:shipWorkEffortId}"/>
                 </conditional-field></field>
-
-                <field name="fromPartyId">
-                    <conditional-field title="From Party" condition="isIncoming &amp;&amp; allowUpdate">
-                        <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
-                        <link url="editSupplier" text="${ec.resource.expand('PartyNameTemplate', '', fromPartyDetail)}" link-type="anchor"
-                                condition="toPartyDetail" parameter-map="{partyId:fromPartyId}"/>
-                    </conditional-field>
-                    <conditional-field title="From Party" condition="fromPartyId">
-                        <link url="editSupplier" text="${ec.resource.expand('PartyNameTemplate', '', fromPartyDetail)}" link-type="anchor"
-                                condition="toPartyDetail" parameter-map="{partyId:fromPartyId}"/>
-                    </conditional-field>
-                </field>
-                <field name="toPartyId">
-                    <conditional-field title="To Party" condition="(isOutgoing || isTransfer) &amp;&amp; allowUpdate">
-                        <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
-                        <link url="editCustomer" text="${ec.resource.expand('PartyNameTemplate', '', toPartyDetail)}" link-type="anchor"
-                                condition="toPartyDetail" parameter-map="{partyId:toPartyId}"/>
-                    </conditional-field>
-                    <conditional-field condition="toPartyId" title="To Party">
-                        <link url="editCustomer" text="${ec.resource.expand('PartyNameTemplate', '', toPartyDetail)}" link-type="anchor"
-                                condition="toPartyDetail" parameter-map="{partyId:toPartyId}"/>
-                    </conditional-field>
-                </field>
-
-                <field name="originFacilityId" from="firstRouteSegment.originFacilityId">
-                    <conditional-field title="Origin Facility" condition="(isOutgoing || isTransfer) &amp;&amp; allowUpdate">
-                        <drop-down><list-options list="facilityList" key="${facilityId}" text="FacilityNameTemplate"/></drop-down>
-                    </conditional-field>
-                    <conditional-field title="Origin Facility" condition="isOutgoing || isTransfer">
-                        <link url="editFacility" text="${ec.resource.expand('FacilityNameTemplate', '', originFacility)}" link-type="anchor"
-                                parameter-map="{facilityId:firstRouteSegment.originFacilityId}"/>
-                    </conditional-field>
-                </field>
-                <field name="destinationFacilityId" from="lastRouteSegment.destinationFacilityId">
-                    <conditional-field title="Destination Facility" condition="(isIncoming || isTransfer) &amp;&amp; allowUpdate">
-                        <drop-down><list-options list="facilityList" key="${facilityId}" text="FacilityNameTemplate"/></drop-down>
-                        <link url="editFacility" text="${ec.resource.expand('FacilityNameTemplate', '', destinationFacility)}" link-type="anchor"
-                                parameter-map="{facilityId:lastRouteSegment.destinationFacilityId}"/>
-                    </conditional-field>
-                    <conditional-field title="Destination Facility" condition="isIncoming || isTransfer">
-                        <link url="editFacility" text="${ec.resource.expand('FacilityNameTemplate', '', destinationFacility)}" link-type="anchor"
-                                parameter-map="{facilityId:lastRouteSegment.destinationFacilityId}"/>
-                    </conditional-field>
-                </field>
-
-                <field name="pickContainerId">
-                    <conditional-field title="Pick Container" condition="(isOutgoing || isTransfer) &amp;&amp; allowUpdate">
-                        <drop-down allow-empty="true"><dynamic-options transition="getContainerList" server-search="true" min-length="2"/></drop-down>
-                    </conditional-field>
-                    <conditional-field condition="(isOutgoing || isTransfer) &amp;&amp; pickContainerId" title="Pick Container">
-                        <display-entity entity-name="mantle.product.asset.Container" text="ContainerNameTemplate"/>
-                    </conditional-field>
-                </field>
-
-                <field name="priority"><default-field><radio no-current-selected-key="5">
-                    <option key="1"/><option key="2"/><option key="3"/><option key="4"/><option key="5"/>
-                    <option key="6"/><option key="7"/><option key="8"/><option key="9"/>
-                </radio></default-field></field>
-                <field name="handlingInstructions"><default-field title="Shipping Instructions">
-                    <text-area rows="3" cols="80"/></default-field></field>
-                <field name="otherPartyOrderId"><conditional-field condition="!isTransfer" title="Their Order" tooltip="Other party purchase or sales order ID">
-                    <text-line size="40"/></conditional-field></field>
-                <field name="signatureRequiredEnumId"><conditional-field title="Sign Req." condition="isOutgoing">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="SignatureRequired"/><set field="allowEmpty" value="true"/></widget-template-include>
-                </conditional-field></field>
-                <field name="shipAfterDate"><default-field title="Ship After"><date-time/></default-field></field>
-                <field name="shipBeforeDate"><default-field title="Ship Before"><date-time/></default-field></field>
-
-                <field name="estimatedReadyDate"><conditional-field condition="isOutgoing || isTransfer" title="Est Ready"><date-time/></conditional-field></field>
-                <field name="entryDate"><default-field title="Entry"><display/></default-field></field>
-                <field name="packedDate"><default-field title="Packed"><display/></default-field></field>
-                <field name="estimatedShipDate"><default-field title="Est Ship"><date-time/></default-field></field>
-                <field name="estimatedArrivalDate"><default-field title="Est Arrival"><date-time/></default-field></field>
-
-                <field name="actualStartDate" from="firstRouteSegment.actualStartDate"><default-field title="Actual Start"><display/></default-field></field>
-                <field name="actualArrivalDate" from="lastRouteSegment.actualArrivalDate"><default-field title="Actual Arrival"><display/></default-field></field>
-
-                <field name="submitButton"><default-field title="Update Shipment"><submit/></default-field></field>
-
+                <field name="pickContainerId"><conditional-field condition="pickContainerId" title="Pick container">
+                    <display-entity entity-name="mantle.product.asset.Container" text="ContainerNameTemplate" also-hidden="false"/></conditional-field></field>
+                <field name="estimatedShipDate"><conditional-field condition="estimatedShipDate" title="Est ship">
+                    <display format="yyyy-MM-dd HH:mm" also-hidden="false"/></conditional-field></field>
+                <field name="estimatedArrivalDate"><conditional-field condition="estimatedArrivalDate" title="Est arrival">
+                    <display format="yyyy-MM-dd HH:mm" also-hidden="false"/></conditional-field></field>
+                <field name="shipAfterDate"><conditional-field condition="shipAfterDate" title="Ship after">
+                    <display format="yyyy-MM-dd" also-hidden="false"/></conditional-field></field>
+                <field name="shipBeforeDate"><conditional-field condition="shipBeforeDate" title="Ship before">
+                    <display format="yyyy-MM-dd" also-hidden="false"/></conditional-field></field>
+                <field name="handlingInstructions"><conditional-field condition="handlingInstructions" title="Instructions">
+                    <display also-hidden="false"/></conditional-field></field>
                 <field-layout>
-                    <field-ref name="originPostalContactMechId"/>
-                    <field-ref name="destPostalContactMechId"/>
-                    <field-ref name="carrierAndShipmentMethod"/>
-                    <field-row><field-ref name="shipmentTypeEnumId"/><field-ref name="statusId"/></field-row>
-                    <fields-not-referenced/>
-                    <field-row><field-ref name="otherPartyOrderId"/><field-ref name="signatureRequiredEnumId"/></field-row>
-                    <field-row><field-ref name="shipAfterDate"/><field-ref name="shipBeforeDate"/></field-row>
-                    <field-row><field-ref name="estimatedReadyDate"/></field-row>
+                    <field-row><field-ref name="shipBy"/><field-ref name="priority"/></field-row>
                     <field-row><field-ref name="estimatedShipDate"/><field-ref name="estimatedArrivalDate"/></field-row>
-                    <field-row><field-ref name="entryDate"/><field-ref name="packedDate"/></field-row>
-                    <field-row><field-ref name="actualStartDate"/><field-ref name="actualArrivalDate"/></field-row>
-                    <field-ref name="submitButton"/>
+                    <field-row><field-ref name="shipAfterDate"/><field-ref name="shipBeforeDate"/></field-row>
+                    <field-row><field-ref name="otherPartyOrderId"/><field-ref name="shipWorkEffortId"/></field-row>
+                    <field-ref name="pickContainerId"/>
+                    <field-ref name="handlingInstructions"/>
                 </field-layout>
             </form-single>
 
-            <!-- deprecated, main form now always displays with more conditional fields:
-                <container type="dl" style="dl-horizontal">
-                    <label text="From" type="dt" condition="isIncoming"/>
-                    <label text="${fromPartyDetail ? ec.resource.expand('PartyNameTemplate', '', fromPartyDetail) : 'Not Set'}" type="dd" condition="isIncoming"/>
-                    <label text="To" type="dt" condition="isOutgoing"/>
-                    <label text="${toPartyDetail ? ec.resource.expand('PartyNameTemplate', '', toPartyDetail) : 'Not Set'}" type="dd" condition="isOutgoing"/>
-                    <label text="Origin Facility" type="dt" condition="isOutgoing || isTransfer"/>
-                    <label text="${ec.resource.expand('FacilityNameTemplate', '', originFacility)}" type="dd" condition="isOutgoing || isTransfer"/>
-                    <label text="Destination Facility" type="dt" condition="isIncoming || isTransfer"/>
-                    <label text="${ec.resource.expand('FacilityNameTemplate', '', destinationFacility)}" type="dd" condition="isIncoming || isTransfer"/>
-
-                    <label text="Shipment Type" type="dt"/><label text="${shipmentTypeEnum?.description}" type="dd"/>
-                    <label text="Status" type="dt"/><label text="${statusItem.description}" type="dd"/>
-                    <label text="Estimated Ready" type="dt" condition="isOutgoing || isTransfer"/>
-                    <label text="${ec.l10n.format(shipment.estimatedReadyDate, 'yyyy-MM-dd HH:mm') ?: 'Not Set'}" type="dd" condition="isOutgoing || isTransfer"/>
-                    <label text="Estimated Arrival" type="dt"/><label text="${ec.l10n.format(shipment.estimatedArrivalDate, 'yyyy-MM-dd HH:mm') ?: 'Not Set'}" type="dd"/>
-
-                    <section name="ShipmentDisplaySection" condition="isOutgoing || isTransfer"><widgets>
-                        <label text="Ship By" type="dt"/><label text="${curCarrierShipmentMethod?.description ? curCarrierShipmentMethod?.description : (curCarrierDetail ? curCarrierDetail.pseudoId : 'N/A') + (curShipmentMethodEnum ? curShipmentMethodEnum.description : 'None')}" type="dd"/>
-                        <label text="Shipping Instructions" type="dt" condition="shipment.handlingInstructions"/>
-                        <label text="${shipment.handlingInstructions}" type="dd" condition="shipment.handlingInstructions"/>
-                        <section name="ShippedShippingInfo" condition="curDestPaInfo"><actions><set field="contactInfo" from="curDestPaInfo"/></actions><widgets>
-                            <label text="Destination" type="dt"/>
-                            <container type="dd">
-                                <render-mode><text type="tui" location="component://mr-marble/template/party/ContactInfo.tui.fancy"/><text type="html,vuet,qvt" location="component://mr-marble/template/party/ContactInfo.html.fancy"/></render-mode>
-                                <container><label text="Trust: ${contactInfo.postalTrustLevelEnum?.description ?: 'New'}" type="strong"/></container>
-                                <label text="${contactInfo.postalContactMech.validateMessage?:''}" type="div"/>
-                            </container>
-                        </widgets></section>
-                    </widgets></section>
-                </container>
-            -->
         </row-col><row-col md="6">
 
             <section name="ItemLimitSection" condition="(shipmentItemDetailList.length &gt; 10) || (shipmentPackageList.length &gt; 10)"><widgets>
@@ -859,7 +932,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </entity-find>
             </actions><widgets>
                 <section name="CustomerNotesInner" condition="(customerNoteList?.length > 0)"><widgets>
-                    <container-box type="danger"><box-header title="Customer Notes"/><box-body>
+                    <container-box id="ShipmentCustomerNotes" type="danger"><box-header title="Customer Notes"/><box-body>
                         <section-iterate name="CustomerNoteIterate" list="customerNoteList" entry="partyNote"><actions>
                             <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
                                 <field-map field-name="userId" from="partyNote.userId"/></entity-find-one>
@@ -876,7 +949,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <section name="OrderNotesSection" condition="(orderNoteList?.length > 0)"><widgets>
-                <container-box type="danger"><box-header title="Order Notes"/><box-body>
+                <container-box id="ShipmentOrderNotes" type="danger"><box-header title="Order Notes"/><box-body>
                     <section-iterate name="NoteIterateSection" list="orderNoteList" entry="note"><actions>
                         <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
                             <field-map field-name="userId" from="note.userId"/></entity-find-one>
@@ -892,7 +965,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <section name="PaymentsBox" condition="!compact"><widgets>
-                <container-box initial="closed"><box-header title="Payments"/><box-body-nopad>
+                <container-box id="ShipmentPayments" initial="closed"><box-header title="Payments"/><box-body-nopad>
                     <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList">
                         <entity-find entity-name="mantle.shipment.ShipmentOrderPayment" list="shipmentPaymentList" distinct="true">
                             <econdition field-name="shipmentId"/>
@@ -931,7 +1004,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body-nopad></container-box>
             </widgets></section>
 
-            <container-box initial="closed"><box-header title="Parties"/><box-toolbar>
+            <container-box id="ShipmentParties" initial="closed"><box-header title="Parties"/><box-toolbar>
                 <container-dialog id="AddPartyDialog" button-text="Add Party">
                     <form-single name="AddParty" transition="createShipmentParty">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
@@ -965,7 +1038,7 @@ along with this software (see the LICENSE.md file). If not, see
             </box-body-nopad></container-box>
 
             <section name="ContentBox" condition="!compact"><widgets>
-                <container-box initial="closed"><box-header title="Content ${contentList?.length || 0}"/><box-toolbar>
+                <container-box id="ShipmentContent" initial="closed"><box-header title="Content ${contentList?.length || 0}"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="shipmentId"><default-field><hidden/></default-field></field>
@@ -1004,7 +1077,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <section name="EmailMessageSection" condition="!compact"><widgets>
-                <container-box initial="closed"><box-header title="Email Messages ${emailMessageCount || 0}"/><box-toolbar>
+                <container-box id="ShipmentEmails" initial="closed"><box-header title="Email Messages ${emailMessageCount || 0}"/><box-toolbar>
                     <section name="SendPlacedEmailSection" condition="['ShipPacked', 'ShipShipped', 'ShipDelivered'].includes(shipment.statusId)"><actions>
                         <if condition="shipment.toPartyId">
                             <service-call name="mantle.party.ContactServices.get#PartyContactInfo" out-map="emailInfo"
@@ -1045,7 +1118,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <section name="AssemblyInfoSection" condition="shipment.assemblyWorkEffortId"><widgets>
-                <container-box type="${assemblyWorkEffort.statusId == 'WeComplete' ? 'success' : 'danger'}"><box-header title="Assembly Task ${shipment.assemblyWorkEffortId}"/><box-toolbar>
+                <container-box id="ShipmentAssembly" type="${assemblyWorkEffort.statusId == 'WeComplete' ? 'success' : 'danger'}"><box-header title="Assembly Task ${shipment.assemblyWorkEffortId}"/><box-toolbar>
                     <container-dialog id="ProduceAssembliesDialog" button-text="Produce" condition="assemblyAssetInfo?.componentIssuedAvailable">
                         <form-single name="ProduceAssembliesForm" transition="produceAvailableAssemblies">
                             <field name="shipmentId"><default-field><hidden/></default-field></field>
@@ -1085,8 +1158,9 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
         </row-col></container-row>
 
-        <!-- Items -->
-        <container-box><box-header title="Shipment Items"/><box-toolbar>
+        <!-- Items: an outgoing shipment's are its lines above (OutgoingLinesSection) -->
+        <section name="ShipmentItemBoxes" condition="!isOutgoing"><widgets>
+        <container-box id="ShipmentItems"><box-header title="Shipment Items"/><box-toolbar>
             <!-- NOTE: don't show this dialog for Sales Return and Purchase Return type shipments, causes issues when trying to
                 change the status to Delivered, and generally makes no sense as the system won't have data needed for responding
                 to returns, knowing that order items were returned, etc -->
@@ -1110,10 +1184,11 @@ along with this software (see the LICENSE.md file). If not, see
                     condition="shipmentItemDetailList.length &gt; parseInt(pageSize, 10)"/>
             <section-include name="ShipmentItemsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml"/>
         </box-body></container-box>
+        </widgets></section>
 
         <!-- Packages -->
         <section name="ShipmentPackageSection"><widgets>
-            <container-box><box-header title="Packages##Shipment"/><box-toolbar>
+            <container-box id="ShipmentPackageBoxes"><box-header title="Packages##Shipment"/><box-toolbar>
                 <link url="createShipmentAutoPackages" text="Auto Packages" condition="shippingGatewayConfig?.getAutoPackageInfoName"
                     parameter-map="{resetExisting:true}" confirmation="Remove existing packages and create new based on auto-package data?"/>
                 <link url="createPackage" text="Add Package"/>
