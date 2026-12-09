@@ -790,13 +790,14 @@ the project billing services, and the generic order batch (new). Added in Mantle
   Find Customer's create has no duplicate check; agreements and duplicates side by side (C); role deletes and party
   notes are direct writes.
 - **Catalog.** Category and feature master data are direct writes; the category tree's guarded move (C).
-- **Work.** `create#Task` and `add#WorkEffortParty` check no access in Mantle; Party Time reads entries by an entity
+- **Work.** `create#Task` and `add#WorkEffortParty` check no access in Mantle (Marble's quick-add takes a visible
+  project only); Party Time reads entries by an entity
   find; Project Summary keeps its browser-only bars; no cross-project unbilled queue; Request Resolve and Convert,
   rates' which-rate, task labels and repeat (C).
-- **Security.** `Party/PaymentMethod/PaymentMethodFiles` is under Party, so `MarbleErpSetup` reaches its unchecked
-  file download, send and cancel (mr-boss `docs/security/Attack-Surface-Apps-BOSS.md`, Marble ERP).
-- **Keys.** Four letters wait for the branches in review: Order Detail's Sent `t` → `S`, Edit Payment's Void `V` →
-  `X`, Task Summary's Reassign `A` → `I` and Clock in `w` → `W` ([impl-docs](impl-docs.md)).
+- **Keys.** Task Summary's Reassign `A` → `I` and Clock in `w` → `W`, to match the scheme ([impl-docs](impl-docs.md)).
+- **Money group and bank files.** A bank's payment files (Party › Payment Method › Files) are guarded and denied to
+  Setup, but a Money member cannot open them either (the Party screens above them read the payment method without a
+  grant of Money's); they are Full's. A Money path to them, under Accounting, is left.
 
 ### Decided on the way
 
@@ -809,7 +810,10 @@ For the user to confirm or revisit; each note gives the reason.
   `PURCHASE_ORDER_EDIT` and `SHIPMENT_UNSHIP`. Sell holds both the edit and the approve permissions of orders (Mantle's
   maker-checker only where an approval policy is on), and `SALES_TEAM_VIEW`; `COMMERCE_MERCHANDISE` is Sell's;
   `CREDIT_HOLD_RELEASE` is Money's. Full and Work see every project of their organizations (`PROJECT_VIEW_ALL`), not
-  `ADMIN`'s every project. ([impl-access](impl-access.md), [impl-orders](impl-orders.md),
+  `ADMIN`'s every project, and manage those they see (`PROJECT_MANAGE`); these and Full's `RECORD_NOTE_ADMIN` are in the
+  seed file `ZmeMarbleErpSetupPermissionData.xml`. A task of no project is changed by `ADMIN` and by a holder of
+  `PROJECT_MANAGE` in its organization (Mantle's projects rule, which Marble and the REST root ask); BOSS Commons keeps
+  its own rule, the owner and the assignees. A bank's payment files are Full's, not Setup's. ([impl-access](impl-access.md), [impl-orders](impl-orders.md),
   [impl-catalog](impl-catalog.md), [impl-projects](impl-projects.md))
 - **The posted-ledger tools.** The permission is Mantle's seed, so an existing database gets it; it applies to a
   person's or an app's call, judged by the artifact stack, not a flag; deleting a draft transaction is not guarded.

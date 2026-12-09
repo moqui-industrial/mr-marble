@@ -90,8 +90,8 @@ stamp and an operation key; **2** layout (§5.3 finds, §5.4 records); **3** con
 | Area | 1 | 2 | 3 | 4 | 5 browser | 6 terminal | 7 | What is left |
 | --- | :-: | :-: | :-: | :-: | --- | --- | :-: | --- |
 | Finds (every area's find screen) | done | done | done | n/a | not | snapshots at both sizes | done | lists-a, lists-b: no column set under 1280 px |
-| Order (Find Order, Order Detail and its dialogs) | done | done | done | A | the hold and change walks as Sell and Buy users | walks at 132 × 43, snapshots at 80 × 24 | done | order notes and part parties direct; tier B (approval rules, quotes, resend); Sent's key to `S` (impl-docs) |
-| Invoice, Payment | done | done | done | A | the bill and settlement walks as Money users | the same walks | done | payment state and invoice header and line edits through `update#`; Void's key to `X` (impl-docs) |
+| Order (Find Order, Order Detail and its dialogs) | done | done | done | A | the hold and change walks as Sell and Buy users | walks at 132 × 43, snapshots at 80 × 24 | done | order notes and part parties direct; tier B (approval rules, quotes, resend) |
+| Invoice, Payment | done | done | done | A | the bill and settlement walks as Money users | the same walks | done | payment state and invoice header and line edits through `update#` |
 | Ledger (Transaction, GL account, period, budget, financial account, Org Settings, bank lines) | done | done | done | B | journal entry, reverse, keep-open lines and Close as a Money member | snapshots and agent at both sizes | done | Org Settings mappings, financial account and GL journal edits direct; Find Transaction's Post legacy |
 | Shipment (receiving, ship, pick, Un-Ship), Receive Purchase | done | done | done | A | receiving as a Stock user | the receiving walk, snapshots at both sizes | done | returns' and transfers' receipts legacy; the outgoing item boxes not flat |
 | Shipping (pack, picklists, pick faces) | done | partly | done | B | not | snapshots at both sizes | done | box types and carrier methods direct |
@@ -102,7 +102,7 @@ stamp and an operation key; **2** layout (§5.3 finds, §5.4 records); **3** con
 | Product Store | done | done | done | n/a (C) | not | 132 × 43 | done | a store's label, insurance, profile, wiki and remote fields direct |
 | Return | done | done | done | A, B | Edit Return and the RMA as a Sell user | snapshots at both sizes, Settle in agent | done | exceptions only decided here; labels and receipt by box are Warehouse's |
 | Customer, Supplier, Party | done | done | done | A, B | Edit Customer (Sell), Edit Supplier with its dialog and Prices (Buy) | snapshots at both sizes | done | roles' deletes and party notes direct; Edit Party not in the browser |
-| Project, Task, Request, HumanRes, My Account | in review | in review | in review | B | not | 132 × 43 and 80 × 24 as john.doe | in review | the projects batch (impl-projects); Project Summary's browser-only parts |
+| Project, Task, Request, HumanRes, My Account | done | done | done | B | not | 132 × 43 and 80 × 24 as john.doe | done | Project Summary's browser-only parts; Task Summary's Reassign and Clock in keys (impl-docs) |
 | Wiki, Survey, Reports, Gateway, Vendor, Quick Search, `marble/` | n/a | finds only | n/a | C | not | walked at both widths (impl-terminal) | done | no record pass: tier C or nothing to port |
 
 Item 6 in the terminal batch's areas (Order, Accounting, Shipment, Catalog, Product Store, Return, Customer,

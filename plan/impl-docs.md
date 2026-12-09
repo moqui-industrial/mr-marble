@@ -1,7 +1,8 @@
 # MR Upgrade, phase 4 and §8, batch `docs`: keys, skills and documents
 
 Dec 9, 2026. The key audit of §5.4 ("one letter an action, the same on every record"), the skills of §5.6 (Agents),
-and the documents of §8, on branch `mru/docs` in mr-marble and mr-boss.
+and the documents of §8, on branch `mru/docs` in mr-marble and mr-boss; then, after the terminal and projects branches
+merged, the guard on a bank's payment files.
 
 ## Keys
 
@@ -26,13 +27,10 @@ customer Credit limit `L`→`T` (Terms, as the supplier's); asset TX entries `t`
 receipt `W`→`F`, Finish pick `m`→`F`; Rates & Labels `L`→`B`; Bulk Picklists Preview `w`→`V`, Create `W`→`A`. No walk
 presses a changed key (the walks press `h`, `r`, `m`).
 
-**For the branches in review** (not changed here, as the brief kept their screens out):
-
-| Screen (branch) | Change |
-| --- | --- |
-| `Order/OrderDetail.xml` (terminal) | Sent `t` → `S` (Send, as on invoices) |
-| `Accounting/Payment/EditPayment.xml` (terminal) | Void payment and invoices `V` → `X` (Cancel for good, as the invoice's Cancel with payments) |
-| `Task/TaskSummary.xml` (projects) | Reassign `A` → `I` (`A` is Apply everywhere; `I` is Assign); Clock in `w` → `W` (`w` is Receive everywhere) |
+**After the terminal and projects branches merged**: Order Detail's Sent `t` → `S` (Send, as on invoices) and Edit
+Payment's Void payment and invoices `V` → `X` (Cancel for good, as the invoice's Cancel with payments). Left to another
+worker: Task Summary's Reassign `A` → `I` (`A` is Apply everywhere; `I` is Assign) and Clock in `w` → `W` (`w` is Receive
+everywhere).
 
 The rest of the projects branch's letters fit: `m` Assign to me, `D` Set due, `M` Move to project, `t` timer, `E`
 Edit, `y` Clone, `Q` To request, `T` Make task, `i` Bill project and Time and billing.
@@ -58,12 +56,24 @@ two-word name). `test/skill-retrieval.json` has 23 new cases.
 - `MIGRATION-STATUS.md`: the screen pass by area (no row ticked Validated). `MR-Upgrade.md`: §5.7's Built column, §9's
   answers, §11 Implementation status.
 
-## Found
+## Bank payment files (a fix)
 
-`Party/PaymentMethod/PaymentMethodFiles.xml` is under Party, so `MarbleErpSetup` reaches `downloadFileText` (the text of
-any payment method file, payees' account numbers) and the unchecked send and cancel of a file; neither entity is in
-`MARBLE_USER_ORG`. Not fixed: a guard (`check#BankAccess`, or the screen moved under Accounting's group) is for a
-follow-up.
+`Party/PaymentMethod/PaymentMethodFiles.xml` was under Party, so `MarbleErpSetup` reached `downloadFileText` (the text of
+any payment method file, payees' account numbers) and the send and cancel of a file, which Mantle's
+`produce#PaymentMethodFileSystemMessage` and `cancel#PaymentMethodFile` do not check; neither entity is in
+`MARBLE_USER_ORG`. Now:
+
+- Setup is denied the screen: artifact group `MarbleBankFiles` with an `AUTHZT_DENY` row and its bundle row
+  (`data/ZmeMarbleErpSetupPermissionData.xml`, seed, so an existing database gets it). Full, `MarbleErpAdmin` and
+  `ADMIN` keep it through the root's ALWAYS.
+- Every request, the screen's and each transition's, passes `check#BankAccess` read for the payment method first (the
+  screen's `always-actions`).
+- Send, cancel and download act only on a file of that payment method, for a payment run approver of its organization
+  (`template/account/PaymentMethodFiles.js` `fileOf`: `BANK_FILE_UNAVAILABLE`, `check#BankAccess` runApprove), as
+  generating a file needs.
+- A Money ALWAYS grant on the screen was tried and dropped: the Party screens above it read the payment method in their
+  always-actions, which a Money member has no grant for, so Money still cannot open the files. A Money path under
+  Accounting is left (MR-Upgrade §11).
 
 ## Tests
 
@@ -72,3 +82,8 @@ follow-up.
 - `./moq test mr-marble --spec StockRecords,MoneyRecords,LedgerRecords,CatalogPrices,ReceivePurchase,PartyReturnRecords`
   (the specs that render the screens whose keys changed): 22 of 22 passed.
 - No acceptance run: no walk presses a changed key.
+- After the merge of master: `test/PaymentMethodFiles.spec.js` (new: a Setup user refused the screen and the download, a
+  Money user reaching no Party screen, a Full user of another organization refused the screen, the download and the
+  cancel, the bank's own Full user downloading; checked to fail on the old screen and data), with `MarbleAccess`,
+  `OrderDetailActions`, `RecordPeek`, `MoneyRecords` and `FindWorkQueues`: 22 of 22. `lint --screens`: 0 keys that never
+  act. No skill names the changed letters.
