@@ -214,6 +214,8 @@ feature("Find Asset holds the user's own asset and not another organization's; s
         otherStatus == "AstAvailable"
         detail.errors == ""
         detail.output.includes("Stock SPEC_SR_A1")
+        // held stock is none available, whatever its ATP field keeps (round 2's validation)
+        detail.output.includes("5 on hand, none available")
         detail.output.includes("Release Hold")
         detail.output.includes('shortcut="r"') || detail.output.includes('data-shortcut="r"')
         !detail.output.includes("Error rendering")
