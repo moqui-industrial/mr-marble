@@ -836,9 +836,12 @@ built) but the three marked **Changed (Dec 9)**.
   it applies to a person's or an app's call, judged by the artifact stack, not a flag; deleting a draft transaction is
   not guarded.
 - **Orders.** **Confirmed (Dec 9).** `hold#Order`, not `hold#SalesOrder` (every order, purchase orders included, by
-  the type's permission); the status bar is read only and the statuses are keyed buttons (round 2: the bar moves Place,
-  Approve and Send with their keys now that a bar's buttons take keys; Un-approve and the dialogs stay buttons); the price reason is a
+  the type's permission); the status bar is read only and the statuses are keyed buttons; the price reason is a
   caller's parameter, not a rule for every caller.
+  - **Changed (Dec 9, round 2): the status bar moves Place, Approve and Send** with their keys (`P`, `a`, `S`), in place of
+    the keyed buttons, since a bar's buttons now take keys (fw4) and the bar is where a record's stages are; Un-approve
+    (also a move to Placed, and a bar keys one move per status) and the dialogs stay buttons. The questions follow §5.1:
+    Send asks, Approve only with approval warnings or rules it decides, Place never ([impl-r2-adopt](impl-r2-adopt.md)).
 - **Money.** **Confirmed (Dec 9):** Uncancel is Reinstate (`change#InvoiceState` `reinstate`, with a reason); cancel
   with payments is a new guarded action; a selection's stale guard is read when it runs; Draft bill is offered to all
   and refused by Mantle without `PAYABLE_EDIT`. **Changed (Dec 9):** a payment's status goes through Mantle's lifecycle

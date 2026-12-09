@@ -9,8 +9,8 @@ mr-moqui's round 2 framework batch built (`plans/MR-Upgrade-Framework.md`, Round
   `changeOrderStatus`, which names the verb by the status moved to (`OrderScreens.changeStatus`: the same
   `apply#OrderBatchItem` operations as before, so Mantle checks the organization, permission and status). Its moves are
   `orderStatusMoves`: Place while `mayPlace` and nothing warns (else the Place Warnings dialog, as before), Approve while
-  `mayApprove`, Send on an approved purchase order. The keyed Place, Approve and Sent buttons are gone, and with them
-  `sendOrder`; `placeOrder` and `approveOrder` stay for Place Warnings, Uncomplete and the load script.
+  `mayApprove`, Send on an approved purchase order (never a quote). The keyed Place, Approve and Sent buttons
+  are gone, and with them `sendOrder`; `placeOrder` and `approveOrder` stay for Place Warnings, Uncomplete and the load script.
 - **Text that no longer applies.** "A posting review is waiting" (Edit Transaction) and "A settlement review is waiting"
   (`template/account/Settlement.xml`) are gone: both clients open the dialog the review answers with (`_openDialog`).
   `skill/apply-payment.md` and the terminal feature of `MoneySettlementWalk` now read the review in the dialog.
@@ -33,10 +33,18 @@ mr-moqui's round 2 framework batch built (`plans/MR-Upgrade-Framework.md`, Round
 
 - **Un-approve stays a button.** A bar keys a move by the status it moves to, and Un-approve moves to Placed as Place does:
   one key per status. Place keeps `P` on the bar; Un-approve keeps `u` as its own button.
-- **The bar confirms its moves**, as Edit Invoice's and Edit Payment's do (`confirm` is a fixed attribute): Place and Send
-  now ask, where the buttons did not. Approve's question names the approval warnings and the rules approving decides,
-  through the bar's `title` ("Approve: order X with these warnings: ...?"), so nothing it asked before is lost. The skills
-  say `do Yes` after each.
+- **The bar's questions follow §5.1** (after review). A bar has one `confirm` and one `title` for its moves, but an order
+  offers one move at a time (Place and Approve together only on a hold with none open), so both are the move's, as
+  expressions: `confirm="${orderStatusConfirm}"` is true while Send is offered or Approve has approval warnings or rules it
+  decides; Place never asks (Place Warnings is its guard). The title names those warnings and rules only while Approve
+  asks ("Approve: order X with these warnings: ...?"); Send asks "Send: order X?". The qvt and tui renderers expand
+  `confirm` (the server-static one does not, and Order Detail is not static). **The XSD does not:** `status-bar@confirm`
+  is `boolean`, not `boolean-expandable`, so a schema-validating editor flags it; `lint --screens` does not check it.
+  On the hold with none open, a Place beside an Approve that asks asks too.
+- **Not done:** Approve's warning colour. A bar's button takes its colour from the status (the color map, `isNext`,
+  `isDanger`), not from the screen.
+- On a non-quote order at Proposed the move reads "Place from Quote" (Mantle's `transitionName`); its key is `P`, and the
+  agent's `do Place` names it (the one label holding "Place"), checked in the terminal.
 - **Entry rows.** Order Detail's and the receipt's entry rows are `form-single`s after their lists (as are the prices' and
   picking's), already coming back to their field by the form's `focus-field`; none is a form-list's row, so none takes a
   list's `focus-field` and `transition-last-row`. The receipt's row holds lot, expiry, location and serials, which have no
@@ -66,11 +74,14 @@ Edit Container (1), Edit Payment Method (1), Task Summary (11), Project Summary 
 
 - `RecordPeek`: the peek's order now has an address, a method and a line of no amount, so Place has no warnings and the
   bar's move; its one qvt render checks the bar's `shortcuts` and transition and no `placeOrder` button.
-- `MarbleAccess`: its dashboard render as a Full user (not ADMIN) has both widgets.
+- `MarbleAccess`: its dashboard render as a Full user (not ADMIN) has both widgets and the pin of the user's own saved find
+  of Find Order (its link with `formListFindId`).
+- `OrderDetailActions` (after review): the approve after the release posts `changeOrderStatus` with `OrderApproved`; a post
+  with `OrderCancelled` is refused and the order stays Placed. `RecordPeek` also checks Place's `:confirm="false"`.
 - `MoneySettlementWalk` (acceptance, changed, so run alone): the terminal's review is read in the dialog.
 
 Run on the main checkout's release binary with this runtime (demo data loaded): `./moq test mr-marble` 137 features
-passed in 40 specs (mr-marble 14.6 s of 22); `./moq test-client mr-marble --serve` 3 passed (9.3 s of 14);
+passed in 40 specs (mr-marble 16.0 s of 22, after review); `./moq test-client mr-marble --serve` 3 passed (9.1 s of 14);
 `./moq accept mr-marble --spec MoneySettlementWalk` 2 passed. Not run (acceptance, unchanged): `OrderHoldWalk` and
 `OrderHoldTerminal` press Approve's key and confirm, which the bar's key does the same way, and the terminal one looks for
 "with these warnings" in the question, which the bar's title keeps.
