@@ -572,10 +572,11 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
 // a run's equipment and people through Mantle's production services (store#ProductionEquipment, store#ProductionParty), on a
 // legacy run made on Find Run, which takes its facility's organization so Mantle finds it
 // a legacy run made on Find Run has no organization: Mantle scopes its equipment and people by its facility's (MR-Upgrade D6), and
-// refuses its lifecycle (LEGACY_RUN) to a direct post of Edit Run's transition
+// refuses its lifecycle (LEGACY_RUN) to a direct post of Edit Run's transition. The kind is Mantle's (get#RunKind): a run with
+// run lines and no BOM (a subcontract's work order) is a work order, refused the legacy forms
 feature("a legacy run's equipment and people go through Mantle in its facility's organization; its lifecycle is refused", {
     when() {
-        system(() =>
+        system(() => {
             make("mantle.product.asset.Asset", {
                 assetId: "SPEC_SR_EQ1",
                 assetTypeEnumId: "AstTpEquipment",
@@ -584,7 +585,29 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 ownerPartyId: ORG,
                 facilityId: FACILITY
             })
-        )
+            make("mantle.work.effort.WorkEffort", {
+                workEffortId: "SPEC_SR_LINED",
+                workEffortTypeEnumId: "WetTask",
+                purposeEnumId: "WepProductionRun",
+                statusId: "WeApproved",
+                facilityId: FACILITY,
+                ownerPartyId: ORG,
+                workEffortName: "Spec lined work order",
+                productionRevision: 1
+            })
+            make("mantle.work.production.ProductionRunLine", {
+                productionRunLineId: "SPEC_SR_LINED_OUT",
+                workEffortId: "SPEC_SR_LINED",
+                lineRoleEnumId: "PrlrOutput",
+                lineSeqNum: 10,
+                productId: FIN,
+                quantity: 1,
+                quantityUomId: "OTH_ea",
+                stockQuantity: 1,
+                stockUomId: "OTH_ea",
+                conversionFactor: 1
+            })
+        })
         return asUser(MAKE, () => {
             const created = post("Manufacturing/Run/FindRun/createProductionRun", {
                 workEffortName: "Spec legacy line run",
@@ -626,6 +649,17 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 expectedRevision: revision(),
                 runAction: "start"
             })
+            // the kind as the screens ask it (RunKind.js, Mantle's get#RunKind), under their authorization
+            const kindOf = workEffortId =>
+                ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Manufacturing.xml", () =>
+                    ec.resource.script("component://mr-marble/template/work/RunKind.js").productionOrder(workEffortId)
+                )
+            const legacyKind = kindOf(run.workEffortId)
+            const linedKind = kindOf("SPEC_SR_LINED")
+            const linedLegacyEdit = post("Manufacturing/Run/EditRun/updateRun", {
+                workEffortId: "SPEC_SR_LINED",
+                workEffortName: "Renamed by the legacy form"
+            })
             const outsider = asUser(OTHER_MAKE, () =>
                 post("Manufacturing/Run/EditRun/storeEquipment", {
                     workEffortId: run.workEffortId,
@@ -643,13 +677,33 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 released,
                 started,
                 outsider,
+                legacyKind,
+                linedKind,
+                linedLegacyEdit,
+                linedName: one("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_SR_LINED"}).workEffortName,
                 statusId: one("mantle.work.effort.WorkEffort", {workEffortId: run.workEffortId}).statusId,
                 assigns: rows("mantle.work.effort.WorkEffortAssetAssign", {workEffortId: run.workEffortId}),
                 parties: rows("mantle.work.effort.WorkEffortParty", {workEffortId: run.workEffortId, roleTypeId: "Assignee"})
             }
         })
     },
-    then({created, run, assigned, person, stale, released, started, outsider, statusId, assigns, parties}) {
+    then({
+        created,
+        run,
+        assigned,
+        person,
+        stale,
+        released,
+        started,
+        outsider,
+        legacyKind,
+        linedKind,
+        linedLegacyEdit,
+        linedName,
+        statusId,
+        assigns,
+        parties
+    }) {
         created == "" && run?.ownerPartyId == null && !run?.productBomId
         assigned == "" && person == ""
         stale.includes("REVISION_CHANGED")
@@ -657,6 +711,8 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
         assigns.length == 1 && assigns[0].thruDate != null
         parties.some(row => row.partyId == MAKE)
         started.includes("LEGACY_RUN") && statusId == run.statusId
+        legacyKind == false && linedKind == true
+        linedLegacyEdit.includes("PRODUCTION_ORDER") && linedName == "Spec lined work order"
         outsider != ""
     }
 })

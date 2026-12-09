@@ -22,7 +22,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="equipmentDetail"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
 
     <!-- Two kinds of run (MR-Upgrade D6, §6.9; plan/impl-stock.md): a production order, made from a released BOM
-        (WorkEffort.productBomId), runs on Mantle's production services (template/work/ProductionOrder.xml: lifecycle,
+        (WorkEffort.productBomId), or any run with run lines (get#RunKind), runs on Mantle's production services (template/work/ProductionOrder.xml: lifecycle,
         materials, issue, return, output); a legacy run keeps this screen's forms and tabs, with its known limit that its issues
         post to cost of goods sold rather than work in process. -->
     <transition-include name="transitionRun" location="component://mr-marble/template/work/ProductionOrder.xml"/>
@@ -40,7 +40,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateRun"><actions>
             <!-- a production order (made from a released BOM) changes only through Mantle's production services, on Edit Run -->
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
-            <if condition="guardRun?.productBomId"><return error="true"
+            <if condition="ec.resource.script('component://mr-marble/template/work/RunKind.js').productionOrder(guardRun?.workEffortId)"><return error="true"
                     message="PRODUCTION_ORDER: Run ${workEffortId} is a production order; issue, return and receive on its Production Run page"/></if>
             <service-call name="update#mantle.work.effort.WorkEffort" in-map="context" out-map="context"/></actions><default-response url="."/></transition>
     <transition name="cloneWorkEffort"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"/>
@@ -83,7 +83,8 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.work.ManufacturingServices.get#ProductionRunDisplayInfo" in-map="context" out-map="context"/>
         <set field="statusId" from="workEffort?.statusId"/>
         <set field="statusChangeTransition" value="updateRun"/>
-        <set field="isProductionOrder" from="!!workEffort?.productBomId"/>
+        <!-- a work order by Mantle's rule (get#RunKind): a BOM or run lines -->
+        <set field="isProductionOrder" from="ec.resource.script('component://mr-marble/template/work/RunKind.js').productionOrder(workEffort?.workEffortId)"/>
         <set field="headerKey" from="'runh-' + ec.user.randomString(24)"/>
         <!-- the run's equipment and people as Mantle reads them (get#ProductionResources: a legacy run with no owner by its
             facility's organization); a run outside the user's organizations is refused there and its boxes say so -->

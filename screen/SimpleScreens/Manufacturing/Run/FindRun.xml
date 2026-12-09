@@ -24,7 +24,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getReleasedBoms" location="component://mr-marble/template/work/ProductionOrder.xml"/>
     <transition name="runDetail"><default-response url="../EditRun"/></transition>
 
-    <!-- The selected runs (row-selection, MR-Upgrade §5.3): a production order (made from a released BOM, D6) through Mantle's
+    <!-- The selected runs (row-selection, MR-Upgrade §5.3): a work order (get#RunKind: a BOM or run lines, D6) through Mantle's
         batch#ProductionAction, each run in a transaction of its own through transition#ProductionOrder at its current
         revision, with its permission (PRODUCTION_PLAN to release, PRODUCTION_SUPERVISE for the rest), its status and its
         gates (shortage, quantities, quality) checked there, and a result for each; Hold and Cancel take a reason. A legacy
@@ -35,6 +35,7 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="operationKey"/><parameter name="reason"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const kind = ec.resource.script('component://mr-marble/template/work/RunKind.js')
             const ACTIONS = {release: 'released', start: 'started', hold: 'put on hold', resume: 'resumed', complete: 'completed',
                 cancel: 'cancelled'}
             const verb = ACTIONS[selectedAction]
@@ -49,7 +50,7 @@ along with this software (see the LICENSE.md file). If not, see
                     // found as the user: the screen's authorization and filters apply
                     const run = ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', workEffortId).one()
                     if (run == null || run.purposeEnumId != 'WepProductionRun') rows.push({label: `Run ${workEffortId}`, ok: false, message: 'not found'})
-                    else if (!run.productBomId) rows.push({label: `Run ${workEffortId}`, ok: false, message: 'a legacy run; change its status on its page'})
+                    else if (!kind.productionOrder(workEffortId)) rows.push({label: `Run ${workEffortId}`, ok: false, message: 'a legacy run; change its status on its page'})
                     else orders.push(workEffortId)
                 }
                 if (orders.length) {
