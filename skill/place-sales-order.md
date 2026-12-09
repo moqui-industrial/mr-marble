@@ -32,10 +32,10 @@ separate steps the user confirms each; this skill stops before them.
    it, Approve) are the next steps, each one the user confirms. Do not press Place in the same turn as the create.
 
 ## Place and approve
-- Place is the status bar's `do Place` (key `P`), once the user asks for it; it asks first and `do Yes` places. When
-  there are warnings the button is Place Warnings, which lists what to check first, and Place Order Anyway is the
-  user's choice.
-- Approve (key `a`) follows Place; it asks first, listing any approval warnings, and `do Yes` approves.
+- Place is the status bar's `do Place` (key `P`; "Place from Quote" on an order that was proposed), once the user asks
+  for it. When there are warnings the button is Place Warnings, which lists what to check first, and Place Order Anyway
+  is the user's choice.
+- Approve (key `a`) follows Place; with approval warnings it asks first and lists them, and `do Yes` approves.
   An order with an open hold is approved only after the hold is released (the `hold-release-order` skill).
 
 ## Do not

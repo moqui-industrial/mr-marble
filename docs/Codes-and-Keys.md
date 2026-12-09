@@ -65,7 +65,7 @@ field: a link is followed, a dialog opens, and an action that cannot be taken ba
 capital is the letter with Shift. Inside an open dialog its own keys act. The browser's `?` lists them under "This
 screen"; the terminal shows them on the key line (`h=Hold`), in F1, and first in F10. Plain HTML (`/apps/marble`) gives
 them to the browser as access keys. A status bar's buttons have keys too (Order Detail's Place, Approve and Send, Edit
-Invoice's Approve and Finalize, Edit Payment's Validate), and ask first as their clicks do.
+Invoice's Approve and Finalize, Edit Payment's Validate), and ask first where their clicks do.
 
 One letter is one action, the same on every record that has it. These letters mean the same everywhere in Marble:
 

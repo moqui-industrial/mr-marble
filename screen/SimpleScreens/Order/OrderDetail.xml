@@ -329,12 +329,16 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="mayApprove" from="canApprove &amp;&amp; !isQuote &amp;&amp; !approveBlocked &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayHold" from="holdTypeOptions.length &gt; 0 &amp;&amp; (['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId) || (orderStatusId == 'OrderSent' &amp;&amp; orderBand.purchase))"/>
         <!-- the status bar's moves, each with its key: Place P (without place warnings, else the Place Warnings dialog), Approve a,
-            Send S; Un-approve u moves to Placed too, so it stays a button of its own. Its confirmation names the order and the
-            approval warnings and the rules approving decides. -->
+            Send S (a purchase order, never a quote); Un-approve u moves to Placed too, so it stays a button of its own. A bar
+            has one confirmation and one title for its moves, and an order offers one move at a time (Place and Approve both
+            only on a hold with none open), so they are the move's (§5.1): Send asks; Approve asks only with approval warnings
+            or rules it decides, and names them; Place does not ask (Place Warnings is its guard). -->
         <set field="orderStatusMoves" from="[mayPlace &amp;&amp; !placeWarnings?.length ? 'OrderPlaced' : null, mayApprove ? 'OrderApproved' : null,
-                orderStatusId == 'OrderApproved' &amp;&amp; firstPartInfo?.isCustomerInternalOrg ? 'OrderSent' : null].filter(Boolean)"/>
-        <set field="orderStatusTitle" from="'order ' + orderId + (mayApprove &amp;&amp; approveWarnings?.length ? ' with these warnings: ' + Array.from(approveWarnings).join(' · ') : '')
-                + (mayApprove &amp;&amp; approveDecides.length ? '. Approving decides: ' + approveDecides.join(' · ') : '')"/>
+                !isQuote &amp;&amp; orderStatusId == 'OrderApproved' &amp;&amp; firstPartInfo?.isCustomerInternalOrg ? 'OrderSent' : null].filter(Boolean)"/>
+        <set field="approveAsks" from="mayApprove &amp;&amp; !!(approveWarnings?.length || approveDecides.length)"/>
+        <set field="orderStatusConfirm" from="orderStatusMoves.includes('OrderSent') || approveAsks"/>
+        <set field="orderStatusTitle" from="'order ' + orderId + (approveAsks &amp;&amp; approveWarnings?.length ? ' with these warnings: ' + Array.from(approveWarnings).join(' · ') : '')
+                + (approveAsks &amp;&amp; approveDecides.length ? '. Approving decides: ' + approveDecides.join(' · ') : '')"/>
         <!-- D2: a sales order placed or later changes by a proposal where the direct edit is closed (approved, picked, billed) -->
         <!-- a line is closed to the direct edit once any of it is shipped or billed (Mantle's update#OrderItem keeps a shipped
             quantity; a billed line is the invoice's) -->
@@ -387,7 +391,7 @@ along with this software (see the LICENSE.md file). If not, see
             <status-bar id="OrderStatusBar" status-id="${orderHeader.statusId}"
                     stages="${orderBand.purchase ? ['OrderOpen', 'OrderPlaced', 'OrderApproved', 'OrderSent', 'OrderCompleted'] : ['OrderOpen', 'OrderPlaced', 'OrderApproved', 'OrderCompleted']}"
                     transition="changeOrderStatus" allowed-status-ids="${orderStatusMoves}" title="${orderStatusTitle}"
-                    shortcuts="OrderPlaced:P, OrderApproved:a, OrderSent:S"
+                    confirm="${orderStatusConfirm}" shortcuts="OrderPlaced:P, OrderApproved:a, OrderSent:S"
                     parameter-map="{orderId:orderId, orderRevision:orderHeader.orderRevision, operationKey:formKey}"/>
 
             <container id="OrderActions" style="m-record-actions">

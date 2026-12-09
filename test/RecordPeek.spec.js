@@ -86,6 +86,8 @@ feature("Order Detail with peek=true has its header, lines, customer notes and c
         // round 2: the status bar moves and keys Place, Approve and Sent; no keyed Place button beside it
         output.includes('shortcuts="OrderPlaced:P, OrderApproved:a, OrderSent:S"') && output.includes("/changeOrderStatus")
         !output.includes("/placeOrder")
+        // Place does not ask (§5.1: Place Warnings is its guard)
+        output.includes(':confirm="false"')
         !output.includes("PEEKSPEC note")
         !output.includes("Order Notes")
         !output.includes("Status History")
