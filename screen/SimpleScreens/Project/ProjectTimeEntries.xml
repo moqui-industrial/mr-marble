@@ -43,55 +43,15 @@ along with this software (see the LICENSE.md file). If not, see
         <link url="." text="Hide Invoiced" parameter-map="{showInvoiced:null}" condition="showInvoicedBool"/>
         <link url="resetAndGetRates" text="Update Rates" parameter-map="{rootWorkEffortId:rootWorkEffortId}"/>
 
-        <!-- the project invoice dialogs, as Find Invoice has them in its New menu -->
-        <section name="ProjectInvoiceSection"><widgets>
-            <container-dialog id="ProjectInvoiceDialog" button-text="Project Client Invoice" width="700">
-                <form-single name="ProjectInvoice" transition="createProjectInvoiceItems">
-                    <field name="workEffortId"><default-field title="Project">
-                        <drop-down><dynamic-options transition="getProjectList" server-search="true" min-length="0"/></drop-down>
-                    </default-field></field>
-
-                    <field name="thruDate"><default-field><date-time type="date-time"/></default-field></field>
-                    <field name="invoiceId"><default-field title="Existing Invoice"
-                            tooltip="If no existing invoice selected a new one will be created for Project Vendor and Customer parties">
-                        <drop-down allow-empty="true"> <dynamic-options transition="getOpenClientInvoicesByProject"
-                                value-field="invoiceId" label-field="label" server-search="true" min-length="0">
-                            <depends-on field="workEffortId"/></dynamic-options>
-                        </drop-down>
-                    </default-field></field>
-                    <field name="entryGrouping"><default-field title="Grouping"><drop-down no-current-selected-key="worker">
-                        <option key="entry" text="Item Per Time Entry"/><option key="worker" text="Item Per Worker"/>
-                        <option key="all" text="Single Invoice Item"/>
-                    </drop-down></default-field></field>
-                    <field name="submitButton"><default-field title="Invoice Time and Expenses"><submit/></default-field></field>
-                </form-single>
-            </container-dialog>
-
-            <container-dialog id="ProjectWorkerInvoiceDialog" button-text="Project Worker Invoice" width="700">
-                <form-single name="ProjectWorkerInvoice" transition="createProjectInvoiceItems">
-                    <field name="ratePurposeEnumId"><default-field><hidden default-value="RaprVendor"/></default-field></field>
-                    <field name="workEffortId"><default-field title="Project">
-                        <drop-down><dynamic-options transition="getProjectList" server-search="true" min-length="0"/></drop-down>
-                    </default-field></field>
-                    <field name="workerPartyId"><default-field title="Worker" tooltip="">
-                        <drop-down allow-empty="true"><dynamic-options transition="getProjectParties" value-field="partyId"
-                                label-field="name" server-search="true" min-length="0">
-                            <depends-on field="workEffortId"/></dynamic-options>
-                        </drop-down>
-                    </default-field></field>
-
-                    <field name="thruDate"><default-field><date-time type="date-time"/></default-field></field>
-                    <field name="invoiceId"><default-field title="Existing Invoice"
-                            tooltip="If no existing invoice selected a new one will be created for Project Vendor and Worker parties">
-                        <drop-down allow-empty="true"><dynamic-options transition="getOpenVendorInvoicesByFromParty"
-                                value-field="invoiceId" label-field="label" server-search="true" min-length="0">
-                            <depends-on field="workerPartyId"/></dynamic-options>
-                        </drop-down>
-                    </default-field></field>
-                    <field name="submitButton"><default-field title="Invoice Time"><submit/></default-field></field>
-                </form-single>
-            </container-dialog>
-        </widgets></section>
+        <!-- the project invoice dialogs: Find Invoice's forms (its New menu), the project from this screen's workEffortId -->
+        <container-dialog id="ProjectInvoiceDialog" button-text="Project Client Invoice" width="700">
+            <form-single name="ProjectInvoice" transition="createProjectInvoiceItems"
+                    extends="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#ProjectInvoice"/>
+        </container-dialog>
+        <container-dialog id="ProjectWorkerInvoiceDialog" button-text="Project Worker Invoice" width="700">
+            <form-single name="ProjectWorkerInvoice" transition="createProjectInvoiceItems"
+                    extends="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#ProjectWorkerInvoice"/>
+        </container-dialog>
 
         <form-list name="TimeEntryListForm" list="teaweList" transition="recordTimeEntry" header-dialog="true" saved-finds="true" show-all-button="true">
             <entity-find entity-name="mantle.work.time.TimeEntryAndWorkEffort" list="teaweList">

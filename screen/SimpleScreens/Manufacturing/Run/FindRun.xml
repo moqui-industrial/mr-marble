@@ -137,12 +137,26 @@ along with this software (see the LICENSE.md file). If not, see
                             <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></header-field>
                     </field>
                     <field name="produceColumn">
-                        <!-- one line: each product's id and quantity (the product opens from the run) -->
-                        <default-field title="Produce"><display text="${produceList.map(product => product.pseudoId + ' ' + ec.l10n.format(product.estimatedQuantity, null)).join(', ')}"/></default-field>
+                        <default-field title="Produce">
+                            <!-- no container in a list cell: each product's link, its name and quantity, and a br label that ends
+                                its line in the browser (the terminal draws each piece on its own line) -->
+                            <section-iterate name="ProduceList" list="produceList" entry="product"><widgets>
+                                <link url="editProduct" text="${product.pseudoId}" link-type="anchor" parameter-map="{productId:product.productId}"/>
+                                <label text=" ${product.productName || ''} ${ec.l10n.format(product.estimatedQuantity, null)} ${ec.resource.expand('ProductAmountNameTemplate', '', product)}"/>
+                                <label text="&lt;br&gt;" encode="false"/>
+                            </widgets></section-iterate>
+                        </default-field>
                     </field>
                     <field name="consumeColumn">
-                        <!-- one line: each product's id and quantity (the product opens from the run) -->
-                        <default-field title="Consume"><display text="${consumeList.map(product => product.pseudoId + ' ' + ec.l10n.format(product.estimatedQuantity, null)).join(', ')}"/></default-field>
+                        <default-field title="Consume">
+                            <!-- no container in a list cell: each product's link, its name and quantity, and a br label that ends
+                                its line in the browser (the terminal draws each piece on its own line) -->
+                            <section-iterate name="ConsumeList" list="consumeList" entry="product"><widgets>
+                                <link url="editProduct" text="${product.pseudoId}" link-type="anchor" parameter-map="{productId:product.productId}"/>
+                                <label text=" ${product.productName || ''} ${ec.l10n.format(product.estimatedQuantity, null)} ${ec.resource.expand('ProductAmountNameTemplate', '', product)}"/>
+                                <label text="&lt;br&gt;" encode="false"/>
+                            </widgets></section-iterate>
+                        </default-field>
                     </field>
 
                     <field name="findButton"><header-field title="Find"><submit/></header-field></field>

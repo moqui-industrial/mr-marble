@@ -22,7 +22,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- The selected payments (row-selection, MR-Upgrade §5.3): each on its own, with a message for each; a payment not in a
         status the action starts from is refused here. Mantle's payment lifecycle is two steps by contract: the review
         (preview#PaymentState, given the payment's current version) and its confirmation (change#PaymentState, with the
-        review's fingerprint and an operationKey made once a render of the list and the payment id), each in a transaction
+        review's fingerprint and an operation key from the list render's key, the payment and the action), each in a transaction
         of its own; the review refuses a payment of a later workflow (a refund, a gateway payment) with its reason. -->
     <transition name="actOnSelected">
         <parameter name="selectedPaymentIds"/><parameter name="selectedAction"/><parameter name="keep"/>
@@ -64,7 +64,7 @@ along with this software (see the LICENSE.md file). If not, see
                         sourceVersion: String(Number(payment.lastUpdatedStamp)), action: selectedAction, reason: reason || null})
                     if (reviewed.refused) { items.push({label, refused: reviewed.refused}); continue }
                     items.push({label, service: 'mantle.account.PaymentServices.change#PaymentState', parameters: {previewId: reviewed.previewId,
-                        inputFingerprint: reviewed.inputFingerprint, operationKey: `${operationKey || ec.user.randomString(24)}:${paymentId}`}})
+                        inputFingerprint: reviewed.inputFingerprint, operationKey: accountQueues.rowOperationKey('mp:', operationKey, paymentId, selectedAction)}})
                 }
                 selection.run(items, action.verb)
             }
@@ -87,7 +87,7 @@ along with this software (see the LICENSE.md file). If not, see
             const accountQueues = ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
             queueLinks = accountQueues.paymentLinks(formListFindId)
             paymentListCondition = accountQueues.paymentCondition({onlyUnapplied, onlyRefunds, quickFilter})
-            selectionOperationKey = 'payments-' + ec.user.randomString(24)
+            selectionOperationKey = ec.user.randomString(24)
         </script>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
     </actions>

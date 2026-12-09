@@ -8,15 +8,15 @@ Manufacturing, Project, Task, HumanRes and Wiki (branch `mru/lists-b`), by the p
 
 | Find | Columns (first ones) | Queues | Quick filter | Selection | Peek |
 | --- | --- | --- | --- | --- | --- |
-| Invoice | Invoice, Side (AR/AP), Status, Customer / Supplier, Total, Date, Paid, Unpaid, Due | Draft, Unpaid, Overdue, Credits; Bills incoming, Awaiting approval, Held, Due | id, their invoice and order, external id, parties | Finalize, Send for Approval, Approve, Cancel (reason) | EditInvoice |
+| Invoice | Invoice, Side (AR/AP), Status, Customer / Supplier, Total, Date, Paid, Unpaid, Due | Draft, Unpaid, Overdue, Credits; Bills incoming, Awaiting approval, Held, Due | id, their invoice and order, external id, parties | Finalize (or approve), Send for Approval, Approve, Cancel (a draft, a required reason) | EditInvoice |
 | Payment | Payment, Dir, Status, Customer / Supplier, Amount, Date, Unapplied | To validate, Unapplied, Refunds | id, ref, parties | Validate, Cancel (reason) | EditPayment |
-| Shipment | Shipment, Dir, Status, Customer / Supplier, Est. Ship, Est. Arrival | To pick, To pack, To ship, Overdue, Incoming due | id, order, their order, tracking, parties | Ship, Deliver, Receive All, Cancel | ShipmentDetail |
+| Shipment | Shipment, Dir, Status, Customer / Supplier, Est. Ship, Est. Arrival | To pick, To pack, To ship, Overdue, Incoming due | id, order, their order, tracking, parties | Ship (confirmed), Deliver, Receive All, Cancel | ShipmentDetail |
 | Task | ID, Name, Status, Assigned (one line), Due, Pri | Assigned to me, Unassigned, Due this week, Overdue | the search field, as before | unchanged (Assign, Un-Assign, Update) | TaskSummary |
 | Transaction | TX, Date, Type, Posted, Other Party, Total | Not posted | id, description, invoice, payment, shipment, party | Post (confirmed) | |
 | Transaction Entry | TX, Entry, Date, GL Account, Debit, Credit | Not posted, Not reconciled | | | |
 | Financial Account | Account, Status, Owner, Balance | Active, Negative, Frozen | id, name, code, owner | Freeze, Re-activate | |
 | GL Account, Budget, Time Period, Journal | flat columns | Budget: Draft, Approved; Period: Open, Closed; Journal: Not posted | GL account: code, name | | |
-| Asset | Asset, Product, Status, Available, On Hand, Facility | Available, Incoming, On hold, Defective or quarantined | id, name, serial, lot, product, owner | Hold, Make Available, Quarantine | |
+| Asset | Asset, Product, Status, Available, On Hand, Facility | Available, Incoming, On hold, Defective or quarantined (not counted) | id, name, serial, lot, product, owner | none (see Left) | |
 | Picklist | Picklist, Status, Start, Facility, Shipments | Planned, In progress, On hold | id, name, shipment, parties | | |
 | Facility | ID, Name, Type, Owner, Parent | Warehouses, Plants and lines, Retail stores | id, pseudo id, name, owner | | |
 | Run | Run, Status, Start, Line, Produce, Consume (one line each) | To start, In progress | id, name | | |
@@ -36,41 +36,59 @@ counts alike. Held bills and unassigned tasks are `EXISTS` subqueries (constant 
 ## Decisions
 
 - **Invoices go through Mantle's invoice workflow**, not Edit Invoice's `update#Invoice` status form (a direct entity
-  write): Finalize is `change#InvoiceState` (receivables, from In Process), Send for Approval `request#PayableApproval`
-  (bills, from Incoming), Approve `approve#Payable` (bills, from Incoming or Received), Cancel `change#InvoiceState`
-  with the reason (the statuses the status flow cancels from). Each gets the invoice's lastUpdatedStamp as read in the
-  transition (a selection carries ids only, so the guard is against a change during the action, not since the render)
-  and finalize and approve an operationKey per list render and invoice. Hold is left out: Edit Invoice does not offer
-  it yet (§6.10 B).
+  write). Bills: Send for Approval is `request#PayableApproval` (from Incoming; notifies the approvers) and Approve
+  `approve#Payable` (from Incoming or Received; clears the approval notices), as Edit Invoice is to do too. Receivables:
+  Finalize (from In Process) is `change#InvoiceState` with `finalize`, or with `approve` where the organization requires
+  approval and the user may approve (the invoice's capabilities from `get#InvoiceFinanceDetail`), else refused with the
+  reason. Cancel is `change#InvoiceState` with a required reason, from a draft only (a posted invoice is corrected by a
+  credit). Hold is left out: Edit Invoice does not offer it yet (§6.10 B).
+- **The stale-edit stamp is read when the action runs**: a selection carries ids only, so each service gets the
+  invoice's lastUpdatedStamp as the transition reads it. The guard is against a change during the action, not since the
+  list was shown, and Finalize and Approve post the invoice's total as it is then, which the user may not have seen.
+- **Operation keys** are at most 40 characters, as Mantle's operations require: a prefix (`mi:`, `mp:`) and Mantle's
+  own hash (`ledger/EntityLib.js` `hash`, as its invoice batch makes `ib:` keys) of the list render's random key, the
+  row's id and the action, so Validate and Cancel on one payment never share a key and a double submit of one gives the
+  first result (`AccountQueues.rowOperationKey`).
 - **Payments** use Mantle's two-step lifecycle per row: `preview#PaymentState` then `change#PaymentState`, each in its
   own transaction, with an operationKey per render and payment. A payment of a later workflow (a refund, a gateway
   payment) is refused with the review's reason.
 - **Shipments**: an action starts only from the statuses and for the kinds Shipment Detail offers it for (Ship an
   incoming one not yet shipped or an outgoing one packed; Deliver outgoing; Receive All incoming). Pack is not offered on
   the list: Shipment Detail offers it only once items are packed, and it reduces unpacked items.
+- **Ship is confirmed** on the list: it emails customers and is not undone there; the confirmation cannot name the
+  number selected (the selection bar shows it).
 - No selection on Run, Project, Picklist, Budget, Physical Inventory and Asset Maintenance: their record screens change
   status by a direct `update#` of the entity, which phase 3 and 5 move to Mantle; the lists say so in a comment.
 - Records are found as the user in each action, so another organization's record posted by hand is "not found".
-- Find Invoice's project invoice section, which Project Time Entries included, is now inline in Project Time Entries;
-  Find Invoice has the same two dialogs in its New menu (a `button-menu` holds no section).
+- Find Invoice's project invoice section, which Project Time Entries included, is gone (a `button-menu` holds no
+  section): Project Time Entries' two dialogs extend Find Invoice's `ProjectInvoice` and `ProjectWorkerInvoice` forms.
 - No peek on lists whose record screen takes no `peek` (Transaction, Financial Account, Asset, Run, Project and the rest).
 
 ## Left
 
+- **Assets need organization scoping first**: there is no filter on `mantle.product.asset.Asset` in `MARBLE_USER_ORG` or
+  `MANTLE_ACTIVE_ORG`, and `update#Asset` checks no Mantle permission, so a Stock user could change another
+  organization's asset by posting its id. Find Asset has no selection actions and its queues no counts until the Stock
+  record batch adds the scoping.
+- Ship and Receive All on Find Shipment call `ship#Shipment` and `receive#EntireShipment`, Shipment Detail's; they move
+  to WTS (`ship#OutgoingShipment`, `receive#ShipmentStock`) with the record screen (the receiving batch).
 - Find Task's own selection actions (Assign, Update) do not forget the queue counts (up to a minute old).
-- The invoice and payment selections' successful paths (posting, the payment review) are Mantle's and tested there;
-  here only their refusals and the shipment, financial account and asset actions run.
+- A payment's validate succeeds only with its payment methods reviewed (the lifecycle's rule); the spec's draft is
+  reported either way. The posting paths are Mantle's and tested there.
 - No browser check was made; the terminal was checked with `moqui tui --snapshot` at 132x43 and 80x24 on the demo data.
 
 ## Tests
 
-- `test/FindWorkQueues.spec.js` (new, regression, 6 features, 0.8 s): each invoice, shipment and task queue finds exactly
-  its spec records; an invoice action refuses a bill for Finalize and a finalized invoice by status; as a MarbleErpStock
-  user agent of one organization, Find Shipment's queue count and list leave out another organization's shipment, a
-  cancel over three reports one cancelled, one refused by status and the other organization's as not found (unchanged),
-  and Deliver refuses an incoming shipment; one qvt render of Find Invoice (queues, selection forms, a quick filter);
-  the Transaction, Financial Account and Asset selections each act on one record and refuse one by status.
+- `test/FindWorkQueues.spec.js` (new, regression, 7 features, about 1 s): each invoice, shipment and task queue finds
+  exactly its spec records; as a MarbleErpMoney user of one organization (authorization on), Finalize over three
+  invoices finalizes one with a 39-character id (a keyed success: its operation key fits) and refuses a bill and a
+  finalized one, Validate over three payments refuses a delivered one by status, reports the draft, and refuses another
+  organization's as not found (unchanged), Post refuses a posted transaction and Freeze freezes one financial account and
+  refuses a cancelled one; as a MarbleErpStock user, Find Shipment's queue count and list leave out another
+  organization's shipment, a cancel over three reports each (another organization's not found and unchanged), and
+  Deliver refuses an incoming shipment; one qvt render of Find Invoice (as the Money user) and one of Find Shipment.
 - Run with `FindWorkQueues, ListPresets, ListAccess, FindOrderQueues, AccountFactors, SalesSummaryCharts,
   ProjectSummarySource, WikiPage, RecordPeek, RecordCodes, MarbleAccess, AppRootLinks, ScreenDocuments,
-  ScheduledFindEdit`: 33 features passed, 2.8 s of mr-marble's feature time.
+  ScheduledFindEdit`: all passed (see the commit's report for the run's time; mr-marble's feature time varies with the
+  machine's load, 2.8 s quiet and 6.7 s at a load of 16).
 - `moqui lint --screens` against the baseline: nothing new in the changed screens; three extension anchors fewer.

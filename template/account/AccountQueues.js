@@ -117,6 +117,14 @@ const payment = {
     ]
 }
 
+// The operation key of one row of a selection action, at most 40 characters as Mantle's operations take (as its own
+// invoice batch makes them): the prefix and a hash of the list render's key, the row and the action, so two actions on
+// one row never share a key and a double submit of one gives the first result
+function rowOperationKey(prefix, renderKey, id, action) {
+    const entityLib = ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js")
+    return prefix + entityLib.hash([renderKey || ec.user.randomString(24), id, action]).slice(0, 40 - prefix.length)
+}
+
 // The organization of ours on a record with a from and a to party: the one that is OrgInternal, when only one is
 function ourParty(fromPartyId, toPartyId) {
     const internal = [...new Set([fromPartyId, toPartyId])].filter(
@@ -131,6 +139,7 @@ function ourParty(fromPartyId, toPartyId) {
     invoice,
     payment,
     ourParty,
+    rowOperationKey,
     invoiceLinks: activeId => queueLinks(invoice, activeId),
     invoiceCondition,
     invoiceFind: id => queueFind(invoice, id),

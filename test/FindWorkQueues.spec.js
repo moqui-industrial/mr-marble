@@ -1,10 +1,11 @@
 // The queues and selected-row actions of the money, stock and work finds (MR-Upgrade §5.3, plan/impl-lists-b.md): the
 // invoice queues (template/account/AccountQueues.js), the shipment queues (template/shipment/ShipmentQueues.js) and the task
-// queues (template/work/WorkQueues.js) find the right spec records; an action on the selected shipments, invoices,
-// transactions, financial accounts and assets reports
-// each one's result and refuses one of a status or kind the record screen does not offer it for; and, as a MarbleErpStock
-// user of one organization, another organization's shipment posted by hand is refused and unchanged and is in no queue
-// count. The finds run as the screens run them (the module's queueFind, the spec's ids only); one qvt render of Find Invoice.
+// queues (template/work/WorkQueues.js) find the right spec records; an action on the selected invoices, payments,
+// shipments, transactions and financial accounts reports each one's result, refuses one of a status or kind the record
+// screen does not offer it for, and refuses another organization's record posted by hand as not found (as a
+// MarbleErpMoney or MarbleErpStock user of one organization, authorization on); a finalize of an invoice with a long id
+// passes its operation key; another organization's shipment is in no queue count. One qvt render of Find Invoice and one
+// of Find Shipment.
 // Run: ./moq test mr-marble --spec FindWorkQueues
 const webroot = "component://webroot/screen/webroot.xml"
 // the invoices are of john.doe's organization, the shipments of the spec's, whose agent the Stock user is
@@ -14,6 +15,7 @@ const SELLER = "ORG_ZIZI_RETAIL",
     CUSTOMER = "SPEC_FWQ_CUST",
     SUPPLIER = "SPEC_FWQ_SUPP",
     STOCK = "SPEC_FWQ_STOCK",
+    MONEY = "SPEC_FWQ_MONEY",
     WORKER = "SPEC_FWQ_WORKER"
 const DAY = 24 * 60 * 60 * 1000
 const at = days => new Date(Date.now() + days * DAY)
@@ -43,9 +45,9 @@ function act(path, parameters) {
     ec.message.clearAll()
     return {errors, messages}
 }
-// as the MarbleErpStock user, with artifact authorization on
-function asStock(run) {
-    login(STOCK.toLowerCase())
+// as a spec user (the MarbleErpStock or MarbleErpMoney one), with artifact authorization on
+function asUser(userId, run) {
+    login(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -75,9 +77,14 @@ const INVOICES = {
     billIn: ["SPEC_FWQ_BILL_IN", SUPPLIER, SELLER, "InvoiceIncoming", 10, 10, 30],
     billReceived: ["SPEC_FWQ_BILL_RCV", SUPPLIER, SELLER, "InvoiceReceived", 10, 10, 30],
     billHeld: ["SPEC_FWQ_BILL_HELD", SUPPLIER, SELLER, "InvoiceApproved", 10, 10, 30],
-    billDue: ["SPEC_FWQ_BILL_DUE", SUPPLIER, SELLER, "InvoiceApproved", 10, 10, 3]
+    billDue: ["SPEC_FWQ_BILL_DUE", SUPPLIER, SELLER, "InvoiceApproved", 10, 10, 3],
+    // an id longer than the 40 characters an operation key may have with a prefix and a random key
+    longDraft: ["SPEC_FWQ_INV_TO_FINALIZE_WITH_A_LONG_ID", SELLER, CUSTOMER, "InvoiceInProcess", 10, 10, 30]
 }
-const INVOICE_IDS = Object.values(INVOICES).map(row => row[0])
+// the queues' invoices: the long draft is finalized by a later feature
+const INVOICE_IDS = Object.values(INVOICES)
+    .map(row => row[0])
+    .filter(id => id !== INVOICES.longDraft[0])
 const SHIPMENTS = {
     pick: ["SPEC_FWQ_SHP_PICK", "ShpTpSales", "ShipInput", ORG, CUSTOMER],
     pack: ["SPEC_FWQ_SHP_PACK", "ShpTpSales", "ShipPicked", ORG, CUSTOMER],
@@ -113,6 +120,7 @@ spec({
         // a MarbleErpStock user, an agent of ORG only; and a person whose tasks are "mine"
         for (const [partyId, firstName] of [
             [STOCK, "Stock"],
+            [MONEY, "Money"],
             [WORKER, "Worker"]
         ]) {
             make("mantle.party.Party", {partyId, partyTypeEnumId: "PtyPerson"})
@@ -126,6 +134,15 @@ spec({
             })
         }
         make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpStock", userId: STOCK, fromDate: 0})
+        // a MarbleErpMoney user, an agent of the seller only
+        make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpMoney", userId: MONEY, fromDate: 0})
+        make("mantle.party.PartyRelationship", {
+            relationshipTypeEnumId: "PrtAgent",
+            fromPartyId: MONEY,
+            toPartyId: SELLER,
+            toRoleTypeId: "OrgInternal",
+            fromDate: 0
+        })
         make("mantle.party.PartyRelationship", {
             relationshipTypeEnumId: "PrtAgent",
             fromPartyId: STOCK,
@@ -148,6 +165,32 @@ spec({
                 unpaidTotal: unpaid
             })
         }
+        make("mantle.account.invoice.InvoiceItem", {
+            invoiceId: INVOICES.longDraft[0],
+            invoiceItemSeqId: "01",
+            itemTypeEnumId: "ItemProduct",
+            description: "Fwq spec line",
+            // not taxed: the spec customer has no address
+            taxableFlag: "N",
+            quantity: 1,
+            amount: 10
+        })
+        for (const [paymentId, statusId, fromPartyId, toPartyId] of [
+            ["SPEC_FWQ_PMT_DELIVERED", "PmntDelivered", CUSTOMER, SELLER],
+            ["SPEC_FWQ_PMT_DRAFT", "PmntProposed", CUSTOMER, SELLER],
+            ["SPEC_FWQ_PMT_OTHER", "PmntProposed", CUSTOMER, OTHER_ORG]
+        ])
+            make("mantle.account.payment.Payment", {
+                paymentId,
+                statusId,
+                fromPartyId,
+                toPartyId,
+                paymentTypeEnumId: "PtInvoicePayment",
+                paymentInstrumentEnumId: "PiCash",
+                amount: 10,
+                amountUomId: "USD",
+                effectiveDate: ec.user.nowTimestamp
+            })
         make("mantle.account.invoice.InvoiceHold", {
             invoiceHoldId: "SPEC_FWQ_HOLD",
             invoiceId: INVOICES.billHeld[0],
@@ -184,7 +227,7 @@ spec({
                     fromDate: at(-1)
                 })
         }
-        // a posted transaction, financial accounts and assets of the seller, for the other finds' selections
+        // a posted transaction and financial accounts of the seller, for the other finds' selections
         make("mantle.ledger.transaction.AcctgTrans", {
             acctgTransId: "SPEC_FWQ_TX_POSTED",
             organizationPartyId: SELLER,
@@ -205,11 +248,6 @@ spec({
                 finAccountName: "Fwq spec " + finAccountId,
                 currencyUomId: "USD"
             })
-        for (const [assetId, statusId] of [
-            ["SPEC_FWQ_AST_AVAIL", "AstAvailable"],
-            ["SPEC_FWQ_AST_PROMISED", "AstPromised"]
-        ])
-            make("mantle.product.asset.Asset", {assetId, statusId, assetTypeEnumId: "AstTpInventory", ownerPartyId: SELLER})
     },
     cleanup() {
         login("john.doe")
@@ -267,18 +305,44 @@ feature("each shipment queue finds its shipments, and each task queue its tasks,
     }
 })
 
-feature("an action on the selected invoices refuses one of another side or status before any service", {
+feature("as a Money user, an action on the selected invoices finalizes one and refuses another side or status", {
     when() {
-        return act("apps/marble/Accounting/Invoice/FindInvoice/actOnSelected", {
-            selectedInvoiceIds: [INVOICES.billIn[0], INVOICES.unpaid[0]].join(","),
-            selectedAction: "finalize",
-            keep: JSON.stringify({formListFindId: "MARBLE_INV_DRAFT"})
-        })
+        return asUser(MONEY, () =>
+            act("apps/marble/Accounting/Invoice/FindInvoice/actOnSelected", {
+                selectedInvoiceIds: [INVOICES.billIn[0], INVOICES.unpaid[0], INVOICES.longDraft[0]].join(","),
+                selectedAction: "finalize",
+                operationKey: "abcdefghijklmnopqrstuvwx",
+                keep: JSON.stringify({formListFindId: "MARBLE_INV_DRAFT"})
+            })
+        )
     },
     then({errors, messages}) {
         errors == ""
         messages.includes(`Invoice ${INVOICES.billIn[0]} not finalized: it is not a customer invoice`)
         messages.includes(`Invoice ${INVOICES.unpaid[0]} not finalized: it is Finalized`)
+        // a keyed success on an id too long for a key made by concatenation
+        messages.includes(`Invoice ${INVOICES.longDraft[0]} finalized`)
+        statusOf("mantle.account.invoice.Invoice", "invoiceId", INVOICES.longDraft[0]) == "InvoiceFinalized"
+    }
+})
+
+feature("as a Money user, an action on the selected payments reports each, another organization's not found", {
+    when() {
+        return asUser(MONEY, () =>
+            act("apps/marble/Accounting/Payment/FindPayment/actOnSelected", {
+                selectedPaymentIds: "SPEC_FWQ_PMT_DELIVERED,SPEC_FWQ_PMT_DRAFT,SPEC_FWQ_PMT_OTHER",
+                selectedAction: "validate",
+                operationKey: "abcdefghijklmnopqrstuvwx"
+            })
+        )
+    },
+    then({errors, messages}) {
+        errors == ""
+        messages.includes("Payment SPEC_FWQ_PMT_DELIVERED not validated: it is Delivered")
+        // validated, or refused with the payment review's reason: a message for it either way
+        messages.some(message => message.startsWith("Payment SPEC_FWQ_PMT_DRAFT "))
+        messages.includes("Payment SPEC_FWQ_PMT_OTHER not validated: not found")
+        statusOf("mantle.account.payment.Payment", "paymentId", "SPEC_FWQ_PMT_OTHER") == "PmntProposed"
     }
 })
 
@@ -286,7 +350,7 @@ feature(
     "as a Stock user of one organization, an action on the selected shipments reports each, and another organization's is refused",
     {
         when() {
-            return asStock(() => {
+            return asUser(STOCK, () => {
                 // the list's first render counts its queues: the user sees only the organization's shipments
                 const page = ec.screen
                     .makeTest()
@@ -308,7 +372,8 @@ feature(
         },
         then({output, cancel, deliver}) {
             // the organization's two to pick, not the other organization's; its shipment in the list, not the other's
-            output.includes("To pick 2")
+            // the count alone, not the start of a larger one
+            ;/To pick 2(?!\d)/.test(output)
             output.includes(SHIPMENTS.pick[0]) && !output.includes(SHIPMENTS.otherOrg[0])
             cancel.errors == ""
             cancel.messages.includes(`Shipment ${SHIPMENTS.pick[0]} cancelled`)
@@ -323,14 +388,19 @@ feature(
 
 feature("Find Invoice shows the queues, the selection and a quick filter's invoices", {
     when() {
-        const out = ec.screen
-            .makeTest()
-            .rootScreen(webroot)
-            .renderMode("qvt")
-            .render("apps/marble/Accounting/Invoice/FindInvoice", {quickFilter: "spec_fwq_bill_h", lastStandalone: "true"}, null)
-        const errors = Array.from(out.errorMessages || []).join(" | ")
-        ec.message.clearErrors()
-        return {status: out.status, errors, output: String(out.output || "")}
+        return asUser(MONEY, () => {
+            const out = ec.screen
+                .makeTest()
+                .rootScreen(webroot)
+                .renderMode("qvt")
+                .render(
+                    "apps/marble/Accounting/Invoice/FindInvoice",
+                    {quickFilter: "spec_fwq_bill_h", lastStandalone: "true"},
+                    null
+                )
+            const errors = Array.from(out.errorMessages || []).join(" | ")
+            return {status: out.status, errors, output: String(out.output || "")}
+        })
     },
     then({status, errors, output}) {
         status == 200 && errors == ""
@@ -340,29 +410,26 @@ feature("Find Invoice shows the queues, the selection and a quick filter's invoi
     }
 })
 
-feature("the selections of Find Transaction, Find Financial Account and Find Asset act from the record screen's statuses only", {
-    when() {
-        const post = act("apps/marble/Accounting/Transaction/FindTransaction/actOnSelected", {
-            selectedAcctgTransIds: "SPEC_FWQ_TX_POSTED",
-            selectedAction: "post"
-        })
-        const freeze = act("apps/marble/Accounting/FinancialAccount/FindFinancialAccount/actOnSelected", {
-            selectedFinAccountIds: "SPEC_FWQ_FA_ACTIVE,SPEC_FWQ_FA_CANCELLED",
-            selectedAction: "freeze"
-        })
-        const hold = act("apps/marble/Asset/Asset/FindAsset/actOnSelected", {
-            selectedAssetIds: "SPEC_FWQ_AST_AVAIL,SPEC_FWQ_AST_PROMISED",
-            selectedAction: "hold"
-        })
-        return {post, freeze, hold}
-    },
-    then({post, freeze, hold}) {
-        post.messages.includes("Transaction SPEC_FWQ_TX_POSTED not posted: it is posted")
-        freeze.messages.includes("Financial account SPEC_FWQ_FA_ACTIVE frozen")
-        freeze.messages.includes("Financial account SPEC_FWQ_FA_CANCELLED not frozen: it is Cancelled")
-        statusOf("mantle.account.financial.FinancialAccount", "finAccountId", "SPEC_FWQ_FA_ACTIVE") == "FaManFrozen"
-        hold.messages.includes("Asset SPEC_FWQ_AST_AVAIL held")
-        hold.messages.includes("Asset SPEC_FWQ_AST_PROMISED not held: it is Promised")
-        statusOf("mantle.product.asset.Asset", "assetId", "SPEC_FWQ_AST_AVAIL") == "AstOnHold"
+feature(
+    "as a Money user, the selections of Find Transaction and Find Financial Account act from the record screen's statuses only",
+    {
+        when() {
+            return asUser(MONEY, () => ({
+                post: act("apps/marble/Accounting/Transaction/FindTransaction/actOnSelected", {
+                    selectedAcctgTransIds: "SPEC_FWQ_TX_POSTED",
+                    selectedAction: "post"
+                }),
+                freeze: act("apps/marble/Accounting/FinancialAccount/FindFinancialAccount/actOnSelected", {
+                    selectedFinAccountIds: "SPEC_FWQ_FA_ACTIVE,SPEC_FWQ_FA_CANCELLED",
+                    selectedAction: "freeze"
+                })
+            }))
+        },
+        then({post, freeze}) {
+            post.messages.includes("Transaction SPEC_FWQ_TX_POSTED not posted: it is posted")
+            freeze.messages.includes("Financial account SPEC_FWQ_FA_ACTIVE frozen")
+            freeze.messages.includes("Financial account SPEC_FWQ_FA_CANCELLED not frozen: it is Cancelled")
+            statusOf("mantle.account.financial.FinancialAccount", "finAccountId", "SPEC_FWQ_FA_ACTIVE") == "FaManFrozen"
+        }
     }
-})
+)

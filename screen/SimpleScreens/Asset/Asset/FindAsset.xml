@@ -26,32 +26,9 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateProductAcquireCost"><service-call name="mantle.product.AssetServices.update#ProductAcquireCost"/>
         <default-response url="." parameter-map="{productId:productId, facilityId:facilityId}"/></transition>
 
-    <!-- The selected assets (row-selection, MR-Upgrade §5.3): each on its own, in a transaction of its own, with a message for
-        each; an asset not in a status the action starts from (its status flow) is refused here. The service is the one Asset
-        Detail's status links call (update#Asset with the status). -->
-    <transition name="actOnSelected">
-        <parameter name="selectedAssetIds"/><parameter name="selectedAction"/><parameter name="keep"/>
-        <actions><script><![CDATA[
-            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
-            const ACTIONS = {
-                hold: {verb: 'held', from: ['AstIncoming', 'AstAvailable', 'AstReturned', 'AstDeactivated'], statusId: 'AstOnHold'},
-                release: {verb: 'made available', from: ['AstOnHold', 'AstQuarantine'], statusId: 'AstAvailable'},
-                quarantine: {verb: 'quarantined', from: ['AstIncoming', 'AstAvailable', 'AstOnHold'], statusId: 'AstQuarantine'}
-            }
-            const action = ACTIONS[selectedAction]
-            if (action == null) {
-                ec.message.addError(`No action ${selectedAction} on assets`)
-            } else {
-                selection.run(selection.byStatus(selectedAssetIds, {entityName: 'mantle.product.asset.Asset', idField: 'assetId',
-                    label: (assetId) => `Asset ${assetId}`, from: action.from, service: 'mantle.product.AssetServices.update#Asset',
-                    parameters: (asset) => ({assetId: asset.assetId, statusId: action.statusId})}), action.verb)
-            }
-            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindAsset')
-            keptParams = selection.kept(keep)
-        ]]></script></actions>
-        <default-response url="." parameter-map="keptParams"/>
-        <error-response url="."/>
-    </transition>
+    <!-- No selection actions and no queue counts: an asset has no organization filter (MARBLE_USER_ORG, MANTLE_ACTIVE_ORG)
+        and update#Asset no Mantle permission check, so a status action on posted ids, or a count, would reach every
+        organization's assets. The Stock record batch adds the scoping first (plan/impl-lists-b.md). -->
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
@@ -63,15 +40,15 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getContainerList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
 
     <actions>
-        <!-- the queues (saved finds) with their counts, the quick filter, and the find kept by the selected-row actions -->
+        <!-- the queues (saved finds) and the quick filter -->
         <script><![CDATA[
             const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
-            queueLinks = listFind.queueLinks([{id: 'MARBLE_AST_AVAILABLE', label: 'Available'}, {id: 'MARBLE_AST_INCOMING', label: 'Incoming'},
-                    {id: 'MARBLE_AST_HELD', label: 'On hold'}, {id: 'MARBLE_AST_QUARANTINE', label: 'Defective or quarantined'}], formListFindId,
-                (id) => listFind.queueFind('mantle.product.asset.AssetFindView', id, {keyFields: 'assetId'}).count(), {cacheName: 'FindAsset'})
+            // not counted: a count would be of every organization's assets (no organization filter on assets yet)
+            queueLinks = listFind.queueLinks([{id: 'MARBLE_AST_AVAILABLE', label: 'Available', count: false},
+                    {id: 'MARBLE_AST_INCOMING', label: 'Incoming', count: false}, {id: 'MARBLE_AST_HELD', label: 'On hold', count: false},
+                    {id: 'MARBLE_AST_QUARANTINE', label: 'Defective or quarantined', count: false}], formListFindId, (id) => null)
             assetListCondition = listFind.quickCondition(quickFilter, ['assetId', 'assetName', 'serialNumber', 'pseudoId', 'productName', 'lotNumber'],
                 ['ownerPartyId'])
-            keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
         ]]></script>
     </actions>
     <widgets>
@@ -175,23 +152,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find-one entity-name="moqui.basic.Uom" value-field="amountUom" cache="true">
                     <field-map field-name="uomId" from="amountUomId"/></entity-find-one>
             </row-actions>
-            <row-selection id-field="assetId" parameter="selectedAssetIds" list-mode="true">
-                <action><form-single name="HoldSelected" transition="actOnSelected">
-                    <field name="selectedAction" from="'hold'"><default-field><hidden/></default-field></field>
-                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
-                    <field name="submitButton"><default-field title="Hold"><submit/></default-field></field>
-                </form-single></action>
-                <action><form-single name="ReleaseSelected" transition="actOnSelected">
-                    <field name="selectedAction" from="'release'"><default-field><hidden/></default-field></field>
-                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
-                    <field name="submitButton"><default-field title="Make Available"><submit/></default-field></field>
-                </form-single></action>
-                <action><form-single name="QuarantineSelected" transition="actOnSelected">
-                    <field name="selectedAction" from="'quarantine'"><default-field><hidden/></default-field></field>
-                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
-                    <field name="submitButton"><default-field title="Quarantine"><submit/></default-field></field>
-                </form-single></action>
-            </row-selection>
 
             <field name="assetId" print-width="12" print-width-type="characters">
                 <header-field title="Asset ID" show-order-by="case-insensitive"><text-find size="15" hide-options="true"/></header-field>
