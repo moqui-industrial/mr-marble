@@ -785,12 +785,12 @@ the project billing services, and the generic order batch (new). Added in Mantle
   selection on Physical Inventory, Find Run or Find Picklist. Legacy runs keep their direct writes (D6); production
   equipment and parties are not ported; return labels are per package. Receive Entire Shipment of a return or a
   transfer takes no lot or serial (a tracked line is received in its dialog); Edit Container's Pick & Move and a
-  load's equipment statuses keep the legacy services. `store#FacilityLocation`, `store#ShipmentBoxType` and
-  `store#CarrierShipmentMethod` check a change's `lastUpdatedStamp` only when it is given (Marble always gives it):
-  BOSS's Locations, Box types and Carriers read models carry no stamp to post.
+  load's equipment statuses keep the legacy services.
 - **Returns and parties.** Return exceptions are only decided here; Find Return's Approve without a policy is refused;
-  agreements and duplicates side by side (C). `store#PartySetting` checks the value only (BOSS Insights' settings
-  call it), though its removal is `CONTACT_ADMIN`'s.
+  agreements and duplicates side by side (C). `store#PartySetting` checks the value only, though its removal is
+  `CONTACT_ADMIN`'s: BOSS Insights stores an organization's analytics settings through it for holders of
+  `INSIGHTS_SETTINGS_EDIT`, who need not hold a party permission, so a person check by party permission would refuse
+  them, and one by setting type would put Insights' permission in Mantle.
 - **Catalog.** The category tree's guarded move (C); the other direct writes of [impl-catalog](impl-catalog.md)'s
   list (identifications', unit dimensions', meters' and maintenance deletes, other association types, store fields).
 - **Work.** No cross-project unbilled queue; Request Resolve and Convert, rates' which-rate, task labels and repeat (C).

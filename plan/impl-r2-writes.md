@@ -113,7 +113,10 @@ Period of a fiscal year has **Close year** (`C`): `close#Year`, a result per per
   its accounts; `post#ReverseAcctgTrans` needs GL posting there (`requirePersonPost`); `move#AcctgTransEntry` needs an
   organization the user works for.
 - **Stale guards.** Required by `change#ShipmentLoadStatus`, `store#CatalogMaster`'s changes, the new
-  `schedule#Shipment`, and a person's `update#FinancialAccount`.
+  `schedule#Shipment`, and a person's change of `update#FinancialAccount`, `store#FacilityLocation`,
+  `store#ShipmentBoxType` (a retirement too) and `store#CarrierShipmentMethod` (not a removal). BOSS's Locations, Box
+  types and Carriers read models now carry the stamp and their edit forms post it; Mantle's `WarehouseFacilities` and
+  `WarehousePacking` specs post it on their changes.
 - **Roles.** Added (`ensure#PartyRole`, a person's call) and removed by the role's kind: employment's `PEOPLE_HR_EDIT`,
   sales `SALES_ACCOUNT_EDIT`, supplier `SUPPLIER_PROFILE_EDIT`, else `CONTACT_ADMIN`; `OrgInternal` and an internal
   organization's roles `ADMIN`'s only. Mantle's own callers (a hire, an onboarding) pass.
