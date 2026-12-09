@@ -69,4 +69,16 @@ along with this software (see the LICENSE.md file). If not, see
             authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
     <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpSetup" artifactGroupId="MarbleBankFiles" description="Not a bank account's payment files"
             authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
+    <!-- The payment and shipping gateways (Gateways, out of the menu) name the services the system calls to authorize, capture
+        and refund a payment and to rate and label a shipment, for every organization: global configuration, Full's (and
+        ADMIN's) through the app root's ALWAYS, not Setup's, whose SimpleScreensGateway grant this denial overrides for the
+        screens and their transitions (a gateway's create takes its service names too). Seed, with its registry row
+        (round 2 terminal validation, plan/impl-r2-val-b.md). -->
+    <moqui.security.ArtifactGroup artifactGroupId="MarbleGatewayConfig" description="Marble ERP: payment and shipping gateway configuration"/>
+    <moqui.security.ArtifactGroupMember artifactGroupId="MarbleGatewayConfig" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"
+            artifactName="component://mr-marble/screen/SimpleScreens/Gateway.xml"/>
+    <moqui.security.ArtifactAuthz artifactAuthzId="MarbleErpSetup_Gateways" userGroupId="MarbleErpSetup" artifactGroupId="MarbleGatewayConfig"
+            authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpSetup" artifactGroupId="MarbleGatewayConfig" description="Not the payment and shipping gateways"
+            authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
 </entity-facade-xml>

@@ -10,6 +10,7 @@ const FULL = "SPEC_MA_FULL",
     LEGACY = "SPEC_MA_LEGACY",
     SELL = "SPEC_MA_SELL",
     STOCK = "SPEC_MA_STOCK",
+    SETUP = "SPEC_MA_SETUP",
     NONE = "SPEC_MA_NONE"
 // two internal organizations, the Full user an agent of the first, and an order of each
 const ORG_A = "SPEC_MA_ORG_A",
@@ -91,6 +92,7 @@ spec({
             [LEGACY, "MarbleErpAdmin"],
             [SELL, "MarbleErpSell"],
             [STOCK, "MarbleErpStock"],
+            [SETUP, "MarbleErpSetup"],
             [NONE, null]
         ]) {
             make("mantle.party.Party", {partyId: userId, partyTypeEnumId: "PtyPerson"})
@@ -321,6 +323,60 @@ feature(
         }
     }
 )
+
+feature("the payment gateways' services are Full's: a Setup user opens Party, not a gateway, and its update is refused", {
+    when() {
+        make("mantle.account.method.PaymentGatewayConfig", {
+            paymentGatewayConfigId: "SPEC_MA_GW",
+            paymentGatewayTypeEnumId: "PgtTest",
+            description: "Spec gateway",
+            authorizeServiceName: "mantle.account.PaymentTestServices.alwaysApprove#PaymentAuthorization"
+        })
+        const update = (userId, authorizeServiceName) =>
+            asUser(userId, () => {
+                const out = ec.screen
+                    .makeTest()
+                    .rootScreen(root)
+                    .render(
+                        "Gateway/Payment/EditPaymentGateway/updatePaymentGatewayConfig",
+                        {paymentGatewayConfigId: "SPEC_MA_GW", authorizeServiceName},
+                        "post"
+                    )
+                const errors =
+                    Array.from(out.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
+                ec.message.clearErrors()
+                return errors
+            })
+        const service = () =>
+            system(
+                () =>
+                    ec.entity
+                        .find("mantle.account.method.PaymentGatewayConfig")
+                        .condition("paymentGatewayConfigId", "SPEC_MA_GW")
+                        .useCache(false)
+                        .one().authorizeServiceName
+            )
+        const setupUpdate = update(SETUP, "spec.Any#Service")
+        const afterSetup = service()
+        const fullUpdate = update(FULL, "mantle.account.PaymentTestServices.alwaysDecline#PaymentAuthorization")
+        return {
+            party: asUser(SETUP, () => permitted("Party")),
+            gateway: asUser(SETUP, () => permitted("Gateway")),
+            setupUpdate,
+            afterSetup,
+            fullUpdate,
+            afterFull: service()
+        }
+    },
+    then({party, gateway, setupUpdate, afterSetup, fullUpdate, afterFull}) {
+        party
+        !gateway
+        setupUpdate.includes("not authorized")
+        afterSetup == "mantle.account.PaymentTestServices.alwaysApprove#PaymentAuthorization"
+        fullUpdate == ""
+        afterFull == "mantle.account.PaymentTestServices.alwaysDecline#PaymentAuthorization"
+    }
+})
 
 feature("a MarbleErpSell user opens Sell's areas and is refused a Money screen", {
     when() {
