@@ -23,7 +23,9 @@ along with this software (see the LICENSE.md file). If not, see
       (record#ManualTracking);
     - unshipShipment: Shipped back to Packed, or an outgoing shipment Delivered back to Shipped (unship#Shipment, which
       refuses the delivery of a receipt, a return or a billed receipt), only for a holder of SHIPMENT_UNSHIP, with a reason
-      (its own confirmation).
+      (its own confirmation);
+    - cancelShipment: Mantle's cancel#Shipment, but a shipped shipment only for a holder of SHIPMENT_UNSHIP: cancelling it
+      un-ships it (its packing undone, its stock back, its invoices cancelled), which Un-Ship keeps for that permission.
     Each form carries the operation key of its render (shipKey). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
     <transition name="shipShipment">
@@ -145,4 +147,15 @@ along with this software (see the LICENSE.md file). If not, see
             </container-dialog>
         </widgets></section>
     </widgets>
+    <transition name="cancelShipment">
+        <actions>
+            <entity-find-one entity-name="mantle.shipment.Shipment" value-field="cancelShipmentValue"/>
+            <if condition="cancelShipmentValue?.statusId == 'ShipShipped' &amp;&amp; !ec.user.hasPermission('SHIPMENT_UNSHIP')"><then>
+                <message error="true">Shipment ${shipmentId} is shipped: cancelling it un-ships it, which needs SHIPMENT_UNSHIP</message>
+            </then><else>
+                <service-call name="mantle.shipment.ShipmentServices.cancel#Shipment" in-map="{shipmentId:shipmentId}"/>
+            </else></if>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
 </screen>

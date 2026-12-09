@@ -6,7 +6,8 @@
 // - a MarbleErpMake user makes a BOM on Find BOMs, adds a component on Edit BOM, releases it, and makes a production order from
 //   it on Find Run, which Edit Run shows as a production order (rendered once in qvt); a legacy issue on it is refused, and
 //   its free material stock is the organization's own available stock;
-// - the picklist preview of Bulk Create Picklists names a held order with its reason (ORDER_HELD).
+// - the picklist preview of Bulk Create Picklists names a held order with its reason (ORDER_HELD);
+// - a shipped shipment's Cancel (which un-ships it) is refused to a Stock user and taken from a holder of SHIPMENT_UNSHIP.
 // The rules are Mantle's (mr-mantle test/shipment/StockStatus, test/work/ProductionOrders, the BOM and load specs).
 // Run: ./moq test mr-marble --spec StockRecords
 const webroot = "component://webroot/screen/webroot.xml"
@@ -566,6 +567,38 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
         output.includes("Edit")
         !output.includes("Shipment Items")
         !output.includes("Error rendering")
+    }
+})
+
+// Cancelling a shipped shipment un-ships it (its packing undone, its stock back, its invoices cancelled): Shipment Detail's
+// Cancel takes it only from a holder of Un-Ship's SHIPMENT_UNSHIP (Full's), not from a Stock user (round 2's validation)
+feature("a shipped shipment is cancelled by a holder of SHIPMENT_UNSHIP and refused to a Stock user", {
+    when() {
+        system(() => {
+            for (const shipmentId of ["SPEC_SR_SHIPPED", "SPEC_SR_SHIPPED2"])
+                make("mantle.shipment.Shipment", {
+                    shipmentId,
+                    shipmentTypeEnumId: "ShpTpSales",
+                    statusId: "ShipShipped",
+                    fromPartyId: ORG,
+                    toPartyId: "SPEC_SR_CUST"
+                })
+            user("SPEC_SR_FULL", "MarbleErpFull")
+        })
+        const stockCancel = asUser(STOCK, () => post("Shipment/ShipmentDetail/cancelShipment", {shipmentId: "SPEC_SR_SHIPPED"}))
+        const fullCancel = asUser("SPEC_SR_FULL", () =>
+            post("Shipment/ShipmentDetail/cancelShipment", {shipmentId: "SPEC_SR_SHIPPED2"})
+        )
+        return {
+            stockCancel,
+            stockStatus: one("mantle.shipment.Shipment", {shipmentId: "SPEC_SR_SHIPPED"}).statusId,
+            fullCancel,
+            fullStatus: one("mantle.shipment.Shipment", {shipmentId: "SPEC_SR_SHIPPED2"}).statusId
+        }
+    },
+    then({stockCancel, stockStatus, fullCancel, fullStatus}) {
+        stockCancel.includes("SHIPMENT_UNSHIP") && stockStatus == "ShipShipped"
+        fullCancel == "" && fullStatus == "ShipCancelled"
     }
 })
 
