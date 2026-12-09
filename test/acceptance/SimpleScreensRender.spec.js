@@ -103,12 +103,12 @@ feature("render Simple Screens screen (#screenPath, #containsTextList)", {
         { screenPath: "Asset/Asset/AssetCalendar?assetId=55400", containsTextList: [] },
         // Accounting/Invoice
         { screenPath: "Accounting/Invoice/FindInvoice?statusId_op=in&statusId=InvoiceReceived,InvoiceApproved&toPartyId=ORG_ZIZI_RETAIL", containsTextList: ['Ziddleman', 'Ziziwork Retail', 'Sales/Purchase'] },
-        { screenPath: "Accounting/Invoice/EditInvoice?invoiceId=55100", containsTextList: ['Approved', 'Unpaid $1,824.25', 'ORG_ZIZI_RETAIL'] },
-        { screenPath: "Accounting/Invoice/EditInvoice?invoiceId=55400", containsTextList: ['ZIRET: Ziziwork Retail', 'Payment Sent', 'Applied Payments $23,830.00'] }, // fully paid: no payment dialogs, so no ORG_ZIZI_RETAIL from their GL account lists
+        { screenPath: "Accounting/Invoice/EditInvoice?invoiceId=55100", containsTextList: ['Approved', 'unpaid $1,824.25', 'Ziziwork Retail'] },
+        { screenPath: "Accounting/Invoice/EditInvoice?invoiceId=55400", containsTextList: ['ZIRET: Ziziwork Retail', 'Payment Sent', 'applied $23,830.00'] }, // the header band's paid and the Payments box's applied
         { screenPath: "Accounting/Invoice/EditInvoiceItems?invoiceId=55400", containsTextList: ['Demo Product One-One', 'Shipping and Handling'] },
         { screenPath: "Accounting/Invoice/PrintInvoice?invoiceId=55400&renderMode=xsl-fo", containsTextList: ['1350 E. Flamingo Rd. #9876, Las Vegas, NV 89119-5263', 'Asset - Inventory'] },
         // Accounting/Payment
-        { screenPath: "Accounting/Payment/EditPayment?paymentId=55400", containsTextList: ['ORG_ZIZI_RETAIL', 'Applied $24,000.00', 'Delivered'] },
+        { screenPath: "Accounting/Payment/EditPayment?paymentId=55400", containsTextList: ['Ziziwork Retail', 'applied $24,000.00', 'Delivered'] },
         { screenPath: "Accounting/Payment/PaymentCheck?paymentIds=55400&renderMode=xsl-fo", containsTextList: ['Ziddleman', 'Twenty four thousand and 00/100', 'Picker Bot 2000'] },
         { screenPath: "Accounting/Payment/PaymentDetail?paymentIds=55400&renderMode=xsl-fo", containsTextList: ['Ziddleman', '$23,830.00', 'Picker Bot 2000'] },
         // Accounting Other
