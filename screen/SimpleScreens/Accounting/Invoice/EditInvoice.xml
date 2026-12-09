@@ -121,6 +121,9 @@ along with this software (see the LICENSE.md file). If not, see
 
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="organizationParty">
             <field-map field-name="partyId" from="organizationPartyId"/></entity-find-one>
+        <!-- the other party, for the context's title -->
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="otherPartyDetail">
+            <field-map field-name="partyId" from="isPayableInvoice ? invoice.fromPartyId : invoice.toPartyId"/></entity-find-one>
 
         <!-- find associated system messages (EDI, etc) -->
         <entity-find entity-name="moqui.service.message.SystemMessage" list="outSystemMessageList">
@@ -131,6 +134,7 @@ along with this software (see the LICENSE.md file). If not, see
             <filter-map-list list="outSystemMessageList" to-list="inMessageList"><field-map field-name="docType" value="IN"/></filter-map-list> -->
     </actions>
     <widgets>
+        <context record-entity="mantle.account.invoice.Invoice" record-id="${invoiceId}" title="Invoice ${invoiceId}${otherPartyDetail ? ' · ' + ec.resource.expand('PartyNameTemplate', '', otherPartyDetail) : ''}"/>
         <container-row><row-col lg="6">
             <container>
                 <section name="AdjustSection" condition="['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoiceApproved'].includes(statusId)"><widgets>

@@ -105,8 +105,12 @@ along with this software (see the LICENSE.md file). If not, see
 
         <entity-find-one entity-name="mantle.account.method.PaymentMethodFile" value-field="paymentMethodFile">
             <field-map field-name="paymentMethodFileId" from="payment.paymentMethodFileId"/></entity-find-one>
+        <!-- the other party, for the context's title -->
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="otherPartyDetail">
+            <field-map field-name="partyId" from="isFromPartyOrgInternal ? payment.toPartyId : payment.fromPartyId"/></entity-find-one>
     </actions>
     <widgets>
+        <context record-entity="mantle.account.payment.Payment" record-id="${paymentId}" title="Payment ${paymentId}${otherPartyDetail ? ' · ' + ec.resource.expand('PartyNameTemplate', '', otherPartyDetail) : ''}"/>
         <container-row><row-col lg="6">
             <container>
                 <section-iterate name="InvoiceLinks" list="invoiceIdSet" entry="invoiceId"><widgets>

@@ -200,6 +200,8 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="itemLimit" from="itemLimit || defaultItemLimit"/>
         <service-call name="mantle.order.OrderInfoServices.get#OrderDisplayInfo" in-map="{orderId:orderId, itemLimit:(itemLimit == null ? null : Math.trunc(toDecimal(itemLimit).toNumber()))}" out-map="context"/>
         <set field="firstPartInfo" from="orderPartInfoList[0]"/>
+        <!-- the other party, for the context's title -->
+        <set field="otherPartyDetail" from="firstPartInfo?.isVendorInternalOrg ? firstPartInfo?.customerDetail : firstPartInfo?.vendorDetail"/>
 
         <set field="vendorRole" value="OrgInternal,Supplier,Vendor"/>
         <set field="customerRole" value="OrgInternal,Customer"/>
@@ -211,6 +213,7 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="mantle.order.OrderInfoServices.check#OrderPreApprove" in-map="{orderId:orderId}" out-map="context"/></if>
     </actions>
     <widgets>
+        <context record-entity="mantle.order.OrderHeader" record-id="${orderId}" title="Order ${orderId}${orderHeader?.orderName ? ': ' + orderHeader.orderName : ''}${otherPartyDetail ? ' · ' + ec.resource.expand('PartyNameTemplate', '', otherPartyDetail) : ''}"/>
         <section name="OrderHeaderSection"><widgets>
             <container-row><row-col lg="6">
                 <container-row><row-col sm="6">
