@@ -13,7 +13,7 @@ along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
-        default-menu-title="Items" default-menu-index="2">
+        default-menu-title="Items" default-menu-index="2" default-menu-include="false">
 
     <parameter name="orderId" required="true"/>
     <parameter name="orderPartSeqId"/>
@@ -27,7 +27,9 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="createItem"><service-call name="mantle.order.OrderServices.create#OrderItem"/>
         <default-response url="."/></transition>
-    <transition name="updateItem"><service-call name="mantle.order.OrderServices.update#OrderItem"/>
+    <!-- a person's edit: an entered price takes its reason and is manual (MR-Upgrade §6.2) -->
+    <transition name="updateItem"><service-call name="mantle.order.OrderServices.update#OrderItem"
+                in-map="Object.assign({}, context, {requirePriceReason:true, priceSource:null})"/>
         <default-response url="."/></transition>
     <transition name="deleteItem"><service-call name="mantle.order.OrderServices.delete#OrderItem"/>
         <default-response url="."/></transition>

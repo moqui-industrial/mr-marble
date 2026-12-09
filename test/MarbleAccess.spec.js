@@ -204,7 +204,6 @@ const LEFT_OUT = [
     "SALES_IMPORT",
     "SALES_OPPORTUNITY_EDIT",
     "SALES_TEAM_MANAGE",
-    "SALES_TEAM_VIEW",
     // the policy editors and planning BOSS has and Marble does not
     "PRODUCTION_POLICY_EDIT",
     "PURCHASE_POLICY_EDIT",
