@@ -100,9 +100,9 @@ the terminal's). `a` Approve and `F` Finalize wait for a key on a status bar's t
 
 ## Round 2 (batch `r2money`)
 
-Closed the Left items above but My Account's expense invoice ([impl-r2-money](impl-r2-money.md)): the invoice header and
+Closed the Left items above (My Account's expense invoice status had already moved to `submit#ExpenseInvoice`) ([impl-r2-money](impl-r2-money.md)): the invoice header and
 lines post their `lastUpdatedStamp` to `update#Invoice`, `update#InvoiceClosed` and `update#InvoiceItem`, which now refuse a
-stale one; Edit Payment's status and Bulk Checks' Set Delivered go through `preview#`/`change#PaymentState`, and its cancel
+stale one, a posted invoice's draft edit, and a person without the side's edit permission in the organization; Edit Payment's status and Bulk Checks' Set Delivered go through `preview#`/`change#PaymentState`, and its cancel
 with invoices through the new `cancel#PaymentWithInvoices`; the quick-create New bill is the bill entry (`import#Bill`);
-an intercompany bill is received and approved through `request#PayableApproval` and `approve#Payable`; the settlement takes
+an intercompany bill is approved straight from its seller's Finalized or Sent through `approve#Payable`; the settlement takes
 the day to book it on.

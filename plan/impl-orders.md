@@ -181,6 +181,6 @@ Read from `SalesAccess.js` (`isSalesOrder`, `orderOf`, `requireOrder`) and `Sale
 ## Round 2 (batch `r2money`)
 
 Closed two of the Left items above ([impl-r2-money](impl-r2-money.md)): Order Notes and Order Part parties go through Mantle's
-new `create#`/`update#`/`delete#OrderNote` and `add#`/`remove#OrderPartParty` (the order's organization and the edit
-permission of its direction; a note is changed by its author or `RECORD_NOTE_ADMIN`), and Approve keeps its key `a` with
+new `create#`/`update#`/`delete#OrderNote` and `add#`/`remove#OrderPartParty` (the order's organization; a note is changed
+by its author or `RECORD_NOTE_ADMIN`, a part's parties need the edit permission of its direction), and Approve keeps its key `a` with
 approval warnings, which its confirmation lists (the Approve Warnings dialog is gone).

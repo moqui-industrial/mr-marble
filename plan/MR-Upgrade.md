@@ -777,8 +777,9 @@ the project billing services, and the generic order batch (new). Added in Mantle
   recurring orders. The two billing queues are not counted.
 - **Invoices and payments.** Mantle's payment lifecycle takes a trade payment's own moves only: Edit Payment and Bulk
   Checks offer or report Mantle's refusal for a payment made for an invoice or already applied (its settlement's), a
-  refund or a gateway payment, and Bulk Checks' Set Authorized is gone (the gateway's). Tier B: bill hold and release,
-  credit memo application, the invoice batch.
+  refund or a gateway payment. Edit Invoice's Add line and Delete line still call `create#`/`delete#InvoiceItem`, which
+  check no permission or organization (the header and line edits now do). My Account's expense invoice description is
+  a direct write. Tier B: bill hold and release, credit memo application, the invoice batch.
 - **Ledger.** Org Settings' posting mappings (tier C), financial account edits and status, GL journals and Find
   Transaction's selected Post (`post#AcctgTrans`) are direct or legacy. `noReconcile#`/`unreconcile#PaymentMethodTrans`
   check nothing in Mantle (the screen checks `check#BankAccess`). A year is closed month by month (no bulk close).
@@ -821,8 +822,11 @@ For the user to confirm or revisit; each note gives the reason.
   the status bar is read only and the statuses are keyed buttons; the price reason is a caller's parameter, not a
   rule for every caller.
 - **Money.** Uncancel is Reinstate (`change#InvoiceState` `reinstate`, with a reason); cancel with payments is a new
-  guarded action; a payment's status stays on `update#Payment`; a selection's stale guard is read when it runs; Draft
-  bill is offered to all and refused by Mantle without `PAYABLE_EDIT`.
+  guarded action; **Changed (Dec 9)**: a payment's status goes through Mantle's lifecycle (`preview#`/`change#PaymentState`)
+  and its cancel with invoices through `cancel#PaymentWithInvoices`, and Bulk Checks' Set Authorized is gone (an
+  Authorized status is the gateway's); an intercompany bill is approved from its seller's Finalized or Sent, never
+  received, the buyer's approval in the status's audit record ([impl-r2-money](impl-r2-money.md)); a selection's stale
+  guard is read when it runs; Draft bill is offered to all and refused by Mantle without `PAYABLE_EDIT`.
 - **Lists.** Queue counts are kept 60 s per user; the queues are seeded saved finds, so a seed load undoes an
   administrator's edit of one.
 - **Stock.** Un-Ship has a permission of its own, Full's alone; quarantine is released only by its inspection; Ship is

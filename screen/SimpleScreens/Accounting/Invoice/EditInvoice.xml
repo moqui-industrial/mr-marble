@@ -204,6 +204,8 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.account.InvoiceServices.get#InvoiceCapabilities" out-map="invoiceAccess"
                 in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}" transaction="force-new" ignore-error="true"/>
         <set field="can" from="invoiceAccess?.capabilities ?? {}"/>
+        <!-- the header and lines are edited only where Mantle allows a draft's edit (its side's permission, no posting) -->
+        <set field="invoiceEditable" from="!!can.canDraftEdit"/>
         <set field="invoiceStamp" from="String(Number(invoiceAccess?.lastUpdatedStamp ?? invoice.lastUpdatedStamp))"/>
         <!-- one key per render: a second submit of the same form answers the first result -->
         <set field="invoiceOperationKey" from="'invoice-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
@@ -595,6 +597,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="invoiceId"><default-field><display/></default-field></field>
             <!-- the invoice's version as shown: Mantle's update#Invoice and update#InvoiceClosed refuse a stale one -->
             <field name="lastUpdatedStamp" from="invoiceStamp"><default-field><hidden/></default-field></field>
+            <field name="organizationPartyId" from="organizationPartyId"><default-field><hidden/></default-field></field>
             <field name="fromPartyId"><default-field title="From">
                 <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"
                         parameter-map="{partyId:fromPartyId}"/>

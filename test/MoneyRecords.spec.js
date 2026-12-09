@@ -247,7 +247,7 @@ feature("Edit Payment's settlement applies one payment across two invoices with 
 // change#PaymentState), and its Cancel with invoices through cancel#PaymentWithInvoices (MR-Upgrade §11, round 2): a stale
 // page is refused, a proposed payment is cancelled with a reason, a check made for an invoice is refused delivery by
 // Mantle's rule (no longer written Delivered), and a posted payment is voided with the invoice it pays. Mantle's rules are
-// tested there (AccountingPaymentLifecycle, PaymentCancelIntercompany).
+// tested there (AccountingPaymentLifecycle, MoneyGuards).
 feature("Edit Payment and Bulk Checks change a payment's status through Mantle's payment lifecycle and guarded cancel", {
     when() {
         login(payUser)

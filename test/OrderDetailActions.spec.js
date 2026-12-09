@@ -12,6 +12,8 @@ const CUSTOMER = "SPEC_ODA_CUST"
 const SUPPLIER = "ZiddlemanInc"
 const ORDER = "SPEC_ODA_SO"
 const DRAFT = "SPEC_ODA_DRAFT"
+// the key of a note as the html render's Delete Note link posts it (the hold feature's render, read by the notes feature)
+let renderedNoteDate = null
 
 function sys(run) {
     const wasDisabled = ec.artifactExecution.disableAuthz()
@@ -91,6 +93,8 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
         })
         const reason = one("mantle.order.OrderHoldReason", {orderId: ORDER})
         const held = one("mantle.order.OrderHeader", {orderId: ORDER}).statusId
+        // a note of the user's, so the render has its Edit Note and Delete Note
+        post(base + "createNote", {orderId: ORDER, noteText: "ODASPEC note"})
         // the record's html render while held: band, keys, the open hold, the lines' price source, the entry row (not while placed)
         const render = ec.screen
             .makeTest()
@@ -103,6 +107,10 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
             output: String(render.output || "")
         }
         ec.message.clearAll()
+        // the noteDate input of the Delete Note link's form
+        const deleteForm = (/<form\b[^>]*action="[^"]*\/deleteNote"[^>]*>([\s\S]*?)<\/form>/.exec(page.output) || [])[1] || ""
+        const noteInput = (/<input\b[^>]*name="noteDate"[^>]*>/.exec(deleteForm) || [])[0] || ""
+        renderedNoteDate = (/\bvalue="([^"]*)"/.exec(noteInput) || [])[1] || null
         const release = post(base + "releaseHold", {
             orderId: ORDER,
             orderHoldReasonId: reason?.orderHoldReasonId,
@@ -232,25 +240,24 @@ feature("Find Order's New dialogs make a sales order, a quote and a purchase ord
 feature("a note is added, changed and deleted, and a part's party added and removed, through Mantle's order services", {
     when() {
         const base = "apps/marble/Order/OrderDetail/"
-        const added = post(base + "createNote", {orderId: DRAFT, noteText: "ODASPEC note"})
-        const note = one("mantle.order.OrderNote", {orderId: DRAFT})
-        const empty = post(base + "createNote", {orderId: DRAFT, noteText: " "})
-        // the note's key as its form posts it, text to the millisecond
-        const noteDate = note ? ec.l10n.format(note.noteDate, "yyyy-MM-dd HH:mm:ss.SSS") : null
-        const changed = post(base + "updateNote", {orderId: DRAFT, noteDate, noteText: "ODASPEC note changed"})
-        const afterChange = one("mantle.order.OrderNote", {orderId: DRAFT})?.noteText
-        const deleted = post(base + "deleteNote", {orderId: DRAFT, noteDate})
+        // the note the hold feature added, by the key its rendered Delete Note link posts
+        const note = one("mantle.order.OrderNote", {orderId: ORDER})
+        const noteDate = renderedNoteDate
+        const empty = post(base + "createNote", {orderId: ORDER, noteText: " "})
+        const changed = post(base + "updateNote", {orderId: ORDER, noteDate, noteText: "ODASPEC note changed"})
+        const afterChange = one("mantle.order.OrderNote", {orderId: ORDER})?.noteText
+        const deleted = post(base + "deleteNote", {orderId: ORDER, noteDate})
         const key = {orderId: DRAFT, orderPartSeqId: "01", partyId: SUPPLIER, roleTypeId: "CustomerShipFrom"}
         const partyAdded = post(base + "createOrderPartParty", key)
         const partyRow = one("mantle.order.OrderPartParty", key)
         const partyRemoved = post(base + "deleteOrderPartParty", key)
-        return {added, note, empty, changed, afterChange, deleted, partyAdded, partyRow, partyRemoved}
+        return {noteDate, note, empty, changed, afterChange, deleted, partyAdded, partyRow, partyRemoved}
     },
-    then({added, note, empty, changed, afterChange, deleted, partyAdded, partyRow, partyRemoved}) {
-        added.errors == "" && note.noteText == "ODASPEC note" && note.userId == ec.user.userId
+    then({noteDate, note, empty, changed, afterChange, deleted, partyAdded, partyRow, partyRemoved}) {
+        noteDate != null && note.noteText == "ODASPEC note" && note.userId == ec.user.userId
         empty.errors.includes("NOTE_REQUIRED")
         changed.errors == "" && afterChange == "ODASPEC note changed"
-        deleted.errors == "" && one("mantle.order.OrderNote", {orderId: DRAFT}) == null
+        deleted.errors == "" && one("mantle.order.OrderNote", {orderId: ORDER}) == null
         partyAdded.errors == "" && partyRow != null
         partyRemoved.errors == "" &&
             one("mantle.order.OrderPartParty", {orderId: DRAFT, orderPartSeqId: "01", partyId: SUPPLIER}) == null

@@ -7,26 +7,37 @@ Dec 9, 2026. Closes [MR-Upgrade.md](MR-Upgrade.md) §11 Left's Orders and Invoic
 
 **Mantle**
 
-- `OrderServices.create#`, `update#`, `delete#OrderNote` and `add#`, `remove#OrderPartParty` (`order/OrderNotes.js`), checked
-  as the order verbs are: the order's organization (`PurchaseOrders.js` `holdScopeRefusal`, another organization's order
-  answered `ORDER_UNAVAILABLE`) and the edit permission of its direction (`OrderBatch.js` `requireEdit`, now exported:
-  `SALES_ORDER_EDIT` on a sales part, `PURCHASE_ORDER_EDIT` on a purchase part). A note is the user's, at the call's time; it
-  is changed or removed by its author or `RECORD_NOTE_ADMIN` (`NOTE_UNAVAILABLE` otherwise). A part's party needs an existing
-  party and role type and is added once (`alreadyAdded`).
-- `update#Invoice`, `update#InvoiceClosed` and `update#InvoiceItem` take `lastUpdatedStamp` as the stale guard
-  (`STALE_REVISION`): the invoice's through `InvoiceWorkflowLib.revision`, as `change#InvoiceState`'s, the line's as
-  `store#InvoiceDraftItem`'s. It is optional, so the services' other callers (`store#InvoiceDraft*`, REST, Mantle's own) are
-  unchanged; BOSS calls none of them directly (its invoice edits are `store#InvoiceDraft*`).
+- `OrderServices.create#`, `update#`, `delete#OrderNote` and `add#`, `remove#OrderPartParty` (`order/OrderNotes.js`): each
+  checks the order's organization (`PurchaseOrders.js` `holdScopeRefusal`, another organization's order answered
+  `ORDER_UNAVAILABLE`). A note follows the other record notes (`add#StoreOrderNote`, party and request notes, BOSS's
+  `log#Note`): written by anyone of the order's organization, at the call's time, changed or removed by its author or
+  `RECORD_NOTE_ADMIN` (`NOTE_UNAVAILABLE` otherwise). A part's parties also need the edit permission of its direction
+  (`OrderBatch.js` `requireEdit`, now exported: `SALES_ORDER_EDIT` on a sales part, `PURCHASE_ORDER_EDIT` on a purchase
+  part); a party needs an existing party and role type and is added once (`alreadyAdded`).
+- `update#Invoice`, `update#InvoiceClosed` and `update#InvoiceItem` (`InvoiceWorkflow.js` `legacyEdit`): called by a person
+  (a screen, REST) they need the side's edit permission in an organization the user works in (`lib.writeInvoice`, as
+  `store#InvoiceDraft*`); a Mantle service calling them checks its own (the stack, as `PostingGuard.requirePostedEdit`
+  reads it). `update#Invoice` and a draft's line in `update#InvoiceItem` refuse an invoice with a posting that stands
+  (`INVOICE_POSTED`); `update#InvoiceClosed` takes only the fields an issued invoice may change. `lastUpdatedStamp` is the
+  stale guard (`STALE_REVISION`, `InvoiceWorkflowLib.revision` for the header and the line): optional in Mantle, so the
+  other callers are unchanged, and always posted by Marble. `get#InvoiceBasicInfo`'s `invoiceEditable` is a draft with no
+  posting that stands. BOSS calls none of them directly (its invoice edits are `store#InvoiceDraft*`).
 - `PaymentServices.cancel#PaymentWithInvoices` (`InvoiceWorkflow.js` `cancelPaymentWithInvoices`), the guarded form of
   `cancel#PaymentAndInvoices`: payment edit authority in the payment's organization (`paymentScope`), its revision and a
   reason; each invoice it is applied to or made for is cancelled through `change#InvoiceState`'s `cancelWithPayments` at its
   current revision (called as a function, so `requirePostedEdit` sees the user's call), which ends this payment too; a payment
-  of no open invoice is cancelled or voided, `ACCOUNTING_POSTED_EDIT` when posted. An operation key answers the first result.
-- Intercompany bills: `change#InvoiceState` receives (`receive`) and approves (`approve`) the payable side of an invoice
-  between two internal organizations from its seller's Finalized or Sent (the InvoicePayable flow's moves); the approval
-  checks the approver (`INVOICE_APPROVE`, not its drafter or a changer) and an open hold and posts nothing more (the seller's
-  finalize posted both organizations). `request#PayableApproval` takes such a bill; `get#InvoiceCapabilities` gives
-  `canReceive` and `intercompanyBill`, and `canApprove` for it.
+  of no open invoice is cancelled or voided, `ACCOUNTING_POSTED_EDIT` when posted. It refuses what the lifecycle's void
+  refuses: a refund, a transfer or another workflow's payment, one with a gateway's instruction, a reconciled one
+  (`PAYMENT_RECONCILED`). An operation key answers the first result.
+- Intercompany bills: `change#InvoiceState` (and so `approve#Payable`) approves the payable side of an invoice between two
+  internal organizations straight from its seller's Finalized or Sent (the InvoicePayable flow's Approve): the buying
+  organization's posting made at the seller's issue (`INTERCOMPANY_NOT_POSTED` up front when its accounting setup is
+  missing), no open hold, the approver (`INVOICE_APPROVE`, not its drafter or a changer). It is never received: Receive would
+  put an issued, posted invoice back in a draft status and clear the seller's due schedule (`InvoiceResumedDueSchedule`).
+  The one Invoice row keeps the seller's approval fields; the buyer's approval is the status change's audit record
+  (statusId is audit-logged with who, when and the reason "Intercompany bill approved for ..."), the smallest record that
+  needs no new field. `get#InvoiceCapabilities` gives `intercompanyBill`, `canApprove` for it, and `canReceive` (an incoming
+  bill only).
 - `preview#Settlement` already refused an effective date in a closed period or behind a lock (`validatePolicy`); now tested.
 
 **Marble**
@@ -34,8 +45,8 @@ Dec 9, 2026. Closes [MR-Upgrade.md](MR-Upgrade.md) §11 Left's Orders and Invoic
 - Order Detail: the notes box and a part's parties call the services above; a note's author (or `RECORD_NOTE_ADMIN`) has
   Edit Note and Delete Note. Approve has its key `a` in every case; with approval warnings its confirmation lists them and
   the button is the warning colour (the Approve Warnings dialog and Approve Order Anyway are gone).
-- Edit Invoice: the header form and each line post their `lastUpdatedStamp`. The status bar offers Receive and Approve on
-  an intercompany bill (the capabilities above).
+- Edit Invoice: the header form and each line post their `lastUpdatedStamp` and the organization; the header and lines are
+  editable only where Mantle's `canDraftEdit` says so. The status bar offers Approve on an intercompany bill.
 - Edit Payment: the status through Mantle's lifecycle, the review and its confirmation in one request
   (`changePaymentState`: `preview#PaymentState` at the version shown, then `change#PaymentState` with an operation key of
   the render, the payment and the action): Validate on the status bar (`a`), Deliver (`S`, reference and reason), Confirm
@@ -54,8 +65,8 @@ Dec 9, 2026. Closes [MR-Upgrade.md](MR-Upgrade.md) §11 Left's Orders and Invoic
 
 ## Decisions
 
-- An order note is written by a holder of the order's edit permission, not by any reader of the order: a Money user no
-  longer adds notes on an order (the rule the brief named, the other order services' check).
+- An order note is written by anyone of the order's organization (the record notes' precedent), its part's parties by a
+  holder of the direction's edit permission.
 - Cancel and Void on Edit Payment are the payment's alone (Mantle's lifecycle, which refuses an applied payment's cancel);
   Cancel with invoices is its own action and key (`X`, as an invoice's Cancel with payments), so `V` is Void.
 - Validate, Cancel and Void need no second confirmation beyond their reason; Void and Cancel with invoices, which reverse
@@ -67,17 +78,26 @@ Dec 9, 2026. Closes [MR-Upgrade.md](MR-Upgrade.md) §11 Left's Orders and Invoic
 - Mantle's payment lifecycle takes a trade payment's own moves only: a payment made for an invoice (`forInvoiceId`) or
   already applied is refused delivery (its settlement's review), and refunds and gateway payments have their own workflows.
   Edit Payment offers only what Mantle allows; Bulk Checks reports Mantle's refusal per row.
+- Edit Invoice's Add line and Delete line still call `create#`/`delete#InvoiceItem`, unchecked in Mantle (Mantle's own
+  services call them on issued and posted invoices too, so a guard there needs its own pass).
+- My Account's expense invoice: its status already goes through `submit#ExpenseInvoice` (the My Account batch); only its
+  description is a direct write.
 - No Marble group permission was changed.
 
 ## Tests
 
-- mr-mantle (new, regression): `test/order/OrderNotes.spec.js` (2 features, 1.0 s: a note by a holder, refused empty, for a
-  user without the direction's permission and on another organization's order, changed and removed by its author only; a
-  part's party added once, refused on the other direction and another organization, removed), `test/account/MoneyGuards.spec.js`
-  (3 features, 0.7 s: cancel with invoices by a holder of posted ledger edit, refused for a clerk without it, a user without
-  payment edit, another organization's payment, a stale stamp and no reason, its replay; an intercompany bill received and
-  approved by the buyer, refused to the seller's clerk and a reader; a settlement in a closed fiscal year refused);
-  `InvoicePaymentMisc` gained the header's and a line's stale guard.
+- mr-mantle (new, regression): `test/order/OrderNotes.spec.js` (2 features: a note by anyone of the organization, refused
+  empty, on another organization's order and to another organization's user, changed by a `RECORD_NOTE_ADMIN` holder,
+  changed and removed by its author only; a part's party added once, refused on the other direction and another
+  organization, removed), `test/account/MoneyGuards.spec.js` (5 features: cancel with invoices by a holder of posted ledger
+  edit, refused for a clerk without it, a user without payment edit, another organization's payment, a stale stamp and no
+  reason, its replay; a payment of no open invoice cancelled alone, another organization's invoice and a reconciled payment
+  refused; an intercompany bill approved from Finalized by the buyer, its seller's approval kept and the audit record
+  written, refused to the seller's approver, a third organization's, a user without `INVOICE_APPROVE`, its drafter
+  (self-approval) and Receive, and `INTERCOMPANY_NOT_POSTED` for an organization with no accounting setup; the legacy edits
+  refused to a non-holder and another organization's clerk, a posted invoice in a draft status refused its line and not
+  editable; a settlement in a closed fiscal year refused); `InvoicePaymentMisc` gained the header's and a line's stale
+  guard. The Marble note test edits and deletes by the `noteDate` its rendered Delete Note link posts.
 - mr-mantle, the specs of what changed: OrderBatch, OrderNotes, OrderBulk, PurchaseOrders, DropShip, InvoicePaymentMisc,
   MoneyGuards, InvoiceCancelReinstate, InvoiceCapabilities, AccountingPayables, AccountingReceivables, AccountingMatching,
   AccountingSettlement, AccountingPaymentLifecycle, AccountingPeriodClose, AccountingBookDates, ExpenseClaims, PurchaseBills,

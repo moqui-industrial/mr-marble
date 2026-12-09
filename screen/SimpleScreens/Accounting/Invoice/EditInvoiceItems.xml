@@ -40,6 +40,10 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <service-call name="mantle.account.InvoiceServices.get#InvoiceBasicInfo" out-map="context"
                 in-map="{invoiceId:invoiceId, activeOrgId:activeOrgId}"/>
+        <!-- the lines are edited only where Mantle allows a draft's edit (its side's permission, no posting) -->
+        <service-call name="mantle.account.InvoiceServices.get#InvoiceCapabilities" out-map="invoiceAccess"
+                in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}" transaction="force-new" ignore-error="true"/>
+        <set field="invoiceEditable" from="!!invoiceAccess?.capabilities?.canDraftEdit"/>
     </actions>
     <widgets>
         <context record-entity="mantle.account.invoice.Invoice" record-id="${invoiceId}" title="Invoice ${invoiceId}"/>
@@ -117,7 +121,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <form-list name="EditInvoiceItems" list="invoiceItemList" transition="updateInvoiceItem" multi="true" header-dialog="true"
                     select-columns="true">
-                <hidden-parameters><parameter name="invoiceId"/></hidden-parameters>
+                <hidden-parameters><parameter name="invoiceId"/><parameter name="organizationPartyId"/></hidden-parameters>
                 <!-- the line's version as shown: Mantle's update#InvoiceItem refuses a line changed since (STALE_REVISION) -->
                 <field name="lastUpdatedStamp" from="lastUpdatedStamp == null ? null : String(Number(lastUpdatedStamp))">
                     <default-field><hidden/></default-field></field>
