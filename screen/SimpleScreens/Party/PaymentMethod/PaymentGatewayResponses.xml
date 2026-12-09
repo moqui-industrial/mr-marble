@@ -23,7 +23,7 @@ along with this software (see the LICENSE.md file). If not, see
             <search-form-inputs default-order-by="-transactionDate"/><econdition field-name="paymentMethodId"/></entity-find>
     </actions>
     <widgets>
-        <form-list name="GatewayResponseList" list="gatewayResponseList" skip-form="true" header-dialog="true" show-csv-button="true">
+        <form-list name="GatewayResponseList" select-columns="true" list="gatewayResponseList" skip-form="true" header-dialog="true" show-csv-button="true">
             <field name="paymentMethodId"><header-field><hidden/></header-field></field>
             <field name="partyId"><header-field><hidden/></header-field></field>
 
@@ -66,13 +66,23 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
 
-            <form-list-column><field-ref name="transactionDate"/></form-list-column><form-list-column><field-ref name="amount"/></form-list-column><form-list-column><field-ref name="referenceNum"/></form-list-column>
-            <form-list-column><field-ref name="paymentGatewayConfigId"/></form-list-column><form-list-column><field-ref name="paymentOperationEnumId"/></form-list-column>
-            <form-list-column><field-ref name="approvalCode"/></form-list-column><form-list-column><field-ref name="responseCode"/></form-list-column><form-list-column><field-ref name="reasonCode"/></form-list-column>
+            <!-- the six Y/N flags as one field of words; the flags themselves are in the column picker -->
+            <field name="result" from="[resultSuccess == 'Y' ? 'Success' : null, resultDeclined == 'Y' ? 'Declined' : null, resultError == 'Y' ? 'Error' : null, resultNsf == 'Y' ? 'NSF' : null, resultBadExpire == 'Y' ? 'Expired' : null, resultBadCardNumber == 'Y' ? 'Bad card number' : null].filter(it => it).map(it => ec.l10n.localize(it)).join(', ')">
+                <default-field title="Result"><display/></default-field></field>
+
+            <!-- by importance; the other fields are in the column picker -->
+            <form-list-column><field-ref name="transactionDate"/></form-list-column>
+            <form-list-column><field-ref name="paymentOperationEnumId"/></form-list-column>
+            <form-list-column><field-ref name="amount"/></form-list-column>
+            <form-list-column><field-ref name="result"/></form-list-column>
             <form-list-column><field-ref name="reasonMessage"/></form-list-column>
-            <form-list-column><field-ref name="resultSuccess"/></form-list-column><form-list-column><field-ref name="resultDeclined"/></form-list-column><form-list-column><field-ref name="resultError"/></form-list-column>
-            <form-list-column><field-ref name="avsResult"/></form-list-column><form-list-column><field-ref name="cvResult"/></form-list-column>
-            <form-list-column><field-ref name="resultNsf"/></form-list-column><form-list-column><field-ref name="resultBadExpire"/></form-list-column><form-list-column><field-ref name="resultBadCardNumber"/></form-list-column>
+            <form-list-column><field-ref name="referenceNum"/></form-list-column>
+            <form-list-column><field-ref name="approvalCode"/></form-list-column>
+            <form-list-column><field-ref name="paymentGatewayConfigId"/></form-list-column>
+            <form-list-column><field-ref name="responseCode"/></form-list-column>
+            <form-list-column><field-ref name="reasonCode"/></form-list-column>
+            <form-list-column><field-ref name="avsResult"/></form-list-column>
+            <form-list-column><field-ref name="cvResult"/></form-list-column>
         </form-list>
     </widgets>
 </screen>

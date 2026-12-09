@@ -763,7 +763,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="paymentId"/><order-by field-name="-transactionDate"/></entity-find>
             </actions><widgets>
                 <container-box initial="closed"><box-header title="Gateway responses ${gatewayResponseList.length}"/><box-body-nopad>
-                    <form-list name="GatewayResponseList" list="gatewayResponseList" skip-form="true">
+                    <form-list name="GatewayResponseList" select-columns="true" list="gatewayResponseList" skip-form="true">
                         <field name="paymentGatewayConfigId"><default-field title="Gateway Config">
                             <display-entity entity-name="mantle.account.method.PaymentGatewayConfig" text="${description}"/></default-field></field>
                         <field name="paymentOperationEnumId"><default-field title="Operation">
@@ -786,11 +786,24 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="resultBadExpire"><default-field title="Exp"><display/></default-field></field>
                         <field name="resultBadCardNumber"><default-field title="Bad#"><display/></default-field></field>
 
-                        <form-list-column><field-ref name="paymentGatewayConfigId"/></form-list-column><form-list-column><field-ref name="paymentOperationEnumId"/></form-list-column><form-list-column><field-ref name="amount"/></form-list-column><form-list-column><field-ref name="transactionDate"/></form-list-column><form-list-column><field-ref name="reasonMessage"/></form-list-column>
-                        <form-list-column><field-ref name="referenceNum"/></form-list-column><form-list-column><field-ref name="approvalCode"/></form-list-column><form-list-column><field-ref name="responseCode"/></form-list-column><form-list-column><field-ref name="reasonCode"/></form-list-column><form-list-column><field-ref name="transactionStatus"/></form-list-column>
-                        <form-list-column><field-ref name="resultSuccess"/></form-list-column><form-list-column><field-ref name="resultDeclined"/></form-list-column><form-list-column><field-ref name="resultError"/></form-list-column>
-                        <form-list-column><field-ref name="avsResult"/></form-list-column><form-list-column><field-ref name="cvResult"/></form-list-column>
-                        <form-list-column><field-ref name="resultNsf"/></form-list-column><form-list-column><field-ref name="resultBadExpire"/></form-list-column><form-list-column><field-ref name="resultBadCardNumber"/></form-list-column>
+                        <!-- the six Y/N flags as one field of words; the flags themselves are in the column picker -->
+                        <field name="result" from="[resultSuccess == 'Y' ? 'Success' : null, resultDeclined == 'Y' ? 'Declined' : null, resultError == 'Y' ? 'Error' : null, resultNsf == 'Y' ? 'NSF' : null, resultBadExpire == 'Y' ? 'Expired' : null, resultBadCardNumber == 'Y' ? 'Bad card number' : null].filter(it => it).map(it => ec.l10n.localize(it)).join(', ')">
+                            <default-field title="Result"><display/></default-field></field>
+
+                        <!-- by importance; the other fields are in the column picker -->
+                        <form-list-column><field-ref name="transactionDate"/></form-list-column>
+                        <form-list-column><field-ref name="paymentOperationEnumId"/></form-list-column>
+                        <form-list-column><field-ref name="amount"/></form-list-column>
+                        <form-list-column><field-ref name="result"/></form-list-column>
+                        <form-list-column><field-ref name="reasonMessage"/></form-list-column>
+                        <form-list-column><field-ref name="referenceNum"/></form-list-column>
+                        <form-list-column><field-ref name="approvalCode"/></form-list-column>
+                        <form-list-column><field-ref name="paymentGatewayConfigId"/></form-list-column>
+                        <form-list-column><field-ref name="responseCode"/></form-list-column>
+                        <form-list-column><field-ref name="reasonCode"/></form-list-column>
+                        <form-list-column><field-ref name="transactionStatus"/></form-list-column>
+                        <form-list-column><field-ref name="avsResult"/></form-list-column>
+                        <form-list-column><field-ref name="cvResult"/></form-list-column>
                     </form-list>
                 </box-body-nopad></container-box>
             </widgets></section>
