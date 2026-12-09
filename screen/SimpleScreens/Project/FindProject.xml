@@ -26,10 +26,14 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the queues (saved finds) with their counts on the first render, and the quick filter (MR-Upgrade §5.3) -->
         <script><![CDATA[
             const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            // only the projects the user sees (get#VisibleProjectInfo, MR-Upgrade §6.1): a Work group project of others is not
+            // listed, nor counted
+            projectVisibleCondition = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectCondition()
             queueLinks = listFind.queueLinks(
                 [{id: 'MARBLE_PRJ_ACTIVE', label: 'Active'}, {id: 'MARBLE_PRJ_HELD', label: 'On hold'}], formListFindId,
                 (id) => listFind.queueFind('mantle.work.effort.WorkEffort', id, {keyFields: 'workEffortId',
-                    more: (p, find) => find.condition('workEffortTypeEnumId', 'WetProject')}).count(), {cacheName: 'FindProject'})
+                    more: (p, find) => find.condition('workEffortTypeEnumId', 'WetProject').condition(projectVisibleCondition)}).count(),
+                {cacheName: 'FindProject'})
             projectListCondition = listFind.quickCondition(quickFilter, ['workEffortId', 'workEffortName'], [])
         ]]></script>
     </actions>
@@ -86,6 +90,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <search-form-inputs default-order-by="workEffortId"/>
                 <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
                 <econdition-object field="projectListCondition"/>
+                <econdition-object field="projectVisibleCondition"/>
             </entity-find>
 
             <field name="workEffortId" print-width="12" print-width-type="characters">

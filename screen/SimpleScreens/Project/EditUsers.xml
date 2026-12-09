@@ -18,10 +18,24 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="workEffortId"/>
     <parameter name="rootWorkEffortId" required="true" from="rootWorkEffortId || workEffortId"/>
 
-    <transition name="addUserAssign"><service-call name="create#mantle.work.effort.WorkEffortParty" in-map="context"/>
-        <default-response url="."/></transition>
-    <transition name="updateUserAssign"><service-call name="update#mantle.work.effort.WorkEffortParty" in-map="context"/>
-        <default-response url="."/></transition>
+    <!-- the project's people, by one who manages it (get#ProjectAccess need manage, MR-Upgrade §6.1): Mantle's add#WorkEffortParty;
+        a role's own fields (status, dates), which Mantle has no service of, after the same check -->
+    <transition name="addUserAssign">
+        <actions><script><![CDATA[
+            const projectId = rootWorkEffortId || workEffortId
+            ec.service.sync().name('mantle.work.ProjectServices.get#ProjectAccess').parameters({workEffortId: projectId, need: 'manage'}).call()
+            if (!ec.message.hasError()) ec.service.sync().name('mantle.work.WorkEffortServices.add#WorkEffortParty')
+                    .parameters(Object.assign({}, context, {workEffortId: projectId})).call()
+        ]]></script></actions>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateUserAssign">
+        <actions><script><![CDATA[
+            const projectId = rootWorkEffortId || workEffortId
+            ec.service.sync().name('mantle.work.ProjectServices.get#ProjectAccess').parameters({workEffortId: projectId, need: 'manage'}).call()
+            if (!ec.message.hasError()) ec.service.sync().name('update#mantle.work.effort.WorkEffortParty')
+                    .parameters(Object.assign({}, context, {workEffortId: projectId})).call()
+        ]]></script></actions>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>

@@ -20,13 +20,21 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
+    <!-- an assignment by one who may change the task (get#TaskAccess): Mantle's add#WorkEffortParty; an assignment's own fields
+        (status, dates, expectation), which Mantle has no service of, after the same check -->
     <transition name="addAssignment">
-        <service-call name="create#mantle.work.effort.WorkEffortParty" in-map="context"/>
-        <default-response url="."/>
+        <actions><script><![CDATA[
+            if (ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(workEffortId))
+                ec.service.sync().name('mantle.work.WorkEffortServices.add#WorkEffortParty').parameters(context).call()
+        ]]></script></actions>
+        <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="updateAssignment">
-        <service-call name="update#mantle.work.effort.WorkEffortParty" in-map="context"/>
-        <default-response url="."/>
+        <actions><script><![CDATA[
+            if (ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(workEffortId))
+                ec.service.sync().name('update#mantle.work.effort.WorkEffortParty').parameters(context).call()
+        ]]></script></actions>
+        <default-response url="."/><error-response url="."/>
     </transition>
 
     <transition name="getProjectParties">

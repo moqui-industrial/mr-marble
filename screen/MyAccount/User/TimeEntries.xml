@@ -46,6 +46,15 @@ along with this software (see the LICENSE.md file). If not, see
                 comments:comments}).filter((entry) =&gt; entry[1] != null))"/>
         <default-response url="."/></transition>
 
+    <!-- the user's timer (D5, MR-Upgrade §6.12): one running for each person; a timer on a task starts from the task -->
+    <transition name="toggleTimer">
+        <actions><script><![CDATA[
+            const timer = ec.service.sync().name('mantle.work.TimesheetServices.get#Timer').call()?.timer
+            if (timer) ec.service.sync().name('mantle.work.TimesheetServices.stop#Timer').parameters({timeEntryId: timer.timeEntryId}).call()
+            else ec.service.sync().name('mantle.work.TimesheetServices.start#Timer').parameters({workEffortId: null}).call()
+        ]]></script></actions>
+        <default-response url="."/><error-response url="."/></transition>
+
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
     <transition-include name="getTaskList" location="component://mr-marble/template/work/WorkTransitions.xml"/>
 
@@ -61,12 +70,15 @@ along with this software (see the LICENSE.md file). If not, see
 
         <service-call name="mantle.humanres.PositionServices.get#PartyEmployersAndPositionClasses"
                 in-map="{partyId:partyId}" out-map="context"/>
+        <service-call name="mantle.work.TimesheetServices.get#Timer" out-map="timerOut"/>
     </actions>
     <widgets>
         <section-include name="ClockInOutSection" location="component://mr-marble/screen/SimpleScreens/Party/PartyTimeEntries.xml"/>
 
         <dynamic-dialog id="AddTimeDialogDyn" button-text="Record Time" transition="EditTimeEntry"
                 parameter-map="{partyId:partyId, timeEntryId:null}"/>
+        <link url="toggleTimer" text="${timerOut?.timer != null ? ec.l10n.localize('Stop timer') + ' (' + (timerOut.timer.workEffortName || '') + ' ' + (timerOut.timer.elapsedMinutes ?? 0) + ' min)' : ec.l10n.localize('Start timer')}"
+                link-type="hidden-form" shortcut="t"/>
 
         <form-list name="TimeEntryList" list="timeEntryList" transition="recordTimeEntry" header-dialog="true" saved-finds="true">
             <field name="timeEntryId"><default-field><hidden/></default-field></field>

@@ -21,15 +21,47 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="projectSummary"><default-response url="../../Project/ProjectSummary"/></transition>
     <transition name="taskSummary"><default-response url="//${taskRoot||appRoot}/Task/TaskSummary"/></transition>
 
-    <transition name="updateRequest"><service-call name="mantle.request.RequestServices.update#Request"/><default-response url="."/></transition>
-    <transition name="updateStatus"><service-call name="mantle.request.RequestServices.update#Request"/><default-response url="."/></transition>
-    <transition name="addParty"><service-call name="create#mantle.request.RequestParty"/><default-response url="."/></transition>
+    <transition name="updateRequest"><service-call name="mantle.request.RequestServices.update#Request"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateStatus"><service-call name="mantle.request.RequestServices.update#Request" in-map="{requestId:requestId, statusId:statusId}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <!-- the one Assignee or Customer through replace#RequestParty (MR-Upgrade §6.12); a party of another role as before -->
+    <transition name="addParty">
+        <actions>
+            <if condition="['Assignee', 'Customer'].includes(roleTypeId)">
+                <service-call name="mantle.request.RequestServices.replace#RequestParty" in-map="{requestId:requestId, roleTypeId:roleTypeId, newPartyId:partyId}"/>
+                <else><service-call name="create#mantle.request.RequestParty" in-map="{requestId:requestId, partyId:partyId, roleTypeId:roleTypeId, fromDate:ec.user.nowTimestamp}"/></else>
+            </if>
+        </actions>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="assignToMe"><service-call name="mantle.request.RequestServices.replace#RequestParty"
+            in-map="{requestId:requestId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId}"/>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="updateParty"><service-call name="update#mantle.request.RequestParty"/><default-response url="."/></transition>
+    <!-- a task from the request (make#RequestWorkItem), in a project the user works in (get#ProjectAccess), which accepts it -->
+    <transition name="makeTask">
+        <actions>
+            <set field="taskProjectId" from="rootWorkEffortId || ec.entity.find('mantle.request.Request').condition('requestId', requestId).one()?.rootWorkEffortId"/>
+            <if condition="!taskProjectId"><return error="true" message="Choose the project of the task"/></if>
+            <service-call name="mantle.work.ProjectServices.get#ProjectAccess" in-map="{workEffortId:taskProjectId, need:'update'}"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <service-call name="mantle.request.RequestServices.make#RequestWorkItem" out-map="madeTask"
+                    in-map="{requestId:requestId, rootWorkEffortId:taskProjectId, assignToPartyId:assignToPartyId || null}"/>
+        </actions>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <transition name="createNote"><service-call name="create#mantle.request.RequestNote"/><default-response url="."/></transition>
-    <transition name="updateNote"><service-call name="update#mantle.request.RequestNote"/><default-response url="."/></transition>
+    <!-- a note is changed by its author or a holder of RECORD_NOTE_ADMIN (MR-Upgrade §7: the full group, not ADMIN alone) -->
+    <transition name="updateNote">
+        <actions>
+            <entity-find-one entity-name="mantle.request.RequestNote" value-field="storedNote"/>
+            <if condition="storedNote == null || (storedNote.userId != ec.user.userId &amp;&amp; !ec.user.hasPermission('RECORD_NOTE_ADMIN'))">
+                <return error="true" message="You may change only your own notes"/></if>
+            <service-call name="update#mantle.request.RequestNote" in-map="{requestId:requestId, noteDate:noteDate, noteText:noteText}"/>
+        </actions>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition name="addComment"><service-call name="mantle.request.RequestServices.add#RequestComment"/>
         <default-response url="."/></transition>
@@ -59,11 +91,42 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find entity-name="mantle.request.RequestParty" list="assignToRpList">
             <date-filter/><econdition field-name="requestId"/><econdition field-name="roleTypeId" value="Assignee"/></entity-find>
         <set field="assignToRp" from="assignToRpList?.[0]"/>
+        <!-- the record pass (MR-Upgrade §5.4): the header band and the next statuses of the request's flow -->
+        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="requestStatus" cache="true"><field-map field-name="statusId" from="request?.statusId"/></entity-find-one>
+        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="requestType" cache="true"><field-map field-name="enumId" from="request?.requestTypeEnumId"/></entity-find-one>
+        <entity-find entity-name="moqui.basic.StatusFlowTransition" list="requestNextList" cache="true">
+            <econdition field-name="statusFlowId" value="Default"/><econdition field-name="statusId" from="request?.statusId"/></entity-find>
+        <set field="requestNextIds" from="Array.from(requestNextList).map(row => row.toStatusId)"/>
+        <script><![CDATA[
+            const partyLabel = (partyId) => partyId ? ec.resource.expand('PartyNameTemplate', '', ec.entity.find('mantle.party.PartyDetail').condition('partyId', partyId).one() || {}) : null
+            requestBand = ['Request ' + requestId, ec.l10n.localize(requestStatus?.description ?? request?.statusId ?? ''), requestType?.description,
+                partyLabel(customerRp?.partyId), partyLabel(assignToRp?.partyId) ? ec.l10n.localize('assigned to') + ' ' + partyLabel(assignToRp?.partyId) : null,
+                request?.priority != null ? 'P' + request.priority : null,
+                request?.responseRequiredDate ? ec.l10n.localize('due') + ' ' + ec.l10n.format(request.responseRequiredDate, 'yyyy-MM-dd') : null].filter(Boolean).join(' · ')
+        ]]></script>
+        <set field="requestProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectList()"/>
     </actions>
     <widgets>
         <context record-entity="mantle.request.Request" record-id="${requestId}" title="Request ${requestId}${request?.requestName ? ': ' + request.requestName : ''}"/>
+        <!-- the record (MR-Upgrade §5.4): the header band, the stages with the next statuses (update#Request; a status change is
+            taken back by another, so it asks nothing), the actions with their keys; then the request and its boxes -->
+        <container id="RequestBand" style="m-record-header"><label text="${requestBand}" type="h5"/></container>
+        <status-bar id="RequestStatusBar" status-id="${request?.statusId ?? ''}" transition="updateStatus" parameter-map="{requestId:requestId}"
+                allowed-status-ids="${requestNextIds}" confirm="false" title="Request ${requestId}"/>
+        <container id="RequestActions" style="m-record-actions">
+            <link url="assignToMe" text="Assign to me" link-type="hidden-form" shortcut="m" condition="assignToRp?.partyId != ec.user.userAccount?.partyId"/>
+            <container-dialog id="MakeTaskDialog" button-text="Make task" shortcut="T">
+                <form-single name="MakeTaskForm" transition="makeTask">
+                    <field name="requestId"><default-field><hidden/></default-field></field>
+                    <field name="rootWorkEffortId" from="request?.rootWorkEffortId"><default-field title="Project"><drop-down allow-empty="true">
+                        <list-options list="requestProjectList" key="${workEffortId}" text="WorkEffortNameTemplate"/></drop-down></default-field></field>
+                    <field name="assignToPartyId"><default-field title="Assign to">
+                        <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
+                    <field name="submitButton"><default-field title="Make task"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </container>
         <container-row><row-col md="7">
-            <label text="Request #${requestId}" type="h4"/>
 
             <form-single name="EditRequest" transition="updateRequest" map="request">
                 <field name="requestId"><default-field title="Request ID"><display/></default-field></field>
@@ -85,16 +148,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </default-field></field>
                 <field name="rootWorkEffortId"><default-field title="Project">
                     <drop-down allow-empty="true">
-                        <entity-options key="${workEffortId}" text="WorkEffortNameTemplate">
-                            <entity-find entity-name="mantle.work.effort.WorkEffortAndParty">
-                                <econditions combine="or">
-                                    <econdition field-name="visibilityEnumId" operator="in" value="WevGeneral,WevAllUsers"/>
-                                    <econditions><date-filter/><econdition field-name="partyId" from="ec.user.userAccount.partyId"/></econditions>
-                                </econditions>
-                                <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
-                                <order-by field-name="workEffortId"/>
-                            </entity-find>
-                        </entity-options>
+                        <list-options list="requestProjectList" key="${workEffortId}" text="WorkEffortNameTemplate"/>
                     </drop-down>
                 </default-field></field>
                 <field name="facilityId"><default-field title="Facility"><drop-down allow-empty="true">
@@ -171,11 +225,13 @@ along with this software (see the LICENSE.md file). If not, see
                             <label text="at ${ec.l10n.format(commEventDetail.entryDate, 'yyyy-MM-dd HH:mm')}"/>
                             <dynamic-dialog id="ReplyCommentContainer${uniqueExtension}" button-text="Reply" transition="RequestCommentReply">
                                 <parameter name="parentCommEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
+                            <!-- a comment is changed by its author (update#RequestComment), deleted by its author or a holder of
+                                RECORD_NOTE_ADMIN (check#RequestComment) -->
                             <dynamic-dialog id="EditCommentContainer${uniqueExtension}" button-text="Edit" transition="RequestCommentUpdate"
-                                    condition="commEventDetail.fromPartyId == ec.user.userAccount.partyId || ec.user.isInGroup('ADMIN') || ec.user.isInGroup('HIVE_MIND_ADMIN')">
+                                    condition="commEventDetail.fromPartyId == ec.user.userAccount.partyId">
                                 <parameter name="communicationEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
                             <link text="Delete" url="deleteComment" parameter-map="{requestId:requestId, communicationEventId:commEventDetail.communicationEventId}"
-                                    condition="commEventDetail.fromPartyId == ec.user.userAccount.partyId || ec.user.isInGroup('ADMIN') || ec.user.isInGroup('HIVE_MIND_ADMIN')"
+                                    condition="commEventDetail.fromPartyId == ec.user.userAccount.partyId || ec.user.hasPermission('RECORD_NOTE_ADMIN')"
                                     confirmation="Delete comment ${commEventDetail.subject}?"/>
 
                             <label text="${commEventDetail.body}" type="pre"/>
@@ -190,10 +246,9 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body></container-box>
             </widgets></section>
         </row-col><row-col md="5">
-            <section-include name="StatusChangeSection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
             <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
 
-            <container-box><box-header title="Parties"/><box-toolbar>
+            <container-box initial="closed"><box-header title="Parties (${rpapList?.length ?? ''})"/><box-toolbar>
                 <container-dialog id="AddPartyDialog" button-text="Add Party">
                     <form-single name="AddPartyForm" transition="addParty">
                         <field name="requestId"><default-field><hidden/></default-field></field>
@@ -242,7 +297,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.request.RequestNote" list="requestNoteList">
                     <econdition field-name="requestId"/><order-by field-name="-noteDate"/></entity-find>
             </actions><widgets>
-                <container-box><box-header title="Notes"/><box-toolbar>
+                <container-box initial="closed"><box-header title="Notes (${requestNoteList.length})"/><box-toolbar>
                     <container-dialog id="NewNoteDialog" button-text="Add Note">
                         <form-single name="NewNoteForm" transition="createNote">
                             <field name="requestId"><default-field><hidden/></default-field></field>
@@ -260,7 +315,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <set field="noteByWhen" from="ec.l10n.format(note.noteDate, 'yyyy-MM-dd HH:mm')"/>
                     </actions><widgets>
                         <label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}" type="strong"/>
-                        <section name="UpdateNoteSection" condition="note.userId == ec.user.userId || ec.user.isInGroup('ADMIN') || ec.user.isInGroup('HIVE_MIND_ADMIN')"><widgets>
+                        <section name="UpdateNoteSection" condition="note.userId == ec.user.userId || ec.user.hasPermission('RECORD_NOTE_ADMIN')"><widgets>
                             <container-dialog id="UpdateNoteContainer" button-text="Edit Note">
                                 <form-single name="UpdateNoteForm" transition="updateNote" map="note">
                                     <field name="requestId"><default-field><hidden/></default-field></field>
@@ -279,7 +334,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.request.RequestContent" list="contentList">
                     <econdition field-name="requestId"/><order-by field-name="-contentDate"/></entity-find>
             </actions><widgets>
-                <container-box><box-header title="Content"/><box-toolbar>
+                <container-box initial="closed"><box-header title="Content (${contentList.length})"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="requestId"><default-field><hidden/></default-field></field>
@@ -328,7 +383,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.request.RequestWorkEffortDetail" list="requestWeDetailList">
                     <econdition field-name="requestId"/><order-by field-name="priority,workEffortId"/></entity-find>
             </actions><widgets>
-                <container-box><box-header title="Tasks"/><box-body-nopad>
+                <container-box initial="closed"><box-header title="Tasks (${requestWeDetailList.length})"/><box-body-nopad>
                     <form-list name="RequestTaskList" list="requestWeDetailList" skip-form="true">
                         <field name="priority"><default-field title="Pri"><display/></default-field></field>
                         <field name="workEffortId"><default-field title="Task">

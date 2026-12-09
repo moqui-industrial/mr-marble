@@ -286,7 +286,7 @@ feature("each shipment queue finds its shipments, and each task queue its tasks,
         const tasked = {}
         try {
             for (const queue of tasks.QUEUES)
-                tasked[queue.id] = found(() => tasks.taskFind(queue.id, []), "workEffortId", TASK_IDS)
+                tasked[queue.id] = found(() => tasks.taskFind(queue.id, null), "workEffortId", TASK_IDS)
         } finally {
             login("john.doe")
         }
