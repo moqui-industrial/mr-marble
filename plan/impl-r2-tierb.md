@@ -10,8 +10,12 @@ a status the flow does not approve from. mr-boss is unchanged.
 - `order/SalesQuoteGuard.js` (new): a sales quote not yet placed (`OrpSalesQuote`, no placed date) moves only by its own verbs.
   `update#OrderStatus` and `place#Order` refuse it (`QUOTE_VERB_REQUIRED`) outside `asQuoteVerb`, which `propose#Quote`,
   `respond#Quote` (staff's and the customer's acceptance, through `respondTo`) and `revise#Quote` run their native step in;
-  `withdraw#Quote` and a decline cancel through `cancel#Order`, which does not change. `apply#OrderBatchItem` refuses every
-  operation on such a quote. BOSS places an accepted quote through `respond#Quote` only, so its acceptance passes.
+  `withdraw#Quote` and a decline run `cancel#Order` the same way, so its issue ends and the customer's links are revoked.
+  `cancel#Order`, `cancel#OrderPart`, `create#`, `update#`, `delete#OrderItem`, `update#OrderPart`, `add#OrderProductQuantity`,
+  `add#`/`remove#OrderPromoCode` and `save#OrderChange` refuse it too (`refusalOf`); the Sales quote modules (SalesQuotes,
+  SalesQuoteIssues, SalesQuoteRequests, SalesQuoteTemplates, SalesApprovals, SalesPortal) run each operation inside
+  `asQuoteModule`, so `store#`/`delete#QuoteLine` and every quote verb pass. `apply#OrderBatchItem` refuses every operation on
+  such a quote. BOSS places an accepted quote through `respond#Quote` only, so its acceptance passes.
 - `approve#Order` refuses an order (or the part given) in a status the Default flow does not approve from (`STATUS_INVALID`:
   Open, Proposed, Being changed, Cancelled...); Placed, Processing, Hold (with no open hold), Sent, Completed and Approved pass.
 - Not changed, as asked to stop if unsafe: `approve#Order` does not decide or enforce the order rules of an order whatever its
@@ -46,7 +50,8 @@ a status the flow does not approve from. mr-boss is unchanged.
   approval in the Approval box (`get#Quote`'s), with Ask for approval (`request#QuoteApproval`) and Decide per rule
   (`decide#Quote`). The generic part edits, Quick items, Add part, Recurring, Close, Invoice, Email and the legacy quote
   statuses are not shown on a quote (the legacy ones stay for an order with no purpose), and Order Detail's generic transitions
-  (place, close, the legacy statuses, header and part edits, lines added outside the entry row, invoice, shipment) refuse one
+  (place, close, the legacy statuses, header and part edits, lines added or closed outside the entry row, promotion codes,
+  billing and shipping info, part parties, invoice, shipment) refuse one
   (`OrderScreens.refuseQuote`, `generic`), as Mantle does. Find Order's selection has no Place or Close on a quote list. Each
   verb shows where Mantle's `get#QuoteIssues` (`OrderScreens.quoteCanOf`) or `get#Quote` says the user may now. Quote drafts
   are the quotes not placed yet (a Not placed find check), never an accepted quote under change.
@@ -96,8 +101,12 @@ a status the flow does not approve from. mr-boss is unchanged.
 
 ## Tests
 
-After the review: mr-mantle `test/order/SalesQuoteGuard.spec.js` (new, 1 feature: `place#Order`, `propose#Order` and the
-batch refuse a quote, `approve#Order` refuses a draft); with the order and sales specs (OrderBatch, OrderLifecycle,
+After the reviews: mr-mantle `test/order/SalesQuoteGuard.spec.js` (new, 2 features: `place#Order`, `propose#Order` and the
+batch refuse a quote, `approve#Order` refuses a draft; `cancel#Order`, `cancel#OrderPart`, a line, the part, a product, a
+promotion code and an order change refused on a quote, withdraw and decline still cancelling it and ending its issue); after
+the second review the Mantle set again with SalesQuoteRequests, StorelessOrderTax, CartRecovery, StoreOperations and
+ShopOperations: 254 of 254; every BOSS Sales spec with PurchasingRevisions and WarehouseReceiving: 69 of 69; Marble's set
+with PromoCodeWrites: 46 of 46. Before it: with the order and sales specs (OrderBatch, OrderLifecycle,
 SalesOrderApproval, SalesQuoteIssue, SalesQuoteResponse, SalesQuoteDrafts, SalesQuoteApprovals, SalesPortal, SalesRecurrence,
 SalesQuoteTemplates, the basic flows, purchases, returns, drop ship, the shop, sourcing, confirmations, credit and
 subscriptions): 234 of 234. mr-boss SalesQuotes, SalesQuoteSend, SalesOrders, SalesApprovals, SalesSettings,

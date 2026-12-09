@@ -87,7 +87,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="cancelOrderPart"><parameter name="orderPartSeqId"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('close', context)</script>
     </actions><default-response url="."/></transition>
-    <transition name="cancelOrderItem"><service-call name="mantle.order.OrderServices.cancel#OrderItem"/>
+    <transition name="cancelOrderItem"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.cancel#OrderItem', context)</script></actions>
         <default-response url="."/></transition>
 
     <transition name="cloneOrder"><actions>
@@ -95,9 +95,9 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="clonedOrderId"><set field="orderId" from="clonedOrderId"/></if>
     </actions><default-response url="."/></transition>
 
-    <transition name="addOrderPromoCode"><service-call name="mantle.product.PromotionServices.add#OrderPromoCode"/>
+    <transition name="addOrderPromoCode"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.product.PromotionServices.add#OrderPromoCode', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="removeOrderPromoCode"><service-call name="mantle.product.PromotionServices.remove#OrderPromoCode"/>
+    <transition name="removeOrderPromoCode"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.product.PromotionServices.remove#OrderPromoCode', context)</script></actions>
         <default-response url="."/></transition>
     <transition name="sendOrderStoreEmail"><service-call name="mantle.order.OrderInfoServices.send#OrderStoreEmail"/>
         <default-response url="."/></transition>
@@ -149,7 +149,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
 
-    <transition name="setOrderBillingShippingInfo"><service-call name="mantle.order.OrderServices.set#OrderBillingShippingInfo"/>
+    <transition name="setOrderBillingShippingInfo"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.set#OrderBillingShippingInfo', context)</script></actions>
         <default-response url="."/></transition>
     <transition name="validateAddress"><service-call name="mantle.shipment.CarrierServices.validate#PostalAddress"/>
         <default-response url="."/></transition>
@@ -172,9 +172,9 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a customer return from a sale part, each line within what is left of it (Return/NewReturn, submit#CustomerReturn) -->
     <transition name="newReturn"><default-response url="//${appRoot}/Return/NewReturn"/></transition>
 
-    <transition name="createOrderPartParty"><service-call name="mantle.order.OrderServices.add#OrderPartParty"/>
+    <transition name="createOrderPartParty"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.add#OrderPartParty', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="deleteOrderPartParty"><service-call name="mantle.order.OrderServices.remove#OrderPartParty"/>
+    <transition name="deleteOrderPartParty"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.remove#OrderPartParty', context)</script></actions>
         <default-response url="."/></transition>
 
     <transition name="addProductItem"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.add#OrderProductQuantity', context)</script></actions>
@@ -1168,13 +1168,13 @@ along with this software (see the LICENSE.md file). If not, see
                             <!-- <field name="shippingTelecomContactMechId"><default-field><hidden/></default-field></field> -->
 
                             <field name="shippingPostalContactMechId" from="orderPart.postalContactMechId">
-                                <conditional-field title="Shipping Address" condition="orderPartInfo.partEditable"><drop-down>
+                                <conditional-field title="Shipping Address" condition="orderPartInfo.partEditable &amp;&amp; !isQuote"><drop-down>
                                     <list-options list="shippingPostalAddressList" key="${postalContactMechId}" text="PostalAddressInfoTemplate"/>
                                 </drop-down></conditional-field>
                                 <default-field><hidden/></default-field>
                             </field>
                             <field name="carrierAndShipmentMethod">
-                                <conditional-field title="Shipment Method" condition="orderPartInfo.partEditable">
+                                <conditional-field title="Shipment Method" condition="orderPartInfo.partEditable &amp;&amp; !isQuote">
                                     <drop-down no-current-selected-key="${orderPart.carrierPartyId ? orderPart.carrierPartyId + ':' + orderPart.shipmentMethodEnumId : ''}">
                                         <list-options list="shippingOptions" key="${carrierPartyId}:${shipmentMethodEnumId}"
                                                 text="${description ? description : (carrierPartyId != '_NA_' ? (carrierName + ' - ') : '') + shipmentMethodDescription}${shippingTotal != null ? ' ' + ec.l10n.formatCurrency(shippingTotal, orderHeader.currencyUomId) : ''}"/>
@@ -1185,7 +1185,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     <display text="${orderPartInfo.shipmentMethodEnum?.description || ''}${orderPartInfo.carrierPartyDetail ? ' - ' + ec.resource.expand('PartyNameTemplate', null, orderPartInfo.carrierPartyDetail) : ''}"/></default-field>
                             </field>
                             <field name="submitButton">
-                                <conditional-field condition="orderPartInfo.partEditable" title="Set Shipping Address and Method">
+                                <conditional-field condition="orderPartInfo.partEditable &amp;&amp; !isQuote" title="Set Shipping Address and Method">
                                     <submit/></conditional-field>
                                 <default-field><ignored/></default-field>
                             </field>
