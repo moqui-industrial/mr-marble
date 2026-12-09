@@ -1,0 +1,140 @@
+// The queues and the quick filter of Find Invoice and Find Payment (MR-Upgrade §5.3, §6.10 "Queues and one search field"):
+// the saved finds of data/ZmeMarbleListPresetsWorkData.xml, and the conditions their find fields cannot say, used by the
+// list's find (FindInvoice.xml and FindPayment.xml, as an econdition-object) and by the counts alike:
+// - onlyUnpaid: something left to pay (unpaidTotal above zero); onlyUnapplied: a payment not all applied;
+// - onlyRefunds: a refund (of the Refund type, or refunding another payment);
+// - onlyOverdue: unpaid and its due date passed; dueSoon: unpaid and due within a week, or overdue;
+// - onlyHeld: a bill with an open hold (InvoiceHold not released);
+// - quickFilter: the text in the id, their reference or order, or a party's name or id.
+// The queues and the quick filter through template/basic/ListFind.js. Marble's own entity finds, no service. CC0 plus patent grant.
+
+const listFind = ec.resource.script("component://mr-marble/template/basic/ListFind.js")
+const cf = ec.entity.conditionFactory
+const DAY = 24 * 60 * 60 * 1000
+
+// The parts that are given, and-ed; null for none
+function and(parts) {
+    const given = parts.filter(part => part != null)
+    return given.length ? cf.makeCondition(given, "and") : null
+}
+// A list's queue: its saved find's fields, the list's base (the screen's role or type conditions) and its conditions
+const queueFind = (list, id) =>
+    listFind.queueFind(list.entity, id, {
+        skipFields: list.skipFields,
+        keyFields: list.select,
+        more: (p, find) => list.base(find, p).condition(list.condition(p))
+    })
+// The queues that exist, the user's counts kept a minute under the list's cacheName (ListFind.queueLinks)
+const queueLinks = (list, activeId) =>
+    listFind.queueLinks(list.queues, activeId, id => queueFind(list, id).count(), {cacheName: list.cacheName})
+
+// Receivable: from one of our organizations; Payable: to one of ours (the screen's actions set the same role fields)
+function invoiceBase(find, p) {
+    const type = String(p.invoiceType ?? "").toLowerCase()
+    if (type === "receivable") return find.condition("fromRoleTypeId", "OrgInternal")
+    if (type === "payable") return find.condition("toRoleTypeId", "OrgInternal")
+    return find
+}
+
+// The invoices with an open hold, in SQL (INV is InvoiceFindView's Invoice): a constant fragment, nothing from the request
+const HELD_SQL = "EXISTS (SELECT 1 FROM INVOICE_HOLD IHLD WHERE IHLD.INVOICE_ID = INV.INVOICE_ID AND IHLD.RELEASED_DATE IS NULL)"
+
+function invoiceCondition(parameters) {
+    const p = parameters || {}
+    const now = ec.user.nowTimestamp
+    const unpaid = cf.makeCondition("unpaidTotal", "greater", 0)
+    const parts = []
+    if (p.onlyUnpaid === "true") parts.push(unpaid)
+    if (p.onlyOverdue === "true") parts.push(unpaid, cf.makeCondition("dueDate", "less", now))
+    if (p.dueSoon === "true") parts.push(unpaid, cf.makeCondition("dueDate", "less", new Date(Number(now) + 7 * DAY)))
+    if (p.onlyHeld === "true") parts.push(cf.makeConditionWhere(HELD_SQL))
+    parts.push(
+        listFind.quickCondition(
+            p.quickFilter,
+            ["invoiceId", "referenceNumber", "otherPartyOrderId", "externalId"],
+            ["fromPartyId", "toPartyId"]
+        )
+    )
+    return and(parts)
+}
+
+const invoice = {
+    entity: "mantle.account.invoice.InvoiceFindView",
+    cacheName: "FindInvoice",
+    skipFields: "fromRoleTypeId,toRoleTypeId",
+    select: "invoiceId",
+    base: invoiceBase,
+    condition: invoiceCondition,
+    queues: [
+        {id: "MARBLE_INV_DRAFT", label: "Draft"},
+        {id: "MARBLE_INV_UNPAID", label: "Unpaid"},
+        {id: "MARBLE_INV_OVERDUE", label: "Overdue"},
+        {id: "MARBLE_INV_CREDITS", label: "Credits"},
+        {id: "MARBLE_BILL_INCOMING", label: "Bills incoming"},
+        {id: "MARBLE_BILL_APPROVE", label: "Awaiting approval"},
+        {id: "MARBLE_BILL_HELD", label: "Held"},
+        {id: "MARBLE_BILL_DUE", label: "Due"}
+    ]
+}
+
+// Incoming: to one of our organizations; Outgoing: from one of ours
+function paymentBase(find, p) {
+    const type = String(p.paymentType ?? "").toLowerCase()
+    if (type === "incoming") return find.condition("toRoleTypeId", "OrgInternal")
+    if (type === "outgoing") return find.condition("fromRoleTypeId", "OrgInternal")
+    return find
+}
+
+function paymentCondition(parameters) {
+    const p = parameters || {}
+    const parts = []
+    if (p.onlyUnapplied === "true") parts.push(cf.makeCondition("unappliedTotal", "greater", 0))
+    if (p.onlyRefunds === "true")
+        parts.push(
+            cf.makeCondition(
+                [
+                    cf.makeCondition("paymentTypeEnumId", "equals", "PtRefund"),
+                    cf.makeCondition("refundForPaymentId", "is-not-null", null)
+                ],
+                "or"
+            )
+        )
+    parts.push(listFind.quickCondition(p.quickFilter, ["paymentId", "paymentRefNum"], ["fromPartyId", "toPartyId"]))
+    return and(parts)
+}
+
+const payment = {
+    entity: "mantle.account.payment.PaymentFindView",
+    cacheName: "FindPayment",
+    skipFields: "fromRoleTypeId,toRoleTypeId",
+    select: "paymentId",
+    base: paymentBase,
+    condition: paymentCondition,
+    queues: [
+        {id: "MARBLE_PMT_VALIDATE", label: "To validate"},
+        {id: "MARBLE_PMT_UNAPPLIED", label: "Unapplied"},
+        {id: "MARBLE_PMT_REFUND", label: "Refunds"}
+    ]
+}
+
+// The organization of ours on a record with a from and a to party: the one that is OrgInternal, when only one is
+function ourParty(fromPartyId, toPartyId) {
+    const internal = [...new Set([fromPartyId, toPartyId])].filter(
+        partyId =>
+            partyId &&
+            ec.entity.find("mantle.party.PartyRole").condition({partyId, roleTypeId: "OrgInternal"}).useCache(true).one()
+    )
+    return internal.length === 1 ? internal[0] : null
+}
+
+;({
+    invoice,
+    payment,
+    ourParty,
+    invoiceLinks: activeId => queueLinks(invoice, activeId),
+    invoiceCondition,
+    invoiceFind: id => queueFind(invoice, id),
+    paymentLinks: activeId => queueLinks(payment, activeId),
+    paymentCondition,
+    paymentFind: id => queueFind(payment, id)
+})
