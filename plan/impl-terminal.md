@@ -33,10 +33,17 @@ and a label line with its field under it. The entry loops and F10 were driven wi
 | Report List (`template/account/LedgerCharts.xml`) | five "browser-only part" placeholders | each chart a `chart` component (the periods a row, a dataset a column, a bar for the first); the Get CSV buttons an empty tui text |
 | Invoice Budget Details, Orders, Shipments (`EditInvoiceItem*.xml`) | the item's summary a label above each value, at both widths (a `row-col sm` grid the terminal stacks) | a display form, label and value on a line, two rows of three |
 | Order Detail, a part's other parties | `X`, `Sales Contact:` and the party on three lines each | a list: Role, Party (to the party), Remove |
-| Order Detail, a line's Details (`EditItem.xml`) | the Reservations section an error in every client: its cells read `resInfo.`, a section-iterate's entry, in a form-list | the cells read the row (`existingRes`, `assetLot`); History's By is blank with no user (was `[]`) |
+| Order Detail, a line's Details (`EditItem.xml`) | the Reservations section an error in every client: its cells (and the Not Available style) read `resInfo.`, a section-iterate's entry, in a form-list | the cells read the row (`existingRes`, `assetLot`); History's By is blank with no user (was `[]`) |
 | Shipment Detail | Pick, Pack, Package and Insert a line each (the qz print buttons' empty tui texts between them) | the four downloads on one line, the qz buttons after them |
-| 20 lists with stacked columns | two or three lines a row | one field a column, in the same order: Order Items, Edit Payment's lists, Asset Types, Account Ledger, Asset Receipt Transaction, Invoice Aging Detail, Sales Analysis, Shipment Package Summary, Product Content, Expired Contact/Postal, Find Duplicates, Edit Agreement, Party Projects, Party Tasks, Party Time Entries, Payment Method Transactions and Gateway Responses, Package Tracking, the wiki page's categories |
+| 22 lists in 20 screens with stacked columns | two or three lines a row | one field a column: Order Items, Edit Payment's lists, Asset Types, Account Ledger, Asset Receipt Transaction, Invoice Aging Detail, Sales Analysis, Shipment Package Summary, Product Content, Expired Contact/Postal, Find Duplicates, Edit Agreement, Party Projects, Party Tasks, Party Time Entries, Payment Method Transactions and Gateway Responses, Package Tracking, the wiki page's categories |
 | Find Promo Code | a blank line under each code | the code link alone (the list posts nothing) |
+| The widest of those lists (after review) | twelve to eighteen columns, the secondary ones first | `select-columns`, the default set by importance (id, status, party, amount, date) and the rest in the picker: Order Items (Description, Qty, Price, Total at 80), Invoice Aging Detail (invoice, due date, unpaid first), Payment Method Transactions, Shipment Package Summary, Party Time Entries, Asset Receipt Transaction |
+| Gateway responses (Edit Payment, Payment Method) | six Y/N flag columns | one Result field of words (Success, Declined, Error, NSF, Expired, Bad card number); the flags in the picker |
+| Asset Types | eleven GL drop-downs side by side in each row | a display list (type, class, asset, receipt and issuance accounts; the rest in the picker), each row changed in its Edit dialog |
+| Shipment Detail | Store, Shipping Gateway and Order Ship By as `dt`/`dd` labels, a line each | a display form, label and value on a line |
+| Shipment Items | the package drop-down and both quantities with no label | Package, Quantity |
+| Status History (`template/basic/StatusWidgets.xml`: Shipment Detail and five screens in the other batches' areas) | three lines an entry (a `row-col` grid in a section-iterate) | a list of Date, Status, By, as Order Detail's |
+| Order Detail lines, Edit Invoice lines | Qty Reason between Qty and Price, blank unless the row is edited; Type before the amounts | the reasons after Amount; the invoice line's Qty, Amount and Total before Product and Type |
 
 Click-to-edit status fields: none in these areas (the only `editable` is Task's). Row actions: every line action of
 Order Detail (Details, Reserve, Calc, Close, Delete, Edit row) and of the other lists looked at is in F10.
@@ -64,6 +71,9 @@ Nothing in Marble works around the first three.
 - **`field-row-big` titles.** The terminal draws a `field-row-big`'s `title` nowhere, so fields with `title=""` in such a
   row have no label: Edit Payment Method (name on account, card, expiry, address, city, country, phone) and the other
   forms of `template/party/PartyForms.xml` and the contact dialogs (23 rows in Marble).
+- **An empty tui text between links.** A `render-mode` whose tui text is `[]` (the qz print buttons of Shipment
+  Detail) still ends the terminal's line of links: Pick, Pack, Package and Insert drew a line each until the four links
+  were put before the four qz buttons. An empty text could leave the line whole.
 - **The lint** reads `screen/` only: a browser-only text in a `template/` file a screen includes is not in the worklist.
 - A field with two widgets (a drop-down and a link) shows its label on both lines (Shipment Detail To Party, Edit
   Payment's payment methods). Cosmetic.
@@ -81,8 +91,9 @@ Detail History, Shipping Pack Items and Facility Products. They were not walked.
 
 ## Tests
 
-- `test/OrderDetailActions.spec.js`: a line's details list its reservations (an html render of EditItem with an
-  `AssetReservation`; it fails on the old cells). 4 features passed.
+- `test/OrderDetailActions.spec.js`: a line's details list its reservations, and a change with no user has no By (one
+  html render of EditItem with an `AssetReservation` and an audit row with no user; each check fails on the old
+  expressions). 4 features passed.
 - The regression specs that render the changed screens: OrderDetailActions, RecordPeek, PartyReturnRecords, MoneyRecords,
   ProductContentLocation, RecordScreenScope, PromoCodeWrites, ReceivePurchase, WikiPage, PartyEmailBody, RecordCodes: 30
   features passed. Client: BrowserSmoke, 3 passed.
