@@ -101,7 +101,7 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `q` | Quick items (order) | Quarantine (asset) | | |
 | `t` | | Tracking (shipment) | | Timer |
 | `B` | Buying profile (supplier) | Rates & Labels (pack) | | |
-| `C` | Close remainder (return) | Complete (pack, production order) | | |
+| `C` | Close remainder (return), Close year (period) | Complete (pack, production order) | | |
 | `D` | Find duplicates (party) | Un-ship, Un-deliver (shipment) | | Set due |
 | `F` | Finalize (invoice) | Finish (pick, receipt) | | |
 | `G` | Generate fiscal periods | Start (production order) | | |

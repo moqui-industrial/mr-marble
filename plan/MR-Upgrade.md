@@ -783,21 +783,22 @@ the project billing services, and the generic order batch (new). Added in Mantle
   refund or a gateway payment. My Account's expense invoice description is a direct write. Of tier B
   ([impl-r2-tierb](impl-r2-tierb.md)): the invoice batch sends to each customer's billing addresses with no message of the
   run's own, and a bill's hold release is never asked for (`request#HoldRelease`).
-- **Ledger.** Org Settings' posting mappings (tier C), financial account edits and status, GL journals and Find
-  Transaction's selected Post (`post#AcctgTrans`) are direct or legacy. `noReconcile#`/`unreconcile#PaymentMethodTrans`
-  check nothing in Mantle (the screen checks `check#BankAccess`). A year is closed month by month (no bulk close).
-- **Stock and shipping.** Returns' and transfers' receipts, Pick Location Moves, Select Asset and Quick Move use the
-  legacy services; an outgoing shipment's lines are still item boxes; Shipment Detail is long at 80 × 24. No selection
-  on Physical Inventory, Find Run or Find Picklist. Box types, carrier methods, facility products and locations, legacy
-  runs and picklist statuses keep direct writes; production equipment and parties are not ported; return labels are
-  per package.
+- **Ledger.** Org Settings' posting mappings (tier C) write their config entities directly. A person's
+  `post#AcctgTrans` (Find Transaction's selected Post) is checked in Mantle by the stack, not by a reviewed preview:
+  only Edit Transaction's Post goes through `preview#`/`post#Entry` ([impl-r2-writes](impl-r2-writes.md)).
+- **Stock and shipping.** An outgoing shipment's lines are still item boxes; Shipment Detail is long at 80 × 24. No
+  selection on Physical Inventory, Find Run or Find Picklist. Legacy runs keep their direct writes (D6); production
+  equipment and parties are not ported; return labels are per package. Receive Entire Shipment of a return or a
+  transfer takes no lot or serial (a tracked line is received in its dialog); Edit Container's Pick & Move and a
+  load's equipment statuses keep the legacy services.
 - **Returns and parties.** Return exceptions are only decided here; Find Return's Approve without a policy is refused;
-  Find Customer's create has no duplicate check; agreements and duplicates side by side (C); role deletes and party
-  notes are direct writes.
-- **Catalog.** Category and feature master data are direct writes; the category tree's guarded move (C).
-- **Work.** `create#Task` and `add#WorkEffortParty` check no access in Mantle (Marble's quick-add takes a visible
-  project only); Party Time reads entries by an entity
-  find; no cross-project unbilled queue; Request Resolve and Convert, rates' which-rate, task labels and repeat (C).
+  agreements and duplicates side by side (C). `store#PartySetting` checks the value only, though its removal is
+  `CONTACT_ADMIN`'s: BOSS Insights stores an organization's analytics settings through it for holders of
+  `INSIGHTS_SETTINGS_EDIT`, who need not hold a party permission, so a person check by party permission would refuse
+  them, and one by setting type would put Insights' permission in Mantle.
+- **Catalog.** The category tree's guarded move (C); the other direct writes of [impl-catalog](impl-catalog.md)'s
+  list (identifications', unit dimensions', meters' and maintenance deletes, other association types, store fields).
+- **Work.** No cross-project unbilled queue; Request Resolve and Convert, rates' which-rate, task labels and repeat (C).
   (Marble's TUI worklist is empty: the calendars and Project Summary's bars have terminal texts, [impl-terminal](impl-terminal.md).)
 - **Money group and bank files.** A bank's payment files (Party › Payment Method › Files) are guarded and denied to
   Setup, but a Money member cannot open them either (the Party screens above them read the payment method without a

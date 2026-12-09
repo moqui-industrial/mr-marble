@@ -278,3 +278,67 @@ feature("Accounting Preferences saves through store#Preferences with the page's 
         preference.errorGlJournalId == before
     }
 })
+
+feature("Find Journal's batch goes through store#Batch at its revision and posts after its review, a result for each entry", {
+    when() {
+        const made = render(ledgerUser, "FindJournal/createGlJournal", {
+            organizationPartyId: f.org,
+            glJournalName: "Spec batch",
+            glJournalTypeEnumId: "GLJRNL_MANUAL"
+        })
+        const journal = rows("mantle.ledger.transaction.GlJournal", {organizationPartyId: f.org, glJournalName: "Spec batch"})[0]
+        const glJournalId = journal.glJournalId
+        const stale = render(ledgerUser, "FindJournal/updateGlJournal", {
+            organizationPartyId: f.org,
+            glJournalId,
+            glJournalName: "Spec stale",
+            lastUpdatedStamp: String(Number(journal.lastUpdatedStamp) - 1000)
+        })
+        login(ledgerUser)
+        const call = (name, p) =>
+            settle().call("mantle.ledger.JournalServices." + name, Object.assign({organizationPartyId: f.org}, p))
+        const acctgTransId = call("store#DraftEntry", {
+            transactionDate: f.timestamp,
+            glJournalId,
+            description: "Spec batch entry"
+        }).acctgTransId
+        for (const [flag, glAccountId] of [
+            ["D", "111100000"],
+            ["C", "412000000"]
+        ])
+            call("store#DraftLine", {
+                acctgTransId,
+                glAccountId,
+                debitCreditFlag: flag,
+                amount: "30",
+                description: "Spec batch line"
+            })
+        login("john.doe")
+        const reviewed = render(ledgerUser, "FindJournal/reviewGlJournal", {glJournalId, organizationPartyId: f.org})
+        const previewId = parameterOf(reviewed.location, "batchPreviewId")
+        const posted = render(ledgerUser, "FindJournal/postGlJournal", {
+            glJournalId,
+            organizationPartyId: f.org,
+            previewId,
+            changeReason: "Spec batch post"
+        })
+        return {
+            made,
+            stale,
+            reviewed,
+            previewId,
+            posted,
+            journal: one("mantle.ledger.transaction.GlJournal", {glJournalId}),
+            trans: one("mantle.ledger.transaction.AcctgTrans", {acctgTransId})
+        }
+    },
+    then({made, stale, reviewed, previewId, posted, journal, trans}) {
+        made.errors == ""
+        stale.errors.includes("STALE_REVISION")
+        reviewed.errors == "" && previewId != ""
+        posted.errors == ""
+        journal.glJournalTypeEnumId == "GLJRNL_MANUAL" && journal.glJournalName == "Spec batch"
+        trans.isPosted == "Y"
+        journal.isPosted == "Y"
+    }
+})

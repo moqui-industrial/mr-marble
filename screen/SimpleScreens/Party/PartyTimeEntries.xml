@@ -34,11 +34,6 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getOpenVendorInvoicesByFromParty" location="component://mr-marble/template/work/WorkTransitions.xml"/>
 
     <actions>
-        <entity-find entity-name="mantle.work.time.TimeEntry" list="timeEntryList">
-            <search-form-inputs default-order-by="-fromDate"/>
-            <econdition field-name="partyId"/>
-        </entity-find>
-
         <service-call name="mantle.humanres.PositionServices.get#PartyEmployersAndPositionClasses"
                 in-map="{partyId:partyId}" out-map="context"/>
 
@@ -49,6 +44,38 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.humanres.EmploymentServices.get#PayRateAccess" in-map="{partyIdList:[partyId]}" out-map="payAccess"/>
         <set field="showClientRates" from="!!moneyAccess.managesMoney"/>
         <set field="showWorkerRates" from="Array.from(payAccess.employeePartyIds || []).includes(partyId) ? !!payAccess.canViewPay : !!moneyAccess.managesMoney"/>
+        <!-- the person's time through Mantle's find#TimeEntries (MR-Upgrade §11 Work): the entries the user may see of them, by
+            the list's filters (the From period, employer, task, facility, work type, position class, rate type, Mod), its order
+            and its page, all applied by Mantle, with the rates Mantle gives the user; the columns it does not give (piece counts
+            and rates, the rate records) are read for those entries by id -->
+        <script><![CDATA[
+            const given = ec.web?.parameters || {}
+            const order = String(given.orderByField || '-fromDate')
+            const orderByField = order.replace(/^\+/, '')
+            const [fromDate, thruDate] = Array.from(ec.user.getPeriodRange('fromDate', given) || [])
+            const out = ec.service.sync().name('mantle.work.TimeServices.find#TimeEntries').parameters({partyId,
+                workEffortId: given.workEffortId || null, clientPartyId: given.clientPartyId || null, workTypeEnumId: given.workTypeEnumId || null,
+                facilityId: given.facilityId || null, emplPositionClassId: given.emplPositionClassId || null,
+                rateTypeEnumId: given.rateTypeEnumId || null, hasModifiedRates: given.hasModifiedRates || null,
+                fromDate: fromDate || null, thruDate: thruDate || null, orderByField, pageIndex: Number(given.pageIndex || 0) || 0, pageSize: 50,
+                withRates: showClientRates || showWorkerRates}).call() || {}
+            const rows = Array.from(out.rowList || [])
+            const ids = rows.map(row => row.timeEntryId)
+            const stored = {}
+            if (ids.length) for (const entry of ec.entity.find('mantle.work.time.TimeEntry').condition('timeEntryId', 'in', ids).list())
+                stored[entry.timeEntryId] = entry.getMap()
+            timeEntryList = rows.map(row => Object.assign({}, stored[row.timeEntryId] || {}, {timeEntryId: row.timeEntryId, partyId: row.partyId,
+                fromDate: row.fromDate == null ? null : new Date(Number(row.fromDate)), thruDate: row.thruDate == null ? null : new Date(Number(row.thruDate)),
+                hours: row.hours, breakHours: row.breakHours, workEffortId: row.workEffortId, clientPartyId: row.clientPartyId,
+                workTypeEnumId: row.workTypeEnumId, rateTypeEnumId: row.rateTypeEnumId, comments: row.comments, invoiceId: row.invoiceId,
+                vendorInvoiceId: row.vendorInvoiceId, clientHourRate: row.clientHourRate ?? null, vendorHourRate: row.vendorHourRate ?? null}))
+            timeEntryListCount = out.rowCount ?? rows.length
+            timeEntryListPageIndex = out.pageIndex ?? 0
+            timeEntryListPageSize = out.pageSize ?? 50
+            timeEntryListPageMaxIndex = out.pageMaxIndex ?? 0
+            timeEntryListPageRangeLow = timeEntryListPageIndex * timeEntryListPageSize + 1
+            timeEntryListPageRangeHigh = Math.min((timeEntryListPageIndex + 1) * timeEntryListPageSize, timeEntryListCount)
+        ]]></script>
     </actions>
     <widgets>
         <section name="ClockInOutSection"><actions>
@@ -134,7 +161,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="fromDate"><header-field show-order-by="true"><date-period/></header-field>
                 <default-field><display/></default-field>
             </field>
-            <field name="thruDate"><header-field show-order-by="true"><date-period/></header-field>
+            <field name="thruDate"><header-field show-order-by="true"/>
                 <default-field><display/></default-field>
             </field>
             <field name="hours" align="center"><header-field show-order-by="true"/>

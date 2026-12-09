@@ -265,3 +265,49 @@ feature("Find Product reads a product with no status and a past sales discontinu
         text == "Discontinued"
     }
 })
+
+feature("Catalog's category and feature group writes go through store#CatalogMaster, a stale category edit refused", {
+    when() {
+        return asSetup(() => {
+            const made = post("Catalog/Category/FindCategory/createCategory", {categoryName: "Spec CP tools", ownerPartyId: ORG})
+            const category = rows("mantle.product.category.ProductCategory", {categoryName: "Spec CP tools"})[0]
+            const productCategoryId = category.productCategoryId
+            const stale = post("Catalog/Category/EditCategory/updateCategory", {
+                productCategoryId,
+                categoryName: "Stale",
+                lastUpdatedStamp: String(Number(category.lastUpdatedStamp) - 1000)
+            })
+            const renamed = post("Catalog/Category/EditCategory/updateCategory", {
+                productCategoryId,
+                categoryName: "Spec CP hand tools",
+                lastUpdatedStamp: String(Number(category.lastUpdatedStamp))
+            })
+            const group = post("Catalog/FeatureGroup/FindFeatureGroup/createFeatureGroup", {
+                description: "Spec CP sizes",
+                ownerPartyId: ORG
+            })
+            const productFeatureGroupId = rows("mantle.product.feature.ProductFeatureGroup", {description: "Spec CP sizes"})[0]
+                .productFeatureGroupId
+            const linked = post("Catalog/Category/EditCategory/createProductCategoryFeatGrpAppl", {
+                productCategoryId,
+                productFeatureGroupId
+            })
+            return {
+                made,
+                stale,
+                renamed,
+                group,
+                linked,
+                after: one("mantle.product.category.ProductCategory", {productCategoryId}),
+                links: rows("mantle.product.feature.ProductCategoryFeatGrpAppl", {productCategoryId})
+            }
+        })
+    },
+    then({made, stale, renamed, group, linked, after, links}) {
+        made == "" && group == "" && linked == ""
+        stale.includes("STALE_REVISION")
+        renamed == ""
+        after.categoryName == "Spec CP hand tools" && after.ownerPartyId == ORG
+        links.length == 1
+    }
+})

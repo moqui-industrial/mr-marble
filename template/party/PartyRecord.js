@@ -50,4 +50,31 @@ function organizationFor(partyId, asked, side) {
     return options[0]?.partyId ?? null
 }
 
-;({organizations, organizationFor})
+// A new customer's likely duplicates (Find Customer's Person Customer and Sales Account): Mantle's find#CustomerDuplicates
+// by the form's names and email, unless the form says Create anyway; with candidates an error names them (the form is
+// sent again with Create anyway to create it), else nothing.
+function refuseCustomerDuplicates(p) {
+    if (p.createAnyway === "Y" || p.createAnyway === true) return
+    const out = ec.service
+        .sync()
+        .name("mantle.party.PartyServices.find#CustomerDuplicates")
+        .parameters({
+            organizationPartyId: p.organizationPartyId || null,
+            organizationName: p.organizationName || null,
+            firstName: p.firstName || null,
+            lastName: p.lastName || null,
+            emailAddress: p.emailAddress || null
+        })
+        .call()
+    if (ec.message.hasError()) return
+    const rows = Array.from(out?.duplicateRows ?? [])
+    if (rows.length)
+        ec.message.addError(
+            "DUPLICATE_POSSIBLE: It may be a customer already here: " +
+                rows
+                    .map(row => row.pseudoId + " " + row.supplierName + (row.emailText ? " (" + row.emailText + ")" : ""))
+                    .join("; ") +
+                ". Open it, or check Create anyway."
+        )
+}
+;({organizations, organizationFor, refuseCustomerDuplicates})

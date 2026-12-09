@@ -62,12 +62,17 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <service-call name="mantle.smithy.SmithyIssueServices.check#TaskParty" in-map="{workEffortId:workEffortId, partyId:partyId}" disable-authz="true"/>
             <if condition="ec.message.hasError()"><return/></if>
-            <!-- the user adds themself as a Watcher of a task they see (the page's party check); any other party or role needs the
-                right to change the task (get#TaskAccess) -->
-            <if condition="!(partyId == ec.user.userAccount?.partyId &amp;&amp; roleTypeId == 'Watcher')
-                    &amp;&amp; !ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(workEffortId)"><return/></if>
-            <service-call name="mantle.work.WorkEffortServices.add#WorkEffortParty" in-map="{workEffortId:workEffortId, partyId:partyId,
-                    roleTypeId:(roleTypeId || '_NA_'), statusId:statusId}"/>
+            <!-- the user watches a task they see by following it (follow#Record: a RecordFollower, which get#TaskAccess counts as
+                watching and which entitles to nothing more); any other party or role needs the right to change the task
+                (get#TaskAccess, and add#WorkEffortParty's own check) -->
+            <if condition="partyId == ec.user.userAccount?.partyId &amp;&amp; roleTypeId == 'Watcher'"><then>
+                <service-call name="mantle.party.CommunicationServices.follow#Record"
+                        in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId}"/>
+            </then><else>
+                <if condition="!ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(workEffortId)"><return/></if>
+                <service-call name="mantle.work.WorkEffortServices.add#WorkEffortParty" in-map="{workEffortId:workEffortId, partyId:partyId,
+                        roleTypeId:(roleTypeId || '_NA_'), statusId:statusId}"/>
+            </else></if>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="updateAssignment">

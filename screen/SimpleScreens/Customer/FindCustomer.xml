@@ -20,15 +20,29 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="createPerson"><service-call name="mantle.party.PartyServices.create#Person"/>
         <default-response url="../EditCustomer"/></transition>
+    <!-- A new customer (Person Customer, Sales Account) after Mantle's duplicate search (find#CustomerDuplicates, as Find
+        Supplier's create asks find#SupplierDuplicates): with candidates the create is refused naming them, and the form sent
+        again with Create anyway creates it. -->
     <transition name="createPersonCustomer">
-        <service-call name="mantle.party.PartyServices.create#PersonCustomer" in-map="Object.assign({}, context, {groupTypeEnumIdList:appUserGroupTypeEnumId})"/>
-        <default-response url="../EditCustomer"/>
+        <actions>
+            <script>ec.resource.script('component://mr-marble/template/party/PartyRecord.js').refuseCustomerDuplicates(context)</script>
+            <if condition="ec.message.hasError()"><return/></if>
+            <service-call name="mantle.party.PartyServices.create#PersonCustomer" out-map="context"
+                    in-map="Object.assign({}, context, {groupTypeEnumIdList:appUserGroupTypeEnumId})"/>
+        </actions>
+        <default-response url="../EditCustomer"/><error-response url="."/>
     </transition>
     <transition name="createOrganization"><service-call name="mantle.party.PartyServices.create#Organization"/>
         <default-response url="../EditCustomer"/></transition>
 
-    <transition name="createAccount"><service-call name="mantle.sales.AccountServices.create#Account"/>
-        <default-response url="../EditCustomer"/></transition>
+    <transition name="createAccount">
+        <actions>
+            <script>ec.resource.script('component://mr-marble/template/party/PartyRecord.js').refuseCustomerDuplicates(context)</script>
+            <if condition="ec.message.hasError()"><return/></if>
+            <service-call name="mantle.sales.AccountServices.create#Account" in-map="context" out-map="context"/>
+        </actions>
+        <default-response url="../EditCustomer"/><error-response url="."/>
+    </transition>
     <transition name="createContact"><service-call name="mantle.sales.AccountServices.create#Contact"/>
         <default-response url="../EditCustomer"/></transition>
 
@@ -64,6 +78,8 @@ along with this software (see the LICENSE.md file). If not, see
                         <form-single name="CreatePersonForm" transition="createPersonCustomer"
                                 extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreatePersonCustForm">
                             <field name="roleTypeId"><default-field><hidden/></default-field></field>
+                            <field name="createAnyway"><default-field title="Create anyway" tooltip="Even when it may duplicate a customer already here">
+                                <check><option key="Y" text=" "/></check></default-field></field>
                         </form-single>
                     </container-dialog>
                     <!-- more confusing than helpful, best to always use New Sales Account:
@@ -75,7 +91,10 @@ along with this software (see the LICENSE.md file). If not, see
 
                     <container-dialog id="CreateAccountDialog" button-text="Sales Account (Organization Customer)">
                         <form-single name="CreateAccountForm" transition="createAccount"
-                                extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreateAccountForm"/>
+                                extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreateAccountForm">
+                            <field name="createAnyway"><default-field title="Create anyway" tooltip="Even when it may duplicate a customer already here">
+                                <check><option key="Y" text=" "/></check></default-field></field>
+                        </form-single>
                     </container-dialog>
                     <container-dialog id="CreateContactDialog" button-text="Sales Contact">
                         <form-single name="CreateContactForm" transition="createContact"

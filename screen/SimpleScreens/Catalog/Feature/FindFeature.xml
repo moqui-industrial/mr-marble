@@ -16,8 +16,10 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-include="false">
 
     <transition name="editFeature"><default-response url="../EditFeature"/></transition>
-    <transition name="createFeature"><service-call name="mantle.product.ProductServices.create#ProductFeature"/>
-        <default-response url="../EditFeature"/></transition>
+    <!-- a new feature through Mantle (store#CatalogMaster: catalog edit, owned by the organization chosen or the active one) -->
+    <transition name="createFeature"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster" out-map="context"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productFeatureTypeEnumId,description,numberSpecified,numberUomId,defaultAmount,defaultSequenceNum,abbrev,idCode,ownerPartyId', {kind:'feature'})"/>
+        <default-response url="../EditFeature"/><error-response url="."/></transition>
 
     <actions>
         <entity-find entity-name="mantle.product.feature.ProductFeature" list="featureList" cache="false">

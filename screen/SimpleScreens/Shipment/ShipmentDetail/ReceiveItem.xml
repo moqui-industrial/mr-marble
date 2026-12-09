@@ -25,7 +25,8 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a purchase receipt's line through mantle.shipment.WarehouseTaskServices.receive#ShipmentStock (MR-Upgrade §6.1, §6.3 A):
         STOCK_RECEIVE, the facility scope, the over-receipt tolerance, the lot and serial policy, quarantine and the receipt
         steps, the closed period; the status, owner, pool, cost and container are the policy's and the order's, not entered.
-        A return or a transfer keeps Mantle's receive#ShipmentProduct: their receipts are the Returns and Transfers ports'. -->
+        A customer return's line goes through receive#ReturnItems and a transfer's through receive#TransferStock (template/
+        shipment/StockMoves.js), each with the form's operation key; another kind keeps receive#ShipmentProduct. -->
     <transition name="receive">
         <actions>
             <entity-find-one entity-name="mantle.shipment.Shipment" value-field="receiveShipment"/>
@@ -43,7 +44,18 @@ along with this software (see the LICENSE.md file). If not, see
                         + received.result.locationSeqId : ''}; ${received.result.remainingQuantity} still due</message>
                 <if condition="received.result.putawayExplanation">
                     <message type="info">Putaway: ${received.result.putawayExplanation}</message></if>
-            </then><else>
+            </then><else-if condition="receiveShipment?.shipmentTypeEnumId == 'ShpTpSalesReturn'">
+                <!-- a customer return's line: the Warehouse return receipt (receive#ReturnItems with the form's key: into
+                    quarantine with its inspection), the quantity spread over the product's return items -->
+                <script>ec.resource.script('component://mr-marble/template/shipment/StockMoves.js').receiveReturn({operationKey,
+                    shipmentId, productId, quantityAccepted, quantityRejected, rejectionReasonEnumId, lotNumber,
+                    expirationDate: expirationDate || null, locationSeqId,
+                    serialNumbers: String(serialNumbers || serialNumber || '').split(/[\r\n,]+/).map(value =&gt; value.trim()).filter(Boolean)})</script>
+            </else-if><else-if condition="receiveShipment?.shipmentTypeEnumId == 'ShpTpTransfer'">
+                <!-- a transfer's line at its destination: receive#TransferStock (the issued stock in transit, its cost and lot) -->
+                <script>ec.resource.script('component://mr-marble/template/shipment/StockMoves.js').receiveTransfer({operationKey,
+                    shipmentId, productId, quantityAccepted, quantityRejected, rejectionReasonEnumId, locationSeqId})</script>
+            </else-if><else>
                 <service-call name="mantle.shipment.ShipmentServices.receive#ShipmentProduct" in-map="context"/>
             </else></if>
         </actions>
@@ -68,7 +80,9 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="shipmentItem == null"><return error="true" message="Shipment ${shipmentId} item ${productId} not found"/></if>
 
         <service-call name="mantle.shipment.ShipmentServices.get#ShipmentDisplayInfo" in-map="{shipmentId:shipmentId}" out-map="context"/>
-        <set field="isPurchaseReceipt" from="shipment?.shipmentTypeEnumId == 'ShpTpPurchase'"/>
+        <!-- a purchase, return or transfer receipt is the Warehouse's: the status, owner, pool, cost and container are its
+            policy's, not entered -->
+        <set field="isPurchaseReceipt" from="['ShpTpPurchase', 'ShpTpSalesReturn', 'ShpTpTransfer'].includes(shipment?.shipmentTypeEnumId)"/>
         <set field="receiveKey" from="'receive-' + ec.user.randomString(24)"/>
         <service-call name="org.moqui.impl.BasicServices.find#Enumeration" in-map="{enumTypeId:'RejectionReason'}" out-map="reasonOut"/>
         <set field="facilityId" from="shipmentRouteSegmentList?.length ? shipmentRouteSegmentList[shipmentRouteSegmentList.length-1].destinationFacilityId : null"/>

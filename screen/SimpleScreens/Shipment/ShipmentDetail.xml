@@ -36,9 +36,12 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateShipment"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentAndRouteSegment"/>
         <default-response url="."/></transition>
 
+    <!-- Set Scheduled through Mantle (schedule#Shipment: the warehouse permissions, the facility scope, the shipment's
+        lastUpdatedStamp) -->
     <transition name="scheduleShipment">
-        <service-call name="update#mantle.shipment.Shipment" in-map="{shipmentId:shipmentId, statusId:'ShipScheduled'}"/>
-        <default-response url="."/></transition>
+        <service-call name="mantle.shipment.WarehouseTaskServices.schedule#Shipment"
+                in-map="{shipmentId:shipmentId, lastUpdatedStamp:lastUpdatedStamp}"/>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="packShipment"><service-call name="mantle.shipment.ShipmentServices.pack#Shipment"/>
         <default-response url="."/></transition>
     <!-- Ship (MR-Upgrade §6.1, §6.8 A): a sales shipment through the Warehouse posting guard, which ships only when ready
@@ -55,13 +58,20 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="receiveAll" location="component://mr-marble/template/shipment/ShipmentReceive.xml"/>
     <transition-include name="finishReceipt" location="component://mr-marble/template/shipment/ShipmentReceive.xml"/>
     <transition-include name="draftBill" location="component://mr-marble/template/shipment/ShipmentReceive.xml"/>
-    <!-- a return or a transfer received whole: Mantle's receive#EntireShipment, which receive#ExpectedShipment does not take
-        (it receives purchase receipts only); their receipts are the Returns and Transfers ports' -->
+    <!-- a customer return or a transfer received whole through Mantle's Warehouse receipts (template/shipment/StockMoves.js
+        receiveAll): each product's quantity left, a return's through receive#ReturnItems (into quarantine, inspected), a
+        transfer's through receive#TransferStock, each with an operation key of the page's render; another kind of incoming
+        shipment keeps receive#EntireShipment -->
     <transition name="receiveEntireShipment"><actions>
         <entity-find-one entity-name="mantle.shipment.Shipment" value-field="wholeShipment"/>
         <if condition="wholeShipment?.shipmentTypeEnumId == 'ShpTpPurchase'">
             <return error="true" message="A purchase receipt is received with Receive all as expected"/></if>
-        <service-call name="mantle.shipment.ShipmentServices.receive#EntireShipment" in-map="{shipmentId:shipmentId}"/>
+        <if condition="['ShpTpSalesReturn', 'ShpTpTransfer'].includes(wholeShipment?.shipmentTypeEnumId)"><then>
+            <script>ec.resource.script('component://mr-marble/template/shipment/StockMoves.js').receiveAll(wholeShipment,
+                operationKey || ('receive-all-' + shipmentId + '-' + ec.user.randomString(12)))</script>
+        </then><else>
+            <service-call name="mantle.shipment.ShipmentServices.receive#EntireShipment" in-map="{shipmentId:shipmentId}"/>
+        </else></if>
     </actions><default-response url="."/></transition>
     <transition name="cancelShipment"><service-call name="mantle.shipment.ShipmentServices.cancel#Shipment"/>
         <default-response url="."/></transition>
@@ -91,10 +101,13 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="org.moqui.mail.EmailServices.send#EmailMessage" in-map="{emailMessageId:emailMessageId}"/>
     </actions><default-response url="."/></transition>
 
-    <transition name="createShipmentParty"><service-call name="create#mantle.shipment.ShipmentParty"/>
-        <default-response url="."/></transition>
-    <transition name="deleteShipmentParty"><service-call name="delete#mantle.shipment.ShipmentParty"/>
-        <default-response url="."/></transition>
+    <!-- the shipment's parties through Mantle (store#ShipmentParty: the warehouse permissions, the facility scope) -->
+    <transition name="createShipmentParty"><service-call name="mantle.shipment.WarehouseTaskServices.store#ShipmentParty"
+            in-map="{shipmentId:shipmentId, partyId:partyId, roleTypeId:roleTypeId}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="deleteShipmentParty"><service-call name="mantle.shipment.WarehouseTaskServices.store#ShipmentParty"
+            in-map="{shipmentId:shipmentId, partyId:partyId, roleTypeId:roleTypeId, remove:'Y'}"/>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition name="createContent"><service-call name="mantle.shipment.ShipmentServices.create#ShipmentContent"/>
         <default-response url="."/></transition>
@@ -435,11 +448,14 @@ along with this software (see the LICENSE.md file). If not, see
             z Audit, w Receive all, F Finish (the receipt or the pick, docs/Codes-and-Keys.md); a shipment's own: M Short
             pick, b Pack, t Tracking, D Un-Ship -->
         <container id="ShipmentStatusActions" style="m-action-row">
-            <link url="scheduleShipment" text="Set Scheduled" btn-type="success" condition="shipment.statusId == 'ShipInput'"/>
+            <link url="scheduleShipment" text="Set Scheduled" btn-type="success" condition="shipment.statusId == 'ShipInput'"
+                    parameter-map="{lastUpdatedStamp:shipment.lastUpdatedStamp}"/>
             <section-include name="ReceiveActionsSection" location="component://mr-marble/template/shipment/ShipmentReceive.xml"/>
             <section name="ReceiveWholeSection" condition="!isPurchaseReceipt &amp;&amp; ((isIncoming &amp;&amp; ['ShipScheduled', 'ShipPacked', 'ShipShipped'].includes(shipment.statusId)) ||
-                    (isTransfer &amp;&amp; shipment.statusId == 'ShipShipped'))"><widgets>
-                <link url="receiveEntireShipment" text="Receive Entire Shipment" confirmation="Receive full quantity of all items with defaults?"/>
+                    (isTransfer &amp;&amp; shipment.statusId == 'ShipShipped'))"><actions>
+                <set field="receiveEntireKey" from="'receive-all-' + ec.user.randomString(24)"/></actions><widgets>
+                <link url="receiveEntireShipment" text="Receive Entire Shipment" confirmation="Receive full quantity of all items with defaults?"
+                        parameter-map="{operationKey:receiveEntireKey}"/>
             </widgets></section>
             <section-include name="PickActionsSection" location="component://mr-marble/template/shipment/ShipmentPicking.xml"/>
             <section-include name="PutBackActionSection" location="component://mr-marble/template/shipment/ShipmentPicking.xml"/>

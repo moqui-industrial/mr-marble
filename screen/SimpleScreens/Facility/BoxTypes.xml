@@ -15,10 +15,14 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Box Types" default-menu-include="false">
 
-    <transition name="createBoxType"><service-call name="create#mantle.shipment.ShipmentBoxType"/>
-        <default-response url="."/></transition>
-    <transition name="updateBoxType"><service-call name="update#mantle.shipment.ShipmentBoxType"/>
-        <default-response url="."/></transition>
+    <!-- box types through Mantle (store#ShipmentBoxType: FACILITY_EDIT, a type another organization uses changed only with
+        every organization's scope; a change at the row's lastUpdatedStamp; only the fields a form gave) -->
+    <transition name="createBoxType"><service-call name="mantle.shipment.PackagingServices.store#ShipmentBoxType"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'pseudoId,description,gatewayBoxId,dimensionUomId,boxLength,boxWidth,boxHeight,weightUomId,boxWeight,defaultGrossWeight,boxCapacity,capacityUomId', {isNew:'Y'})"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateBoxType"><service-call name="mantle.shipment.PackagingServices.store#ShipmentBoxType"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'shipmentBoxTypeId,pseudoId,description,gatewayBoxId,dimensionUomId,boxLength,boxWidth,boxHeight,weightUomId,boxWeight,defaultGrossWeight,boxCapacity,capacityUomId,lastUpdatedStamp')"/>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition name="BoxTypes.pdf">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Facility/PrintBoxTypes" url-type="plain">
@@ -80,6 +84,7 @@ along with this software (see the LICENSE.md file). If not, see
             </entity-find>
 
             <field name="shipmentBoxTypeId"><default-field><hidden/></default-field></field>
+            <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
 
             <field name="pseudoId">
                 <header-field title="ID" show-order-by="case-insensitive"><text-find hide-options="true"/></header-field>

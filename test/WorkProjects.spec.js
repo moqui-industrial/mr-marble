@@ -281,3 +281,38 @@ feature(
         }
     }
 )
+
+feature("Party Time lists a person's time through find#TimeEntries with its header filters applied", {
+    when() {
+        make("mantle.work.time.TimeEntry", {
+            timeEntryId: "SPEC_WP_TE_NOCLIENT",
+            partyId: WORK,
+            rateTypeEnumId: "RatpStandard",
+            fromDate: new Date(Date.now() - DAY),
+            thruDate: new Date(Date.now() - DAY + 3600000),
+            hours: 1,
+            comments: "Wp spec hour of no client"
+        })
+        login(WORK.toLowerCase())
+        try {
+            // the one render: the employer filter leaves the entry of no client out
+            const page = sys(() =>
+                String(
+                    ec.screen
+                        .makeTest()
+                        .rootScreen(webroot)
+                        .render("apps/marble/Party/PartyTimeEntries", {partyId: WORK, clientPartyId: CLIENT}, "get").output || ""
+                )
+            )
+            return {page}
+        } finally {
+            ec.message.clearAll()
+            login("john.doe")
+        }
+    },
+    then({page}) {
+        !page.includes("Error rendering") && !page.includes("Exception in render")
+        page.includes("Wp spec task")
+        !page.includes("Wp spec hour of no client")
+    }
+})

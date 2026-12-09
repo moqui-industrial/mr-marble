@@ -32,8 +32,8 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- A bank line is reconciled with one of its candidates (plan/MR-Upgrade.md §6.11): a payment, deposit or ledger entry of
         the same bank, direction and amount dated near the line, as Mantle's find#BankLineCandidates lists them, never a typed
         id; reconcile#BankLine checks under the line's lock that it is still open and the record still a candidate, and
-        BANK_RECONCILE. Not reconciled takes a reason; it and Unreconcile check BANK_RECONCILE for the bank first
-        (check#BankAccess), as BOSS's bank account screen does. -->
+        BANK_RECONCILE. Not reconciled takes a reason; it and Unreconcile are checked for BANK_RECONCILE in the bank's
+        organization by Mantle (check#BankAccess). -->
     <transition name="bankLineCandidates" read-only="true">
         <parameter name="fitId"/><parameter name="term"/>
         <actions>
@@ -48,10 +48,10 @@ along with this software (see the LICENSE.md file). If not, see
                 in-map="{paymentMethodId:paymentMethodId, fitId:fitId, candidate:candidate}"/>
         <default-response url="." parameter-map="{fitId:null, candidate:null, moquiFormName:null, submitButton:null}"/>
     </transition>
+    <!-- unreconcile# and noReconcile#PaymentMethodTrans check bank reconciliation in the bank account's organization
+        themselves (check#BankAccess reconcile, for a person's call) -->
     <transition name="unreconcile">
         <actions>
-            <service-call name="mantle.account.ReconciliationServices.check#BankAccess"
-                    in-map="{paymentMethodId:paymentMethodId, need:'reconcile'}"/>
             <service-call name="mantle.account.ReconciliationServices.unreconcile#PaymentMethodTrans"
                     in-map="{paymentMethodId:paymentMethodId, fitId:fitId}"/>
         </actions>
@@ -61,8 +61,6 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <if condition="!String(noReconcileReason ?? '').trim()">
                 <return error="true" message="Give the reason the line is not reconciled"/></if>
-            <service-call name="mantle.account.ReconciliationServices.check#BankAccess"
-                    in-map="{paymentMethodId:paymentMethodId, need:'reconcile'}"/>
             <service-call name="mantle.account.ReconciliationServices.noReconcile#PaymentMethodTrans"
                     in-map="{paymentMethodId:paymentMethodId, fitId:fitId, noReconcileReason:noReconcileReason}"/>
         </actions>
