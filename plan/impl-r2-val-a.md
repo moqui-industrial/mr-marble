@@ -5,7 +5,7 @@ decision: every screen but the lead ones is validated in the terminal only. On a
 `moqui tui --agent` as `marble.sell`, `marble.buy` and `marble.stock` (no ADMIN), each screen at 132 × 43 and 80 × 24,
 its forms, dialogs, row and selection actions and transitions exercised on demo records, and `marble.sell`,
 `marble.buy`, `marble.stock` and `marble.money` refused the areas not theirs. The rows that passed read `TUI (Dec 9)` in
-[MIGRATION-STATUS](MIGRATION-STATUS.md) (73 rows).
+[MIGRATION-STATUS](MIGRATION-STATUS.md) (76 rows).
 
 ## What was checked
 
@@ -24,7 +24,7 @@ its forms, dialogs, row and selection actions and transitions exercised on demo 
 Not marked, so a later pass knows: the print screens (Print Order, Shipment Pick/Pack/Insert/By Package, the load picks,
 Print Box Types: a PDF, the browser's); Order Detail's ReturnItem and Shipment Detail's ReceiveItem and UpdateItemAsset
 dialogs (no fitting demo record); Asset Calendar, Maintenance, Meters, Parties, Registrations, Detail History, Physical
-Quantity, Move Container and Edit Lots (rendered only); Asset Pool (direct writes, below); Box Types and Carrier Ship
+Quantity, Move Container and Edit Lots (rendered only); Box Types and Carrier Ship
 Methods (direct, §11); Facility Calendar; Vendor, which Marble does not mount.
 
 ## Defects found and fixed
@@ -37,16 +37,26 @@ Methods (direct, §11); Facility Calendar; Vendor, which Marble does not mount.
 | Shipment Packages | A package's details a label above each value (eleven lines) | a display form, three a row | StockRecords, one tui render |
 | Picklist Add Shipments | The customer's classes a second line under each row | a column of their own | none: layout only |
 
+## After review (Dec 9)
+
+| Item | Done | Test |
+| --- | --- | --- |
+| Mantle `cancel#Shipment` | a person's call needs a warehouse permission and the shipment's facility, `SHIPMENT_UNSHIP` once shipped (ShipmentRecords.js `requirePersonCancel`) | mr-mantle CancelShipmentGuard |
+| Mantle `create#ReturnFromOrder` | a person's call needs its side's return permission (customer: `SUPPORT_CASE_EDIT` or `RETURN_AUTHORIZE`; supplier: `RETURN_AUTHORIZE`) in the order's organization; the order's customer may ask to return its own order (ReturnHeaders.js `requirePersonFromOrder`) | mr-mantle ReturnFromOrderGuard |
+| Asset pools | Find and Edit Asset Pool through `store#AssetPool`, `store#AssetPoolParty`, `store#AssetPoolStore` with a reason; members ended, not deleted; a store already in the pool refused by name | StockRecords |
+| Buy and returns | MarbleErpBuy holds the Return screens (authz and bundle) | MarbleAccess |
+| Small | the new PO's organizations and warehouses the user's; Supplier RMA on a supplier return only; the weigh message's unit `lb`; a held asset "none available" | StockRecords, PartyReturnRecords |
+
+Mantle's callers beneath pass both guards, BOSS's PurchasingRecordAccess and CustomerServiceAccess pass, and so do the
+flows that cancel shipments and make returns (OrderToCashBasicFlow, ReturnToResponseBasicFlow, the warehouse and return
+specs). A held asset's ATP field is not a Mantle error: Mantle's reservation finds take available stock only.
+
 ## Left
 
-- **Asset pools** (in §11 Left): Edit and Find Asset Pool write directly, not through Mantle's `store#AssetPool*`
-  (`STOCK_POLICY_MANAGE`, reason); a store already in the pool answers a raw database error.
-- **Mantle**, for its owner: `cancel#Shipment` checks no permission and cancels an outgoing shipment's invoices;
-  `create#ReturnFromOrder` checks none either. A held asset's available quantity reads its on-hand quantity.
-- **Access**: Buy makes a supplier return but has no Return screens (a question).
-- **Small**: the new PO's facility list offers every warehouse (Mantle refuses another organization's); a customer
-  return shows an empty Supplier RMA; Close package's message names the unit by id (`3 WT_lb`); an unknown asset pool id
-  opens an empty form; status words are Mantle's StatusItem descriptions (a PO "Placed by Customer").
+- **Returns by side**: `RETURN_AUTHORIZE` is both sides' permission in Mantle, so a Buy user may act on its
+  organization's customer returns (§11 Left).
+- **Small**: an unknown asset pool id opens an empty form; status words are Mantle's StatusItem descriptions (a PO
+  "Placed by Customer", kept by decision).
 - **Framework** (for mr-moqui): the agent's `set` on a radio is refused and `do` sends it back to `set` (keys work);
   `key S` (a capital screen key) does nothing where `type S` works; a dynamic drop-down with one choice is left empty
   (Vendor Org, Tracking's package); `field-row-big` draws the title of a row whose fields are all ignored and stacks a
@@ -56,5 +66,7 @@ Methods (direct, §11); Facility Calendar; Vendor, which Marble does not mount.
 
 ## Tests
 
-`./moq test mr-marble --spec OrderDetailActions` (5 features) and `--spec StockRecords` (9 features), both passing, each
-failing without its fix; `moqui lint --screens`: nothing in the changed screens.
+`./moq test mr-marble`: every spec passing within its budget (OrderDetailActions, StockRecords, MarbleAccess and
+PartyReturnRecords carry this batch's checks, each failing without its fix); mr-mantle CancelShipmentGuard and
+ReturnFromOrderGuard with the flows that call the two services; mr-boss PurchasingRecordAccess and
+CustomerServiceAccess; `moqui lint --screens`: nothing new in the changed screens.

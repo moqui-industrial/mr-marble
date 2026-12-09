@@ -261,9 +261,9 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Asset/Asset/FindSummary/PhysicalQuantity` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/MoveAsset` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Asset/SelectAsset` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Asset/AssetPool` | [x] | [ ] |
-| `SimpleScreens/Asset/AssetPool/EditAssetPool` | [x] | [ ] |
-| `SimpleScreens/Asset/AssetPool/FindAssetPool` | [x] | [ ] |
+| `SimpleScreens/Asset/AssetPool` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/AssetPool/EditAssetPool` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/AssetPool/FindAssetPool` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Container` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Container/EditContainer` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Container/FindContainer` | [x] | TUI (Dec 9) |
