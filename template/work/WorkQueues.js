@@ -75,13 +75,58 @@ const READY_SQL =
     UNBILLED_WHERE +
     " AND UTS.STATUS_ID = 'TmshApproved')"
 
+// The projects with the user's own unbilled time (and, for To bill, on their own approved timesheets), by queries bound to the
+// user's party: for one who does not manage money, who sees only their own time. Bounded by one person's projects.
+function ownUnbilledProjectIds(ready) {
+    const me = ec.user.userAccount?.partyId
+    if (!me) return []
+    const wasDisabled = ec.artifactExecution.disableAuthz()
+    try {
+        let find = ec.entity
+            .find("mantle.work.time.TimeEntryAndWorkEffort")
+            .condition("partyId", me)
+            .condition("invoiceId", "is-null", null)
+            .condition("thruDate", "is-not-null", null)
+            .condition(
+                cf.makeCondition(
+                    [
+                        cf.makeCondition("rateTypeEnumId", "is-null", null),
+                        cf.makeCondition("rateTypeEnumId", "not-equals", "RatpNoCharge")
+                    ],
+                    "or"
+                )
+            )
+        if (ready) {
+            const sheets = Array.from(
+                ec.entity
+                    .find("mantle.work.time.Timesheet")
+                    .condition("partyId", me)
+                    .condition("statusId", "TmshApproved")
+                    .selectField("timesheetId")
+                    .list()
+            ).map(row => row.timesheetId)
+            if (!sheets.length) return []
+            find = find.condition("timesheetId", "in", sheets)
+        }
+        const rows = Array.from(find.selectField("workEffortId,rootWorkEffortId").distinct(true).limit(2000).list())
+        return [...new Set(rows.map(row => row.rootWorkEffortId || row.workEffortId).filter(Boolean))]
+    } finally {
+        if (!wasDisabled) ec.artifactExecution.enableAuthz()
+    }
+}
+
 // The condition of the unbilled queues (null when neither is asked): unbilledTime, a project with unbilled time; readyToBill,
-// one with time ready to bill
-function unbilledCondition(parameters) {
+// one with time ready to bill. For one who manages money every person's time (one SQL condition); for anyone else only their
+// own (money false: ownUnbilledProjectIds, bound to their party).
+function unbilledCondition(parameters, money = true) {
     const p = parameters || {}
-    if (p.readyToBill === "true") return cf.makeConditionWhere(READY_SQL)
-    if (p.unbilledTime === "true") return cf.makeConditionWhere(UNBILLED_SQL)
-    return null
+    const ready = p.readyToBill === "true"
+    if (!ready && p.unbilledTime !== "true") return null
+    if (!money) {
+        const ids = ownUnbilledProjectIds(ready)
+        return cf.makeCondition("workEffortId", "in", ids.length ? ids : ["_NA_"])
+    }
+    return cf.makeConditionWhere(ready ? READY_SQL : UNBILLED_SQL)
 }
 
 // a number, of a decimal or a number

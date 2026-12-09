@@ -110,3 +110,12 @@ Summary), short and stable; boxes in a section-iterate (a package, an item, a fi
   Find Run's selection) ask Mantle's new `ProductionServices.get#RunKind` (`legacyRun`: no BOM and no run lines) through
   `template/work/RunKind.js`, so a released work order with lines and no BOM (BOSS_WH_RUN) shows as a production order and the
   legacy forms refuse it. StockRecords' legacy-run feature checks both kinds and the legacy form's refusal.
+- **Second review.** Edit Run's legacy form and status links go through Mantle's new `update#LegacyRun` (name, description,
+  dates, hours, status by the flow, in the run's organization or its facility's; a change of its facility, owner or BOM is
+  `FIELD_FIXED`); the form shows the facility as text. `pack#ShipmentItemSource` (the Items tab's `packItemSource`) has the
+  person check of `pack#ShipmentProduct`, from its source line's shipment. The unbilled queues of one who does not manage
+  money find only the projects of their own unbilled time, by an entity query bound to their party (the framework's raw SQL
+  condition takes no bound parameter from a script, so the subquery is the money manager's only); bounded by one person's
+  projects. Specs: ProductionLegacyRuns 3/3 and PackShipmentProductGuard 2/2 (mr-mantle); StockRecords (another
+  organization's update refused, facility and BOM changes refused) and WorkProjects (the member finds only their own
+  project, the manager both); the Mantle and BOSS production and packing specs 297/297; mr-marble 143/143 (15.5 s).

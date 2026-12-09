@@ -660,14 +660,31 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 workEffortId: "SPEC_SR_LINED",
                 workEffortName: "Renamed by the legacy form"
             })
-            const outsider = asUser(OTHER_MAKE, () =>
-                post("Manufacturing/Run/EditRun/storeEquipment", {
+            // the legacy form (update#LegacyRun): its name changes, its facility and BOM never
+            const renamed = post("Manufacturing/Run/EditRun/updateRun", {
+                workEffortId: run.workEffortId,
+                workEffortName: "Spec legacy line run renamed"
+            })
+            const moved = post("Manufacturing/Run/EditRun/updateRun", {
+                workEffortId: run.workEffortId,
+                facilityId: OTHER_FACILITY
+            })
+            const bomSet = post("Manufacturing/Run/EditRun/updateRun", {
+                workEffortId: run.workEffortId,
+                productBomId: "SPEC_SR_ANY"
+            })
+            const outsider = asUser(OTHER_MAKE, () => ({
+                equipment: post("Manufacturing/Run/EditRun/storeEquipment", {
                     workEffortId: run.workEffortId,
                     operationKey: "spec-sr-eq-other",
                     expectedRevision: revision(),
                     assetId: "SPEC_SR_EQ1"
+                }),
+                update: post("Manufacturing/Run/EditRun/updateRun", {
+                    workEffortId: run.workEffortId,
+                    workEffortName: "Renamed elsewhere"
                 })
-            )
+            }))
             return {
                 created,
                 run,
@@ -677,6 +694,10 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 released,
                 started,
                 outsider,
+                renamed,
+                moved,
+                bomSet,
+                after: one("mantle.work.effort.WorkEffort", {workEffortId: run.workEffortId}),
                 legacyKind,
                 linedKind,
                 linedLegacyEdit,
@@ -696,6 +717,10 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
         released,
         started,
         outsider,
+        renamed,
+        moved,
+        bomSet,
+        after,
         legacyKind,
         linedKind,
         linedLegacyEdit,
@@ -713,6 +738,8 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
         started.includes("LEGACY_RUN") && statusId == run.statusId
         legacyKind == false && linedKind == true
         linedLegacyEdit.includes("PRODUCTION_ORDER") && linedName == "Spec lined work order"
-        outsider != ""
+        outsider.equipment != "" && outsider.update.includes("RECORD_UNAVAILABLE")
+        renamed == "" && moved.includes("FIELD_FIXED") && bomSet.includes("FIELD_FIXED")
+        after.workEffortName == "Spec legacy line run renamed" && after.facilityId == FACILITY && after.productBomId == null
     }
 })

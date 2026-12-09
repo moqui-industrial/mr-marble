@@ -34,17 +34,19 @@ along with this software (see the LICENSE.md file). If not, see
             // the cross-project unbilled queues (Unbilled, To bill: WorkQueues.js unbilledCondition, one query with the list's
             // visibility); a listed project's hours only when one is shown
             const workQueues = ec.resource.script('component://mr-marble/template/work/WorkQueues.js')
+            // one who does not manage money sees only their own time (WorkQueues.js unbilledCondition)
+            const money = workQueues.managesMoney()
             queueLinks = listFind.queueLinks(
                 [{id: 'MARBLE_PRJ_ACTIVE', label: 'Active'}, {id: 'MARBLE_PRJ_HELD', label: 'On hold'},
                     {id: 'MARBLE_PRJ_UNBILLED', label: 'Unbilled'}, {id: 'MARBLE_PRJ_TO_BILL', label: 'To bill'}], formListFindId,
                 (id) => listFind.queueFind('mantle.work.effort.WorkEffort', id, {keyFields: 'workEffortId',
                     more: (p, find) => find.condition('workEffortTypeEnumId', 'WetProject').condition(projectVisibleCondition)
-                        .condition(workQueues.unbilledCondition(p))}).count(),
+                        .condition(workQueues.unbilledCondition(p, money))}).count(),
                 {cacheName: 'FindProject'})
             projectListCondition = listFind.quickCondition(quickFilter, ['workEffortId', 'workEffortName'], [])
-            projectUnbilledCondition = workQueues.unbilledCondition({unbilledTime, readyToBill})
+            projectUnbilledCondition = workQueues.unbilledCondition({unbilledTime, readyToBill}, money)
             unbilledShown = unbilledTime == 'true' || readyToBill == 'true'
-            billShown = unbilledShown && workQueues.managesMoney()
+            billShown = unbilledShown && money
         ]]></script>
     </actions>
     <widgets>

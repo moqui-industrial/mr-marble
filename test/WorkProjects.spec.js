@@ -365,7 +365,7 @@ feature(
 
 // the non-manager's path of the unbilled queue: a member of the project's organization with every project of it in view but no
 // money rights (no TIME_ENTRY_RATE) sees only the hours find#TimeEntries shows them (their own entry, not the Work user's
-// entry without a rate), and gets no Bill link (check#Money)
+// entry without a rate), finds only the projects of their own unbilled time, and gets no Bill link (check#Money)
 feature("the unbilled queue for a member who does not manage money: only the hours find#TimeEntries shows, no Bill link", {
     when() {
         sys(() => {
@@ -426,13 +426,54 @@ feature("the unbilled queue for a member who does not manage money: only the hou
                 thruDate: new Date(Number(from) + 2 * 3600000),
                 hours: 2
             })
+            // a second project of the organization with only the Work user's approved, unbilled time
+            make("mantle.work.effort.WorkEffort", {
+                workEffortId: "SPEC_WP_PRJ2",
+                workEffortTypeEnumId: "WetProject",
+                workEffortName: "Wp spec second project",
+                statusId: "WeInProgress",
+                visibilityEnumId: "WevWorkGroup",
+                ownerPartyId: ORG
+            })
+            const sheetFrom = new Date(Date.now() - 30 * DAY)
+            make("mantle.work.time.TimeEntry", {
+                timeEntryId: "SPEC_WP_TE_PRJ2",
+                timesheetId: SHEET,
+                partyId: WORK,
+                workEffortId: "SPEC_WP_PRJ2",
+                clientPartyId: CLIENT,
+                rateTypeEnumId: "RatpStandard",
+                fromDate: sheetFrom,
+                thruDate: new Date(Number(sheetFrom) + 3600000),
+                hours: 1,
+                clientHourRate: 100
+            })
         })
         // as the screen calls them, under its authorization
         const asScreen = (userId, run) =>
             asUser(userId, () => ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Project.xml", run))
         const queues = () => ec.resource.script("component://mr-marble/template/work/WorkQueues.js")
-        const member = asScreen(MEMBER, () => ({money: queues().managesMoney(), row: queues().projectUnbilled(PROJECT, false)}))
-        const manager = asScreen(WORK, () => ({money: queues().managesMoney(), row: queues().projectUnbilled(PROJECT, true)}))
+        // the projects the To bill queue finds: the member's own time only, the manager's everyone's
+        const toBill = money =>
+            sys(() =>
+                Array.from(
+                    ec.entity
+                        .find("mantle.work.effort.WorkEffort")
+                        .condition("workEffortId", "in", [PROJECT, "SPEC_WP_PRJ2"])
+                        .condition(queues().unbilledCondition({readyToBill: "true"}, money))
+                        .list()
+                )
+                    .map(row => row.workEffortId)
+                    .sort()
+            )
+        const member = asScreen(MEMBER, () => {
+            const money = queues().managesMoney()
+            return {money, row: queues().projectUnbilled(PROJECT, money), found: toBill(money)}
+        })
+        const manager = asScreen(WORK, () => {
+            const money = queues().managesMoney()
+            return {money, row: queues().projectUnbilled(PROJECT, money), found: toBill(money)}
+        })
         return {member, manager}
     },
     then({member, manager}) {
@@ -440,5 +481,7 @@ feature("the unbilled queue for a member who does not manage money: only the hou
         member.row.hours == 2 && member.row.readyHours == 2
         manager.money == true
         manager.row.hours == 3 && manager.row.readyHours == 3
+        JSON.stringify(member.found) == JSON.stringify([PROJECT])
+        JSON.stringify(manager.found) == JSON.stringify([PROJECT, "SPEC_WP_PRJ2"])
     }
 })
