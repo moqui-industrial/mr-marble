@@ -98,10 +98,34 @@ Period of a fiscal year has **Close year** (`C`): `close#Year`, a result per per
 ## Left
 
 - See MR-Upgrade §11 Left (the Ledger, Stock and shipping, Returns and parties, Catalog and Work bullets).
-- Seen on the way, framework: `find(entity, {pk, otherField}).one()` ignored the non-key field (an `Enumeration` found by
-  `enumId` with a wrong `enumTypeId`); Mantle's `Journals.js` now reads by key and compares.
-- Party Time's header filters Mantle does not take (facility, position class, rate type, Mod, comments, invoices) no
-  longer narrow the list.
+## After review
+
+- **Product moves once.** New Mantle `WarehouseTaskServices.move#ProductStock` (`ProductMoves.js`): the plan (each
+  asset and its quantity) is fixed at the first run and kept under the operation key in its own transaction before any
+  move; a retry runs the same plan, each `move#Stock` answering its first result. Quick Move and Select Asset call it.
+- **A new task.** In a project, one who works in it (`get#ProjectAccess` update: a member or a manager, never a client,
+  as BOSS Projects' quick add); of no project, a personal task (owner or assignee) or a manager of its owner's
+  organization; under a parent, one who may change the parent. `create#SimpleTask` runs the same check.
+- **Watching.** A watcher follows the task (`follow#Record`, a `RecordFollower`); `add#WorkEffortParty` no longer takes a
+  viewer's Watcher, and checks a project's milestone or event by the project's rule and an event by its owner or its
+  parties.
+- **REST wrappers.** `getOrCreate#FinancialAccount` checks payment edit in the organization for a person and finds only
+  its accounts; `post#ReverseAcctgTrans` needs GL posting there (`requirePersonPost`); `move#AcctgTransEntry` needs an
+  organization the user works for.
+- **Stale guards.** Required by `change#ShipmentLoadStatus`, `store#CatalogMaster`'s changes, the new
+  `schedule#Shipment`, and a person's `update#FinancialAccount`.
+- **Roles.** Added (`ensure#PartyRole`, a person's call) and removed by the role's kind: employment's `PEOPLE_HR_EDIT`,
+  sales `SALES_ACCOUNT_EDIT`, supplier `SUPPLIER_PROFILE_EDIT`, else `CONTACT_ADMIN`; `OrgInternal` and an internal
+  organization's roles `ADMIN`'s only. Mantle's own callers (a hire, an onboarding) pass.
+- **Catalog rollup.** Checked on both categories: a shared parent's tree needs `PRODUCT_CATALOG_ADMIN`.
+- **Party Time.** `find#TimeEntries` takes the facility, position class, rate type and Mod filters and sorts by every
+  column the list offers; the list applies them all.
+- **Direct writes left in touched screens.** Set Scheduled is `schedule#Shipment`, a shipment's parties
+  `store#ShipmentParty`, a picklist's equipment comments `store#ShipmentLoadAssignment`, a vendor's representative
+  `set#VendorRepresentative`, a party's setting removal `remove#PartySetting` (all new in Mantle); Picklist Detail's
+  unused assignment update is gone.
+- Nits: `close#Year` reports where it stopped (`refusedTimePeriodId`, `refusal`, a warning); `store#Batch` refuses the
+  error journal type; `PostedLedgerEdit`'s holder works for the books' organization.
 
 ## Tests
 
@@ -119,3 +143,8 @@ Period of a fiscal year has **Close year** (`C`): `close#Year`, a result per per
   mr-boss, mr-pass: 545 of 545, mr-mantle 83.6 s, mr-boss 31.0 s); mr-marble's whole regression suite, 129 of 129 in 39
   specs, 13.4 s of its 22 s budget.
 - `moqui lint --screens`: no new flagged site, XSD warning, extension anchor or key warning against the main checkout.
+- After review: the new specs and the changed callers' specs of mr-mantle, mr-boss and mr-pass (127 specs, every BOSS spec
+  of the Mantle services changed: accounting, banking, products, warehouse, maintenance, people, Commons, Projects, Smithy):
+  1223 features, 1214 passed, 7 skipped; the two failures (`FinancialAccountServices`' person update without a stamp,
+  BOSS `WorkItems`' closed project expecting `PROJECT_CLOSED`) fixed and passing alone. mr-marble's whole suite 129 of
+  129 (26.6 s of feature time at a load average of 17; 13.4 s in the quieter run before). `lint --screens` clean.

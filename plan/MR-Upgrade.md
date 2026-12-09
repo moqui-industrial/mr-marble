@@ -785,13 +785,15 @@ the project billing services, and the generic order batch (new). Added in Mantle
   selection on Physical Inventory, Find Run or Find Picklist. Legacy runs keep their direct writes (D6); production
   equipment and parties are not ported; return labels are per package. Receive Entire Shipment of a return or a
   transfer takes no lot or serial (a tracked line is received in its dialog); Edit Container's Pick & Move and a
-  load's equipment statuses keep the legacy services.
+  load's equipment statuses keep the legacy services. `store#FacilityLocation`, `store#ShipmentBoxType` and
+  `store#CarrierShipmentMethod` check a change's `lastUpdatedStamp` only when it is given (Marble always gives it):
+  BOSS's Locations, Box types and Carriers read models carry no stamp to post.
 - **Returns and parties.** Return exceptions are only decided here; Find Return's Approve without a policy is refused;
-  agreements and duplicates side by side (C); roles are added through `ensure#PartyRole`, which checks nothing.
+  agreements and duplicates side by side (C). `store#PartySetting` checks the value only (BOSS Insights' settings
+  call it), though its removal is `CONTACT_ADMIN`'s.
 - **Catalog.** The category tree's guarded move (C); the other direct writes of [impl-catalog](impl-catalog.md)'s
   list (identifications', unit dimensions', meters' and maintenance deletes, other association types, store fields).
-- **Work.** `create#SimpleTask` (BOSS Commons' quick create) is a Mantle service and passes the stack rule; no
-  cross-project unbilled queue; Request Resolve and Convert, rates' which-rate, task labels and repeat (C).
+- **Work.** No cross-project unbilled queue; Request Resolve and Convert, rates' which-rate, task labels and repeat (C).
   (Marble's TUI worklist is empty: the calendars and Project Summary's bars have terminal texts, [impl-terminal](impl-terminal.md).)
 - **Money group and bank files.** A bank's payment files (Party › Payment Method › Files) are guarded and denied to
   Setup, but a Money member cannot open them either (the Party screens above them read the payment method without a
