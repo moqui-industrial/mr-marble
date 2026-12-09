@@ -582,14 +582,15 @@ along with this software (see the LICENSE.md file). If not, see
                 </container>
             </widgets></section>
 
-            <container type="dl" style="dl-horizontal">
-                <label text="Store" type="dt" condition="productStore != null"/>
-                <label text="${productStore.productStoreId}: ${productStore.storeName}" type="dd" condition="productStore != null"/>
-                <label text="Shipping Gateway" type="dt" condition="shippingGatewayConfig != null"/>
-                <label text="${shippingGatewayConfig.description}" type="dd" condition="shippingGatewayConfig != null"/>
-                <label text="Order Ship By" type="dt"/>
-                <label text="${orderCarrierShipmentMethod?.description ? orderCarrierShipmentMethod.description : (orderCarrierDetail ? orderCarrierDetail.pseudoId : 'N/A') + ' ' + (orderShipmentMethodEnum ? orderShipmentMethodEnum.description : 'None')}" type="dd"/>
-            </container>
+            <!-- label and value on a line in both clients (a dl's dt and dd are a line each in the terminal) -->
+            <form-single name="ShipmentStoreInfo">
+                <field name="productStoreId"><conditional-field title="Store" condition="productStore != null">
+                    <display text="${productStore.productStoreId}: ${productStore.storeName}" also-hidden="false"/></conditional-field></field>
+                <field name="shippingGatewayConfigId"><conditional-field title="Shipping Gateway" condition="shippingGatewayConfig != null">
+                    <display text="${shippingGatewayConfig.description}" also-hidden="false"/></conditional-field></field>
+                <field name="orderShipBy"><default-field title="Order Ship By">
+                    <display text="${orderCarrierShipmentMethod?.description ? orderCarrierShipmentMethod.description : (orderCarrierDetail ? orderCarrierDetail.pseudoId : 'N/A') + ' ' + (orderShipmentMethodEnum ? orderShipmentMethodEnum.description : 'None')}" also-hidden="false"/></default-field></field>
+            </form-single>
 
             <!-- Main/Header Form -->
             <form-single name="EditShipment" transition="updateShipment" map="shipment">
