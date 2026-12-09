@@ -777,9 +777,7 @@ the project billing services, and the generic order batch (new). Added in Mantle
   recurring orders. The two billing queues are not counted.
 - **Invoices and payments.** Mantle's payment lifecycle takes a trade payment's own moves only: Edit Payment and Bulk
   Checks offer or report Mantle's refusal for a payment made for an invoice or already applied (its settlement's), a
-  refund or a gateway payment. Edit Invoice's Add line and Delete line still call `create#`/`delete#InvoiceItem`, which
-  check no permission or organization (the header and line edits now do). My Account's expense invoice description is
-  a direct write. Tier B: bill hold and release, credit memo application, the invoice batch.
+  refund or a gateway payment. My Account's expense invoice description is a direct write. Tier B: bill hold and release, credit memo application, the invoice batch.
 - **Ledger.** Org Settings' posting mappings (tier C), financial account edits and status, GL journals and Find
   Transaction's selected Post (`post#AcctgTrans`) are direct or legacy. `noReconcile#`/`unreconcile#PaymentMethodTrans`
   check nothing in Mantle (the screen checks `check#BankAccess`). A year is closed month by month (no bulk close).
