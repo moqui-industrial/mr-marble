@@ -104,6 +104,18 @@ spec({
             })
             if (userGroupId) make("moqui.security.UserGroupMember", {userGroupId, userId, fromDate: 0})
         }
+        // a saved find of Find Order of the Full user's own, a pin on the home
+        make("moqui.screen.form.FormListFind", {
+            formListFindId: "SPEC_MA_FIND",
+            description: "SPECMA placed",
+            formLocation: "component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList"
+        })
+        make("moqui.screen.form.FormListFindField", {
+            formListFindId: "SPEC_MA_FIND",
+            fieldName: "partStatusId",
+            fieldValue: "OrderPlaced"
+        })
+        make("moqui.screen.form.FormListFindUser", {formListFindId: "SPEC_MA_FIND", userId: FULL})
         for (const org of [ORG_A, ORG_B]) {
             make("mantle.party.Party", {partyId: org, partyTypeEnumId: "PtyOrganization"})
             make("mantle.party.Organization", {partyId: org, organizationName: "Spec " + org})
@@ -249,6 +261,8 @@ feature(
             dashboard.errors == ""
             // the home's pins and recent records are the framework's widgets, read as this user
             dashboard.output.includes('id="SavedFinds"') && dashboard.output.includes('id="RecentRecords"')
+            dashboard.output.search(/Order\/FindOrder\?[^"]*formListFindId=SPEC_MA_FIND/) >= 0
+            dashboard.output.includes("SPECMA placed")
             legacy.admin == false
             legacy.notHeld.length == 0
             legacy.dashboard.status == 200
