@@ -291,10 +291,10 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/Catalog/Product/EditProduct` | [x] | [ ] |
 | `SimpleScreens/Catalog/Product/FindProduct` | [x] | [ ] |
 | `SimpleScreens/Catalog/Search` | [x] | [ ] |
-| `SimpleScreens/Customer` | [x] | [ ] |
-| `SimpleScreens/Customer/CustomerData` | [x] | [ ] |
-| `SimpleScreens/Customer/EditCustomer` | [x] | [ ] |
-| `SimpleScreens/Customer/FindCustomer` | [x] | [ ] |
+| `SimpleScreens/Customer` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Customer/CustomerData` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Customer/EditCustomer` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Customer/FindCustomer` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Facility` | [x] | [ ] |
 | `SimpleScreens/Facility/BoxTypes` | [x] | [ ] |
 | `SimpleScreens/Facility/CarrierShipMethods` | [x] | [ ] |
@@ -326,15 +326,15 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/Manufacturing/Run/RunProducts/ConsumeAsset` | [x] | [ ] |
 | `SimpleScreens/Manufacturing/Run/RunProducts/ConsumeProduct` | [x] | [ ] |
 | `SimpleScreens/Manufacturing/Run/RunProducts/ProduceAsset` | [x] | [ ] |
-| `SimpleScreens/Order` | [x] | [ ] |
-| `SimpleScreens/Order/FindOrder` | [x] | [ ] |
-| `SimpleScreens/Order/OrderDetail` | [x] | [ ] |
-| `SimpleScreens/Order/OrderDetail/EditItem` | [x] | [ ] |
-| `SimpleScreens/Order/OrderDetail/ItemReserve` | [x] | [ ] |
+| `SimpleScreens/Order` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Order/FindOrder` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Order/OrderDetail` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Order/OrderDetail/EditItem` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Order/OrderDetail/ItemReserve` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Order/OrderDetail/ReturnItem` | [x] | [ ] |
-| `SimpleScreens/Order/OrderItems` | [x] | [ ] |
+| `SimpleScreens/Order/OrderItems` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Order/PrintOrder` | [x] | [ ] |
-| `SimpleScreens/Order/QuickItems` | [x] | [ ] |
+| `SimpleScreens/Order/QuickItems` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party` | [x] | [ ] |
 | `SimpleScreens/Party/EditParty` | [x] | [ ] |
 | `SimpleScreens/Party/EditParty/ExpiredContactOther` | [x] | [ ] |
@@ -363,20 +363,20 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/Party/PaymentMethod/PaymentMethodFiles` | [x] | [ ] |
 | `SimpleScreens/Party/PaymentMethod/PaymentMethodTrans` | [x] | [ ] |
 | `SimpleScreens/Party/PaymentMethod/PaymentMethodTrans/CreatePayment` | [x] | [ ] |
-| `SimpleScreens/ProductStore` | [x] | [ ] |
-| `SimpleScreens/ProductStore/EditProductStore` | [x] | [ ] |
-| `SimpleScreens/ProductStore/FindProductStore` | [x] | [ ] |
-| `SimpleScreens/ProductStore/FindProductStoreCategory` | [x] | [ ] |
-| `SimpleScreens/ProductStore/FindProductStoreEmails` | [x] | [ ] |
-| `SimpleScreens/ProductStore/FindProductStoreFacility` | [x] | [ ] |
-| `SimpleScreens/ProductStore/FindProductStoreParty` | [x] | [ ] |
-| `SimpleScreens/ProductStore/FindProductStoreSettings` | [x] | [ ] |
-| `SimpleScreens/ProductStore/Promotion` | [x] | [ ] |
-| `SimpleScreens/ProductStore/Promotion/EditPromotion` | [x] | [ ] |
-| `SimpleScreens/ProductStore/Promotion/FindPromotion` | [x] | [ ] |
-| `SimpleScreens/ProductStore/Promotion/PromoCode` | [x] | [ ] |
-| `SimpleScreens/ProductStore/Promotion/PromoCode/EditPromoCode` | [x] | [ ] |
-| `SimpleScreens/ProductStore/Promotion/PromoCode/FindPromoCode` | [x] | [ ] |
+| `SimpleScreens/ProductStore` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/EditProductStore` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/FindProductStore` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/FindProductStoreCategory` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/FindProductStoreEmails` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/FindProductStoreFacility` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/FindProductStoreParty` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/FindProductStoreSettings` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/Promotion` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/Promotion/EditPromotion` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/Promotion/FindPromotion` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/Promotion/PromoCode` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/Promotion/PromoCode/EditPromoCode` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/Promotion/PromoCode/FindPromoCode` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Project` | [x] | [ ] |
 | `SimpleScreens/Project/EditMilestones` | [x] | [ ] |
 | `SimpleScreens/Project/EditProject` | [x] | [ ] |
@@ -401,11 +401,11 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/Request/EditUsers` | [x] | [ ] |
 | `SimpleScreens/Request/EditWikiPages` | [x] | [ ] |
 | `SimpleScreens/Request/FindRequest` | [x] | [ ] |
-| `SimpleScreens/Return` | [x] | [ ] |
-| `SimpleScreens/Return/AddOrderItems` | [x] | [ ] |
-| `SimpleScreens/Return/EditReturn` | [x] | [ ] |
-| `SimpleScreens/Return/EditReturnItems` | [x] | [ ] |
-| `SimpleScreens/Return/FindReturn` | [x] | [ ] |
+| `SimpleScreens/Return` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Return/AddOrderItems` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Return/EditReturn` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Return/EditReturnItems` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Return/FindReturn` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Search` | [x] | [ ] |
 | `SimpleScreens/Shipment` | [x] | [ ] |
 | `SimpleScreens/Shipment/FindShipment` | [x] | [ ] |
