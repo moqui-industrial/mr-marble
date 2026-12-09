@@ -46,8 +46,13 @@ along with this software (see the LICENSE.md file). If not, see
 
     <actions>
         <set field="orderPartSeqId" from="orderPartSeqId || '01'"/>
-        <entity-find-one entity-name="mantle.order.OrderHeader" value-field="orderHeader"/>
-        <entity-find-one entity-name="mantle.order.OrderPart" value-field="orderPart"/>
+        <!-- read as finds, so the user's organization filters apply: another organization's order is not found -->
+        <entity-find entity-name="mantle.order.OrderHeader" list="orderHeaders" limit="1">
+            <econdition field-name="orderId"/></entity-find>
+        <entity-find entity-name="mantle.order.OrderPart" list="orderParts" limit="1">
+            <econdition field-name="orderId"/><econdition field-name="orderPartSeqId"/></entity-find>
+        <set field="orderHeader" from="orderHeaders[0] || null"/>
+        <set field="orderPart" from="orderHeader ? (orderParts[0] || null) : null"/>
         <if condition="orderHeader == null || orderPart == null">
             <return error="true" message="Order ${orderId} part ${orderPartSeqId} not found"/></if>
         <entity-find-one entity-name="moqui.basic.StatusItem" value-field="orderStatus" cache="true">

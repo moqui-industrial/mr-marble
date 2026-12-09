@@ -4,7 +4,8 @@
 // expected, which delivers the receipt; Shipment Detail of the receipt renders once in qvt with its header band, its lines
 // and the entry row. A packed sales shipment that is not ready is refused Ship with its blockers named
 // (template/shipment/ShipmentShip.xml). The rules are Mantle's (mr-mantle test/shipment/WarehouseReceiving,
-// WarehouseShipping); this checks the screens' wiring. Artifact authorization is on for the user's requests.
+// WarehouseShipping); this checks the screens' wiring. Adjust Stock previews again after a stale post, and Receive Purchase
+// does not show another organization's order. Artifact authorization is on for the user's requests.
 // Run: ./moq test mr-marble --spec ReceivePurchase
 const webroot = "component://webroot/screen/webroot.xml"
 const ORG = "SPEC_RP_ORG",
@@ -72,15 +73,6 @@ spec({
                 make("mantle.party.Organization", {partyId, organizationName: "Spec " + partyId})
                 make("mantle.party.PartyRole", {partyId, roleTypeId})
             }
-            serve("mantle.ledger.LedgerServices.init#PartyAccountingConfiguration", {
-                organizationPartyId: ORG,
-                sourcePartyId: "DefaultSettings",
-                baseCurrencyUomId: "USD"
-            })
-            serve("mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods", {
-                organizationPartyId: ORG,
-                filterDate: ec.user.nowTimestamp
-            })
             make("mantle.facility.Facility", {facilityId: FACILITY, facilityTypeEnumId: "FcTpWarehouse", ownerPartyId: ORG})
             make("mantle.facility.FacilityLocation", {
                 facilityId: FACILITY,
@@ -146,6 +138,23 @@ spec({
                 shipmentMethodEnumId: "ShMthGround"
             })
             make("mantle.shipment.ShipmentPackage", {shipmentId: "SPEC_RP_SHIP", shipmentPackageSeqId: "01"})
+            // another internal organization's purchase order
+            make("mantle.party.Party", {partyId: "SPEC_RP_OTHER", partyTypeEnumId: "PtyOrganization"})
+            make("mantle.party.Organization", {partyId: "SPEC_RP_OTHER", organizationName: "Spec other org"})
+            make("mantle.party.PartyRole", {partyId: "SPEC_RP_OTHER", roleTypeId: "OrgInternal"})
+            make("mantle.order.OrderHeader", {
+                orderId: "SPEC_RP_OTHER_PO",
+                statusId: "OrderApproved",
+                currencyUomId: "USD",
+                entryDate: ec.user.nowTimestamp
+            })
+            make("mantle.order.OrderPart", {
+                orderId: "SPEC_RP_OTHER_PO",
+                orderPartSeqId: "01",
+                statusId: "OrderApproved",
+                vendorPartyId: SUPPLIER,
+                customerPartyId: "SPEC_RP_OTHER"
+            })
         })
     }
 })
@@ -229,5 +238,89 @@ feature("a sales shipment that is not ready is refused Ship with each blocker na
         shipped.includes("EMPTY_PACKAGE")
         shipped.includes("TRACKING_REQUIRED")
         status == "ShipPacked"
+    }
+})
+
+// Adjust Stock (Asset/Asset/FindSummary/AdjustStock.xml): a post whose preview is stale (PREVIEW_CHANGED) previews again with a
+// warning, not an error, so the fresh fingerprint is the one posted next; it then posts. On the stock the first feature
+// received (five at PICK1).
+feature("a stale adjustment previews again and the fresh preview posts", {
+    when() {
+        return asStock(() => {
+            const bucket = {
+                productId: PRODUCT,
+                facilityId: FACILITY,
+                locationSeqId: "PICK1",
+                ownerPartyId: ORG,
+                statusId: "AstAvailable",
+                mode: "delta",
+                quantity: "1"
+            }
+            const preview = () => {
+                const out = ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .renderMode("qvt")
+                    .render(
+                        "apps/marble/Asset/Asset/FindSummary/AdjustStock",
+                        Object.assign({lastStandalone: "true"}, bucket),
+                        null
+                    )
+                ec.message.clearErrors()
+                return (String(out.output || "").match(/previewFingerprint':'([^']+)'/) || [])[1] || null
+            }
+            const reason = system(
+                () =>
+                    Array.from(
+                        ec.entity.find("moqui.basic.Enumeration").condition("enumTypeId", "InventoryVarianceReason").list()
+                    ).find(row => row.enumCode != "scrap")?.enumId
+            )
+            const postWith = (operationKey, previewFingerprint) =>
+                post(
+                    "Asset/Asset/FindSummary/AdjustStock/postAdjustment",
+                    Object.assign({operationKey, previewFingerprint, varianceReasonEnumId: reason}, bucket)
+                )
+            const onHand = () =>
+                sum(rows("mantle.product.asset.Asset", {productId: PRODUCT, facilityId: FACILITY}), "quantityOnHandTotal")
+            const before = onHand()
+            const stale = postWith("spec-rp-adj-1", "stale-fingerprint")
+            const afterStale = onHand()
+            const fresh = preview()
+            const posted = postWith("spec-rp-adj-2", fresh)
+            return {before, stale, afterStale, fresh, posted, after: onHand()}
+        })
+    },
+    then({before, stale, afterStale, fresh, posted, after}) {
+        stale == ""
+        afterStale == before
+        !!fresh && fresh != "stale-fingerprint"
+        posted == ""
+        after == before + 1
+    }
+})
+
+// Receive Purchase reads the order through the user's organization filters: another organization's purchase order is not
+// shown to a member of the first.
+feature("Receive Purchase does not show another organization's order", {
+    when() {
+        return asStock(() => {
+            const out = ec.screen
+                .makeTest()
+                .rootScreen(webroot)
+                .renderMode("qvt")
+                .render(
+                    "apps/marble/Shipment/ReceivePurchase",
+                    {orderId: "SPEC_RP_OTHER_PO", orderPartSeqId: "01", lastStandalone: "true"},
+                    null
+                )
+            const errors =
+                Array.from(out.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
+            ec.message.clearErrors()
+            return {errors, output: String(out.output || "")}
+        })
+    },
+    then({errors, output}) {
+        errors.includes("not found")
+        !output.includes("Receive PO SPEC_RP_OTHER_PO")
     }
 })

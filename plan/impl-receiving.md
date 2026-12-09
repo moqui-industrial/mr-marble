@@ -24,8 +24,12 @@ On Shipment Detail of a purchase receipt (`template/shipment/ShipmentReceive.xml
   duplicate) → `receive#ShipmentStock`. After Enter the cursor is back on the product (checked in the browser walk).
 - **Receive all** (`w`, `receive#ExpectedShipment`, confirmed by the dialog), **Finish receipt** (`W`: with something due,
   backorder or close the rest with a reason through `close#ReceiptRemainder`; with nothing due, Set Delivered), **Draft
-  bill** (`i`, on a delivered receipt: `InvoiceServices.create#InvoiceFromSource`, basis `received`; Mantle checks
-  PAYABLE_EDIT, so it is offered to everyone and refused there).
+  bill** (`i`, `InvoiceServices.create#InvoiceFromSource`, basis `received`; Mantle checks PAYABLE_EDIT, so it is offered to
+  everyone and refused there). The delivery itself usually bills the supplier already: Mantle's
+  ShipmentIncomingDeliveredCreateInvoices (AccountingInvoice.secas.xml, create#PurchaseShipmentInvoices) runs on Delivered
+  unless the organization's `receiptInvoiceSelfBilledOnly` is Y, and create#InvoiceFromSource then refuses
+  SOURCE_ALREADY_INVOICED. So Draft bill shows only on a delivered receipt with accepted stock not yet billed
+  (`AssetReceipt.invoiceId`, as Mantle reads it); otherwise the receipt's bill is a link (Bill n) in the other row.
 - Mantle's refusals (OVER_RECEIPT, LOT_REQUIRED, SERIAL_*, PERIOD_CLOSED, ...) are the screen's error message, code first.
 
 `ShipmentDetail/ReceiveItem.xml` (the per-item dialog) receives a purchase receipt through `receive#ShipmentStock` too, with
@@ -40,11 +44,15 @@ or all. An incoming shipment's Set Shipped (the supplier's dispatch) and a trans
 refuses them: SHIPPED_ELSEWHERE). The ScheduledNoItems "Set Shipped" became Set Packed (`pack#Shipment`) then Ship.
 
 **Un-Ship (§3 Kept)**: new Mantle service `WarehouseTaskServices.unship#Shipment` (Shipped → Packed, Delivered → Shipped by
-the status flow, a reason, the facility scope, an operation key) behind a new permission **`SHIPMENT_UNSHIP`** (mr-mantle
+the status flow, a reason, the facility scope (the origin, else an incoming shipment's destination), an operation key; the
+delivery of an incoming shipment, a return either way or a shipment with a billed receipt is final: DELIVERY_FINAL; it touches
+no invoice) behind a new permission **`SHIPMENT_UNSHIP`** (mr-mantle
 `data/10-seed/InventoryAndQuality.xml`, granted to ADMIN; seed so an existing database gets it). No such permission existed.
-The dialog (`D`, the reason its confirmation) shows only to a holder. The raw `update#Shipment` transitions are gone.
+The dialog (`D`, the reason its confirmation) shows only to a holder, Un-deliver only on an outgoing shipment, and warns that
+shipping again sends the Shipped email and the EDI 856 again. The raw `update#Shipment` transitions are gone.
 
-**Pick (6.8 A)** (`template/shipment/ShipmentPicking.xml`, outgoing shipments in Input or Scheduled): the order lines with
+**Pick (6.8 A)** (`template/shipment/ShipmentPicking.xml`, outgoing shipments and transfers in Input or Scheduled; a
+transfer's line has no order and is picked from a scanned location or asset, as pick#ShipmentStock takes it): the order lines with
 picked, short and left, each row with its own pick (scan product, quantity, location); a scan row picks the first line of the
 scanned product (`focus-field`, the entry loop). A product not on the shipment, or not the row's, is refused
 (PRODUCT_MISMATCH, as BOSS's Pick does in its screen); then `pick#ShipmentStock`. **Short pick** (`M`, `record#ShortPick`),
@@ -57,7 +65,12 @@ location → `move#Container`; Edit Container's add and remove → `attach#Asset
 Physical Quantity, Physical Difference and Find Summary's Physical Diff → **Adjust Stock** (`Asset/Asset/FindSummary/AdjustStock.xml`):
 the dialog's Preview opens the screen with `preview#StockAdjustment` (before, change, after, the assets, the value with
 ACCOUNTING_VIEW) and Post (variance reason, comments) sends its fingerprint to `adjust#Stock`, which refuses a stock that moved
-since (PREVIEW_CHANGED). Find Summary's Receive Direct and the handheld's Receive → `receive#AdHocStock` (a reason required).
+since (PREVIEW_CHANGED): the screen then previews again with a warning rather than an error, so the fresh fingerprint is
+the one posted next (an error would redraw the form with the request's stale one). Find Summary's Receive Direct and the
+handheld's Receive → `receive#AdHocStock` (a reason required). Its form drops the fields receive#AdHocStock does not take:
+the container, the pool, the status (the receipt step's location type gives it) and the received date (now); the
+manufactured date and notes too (the reason is kept on the receipt). Edit Container moves first and saves its own fields
+after, so a refused move leaves nothing changed.
 
 **Record pass (§5.4) on Shipment Detail**: a header band (type, id, status, from → to, facility, the date that matters), a
 read-only `status-bar` of the in or out stages, three action rows (status; documents and labels; other and the linked
@@ -72,13 +85,18 @@ shipment's own, proposed: `w` Receive all, `W` Finish receipt, `m` Finish pick, 
 `t` Tracking, `D` Un-Ship (Shift with Ship's `d`). Receive Purchase: `w` Open receipt. None collides with h r i l u, a, or
 `moqui_lib::shortcut::RESERVED`; `lint --screens` reports no shortcut finding.
 
-## Grants needed (not this batch's files)
+## Grants
 
-- **`SHIPMENT_UNSHIP` to `MarbleErpFull`** (its UserGroupPermission and CapabilityBundlePermission in
-  `data/ZmeMarbleErpSetupGroupsData.xml`; for `MarbleErpAdmin` in `ZmeMarbleErpSetupPermissionData.xml` if its members keep
-  Un-Ship). Until then `MarbleAccess` fails ("missing SHIPMENT_UNSHIP"): ADMIN holds it and Full does not. Whether Stock gets
-  it too is a choice; it was a screen button anyone could press.
+- `SHIPMENT_UNSHIP` is `MarbleErpFull`'s (permission and bundle row, `ZmeMarbleErpSetupGroupsData.xml`, seed-initial: a
+  database made before needs that file loaded by hand) and `MarbleErpAdmin`'s (`ZmeMarbleErpSetupPermissionData.xml`, seed),
+  never Stock's.
 - MarbleErpStock has no PAYABLE_EDIT, so a Stock user's Draft bill is refused by Mantle (Money's or Full's work).
+
+## Mantle: the open receipt
+
+`Receiving.js` `openReceiptStatuses` now counts Shipped (the supplier's dispatch) with Input and Scheduled, as Marble's
+Receive Purchase and Shipment Detail do, so `ensure#PurchaseReceipt` opens a dispatched receipt instead of making a second
+(mr-mantle WarehouseReceiving's first feature checks it; BOSS's PurchasingReceiving and WarehouseReceiving pass).
 
 ## Left
 
@@ -89,22 +107,29 @@ shipment's own, proposed: `w` Receive all, `W` Finish receipt, `m` Finish pick, 
   both clients); Post returns to Find Summary.
 - The lines of an outgoing shipment are still the item boxes below (pack, issue, reserve); only picking got a flat list.
 - `m-record-band` and `m-action-row` are style names with no CSS yet.
+- Receive Purchase reads the order and its part as finds under the user's organization filters (another organization's
+  order is "not found").
 - ShipmentDetail is long at 80 × 24 (the header form below the lines); the item boxes and header form are a later pass.
 
 ## Tests
 
 - mr-mantle `test/shipment/ShipmentUnship.spec.js` (new, regression): a holder un-ships with a reason (no reason refused, a
-  retry answers the first), un-delivers; a packed one is NOT_SHIPPED; a SHIPMENT_SHIP holder is refused; another
-  organization's shipment is RECORD_UNAVAILABLE. 3 of 3, 0.3 s.
+  retry answers the first), the shipment's invoice untouched, and it ships again; an incoming shipment un-ships at its
+  destination, its delivery is DELIVERY_FINAL, another organization's is RECORD_UNAVAILABLE; a sales delivery goes back to
+  Shipped; a packed one is NOT_SHIPPED; a SHIPMENT_SHIP holder is refused. 4 of 4, 1.0 s.
+- mr-mantle `WarehouseReceiving`: its first feature also opens a Shipped receipt as EXISTING. With WarehouseReturns,
+  WarehouseQuality, PurchaseRevisions, PurchaseReceipts and PurchaseReturns, 40 of 40; mr-boss PurchasingReceiving and
+  WarehouseReceiving (ensure#PurchaseReceipt's other callers), 8 of 8.
 - mr-marble `test/ReceivePurchase.spec.js` (new, regression, a MarbleErpStock user with authz on): the receipt from the order,
   a line in the entry row, an over-receipt refused by name with nothing posted, Receive all delivering it; Shipment Detail of
   the receipt rendered once in qvt (header band, lines, entry row, the `w` key); a packed sales shipment refused Ship naming
-  EMPTY_PACKAGE and TRACKING_REQUIRED. 2 of 2, 1.1 s.
-- Acceptance, each run alone once: `test/acceptance/ReceivePurchaseWalk.spec.js` (the terminal walk: tui renders and posts of
-  start, a line, short with a backorder, the backorder due on the next receipt) 1 of 1; `test/acceptance/client/ReceivePurchaseBrowser.spec.js`
+  EMPTY_PACKAGE and TRACKING_REQUIRED; a stale adjustment previews again and the fresh preview posts; Receive Purchase does not
+  show another organization's order. 4 of 4, 1.1 s. `MarbleAccess` 4 of 4 with the grants.
+- Acceptance, each alone: `test/acceptance/ReceivePurchaseWalk.spec.js` (the terminal walk: tui renders and posts of start,
+  a line, short with a backorder, the backorder due on the next receipt) 1 of 1; `test/acceptance/client/ReceivePurchaseBrowser.spec.js`
   (Chromium as the Stock user: Enter starts the receipt, the cursor in the product, two lines received, back on the product
-  each time) 1 of 1, with ReceivePurchaseWalk as its server fixture.
-- `MarbleAccess` fails on SHIPMENT_UNSHIP until the grant above; `RecordPeek` passes.
+  each time) passed before the merge of master; after it the suite's server does not start, as its fixture
+  SimpleScreensRender fails on Task/FindTask (lists-b's: "cannot read property 'map' of null"), not on this batch's screens.
 - Not committed: every changed screen rendered in qvt and tui on the test data (no error), Adjust Stock previewed and posted,
   a wrong move location, a wrong pick product and an empty finish refused by name; `moqui tui --snapshot` of Shipment Detail
   (a purchase receipt, a sales shipment to pick) at 132 × 43 and 80 × 24, and of Receive Purchase.

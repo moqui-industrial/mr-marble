@@ -233,6 +233,8 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="receivingOpen" from="isPurchaseReceipt &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipShipped'].includes(shipment.statusId)"/>
         <set field="receiveKey" from="'receive-' + ec.user.randomString(24)"/>
         <set field="receiptLineList" from="[]"/>
+        <set field="receiptUnbilled" from="false"/>
+        <set field="receiptInvoiceIds" from="[]"/>
         <set field="receiptUnitList" from="[]"/>
         <set field="rejectionReasonList" from="[]"/>
         <if condition="isPurchaseReceipt">
@@ -263,19 +265,29 @@ along with this software (see the LICENSE.md file). If not, see
                 receiptUnitList = Array.from(ec.entity.find('moqui.basic.Uom').condition('uomId', 'in', [...unitIds])
                     .orderBy('description').useCache(true).list())
             ]]></script>
+            <!-- the draft bill: what is accepted and not yet billed (AssetReceipt.invoiceId, as create#InvoiceFromSource reads
+                it); the delivery itself bills a supplier unless its organization bills receipts by hand
+                (ShipmentIncomingDeliveredCreateInvoices), so the receipt's invoices are shown in its place -->
+            <entity-find entity-name="mantle.product.receipt.AssetReceipt" list="receiptRows">
+                <econdition field-name="shipmentId"/><select-field field-name="assetReceiptId,invoiceId,quantityAccepted"/></entity-find>
+            <set field="receiptUnbilled" from="Array.from(receiptRows).some(row =&gt; !row.invoiceId &amp;&amp;
+                    toDecimal(row.quantityAccepted ?? 0).compare(0) &gt; 0)"/>
+            <set field="receiptInvoiceIds" from="[...new Set(Array.from(receiptRows).map(row =&gt; row.invoiceId).filter(Boolean))]
+                    .filter(id =&gt; !Array.from(invoiceIdSet || []).includes(id)).sort()"/>
             <set field="rejectionReasonList" from="Array.from(ec.entity.find('moqui.basic.Enumeration')
                     .condition('enumTypeId', 'RejectionReason').orderBy('sequenceNum,description').useCache(true).list())"/>
         </if>
         <set field="anyDue" from="receiptLineList.some(line =&gt; line.due &gt; 0)"/>
         <set field="anyReceived" from="anyReceived || receiptLineList.some(line =&gt; line.accepted + line.rejected &gt; 0)"/>
 
-        <!-- picking an outgoing shipment (template/shipment/ShipmentPicking.xml): its order lines with picked, short and left -->
-        <set field="pickOpen" from="isOutgoing &amp;&amp; !isTransfer &amp;&amp; ['ShipInput', 'ShipScheduled'].includes(shipment.statusId)
+        <!-- picking an outgoing shipment or a transfer (template/shipment/ShipmentPicking.xml): its lines with picked, short
+            and left; a transfer's line has no order and is picked from a scanned location or asset -->
+        <set field="pickOpen" from="(isOutgoing || isTransfer) &amp;&amp; ['ShipInput', 'ShipScheduled'].includes(shipment.statusId)
                 &amp;&amp; !hasNoItems"/>
         <set field="pickKey" from="'pick-' + ec.user.randomString(24)"/>
         <set field="pickContainerId" from="shipment.pickContainerId"/>
         <set field="pickLineList" from="[]"/>
-        <if condition="isOutgoing &amp;&amp; !isTransfer">
+        <if condition="isOutgoing || isTransfer">
             <script><![CDATA[
                 for (const source of Array.from(shipmentItemSourceList || [])) {
                     if (source.statusId === 'SisCancelled') continue
@@ -496,6 +508,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="editReturn" text="Return ${returnId}" link-type="anchor-button"/></widgets></section-iterate>
             <section-iterate name="InvoiceLinks" list="invoiceIdSet" entry="invoiceId"><widgets>
                 <link url="editInvoice" text="Invoice ${invoiceId}" link-type="anchor-button"/></widgets></section-iterate>
+            <section-iterate name="ReceiptInvoiceLinks" list="receiptInvoiceIds" entry="invoiceId"><widgets>
+                <link url="editInvoice" text="Bill ${invoiceId}" link-type="anchor-button"/></widgets></section-iterate>
         </container>
 
         <!-- the lines of a purchase receipt with the entry row, and the lines to pick with the scan row: the work of the screen -->

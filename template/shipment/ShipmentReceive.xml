@@ -123,7 +123,8 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <!-- the receipt's actions, in Shipment Detail's action row: on an open purchase receipt (receivingOpen), and the bill of
-        a delivered one (Mantle refuses it without PAYABLE_EDIT, an administrator's bypass included) -->
+        a delivered one with accepted stock not yet billed (Mantle refuses it without PAYABLE_EDIT, an administrator's bypass
+        included); a receipt its delivery already billed shows its bill in the other row instead -->
     <widgets>
         <section name="ReceiveActionsSection" condition="isPurchaseReceipt"><widgets>
             <container-dialog id="ReceiveAllDialog" button-text="Receive all" shortcut="w" condition="receivingOpen &amp;&amp; anyDue">
@@ -159,7 +160,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </fail-widgets></section>
             </container-dialog>
             <container-dialog id="DraftBillDialog" button-text="Draft bill" shortcut="i"
-                    condition="shipment.statusId == 'ShipDelivered'">
+                    condition="shipment.statusId == 'ShipDelivered' &amp;&amp; receiptUnbilled">
                 <label text="A draft bill of the supplier for the quantity accepted on this receipt." type="p"/>
                 <form-single name="DraftBillForm" transition="draftBill" focus-field="submitButton">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>

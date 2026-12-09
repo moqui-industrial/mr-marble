@@ -21,8 +21,9 @@ along with this software (see the LICENSE.md file). If not, see
       (a transfer ships through Transfers, a supplier return through Returns);
     - recordTracking: a carrier's tracking code and cost entered by hand on a packed shipment with no gateway label
       (record#ManualTracking);
-    - unshipShipment: Shipped back to Packed, or Delivered back to Shipped (unship#Shipment), only for a holder of
-      SHIPMENT_UNSHIP, with a reason (its own confirmation).
+    - unshipShipment: Shipped back to Packed, or an outgoing shipment Delivered back to Shipped (unship#Shipment, which
+      refuses the delivery of a receipt, a return or a billed receipt), only for a holder of SHIPMENT_UNSHIP, with a reason
+      (its own confirmation).
     Each form carries the operation key of its render (shipKey). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
     <transition name="shipShipment">
@@ -129,9 +130,11 @@ along with this software (see the LICENSE.md file). If not, see
             </container-dialog>
             <!-- Un-Ship and Un-deliver: only with the permission; the reason is the confirmation -->
             <container-dialog id="UnshipDialog" button-text="${shipment.statusId == 'ShipDelivered' ? 'Un-deliver' : 'Un-Ship'}"
-                    shortcut="D" condition="canUnship &amp;&amp; ['ShipShipped', 'ShipDelivered'].includes(shipment.statusId)">
+                    shortcut="D" condition="canUnship &amp;&amp; (shipment.statusId == 'ShipShipped' ||
+                        (shipment.statusId == 'ShipDelivered' &amp;&amp; isOutgoing &amp;&amp; shipment.shipmentTypeEnumId != 'ShpTpPurchaseReturn'))">
                 <label text="Back to ${shipment.statusId == 'ShipDelivered' ? 'Shipped' : 'Packed'}. What shipping did stays:
-                        a sent email, a finalized invoice, a carrier's label." type="p"/>
+                        a sent email, a finalized invoice, a carrier's label. Shipping it again sends the Shipped email and the
+                        EDI ship notice (856) again." type="p" style="text-warning"/>
                 <form-single name="UnshipForm" transition="unshipShipment" focus-field="reason">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="shipKey"><default-field><hidden/></default-field></field>

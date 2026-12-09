@@ -24,9 +24,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateContainer">
         <actions>
             <entity-find-one entity-name="mantle.product.asset.Container" value-field="before"/>
-            <service-call name="update#mantle.product.asset.Container" in-map="{containerId:containerId,
-                    containerTypeEnumId:containerTypeEnumId, serialNumber:serialNumber, description:description,
-                    externalId:externalId, facilityId:before?.facilityId ? before.facilityId : facilityId}"/>
+            <!-- the move first: a refused one leaves the container as it was -->
             <if condition="locationSeqId &amp;&amp; before != null &amp;&amp; locationSeqId != before.locationSeqId">
                 <if condition="before.locationSeqId || before.facilityId"><then>
                     <service-call name="mantle.shipment.WarehouseTaskServices.move#Container" out-map="moved"
@@ -38,6 +36,9 @@ along with this software (see the LICENSE.md file). If not, see
                     <service-call name="update#mantle.product.asset.Container" in-map="{containerId:containerId, locationSeqId:locationSeqId}"/>
                 </else></if>
             </if>
+            <service-call name="update#mantle.product.asset.Container" in-map="{containerId:containerId,
+                    containerTypeEnumId:containerTypeEnumId, serialNumber:serialNumber, description:description,
+                    externalId:externalId, facilityId:before?.facilityId ? before.facilityId : facilityId}"/>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
     <!-- an asset put in or taken out where it is (attach#AssetToContainer, detach#AssetFromContainer: nothing moves) -->

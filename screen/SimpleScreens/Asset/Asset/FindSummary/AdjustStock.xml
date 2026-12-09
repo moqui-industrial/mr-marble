@@ -36,18 +36,43 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="varianceReasonEnumId"/>
     <parameter name="comments"/>
 
+    <!-- a stock that moved since the preview (PREVIEW_CHANGED) is not an error of the form: the screen previews again with a
+        warning, and its fresh fingerprint is the one posted next (an error would keep the request's stale one in the form) -->
     <transition name="postAdjustment">
         <actions>
-            <service-call name="mantle.shipment.WarehouseTaskServices.adjust#Stock" out-map="adjusted"
-                    in-map="{operationKey:operationKey, previewFingerprint:previewFingerprint, productId:productId,
-                        facilityId:facilityId, locationSeqId:locationSeqId || null, lotId:lotId || null,
-                        ownerPartyId:ownerPartyId || null, assetPoolId:assetPoolId || null, statusId:statusId || null,
-                        mode:mode || 'count', quantity:quantity, physicalInventoryDate:physicalInventoryDate || null,
-                        varianceReasonEnumId:varianceReasonEnumId || null, comments:comments || null}"/>
-            <message type="success">${adjusted.result.resultCode == 'NO_CHANGE' ? 'The count matches; nothing posted'
-                    : 'Adjusted ' + adjusted.result.productId + ' from ' + adjusted.result.quantityBefore + ' to '
-                        + adjusted.result.quantityAfter}</message>
+            <set field="stale" from="false"/>
+            <script><![CDATA[
+                let failure = null
+                ec.message.pushErrors()
+                try {
+                    adjusted = ec.service.sync().name('mantle.shipment.WarehouseTaskServices.adjust#Stock')
+                        .parameters({operationKey, previewFingerprint, productId, facilityId, locationSeqId: locationSeqId || null,
+                            lotId: lotId || null, ownerPartyId: ownerPartyId || null, assetPoolId: assetPoolId || null,
+                            statusId: statusId || null, mode: mode || 'count', quantity,
+                            physicalInventoryDate: physicalInventoryDate || null,
+                            varianceReasonEnumId: varianceReasonEnumId || null, comments: comments || null})
+                        .requireNewTransaction(true).call()
+                    if (ec.message.hasError()) failure = ec.message.getErrorsString()
+                } catch (error) {
+                    failure = String(error.message || error)
+                } finally {
+                    ec.message.clearErrors()
+                    ec.message.popErrors()
+                }
+                if (failure && failure.includes('PREVIEW_CHANGED')) {
+                    stale = true
+                    ec.message.addMessage('The stock changed since the preview: here it is again; post when it is right', 'warning')
+                } else if (failure) {
+                    ec.message.addError(failure)
+                }
+            ]]></script>
+            <if condition="!stale &amp;&amp; !ec.message.hasError()">
+                <message type="success">${adjusted.result.resultCode == 'NO_CHANGE' ? 'The count matches; nothing posted'
+                        : 'Adjusted ' + adjusted.result.productId + ' from ' + adjusted.result.quantityBefore + ' to '
+                            + adjusted.result.quantityAfter}</message>
+            </if>
         </actions>
+        <conditional-response url="."><condition><expression>stale</expression></condition></conditional-response>
         <default-response url="..">
             <parameter name="productId"/><parameter name="facilityId"/></default-response>
         <error-response url="."/>
