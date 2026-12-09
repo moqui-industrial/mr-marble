@@ -32,22 +32,16 @@ along with this software (see the LICENSE.md file). If not, see
                 <order-by field-name="transitionSequence,transitionName"/>
             </entity-find>
         </actions><widgets>
-            <container style="shaded-area condensed" type="span">
-                <container style="float-plain condensed" type="ul">
-                    <container type="li">
-                        <container><label text="Status" type="strong"/></container>
-                        <container><label text="${statusItem?.description || ''}" type="strong" style="text-info"/></container>
-                    </container>
-                    <section-iterate name="StatusChangeLinkSection" list="statusTransitionList" entry="statusTransition"><condition>
-                        <expression>!statusTransition.userPermissionId || ec.user.hasPermission(statusTransition.userPermissionId)</expression>
-                    </condition><widgets>
-                        <container type="li">
-                            <link url="${statusChangeTransition || 'updateStatus'}" text="StatusTransitionNameTemplate"
-                                    text-map="statusTransition" parameter-map="{statusId:statusTransition.toStatusId}"
-                                    confirmation="Change status to ${statusTransition.description}?"/>
-                        </container>
-                    </widgets></section-iterate>
-                </container>
+            <!-- the status and its transitions on a line each, not a list item a line (the terminal drew each li on its own) -->
+            <container style="shaded-area condensed">
+                <label text="${ec.l10n.localize('Status')}: ${statusItem?.description || ''}" type="strong"/>
+                <section-iterate name="StatusChangeLinkSection" list="statusTransitionList" entry="statusTransition"><condition>
+                    <expression>!statusTransition.userPermissionId || ec.user.hasPermission(statusTransition.userPermissionId)</expression>
+                </condition><widgets>
+                    <link url="${statusChangeTransition || 'updateStatus'}" text="StatusTransitionNameTemplate"
+                            text-map="statusTransition" parameter-map="{statusId:statusTransition.toStatusId}"
+                            confirmation="Change status to ${statusTransition.description}?"/>
+                </widgets></section-iterate>
             </container>
         </widgets></section>
 

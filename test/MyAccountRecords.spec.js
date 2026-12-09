@@ -187,3 +187,27 @@ feature("a confidential issue's task is not in My Tasks or Task Detail for a non
         !detail.output.includes("Spec confidential task")
     }
 })
+
+// My Requests is its own list (it extended Find Request's, whose selection forms are not on the screen, and failed): the
+// user's own requests, no other party's, and never a confidential HR case, even one the user is a party to (SEC-DAT-98)
+feature("My Requests lists the user's own requests and no HR case", {
+    when() {
+        if (!one("mantle.request.Request", {requestId: "SPEC_MAR_REQ_HR"})) {
+            make("mantle.request.Request", {requestId: "SPEC_MAR_REQ_HR", requestTypeEnumId: "RqtHrCase", statusId: "ReqSubmitted",
+                requestName: "Spec HR case"})
+            make("mantle.request.RequestParty", {requestId: "SPEC_MAR_REQ_HR", partyId: ME, roleTypeId: "Customer", fromDate: 0})
+        }
+        login(ME.toLowerCase())
+        try {
+            return request("apps/my/User/Request/MyRequests", {}, null)
+        } finally {
+            login("john.doe")
+        }
+    },
+    then({errors, output}) {
+        errors == ""
+        output.includes(ids.myRequest)
+        !output.includes(ids.otherRequest)
+        !output.includes("Spec HR case")
+    }
+})

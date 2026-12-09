@@ -159,7 +159,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <form-single name="UpdateItemForm" transition="updateItem" map="sid" pass-through-parameters="true">
                                 <field name="shipmentId"><default-field><hidden/></default-field></field>
                                 <field name="productId"><default-field><hidden/></default-field></field>
-                                <field name="quantity"><default-field title=""><text-line size="6"/></default-field></field>
+                                <field name="quantity"><default-field title="Item quantity"><text-line size="6"/></default-field></field>
                                 <field name="submitButton"><default-field title="Update Quantity"><submit/></default-field></field>
                                 <field-layout><field-row-big><field-ref name="quantity"/><field-ref name="submitButton"/></field-row-big></field-layout>
                             </form-single>
@@ -170,11 +170,11 @@ along with this software (see the LICENSE.md file). If not, see
                             <form-single name="AddItemToPackageForm" transition="addItemToPackage" map="sid" pass-through-parameters="true">
                                 <field name="shipmentId"><default-field><hidden/></default-field></field>
                                 <field name="productId"><default-field><hidden/></default-field></field>
-                                <field name="shipmentPackageSeqId"><default-field title=""><drop-down>
+                                <field name="shipmentPackageSeqId"><default-field title="Package"><drop-down>
                                     <option key="" text="New"/>
                                     <list-options list="shipmentPackageList" key="${shipmentPackageSeqId}" text="${shipmentPackageSeqId}"/>
                                 </drop-down></default-field></field>
-                                <field name="quantity" from="quantityNotInPackage"><default-field title="">
+                                <field name="quantity" from="quantityNotInPackage"><default-field title="To pack">
                                     <text-line size="6"/></default-field></field>
                                 <field name="submitButton"><default-field title="Add to Package"><submit/></default-field></field>
                                 <field-layout><field-row-big><field-ref name="shipmentPackageSeqId"/>
@@ -237,7 +237,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                     <section-include name="PaReservedComponentPack" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml"/>
 
-                    <form-list name="ItemAssetIssuanceList" list="assetIssuanceList" skip-form="true">
+                    <form-list name="ItemAssetIssuanceList" list="assetIssuanceList" skip-form="true" select-columns="true">
                         <row-actions>
                             <entity-find-one entity-name="mantle.facility.FacilityLocation" value-field="facLoc"/>
                             <entity-find-one entity-name="mantle.product.issuance.AssetReservation" value-field="res"/>
@@ -267,9 +267,11 @@ along with this software (see the LICENSE.md file). If not, see
                                 confirmation="Are you sure? Only do this when necessary to avoid processing a return to receive the item back into inventory."/>
                         </default-field></field>
 
-                        <form-list-column><field-ref name="quantity"/><!-- <field-ref name="issuedDate"/> --></form-list-column>
-                        <form-list-column><field-ref name="orderId"/><field-ref name="assetId"/></form-list-column>
-                        <form-list-column><field-ref name="assetReservationId"/><field-ref name="lotId"/></form-list-column>
+                        <!-- one field a column; the reservation is in the column picker -->
+                        <form-list-column><field-ref name="quantity"/></form-list-column>
+                        <form-list-column><field-ref name="orderId"/></form-list-column>
+                        <form-list-column><field-ref name="assetId"/></form-list-column>
+                        <form-list-column><field-ref name="lotId"/></form-list-column>
                         <form-list-column><field-ref name="locationSeqId"/></form-list-column>
                         <form-list-column><field-ref name="unpackLink"/></form-list-column>
                     </form-list>

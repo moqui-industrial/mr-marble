@@ -50,16 +50,6 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getTaskResolutions" read-only="true">
-        <actions>
-            <entity-find entity-name="moqui.basic.Enumeration" list="enumList" cache="true">
-                <econdition field-name="enumTypeId" value="WorkEffortResolution"/>
-                <order-by field-name="description"/>
-            </entity-find>
-            <script>ec.web.sendJsonResponse(Object.fromEntries(Array.from(enumList).map(item => [item.enumId, item.description])))</script>
-        </actions>
-        <default-response type="none"/>
-    </transition>
     <transition name="setStatus"><service-call name="mantle.work.TaskServices.set#TaskStatus"
             in-map="{workEffortId:workEffortId, statusId:statusId, resolutionEnumId:resolutionEnumId || null}"/>
         <default-response url="."/><error-response url="."/></transition>
@@ -271,7 +261,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container id="TaskActions" style="m-record-actions">
             <!-- who -->
             <link url="assignToMe" text="Assign to me" link-type="hidden-form" shortcut="m" condition="canUpdate &amp;&amp; !assignedToMe"/>
-            <container-dialog id="ReassignDialog" button-text="Reassign" shortcut="A" condition="canUpdate">
+            <container-dialog id="ReassignDialog" button-text="Reassign" shortcut="I" condition="canUpdate">
                 <form-single name="ReassignForm" transition="reassignTask" focus-field="partyId">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                     <field name="partyId"><default-field title="Assignee">
@@ -304,7 +294,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- time: the user's timer, one running for each person (a timer on another task stops when this one starts) -->
             <link url="toggleTimer" text="${timerHere ? ec.l10n.localize('Stop timer') + ' (' + (timer?.elapsedMinutes ?? 0) + ' min)' : ec.l10n.localize('Start timer')}"
                     link-type="hidden-form" shortcut="t" btn-type="${timerHere ? 'warning' : 'success'}"/>
-            <container-dialog id="ClockInDialog" button-text="Clock in" shortcut="w">
+            <container-dialog id="ClockInDialog" button-text="Clock in" shortcut="W">
                 <form-single name="ClockInForm" transition="clockInTimeEntry">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                     <field name="partyId" from="ec.user.userAccount.partyId"><default-field><hidden/></default-field></field>
@@ -343,13 +333,20 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="purposeText" from="purposeEnum?.description ?? ''"><default-field title="Purpose"><display/></default-field></field>
             <field name="priority"><default-field title="Priority"><display/></default-field></field>
             <field name="estimatedCompletionDate"><default-field title="Due"><display format="yyyy-MM-dd"/></default-field></field>
-            <field name="resolutionText"><default-field title="Resolution">
-                <section name="ResolutionEdit" condition="canUpdate"><widgets>
+            <!-- a conditional field, not a section in the field, so the terminal draws its label and value on one line -->
+            <field name="resolutionText" from="resolutionEnum?.description ?? ''">
+                <conditional-field condition="canUpdate" title="Resolution">
+                    <!-- the choices in the element, so the terminal's editor has them too (an editable-load is the browser's only) -->
                     <editable id="TaskResolution" text="${resolutionEnum?.description ?? ''}" transition="updateTaskResolution"
-                            parameter-name="resolutionEnumId" widget-type="select" parameter-map="{workEffortId:workEffortId}">
-                        <editable-load transition="getTaskResolutions"/></editable>
-                </widgets><fail-widgets><label text="${resolutionEnum?.description ?? ''}"/></fail-widgets></section>
-            </default-field></field>
+                            parameter-name="resolutionEnumId" widget-type="select" value="${task.resolutionEnumId ?? ''}"
+                            parameter-map="{workEffortId:workEffortId}" display-if-empty="true">
+                        <entity-options key="${enumId}" text="${description}">
+                            <entity-find entity-name="moqui.basic.Enumeration" cache="true">
+                                <econdition field-name="enumTypeId" value="WorkEffortResolution"/><order-by field-name="description"/></entity-find>
+                        </entity-options></editable>
+                </conditional-field>
+                <default-field title="Resolution"><display/></default-field>
+            </field>
             <field name="estimatedWorkTime"><default-field title="Estimated"><display format="#,##0.##"/></default-field></field>
             <field name="actualWorkTime"><default-field title="Actual"><display format="#,##0.##"/></default-field></field>
             <field name="remainingWorkTime"><default-field title="Remaining"><display format="#,##0.##"/></default-field></field>
@@ -395,7 +392,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </entity-find>
             </actions><widgets>
                 <container style="task-comment">
-                    <label text="${commEventDetail.subject}" type="strong"/>
+                    <label text="${commEventDetail.subject}" type="strong" condition="commEventDetail.subject"/>
                     <label text="from ${fromPerson ? fromPerson.firstName + ' ' + fromPerson?.lastName : 'Unknown'}" type="span"/>
                     <label text="at ${ec.l10n.format(commEventDetail.entryDate, 'yyyy-MM-dd HH:mm')}" type="span"/>
                     <dynamic-dialog id="ReplyCommentContainer${uniqueExtension}" button-text="Reply" transition="TaskCommentReply">

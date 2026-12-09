@@ -23,6 +23,9 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find entity-name="mantle.request.RequestParty" list="checkRpList">
             <date-filter/><econdition field-name="requestId"/><econdition field-name="partyId" from="ec.user.userAccount?.partyId || '_NA_'"/></entity-find>
         <if condition="!checkRpList?.length"><script>throw new Error(`You are not a party to request ${requestId}`)</script></if>
+        <!-- a party to it is still kept from a request Mantle hides from them (a confidential HR case; SEC-DAT-98), as Request.xml -->
+        <if condition="ec.resource.script('component://mr-marble/template/party/RecordScope.js').requestHidden(requestId)">
+            <script>throw new Error(`RECORD_UNAVAILABLE: Request ${requestId} is not available`)</script></if>
     </always-actions>
 
     <transition name="updateRequest"><service-call name="mantle.request.RequestServices.update#Request"/><default-response url="."/></transition>
@@ -118,7 +121,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </field>
                     <field name="partyId"><default-field title="Name">
                         <link url="editParty" text="PartyNameTemplate" entity-name="mantle.party.PartyDetail" link-type="anchor"/>
-                        <display text=""/>
+                        <display text=" "/>
                     </default-field></field>
                     <!-- <field name="receiveNotifications"><default-field title="Notify"><display/></default-field></field> -->
                 </form-list>

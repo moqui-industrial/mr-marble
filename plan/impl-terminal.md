@@ -102,3 +102,94 @@ Detail History, Shipping Pack Items and Facility Products. They were not walked.
 - `moqui lint --screens`: no new Marble finding; `moqui check` on the 28 changed files: no error or warning.
 - Acceptance, alone: `./moq accept mr-marble --spec SimpleScreensRender`, 143 features passed (59 of the spec, the
   rest its `dependsOn` flows).
+
+## Second pass: the areas the first pass left out
+
+Batch `terminal2` (branch `mru/terminal2`, Dec 9, 2026), after the stock and projects record passes merged: Asset, Facility,
+Shipping, Manufacturing, Project, Task, Request, HumanRes and My Account.
+
+### The worklist
+
+| | Before | After |
+| --- | --- | --- |
+| Marble | 11 parts in 3 screens (`AssetCalendar.xml:61`, `FacilityCalendar.xml:32`, `ProjectSummary.xml` 9) | 0 |
+| All apps | 20 parts in 12 screens | 21 parts in 11 screens (mr-boss `ContactRecord.xml` and `MaintenanceEquipment.xml`, new in BOSS meanwhile; mr-pass, basic-comms, the gallery) |
+
+### How the walk was made
+
+`moqui tui --agent` in line mode on the demo data loaded into this runtime, every screen of the areas (101 paths: the
+finds, and one or more records of each kind) at 132 × 120 and 80 × 120, before and after; then `--agent` sessions for the
+editors, F10 and the entry loops. The two Shipment Load Pick screens are the picklist PDFs (`html-print`): the terminal
+shows their placeholder with the browser address, as for any PDF.
+
+### Fixed
+
+| Screen | What the terminal showed | Now |
+| --- | --- | --- |
+| Asset Calendar, Facility Calendar | the browser-only `mr-calendar` placeholder | the `calendar` component: the month's events that book the record (`events` transition, `template/work/CalendarMonth.js`), each opening its event; My Calendar reads the same script, and its events and tasks now open too |
+| Project Summary (and Edit Project, which includes it) | nine placeholders: four progress bars, four icons, the status chart | text bars with their figures (`[######+++++++++++...] 30% done, 57% left`), the icons as words (Within the estimate, Over the cost budget...); the chart's counts are the links beside it (an empty tui text). The Hrs Budget icon read the estimate's flag; it reads the budget's, in every client |
+| My Requests | an error in every client: it extended Find Request's list, whose selected-row forms are not on the screen | a list of its own, one field a column, the open statuses by default |
+| Task Summary's resolution, Find Task's row priority | click-to-edit with no choices in the terminal (`editable-load` is the browser's) | the choices in the element (`entity-options`, `option`), both clients |
+| 16 lists with stacked columns | two or three lines a row | one field a column, the rest in the column picker: Box Types, Project Progress (2), Project and Task Assignments, Project Summary's parties, Asset Detail's depreciation, Pick Location Moves, Picklist Detail's shipments, Add Shipments, Add Orders, Bulk Create Picklists, Pack Items' issuances, My Account Messages, Scheduled Finds and Time. Row forms keep their keys and inputs as columns |
+| ID cells with `<display text=""/>` beside a link (wiki pages, related tasks, task requests, request parties, picklist adds) | the id twice (an empty text is the field's value) | `text=" "`, which the framework now leaves out of the cell |
+| Find Message, Edit Milestones | Edit/Thread, and the id/Summary link, on two lines | a column each; the milestone id is the summary link |
+| Pack Shipment | the shipment's label grid as a label above each value | a display form, label and value on a line |
+| Pack Items | the quantity and package fields with no labels (`field-row-big`, `title=""`) | Item quantity, Package, To pack |
+| Status change links (My Account request and message, picklist, asset maintenance; `template/basic/StatusWidgets.xml`) | Status, the status and each transition a line | `Status: Submitted` and the transitions on a line |
+| Comments with no subject (Task Summary, Edit Request) | `null` | no line |
+
+Also: three Groovy elvis operators in cells (`?:` to `??`). The Task Summary keys follow the keys guide (Reassign `I`,
+Clock in `W`).
+
+Blank cells named by the first pass: My Account Notifications and My Tasks, Asset Detail and Detail History, Pack Items
+draw whole now (the framework leaves out a blank text; Detail History's second line is the totals row); Facility
+Products has no rows in the demo data.
+
+Row actions: F10 lists the row's actions on the lists looked at (Meter Readings' Correct, Find Task's selection actions
+and its row, Edit Lots).
+
+### Entry loops
+
+| Loop | Now |
+| --- | --- |
+| Task time entry (`EditTimeEntries`) | Hours is the form's `focus-field`; after Add Time or Clock Out the screen comes back with the cursor on Hours: two entries in a row typed with `--agent` (`type 0.5\r`). The browser focuses a `focus-field` on each mount, so the same holds there (not walked) |
+| Timer (Task Summary `t`, My Account Time `t`) | a link: `t` starts, `t` again stops, the cursor stays on it |
+| BOM line entry (Edit BOM's entry row) | `focus-field="productId"` is declared; not walked: the demo data has no BOM (StockRecords makes one) |
+
+The framework's focus-after-submit fix (fw4, `plans/MR-Upgrade-Framework.md` "Fixes from the record passes") was not yet
+merged in the main checkout, so this is master's behaviour.
+
+### Left
+
+- Find Run's Produce and Consume cells (a section-iterate of a link and a label per product) take two lines a product,
+  as the first pass left them.
+- A value wider than its column in a three-column display form runs into the next label (Asset Detail's location at 132,
+  `01010102 [01:01:01:02: ] BCost`): the terminal's layout.
+- Picklist Detail's Shipments and People boxes are a third of the width; their lists scroll right.
+- `ShipmentLoadPick` and `ShipmentLoadPickAndPack` are PDFs; nothing to give them.
+
+### Tests
+
+- No new regression spec: the changes are layout and terminal texts, checked by the walk. The regression specs that
+  render the changed screens, alone (release binary, the machine loaded): WorkProjects 4, StockRecords 3,
+  MyAccountRecords 4, ScheduledFindEdit 1, ProjectSummarySource 1, PartyReturnRecords 3, FindWorkQueues 8, MyAccountUpdate 1,
+  RecordPeek 1: all passed. RecordScreenScope: 2 of 3; its SEC-DAT-98 feature fails the same way with this batch's Project,
+  Task and Request files put back to the base (`RECORD_UNAVAILABLE: Project SPEC_RSS_PROJ`, the project guard the projects
+  pass added refuses the milestone render to a user who is no party of the project): left for that area's owner.
+- `moqui lint --screens`: Marble's TUI worklist empty (11 before); no new finding in Marble's flagged files; no shortcut
+  warning. `moqui check` on the 32 changed XML files: no error or warning.
+- Acceptance, alone: `./moq accept mr-marble --spec SimpleScreensRender`, 143 features passed (the spec and its `dependsOn` flows).
+
+### After review
+
+- My Requests leaves out confidential HR cases and shows a request Mantle hides as "Not available", as Find Request does
+  (SEC-DAT-98); My Account's Edit Request refuses a hidden request to a party of it too. Saved finds, and Type (with Not)
+  and Project in the find dialog.
+- The asset and facility calendars' `events` transitions find the record as the user first (a transition runs none of the
+  screen's actions): another organization's asset or facility answers no events. A multi-day item that began before the month
+  is listed from the month's first day.
+- Assignments show the organization by default; Pick Location Moves shows its move links (a link a column); Task Summary's
+  resolution is label and value on one line in the terminal.
+- Tests: `MyAccountRecords` (My Requests: own rows only, no HR case) and `StockRecords` (the asset calendar's events for an
+  own and another organization's asset), 5 of 5 and 4 of 4; WorkProjects 4 of 4; RecordScreenScope 3 of 3 after the merge
+  of master. Lint: Marble's TUI worklist empty, no new finding.

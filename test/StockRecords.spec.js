@@ -309,3 +309,32 @@ feature("the picklist preview names a held order with its reason", {
         !output.includes("Error rendering")
     }
 })
+
+// the terminal's asset calendar (AssetCalendar.xml events): a transition runs none of the screen's actions, so it finds the
+// asset as the user itself; another organization's asset answers no events, the user's own its event
+feature("the asset calendar's events answer the user's own asset and not another organization's", {
+    when() {
+        system(() => {
+            for (const assetId of ["SPEC_SR_A2", "SPEC_SR_B1"]) {
+                const workEffortId = assetId + "_EV"
+                make("mantle.work.effort.WorkEffort", {
+                    workEffortId,
+                    workEffortTypeEnumId: "WetEvent",
+                    statusId: "WeApproved",
+                    workEffortName: "Spec booking " + assetId,
+                    estimatedStartDate: ec.user.nowTimestamp,
+                    estimatedWorkTime: 1
+                })
+                make("mantle.work.effort.WorkEffortAssetAssign", {workEffortId, assetId, fromDate: since})
+            }
+        })
+        return asUser(STOCK, () => ({
+            own: render("Asset/Asset/AssetCalendar/events", {assetId: "SPEC_SR_A2"}, "html"),
+            other: render("Asset/Asset/AssetCalendar/events", {assetId: "SPEC_SR_B1"}, "html")
+        }))
+    },
+    then({own, other}) {
+        own.output.includes("Spec booking SPEC_SR_A2")
+        JSON.parse(other.output).events.length == 0
+    }
+})
