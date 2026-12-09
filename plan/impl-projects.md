@@ -71,11 +71,21 @@ map's line on project access names the move.
   side boxes closed with counts.
 - **ADMIN-only branches.** `get#VisibleProjectInfo` (`PROJECT_VIEW_ALL`), the timers (`get#TimerAccess`), Edit Party's and Edit
   Request's notes (`RECORD_NOTE_ADMIN`, the transitions now check it too; a comment's Edit is its author's, as
-  `update#RequestComment` always was). `ZmeMarbleErpSetupGroupsData.xml`: Full and Work hold `PROJECT_VIEW_ALL` and
-  `PROJECT_MANAGE`, Full `RECORD_NOTE_ADMIN` (seed-initial: a database made before needs the file loaded again).
+  `update#RequestComment` always was). Full and Work hold `PROJECT_VIEW_ALL` and
+  `PROJECT_MANAGE`, Full `RECORD_NOTE_ADMIN` (in the seed file `ZmeMarbleErpSetupPermissionData.xml`, so a database made before gets them).
 - **My Account (D5).** Task Detail: `update#Task`, the status through `set#TaskStatus`, assignments through
   `add#WorkEffortParty` after `get#TaskAccess`, the timer `t`. Time: the timer `t`. Expense invoice: Submit and Cancel through
   `submit#ExpenseInvoice` in place of the status write.
+
+**After review** (same day): a task of no project is changed by ADMIN and by a holder of `PROJECT_MANAGE` of its organization
+too, by `get#TaskAccess`'s projects rule, which Mantle's own checks (`WorkAccess.js`) and Marble now always ask; IronStone
+Commons' own rule (`app` commons: a person's own tasks, owner and assignees) is unchanged; `Task.xml` refuses a task the user may not see
+(`get#TaskAccess` view) and `Project.xml` a milestone of a project the user does not see; another's timer by
+`TIMESHEET_APPROVE` only under the policy any (SEC-BOS-97); the Marble grants are in the seed file
+`ZmeMarbleErpSetupPermissionData.xml`; BOSS's "blocks" link keeps Mantle's stricter rule (the other item's schedule changes)
+with its own refusal; `submit#ExpenseInvoice` applies `change#InvoiceState`'s closed-period and accounting-lock checks; Find
+Task's unused unassign transition is gone; Edit Time Entry's client rates follow `check#Money`; Task Detail lets a user add
+themself as a Watcher with view rights only; BOSS's new-project Add rate shows only to one who manages money.
 
 ## Decisions
 

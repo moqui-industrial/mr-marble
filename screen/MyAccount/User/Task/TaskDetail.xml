@@ -62,7 +62,10 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <service-call name="mantle.smithy.SmithyIssueServices.check#TaskParty" in-map="{workEffortId:workEffortId, partyId:partyId}" disable-authz="true"/>
             <if condition="ec.message.hasError()"><return/></if>
-            <if condition="!ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(workEffortId)"><return/></if>
+            <!-- the user adds themself as a Watcher of a task they see (the page's party check); any other party or role needs the
+                right to change the task (get#TaskAccess) -->
+            <if condition="!(partyId == ec.user.userAccount?.partyId &amp;&amp; roleTypeId == 'Watcher')
+                    &amp;&amp; !ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(workEffortId)"><return/></if>
             <service-call name="mantle.work.WorkEffortServices.add#WorkEffortParty" in-map="{workEffortId:workEffortId, partyId:partyId,
                     roleTypeId:(roleTypeId || '_NA_'), statusId:statusId}"/>
         </actions>

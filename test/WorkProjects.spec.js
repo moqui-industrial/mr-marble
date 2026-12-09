@@ -1,6 +1,6 @@
 // The work screens' wiring to Mantle (MR-Upgrade §6.1, §6.12, plan/impl-projects.md), as MarbleErpWork users with authorization
 // on: Find Project lists a Work group project to a Work user of its organization (PROJECT_VIEW_ALL) and not to one of another
-// organization, whose post to the project's screens is refused (Project.xml's guard); Find Task's selected-row status goes
+// organization, whose posts to the project's and its task's screens are refused (Project.xml's and Task.xml's guards); Find Task's selected-row status goes
 // through set#TaskStatus, refused for the other organization's user; Task Summary's timer starts and stops (one running for each
 // person); Project Time Entries' bill dialog ticks the approved time with a rate and leaves out the time without one, and its
 // invoice is made of the ticked time. The rules themselves are Mantle's, tested there (mr-mantle test/work/WorkTaskAccess.spec.js).
@@ -143,7 +143,7 @@ spec({
 })
 
 feature(
-    "Find Project lists the Work group project to a Work user of its organization, not to another organization's, whose post is refused",
+    "Find Project lists the Work group project to a Work user of its organization, not to another organization's, whose posts to it and its task are refused",
     {
         when() {
             const listed = userId =>
@@ -166,18 +166,24 @@ feature(
                     workEffortName: "Renamed by the outsider"
                 })
             )
+            // and its task under Task (Task.xml's guard, get#TaskAccess)
+            const taskRefused = asUser(OUTSIDER, () => act("apps/marble/Task/TaskSummary/assignToMe", {workEffortId: TASK}))
             return {
                 work: listed(WORK),
                 outsider: listed(OUTSIDER),
                 refused,
-                project: one("mantle.work.effort.WorkEffort", "workEffortId", PROJECT)
+                taskRefused,
+                project: one("mantle.work.effort.WorkEffort", "workEffortId", PROJECT),
+                assignees: sys(() => ec.entity.find("mantle.work.effort.WorkEffortParty").condition("workEffortId", TASK).count())
             }
         },
-        then({work, outsider, refused, project}) {
+        then({work, outsider, refused, taskRefused, project, assignees}) {
             work == 1
             outsider == 0
             refused.errors.includes(`Project ${PROJECT} is not available`)
             project.workEffortName == "Wp spec project"
+            taskRefused.errors.includes(`Task ${TASK} is not available`)
+            assignees == 0
         }
     }
 )

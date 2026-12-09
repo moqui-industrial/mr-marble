@@ -49,7 +49,9 @@ along with this software (see the LICENSE.md file). If not, see
                 in-map="{partyId:partyId}" out-map="context"/>
 
         <set field="entryEditable" from="timeEntry?.invoiceId == null &amp;&amp; timeEntry?.vendorInvoiceId == null"/>
-        <set field="hasRatePermission" from="clockInMode ? false : ec.user.hasPermission('TIME_ENTRY_RATE')"/>
+        <!-- the rates to one who manages money (check#Money: TIME_ENTRY_RATE or ADMIN, never a client contact; MR-Upgrade §6.1) -->
+        <service-call name="mantle.work.ProjectBillingServices.check#Money" in-map="{need:'none'}" out-map="moneyAccess"/>
+        <set field="hasRatePermission" from="clockInMode ? false : !!moneyAccess.managesMoney"/>
         <!-- an employee's worker rate is their pay: shown only with PAYROLL_VIEW too (get#PayRateAccess, MR-Upgrade §6.1) -->
         <service-call name="mantle.humanres.EmploymentServices.get#PayRateAccess" in-map="{partyIdList:[partyId]}" out-map="payAccess"/>
         <set field="workerRatePermission" from="hasRatePermission &amp;&amp; (!Array.from(payAccess.employeePartyIds || []).includes(partyId) || !!payAccess.canViewPay)"/>

@@ -69,7 +69,7 @@ function access(workEffortId, rootWorkEffortId) {
             ec.service
                 .sync()
                 .name("mantle.work.TaskServices.get#TaskAccess")
-                .parameters({workEffortId, need: "check", app: rootWorkEffortId ? "projects" : "commons"})
+                .parameters({workEffortId, need: "check", app: "projects"})
                 .call() || {}
         )
     } catch (err) {
@@ -96,7 +96,7 @@ function requireUpdate(workEffortId) {
     ec.service
         .sync()
         .name("mantle.work.TaskServices.get#TaskAccess")
-        .parameters({workEffortId, need: "update", app: task.rootWorkEffortId ? "projects" : "commons"})
+        .parameters({workEffortId, need: "update", app: "projects"})
         .call()
     return !ec.message.hasError()
 }

@@ -19,15 +19,19 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a project the user does not see (mantle.work.ProjectServices.get#ProjectAccess, by get#VisibleProjectInfo: a Work group
         project of others, another organization's) is not available on any screen or transition under here (MR-Upgrade §6.1) -->
     <always-actions>
-        <set field="guardProjectId" from="rootWorkEffortId || workEffortId"/>
-        <if condition="guardProjectId">
-            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardProject" disable-authz="true">
-                <field-map field-name="workEffortId" from="guardProjectId"/></entity-find-one>
-            <if condition="guardProject?.workEffortTypeEnumId == 'WetProject'">
-                <service-call name="mantle.work.ProjectServices.get#ProjectAccess" in-map="{workEffortId:guardProjectId, need:'none'}" out-map="guardAccess"/>
-                <if condition="!guardAccess.canView"><return error="true" message="RECORD_UNAVAILABLE: Project ${guardProjectId} is not available"/></if>
-            </if>
-        </if>
+        <script><![CDATA[
+            // the project named (rootWorkEffortId or workEffortId), and a milestone's (MilestoneSummary), each one the user sees
+            const one = (id) => id ? ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', id).disableAuthz().one() : null
+            const milestone = one(milestoneWorkEffortId || milestoneWorkEffortId_0)
+            guardRefusal = null
+            const guardIds = [rootWorkEffortId || workEffortId, milestone?.rootWorkEffortId].filter((id) => id)
+            for (const id of new Set(guardIds)) {
+                if (one(id)?.workEffortTypeEnumId !== 'WetProject') continue
+                const projectAccess = ec.service.sync().name('mantle.work.ProjectServices.get#ProjectAccess').parameters({workEffortId: id, need: 'none'}).call() || {}
+                if (!projectAccess.canView) { guardRefusal = 'RECORD_UNAVAILABLE: Project ' + id + ' is not available'; break }
+            }
+        ]]></script>
+        <if condition="guardRefusal"><return error="true" message="${guardRefusal}"/></if>
     </always-actions>
 
     <widgets>
