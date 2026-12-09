@@ -34,10 +34,18 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
     </transition>
     <transition name="storeAssignment">
-        <service-call name="mantle.ledger.AccountServices.store#Assignment"
-                in-map="{organizationPartyId:organizationPartyId, glAccountId:glAccountId, fromDate:fromDate || null,
-                    thruDate:thruDate || null, facilityRequired:facilityRequired || 'N', costCenterRequired:costCenterRequired || 'N',
-                    changeReason:changeReason, lastUpdatedStamp:lastUpdatedStamp || null}"/>
+        <actions>
+            <!-- Assign on an organization the account had (an ended assignment) resumes it with that row's revision -->
+            <if condition="!lastUpdatedStamp">
+                <entity-find-one entity-name="mantle.ledger.account.GlAccountOrganization" value-field="oldAssignment">
+                    <field-map field-name="glAccountId"/><field-map field-name="organizationPartyId"/></entity-find-one>
+                <set field="lastUpdatedStamp" from="oldAssignment ? String(Number(oldAssignment.lastUpdatedStamp)) : null"/>
+            </if>
+            <service-call name="mantle.ledger.AccountServices.store#Assignment"
+                    in-map="{organizationPartyId:organizationPartyId, glAccountId:glAccountId, fromDate:fromDate || null,
+                        thruDate:thruDate || null, facilityRequired:facilityRequired || 'N', costCenterRequired:costCenterRequired || 'N',
+                        changeReason:changeReason, lastUpdatedStamp:lastUpdatedStamp || null}"/>
+        </actions>
         <default-response url="."/>
     </transition>
 
@@ -171,7 +179,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="organizationPartyId"><default-field title="Organization">
                     <display-entity entity-name="mantle.party.PartyDetail" key-field-name="partyId" text="PartyNameTemplate"/></default-field></field>
                 <field name="fromDate"><default-field title="From"><display format="yyyy-MM-dd"/></default-field></field>
-                <field name="thruDate"><default-field title="Through"><display format="yyyy-MM-dd"/></default-field></field>
+                <field name="thruDate"><default-field title="Ended"><display format="yyyy-MM-dd"/></default-field></field>
                 <field name="facilityRequired"><default-field title="Facility"><display text="${facilityRequired == 'Y' ? 'Required' : ''}"/></default-field></field>
                 <field name="costCenterRequired"><default-field title="Cost centre"><display text="${costCenterRequired == 'Y' ? 'Required' : ''}"/></default-field></field>
                 <field name="postedBalance" align="right"><default-field title="Balance">

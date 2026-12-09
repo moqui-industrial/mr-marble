@@ -22,9 +22,15 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the organization's dated assignment of an account, through Mantle's store#Assignment with a reason (GL posting in the
         organization; an account of another organization's own chart is refused): Add starts one, End ends it today -->
     <transition name="createGlAccountOrganization">
-        <service-call name="mantle.ledger.AccountServices.store#Assignment"
-                in-map="{organizationPartyId:organizationPartyId, glAccountId:glAccountId, fromDate:ec.user.nowTimestamp,
-                    changeReason:changeReason}"/>
+        <actions>
+            <!-- an assignment that ended is resumed: its revision posted back, its end cleared -->
+            <entity-find-one entity-name="mantle.ledger.account.GlAccountOrganization" value-field="oldAssignment">
+                <field-map field-name="glAccountId"/><field-map field-name="organizationPartyId"/></entity-find-one>
+            <service-call name="mantle.ledger.AccountServices.store#Assignment"
+                    in-map="{organizationPartyId:organizationPartyId, glAccountId:glAccountId,
+                        fromDate:oldAssignment?.fromDate ?? ec.user.nowTimestamp, thruDate:null, changeReason:changeReason,
+                        lastUpdatedStamp:oldAssignment ? String(Number(oldAssignment.lastUpdatedStamp)) : null}"/>
+        </actions>
         <default-response url="."/>
     </transition>
     <transition name="endGlAccountOrganization">
@@ -101,6 +107,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>
+            <field name="thruDate"><default-field title="Ended"><display format="yyyy-MM-dd"/></default-field></field>
             <field name="postedBalance"><default-field><display currency-unit-field="partyAcctgPreference?.baseCurrencyUomId"/></default-field></field>
             <field name="submitButton">
                 <header-field title="Find"><submit/></header-field>

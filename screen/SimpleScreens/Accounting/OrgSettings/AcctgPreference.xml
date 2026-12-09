@@ -25,7 +25,9 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <set field="settings" from="Object.fromEntries(['settlementTermId', 'hourlyTimePeriodTypeId', 'salaryTimePeriodTypeId',
                 'errorGlJournalId', 'realTimeGlSummary', 'taxClassificationEnumId', 'taxFormEnumId', 'employerClassEnumId',
-                'payrollTaxFormEnumId'].map((field) =&gt; [field, context[field] || null]))"/>
+                'payrollTaxFormEnumId'].map((field) =&gt; [field, context[field] || null])
+                .filter(([field, value]) =&gt; field !== 'errorGlJournalId' || value))"/>
+            <!-- an empty error journal is left out, so a save never clears it (Mantle would make a new one) -->
             <service-call name="mantle.ledger.SetupServices.store#Preferences"
                     in-map="{organizationPartyId:organizationPartyId, settings:settings, changeReason:changeReason,
                         lastUpdatedStamp:lastUpdatedStamp}"/>

@@ -30,7 +30,9 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="editTransaction"><default-response url="."/></transition>
 
-    <!-- a draft's header and lines, each with the revision the page showed -->
+    <!-- a draft's header and lines, each with the revision the page showed. Every form and link here posts the entry's own
+        organization (organizationPartyId), as the screen's actions do not run for a transition, so Mantle scopes the call to
+        it and not to the user's active organization. -->
     <transition name="storeDraftEntry">
         <service-call name="mantle.ledger.JournalServices.store#DraftEntry" out-map="stored"
                 in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId,
@@ -40,12 +42,16 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
     </transition>
     <transition name="storeDraftLine">
-        <service-call name="mantle.ledger.JournalServices.store#DraftLine" out-map="storedLine"
-                in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId,
-                    acctgTransEntrySeqId:acctgTransEntrySeqId || null, glAccountId:glAccountId, debitCreditFlag:debitCreditFlag,
-                    amount:amount, description:description || null, costCenterId:costCenterId || null,
-                    facilityId:facilityId || null, productId:productId || null, assetId:assetId || null,
-                    lastUpdatedStamp:acctgTransEntrySeqId ? lastUpdatedStamp : null}"/>
+        <actions>
+            <set field="lineValues" from="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId,
+                acctgTransEntrySeqId:acctgTransEntrySeqId || null, glAccountId:glAccountId, debitCreditFlag:debitCreditFlag,
+                amount:amount, description:description || null, costCenterId:costCenterId || null,
+                facilityId:facilityId || null, lastUpdatedStamp:acctgTransEntrySeqId ? lastUpdatedStamp : null}"/>
+            <!-- a line's product and asset only when the form has them (the row shows them as links, which post nothing), so
+                saving the row keeps them -->
+            <script>for (const field of ['productId', 'assetId']) if ((ec.web?.requestParameters ?? {})[field] != null) lineValues[field] = context[field] || null</script>
+            <service-call name="mantle.ledger.JournalServices.store#DraftLine" out-map="storedLine" in-map="lineValues"/>
+        </actions>
         <default-response url="."/>
     </transition>
     <transition name="deleteDraftLine">
@@ -206,6 +212,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <section name="PostFormSection" condition="postReview.valid"><widgets>
                         <form-single name="PostEntry" transition="postEntry">
                             <field name="acctgTransId"><default-field><hidden/></default-field></field>
+                            <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>
                             <field name="previewId" from="postReview.previewId"><default-field><hidden/></default-field></field>
                             <field name="inputFingerprint" from="postReview.inputFingerprint"><default-field><hidden/></default-field></field>
                             <field name="operationKey" from="transOperationKey"><default-field><hidden/></default-field></field>
@@ -215,11 +222,12 @@ along with this software (see the LICENSE.md file). If not, see
                         </widgets><fail-widgets>
                             <label text="Correct what is found, then review again." type="p"/>
                         </fail-widgets></section>
-                        <link url="previewEntry" text="Review again" parameter-map="{acctgTransId:acctgTransId}"/>
+                        <link url="previewEntry" text="Review again" parameter-map="{acctgTransId:acctgTransId, organizationPartyId:organizationPartyId}"/>
                     </widgets><fail-widgets>
                         <label text="Posting checks the balance, the accounts and their dimensions, the period and the locks, and shows what it finds before anything is posted." type="p"/>
                         <form-single name="ReviewPosting" transition="previewEntry">
                             <field name="acctgTransId"><default-field><hidden/></default-field></field>
+                            <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>
                             <field name="submitButton"><default-field title="Review"><submit/></default-field></field>
                         </form-single>
                     </fail-widgets></section>
@@ -230,6 +238,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="ReverseEntryDialog" button-text="Reverse" shortcut="E">
                     <form-single name="ReverseEntry" transition="reverseEntry">
                         <field name="acctgTransId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="transOperationKey"><default-field><hidden/></default-field></field>
                         <field name="reversalDate" from="ec.user.nowTimestamp"><default-field title="Reversal date"><date-time type="date"/></default-field></field>
                         <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
@@ -241,6 +250,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="CorrectDescriptionDialog" button-text="Correct description" shortcut="C">
                     <form-single name="CorrectDescription" transition="correctDescription" map="acctgTrans">
                         <field name="acctgTransId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="lastUpdatedStamp" from="transStamp"><default-field><hidden/></default-field></field>
                         <field name="description"><default-field><text-line size="60"/></default-field></field>
                         <field name="changeReason" from="''"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
@@ -249,7 +259,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
             </widgets></section>
             <link url="deleteDraftEntry" text="Delete" btn-type="danger" confirmation="Delete draft ${transTitle} and its lines?"
-                    parameter-map="{acctgTransId:acctgTransId, lastUpdatedStamp:transStamp}" condition="!transPosted &amp;&amp; canGlPost"/>
+                    parameter-map="{acctgTransId:acctgTransId, organizationPartyId:organizationPartyId, lastUpdatedStamp:transStamp}" condition="!transPosted &amp;&amp; canGlPost"/>
 
             <!-- the posted-ledger tools (D12): only for a holder of ACCOUNTING_POSTED_EDIT -->
             <section name="PostedToolsSection" condition="canPostedEdit"><widgets>
@@ -257,7 +267,7 @@ along with this software (see the LICENSE.md file). If not, see
                         condition="!transPosted &amp;&amp; ec.user.hasPermission('GL_POST_CLOSED')"/>
                 <link url="unpostAcctgTrans" text="Un-post" shortcut="O" btn-type="danger" confirmation="Un-post ${transTitle}?"
                         condition="transPosted"/>
-                <container-dialog id="UpdatePostedDialog" button-text="Edit references" width="900">
+                <container-dialog id="UpdatePostedDialog" button-text="Edit references" title="Edit references" width="900">
                     <form-single name="UpdateAcctgTransPosted" map="acctgTrans" transition="updateAcctgTransPosted">
                         <field name="acctgTransId"><default-field><hidden/></default-field></field>
                         <field name="acctgTransTypeEnumId"><default-field title="TX Type">
@@ -298,6 +308,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="AddLineDialog" button-text="Add line" shortcut="L" keep-open="true" keep-values="costCenterId,facilityId">
                     <form-single name="AddLine" transition="storeDraftLine" focus-field="glAccountId">
                         <field name="acctgTransId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="glAccountId"><default-field title="GL account" required="true"><drop-down allow-empty="true">
                             <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"
                                     parameter-map="{onlyPostingAllowed:'true', organizationPartyId:organizationPartyId}"/>
@@ -364,6 +375,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- ===== the header fields: edited in place on a draft, text once posted ===== -->
         <form-single name="TransactionHeader" map="acctgTrans" transition="storeDraftEntry">
             <field name="acctgTransId"><default-field><hidden/></default-field></field>
+            <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>
             <field name="lastUpdatedStamp" from="transStamp"><default-field><hidden/></default-field></field>
             <field name="acctgTransTypeEnumId">
                 <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="Type">
@@ -447,6 +459,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="lineStamp" from="String(Number(lastUpdatedStamp))"/>
             </row-actions>
             <field name="acctgTransId"><default-field><hidden/></default-field></field>
+            <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>
             <field name="lastUpdatedStamp" from="lineStamp"><default-field><hidden/></default-field></field>
             <field name="acctgTransEntrySeqId"><default-field title="#"><display/></default-field></field>
             <field name="glAccountId">
@@ -513,7 +526,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="removeLink">
                 <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="">
                     <link url="deleteDraftLine" text="Remove" confirmation="Remove line ${acctgTransEntrySeqId}?"
-                            parameter-map="{acctgTransId:acctgTransId, acctgTransEntrySeqId:acctgTransEntrySeqId, lastUpdatedStamp:lineStamp}"/>
+                            parameter-map="{acctgTransId:acctgTransId, organizationPartyId:acctgTrans.organizationPartyId, acctgTransEntrySeqId:acctgTransEntrySeqId, lastUpdatedStamp:lineStamp}"/>
                 </conditional-field>
                 <default-field title=""><display text=""/></default-field>
             </field>

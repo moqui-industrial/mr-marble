@@ -64,10 +64,12 @@ period, the budget and the financial account (branch `mru/ledger` in mr-marble a
 - `other/BudgetServices.update#Budget` (`Budgets.js update`): description, comments and type, and a draft's period to
   another of its organization's; refuses a closed or cancelled budget, a stale `lastUpdatedStamp`, another
   organization's period and a period change of a budget that is not a draft; BUDGET_EDIT in the budget's organization.
-  It replaces Edit Budget's direct `update#mantle.other.budget.Budget`.
+  It also refuses a type that is not a BudgetType and a move of a budget with amounts on its period's sub periods
+  (`SUB_PERIOD_ITEMS`). It replaces Edit Budget's direct `update#mantle.other.budget.Budget`.
 - `ledger/AccountingSetup.js preferenceFields` gains `hourlyTimePeriodTypeId`, `salaryTimePeriodTypeId`,
   `taxClassificationEnumId`, `taxFormEnumId`, `employerClassEnumId`, `payrollTaxFormEnumId` (so `store#Preferences` saves
-  and `get#Preferences` reads them, and a clone copies them).
+  and `get#Preferences` reads them, and a clone copies them); `store#Preferences` refuses a value not of its type
+  (`PREFERENCE_VALUE_INVALID`: a payroll period type, the tax enumerations' own types).
 
 ## Keys
 
@@ -78,6 +80,14 @@ Add line). New for the ledger: **`T` Post** (journal), **`E` Reverse**, **`C` Co
 letters at the same time, so a collision across batches is for the review.
 
 ## Decisions
+
+- Each record transition posts the record's own organization (a hidden `organizationPartyId` from the entry or the
+  period, in every form and link), as a transition runs none of the screen's actions: Mantle then scopes the call to it,
+  not to the active organization, so a user of several organizations works on any of theirs. A draft line's row posts no
+  product or asset (links), so the transition passes them only when the request has them, and a save keeps them.
+- Assign on an organization whose assignment ended resumes it (the row's revision posted back, its end cleared); the
+  organization's GL account list shows the Ended date. An empty error journal is left out of the preferences' settings,
+  so a save never clears it.
 
 - Removed direct and legacy writes: `update#mantle.ledger.account.GlAccount`, `create#`/`delete#…GlAccountOrganization`,
   `update#mantle.other.budget.Budget`, `create#`/`update#`/`delete#…BudgetItem`, `update#…PartyAcctgPreference`,
@@ -105,6 +115,9 @@ letters at the same time, so a collision across batches is for the review.
   year closed through Close posts its closing entries already.
 - `update#FinancialAccount` (financial account edits and status) is unchanged; Find Journal's batches still use
   `create#`/`update#GlJournal` (`store#Batch` is Mantle's guarded one).
+- "Close Period + Depends" (close the previous and child periods too) is gone with the legacy close: Mantle's
+  `close#Period` closes one period after its checklist, so a year is closed month by month, then its quarters, then the
+  year (sixteen dialogs). A bulk close of a year's open periods in order is left for Mantle.
 - Edit Budget's lines sort by account id, not code. No Validated tick in MIGRATION-STATUS: the browser check below
   covered the journal entry and the Close dialog, not every dialog of every screen.
 - Seen in the browser, the framework's: the `x` key did not open Close (a `dynamic-dialog`'s shortcut; the button
@@ -113,14 +126,16 @@ letters at the same time, so a collision across batches is for the review.
 ## Tests
 
 - mr-mantle `test/other/AccountingBudgets.spec.js`: new feature (update#Budget with the stamp read: a stale stamp
-  refused, an approved budget's period kept, a reader refused); `test/ledger/AccountingSetup.spec.js`: new feature (the
-  payroll period and tax form saved and read back). Both specs: 22 of 22 passed, mr-mantle feature time 3.8 s.
-- mr-marble `test/LedgerRecords.spec.js` (new, regression; a Money group member of a spec organization): a draft's stale
+  refused, an approved budget's period kept, a reader refused, a draft moved, a draft with month amounts and a wrong type
+  refused) and another organization's budget header refused in the budget writers' feature; `test/ledger/AccountingSetup.spec.js`: new feature (the
+  payroll period and tax form saved and read back, values of the wrong type refused). Both specs: 22 of 22 passed, mr-mantle feature time 3.8 s.
+- mr-marble `test/LedgerRecords.spec.js` (new, regression; a Money group member who is an agent of two organizations with
+  none active, the records made through Mantle's services in setupSpec): a draft's stale
   line refused and the entry posted from the review the Post dialog showed, with one html render of Edit Transaction (no
   posted-ledger tool for Money); a budget revision with a stale `lastRevisionSeqId` refused; the Close dialog's checklist
   (one html render) and the close refused CLOSE_BLOCKED naming "Unposted transactions"; preferences saved with the stamp
-  and a stale page refused. 4 of 4 passed in about 2 s. With `FindWorkQueues`, `MarbleAccess` and `MoneyRecords`: 20 of
-  20 passed, mr-marble 5.7 s of its 5 s budget (the raise to the measured share is the user's, at the end). `AcctgPreferenceSelfApproval.spec.js` is removed:
+  and a stale page refused (the error journal kept). 4 of 4 passed, 1.1 s. After merging master, with `MoneyRecords` and
+  `MarbleAccess`: 12 of 12 passed, 2.7 s of mr-marble's 5 s. `AcctgPreferenceSelfApproval.spec.js` is removed:
   the transition now goes through `store#Preferences`, whose self-approval rule is Mantle's and tested there
   (AccountingSetup), and the form does not set self approval.
 - `moqui lint --screens`: no new flagged site, XSD warning or shortcut warning in the changed screens (the
