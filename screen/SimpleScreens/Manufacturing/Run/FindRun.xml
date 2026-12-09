@@ -19,6 +19,25 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="createProductionRun"><service-call name="mantle.work.ManufacturingServices.create#ProductionRun"/>
         <default-response url="../EditRun"/></transition>
+    <!-- New Run from a released BOM (MR-Upgrade D6, §6.9 B): a draft production order through
+        mantle.work.ProductionServices.create#ProductionOrder (PRODUCTION_PLAN; the product's MAIN or only released BOM, or the one
+        chosen; a line per component as of the method date; the organization is the facility's owner), one operation key a
+        render so a double submit opens the first draft. A run without a BOM is a legacy run (Legacy run). -->
+    <transition name="createProductionOrder">
+        <actions>
+            <entity-find-one entity-name="mantle.facility.Facility" value-field="runFacility"/>
+            <if condition="runFacility == null"><return error="true" message="RECORD_UNAVAILABLE: Facility ${facilityId || ''} is not available"/></if>
+            <set field="organizationPartyId" from="ec.resource.script('component://mr-mantle/service/mantle/facility/FacilityScope.js')
+                    .facilityOrganization(runFacility)"/>
+            <service-call name="mantle.work.ProductionServices.create#ProductionOrder" out-map="created"
+                    in-map="{operationKey:operationKey, organizationPartyId:organizationPartyId, productId:productId, quantity:quantity,
+                        facilityId:facilityId, productBomId:productBomId || null, estimatedStartDate:estimatedStartDate || null,
+                        estimatedCompletionDate:estimatedCompletionDate || null, workEffortName:workEffortName || null}"/>
+            <set field="workEffortId" from="created.workEffortId"/>
+        </actions>
+        <default-response url="../EditRun" parameter-map="{workEffortId:workEffortId}"/>
+        <error-response url="."/>
+    </transition>
     <transition name="runDetail"><default-response url="../EditRun"/></transition>
 
     <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
@@ -39,6 +58,7 @@ along with this software (see the LICENSE.md file). If not, see
                 (id) => listFind.queueFind('mantle.work.effort.WorkEffortProductionRunFind', id, {keyFields: 'workEffortId',
                     more: (p, find) => find.condition('purposeEnumId', 'WepProductionRun')}).count(), {cacheName: 'FindRun'})
             runListCondition = listFind.quickCondition(quickFilter, ['workEffortId', 'workEffortName'], [])
+            newRunKey = 'mpo-' + ec.user.randomString(24)
         ]]></script>
     </actions>
     <widgets>
@@ -53,24 +73,43 @@ along with this software (see the LICENSE.md file). If not, see
                                 btn-type="default" condition="!queue.active"/>
                     </widgets></section-iterate>
                 </container>
-                <container-dialog id="NewRunContainer" button-text="New Production Run">
-                    <label text="Warehouse: ${warehouseFacility?.facilityName || ''}" condition="warehouseFacility" type="strong"/>
-                    <form-single name="NewRunForm" transition="createProductionRun">
-                        <field name="workEffortName"><default-field title="Name"><text-line size="60"/></default-field></field>
-                        <field name="facilityId"><default-field title="WH/Line">
-                            <drop-down allow-empty="true"><dynamic-options transition="getFacilityList" server-search="true" min-length="0"
-                                    parameter-map="{facilityTypeEnumId:'FcTpLine,FcTpPlant,FcTpWarehouse', parentFacilityId:parentFacilityId}"/></drop-down>
-                        </default-field></field>
-                        <field name="estimatedStartDate"><default-field title="Run Date"><date-time/></default-field></field>
-                        <field name="estimatedWorkDuration"><default-field title="Est. Hours"><text-line size="8"/></default-field></field>
-                        <field name="produceProductId"><default-field title="Product to Produce"><drop-down allow-empty="true">
-                            <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
-                        <field name="produceEstimatedQuantity"><default-field title="Est. Quantity"><text-line size="10"/></default-field></field>
-                        <field name="produceEstimatedAmount"><default-field title=""><display dynamic-transition="getProductAmount">
-                            <depends-on field="produceProductId" parameter="productId"/></display></default-field></field>
-                        <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
+                <button-menu text="New" icon="sym_o_add">
+                    <container-dialog id="NewProductionOrderDialog" button-text="Production order from a BOM">
+                        <form-single name="NewProductionOrderForm" transition="createProductionOrder" focus-field="productId">
+                            <field name="operationKey" from="newRunKey"><default-field><hidden/></default-field></field>
+                            <field name="productId"><default-field title="Product"><drop-down>
+                                <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                            <field name="quantity"><default-field title="Quantity"><text-line size="10"/></default-field></field>
+                            <field name="facilityId"><default-field title="Plant or line"><drop-down>
+                                <dynamic-options transition="getFacilityList" server-search="true" min-length="0"
+                                        parameter-map="{facilityTypeEnumId:'FcTpLine,FcTpPlant,FcTpWarehouse', parentFacilityId:parentFacilityId}"/></drop-down>
+                            </default-field></field>
+                            <field name="productBomId"><default-field title="BOM" tooltip="The product's main released BOM when empty"><text-line size="20"/></default-field></field>
+                            <field name="estimatedStartDate"><default-field title="Start"><date-time/></default-field></field>
+                            <field name="estimatedCompletionDate"><default-field title="Due"><date-time/></default-field></field>
+                            <field name="workEffortName"><default-field title="Name"><text-line size="40"/></default-field></field>
+                            <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                    <container-dialog id="NewRunContainer" button-text="Legacy run">
+                        <label text="Warehouse: ${warehouseFacility?.facilityName || ''}" condition="warehouseFacility" type="strong"/>
+                        <form-single name="NewRunForm" transition="createProductionRun">
+                            <field name="workEffortName"><default-field title="Name"><text-line size="60"/></default-field></field>
+                            <field name="facilityId"><default-field title="WH/Line">
+                                <drop-down allow-empty="true"><dynamic-options transition="getFacilityList" server-search="true" min-length="0"
+                                        parameter-map="{facilityTypeEnumId:'FcTpLine,FcTpPlant,FcTpWarehouse', parentFacilityId:parentFacilityId}"/></drop-down>
+                            </default-field></field>
+                            <field name="estimatedStartDate"><default-field title="Run Date"><date-time/></default-field></field>
+                            <field name="estimatedWorkDuration"><default-field title="Est. Hours"><text-line size="8"/></default-field></field>
+                            <field name="produceProductId"><default-field title="Product to Produce"><drop-down allow-empty="true">
+                                <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                            <field name="produceEstimatedQuantity"><default-field title="Est. Quantity"><text-line size="10"/></default-field></field>
+                            <field name="produceEstimatedAmount"><default-field title=""><display dynamic-transition="getProductAmount">
+                                <depends-on field="produceProductId" parameter="productId"/></display></default-field></field>
+                            <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </button-menu>
             </box-toolbar>
             <box-body-nopad>
                 <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
