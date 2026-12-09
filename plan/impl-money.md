@@ -97,3 +97,12 @@ the terminal's). `a` Approve and `F` Finalize wait for a key on a status bar's t
 - `FindWorkQueues` (lists-b's, Find Invoice changed): 7 passed.
 - `moqui lint --screens`: no new flagged site, XSD warning or shortcut warning in the changed screens.
 - Looked at with `moqui tui --snapshot` at 132 x 43 and 80 x 24 on the demo data, and the dialogs in `--agent`.
+
+## Round 2 (batch `r2money`)
+
+Closed the Left items above but My Account's expense invoice ([impl-r2-money](impl-r2-money.md)): the invoice header and
+lines post their `lastUpdatedStamp` to `update#Invoice`, `update#InvoiceClosed` and `update#InvoiceItem`, which now refuse a
+stale one; Edit Payment's status and Bulk Checks' Set Delivered go through `preview#`/`change#PaymentState`, and its cancel
+with invoices through the new `cancel#PaymentWithInvoices`; the quick-create New bill is the bill entry (`import#Bill`);
+an intercompany bill is received and approved through `request#PayableApproval` and `approve#Payable`; the settlement takes
+the day to book it on.
