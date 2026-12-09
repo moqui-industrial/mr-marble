@@ -219,12 +219,13 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="organizationName" from="organizationParty ? ec.resource.expand('PartyNameTemplate', '', organizationParty) : organizationPartyId"/>
         <set field="otherPartyName" from="otherPartyDetail ? ec.resource.expand('PartyNameTemplate', '', otherPartyDetail) : ''"/>
 
-        <!-- the status bar: the stages of the invoice's side, and the moves Mantle lets this user make from here -->
+        <!-- the status bar: the stages of the invoice's side, and the moves Mantle lets this user make from here (a bill's
+            Receive and Approve also from its seller's Finalized or Sent when it is an intercompany bill) -->
         <set field="statusStages" from="isPayableInvoice ? ['InvoiceIncoming', 'InvoiceReceived', 'InvoiceApproved', 'InvoicePmtSent']
             : ['InvoiceInProcess', 'InvoiceFinalized', 'InvoiceSent', 'InvoicePmtRecvd']"/>
         <set field="statusMoves" from="(isPayableInvoice
-            ? [statusId == 'InvoiceIncoming' &amp;&amp; can.canDraftEdit ? 'InvoiceReceived' : null,
-                ['InvoiceIncoming', 'InvoiceReceived'].includes(statusId) &amp;&amp; can.canApprove ? 'InvoiceApproved' : null]
+            ? [can.canReceive ? 'InvoiceReceived' : null,
+                (['InvoiceIncoming', 'InvoiceReceived'].includes(statusId) || can.intercompanyBill) &amp;&amp; can.canApprove ? 'InvoiceApproved' : null]
             : [statusId == 'InvoiceInProcess' &amp;&amp; (can.canFinalize || (can.approvalRequired &amp;&amp; can.canApprove))
                 ? 'InvoiceFinalized' : null]).filter((id) =&gt; id)"/>
         <set field="invoiceTitle" from="(isPayableInvoice ? 'bill ' : 'invoice ') + invoiceId + ' for ' +
@@ -592,6 +593,8 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- ===== the header fields ===== -->
         <form-single name="EditInvoice" transition="${invoiceEditable ? 'updateInvoice' : 'updateInvoiceClosed'}" map="invoice">
             <field name="invoiceId"><default-field><display/></default-field></field>
+            <!-- the invoice's version as shown: Mantle's update#Invoice and update#InvoiceClosed refuse a stale one -->
+            <field name="lastUpdatedStamp" from="invoiceStamp"><default-field><hidden/></default-field></field>
             <field name="fromPartyId"><default-field title="From">
                 <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"
                         parameter-map="{partyId:fromPartyId}"/>

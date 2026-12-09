@@ -13,9 +13,9 @@ along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
 <!-- A payment on one page (plan/MR-Upgrade.md §5.4): a header band (kind, id, status, parties, amount, applied and
-    unapplied), the status bar, the actions in one row by group with their keys (status: Cancel x, Void V; documents: Check
-    PDF p; make: Apply A, Refund R; other: Audit z), the header fields, and the side boxes collapsed to a line with their
-    counts. Apply applies the payment to several invoices with a discount or write-off line in one confirm, through
+    unapplied), the status bar (Validate a), the actions in one row by group with their keys (status: Deliver S, Confirm K,
+    Cancel x, Void V, Cancel with invoices X, each through Mantle's payment lifecycle; documents: Check PDF p; make: Apply A,
+    Refund R; other: Audit z), the header fields, and the side boxes collapsed to a line with their counts. Apply applies the payment to several invoices with a discount or write-off line in one confirm, through
     Mantle's settlement (template/account/Settlement.xml). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
@@ -40,10 +40,44 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="updatePayment"><service-call name="mantle.account.PaymentServices.update#Payment"/>
         <default-response url="."/></transition>
-    <transition name="updateStatus"><service-call name="update#mantle.account.payment.Payment"/>
-        <default-response url="."/></transition>
-    <transition name="cancelPaymentAndInvoices"><service-call name="mantle.account.PaymentServices.cancel#PaymentAndInvoices"/>
-        <default-response url="."/></transition>
+    <!-- The payment's status through Mantle's lifecycle (MR-Upgrade §6.10 tier B, §11 round 2): the review
+        (preview#PaymentState, at the version the page showed) then its confirmation (change#PaymentState, with the
+        review's fingerprint and an operation key of the render, the payment and the action), in one request: the
+        button or dialog is the user's confirmation. Validate from the status bar (its statusId), Deliver and Confirm
+        with a reference and reason, Cancel and Void with a reason; Mantle refuses a move of a later workflow (a refund,
+        a gateway payment, one made for an invoice) with its reason. -->
+    <transition name="changePaymentState">
+        <parameter name="paymentId"/><parameter name="organizationPartyId"/><parameter name="sourceVersion"/>
+        <parameter name="action"/><parameter name="statusId"/><parameter name="referenceNumber"/><parameter name="reason"/>
+        <parameter name="settlementDate"/><parameter name="operationKey"/>
+        <actions>
+            <set field="stateAction" from="action || ({PmntPromised:'validate', PmntDelivered:'deliver', PmntConfirmed:'confirm',
+                PmntCancelled:'cancel', PmntVoid:'void'})[statusId] || null"/>
+            <service-call name="mantle.account.PaymentServices.preview#PaymentState" out-map="stateReviewed"
+                    in-map="{organizationPartyId:organizationPartyId, paymentId:paymentId, sourceVersion:sourceVersion,
+                        action:stateAction, referenceNumber:referenceNumber || null, reason:reason || null,
+                        settlementDate:settlementDate || null}"/>
+            <if condition="stateReviewed?.previewId &amp;&amp; !ec.message.hasError()">
+                <service-call name="mantle.account.PaymentServices.change#PaymentState"
+                        in-map="{previewId:stateReviewed.previewId, inputFingerprint:stateReviewed.inputFingerprint,
+                            operationKey:ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
+                                .rowOperationKey('mp:', operationKey, paymentId, stateAction)}"/>
+            </if>
+        </actions>
+        <default-response url="."/>
+    </transition>
+    <!-- the payment with the invoices it pays (Mantle's guarded cancel#PaymentWithInvoices, the payment's side of an
+        invoice's Cancel with payments): each invoice is cancelled with its payments, posted ones only with posted ledger
+        edit authority -->
+    <transition name="cancelPaymentWithInvoices">
+        <parameter name="paymentId"/><parameter name="organizationPartyId"/><parameter name="lastUpdatedStamp"/>
+        <parameter name="changeReason"/><parameter name="operationKey"/>
+        <service-call name="mantle.account.PaymentServices.cancel#PaymentWithInvoices"
+                in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId, lastUpdatedStamp:lastUpdatedStamp,
+                    changeReason:changeReason, operationKey:(operationKey ? ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
+                        .rowOperationKey('pc:', operationKey, paymentId, 'cancelWithInvoices') : null)}"/>
+        <default-response url="."/>
+    </transition>
 
     <transition name="postPayment"><service-call name="mantle.ledger.PaymentAutoPostServices.post#Payment"/>
         <default-response url="."/></transition>
@@ -130,6 +164,19 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true"/>
         <set field="canPostedEdit" from="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
         <set field="paymentTitle" from="'payment ' + paymentId + ' of ' + ec.l10n.formatCurrency(payment.amount, payment.amountUomId)"/>
+        <!-- what Mantle's lifecycle lets this user do with the payment, and the version a change posts back; nothing for a
+            user Mantle does not let read it (no status move is then offered) -->
+        <set field="paymentOrganizationPartyId" from="isFromPartyOrgInternal ? payment.fromPartyId : payment.toPartyId"/>
+        <service-call name="mantle.account.PaymentServices.get#PaymentFinanceDetail" out-map="paymentAccess"
+                in-map="{paymentId:paymentId, organizationPartyId:paymentOrganizationPartyId}" transaction="force-new" ignore-error="true"/>
+        <set field="payCan" from="paymentAccess?.capabilities ?? {}"/>
+        <set field="paymentStamp" from="String(Number(payment.lastUpdatedStamp))"/>
+        <set field="paymentVersion" from="paymentAccess?.sourceVersion ?? paymentStamp"/>
+        <!-- one key per render: a second submit of the same form answers the first result -->
+        <set field="paymentOperationKey" from="'payment-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
+        <set field="canCancelWithInvoices" from="!compact &amp;&amp; (Array.from(invoiceIdSet ?? []).length &gt; 0)
+            &amp;&amp; ['PmntProposed', 'PmntPromised', 'PmntAuthorized', 'PmntDelivered'].includes(statusId)
+            &amp;&amp; ec.user.hasPermission('PAYMENT_EDIT')"/>
 
         <!-- the settlement dialog's anchor: a delivered payment with something left to apply, to or from one of the
             organizations (not between two of them) -->
@@ -148,21 +195,80 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- ===== the header band: kind, id, status, parties, amount, applied and unapplied; then the status bar ===== -->
         <container style="m-record-header">
             <label type="h6" text="${isInvoicePayment ? 'Payment' : (payment.type?.description ?? 'Payment')} ${paymentId} · ${statusItem?.description ?? statusId} · ${fromPartyDetail ? ec.resource.expand('PartyNameTemplate', '', fromPartyDetail) : payment.fromPartyId} → ${toPartyDetail ? ec.resource.expand('PartyNameTemplate', '', toPartyDetail) : payment.toPartyId} · ${ec.l10n.formatCurrency(payment.amount, payment.amountUomId)} · applied ${ec.l10n.formatCurrency(appliedTotal, payment.amountUomId)} · unapplied ${ec.l10n.formatCurrency(unappliedTotal, payment.amountUomId)}"/>
-            <!-- the payment's own status moves, as before, now with the revision shown (Payment is optimistic-locked, so a
-                stale page is refused); Mantle's reviewed change#PaymentState is §6.10's tier B -->
-            <status-bar id="PaymentStatusBar" status-id="${statusId}" transition="updateStatus" title="${paymentTitle}"
-                    parameter-map="{paymentId:paymentId, lastUpdatedStamp:String(Number(payment.lastUpdatedStamp))}"/>
+            <!-- the stages of a payment and the one move the bar makes, Validate (a proposed payment promised), through
+                Mantle's lifecycle; the other moves take a reference or a reason, in their dialogs below -->
+            <status-bar id="PaymentStatusBar" status-id="${statusId}" stages="${['PmntProposed', 'PmntPromised', 'PmntDelivered', 'PmntConfirmed']}"
+                    transition="changePaymentState" allowed-status-ids="${payCan.canValidate ? ['PmntPromised'] : []}"
+                    title="${paymentTitle}" shortcuts="PmntPromised:a"
+                    parameter-map="{paymentId:paymentId, organizationPartyId:paymentOrganizationPartyId, sourceVersion:paymentVersion,
+                        operationKey:paymentOperationKey}"/>
         </container>
 
         <!-- ===== the actions, in one row by group: status, documents, make, other ===== -->
         <container style="row items-center q-gutter-xs m-record-actions">
-            <!-- status -->
-            <link url="cancelPaymentAndInvoices" text="Cancel payment and invoices" shortcut="x" btn-type="danger"
-                    confirmation="Cancel ${paymentTitle} and cancel all invoices it is applied to?"
-                    condition="['PmntProposed', 'PmntPromised'].includes(statusId)"/>
-            <link url="cancelPaymentAndInvoices" text="Void payment and invoices" shortcut="X" btn-type="danger"
-                    confirmation="Void ${paymentTitle} and cancel all invoices it is applied to?"
-                    condition="['PmntAuthorized', 'PmntDelivered'].includes(statusId)"/>
+            <!-- status: each through Mantle's lifecycle (changePaymentState) at the version shown -->
+            <container-dialog id="DeliverPaymentDialog" button-text="Deliver" shortcut="S" condition="!compact &amp;&amp; payCan.canDeliver">
+                <form-single name="DeliverPayment" transition="changePaymentState">
+                    <field name="paymentId"><default-field><hidden/></default-field></field>
+                    <field name="organizationPartyId" from="paymentOrganizationPartyId"><default-field><hidden/></default-field></field>
+                    <field name="sourceVersion" from="paymentVersion"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="paymentOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="action" from="'deliver'"><default-field><hidden/></default-field></field>
+                    <field name="referenceNumber" from="payment.paymentRefNum"><default-field title="Reference" tooltip="The check number or the bank's reference">
+                        <text-line size="30"/></default-field></field>
+                    <field name="reason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Deliver ${paymentTitle}"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="ConfirmPaymentDialog" button-text="Confirm" shortcut="K" condition="!compact &amp;&amp; payCan.canConfirm">
+                <form-single name="ConfirmPayment" transition="changePaymentState">
+                    <field name="paymentId"><default-field><hidden/></default-field></field>
+                    <field name="organizationPartyId" from="paymentOrganizationPartyId"><default-field><hidden/></default-field></field>
+                    <field name="sourceVersion" from="paymentVersion"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="paymentOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="action" from="'confirm'"><default-field><hidden/></default-field></field>
+                    <field name="settlementDate" from="ec.user.nowTimestamp"><default-field title="Cleared on"><date-time type="date"/></default-field></field>
+                    <field name="referenceNumber" from="payment.paymentRefNum"><default-field title="Reference" tooltip="The bank's reference for the cleared payment">
+                        <text-line size="30"/></default-field></field>
+                    <field name="reason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Confirm ${paymentTitle}"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="CancelPaymentDialog" button-text="Cancel" shortcut="x" type="danger" condition="!compact &amp;&amp; payCan.canCancel">
+                <form-single name="CancelPayment" transition="changePaymentState">
+                    <field name="paymentId"><default-field><hidden/></default-field></field>
+                    <field name="organizationPartyId" from="paymentOrganizationPartyId"><default-field><hidden/></default-field></field>
+                    <field name="sourceVersion" from="paymentVersion"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="paymentOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="action" from="'cancel'"><default-field><hidden/></default-field></field>
+                    <field name="reason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Cancel ${paymentTitle}"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="VoidPaymentDialog" button-text="Void" shortcut="V" type="danger" condition="!compact &amp;&amp; payCan.canVoid">
+                <form-single name="VoidPayment" transition="changePaymentState">
+                    <field name="paymentId"><default-field><hidden/></default-field></field>
+                    <field name="organizationPartyId" from="paymentOrganizationPartyId"><default-field><hidden/></default-field></field>
+                    <field name="sourceVersion" from="paymentVersion"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="paymentOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="action" from="'void'"><default-field><hidden/></default-field></field>
+                    <field name="reason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Void ${paymentTitle}">
+                        <submit confirmation="Void ${paymentTitle}, unapplying it and reversing its postings?"/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="CancelWithInvoicesDialog" button-text="Cancel with invoices" shortcut="X" type="danger"
+                    condition="canCancelWithInvoices">
+                <form-single name="CancelWithInvoices" transition="cancelPaymentWithInvoices">
+                    <field name="paymentId"><default-field><hidden/></default-field></field>
+                    <field name="organizationPartyId" from="paymentOrganizationPartyId"><default-field><hidden/></default-field></field>
+                    <field name="lastUpdatedStamp" from="paymentStamp"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="paymentOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Cancel the payment and its invoices">
+                        <submit confirmation="${['PmntAuthorized', 'PmntDelivered'].includes(statusId) ? 'Void' : 'Cancel'} ${paymentTitle} and cancel invoice ${Array.from(invoiceIdSet ?? []).join(', ')} with their payments, reversing their postings?"/></default-field></field>
+                </form-single>
+            </container-dialog>
             <!-- documents -->
             <link url="PaymentCheck.pdf" text="Check PDF" shortcut="p" condition="isCheck &amp;&amp; isFromPartyOrgInternal"/>
             <link url="PaymentDetail.pdf" text="Detail PDF" condition="isCheck &amp;&amp; isFromPartyOrgInternal"/>
