@@ -31,7 +31,7 @@ The acceptance suite (`acceptance/`) holds the screen sweeps:
   shipment, asset, invoice, payment, financial-account and financial-report screens; search and autocomplete JSON;
   SalesSummary over flow data (dated January 2 of next year so this year's orders count in any time zone). Print
   content is checked through the legacy `renderMode=xsl-fo` alias and the HTML-print replacements.
-- `MarbleScreens`: the Marble ERP dashboard and organization chooser, every parameter-free mounted page, and populated
+- `MarbleScreens`: the Marble ERP dashboard and Organization screen, every parameter-free mounted page, and populated
   pages. Tests restore the user's active-organization preference.
 - `GitScreens`: the git screens of projects and tasks, My Account's Git Access and the tools repository detail (needs
   the `git` feature).
@@ -62,6 +62,9 @@ The regression suite (`test/`):
   `documentType` a request names; Quick Search (html) offers no message or wiki page type.
 - `ProductContentLocation`: Catalog's New by Location makes a product content row through Mantle's
   `create#ProductContent`, so a description outside the product's content folder is refused; an image by URL is made.
+- `RecordCodes`: as a `MarbleErpSell` user with authorization on, the palette's record codes (`so <id>`, `so`, `so <name>`, a
+  bare id) answer the order, its find and the filtered find, never another organization's order nor an area the user is
+  not given (`iv`); the Organization screen's Choose sets the active organization and refuses another one.
 - `ScreenReport`: lists every screen with whether a sweep, a targeted spec or the browser smoke reaches it, and its
   companion files; ignored unless `mrss_screen_report` names the file. The checklist in `../plan/MIGRATION-STATUS.md` is
   ticked by hand.
@@ -87,7 +90,7 @@ server of your own with disposable data, load that grant there (`moqui test mr-m
 existing`) and pass `--server <url>`; `--param user=` and `--param password=` override the local demo credentials.
 
 - `BrowserSmoke` (the regression suite's one walk): customer, order, invoice, payment and My Account pages; the
-  organization menu (select Ziziwork Retail, then clear it); PrintOrder 55400 with its SVG barcode and a PDF. It changes
+  organization chip and screen (select Ziziwork Retail, then clear it); PrintOrder 55400 with its SVG barcode and a PDF. It changes
   the demo user's active organization, so use disposable data.
 - `FindScreens` (in `acceptance/client/`): a row for every `Find*.xml` with a list, Find Options and no required
   parameter (or the one `--param screen=` names), checking the page, the list and overflow. It is a layout smoke, not a

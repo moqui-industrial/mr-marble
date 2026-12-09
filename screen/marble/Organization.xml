@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- The active organization (plan/MR-Upgrade.md §5.2): the user's organizations (setup#UserOrganizationInfo, in marble.xml's
+    always-actions), each with Choose, which sets the ACTIVE_ORGANIZATION preference that Mantle's MANTLE_ACTIVE_ORG filters
+    read, and All organizations, which clears it; either returns to the Marble home. Reached from the app bar's chip
+    (marble.ShellServices.get#OrganizationIndicator), the palette's Choose active organization and g O. Plain XML, so it is the
+    same in the browser, plain html and the terminal. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Organization" default-menu-include="false" menu-image="sym_o_corporate_fare" menu-image-type="icon">
+
+    <!-- a post, so a link followed from elsewhere changes nothing (SEC-RTE-08) -->
+    <transition name="choose" method="post">
+        <parameter name="partyId"/>
+        <service-call name="marble.ShellServices.set#ActiveOrganization" in-map="{partyId: partyId || null}"/>
+        <default-response url="../dashboard"/>
+        <error-response url="."/>
+    </transition>
+
+    <widgets>
+        <label text="Active organization" type="h5"/>
+        <section name="NoOrganizations" condition="!userOrgList?.length"><widgets>
+            <label text="You are not a member of any organization." type="p"/>
+        </widgets></section>
+        <form-list name="Organizations" list="userOrgList" list-entry="userOrg" skip-form="true" row-open-field="choose">
+            <row-actions><set field="isActive" from="userOrg.partyId == activeOrgId"/></row-actions>
+            <field name="pseudoId"><default-field title="ID"><display/></default-field></field>
+            <field name="organizationName"><default-field title="Organization"><display/></default-field></field>
+            <field name="isActive"><default-field title="Active">
+                <label text="${isActive ? ec.l10n.localize('Active') : ''}"/></default-field></field>
+            <field name="choose"><default-field title="">
+                <link url="choose" text="Choose" parameter-map="{partyId: userOrg.partyId}" condition="!isActive"/>
+            </default-field></field>
+        </form-list>
+        <section name="ClearActive" condition="userOrgList?.length"><widgets>
+            <link url="choose" text="All organizations" parameter-map="{partyId: ''}" disable-condition="!activeOrgId"
+                    disable-message="All of your organizations are shown already"/>
+        </widgets></section>
+    </widgets>
+</screen>

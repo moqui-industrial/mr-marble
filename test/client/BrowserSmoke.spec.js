@@ -1,5 +1,5 @@
 // Pages of the flow data as john.doe in headless Chromium, each with the text it must show, PrintOrder with its SVG
-// barcode bars and a PDF, and the organization menu (select Ziziwork Retail, then clear it). Page problems (uncaught
+// barcode bars and a PDF, and the organization chip and screen (select Ziziwork Retail, then clear it). Page problems (uncaught
 // exceptions, console errors, failed responses, render errors) fail each row. The PDF goes to the output
 // directory; reading the PDF's text (pdftotext) was a manual step and is not ported.
 // Run: moqui test-client mr-marble --serve --spec BrowserSmoke
@@ -33,26 +33,42 @@ feature("the flow data pages show their text", {
     },
 })
 
-feature("the organization menu selects and clears Ziziwork Retail", {
+// the app bar's chip names the active organization and opens Marble's Organization screen, whose Choose and All
+// organizations set and clear it; the chip follows each change (marble.xml shell-indicator)
+feature("the organization chip and screen select and clear Ziziwork Retail", {
     expect() {
         const page = browser.newPage({ user, password })
-        page.goto("/apps/marble/dashboard").status == 200
-        // the shell moves the native details menu into the navbar
-        page.locator("#navbar-buttons > #active-org-menu").count() == 1
-        page.click("#active-org-menu summary")
-        page.evaluate(() => document.querySelector("#active-org-menu").open) == true
-        page.click('#active-org-menu button[data-org="ORG_ZIZI_RETAIL"]')
-        page.waitFor(() => {
-            const summary = document.querySelector("#active-org-menu summary")
-            return summary && summary.innerText.includes("ZIRET")
-        })
-        page.click("#active-org-menu summary")
-        page.click('#active-org-menu button[data-org=""]')
-        page.waitFor(() => {
-            const summary = document.querySelector("#active-org-menu summary")
-            const clear = document.querySelector('#active-org-menu button[data-org=""]')
-            return summary && summary.innerText.includes("Organization") && !clear
-        })
+        const chipText = () => page.evaluate(() => (document.querySelector(".m-shell-indicator") || {}).innerText || "")
+        // the Choose of the organization's row (the widest element around a Choose that holds no other), or All organizations
+        const press = (rowText) => page.evaluate((rowText) => {
+            const label = rowText ? "Choose" : "All organizations"
+            const targets = Array.from(document.querySelectorAll("button, a")).filter((el) => el.innerText.trim() === label)
+            const target = targets.find((el) => {
+                if (!rowText) return true
+                let row = el
+                while (row.parentElement && row.parentElement.innerText.split("Choose").length === 2) row = row.parentElement
+                return row.innerText.split(/\s+/).includes(rowText)
+            })
+            if (!target) return false
+            target.click()
+            return true
+        }, rowText)
+        // the avatar of the shell's account menu, which the apps of this server do not serve
+        page.allowProblems(/userPhoto/)
+        page.goto("/qapps/marble/dashboard").status == 200
+        page.waitFor(() => !!document.querySelector(".m-shell-indicator"))
+        page.click(".m-shell-indicator")
+        page.waitForURL(/\/marble\/Organization/)
+        page.waitFor(() => document.body.innerText.includes("Ziziwork Retail"))
+        press("ZIRET") == true
+        page.waitForURL(/\/marble\/dashboard/)
+        page.waitFor(() => ((document.querySelector(".m-shell-indicator") || {}).innerText || "").includes("ZIRET"))
+        page.goto("/qapps/marble/Organization").status == 200
+        page.waitFor(() => document.body.innerText.includes("All organizations"))
+        press(null) == true
+        page.waitForURL(/\/marble\/dashboard/)
+        page.waitFor(() => !((document.querySelector(".m-shell-indicator") || {}).innerText || "").includes("ZIRET"))
+        !chipText().includes("ZIRET")
     },
 })
 
