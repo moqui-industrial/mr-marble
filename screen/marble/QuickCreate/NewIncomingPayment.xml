@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Quick create's incoming payment: Find Payment's New Incoming Payment form, from the party on screen; opens the new payment. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Receive payment" default-menu-include="false">
+    <parameter name="recordEntity"/>
+    <parameter name="recordId"/>
+    <!-- the write of the find screen's own createPayment, which answers with the new record here: a change to one is a change to both -->
+    <transition name="createPayment"><service-call name="mantle.account.PaymentServices.create#Payment"/>
+        <default-response url="//${appRoot}/Accounting/Payment/EditPayment"/></transition>
+    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
+    <actions>
+        <!-- the party of the record on screen (a customer, supplier or party screen's context) -->
+        <set field="recordPartyId" from="/^mantle\.party\.Party(Detail)?$/.test(recordEntity || '') ? recordId : null"/>
+        <set field="fromPartyId" from="fromPartyId || recordPartyId"/>
+    </actions>
+    <widgets>
+        <form-single name="NewInPaymentForm" transition="createPayment" extends="component://mr-marble/screen/SimpleScreens/Accounting/Payment/FindPayment.xml#NewInPaymentForm"/>
+    </widgets>
+</screen>

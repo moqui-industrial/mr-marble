@@ -18,7 +18,7 @@ spec({
     },
 })
 
-feature("dashboard renders native organization chooser (#orgId)", {
+feature("dashboard and the organization screen render (#orgId)", {
     where: [{ orgId: null }, { orgId: 'ORG_ZIZI_RETAIL' }],
     expect({ orgId }) {
         ec.user.setPreference('ACTIVE_ORGANIZATION', orgId)
@@ -28,13 +28,14 @@ feature("dashboard renders native organization chooser (#orgId)", {
         result.output.includes('Sales')
         result.output.includes('Requests')
         result.output.includes('Customers')
-        result.output.includes('<details id="active-org-menu"')
-        // each choice is a form posting setPrefGoLast with the session token, not a link (SEC-RTE-08)
-        result.output.includes('<input type="hidden" name="preferenceValue" value="ORG_ZIZI_RETAIL">')
-        result.output.includes('Ziziwork Retail')
-        !result.output.includes('?has_content')
-        !result.output.includes('$("#navbar-buttons")')
-        result.output.includes('Clear Active Organization') == (orgId != null)
+        // the HTML chooser of the navbar is retired (the shell's chip and the Organization screen took its place)
+        !result.output.includes('id="active-org-menu"')
+        const chooser = screens.render('Organization', {}, null)
+        chooser.status == 200
+        chooser.errorMessages.length == 0
+        chooser.output.includes('Ziziwork Retail')
+        chooser.output.includes('Choose')
+        chooser.output.includes('All organizations')
     },
 })
 

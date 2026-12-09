@@ -1,6 +1,7 @@
 <!-- This software is in the public domain under CC0 1.0 Universal plus a Grant of Patent License. -->
 <template>
-    <q-btn-group flat>
+    <!-- hidden while the shell has counts of its own (a theme with a counts service: its Today, Chat and Notifications badges) -->
+    <q-btn-group v-if="!shellHasCounts" flat>
         <q-btn dense to="/apps/my/User/Notifications" icon="info" :label="notificationCount"><!--  :class="{'text-warning':notificationCount}" -->
             <q-tooltip>Notifications</q-tooltip></q-btn>
         <q-btn dense to="/apps/my/User/Messages/FindMessage?statusId=CeReceived&toCurrentUser=true" icon="message" :label="messageCount">
@@ -14,8 +15,12 @@
 <script>
 module.exports = {
     data: function() { return { notificationCount:0, messageCount:0, eventCount:0, taskCount:0, updateInterval:null, updateErrors:0 } },
+    computed: {
+        shellHasCounts: function() { const data = this.$root.shellData; return !!(data && data.counts); }
+    },
     methods: {
         updateCounts: function() {
+            if (this.shellHasCounts) return;
             if (Date.now() - this.$root.lastNavTime > 10*60*60*1000) {
                 clearInterval(this.updateInterval); this.updateInterval = null; return;
             }
