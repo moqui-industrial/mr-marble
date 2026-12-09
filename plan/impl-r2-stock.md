@@ -1,0 +1,85 @@
+# MR Upgrade round 2, batch `r2stock`: stock, production, bank files and work
+
+Dec 9, 2026. Closes [MR-Upgrade.md](MR-Upgrade.md) §11 Left's Stock and shipping, Work, and Money group and bank files items
+(§6.8, §6.9, §6.12 B), on branch `mru/r2stock` of mr-marble and mr-boss (a document); mr-mantle unchanged: every write
+here is an existing Mantle service.
+
+## What was built
+
+**Selection on three finds** (§5.3), each row in a transaction of its own with a message for each, the find kept:
+
+- Physical Inventory: Start (`start#Count`), Submit for review (`submit#Count`), Review (`review#Count`) and Cancel with a
+  reason (`cancel#Count`), Mantle's `InventoryCountServices`. A physical inventory that is not a count (one posted by
+  hand) is refused there as not available. Posting a reviewed count stays its own step.
+- Find Picklist: Start, Hold, Complete and Cancel through `change#ShipmentLoadStatus`, each load's stamp as read at the
+  action (as Find Invoice does).
+- Find Run: Release, Start, Hold and Cancel (a reason), Resume, Complete through `batch#ProductionAction`, one operation
+  key a render; a legacy run is refused by the screen (its status is changed on its page, D6).
+
+**An outgoing shipment's lines** (§5.4): Shipment Detail lists them one line a product (quantity, picked, packed, in a
+package, left, unit), packed in the row (`pack#ShipmentProduct`, into the package chosen or a new one); the product links
+to the Items tab filtered by it, where the sources, reservations and issuances stay. While it is picked the pick lines are
+its lines. The header form is an Edit dialog (`E`) and its fields are text. At 80 × 24 the band, the action rows and the
+lines are on the first screen (`moqui tui --snapshot --size 80x24`, a picked and a packed sales shipment, a purchase one).
+The item boxes stay for incoming shipments and transfers.
+
+**Return labels for the whole return**: Mantle supports both. Edit Return's Return label (`t`) is `request#ReturnLabel`,
+one package on the approved customer return's shipment, bought through the gateway and recorded before it is sent. Shipment
+Detail and Shipment Packages' Return Labels buy every package's at once (`request#PackageLabels` with `returnLabels` Y and
+no package, `template/shipment/ShipmentPacking.xml` `ReturnLabelsSection`); the per-package legacy Get Return Label is gone
+from Shipment Packages. Pack Shipment's packages (under Shipping, not this batch's) keep their own.
+
+**Production equipment and people** (§6.9), on Edit Run for both kinds of run: Mantle's `get#ProductionResources`,
+`store#ProductionEquipment` (assign with dates and comments, release) and `store#ProductionParty` (supervisor or operator,
+remove), each with the run's revision and a key of the render; the direct `WorkEffortAssetAssign` and `WorkEffortParty`
+writes are gone. A run's equipment goes through Mantle; Mantle finds a run by its organization, so a legacy run made on Find
+Run now takes its facility's owner (`ownerPartyId`); a legacy run made before has none and its boxes say Mantle's refusal.
+
+**Money's path to a bank's payment files**: Accounting › Payments › Bank Files (`Accounting/Payment/BankFiles.xml`, from
+Find Payment's Checks & files menu and Edit Payment's "In File"): with no payment method, the internal organizations' bank
+accounts that pass `check#BankAccess` read; with one, its files. The transitions and widgets of Party › Payment Method › Files
+moved to `template/account/PaymentMethodFiles.xml`, which both screens include with the same `always-actions`
+(`requireRead`, `fileOf`). Setup is denied the new screen too (`MarbleBankFiles`, seed); Money reaches it by its Accounting
+grant. mr-boss `docs/security/Attack-Surface-Apps-BOSS.md` (Payment method files, Bank files) updated.
+
+**A cross-project unbilled queue** (§6.12): Find Project's Unbilled and To bill queues (`MARBLE_PRJ_UNBILLED`,
+`MARBLE_PRJ_TO_BILL`, seed-initial rows added), counted like the others, with Unbilled and Ready hours and a Bill link to
+the project's Time Entries with its Bill project dialog open (`create#ProjectInvoice`). `template/work/WorkQueues.js`
+`unbilled`: for one who manages money `get#UnbilledSummary` over the projects the user sees, for anyone else the billable
+time not invoiced that `find#TimeEntries` shows, by project.
+
+**Side box ids** on the record screens of this batch (Shipment Detail, Items, Packages; Edit Payment; Edit Payment Method;
+Edit Return; Edit Run, Run Products; Edit Physical Inventory, Edit Asset Pool, Edit Container, Edit Asset Maintenance; Task
+Summary), short and stable; boxes in a section-iterate (a package, an item, a file diff) have none.
+
+## Decisions
+
+- Keys added, for docs/Codes-and-Keys.md (r2adopt's): `E` Edit (shipment), `t` Return label (return; Orders and money's
+  `t` was free, Stock's is Tracking).
+- Shipment Detail is rendered in tui by the new spec (ReceivePurchase renders a receipt's in qvt; the screen has terminal
+  texts of its own).
+- Find Run's selection takes Mantle's batch (its results, blocked or failed) rather than a call per row.
+- The unbilled queues list projects, not entries: a project is what is billed.
+
+## Left
+
+- Pack Shipment's per-package Return Label (Shipping, not owned).
+- Legacy runs made before round 2 have no organization: their equipment and people are refused until one is set.
+- Physical Inventory has no count detail screen (plan, blind entry, post): a count is posted elsewhere (§6.8 borderline).
+- The unbilled queues' presets are seed-initial: a database made before loads `ZmeMarbleListPresetsWorkData.xml` by hand.
+
+## Tests
+
+- mr-marble `test/StockRecords.spec.js` (regression): the selected counts, picklists and runs (own changed, another
+  organization's refused, a legacy run refused by the screen); Shipment Detail's outgoing lines in tui; a legacy run's
+  equipment and person through Mantle (a stale revision refused). 9 of 9, about 1.9 s of features.
+- `test/PaymentMethodFiles.spec.js`: the Money path (a Money user of the bank's organization finds the account, opens its
+  files and downloads; another organization's Money user and Setup refused). 3 of 3.
+- `test/WorkProjects.spec.js`: Find Project's To bill queue (one html render), counted, with the Bill link; none for
+  another organization's user. 6 of 6.
+- With ReceivePurchase, ListPresets, MarbleAccess, FindWorkQueues, ListAccess, PartyReturnRecords, MoneyRecords,
+  AppRootLinks, RecordCodes, RecordPeek, RecordScreenScope: 42 of 42 (7.7 s of mr-marble's 22 s).
+- `moqui lint --screens` against the main checkout: no new flagged site, XSD or shortcut warning; 43 fewer extension
+  anchors in mr-marble.
+- Looked at: `moqui tui --snapshot` of Shipment Detail (80 × 24, picked, packed and purchase), Edit Return, Shipment
+  Packages, Edit Run (legacy), Bank Files, Find Project.
