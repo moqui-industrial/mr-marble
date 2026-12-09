@@ -29,22 +29,38 @@ along with this software (see the LICENSE.md file). If not, see
     <pre-actions><set field="roleTypeId" value="Supplier"/></pre-actions>
     <actions>
         <service-call name="mantle.party.PartyServices.search#Party" in-map="context" out-map="context"/>
+        <!-- the queues: saved finds, no count (each would be a search of its own) -->
+        <set field="queueLinks" from="ec.resource.script('component://mr-marble/template/basic/ListFind.js').queueLinks(
+                [{id:'MARBLE_SUPP_DUPS', label:'Possible duplicates', count:false}, {id:'MARBLE_SUPP_HIDDEN', label:'Hidden', count:false}], formListFindId, null)"/>
     </actions>
     <widgets>
-        <container-dialog id="CreatePersonDialog" button-text="New Person Supplier">
-            <form-single name="CreatePersonForm" transition="createPerson"
-                    extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreatePersonForm"/>
-        </container-dialog>
-        <container-dialog id="CreateOrganizationDialog" button-text="New Organization Supplier">
-            <form-single name="CreateOrganizationForm" transition="createOrganization"
-                    extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreateOrganizationForm"/>
-        </container-dialog>
+        <!-- one line: the queues, then the search and New (MR-Upgrade §5.3) -->
+        <container-row id="SupplierListHead"><row-col lg="5" md="4">
+            <container id="SupplierQueues" style="row">
+                <section-iterate name="SupplierQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}" parameter-map="{formListFindId:queue.id}" btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}" parameter-map="{formListFindId:queue.id}" btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+        </row-col><row-col lg="7" md="8" style="text-right">
+            <container id="SupplierListTools" style="row">
+                <link url="https://docs.opensearch.org/latest/query-dsl/full-text/query-string/#query-string-syntax"
+                        url-type="plain" link-type="anchor" target-window="_blank" text="Search String Reference"/>
+                <form-single name="OuterSearchForm" extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#OuterSearchForm"/>
+                <button-menu text="New" icon="sym_o_add">
+                    <container-dialog id="CreatePersonDialog" button-text="Person Supplier">
+                        <form-single name="CreatePersonForm" transition="createPerson"
+                                extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreatePersonForm"/>
+                    </container-dialog>
+                    <container-dialog id="CreateOrganizationDialog" button-text="Organization Supplier">
+                        <form-single name="CreateOrganizationForm" transition="createOrganization"
+                                extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreateOrganizationForm"/>
+                    </container-dialog>
+                </button-menu>
+            </container>
+        </row-col></container-row>
 
-        <link url="https://docs.opensearch.org/latest/query-dsl/full-text/query-string/#query-string-syntax"
-                url-type="plain" link-type="anchor" target-window="_blank" text="Search String Reference"/>
-        <form-single name="OuterSearchForm" extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#OuterSearchForm"/>
-
-        <form-list name="SupplierListForm" list="documentList" skip-form="true" header-dialog="true"
+        <form-list name="SupplierListForm" list="documentList" skip-form="true" header-dialog="true" peek-url="../EditSupplier"
                 extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#PartyListForm">
             <field name="pseudoId"><default-field><link url="editSupplier" text="${pseudoId}" link-type="anchor"/></default-field></field>
             <field name="combinedName"><default-field><link url="editSupplier" text="PartyNameOnlyTemplate" text-map="party" link-type="anchor"/></default-field></field>
