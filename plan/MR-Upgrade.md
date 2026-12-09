@@ -798,7 +798,14 @@ the project billing services, and the generic order batch (new). Added in Mantle
   Receive Entire Shipment of a return or a transfer takes no lot or serial (a tracked line is received in its dialog);
   Edit Container's Pick & Move and a load's equipment statuses keep the legacy services; Pack Shipment's packages keep a
   return label each beside the whole shipment's.
-- **Returns and parties.** Return exceptions are only decided here; Find Return's Approve without a policy is refused;
+  Found in round 2's terminal validation ([impl-r2-val-a](impl-r2-val-a.md)): Edit and Find Asset Pool write a pool, its
+  parties and its stores directly (`create#`/`delete#` entity), not through Mantle's `store#AssetPool`,
+  `store#AssetPoolParty` and `store#AssetPoolStore` (`STOCK_POLICY_MANAGE`, a reason), and adding a store already in the
+  pool answers a raw database error. Mantle's `cancel#Shipment` checks no permission and cancels an outgoing shipment's
+  invoices; Marble now asks `SHIPMENT_UNSHIP` for a shipped one.
+- **Returns and parties.** Buy holds `RETURN_AUTHORIZE` and makes a supplier return from a purchase order (Order
+  Detail's Create Return) but has no Return screens, so it cannot open the return it made (a question for the access
+  design). Mantle's `create#ReturnFromOrder` checks no permission. Return exceptions are only decided here; Find Return's Approve without a policy is refused;
   agreements and duplicates side by side (C). `store#PartySetting` checks the value only, though its removal is
   `CONTACT_ADMIN`'s: BOSS Insights stores an organization's analytics settings through it for holders of
   `INSIGHTS_SETTINGS_EDIT`, who need not hold a party permission, so a person check by party permission would refuse

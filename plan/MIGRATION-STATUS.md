@@ -109,6 +109,15 @@ Item 6 in the terminal batch's areas (Order, Accounting, Shipment, Catalog, Prod
 Supplier, Party, Wiki, Survey, Gateway, Reports, Quick Search, `marble/`) walked every screen at 132 and 80 columns;
 in Asset, Facility, Shipping, Manufacturing and the work areas only the screens the batches changed were looked at.
 
+#### Round 2 terminal validation (Sell, Buy, Stock)
+
+A row's Validated column reads **TUI (Dec 9)** when its screen had every form, dialog, row and selection action and
+transition exercised in the terminal (`moqui tui --agent`, 132 × 43 and 80 × 24) on the demo data as a non-ADMIN member of
+its area's group (`marble.sell`, `marble.buy`, `marble.stock`), with another group's user refused it. By the user's
+decision the browser check is made only on the lead screens. Rows of these areas left `[ ]` were not fully exercised: the
+print screens (a PDF, the browser's), dialogs that need a record the demo data has none of, and the screens with direct
+writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
+
 | Screen | Migrated | Validated |
 | --- | :-: | :-: |
 | `BasicHandheld/Warehouse` | [x] | [ ] |
@@ -235,10 +244,10 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/Accounting/Transaction/EditTransaction/MoveEntry` | [x] | [ ] |
 | `SimpleScreens/Accounting/Transaction/FindTransaction` | [x] | [ ] |
 | `SimpleScreens/Accounting/Transaction/FindTransactionEntry` | [x] | [ ] |
-| `SimpleScreens/Asset` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset` | [x] | [ ] |
+| `SimpleScreens/Asset` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Asset` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Asset/AssetCalendar` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/AssetDetail` | [x] | [ ] |
+| `SimpleScreens/Asset/Asset/AssetDetail` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Asset/AssetMaintenance` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/AssetMaintenance/EditAssetMaintenance` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/AssetMaintenance/FindAssetMaintenance` | [x] | [ ] |
@@ -246,24 +255,24 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/Asset/Asset/AssetParties` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/AssetRegistrations` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/DetailHistory` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/FindAsset` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/FindSummary` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/FindSummary/PhysicalChange` | [x] | [ ] |
+| `SimpleScreens/Asset/Asset/FindAsset` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Asset/FindSummary` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Asset/FindSummary/PhysicalChange` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Asset/FindSummary/PhysicalQuantity` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/MoveAsset` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/SelectAsset` | [x] | [ ] |
+| `SimpleScreens/Asset/Asset/MoveAsset` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Asset/SelectAsset` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/AssetPool` | [x] | [ ] |
 | `SimpleScreens/Asset/AssetPool/EditAssetPool` | [x] | [ ] |
 | `SimpleScreens/Asset/AssetPool/FindAssetPool` | [x] | [ ] |
-| `SimpleScreens/Asset/Container` | [x] | [ ] |
-| `SimpleScreens/Asset/Container/EditContainer` | [x] | [ ] |
-| `SimpleScreens/Asset/Container/FindContainer` | [x] | [ ] |
+| `SimpleScreens/Asset/Container` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Container/EditContainer` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Container/FindContainer` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Container/MoveContainer` | [x] | [ ] |
-| `SimpleScreens/Asset/dashboard` | [x] | [ ] |
+| `SimpleScreens/Asset/dashboard` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/EditLots` | [x] | [ ] |
-| `SimpleScreens/Asset/PhysicalInventory` | [x] | [ ] |
-| `SimpleScreens/Asset/PhysicalInventory/EditPhysicalInventory` | [x] | [ ] |
-| `SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory` | [x] | [ ] |
+| `SimpleScreens/Asset/PhysicalInventory` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/PhysicalInventory/EditPhysicalInventory` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Catalog` | [x] | [ ] |
 | `SimpleScreens/Catalog/Category` | [x] | [ ] |
 | `SimpleScreens/Catalog/Category/Content` | [x] | [ ] |
@@ -295,14 +304,14 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/Customer/CustomerData` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Customer/EditCustomer` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Customer/FindCustomer` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Facility` | [x] | [ ] |
+| `SimpleScreens/Facility` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Facility/BoxTypes` | [x] | [ ] |
 | `SimpleScreens/Facility/CarrierShipMethods` | [x] | [ ] |
-| `SimpleScreens/Facility/EditFacility` | [x] | [ ] |
-| `SimpleScreens/Facility/EditFacilityLocations` | [x] | [ ] |
-| `SimpleScreens/Facility/EditFacilityProducts` | [x] | [ ] |
+| `SimpleScreens/Facility/EditFacility` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Facility/EditFacilityLocations` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Facility/EditFacilityProducts` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Facility/FacilityCalendar` | [x] | [ ] |
-| `SimpleScreens/Facility/FindFacility` | [x] | [ ] |
+| `SimpleScreens/Facility/FindFacility` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Facility/PrintBoxTypes` | [x] | [ ] |
 | `SimpleScreens/Gateway` | [x] | [ ] |
 | `SimpleScreens/Gateway/Payment` | [x] | [ ] |
@@ -407,35 +416,35 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/Return/EditReturnItems` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Return/FindReturn` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Search` | [x] | [ ] |
-| `SimpleScreens/Shipment` | [x] | [ ] |
-| `SimpleScreens/Shipment/FindShipment` | [x] | [ ] |
-| `SimpleScreens/Shipment/PackageTracking` | [x] | [ ] |
+| `SimpleScreens/Shipment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipment/FindShipment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipment/PackageTracking` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipment/ShipmentByPackage` | [x] | [ ] |
-| `SimpleScreens/Shipment/ShipmentDetail` | [x] | [ ] |
-| `SimpleScreens/Shipment/ShipmentDetail/ItemReserve` | [x] | [ ] |
+| `SimpleScreens/Shipment/ShipmentDetail` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipment/ShipmentDetail/ItemReserve` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipment/ShipmentDetail/ReceiveItem` | [x] | [ ] |
 | `SimpleScreens/Shipment/ShipmentDetail/UpdateItemAsset` | [x] | [ ] |
 | `SimpleScreens/Shipment/ShipmentInsert` | [x] | [ ] |
-| `SimpleScreens/Shipment/ShipmentItems` | [x] | [ ] |
+| `SimpleScreens/Shipment/ShipmentItems` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipment/ShipmentPack` | [x] | [ ] |
-| `SimpleScreens/Shipment/ShipmentPackages` | [x] | [ ] |
+| `SimpleScreens/Shipment/ShipmentPackages` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipment/ShipmentPick` | [x] | [ ] |
-| `SimpleScreens/Shipping` | [x] | [ ] |
-| `SimpleScreens/Shipping/dashboard` | [x] | [ ] |
-| `SimpleScreens/Shipping/PackShipment` | [x] | [ ] |
-| `SimpleScreens/Shipping/PackShipment/PackItems` | [x] | [ ] |
-| `SimpleScreens/Shipping/PackShipment/PackPackages` | [x] | [ ] |
-| `SimpleScreens/Shipping/PackShipment/PackSummary` | [x] | [ ] |
+| `SimpleScreens/Shipping` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/dashboard` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/PackShipment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/PackShipment/PackItems` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/PackShipment/PackPackages` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/PackShipment/PackSummary` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipping/PackShipment/PackSummary/ShipmentRates` (PackCompleted replaced by Complete Pack and Rates & Labels, plan/impl-stock.md) | [x] | [ ] |
-| `SimpleScreens/Shipping/Picklist` | [x] | [ ] |
-| `SimpleScreens/Shipping/Picklist/AddOrder` | [x] | [ ] |
-| `SimpleScreens/Shipping/Picklist/AddShipment` | [x] | [ ] |
-| `SimpleScreens/Shipping/Picklist/BulkPicklist` | [x] | [ ] |
-| `SimpleScreens/Shipping/Picklist/FindPicklist` | [x] | [ ] |
-| `SimpleScreens/Shipping/Picklist/PicklistDetail` | [x] | [ ] |
+| `SimpleScreens/Shipping/Picklist` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/Picklist/AddOrder` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/Picklist/AddShipment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/Picklist/BulkPicklist` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/Picklist/FindPicklist` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/Picklist/PicklistDetail` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipping/Picklist/ShipmentLoadPick` | [x] | [ ] |
 | `SimpleScreens/Shipping/Picklist/ShipmentLoadPickAndPack` | [x] | [ ] |
-| `SimpleScreens/Shipping/PickLocationMoves` | [x] | [ ] |
+| `SimpleScreens/Shipping/PickLocationMoves` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipping/PickLocationMoves/QuickMove` | [x] | [ ] |
 | `SimpleScreens/SimpleReport` | [x] | [ ] |
 | `SimpleScreens/SimpleReport/EditReport` | [x] | [ ] |
