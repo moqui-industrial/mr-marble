@@ -7,9 +7,9 @@
 // another organization's bank account documents are refused while the user's own organization's download.
 // Run: ./moq test mr-marble --spec RecordContent
 const webroot = "component://webroot/screen/webroot.xml"
-const ORG_A = "SPEC_RC_ORG_A",
-    ORG_B = "SPEC_RC_ORG_B",
-    USER = "SPEC_RC_FULL"
+const ORG_A = "SPEC_RCT_ORG_A",
+    ORG_B = "SPEC_RCT_ORG_B",
+    USER = "SPEC_RCT_FULL"
 // a file every runtime has, whose text the download answers
 const LOCATION = "component://mr-marble/LICENSE.md"
 
@@ -70,8 +70,8 @@ spec({
             })
         }
         // an event (a work effort that is no task, as a production run or a project is not) with a file
-        make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_RC_RUN", workEffortTypeEnumId: "WetEvent", workEffortName: "Spec event"})
-        make("mantle.work.effort.WorkEffortContent", {workEffortContentId: "SPEC_RC_RUN_C", workEffortId: "SPEC_RC_RUN", contentLocation: LOCATION})
+        make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_RCT_RUN", workEffortTypeEnumId: "WetEvent", workEffortName: "Spec event"})
+        make("mantle.work.effort.WorkEffortContent", {workEffortContentId: "SPEC_RCT_RUN_C", workEffortId: "SPEC_RCT_RUN", contentLocation: LOCATION})
         make("mantle.party.Party", {partyId: USER, partyTypeEnumId: "PtyPerson"})
         make("mantle.party.Person", {partyId: USER, firstName: "Spec", lastName: "Full"})
         make("moqui.security.UserAccount", {
@@ -122,7 +122,7 @@ feature("a task's files are a task's only; a bank account's documents are its ow
     when() {
         const bank = "Party/PaymentMethod/EditPaymentMethod/downloadContent"
         return {
-            runAsTask: download("Task/TaskSummary/downloadContent", {workEffortId: "SPEC_RC_RUN", workEffortContentId: "SPEC_RC_RUN_C"}),
+            runAsTask: download("Task/TaskSummary/downloadContent", {workEffortId: "SPEC_RCT_RUN", workEffortContentId: "SPEC_RCT_RUN_C"}),
             bankOwn: download(bank, {paymentMethodId: ORG_A + "_BANK", paymentMethodContentId: ORG_A + "_PMC"}),
             bankOther: download(bank, {paymentMethodId: ORG_B + "_BANK", paymentMethodContentId: ORG_B + "_PMC"})
         }

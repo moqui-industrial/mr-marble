@@ -44,7 +44,8 @@ The regression suite (`test/`):
 - `MarbleAccess`: with artifact authorization on, a `MarbleErpFull` user who is not in `ADMIN` holds the group's Mantle
   permissions and opens the app (a user in no Marble group is refused); a `MarbleErpSell` user opens Sell's areas and is
   refused a Money screen; each group's bundle carries exactly its grants, and the posted-ledger tools are Full's, never
-  Money's. The posted-ledger rule is Mantle's own spec (`test/ledger/PostedLedgerEdit` in mr-mantle).
+  Money's; the deprecated `MarbleErpAdmin`'s grants are exactly Full's, its bundle disabled, and its member passes what
+  the Full user passes. The posted-ledger rule is Mantle's own spec (`test/ledger/PostedLedgerEdit` in mr-mantle).
 - `OrderRoleFilters`: evaluates `FindOrder.xml`'s two OrgInternal `econdition ignore` expressions for ten `orderType`
   values against Java's case-insensitive sales/purchase behavior.
 - `ScreenDocuments`: Find Order's menu data lists its help documents (Mantle's order references) with their titles,

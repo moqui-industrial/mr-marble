@@ -1,10 +1,13 @@
 // Marble ERP's access groups (data/ZmeMarbleErpSetupGroupsData.xml; plan/MR-Upgrade.md D3, D7, D12): a user in MarbleErpFull who
 // is not in ADMIN holds the Mantle permissions ADMIN is granted for Marble's work and opens the app; a MarbleErpSell user opens
 // Sell's areas and is refused Money's; each group's registered bundle carries exactly its grants, the posted-ledger tools are
-// Full's and never Money's, and each group defaults to compact with the drawer closed. Artifact authorization is on for the
-// renders and checks. The posted-ledger rule itself is Mantle's (mr-mantle test/ledger/PostedLedgerEdit).
+// Full's and never Money's, and each group defaults to compact with the drawer closed. The deprecated MarbleErpAdmin's grants
+// are exactly Full's and its bundle is disabled, and a member of it passes what the Full user passes (plan/impl-access.md).
+// Artifact authorization is on for the renders and checks. The posted-ledger rule itself is Mantle's (mr-mantle
+// test/ledger/PostedLedgerEdit).
 // Run: ./moq test mr-marble --spec MarbleAccess
 const FULL = "SPEC_MA_FULL",
+    LEGACY = "SPEC_MA_LEGACY",
     SELL = "SPEC_MA_SELL",
     STOCK = "SPEC_MA_STOCK",
     NONE = "SPEC_MA_NONE"
@@ -85,6 +88,7 @@ spec({
         login("john.doe")
         for (const [userId, userGroupId] of [
             [FULL, "MarbleErpFull"],
+            [LEGACY, "MarbleErpAdmin"],
             [SELL, "MarbleErpSell"],
             [STOCK, "MarbleErpStock"],
             [NONE, null]
@@ -119,7 +123,7 @@ spec({
                 statusId: "OrderPlaced"
             })
         }
-        for (const fromPartyId of [FULL, STOCK])
+        for (const fromPartyId of [FULL, LEGACY, STOCK])
             make("mantle.party.PartyRelationship", {
                 relationshipTypeEnumId: "PrtAgent",
                 fromPartyId,
@@ -218,28 +222,35 @@ const leftOut = id =>
     )
 
 feature(
-    "a MarbleErpFull user, not in ADMIN, holds ADMIN's Marble permissions and opens the app; one in no Marble group is refused",
+    "a MarbleErpFull user, not in ADMIN, holds ADMIN's Marble permissions and opens the app, as a MarbleErpAdmin user does; one in no Marble group is refused",
     {
         when() {
             const fullPermissions = ids("moqui.security.UserGroupPermission", "userPermissionId", {userGroupId: "MarbleErpFull"})
             const adminPermissions = ids("moqui.security.UserGroupPermission", "userPermissionId", {userGroupId: "ADMIN"})
-            const full = asUser(FULL, () => ({
-                admin: ec.user.isInGroup("ADMIN"),
-                notHeld: fullPermissions.filter(id => !ec.user.hasPermission(id)),
-                dashboard: render("dashboard")
-            }))
-            return Object.assign(full, {
+            const as = userId =>
+                asUser(userId, () => ({
+                    admin: ec.user.isInGroup("ADMIN"),
+                    notHeld: fullPermissions.filter(id => !ec.user.hasPermission(id)),
+                    dashboard: render("dashboard")
+                }))
+            return Object.assign(as(FULL), {
+                // the deprecated MarbleErpAdmin's member passes the same
+                legacy: as(LEGACY),
                 // what ADMIN is granted, but for what is left out on purpose, Full holds
                 missing: adminPermissions.filter(id => !fullPermissions.includes(id) && !leftOut(id)),
                 outsider: asUser(NONE, () => render("dashboard"))
             })
         },
-        then({admin, notHeld, missing, dashboard, outsider}) {
+        then({admin, notHeld, missing, dashboard, legacy, outsider}) {
             admin == false
             notHeld.length == 0
             missing.join(",") == ""
             dashboard.status == 200
             dashboard.errors == ""
+            legacy.admin == false
+            legacy.notHeld.length == 0
+            legacy.dashboard.status == 200
+            legacy.dashboard.errors == ""
             outsider.errors.includes(
                 "User SPEC_MA_NONE is not authorized for AT_XML_SCREEN [component://mr-marble/screen/marble/dashboard.xml]"
             )
@@ -250,7 +261,7 @@ feature(
 // Find Order's and Find Asset's own views, under the app root as Full and under Asset as Stock: a filter term of an entity a view
 // joins without its field is dropped (OrderPartFindView's Product), and a third party's facility is not filtered
 feature(
-    "with no active organization a Full user finds their organization's orders, not another's; Stock finds an asset at a third party's facility",
+    "with no active organization a Full or MarbleErpAdmin user finds their organization's orders, not another's; Stock finds an asset at a third party's facility",
     {
         when() {
             const orders = [ORG_A + "_SO", ORG_B + "_SO"]
@@ -259,6 +270,7 @@ feature(
                     active: ec.user.getPreference("ACTIVE_ORGANIZATION") || null,
                     orders: findUnder(root, "mantle.order.OrderPartFindView", "orderId", orders)
                 })),
+                legacy: asUser(LEGACY, () => findUnder(root, "mantle.order.OrderPartFindView", "orderId", orders)),
                 assets: asUser(STOCK, () =>
                     findUnder(area("Asset"), "mantle.product.asset.AssetFindView", "assetId", ["SPEC_MA_ASSET"])
                 ),
@@ -281,9 +293,10 @@ feature(
                 }))
             }
         },
-        then({full, assets, admin}) {
+        then({full, legacy, assets, admin}) {
             full.active == null
             JSON.stringify(full.orders) == JSON.stringify([ORG_A + "_SO"])
+            JSON.stringify(legacy) == JSON.stringify([ORG_A + "_SO"])
             JSON.stringify(assets) == JSON.stringify(["SPEC_MA_ASSET"])
             admin.orders == 2
             admin.assets == 1
@@ -316,6 +329,13 @@ feature(
         when() {
             const problems = []
             const full = ids("moqui.security.UserGroupPermission", "userPermissionId", {userGroupId: "MarbleErpFull"})
+            const preferencesOf = userGroupId =>
+                system(() =>
+                    Array.from(ec.entity.find("moqui.security.UserGroupPreference").condition("userGroupId", userGroupId).list())
+                        .map(row => row.preferenceKey + "=" + row.preferenceValue)
+                        .sort()
+                        .join(",")
+                )
             for (const userGroupId of GROUPS) {
                 const granted = ids("moqui.security.UserGroupPermission", "userPermissionId", {userGroupId})
                 const carried = ids("moqui.security.CapabilityBundlePermission", "userPermissionId", {userGroupId})
@@ -323,18 +343,13 @@ feature(
                     problems.push(`${userGroupId}: granted ${granted}, carried ${carried}`)
                 const beyond = granted.filter(id => !full.includes(id))
                 if (beyond.length) problems.push(`${userGroupId} holds what Full does not: ${beyond}`)
-                const preferences = system(() =>
-                    Array.from(ec.entity.find("moqui.security.UserGroupPreference").condition("userGroupId", userGroupId).list())
-                        .map(row => row.preferenceKey + "=" + row.preferenceValue)
-                        .sort()
-                        .join(",")
-                )
+                const preferences = preferencesOf(userGroupId)
                 if (preferences !== "QUASAR_LEFT_OPEN=false,SHELL_DENSITY=compact,TUI_DRAWER_OPEN=false")
                     problems.push(`${userGroupId} preferences: ${preferences}`)
             }
             // each bundle's artifact bindings are its group's ArtifactAuthz rows, type and filters alike
-            for (const userGroupId of GROUPS.concat(["MarbleErpAdmin"])) {
-                const authz = system(() =>
+            const authzOf = userGroupId =>
+                system(() =>
                     Array.from(ec.entity.find("moqui.security.ArtifactAuthz").condition("userGroupId", userGroupId).list()).map(
                         row => {
                             const filters = ids("moqui.security.ArtifactAuthzFilter", "entityFilterSetId", {
@@ -344,6 +359,8 @@ feature(
                         }
                     )
                 ).sort()
+            for (const userGroupId of GROUPS) {
+                const authz = authzOf(userGroupId)
                 const bound = system(() =>
                     Array.from(
                         ec.entity.find("moqui.security.CapabilityBundleArtifact").condition("userGroupId", userGroupId).list()
@@ -362,6 +379,19 @@ feature(
                 if (JSON.stringify(authz) !== JSON.stringify(bound))
                     problems.push(`${userGroupId}: authz ${authz}, bound ${bound}`)
             }
+            // the deprecated MarbleErpAdmin: Full's permissions, authz and preferences exactly, its bundle disabled
+            const legacy = "MarbleErpAdmin"
+            for (const [what, of] of [
+                ["permissions", id => ids("moqui.security.UserGroupPermission", "userPermissionId", {userGroupId: id})],
+                ["authz", authzOf],
+                ["preferences", preferencesOf]
+            ])
+                if (JSON.stringify(of(legacy)) !== JSON.stringify(of("MarbleErpFull")))
+                    problems.push(`${legacy} ${what}: ${of(legacy)}, Full's ${of("MarbleErpFull")}`)
+            const legacyBundle = system(() =>
+                ec.entity.find("moqui.security.CapabilityBundle").condition("userGroupId", legacy).one()
+            )
+            if (legacyBundle?.disabled !== "Y") problems.push(`${legacy}'s bundle is not disabled`)
             // MARBLE_USER_ORG is MANTLE_USER_ORG but for Facility and the personal-contact filter (MANTLE_PRIVATE_CONTACT's), and
             // with Marble's own asset filter (an asset by its owner, plan/impl-stock.md)
             const terms = setId =>

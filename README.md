@@ -54,8 +54,14 @@ list row keys, `[` and `]`, quick create, the active organization), see [Codes a
 
 A user who is not in `ADMIN` gets Marble through its groups, given in Admin's access screens: `MarbleErpFull` for
 everything, or one group per menu group (`MarbleErpSell`, `MarbleErpBuy`, `MarbleErpStock`, `MarbleErpMake`,
-`MarbleErpMoney`, `MarbleErpWork`, `MarbleErpSetup`). They are in `data/ZmeMarbleErpSetupGroupsData.xml`. A database
+`MarbleErpMoney`, `MarbleErpWork`, `MarbleErpSetup`). They are in `data/ZmeMarbleErpSetupGroupsData.xml`. The older
+`MarbleErpAdmin` is deprecated: kept for the accounts in it with Full's grants, and given to no one new. A database
 loaded before Marble's upgrade needs the steps of [Upgrading a database](docs/Upgrading.md).
+
+The demo data has a user in each group, to see the app as that group does: `marble.full`, `marble.sell`, `marble.buy`,
+`marble.stock`, `marble.make`, `marble.money`, `marble.work` and `marble.setup`, each with the password `moqui`, an
+agent of Ziziwork Industries and its organizations, not in `ADMIN` (`data/ZmeMarbleErpUsersDemoData.xml`). In the
+terminal: `moqui tui --user marble.sell --path /apps/marble`.
 
 To have this component load before yours, depend on it in your `component.xml`:
 

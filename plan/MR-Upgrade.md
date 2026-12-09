@@ -711,7 +711,7 @@ The questions of the first draft are decided in [4](#4-decisions). What is left,
 5. **Compact across apps.** D7 makes compact a group preference, which applies to the user everywhere. If that turns
    out to be unwelcome in BOSS, the app-level setting (a `compact` value for a screen's `density`) is the fallback.
    *Built as decided*, with the drawer closed by the same kind of preference (`QUASAR_LEFT_OPEN`, `TUI_DRAWER_OPEN`),
-   which also applies everywhere; not yet tried on users.
+   which also applies everywhere. **Confirmed (Dec 9)** by the user: compact everywhere, no app-level fallback.
 6. **The conversation and files.** D4 is revisited after the record pass. The likely answer is that mr-boss adds its
    panels to Marble's root by a `screen-extend` when both are installed.
    *Not revisited*: phase 6.
@@ -803,35 +803,48 @@ the project billing services, and the generic order batch (new). Added in Mantle
 
 ### Decided on the way
 
-For the user to confirm or revisit; each note gives the reason.
+Each note gives the reason. The user answered on Dec 9, 2026: every decision below is **Confirmed (Dec 9)** (kept as
+built) but the three marked **Changed (Dec 9)**.
 
-- **Access.** `MarbleErpFull` holds the 47 permissions an `ADMIN` member passes only by Mantle's bypass, and the
-  `*_ALL_ORGANIZATIONS` scopes and `ACCOUNTING_SELF_APPROVAL` stay `ADMIN`'s. `MARBLE_USER_ORG` is Marble's own filter
-  set (`MANTLE_USER_ORG` with missing aliases allowed, Facility left out), with an asset filter by owner or facility.
-  `MarbleErpAdmin` is kept, not retired, and gained `ACCOUNTING_POSTED_EDIT`, `SALES_VIEW`, `SALES_ORDER_EDIT`,
-  `PURCHASE_ORDER_EDIT` and `SHIPMENT_UNSHIP`. Sell holds both the edit and the approve permissions of orders (Mantle's
-  maker-checker only where an approval policy is on), and `SALES_TEAM_VIEW`; `COMMERCE_MERCHANDISE` is Sell's;
-  `CREDIT_HOLD_RELEASE` is Money's. Full and Work see every project of their organizations (`PROJECT_VIEW_ALL`), not
-  `ADMIN`'s every project, and manage those they see (`PROJECT_MANAGE`); these and Full's `RECORD_NOTE_ADMIN` are in the
-  seed file `ZmeMarbleErpSetupPermissionData.xml`. A task of no project is changed by `ADMIN` and by a holder of
-  `PROJECT_MANAGE` in its organization (Mantle's projects rule, which Marble and the REST root ask); BOSS Commons keeps
-  its own rule, the owner and the assignees. A bank's payment files are Full's, not Setup's. ([impl-access](impl-access.md), [impl-orders](impl-orders.md),
+- **Density.** **Confirmed (Dec 9):** compact everywhere, a group preference that applies to the user in every app
+  ([9.5](#9-open-questions)).
+- **Access.** **Confirmed (Dec 9)**, but for the two changes under it. `MarbleErpFull` holds the 47 permissions an
+  `ADMIN` member passes only by Mantle's bypass, and the `*_ALL_ORGANIZATIONS` scopes and `ACCOUNTING_SELF_APPROVAL`
+  stay `ADMIN`'s. `MARBLE_USER_ORG` is Marble's own filter set (`MANTLE_USER_ORG` with missing aliases allowed,
+  Facility left out), with an asset filter by owner or facility. Sell holds both the edit and the approve permissions
+  of orders (Mantle's maker-checker only where an approval policy is on), and `SALES_TEAM_VIEW`;
+  `COMMERCE_MERCHANDISE` is Sell's; `CREDIT_HOLD_RELEASE` is Money's. Full and Work see every project of their
+  organizations (`PROJECT_VIEW_ALL`), not `ADMIN`'s every project, and manage those they see (`PROJECT_MANAGE`); these
+  and Full's `RECORD_NOTE_ADMIN` are in the seed file `ZmeMarbleErpSetupPermissionData.xml`. A bank's payment files
+  are Full's, not Setup's. ([impl-access](impl-access.md), [impl-orders](impl-orders.md),
   [impl-catalog](impl-catalog.md), [impl-projects](impl-projects.md))
-- **The posted-ledger tools.** The permission is Mantle's seed, so an existing database gets it; it applies to a
-  person's or an app's call, judged by the artifact stack, not a flag; deleting a draft transaction is not guarded.
-- **Orders.** `hold#Order`, not `hold#SalesOrder` (every order, purchase orders included, by the type's permission);
-  the status bar is read only and the statuses are keyed buttons; the price reason is a caller's parameter, not a
-  rule for every caller.
-- **Money.** Uncancel is Reinstate (`change#InvoiceState` `reinstate`, with a reason); cancel with payments is a new
-  guarded action; a payment's status stays on `update#Payment`; a selection's stale guard is read when it runs; Draft
-  bill is offered to all and refused by Mantle without `PAYABLE_EDIT`.
-- **Lists.** Queue counts are kept 60 s per user; the queues are seeded saved finds, so a seed load undoes an
-  administrator's edit of one.
-- **Stock.** Un-Ship has a permission of its own, Full's alone; quarantine is released only by its inspection; Ship is
-  confirmed on a list; the BOM screens are under Manufacturing.
-- **Catalog.** A rental's meters and maintenance are read-only (Mantle keeps them for equipment).
-- **Returns.** An authorized customer return's lines are read-only.
-- **Ledger.** A reason field is the confirmation of Post, Reverse, Close and Reopen; an approved budget changes only by
-  Revise.
-- **Keys.** One scheme: twenty letters fixed for every record, the rest one action within a part of Marble
-  ([Codes and keys](../docs/Codes-and-Keys.md)).
+  - **Changed (Dec 9): `MarbleErpAdmin` is retired** into `MarbleErpFull`, where it had been kept and given
+    `ACCOUNTING_POSTED_EDIT`, `SALES_VIEW`, `SALES_ORDER_EDIT`, `PURCHASE_ORDER_EDIT` and `SHIPMENT_UNSHIP`. MR Moqui has
+    no step that runs once on an upgrade to move its members, so it stays as a deprecated group for the accounts in it,
+    its grants exactly Full's, its bundle disabled; nothing new names it ([impl-r2-decide](impl-r2-decide.md),
+    [impl-access](impl-access.md)).
+  - **Changed (Dec 9): a task's create and its people.** A task of no project is changed by `ADMIN` and by a holder of
+    `PROJECT_MANAGE` in its organization (Mantle's projects rule, which Marble and the REST root ask); BOSS Commons
+    keeps its own rule, the owner and the assignees. `create#Task` and `add#WorkEffortParty` are to be checked in Mantle
+    by either rule, the projects rule or BOSS's owner or assignee; another batch builds it.
+- **The posted-ledger tools.** **Confirmed (Dec 9).** The permission is Mantle's seed, so an existing database gets it;
+  it applies to a person's or an app's call, judged by the artifact stack, not a flag; deleting a draft transaction is
+  not guarded.
+- **Orders.** **Confirmed (Dec 9).** `hold#Order`, not `hold#SalesOrder` (every order, purchase orders included, by
+  the type's permission); the status bar is read only and the statuses are keyed buttons; the price reason is a
+  caller's parameter, not a rule for every caller.
+- **Money.** **Confirmed (Dec 9).** Uncancel is Reinstate (`change#InvoiceState` `reinstate`, with a reason); cancel
+  with payments is a new guarded action; a payment's status stays on `update#Payment`; a selection's stale guard is
+  read when it runs; Draft bill is offered to all and refused by Mantle without `PAYABLE_EDIT`.
+- **Lists.** **Confirmed (Dec 9):** queue counts are kept 60 s per user. **Changed (Dec 9):** the queues, seeded saved finds, are seed-initial
+  rather than seed, so an administrator's edit of one survives a later seed load; a database made before loads the
+  files by hand ([Upgrading](../docs/Upgrading.md), [impl-r2-decide](impl-r2-decide.md)).
+- **Stock.** **Confirmed (Dec 9).** Un-Ship has a permission of its own, Full's alone; quarantine is released only by
+  its inspection; Ship is confirmed on a list; the BOM screens are under Manufacturing.
+- **Catalog.** **Confirmed (Dec 9).** A rental's meters and maintenance are read-only (Mantle keeps them for
+  equipment).
+- **Returns.** **Confirmed (Dec 9).** An authorized customer return's lines are read-only.
+- **Ledger.** **Confirmed (Dec 9).** A reason field is the confirmation of Post, Reverse, Close and Reopen; an
+  approved budget changes only by Revise.
+- **Keys.** **Confirmed (Dec 9).** One scheme: twenty letters fixed for every record, the rest one action within a
+  part of Marble ([Codes and keys](../docs/Codes-and-Keys.md)).
