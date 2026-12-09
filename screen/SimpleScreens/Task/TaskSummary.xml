@@ -372,7 +372,7 @@ along with this software (see the LICENSE.md file). If not, see
         </fail-widgets></section>
 
         <!-- the comments stay in a peek (plan/impl-context.md) -->
-        <container-box><box-header title="Comments (${commEventDetailList.length})"/><box-toolbar>
+        <container-box id="TaskComments"><box-header title="Comments (${commEventDetailList.length})"/><box-toolbar>
             <container-dialog id="AddCommentDialog" button-text="Add Comment">
                 <form-single name="AddCommentForm" transition="addComment">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
@@ -420,7 +420,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container type="hr"/>
             <label text="${boxSummary}" type="p"/>
             <container-row><row-col lg="6">
-                <container-box initial="closed"><box-header title="Assignments (${weapdList.length})"/><box-body>
+                <container-box id="TaskAssignments" initial="closed"><box-header title="Assignments (${weapdList.length})"/><box-body>
                     <section-iterate name="TaskAssignList" list="weapdList" entry="weapd">
                         <actions>
                             <entity-find-one entity-name="mantle.party.RoleType" value-field="roleType" cache="true">
@@ -438,7 +438,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Time Entries (${timeEntryList.length})"/><box-body>
+                <container-box id="TaskTimeEntries" initial="closed"><box-header title="Time Entries (${timeEntryList.length})"/><box-body>
                     <section-iterate name="TimeEntryList" list="timeEntryList" entry="timeEntry">
                         <actions>
                             <entity-find-one entity-name="mantle.party.PersonAndUserAccount" value-field="paua">
@@ -451,7 +451,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Status History (${statusHistoryList.length})"/><box-body>
+                <container-box id="TaskStatusHistory" initial="closed"><box-header title="Status History (${statusHistoryList.length})"/><box-body>
                     <section-iterate name="StatusHistoryList" list="statusHistoryList" entry="statusHistory">
                         <actions>
                             <entity-find-one entity-name="moqui.security.UserAccount" value-field="userAccount">
@@ -467,7 +467,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Child Tasks (${childTaskList.length})"/><box-toolbar>
+                <container-box id="TaskChildTasks" initial="closed"><box-header title="Child Tasks (${childTaskList.length})"/><box-toolbar>
                     <section name="NewChildTaskSection" condition="canUpdate">
                         <actions>
                             <set field="rootWorkEffortId" from="task.rootWorkEffortId"/>
@@ -502,7 +502,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
             </row-col><row-col lg="6">
-                <container-box initial="closed"><box-header title="Related (${relatedToList.length + relatedFromList.length})"/><box-body>
+                <container-box id="TaskRelated" initial="closed"><box-header title="Related (${relatedToList.length + relatedFromList.length})"/><box-body>
                     <section-iterate name="TaskRelatedToList" list="relatedToList" entry="relatedTo">
                         <actions>
                             <entity-find-one entity-name="moqui.basic.Enumeration" value-field="assocType" cache="true">
@@ -531,7 +531,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Requests (${werdList.length})"/><box-body>
+                <container-box id="TaskRequests" initial="closed"><box-header title="Requests (${werdList.length})"/><box-body>
                     <section-iterate name="TaskRequestList" list="werdList" entry="werd">
                         <actions>
                             <entity-find-one entity-name="moqui.basic.Enumeration" value-field="requestType" cache="true">
@@ -549,7 +549,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Wiki Pages (${wpaweList.length})"/><box-body>
+                <container-box id="TaskWikiPages" initial="closed"><box-header title="Wiki Pages (${wpaweList.length})"/><box-body>
                     <section-iterate name="TaskWikiPageList" list="wpaweList" entry="wpawe">
                         <widgets><container>
                             <!-- NOTE: cannot use sparse paths along with extra path elements for screens like wiki.xml that allow extra paths, limit of current sparse path resolution approach -->
@@ -559,7 +559,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Commits (${gitCommitList.length})"/><box-body>
+                <container-box id="TaskCommits" initial="closed"><box-header title="Commits (${gitCommitList.length})"/><box-body>
                     <section-iterate name="TaskGitCommitList" list="gitCommitList" entry="gitCommit">
                         <widgets><container>
                             <link text="${gitCommit.commitId.substring(0, 10)}" url="gitCommit" link-type="anchor">
@@ -571,7 +571,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Branches and Tags (${gitRefList.length})"/><box-body>
+                <container-box id="TaskRefs" initial="closed"><box-header title="Branches and Tags (${gitRefList.length})"/><box-body>
                     <section-iterate name="TaskGitRefList" list="gitRefList" entry="gitRef">
                         <widgets><container>
                             <label text="${gitRef.refType == 'tag' ? 'tag' : 'branch'} ${gitRef.refName.replace('refs/heads/', '').replace('refs/tags/', '')}"/>
@@ -583,7 +583,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Content (${contentList.length})"/><box-toolbar>
+                <container-box id="TaskContent" initial="closed"><box-header title="Content (${contentList.length})"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="workEffortId"><default-field><hidden/></default-field></field>
