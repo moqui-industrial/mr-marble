@@ -18,16 +18,15 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="productStoreId" required="true"/>
 
     <transition name="editPromotion"><default-response url="../EditPromotion"/></transition>
+    <!-- promotions through Mantle's store#Promotion (a registered rule, the store's scope, whole-number limits) -->
     <transition name="createPromotion">
-        <service-call name="create#mantle.product.store.ProductStorePromotion"/>
-        <default-response url="../EditPromotion"/>
+        <service-call name="mantle.product.StorePromotionServices.store#Promotion" out-map="created"
+                in-map="{productStoreId:productStoreId, serviceRegisterId:serviceRegisterId, itemDescription:itemDescription, fromDate:fromDate}"/>
+        <default-response url="../EditPromotion"><parameter name="storePromotionId" from="created.storePromotionId"/></default-response>
+        <error-response url="."/>
     </transition>
     <transition name="updatePromotion">
-        <service-call name="update#mantle.product.store.ProductStorePromotion"/>
-        <default-response url="."/>
-    </transition>
-    <transition name="deletePromotion">
-        <service-call name="delete#mantle.product.store.ProductStorePromotion"/>
+        <service-call name="mantle.product.StorePromotionServices.store#Promotion" multi="true"/>
         <default-response url="."/>
     </transition>
 
@@ -95,13 +94,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <header-field title="Find"><submit/></header-field>
                 <default-field title="Update"><submit/></default-field>
             </field>
-            <!-- TODO: this needs a service to see if promo has been used and if so return a friendly error message, if not delete parameters, codes, etc then delete promo
-            <field name="deleteButton"><default-field title="">
-                <link url="deletePromotion" icon="fa fa-trash"
-                      parameter-map="[storePromotionId:storePromotionId, productStoreId:productStoreId]"
-                      confirmation="Are you sure you want to remove this Promotion?"/>
-            </default-field></field>
-            -->
+            <!-- a promotion ends by its Thru Date (store#Promotion); it is never deleted, as orders may have used it -->
         </form-list>
     </widgets>
 </screen>

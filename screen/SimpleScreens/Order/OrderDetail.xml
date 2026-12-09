@@ -16,6 +16,11 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Order Detail" default-menu-index="1">
 
     <parameter name="orderId" required="true"/>
+    <parameter name="peek"/>
+    <!-- the dialogs opened again after a reload (_openDialog): a proposed change, Quick items' part and category -->
+    <parameter name="changeRequestId"/>
+    <parameter name="quickPartSeqId"/>
+    <parameter name="productCategoryId"/>
 
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
     <transition name="editSupplier"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
@@ -43,26 +48,50 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- TODO: consider using cancel#Order service with parameter to reject instead of cancel, but rejected should always happen before Approved so nothing should be shipped, unless the order goes backward through statuses... -->
     <transition name="rejectOrder"><service-call name="mantle.order.OrderServices.update#OrderStatus" in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderRejected'}"/>
         <default-response url="."/></transition>
-    <transition name="placeOrder"><service-call name="mantle.order.OrderServices.place#Order" in-map="Object.assign({}, context, {requireInventory:false})"/>
-        <default-response url="."/></transition>
-    <transition name="approveOrder"><service-call name="mantle.order.OrderServices.approve#Order"/>
-        <default-response url="."/></transition>
-    <transition name="sendOrder"><service-call name="mantle.order.OrderServices.update#OrderStatus" in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderSent'}"/>
-        <default-response url="."/></transition>
-    <transition name="holdOrder"><service-call name="mantle.order.OrderServices.update#OrderStatus" in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderHold'}"/>
-        <default-response url="."/></transition>
+    <!-- Place, Approve, Clone and Release by the order's purpose and the hold's type (MR-Upgrade D10, §6.1, §6.2;
+        template/order/OrderScreens.js): a direct sales order through Sales' verbs, a draft purchase order through
+        Purchasing's, any other order (one made before, a part) through the generic ones. -->
+    <transition name="placeOrder"><parameter name="orderPartSeqId"/><parameter name="orderRevision"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').place(context)</script>
+    </actions><default-response url="."/></transition>
+    <!-- the status verbs through Mantle's apply#OrderBatchItem, as Find Order's selection: the order's organization, the
+        operation's permission (the edit permission by direction for un-approve, send, complete and close) and status -->
+    <transition name="unapproveOrder"><parameter name="orderPartSeqId"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('unapprove', context)</script>
+    </actions><default-response url="."/></transition>
+    <transition name="approveOrder"><parameter name="orderPartSeqId"/><parameter name="orderRevision"/><parameter name="operationKey"/>
+        <parameter name="uncomplete"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approve(context)</script>
+    </actions><default-response url="."/></transition>
+    <transition name="sendOrder"><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('send', context)</script>
+    </actions><default-response url="."/></transition>
+    <!-- a hold names one of the types the user may place (OrderScreens.holdTypes) and its reason, through apply#OrderBatchItem
+        (the organization, then hold#Order's permission of the type); the reason is its own confirmation -->
+    <transition name="holdOrder"><parameter name="orderPartSeqId"/><parameter name="holdTypeEnumId"/><parameter name="holdComment"/><actions>
+        <if condition="!holdComment || !String(holdComment).trim()"><then><message error="true">Give the reason for the hold</message></then>
+            <else><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('hold', context)</script></else></if>
+    </actions><default-response url="."/></transition>
+    <transition name="releaseHold"><parameter name="orderHoldReasonId"/><parameter name="releaseComment"/><parameter name="expireDate"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').release(context)</script>
+    </actions><default-response url="."/></transition>
 
-    <transition name="completeOrderPart"><service-call name="mantle.order.OrderServices.complete#OrderPart"/>
-        <default-response url="."/></transition>
-    <transition name="cancelOrder"><service-call name="mantle.order.OrderServices.cancel#Order"/>
-        <default-response url="."/></transition>
-    <transition name="cancelOrderPart"><service-call name="mantle.order.OrderServices.cancel#OrderPart"/>
-        <default-response url="."/></transition>
+    <transition name="completeOrderPart"><parameter name="orderPartSeqId"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('complete', context)</script>
+    </actions><default-response url="."/></transition>
+    <transition name="cancelOrder"><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('close', {orderId: orderId})</script>
+    </actions><default-response url="."/></transition>
+    <transition name="cancelOrderPart"><parameter name="orderPartSeqId"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('close', context)</script>
+    </actions><default-response url="."/></transition>
     <transition name="cancelOrderItem"><service-call name="mantle.order.OrderServices.cancel#OrderItem"/>
         <default-response url="."/></transition>
 
-    <transition name="cloneOrder"><service-call name="mantle.order.OrderServices.clone#Order"/>
-        <default-response url="."/></transition>
+    <transition name="cloneOrder"><actions>
+        <set field="clonedOrderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').clone(context)"/>
+        <if condition="clonedOrderId"><set field="orderId" from="clonedOrderId"/></if>
+    </actions><default-response url="."/></transition>
 
     <transition name="addOrderPromoCode"><service-call name="mantle.product.PromotionServices.add#OrderPromoCode"/>
         <default-response url="."/></transition>
@@ -72,7 +101,9 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <!-- sends again only a message of this order, as its list finds them, never any message by its id
         (plans/archive/Security-Review-Medium.md SEC-MAIL-64) -->
-    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><actions>
+    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><parameter name="orderId" required="true"/><actions>
+        <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
+        <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('order', orderId)</script>
         <set field="recordEmailMessage" from="null"/>
         <if condition="emailMessageId &amp;&amp; orderId">
             <entity-find-one entity-name="mantle.order.OrderEmailMessage" value-field="recordEmailMessage">
@@ -91,6 +122,10 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="addOrderPartToShipment"><service-call name="mantle.shipment.ShipmentServices.add#OrderPartToShipment"/>
         <default-response url="."/></transition>
+    <!-- Receive a purchase order part (the receiving batch's Shipment/ReceivePurchase: the part's receipt, opened on Shipment
+        Detail) -->
+    <transition name="receivePurchase"><default-response url="//${appRoot}/Shipment/ReceivePurchase">
+        <parameter name="orderId"/><parameter name="orderPartSeqId"/></default-response></transition>
     <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
 
     <transition name="createNote"><service-call name="create#mantle.order.OrderNote"/><default-response url="."/></transition>
@@ -100,8 +135,10 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="updateContent"><service-call name="mantle.order.OrderServices.update#OrderContent"/>
         <default-response url="."/></transition>
-    <transition name="downloadContent" read-only="true"><parameter name="orderContentId"/>
-        <actions><entity-find-one entity-name="mantle.order.OrderContent" value-field="orderContent"/>
+    <transition name="downloadContent" read-only="true">
+        <parameter name="orderId" required="true"/><parameter name="orderContentId" required="true"/>
+        <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
+        <actions><set field="orderContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('order', 'mantle.order.OrderContent', 'orderId', orderId, {orderContentId:orderContentId})"/>
             <script>ec.web.sendResourceResponse(orderContent.contentLocation)</script></actions>
         <default-response type="none"/>
     </transition>
@@ -126,6 +163,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="createReturnFromOrder"><service-call name="mantle.order.ReturnServices.create#ReturnFromOrder"/>
         <default-response url="."/></transition>
     <transition name="editReturn"><default-response url="//${appRoot}/Return/EditReturn"/></transition>
+    <!-- a customer return from a sale part, each line within what is left of it (Return/NewReturn, submit#CustomerReturn) -->
+    <transition name="newReturn"><default-response url="//${appRoot}/Return/NewReturn"/></transition>
 
     <transition name="createOrderPartParty"><service-call name="create#mantle.order.OrderPartParty"/>
         <default-response url="."/></transition>
@@ -136,8 +175,26 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="createItem"><service-call name="mantle.order.OrderServices.create#OrderItem"/>
         <default-response url="."/></transition>
-    <transition name="updateItem"><service-call name="mantle.order.OrderServices.update#OrderItem"/>
+    <!-- a line edited in its row: an entered price takes its reason (requirePriceReason), the order's revision as the page read
+        it is the stale guard (expectedOrderRevision); back to the calculated price (useCalculatedPrice) -->
+    <transition name="updateItem"><service-call name="mantle.order.OrderServices.update#OrderItem"
+                in-map="Object.assign({}, context, {requirePriceReason:true, priceSource:null})"/>
         <default-response url="."/></transition>
+    <transition name="calcItemPrice"><parameter name="orderItemSeqId"/><parameter name="expectedOrderRevision"/>
+        <service-call name="mantle.order.OrderServices.update#OrderItem" in-map="{orderId:orderId, orderItemSeqId:orderItemSeqId,
+                useCalculatedPrice:true, requireInventory:false, expectedOrderRevision:expectedOrderRevision}"/>
+        <default-response url="."/></transition>
+    <!-- the entry row (§5.4): product, quantity, price with its reason; Enter adds the line and the page comes back with the
+        cursor on the product (focus-field). A draft purchase order's line through store#PurchaseOrderItem. -->
+    <transition name="addLine"><parameter name="orderPartSeqId"/><actions>
+        <entity-find-one entity-name="mantle.order.OrderHeader" value-field="lineOrder"/>
+        <entity-find-one entity-name="mantle.order.OrderPart" value-field="linePart"/>
+        <script>
+            const screens = ec.resource.script('component://mr-marble/template/order/OrderScreens.js')
+            if (lineOrder == null || linePart == null) ec.message.addError('Order ' + orderId + ' not found')
+            else screens.addLine(context, screens.kindOf(lineOrder, linePart), linePart)
+        </script>
+    </actions><default-response url="."/></transition>
     <transition name="deleteItem"><service-call name="mantle.order.OrderServices.delete#OrderItem"/>
         <default-response url="."/></transition>
 
@@ -165,7 +222,9 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- One message of this order's, as its list finds them, never any message by its id (any message's body, a
         password reset's included, was readable). Its HTML is mail, not cleaned, so it is sent sandboxed: no script, no
         origin of the application's (plans/archive/Security-Review.md SEC-MAIL-63, as Party > Emails). -->
-    <transition name="EmailMessage" read-only="true"><parameter name="emailMessageId"/><actions>
+    <transition name="EmailMessage" read-only="true"><parameter name="emailMessageId"/><parameter name="orderId" required="true"/><actions>
+        <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
+        <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('order', orderId)</script>
         <set field="recordEmailMessage" from="null"/>
         <if condition="emailMessageId &amp;&amp; orderId">
             <entity-find-one entity-name="mantle.order.OrderEmailMessage" value-field="recordEmailMessage">
@@ -194,12 +253,18 @@ along with this software (see the LICENSE.md file). If not, see
     <subscreens>
         <subscreens-item name="UpdateContactInfo" location="component://mr-marble/screen/SimpleScreens/Party/EditParty/UpdateContactInfo.xml"/>
         <subscreens-item name="UpdatePaymentMethodInfo" location="component://mr-marble/screen/SimpleScreens/Party/EditParty/UpdatePaymentMethodInfo.xml"/>
+        <!-- Quick Items as a dialog of the record (§5.4: the order's three tabs become one page) -->
+        <subscreens-item name="QuickItems" location="component://mr-marble/screen/SimpleScreens/Order/QuickItems.xml" menu-include="false"/>
     </subscreens>
     <actions>
+        <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
+        <set field="compact" from="peek === 'true'"/>
         <set field="defaultItemLimit" from="ec.user.getPreference('order.detail.item.limit') || '10'"/>
         <set field="itemLimit" from="itemLimit || defaultItemLimit"/>
         <service-call name="mantle.order.OrderInfoServices.get#OrderDisplayInfo" in-map="{orderId:orderId, itemLimit:(itemLimit == null ? null : Math.trunc(toDecimal(itemLimit).toNumber()))}" out-map="context"/>
         <set field="firstPartInfo" from="orderPartInfoList[0]"/>
+        <!-- the other party, for the context's title -->
+        <set field="otherPartyDetail" from="firstPartInfo?.isVendorInternalOrg ? firstPartInfo?.customerDetail : firstPartInfo?.vendorDetail"/>
 
         <set field="vendorRole" value="OrgInternal,Supplier,Vendor"/>
         <set field="customerRole" value="OrgInternal,Customer"/>
@@ -209,51 +274,117 @@ along with this software (see the LICENSE.md file). If not, see
 
         <if condition="['OrderPlaced', 'OrderProcessing', 'OrderHold'].includes(orderHeader.statusId)">
             <service-call name="mantle.order.OrderInfoServices.check#OrderPreApprove" in-map="{orderId:orderId}" out-map="context"/></if>
+
+        <!-- the record pass (MR-Upgrade §5.4, plan/impl-orders.md): the header band, the order's kind (D10), its open holds and
+            the hold types the user may place (§6.1), the order changes proposed on it (D2), the counts of the side boxes, and a
+            key for one render of the forms that post one (approve#SalesOrder, save and apply of a change) -->
+        <set field="orderBand" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').band(orderHeader, firstPartInfo, statusItem?.description)"/>
+        <set field="openHoldList" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').openHolds(orderId)"/>
+        <set field="releasableHoldList" from="openHoldList.filter(hold => hold.canRelease)"/>
+        <set field="holdTypeOptions" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').holdTypes(orderBand)"/>
+        <set field="formKey" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').formKey('MOD')"/>
+        <set field="orderStatusId" from="orderHeader.statusId"/>
+        <set field="canApprove" from="ec.user.hasPermission('ORDER_APPROVE') || ec.user.hasPermission('SALES_ORDER_APPROVE') || ec.user.hasPermission('PURCHASE_ORDER_APPROVE')"/>
+        <set field="mayPlace" from="['OrderOpen', 'OrderProposed', 'OrderBeingChanged'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length)"/>
+        <set field="mayApprove" from="canApprove &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
+        <set field="mayHold" from="holdTypeOptions.length &gt; 0 &amp;&amp; (['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId) || (orderStatusId == 'OrderSent' &amp;&amp; orderBand.purchase))"/>
+        <!-- D2: a sales order placed or later changes by a proposal where the direct edit is closed (approved, picked, billed) -->
+        <!-- a line is closed to the direct edit once any of it is shipped or billed (Mantle's update#OrderItem keeps a shipped
+            quantity; a billed line is the invoice's) -->
+        <set field="lineLocked" from="Array.from(orderItemList || []).some(item => productItemTypes.includes(item.itemTypeEnumId)
+                &amp;&amp; (toDecimal(quantityNotShippedByItem?.[item.orderItemSeqId] ?? 0).compare(toDecimal(item.quantity ?? 0)) &lt; 0
+                    || toDecimal(quantityNotBilledByItem?.[item.orderItemSeqId] ?? 0).compare(toDecimal(item.quantity ?? 0)) &lt; 0))"/>
+        <set field="mayProposeChange" from="orderBand.sales &amp;&amp; ['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId)
+                &amp;&amp; (!orderEditable || lineLocked)
+                &amp;&amp; (ec.user.hasPermission('ORDER_CHANGE_REQUEST') || ec.user.hasPermission('SALES_ORDER_CHANGE'))"/>
+        <entity-find entity-name="mantle.request.Request" list="orderChangeList">
+            <econdition field-name="requestTypeEnumId" value="RqtOrderChange"/>
+            <econdition field-name="orderId"/>
+            <select-field field-name="requestId,statusId,orderChangeKindEnumId,description,requestDate"/>
+            <order-by field-name="-requestDate"/>
+        </entity-find>
+        <set field="openChangeCount" from="orderChangeList.filter(row => !['ReqCompleted', 'ReqCancelled', 'ReqRejected'].includes(row.statusId)).length"/>
+        <!-- the summary line of the side boxes -->
+        <entity-find-count entity-name="mantle.order.OrderContent" count-field="contentCount"><econdition field-name="orderId"/></entity-find-count>
+        <entity-find-count entity-name="mantle.order.OrderEmailMessage" count-field="emailCount"><econdition field-name="orderId"/></entity-find-count>
+        <set field="noteCount" from="orderNoteList?.length ?? 0"/>
+        <set field="shipmentCount" from="new Set(orderPartInfoList.flatMap(info => Array.from(info.partShipmentIdSet || []))).size"/>
+        <set field="paidTotal" from="orderPartInfoList.reduce((sum, info) => sum.add(toDecimal(info.paymentsTotal ?? 0)), toDecimal(0))"/>
+        <set field="boxSummary" from="[ec.l10n.localize('Holds') + ' ' + openHoldList.length, ec.l10n.localize('Changes') + ' ' + openChangeCount,
+                ec.l10n.localize('Notes') + ' ' + noteCount, ec.l10n.localize('Files') + ' ' + contentCount, ec.l10n.localize('Emails') + ' ' + emailCount,
+                ec.l10n.localize('Shipments') + ' ' + shipmentCount,
+                ec.l10n.localize('Paid') + ' ' + ec.l10n.formatCurrency(paidTotal, orderHeader.currencyUomId) + ' ' + ec.l10n.localize('of') + ' ' + ec.l10n.formatCurrency(orderHeader.grandTotal ?? 0, orderHeader.currencyUomId)].join(' · ')"/>
+        <!-- Email: the customer's order email address -->
+        <set field="emailCustomerPartyId" from="orderPartList[0]?.customerPartyId"/>
+        <if condition="emailCustomerPartyId">
+            <service-call name="mantle.party.ContactServices.get#PartyContactInfo" out-map="emailInfo"
+                    in-map="{partyId:emailCustomerPartyId, emailContactMechPurposeId:'EmailOrder', defaultToPrimaryPurpose:true}"/>
+            <set field="toAddresses" from="emailInfo.emailAddress"/>
+        </if>
     </actions>
     <widgets>
+        <context record-entity="mantle.order.OrderHeader" record-id="${orderId}" title="Order ${orderId}${orderHeader?.orderName ? ': ' + orderHeader.orderName : ''}${otherPartyDetail ? ' · ' + ec.resource.expand('PartyNameTemplate', '', otherPartyDetail) : ''}"/>
+        <!-- the record (MR-Upgrade §5.4): the header band, the stages, the actions in one row grouped (status, documents, make,
+            other) each with its key, the header's fields as text; then the parts and their lines; then the side boxes, closed,
+            with their counts on one line -->
         <section name="OrderHeaderSection"><widgets>
-            <container-row><row-col lg="6">
-                <container-row><row-col sm="6">
-                    <label text="${ec.l10n.localize('Order')} #${orderId}" type="h4"/>
-                </row-col><row-col sm="6">
-                    <label text="Web Order (ecommerce)" condition="orderHeader?.salesChannelEnumId == 'ScWeb'" type="h4" style="text-success"/>
-                </row-col></container-row>
-                <label text="Recurring Order: ${recurCronDescription}" condition="recurCronDescription" type="h4" style="text-success"/>
+            <container id="OrderBand" style="m-record-header">
+                <label text="${orderBand.text}" type="h5"/>
+                <label text="Web Order (ecommerce)" condition="orderHeader?.salesChannelEnumId == 'ScWeb'" type="span" style="text-success"/>
+                <label text="Recurring Order: ${recurCronDescription}" condition="recurCronDescription" type="span" style="text-success"/>
+            </container>
+            <!-- the stages; the status actions are the keyed buttons below (a status-bar's buttons take no key) -->
+            <status-bar id="OrderStatusBar" status-id="${orderHeader.statusId}" read-only="true"
+                    stages="${orderBand.purchase ? ['OrderOpen', 'OrderPlaced', 'OrderApproved', 'OrderSent', 'OrderCompleted'] : ['OrderOpen', 'OrderPlaced', 'OrderApproved', 'OrderCompleted']}"/>
 
-                <section name="PlaceSection" condition="['OrderOpen', 'OrderProposed', 'OrderBeingChanged', 'OrderHold'].includes(orderHeader.statusId)"><widgets>
-                    <link url="placeOrder" text="Place" link-type="hidden-form" condition="!placeWarnings?.length" style="btn-success"/>
-                    <container-dialog id="PlaceOrderDialog" button-text="Place Warnings" condition="placeWarnings?.length" type="success">
-                        <section-iterate name="PlaceWarningsSection" list="placeWarnings" entry="placeWarning"><widgets>
-                            <label text="${placeWarning}" type="p"/></widgets></section-iterate>
-                        <link url="placeOrder" text="Place Order Anyway" link-type="hidden-form"/>
-                    </container-dialog>
-                </widgets></section>
-                <section name="ApproveSection" condition="['OrderPlaced', 'OrderProcessing', 'OrderHold'].includes(orderHeader.statusId)"><widgets>
-                    <link url="approveOrder" text="Approve" link-type="hidden-form" style="btn-success"
-                            condition="ec.user.hasPermission('ORDER_APPROVE') &amp;&amp; !approveWarnings?.length"/>
-                    <container-dialog id="ApproveOrderDialog" button-text="Approve Warnings" condition="approveWarnings?.length" type="success">
-                        <section-iterate name="ApproveWarningsSection" list="approveWarnings" entry="approveWarning"><widgets>
-                            <label text="${approveWarning}" type="p"/></widgets></section-iterate>
-                        <link url="approveOrder" text="Approve Order Anyway" link-type="hidden-form"
-                                condition="ec.user.hasPermission('ORDER_APPROVE')"/>
-                    </container-dialog>
-                </widgets></section>
-
-                <link url="placeOrder" text="Un-approve" link-type="hidden-form"
-                        condition="orderHeader.statusId == 'OrderApproved'" confirmation="Un-approve order (change status back to Placed)?"/>
-                <link url="sendOrder" text="Order Sent" link-type="hidden-form"
-                        condition="orderHeader.statusId == 'OrderApproved' &amp;&amp; firstPartInfo.isCustomerInternalOrg" confirmation="Mark order as Sent?"/>
-                <link url="holdOrder" text="Hold" link-type="hidden-form" confirmation="Really hold order?"
-                        condition="['OrderPlaced', 'OrderProcessing', 'OrderApproved'].includes(orderHeader.statusId)"/>
-
-                <link url="requestOrder" text="Quote Requested" link-type="hidden-form" confirmation="Set order as quote requested by customer?"
-                        condition="orderHeader.statusId == 'OrderOpen'"/>
-                <link url="proposeOrder" text="Propose Quote" link-type="hidden-form" confirmation="Propose quote to customer?"
-                        condition="['OrderOpen', 'OrderRequested'].includes(orderHeader.statusId)"/>
-                <link url="rejectOrder" text="Reject Quote Request" link-type="hidden-form" confirmation="Reject quote request and reject order?"
-                        condition="orderHeader.statusId == 'OrderRequested'"/>
-
-                <container-dialog id="CloseOrderDialog" button-text="Close Order" type="warning"
+            <container id="OrderActions" style="m-record-actions">
+                <!-- status -->
+                <link url="placeOrder" text="Place" link-type="hidden-form" btn-type="success" shortcut="P"
+                        parameter-map="{orderRevision:orderHeader.orderRevision}" condition="mayPlace &amp;&amp; !placeWarnings?.length"/>
+                <container-dialog id="PlaceOrderDialog" button-text="Place Warnings" condition="mayPlace &amp;&amp; placeWarnings?.length" type="success">
+                    <section-iterate name="PlaceWarningsSection" list="placeWarnings" entry="placeWarning"><widgets>
+                        <label text="${placeWarning}" type="p"/></widgets></section-iterate>
+                    <link url="placeOrder" text="Place Order Anyway" link-type="hidden-form" parameter-map="{orderRevision:orderHeader.orderRevision}"/>
+                </container-dialog>
+                <link url="approveOrder" text="Approve" link-type="hidden-form" btn-type="success" shortcut="a"
+                        parameter-map="{orderRevision:orderHeader.orderRevision, operationKey:formKey}"
+                        condition="mayApprove &amp;&amp; !approveWarnings?.length"/>
+                <container-dialog id="ApproveOrderDialog" button-text="Approve Warnings" condition="mayApprove &amp;&amp; approveWarnings?.length" type="success">
+                    <section-iterate name="ApproveWarningsSection" list="approveWarnings" entry="approveWarning"><widgets>
+                        <label text="${approveWarning}" type="p"/></widgets></section-iterate>
+                    <link url="approveOrder" text="Approve Order Anyway" link-type="hidden-form"
+                            parameter-map="{orderRevision:orderHeader.orderRevision, operationKey:formKey}"/>
+                </container-dialog>
+                <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="orderStatusId == 'OrderApproved'"/>
+                <link url="sendOrder" text="Sent" link-type="hidden-form" shortcut="S"
+                        condition="orderStatusId == 'OrderApproved' &amp;&amp; firstPartInfo.isCustomerInternalOrg"/>
+                <!-- Hold with its type and reason (hold#Order), of the order or one part -->
+                <container-dialog id="HoldOrderDialog" button-text="Hold" shortcut="h" condition="mayHold">
+                    <form-single name="HoldOrderForm" transition="holdOrder" focus-field="holdComment">
+                        <field name="orderId"><default-field><hidden/></default-field></field>
+                        <field name="holdTypeEnumId"><default-field title="Hold type"><drop-down no-current-selected-key="OhtManual">
+                            <list-options list="holdTypeOptions" key="${key}" text="${text}"/></drop-down></default-field></field>
+                        <field name="orderPartSeqId" from="null"><conditional-field title="Part" condition="orderPartInfoList.length &gt; 1">
+                            <drop-down allow-empty="true"><list-options list="orderPartList" key="${orderPartSeqId}" text="${ec.l10n.localize('Part')} ${orderPartSeqId}"/></drop-down>
+                        </conditional-field><default-field><hidden/></default-field></field>
+                        <field name="holdComment"><default-field title="Reason"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Hold"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <!-- Release one open hold with a comment: a credit hold through release#CreditHold, the others release#OrderHold -->
+                <container-dialog id="ReleaseHoldDialog" button-text="Release" shortcut="r" condition="releasableHoldList.length">
+                    <form-single name="ReleaseHoldForm" transition="releaseHold" focus-field="releaseComment">
+                        <field name="orderId"><default-field><hidden/></default-field></field>
+                        <field name="orderHoldReasonId" from="releasableHoldList[0]?.orderHoldReasonId"><default-field title="Hold"><drop-down>
+                            <list-options list="releasableHoldList" key="${orderHoldReasonId}" text="${typeText}${orderPartSeqId ? ' (' + ec.l10n.localize('Part') + ' ' + orderPartSeqId + ')' : ''}: ${comment}"/>
+                        </drop-down></default-field></field>
+                        <field name="releaseComment"><default-field title="Comment"><text-line size="50"/></default-field></field>
+                        <field name="expireDate"><conditional-field title="Credit decision until" condition="releasableHoldList.some(hold => hold.credit)"
+                                tooltip="A Credit hold's release stands until this date (empty: for good)"><date-time type="date"/></conditional-field></field>
+                        <field name="submitButton"><default-field title="Release"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <container-dialog id="CloseOrderDialog" button-text="Close" type="warning" shortcut="x"
                         condition="['OrderOpen', 'OrderProposed', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderHeader.statusId)">
                     <!-- list of OrderPart with Facility, OrderItems with Item #, Quantity, Quantity Shipped, Quantity to Cancel -->
                     <section-iterate name="CloseOrderPartList" list="orderPartInfoList" entry="orderPartInfo"><actions>
@@ -278,56 +409,29 @@ along with this software (see the LICENSE.md file). If not, see
                     <link url="cancelOrder" text="Close Order" link-type="hidden-form" btn-type="warning"
                             confirmation="OrderDetailConfirmCloseOrder"/>
                 </container-dialog>
-
-                <container-dialog id="AddPartDialog" button-text="Add Part"
-                        condition="['OrderOpen', 'OrderProposed', 'OrderBeingChanged', 'OrderPlaced'].includes(orderHeader.statusId)">
-                    <form-single name="AddPartForm" transition="createOrderPart">
-                        <field name="orderId"><default-field><hidden/></default-field></field>
-                        <field name="vendorPartyId" from="firstPartInfo.orderPart.vendorPartyId">
-                            <default-field><hidden/></default-field></field>
-                        <field name="customerPartyId" from="firstPartInfo.orderPart.customerPartyId">
-                            <default-field><hidden/></default-field></field>
-                        <field name="facilityId" from="firstPartInfo.orderPart.facilityId"><default-field title="Facility">
-                            <drop-down><dynamic-options transition="getFacilityList" server-search="true" min-length="0"
-                                    parameter-map="{facilityTypeEnumId:'FcTpWarehouse'}"/></drop-down>
-                        </default-field></field>
-                        <field name="shipBeforeDate"><default-field><date-time/></default-field></field>
-                        <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
+                <link url="requestOrder" text="Quote Requested" link-type="hidden-form" confirmation="Set order as quote requested by customer?"
+                        condition="orderHeader.statusId == 'OrderOpen'"/>
+                <link url="proposeOrder" text="Propose Quote" link-type="hidden-form" confirmation="Propose quote to customer?"
+                        condition="['OrderOpen', 'OrderRequested'].includes(orderHeader.statusId)"/>
+                <link url="rejectOrder" text="Reject Quote Request" link-type="hidden-form" confirmation="Reject quote request and reject order?"
+                        condition="orderHeader.statusId == 'OrderRequested'"/>
                 <link url="approveOrder" text="Uncomplete Order" link-type="hidden-form" confirmation="Change back to Approved status to allow shipping, etc?"
-                        condition="ec.user.hasPermission('ORDER_APPROVE') &amp;&amp; orderHeader.statusId == 'OrderCompleted'"/>
+                        parameter-map="{uncomplete:'true'}"
+                        condition="canApprove &amp;&amp; orderStatusId == 'OrderCompleted'"/>
 
-                <link url="PrintOrder.pdf" text="Order PDF"/>
-
-                <link url="cloneOrder" text="Clone" confirmation="Create new order based on this one?" parameter-map="{baseOrderId:orderId}"/>
-                <container-dialog id="RecurDialog" button-text="Recurring" type="${orderHeader.recurCronExpression ? (orderHeader.statusId == 'OrderApproved' ? 'success' : 'warning') : 'primary'}">
-                    <label text="Order is not in Approved status" type="p" style="text-warning" condition="orderHeader.statusId != 'OrderApproved'"/>
-                    <label text="Recurring orders in the Approved status will be automatically cloned according to the schedule and the clone will be automatically Placed. If there are no Approve Warnings the cloned order will be automatically Approved. If Auto Invoice is set to Y then if Approved will also create an Invoice for the Order." type="p"/>
-                    <form-single name="RecurOptions" map="orderHeader" transition="updateOrderRecur">
+                <!-- documents -->
+                <link url="PrintOrder.pdf" text="PDF" shortcut="p"/>
+                <container-dialog id="SendPlacedEmailDialog" button-text="Email" shortcut="l"
+                        condition="orderHeader.statusId != 'OrderBeingChanged'">
+                    <form-single name="SendPlacedEmailForm" transition="sendOrderStoreEmail">
                         <field name="orderId"><default-field><hidden/></default-field></field>
-                        <field name="recurCronExpression"><default-field title="Recur Schedule"><drop-down allow-empty="true">
-                            <option key="${cronExpression}" text="Current: ${recurCronDescription || 'None'}"/><!-- NOTE: first in list so that if matches another option will be overridden -->
-                            <option key="0 0 2 ? * MON" text="Weekly on Monday at 2 AM"/>
-                            <option key="0 0 2 1 * ?" text="Monthly on the 1st at 2 AM"/>
-                            <option key="0 0 2 15 * ?" text="Monthly on the 15th at 2 AM"/>
-                        </drop-down></default-field></field>
-                        <field name="recurAutoInvoice"><default-field title="Auto Invoice">
-                            <radio no-current-selected-key="N"><option key="Y"/><option key="N"/></radio>
-                        </default-field></field>
-                        <field name="lodInfo"><default-field title="">
-                            <label text="Last Ordered Date will be updated over time as recurring Order Clones are created." type="p"/>
-                            <label text="If Last Ordered Date is empty the next Order Clone will be created with the next batch." type="p"/>
-                            <label text="To not create the next Order Clone until the scheduled time, set this to now or any time since the last scheduled time." type="p"/>
-                        </default-field></field>
-                        <field name="lastOrderedDate"><default-field>
-                            <date-time/></default-field></field>
-
-                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                        <field name="forceByType"><default-field><hidden default-value="true"/></default-field></field>
+                        <field name="emailTypeEnumId" from="'PsetOrderPlaced'"><default-field><hidden/></default-field></field>
+                        <field name="toAddresses"><default-field title="To Address"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Send Email"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-
-                <container-dialog id="AuditLogDialog" button-text="Audit Log" width="960">
+                <container-dialog id="AuditLogDialog" button-text="Audit" width="960" shortcut="z">
                     <form-list name="AuditLogList" list="auditLogList" skip-form="true">
                         <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
                             <econdition field-name="changedEntityName" operator="in"
@@ -353,115 +457,121 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-list>
                 </container-dialog>
 
-                <section-iterate name="InvoiceLinks" list="invoiceIdSet" entry="invoiceId"><widgets>
-                    <link url="editInvoice" text="Invoice ${invoiceId}" link-type="anchor-button"/>
+                <!-- make: an invoice and a shipment of each part (the first part's on the key) -->
+                <section-iterate name="MakeActions" list="orderPartInfoList" entry="makePartInfo"><actions>
+                    <set field="makePartSeqId" from="makePartInfo.orderPart.orderPartSeqId"/>
+                    <set field="makePartText" from="orderPartInfoList.length &gt; 1 ? ' ' + makePartSeqId : ''"/>
+                </actions><widgets>
+                    <link url="invoiceOrderPart" text="Invoice${makePartText}" link-type="hidden-form" shortcut="i"
+                            parameter-map="{orderPartSeqId:makePartSeqId}"
+                            condition="!toDecimal(quantityNotBilledByPart[makePartSeqId] ?? 0).isZero() &amp;&amp; !orderHeader.recurCronExpression"/>
+                    <link url="shipOrderPart" text="Shipment${makePartText}" link-type="hidden-form" shortcut="d"
+                            parameter-map="{orderPartSeqId:makePartSeqId}"
+                            condition="toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0 &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; ['OrderApproved', 'OrderSent'].includes(orderStatusId)"/>
+                    <link url="receivePurchase" text="Receive${makePartText}" shortcut="w"
+                            parameter-map="{orderId:orderId, orderPartSeqId:makePartSeqId}"
+                            condition="makePartInfo.isCustomerInternalOrg &amp;&amp; !makePartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent'].includes(makePartInfo.orderPart.statusId) &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0"/>
+                    <link url="newReturn" text="Return${makePartText}…" parameter-map="{orderId:orderId, orderPartSeqId:makePartSeqId}"
+                            condition="makePartInfo.isVendorInternalOrg &amp;&amp; !makePartInfo.isCustomerInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(makePartInfo.orderPart.statusId)"/>
                 </widgets></section-iterate>
 
-                <form-single name="HeaderForm" transition="updateOrderHeader" map="orderHeader">
-                    <field name="orderId"><default-field><hidden/></default-field></field>
+                <!-- other -->
+                <dynamic-dialog id="ProposeChangeDialog" button-text="Propose change" transition="ProposeChange" width="960" shortcut="m"
+                        condition="mayProposeChange" parameter-map="{orderId:orderId, changeRequestId:changeRequestId}"/>
+                <dynamic-dialog id="QuickItemsDialog" button-text="Quick items" transition="QuickItems" width="1100" shortcut="q"
+                        condition="orderEditable" parameter-map="{orderId:orderId, orderPartSeqId:quickPartSeqId || firstPartInfo?.orderPart?.orderPartSeqId, productCategoryId:productCategoryId}"/>
+                <container-dialog id="AddPartDialog" button-text="Add Part"
+                        condition="['OrderOpen', 'OrderProposed', 'OrderBeingChanged', 'OrderPlaced'].includes(orderHeader.statusId)">
+                    <form-single name="AddPartForm" transition="createOrderPart">
+                        <field name="orderId"><default-field><hidden/></default-field></field>
+                        <field name="vendorPartyId" from="firstPartInfo.orderPart.vendorPartyId">
+                            <default-field><hidden/></default-field></field>
+                        <field name="customerPartyId" from="firstPartInfo.orderPart.customerPartyId">
+                            <default-field><hidden/></default-field></field>
+                        <field name="facilityId" from="firstPartInfo.orderPart.facilityId"><default-field title="Facility">
+                            <drop-down><dynamic-options transition="getFacilityList" server-search="true" min-length="0"
+                                    parameter-map="{facilityTypeEnumId:'FcTpWarehouse'}"/></drop-down>
+                        </default-field></field>
+                        <field name="shipBeforeDate"><default-field><date-time/></default-field></field>
+                        <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <link url="cloneOrder" text="Clone" shortcut="y" parameter-map="{baseOrderId:orderId}"/>
+                <container-dialog id="RecurDialog" button-text="Recurring" type="${orderHeader.recurCronExpression ? (orderHeader.statusId == 'OrderApproved' ? 'success' : 'warning') : 'primary'}">
+                    <label text="Order is not in Approved status" type="p" style="text-warning" condition="orderHeader.statusId != 'OrderApproved'"/>
+                    <label text="Recurring orders in the Approved status will be automatically cloned according to the schedule and the clone will be automatically Placed. If there are no Approve Warnings the cloned order will be automatically Approved. If Auto Invoice is set to Y then if Approved will also create an Invoice for the Order." type="p"/>
+                    <form-single name="RecurOptions" map="orderHeader" transition="updateOrderRecur">
+                        <field name="orderId"><default-field><hidden/></default-field></field>
+                        <field name="recurCronExpression"><default-field title="Recur Schedule"><drop-down allow-empty="true">
+                            <option key="${cronExpression}" text="Current: ${recurCronDescription || 'None'}"/><!-- NOTE: first in list so that if matches another option will be overridden -->
+                            <option key="0 0 2 ? * MON" text="Weekly on Monday at 2 AM"/>
+                            <option key="0 0 2 1 * ?" text="Monthly on the 1st at 2 AM"/>
+                            <option key="0 0 2 15 * ?" text="Monthly on the 15th at 2 AM"/>
+                        </drop-down></default-field></field>
+                        <field name="recurAutoInvoice"><default-field title="Auto Invoice">
+                            <radio no-current-selected-key="N"><option key="Y"/><option key="N"/></radio>
+                        </default-field></field>
+                        <field name="lodInfo"><default-field title="">
+                            <label text="Last Ordered Date will be updated over time as recurring Order Clones are created." type="p"/>
+                            <label text="If Last Ordered Date is empty the next Order Clone will be created with the next batch." type="p"/>
+                            <label text="To not create the next Order Clone until the scheduled time, set this to now or any time since the last scheduled time." type="p"/>
+                        </default-field></field>
+                        <field name="lastOrderedDate"><default-field>
+                            <date-time/></default-field></field>
 
-                    <field name="parentOrderId"><conditional-field title="Parent Order" condition="parentOrderId">
-                        <link url="." text="${parentOrderId}" parameter-map="{orderId:parentOrderId}" link-type="anchor"/>
-                    </conditional-field></field>
-
-                    <field name="statusId"><default-field title="Status">
-                        <display text="${statusItem.description}"/></default-field></field>
-                    <field name="entryDate"><default-field title="Entry"><display/></default-field></field>
-                    <field name="placedDate"><conditional-field condition="orderEditable" title="Placed"><date-time/></conditional-field>
-                        <default-field title="Placed"><display/></default-field></field>
-                    <field name="orderName">
-                        <conditional-field condition="orderEditable"><text-line size="40"/></conditional-field>
-                        <default-field title="Name"><display/></default-field>
-                    </field>
-                    <field name="orderRevision"><default-field title="Revision"><display also-hidden="false"/></default-field></field>
-                    <field name="salesChannelEnumId">
-                        <conditional-field condition="orderEditable" title="Source">
+                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <container-dialog id="EditHeaderDialog" button-text="Edit header" condition="orderEditable">
+                    <form-single name="EditHeaderForm" transition="updateOrderHeader" map="orderHeader">
+                        <field name="orderId"><default-field><hidden/></default-field></field>
+                        <field name="placedDate"><default-field title="Placed"><date-time/></default-field></field>
+                        <field name="orderName"><default-field title="Name"><text-line size="40"/></default-field></field>
+                        <field name="salesChannelEnumId"><default-field title="Source">
                             <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                                 <set field="enumTypeId" value="SalesChannel"/><set field="allowEmpty" value="true"/></widget-template-include>
-                        </conditional-field>
-                        <default-field title="Source"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
-                    </field>
-                    <field name="systemMessageRemoteId">
-                        <conditional-field condition="orderEditable" title="Message Remote">
+                        </default-field></field>
+                        <field name="systemMessageRemoteId"><default-field title="Message Remote">
                             <drop-down allow-empty="true">
                                 <entity-options key="${systemMessageRemoteId}" text="${description}">
                                     <entity-find entity-name="moqui.service.message.SystemMessageRemote">
                                         <order-by field-name="description"/></entity-find></entity-options>
                             </drop-down>
-                        </conditional-field>
-                        <default-field title="Message Remote"><display-entity entity-name="moqui.service.message.SystemMessageRemote" key-field-name="systemMessageRemoteId"/></default-field>
-                    </field>
-                    <field name="displayId">
-                        <conditional-field condition="orderEditable"><text-line size="20"/></conditional-field>
-                        <default-field><display/></default-field>
-                    </field>
-                    <field name="externalId">
-                        <conditional-field condition="orderEditable"><text-line size="20"/></conditional-field>
-                        <default-field><display/></default-field>
-                    </field>
+                        </default-field></field>
+                        <field name="displayId"><default-field><text-line size="20"/></default-field></field>
+                        <field name="externalId"><default-field><text-line size="20"/></default-field></field>
+                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <section-iterate name="InvoiceLinks" list="invoiceIdSet" entry="invoiceId"><widgets>
+                    <link url="editInvoice" text="Invoice ${invoiceId}" link-type="anchor-button"/>
+                </widgets></section-iterate>
+            </container>
+
+            <container-row id="OrderHeaderRow"><row-col lg="7">
+                <form-single name="HeaderForm" map="orderHeader">
+                    <field name="placedDate"><conditional-field title="Placed" condition="placedDate"><display format="yyyy-MM-dd HH:mm"/></conditional-field></field>
+                    <field name="entryDate"><default-field title="Entered"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                    <field name="orderName"><default-field title="Name"><display/></default-field></field>
+                    <!-- the fields with no value are left out, so the header takes the lines it needs -->
+                    <field name="salesChannelEnumId"><conditional-field title="Source" condition="salesChannelEnumId"><display-entity entity-name="moqui.basic.Enumeration"/></conditional-field></field>
+                    <field name="otherPartyOrderId" from="firstPartInfo?.orderPart?.otherPartyOrderId"><conditional-field title="Their Ref" condition="otherPartyOrderId"><display/></conditional-field></field>
+                    <field name="productStoreId"><conditional-field title="Store" condition="productStore"><display text="${productStore ? productStore.productStoreId + ': ' + (productStore.storeName ?? '') : ''}"/></conditional-field></field>
+                    <field name="displayId"><conditional-field title="Display ID" condition="displayId"><display/></conditional-field></field>
+                    <field name="externalId"><conditional-field title="External ID" condition="externalId"><display/></conditional-field></field>
+                    <field name="systemMessageRemoteId"><conditional-field title="Message Remote" condition="systemMessageRemoteId"><display-entity entity-name="moqui.service.message.SystemMessageRemote" key-field-name="systemMessageRemoteId"/></conditional-field></field>
+                    <field name="parentOrderId"><conditional-field title="Parent Order" condition="parentOrderId">
+                        <link url="." text="${parentOrderId}" parameter-map="{orderId:parentOrderId}" link-type="anchor"/>
+                    </conditional-field></field>
                     <field name="externalRevision"><conditional-field title="Ext Rev" condition="externalRevision">
                         <display also-hidden="false"/></conditional-field></field>
-                    <field name="grandTotal"><default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-                    <field name="submitButton">
-                        <conditional-field condition="orderEditable" title="Update Header"><submit/></conditional-field>
-                        <default-field><ignored/></default-field>
-                    </field>
                     <field-layout>
-                        <field-ref name="parentOrderId"/>
-                        <field-row><field-ref name="statusId"/><field-ref name="orderRevision"/></field-row>
-                        <field-row><field-ref name="entryDate"/><field-ref name="placedDate"/></field-row>
-                        <field-ref name="orderName"/>
-                        <field-row><field-ref name="salesChannelEnumId"/><field-ref name="systemMessageRemoteId"/></field-row>
-                        <field-row><field-ref name="displayId"/><field-ref name="externalId"/></field-row>
-                        <field-row><field-ref name="grandTotal"/><field-ref name="externalRevision"/></field-row>
-
-                        <field-ref name="submitButton"/>
+                        <field-row><field-ref name="placedDate"/><field-ref name="entryDate"/><field-ref name="orderName"/></field-row>
+                        <field-row><field-ref name="salesChannelEnumId"/><field-ref name="otherPartyOrderId"/><field-ref name="productStoreId"/></field-row>
+                        <field-row><field-ref name="displayId"/><field-ref name="externalId"/><field-ref name="systemMessageRemoteId"/></field-row>
+                        <field-row><field-ref name="parentOrderId"/><field-ref name="externalRevision"/></field-row>
                     </field-layout>
                 </form-single>
-
-                <section name="OrderPromoCodeSection"><actions>
-                    <entity-find entity-name="mantle.product.store.PartyPromoCodeDetail" list="partyPromoCodeDetailList">
-                        <date-filter valid-date="orderHeader.placedDate"/>
-                        <date-filter from-field-name="promoFromDate" thru-field-name="promoThruDate" valid-date="orderHeader.placedDate"/>
-                        <econdition field-name="partyId" from="firstPart.customerPartyId"/>
-                        <econdition field-name="productStoreId" from="orderHeader.productStoreId" ignore-if-empty="true"/>
-                    </entity-find>
-                </actions><widgets>
-                    <container-box><box-header title="Promo Codes"/><box-toolbar>
-                        <container-dialog id="AddPromoCodeDialog" button-text="Add Promo Code">
-                            <form-single name="AddPromoCode" transition="addOrderPromoCode">
-                                <field name="orderId"><default-field><hidden/></default-field></field>
-                                <field name="promoCode"><default-field title="Any Promo Code"><text-line size="8"/></default-field></field>
-                                <field name="addButton"><default-field title=""><submit text="Add Code"/></default-field></field>
-                                <field-layout><field-row-big><field-ref name="promoCode"/><field-ref name="addButton"/></field-row-big></field-layout>
-                            </form-single>
-                            <section name="AddPartyPromoCodeSection" condition="(partyPromoCodeDetailList?.length > 0)"><widgets>
-                                <form-single name="AddPartyPromoCode" transition="addOrderPromoCode">
-                                    <field name="orderId"><default-field><hidden/></default-field></field>
-                                    <field name="promoCode"><default-field title="Customer Promo Code"><drop-down>
-                                        <list-options list="partyPromoCodeDetailList" key="${promoCode}" text="${promoCode} - ${itemDescription || '[' + storePromotionId + ']'}"/>
-                                    </drop-down></default-field></field>
-                                    <field name="addButton"><default-field title=""><submit text="Add Code"/></default-field></field>
-                                    <field-layout><field-row-big><field-ref name="promoCode"/><field-ref name="addButton"/></field-row-big></field-layout>
-                                </form-single>
-                            </widgets></section>
-                        </container-dialog>
-                    </box-toolbar><box-body-nopad>
-                        <form-list name="OrderPromoCodeList" list="orderPromoCodeDetailList" transition="removeOrderPromoCode">
-                            <field name="orderId"><default-field><hidden/></default-field></field>
-                            <field name="promoCodeId"><default-field><hidden/></default-field></field>
-                            <field name="promoCode"><default-field><display/></default-field></field>
-                            <field name="itemDescription"><default-field title="Promotion">
-                                <!-- TODO: change to link to edit promotion screen once exists -->
-                                <display text="${itemDescription || '[' + storePromotionId + ']'}"/></default-field></field>
-                            <field name="thruDate"><default-field title="Code Expires"><display/></default-field></field>
-                            <field name="promoThruDate"><default-field title="Promo Expires"><display/></default-field></field>
-                            <field name="promoThruDate"><default-field title="Promo Expires"><display/></default-field></field>
-                            <field name="removeButton"><default-field title=""><submit icon="fa fa-trash"/></default-field></field>
-                        </form-list>
-                    </box-body-nopad></container-box>
-                </widgets></section>
-            </row-col><row-col lg="6">
                 <section name="ItemLimitSection" condition="orderItemNoParentCount &gt; 10"><widgets>
                     <form-single name="ItemLimitForm" transition="setItemLimit">
                         <field name="orderId"><default-field><hidden/></default-field></field>
@@ -472,9 +582,15 @@ along with this software (see the LICENSE.md file). If not, see
                         <field-layout><field-row-big><field-ref name="itemLimit"/><field-ref name="submitBtn"/></field-row-big></field-layout>
                     </form-single>
                 </widgets></section>
-
-                <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
-
+            </row-col><row-col lg="5">
+                <!-- the open holds, a warning a user must not miss (kept in a peek) -->
+                <section name="OrderHoldsSection" condition="openHoldList.length"><widgets>
+                    <container-box id="OrderHoldsBox" type="danger"><box-header title="Holds (${openHoldList.length})"/><box-body>
+                        <section-iterate name="OrderHoldIterate" list="openHoldList" entry="openHold"><widgets>
+                            <label text="${openHold.typeText}${openHold.orderPartSeqId ? ' · ' + ec.l10n.localize('Part') + ' ' + openHold.orderPartSeqId : ''} · ${openHold.comment} · ${openHold.placedText}" type="div"/>
+                        </widgets></section-iterate>
+                    </box-body></container-box>
+                </widgets></section>
                 <section name="CustomerNotesSection"><actions>
                     <entity-find entity-name="mantle.party.PartyNote" list="customerNoteList">
                         <econdition field-name="partyId" from="firstPartInfo.orderPart.customerPartyId"/>
@@ -496,158 +612,6 @@ along with this software (see the LICENSE.md file). If not, see
                             </widgets></section-iterate>
                         </box-body></container-box>
                     </widgets></section>
-                </widgets></section>
-
-                <section name="NotesSection"><widgets>
-                    <container-box><box-header title="Order Notes"/><box-toolbar>
-                        <container-dialog id="NewNoteDialog" button-text="Add Note">
-                            <form-single name="NewNoteForm" transition="createNote">
-                                <field name="orderId"><default-field><hidden/></default-field></field>
-                                <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
-                                <field name="submitButton"><default-field title="Add Note"><submit/></default-field></field>
-                            </form-single>
-                        </container-dialog>
-                    </box-toolbar><box-body>
-                        <section-iterate name="NoteIterateSection" list="orderNoteList" entry="note"><actions>
-                            <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
-                                <field-map field-name="userId" from="note.userId"/></entity-find-one>
-                            <set field="noteByFirst" from="paua?.firstName || ''"/>
-                            <set field="noteByLast" from="paua?.lastName || ''"/>
-                            <set field="noteByUser" from="paua?.username || note.userId"/>
-                            <set field="noteByWhen" from="ec.l10n.format(note.noteDate, 'yyyy-MM-dd HH:mm')"/>
-                        </actions><widgets>
-                            <label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}" type="strong"/>
-                            <section name="UpdateNoteSection" condition="note.userId == ec.user.userId"><widgets>
-                                <container-dialog id="UpdateNoteContainer" button-text="Edit Note">
-                                    <form-single name="UpdateNoteForm" transition="updateNote" map="note">
-                                        <field name="orderId"><default-field><hidden/></default-field></field>
-                                        <field name="noteDate"><default-field><hidden/></default-field></field>
-                                        <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
-                                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                                    </form-single>
-                                </container-dialog>
-                            </widgets></section>
-                            <label text="${note.noteText}" type="p"/>
-                        </widgets></section-iterate>
-                    </box-body></container-box>
-                </widgets></section>
-
-                <section name="ContentSection"><actions>
-                    <entity-find entity-name="mantle.order.OrderContent" list="contentList">
-                        <econdition field-name="orderId"/><order-by field-name="-contentDate"/></entity-find>
-                </actions><widgets>
-                    <container-box><box-header title="Attachments"/><box-toolbar>
-                        <container-dialog id="NewContentDialog" button-text="Add Attachment">
-                            <form-single name="NewContentForm" transition="createContent">
-                                <field name="orderId"><default-field><hidden/></default-field></field>
-                                <field name="contentFile"><default-field><file/></default-field></field>
-                                <field name="description"><default-field><text-line size="60"/></default-field></field>
-                                <field name="submitButton"><default-field title="Add Attachment"><submit/></default-field></field>
-                            </form-single>
-                        </container-dialog>
-                    </box-toolbar><box-body>
-                        <section-iterate name="ContentIterateSection" list="contentList" entry="content"><actions>
-                            <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
-                                <field-map field-name="userId" from="content.userId"/></entity-find-one>
-                            <set field="noteByFirst" from="paua?.firstName || ''"/>
-                            <set field="noteByLast" from="paua?.lastName || ''"/>
-                            <set field="noteByUser" from="paua?.username || content.userId"/>
-                            <set field="noteByWhen" from="ec.l10n.format(content.contentDate, 'yyyy-MM-dd HH:mm')"/>
-                        </actions><widgets><container>
-                            <link url="downloadContent" condition="content.contentLocation"
-                                    parameter-map="{orderContentId:content.orderContentId}"
-                                    text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
-                            <section name="UpdateContentContainerSection" condition="orderEditable"><widgets>
-                                <container-dialog id="UpdateContentContainer" button-text="Edit Attachment">
-                                    <form-single name="UpdateContentForm" transition="updateContent" map="content">
-                                        <field name="orderContentId"><default-field><hidden/></default-field></field>
-                                        <field name="orderId"><default-field><hidden/></default-field></field>
-                                        <field name="contentFile"><default-field><file/></default-field></field>
-                                        <field name="description"><default-field><text-line size="60"/></default-field></field>
-                                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                                    </form-single>
-                                </container-dialog>
-                            </widgets></section>
-                            <container><label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}"/></container>
-                            <label text="${content.description || 'No Description'}" type="p"/>
-                        </container></widgets></section-iterate>
-                    </box-body></container-box>
-                </widgets></section>
-
-                <section name="EmailMessageSection"><widgets>
-                    <container-box><box-header title="Email Messages"/><box-toolbar>
-                        <section name="SendPlacedEmailSection" condition="!(['OrderBeingChanged'].includes(orderHeader.statusId))"><actions>
-                            <set field="customerPartyId" from="orderPartList[0].customerPartyId"/>
-                            <if condition="customerPartyId">
-                                <service-call name="mantle.party.ContactServices.get#PartyContactInfo" out-map="emailInfo"
-                                        in-map="{partyId:customerPartyId, emailContactMechPurposeId:'EmailOrder', defaultToPrimaryPurpose:true}"/>
-                                <set field="toAddresses" from="emailInfo.emailAddress"/>
-                            </if>
-                        </actions><widgets>
-                            <container-dialog id="SendPlacedEmailDialog" button-text="Send Email">
-                                <form-single name="SendPlacedEmailForm" transition="sendOrderStoreEmail">
-                                    <field name="orderId"><default-field><hidden/></default-field></field>
-                                    <field name="forceByType"><default-field><hidden default-value="true"/></default-field></field>
-                                    <field name="emailTypeEnumId" from="'PsetOrderPlaced'"><default-field><hidden/></default-field></field>
-                                    <field name="toAddresses"><default-field title="To Address"><text-line size="40"/></default-field></field>
-                                    <field name="submitButton"><default-field title="Send Email"><submit/></default-field></field>
-                                </form-single>
-                            </container-dialog>
-                        </widgets></section>
-                    </box-toolbar><box-body-nopad>
-                        <form-list name="EmailMessageList" list="emailMessageList" skip-form="true">
-                            <entity-find entity-name="mantle.order.OrderEmailMessageDetail" list="emailMessageList">
-                                <econdition field-name="orderId"/><order-by field-name="sentDate,emailMessageId"/></entity-find>
-                            <field name="emailMessageId"><default-field title="ID">
-                                <link url="EmailMessage" text="${emailMessageId}" link-type="anchor" target-window="_blank"/>
-                            </default-field></field>
-                            <field name="orderRevision"><default-field title="Rev"><display/></default-field></field>
-                            <field name="sentDate"><default-field><display/></default-field></field>
-                            <field name="toAddresses"><default-field><display/></default-field></field>
-                            <field name="statusId"><default-field title="Status">
-                                <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
-                            <field name="receivedDate"><default-field><display/></default-field></field>
-                            <field name="emailTypeEnumId"><default-field title="Email Type">
-                                <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
-                            <field name="sendLink"><default-field title=""><link url="sendEmailMessage" text="Send"
-                                    parameter-map="{emailMessageId:emailMessageId}" condition="!(['ES_DRAFT', 'ES_CANCELLED'].includes(statusId))"
-                                    confirmation="Send this email message?"/>
-                            </default-field></field>
-                        </form-list>
-                    </box-body-nopad></container-box>
-                </widgets></section>
-
-                <section name="SystemMessageSection" condition="systemMessageList?.length"><widgets>
-                    <container-box><box-header title="System Messages"/><box-body-nopad>
-                        <form-list name="SystemMessageList" list="systemMessageList" skip-form="true">
-                            <field name="systemMessageId"><default-field title="Message">
-                                <link url="systemMessageDetail" text="${systemMessageId}" link-type="anchor"/>
-                            </default-field></field>
-                            <field name="isOutgoing"><default-field title="In/Out"><display text="${isOutgoing == 'Y' ? 'Out' : 'In'}"/></default-field></field>
-                            <field name="initDate"><default-field title="Init"><display/></default-field></field>
-                            <field name="processedDate"><default-field title="Processed"><display/></default-field></field>
-                            <field name="statusId"><default-field title="Status">
-                                <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
-                            <field name="systemMessageTypeId"><default-field title="Type">
-                                <display-entity entity-name="moqui.service.message.SystemMessageType" text="${description}"/></default-field></field>
-                            <field name="systemMessageRemoteId"><default-field title="Remote">
-                                <display-entity entity-name="moqui.service.message.SystemMessageRemote" text="${description}"/></default-field></field>
-                        </form-list>
-                    </box-body-nopad></container-box>
-                </widgets></section>
-
-                <section name="ChildOrders" condition="childOrderList?.length"><widgets>
-                    <container-box><box-header title="Child/Cloned Orders"/><box-body>
-                        <form-list name="ChildOrderList" list="childOrderList" skip-form="true">
-                            <field name="orderId"><default-field title="Order">
-                                <link url="." text="${orderId}" link-type="anchor"/></default-field></field>
-                            <field name="statusId"><default-field title="Status">
-                                <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
-                            <field name="entryDate"><default-field><display/></default-field></field>
-                            <field name="approvedDate"><default-field title="Approved"><display/></default-field></field>
-                            <field name="grandTotal"><default-field title="Total"><display format="#,##0.00"/></default-field></field>
-                        </form-list>
-                    </box-body></container-box>
                 </widgets></section>
             </row-col></container-row>
         </widgets></section>
@@ -713,7 +677,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container type="hr"/>
             <container-row style="shaded-area">
                 <row-col lg="5">
-                    <container><label text="${orderPartInfo.isVendorInternalOrg ? 'Sales' : 'Purchase'} Order Part ${orderPart.orderPartSeqId}" type="h4"/></container>
+                    <container><label text="${orderPartInfo.isVendorInternalOrg ? 'Sales' : 'Purchase'} Order Part ${orderPart.orderPartSeqId} · ${orderPartInfo.partStatusItem?.description ?? ''} · ${ec.l10n.formatCurrency(orderPart.partTotal ?? 0, orderHeader?.currencyUomId)}" type="h5"/></container>
 
                     <section name="ShipOrderPartSection"><condition>
                         <expression>toDecimal(quantityNotShippedByPart[orderPart.orderPartSeqId] ?? 0).compare(0) &gt; 0 &amp;&amp; !orderHeader.recurCronExpression &amp;&amp;
@@ -728,9 +692,6 @@ along with this software (see the LICENSE.md file). If not, see
                             <order-by field-name="shipmentId"/>
                         </entity-find>
                     </actions><widgets>
-                        <link url="shipOrderPart" text="Create Shipment" link-type="hidden-form" btn-type="success">
-                            <parameter name="orderId"/><parameter name="orderPartSeqId" from="orderPart.orderPartSeqId"/></link>
-
                         <section name="AddPartToShipmentSection" condition="(ssfsList?.length > 0)"><widgets>
                             <container-dialog id="AddOrderPartToShipmentDialog" button-text="Add Part to Shipment">
                                 <form-single name="AddOrderPartToShipmentForm" transition="addOrderPartToShipment">
@@ -848,9 +809,6 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
 
-                    <link url="invoiceOrderPart" text="Create Invoice" link-type="hidden-form"
-                            parameter-map="{orderPartSeqId:orderPart.orderPartSeqId}"
-                            condition="!toDecimal(quantityNotBilledByPart[orderPartInfo.orderPart.orderPartSeqId] ?? 0).isZero() &amp;&amp; !orderHeader.recurCronExpression"/>
                     <link url="createReturnFromOrder" text="Create Return" condition="!orderPartInfo.openReturnList?.length &amp;&amp; !orderHeader.recurCronExpression"
                             confirmation="Really create return for this order part?"
                             parameter-map="{orderId:orderId, orderPartSeqId:orderPart.orderPartSeqId}"/>
@@ -884,117 +842,78 @@ along with this software (see the LICENSE.md file). If not, see
 
                     <label text="Warning: both vendor and customer are internal organizations" style="text-danger" type="p"
                            condition="orderPartInfo.isVendorInternalOrg &amp;&amp; orderPartInfo.isCustomerInternalOrg"/>
-                    <container type="dl" style="dl-horizontal">
-                        <label text="Part Total" type="dt"/>
-                        <label text="${ec.l10n.formatCurrency(orderPartInfo.orderPart.partTotal || 0, orderHeader?.currencyUomId)}" type="dd"/>
-                        <label text="Part Status" type="dt"/>
-                        <container type="dd">
-                            <label text="${orderPartInfo.partStatusItem?.description || ''}"/>
-                            <link url="placeOrder" text="- Place Part" link-type="hidden-form-link"
-                                    condition="orderHeader.statusId == 'OrderPlaced' &amp;&amp; ['OrderOpen', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)"
-                                    parameter-map="{orderId:orderId, orderPartSeqId:orderPartInfo.orderPart.orderPartSeqId}"/>
-                            <link url="holdOrder" text="- Hold Part" link-type="hidden-form-link"
-                                    condition="['OrderPlaced', 'OrderHold', 'OrderProcessing', 'OrderApproved'].includes(orderHeader.statusId) &amp;&amp; ['OrderPlaced', 'OrderProcessing', 'OrderApproved'].includes(orderPartInfo.orderPart.statusId)"
-                                    parameter-map="{orderId:orderId, orderPartSeqId:orderPartInfo.orderPart.orderPartSeqId}"
-                                    confirmation="Really hold order part?"/>
-                            <link url="approveOrder" text="- Approve Part" link-type="hidden-form-link"
-                                    condition="orderHeader.statusId == 'OrderApproved' &amp;&amp; ['OrderPlaced', 'OrderProcessing', 'OrderHold'].includes(orderPartInfo.orderPart.statusId) &amp;&amp; ec.user.hasPermission('ORDER_APPROVE')"
-                                    parameter-map="{orderId:orderId, orderPartSeqId:orderPartInfo.orderPart.orderPartSeqId}"/>
-                            <link url="completeOrderPart" text="- Complete Part" link-type="hidden-form-link"
-                                    parameter-map="{orderId:orderId, orderPartSeqId:orderPart.orderPartSeqId}"
-                                    condition="['OrderApproved', 'OrderSent'].includes(orderPartInfo.orderPart.statusId)"
-                                    confirmation="Force complete order part? This normally happens automatically and only when all items are shipped."/>
-                        </container>
-                        <label text="Customer" type="dt"/>
-                        <container type="dd">
-                            <link url="editParty" text="PartyNameTemplate" text-map="orderPartInfo.customerDetail"
-                                    link-type="anchor" parameter-map="{partyId:orderPartInfo.customerDetail.partyId}" condition="orderPartInfo.customerDetail != null &amp;&amp; orderPartInfo.isCustomerInternalOrg"/>
-                            <link url="editCustomer" text="PartyNameTemplate" text-map="orderPartInfo.customerDetail"
-                                    link-type="anchor" parameter-map="{partyId:orderPartInfo.customerDetail.partyId}" condition="orderPartInfo.customerDetail != null &amp;&amp; !orderPartInfo.isCustomerInternalOrg"/>
-                            <label text="No Customer Selected" style="text-danger" condition="orderPartInfo.customerDetail == null"/>
-                        </container>
-                        <label text="Customer Email" type="dt" condition="!isCustomerInternalOrg"/>
-                        <label text="${orderPartInfo.customerEmail || 'No Order or Primary email found'}" type="dd"
-                                style="${orderPartInfo.customerEmail ? '' : 'text-warning'}" condition="!isCustomerInternalOrg"/>
-                        <label text="New Customer" type="dt" style="text-warning" condition="orderPartInfo.orderPart.isNewCustomer == 'Y'"/>
-                        <label text="First Order" type="dd" style="text-warning" condition="orderPartInfo.orderPart.isNewCustomer == 'Y'"/>
-                        <label text="Store" type="dt" condition="productStore != null"/>
-                        <label text="${productStore.productStoreId}: ${productStore.storeName}" type="dd" condition="productStore != null"/>
-                        <label text="Vendor" type="dt"/>
-                        <container type="dd">
-                            <link url="editParty" text="PartyNameTemplate" text-map="orderPartInfo.vendorDetail"
-                                    link-type="anchor" parameter-map="{partyId:orderPartInfo.vendorDetail.partyId}" condition="orderPartInfo.isVendorInternalOrg &amp;&amp; orderPartInfo.vendorDetail"/>
-                            <link url="editSupplier" text="PartyNameTemplate" text-map="orderPartInfo.vendorDetail"
-                                    link-type="anchor" parameter-map="{partyId:orderPartInfo.vendorDetail.partyId}" condition="!orderPartInfo.isVendorInternalOrg &amp;&amp; orderPartInfo.vendorDetail"/>
-                        </container>
-                        <label text="Ship Method" type="dt"/>
-                        <label text="${orderPartInfo.shipmentMethodEnum?.description || ''}" type="dd"/>
-                        <label text="Carrier" type="dt" condition="orderPartInfo.carrierPartyDetail"/>
-                        <label text="${ec.resource.expand('PartyNameTemplate', null, orderPartInfo.carrierPartyDetail)}" type="dd" condition="orderPartInfo.carrierPartyDetail"/>
-                        <label text="Priority" type="dt" style="${orderPartInfo.orderPart.priority == 1 ? 'text-strong text-danger' : (orderPartInfo.orderPart.priority == 2 || orderPartInfo.orderPart.priority == 3 ? 'text-strong text-warning' : '')}"/>
-                        <label text="${orderPartInfo.orderPart.priority || 5}" type="dd" style="${orderPartInfo.orderPart.priority == 1 ? 'text-strong text-danger' : (orderPartInfo.orderPart.priority == 2 || orderPartInfo.orderPart.priority == 3 ? 'text-strong text-warning' : '')}"/>
-
-                        <label text="Ship After" type="dt" condition="orderPartInfo.orderPart.shipAfterDate"/>
-                        <label text="${ec.l10n.format(orderPartInfo.orderPart.shipAfterDate, 'yyyy-MM-dd HH:mm') || '&#160;'}" type="dd"
-                                condition="orderPartInfo.orderPart.shipAfterDate"/>
-                        <label text="Ship Before" type="dt" condition="orderPartInfo.orderPart.shipBeforeDate"/>
-                        <label text="${ec.l10n.format(orderPartInfo.orderPart.shipBeforeDate, 'yyyy-MM-dd HH:mm') || '&#160;'}" type="dd"
-                                condition="orderPartInfo.orderPart.shipBeforeDate"/>
-                        <label text="Delivery Date" type="dt" condition="orderPartInfo.orderPart.estimatedDeliveryDate"/>
-                        <label text="${ec.l10n.format(orderPartInfo.orderPart.estimatedDeliveryDate, 'yyyy-MM-dd HH:mm') || '&#160;'}" type="dd"
-                                condition="orderPartInfo.orderPart.estimatedDeliveryDate"/>
-                        <label text="Pick Up Date" type="dt" condition="orderPartInfo.orderPart.estimatedPickUpDate"/>
-                        <label text="${ec.l10n.format(orderPartInfo.orderPart.estimatedPickUpDate, 'yyyy-MM-dd HH:mm') || '&#160;'}" type="dd"
-                                condition="orderPartInfo.orderPart.estimatedPickUpDate"/>
-
-                        <label text="Their Order ID" type="dt"/>
-                        <label text="${orderPartInfo.orderPart.otherPartyOrderId || '&#160;'}" type="dd"/>
-                        <label text="Their Order Date" type="dt" condition="orderPartInfo.orderPart.otherPartyOrderDate"/>
-                        <label text="${ec.l10n.format(orderPartInfo.orderPart.otherPartyOrderDate, 'yyyy-MM-dd HH:mm') || '&#160;'}" type="dd"
-                                condition="orderPartInfo.orderPart.otherPartyOrderDate"/>
-                        <section name="DuplicatesByOtherPartyOrderIdSection" condition="orderPartInfo.duplicateOrderPartList?.length"><widgets>
-                            <label text="Duplicate Order Parts" type="dt" style="text-danger"/>
-                            <label text="${orderPartInfo.duplicateOrderPartList.map(it => it.orderId + ':' + it.orderPartSeqId).join(', ')}" type="dd" style="text-danger"/>
-                        </widgets></section>
-                        <label text="Shipping Instructions" type="dt"/>
-                        <label text="${orderPartInfo.orderPart.shippingInstructions || '&#160;'}" type="dd"/>
-                        <label text="Signature Required" type="dt" condition="orderPartInfo.orderPart.signatureRequiredEnumId"/>
-                        <label text="${orderPartInfo.orderPart.signatureRequiredEnum?.description}" type="dd" condition="orderPartInfo.orderPart.signatureRequiredEnumId"/>
-                        <label text="Is Gift" type="dt"/>
-                        <label text="${orderPartInfo.orderPart.isGift || 'N'}" type="dd"/>
-                        <label text="Gift Message" type="dt"/>
-                        <label text="${orderPartInfo.orderPart.giftMessage || '&#160;'}" type="dd"/>
-
-                        <label text="Disable Promotions" type="dt" condition="orderPartInfo.orderPart.disablePromotions == 'Y'"/>
-                        <label text="Y" type="dd" condition="orderPartInfo.orderPart.disablePromotions == 'Y'"/>
-                        <label text="Disable Tax Calc" type="dt" condition="orderPartInfo.orderPart.disableTaxCalc == 'Y'"/>
-                        <label text="Y" type="dd" condition="orderPartInfo.orderPart.disableTaxCalc == 'Y'"/>
-                        <label text="Disable Shipping Calc" type="dt" condition="orderPartInfo.orderPart.disableShippingCalc == 'Y'"/>
-                        <label text="Y" type="dd" condition="orderPartInfo.orderPart.disableShippingCalc == 'Y'"/>
-                        <label text="Auto Reservation" type="dt" condition="orderPartInfo.orderPart.reservationAutoEnumId"/>
-                        <label text="${orderPartInfo.orderPart.reservationAutoEnum?.description}" type="dd" condition="orderPartInfo.orderPart.reservationAutoEnumId"/>
-
-                        <label text="Payment Terms" type="dt" condition="orderPartInfo.partSettlementTerm?.description"/>
-                        <label text="${orderPartInfo.partSettlementTerm.description}" type="dd" condition="orderPartInfo.partSettlementTerm?.description"/>
-
-                        <label text="Facility " type="dt"/>
-                        <container type="dd">
-                            <link url="editFacility" text="FacilityNameTemplate" text-map="orderPartInfo.facility"
-                                    parameter-map="{facilityId:orderPartInfo.facility.facilityId}" link-type="anchor"
-                                    condition="orderPartInfo.facility"/>
-                            <render-mode><text type="tui" location="component://mr-marble/template/party/ContactInfo.tui.fancy"/><text type="html,vuet,qvt" location="component://mr-marble/template/party/ContactInfo.html.fancy"/></render-mode>
-                        </container>
+                    <!-- the part's own status actions -->
+                    <container id="PartStatusActions">
+                        <link url="placeOrder" text="Place Part" link-type="hidden-form"
+                                condition="orderHeader.statusId == 'OrderPlaced' &amp;&amp; ['OrderOpen', 'OrderHold'].includes(orderPartInfo.orderPart.statusId) &amp;&amp; !openHoldList.some(hold => !hold.orderPartSeqId || hold.orderPartSeqId == orderPartInfo.orderPart.orderPartSeqId)"
+                                parameter-map="{orderId:orderId, orderPartSeqId:orderPartInfo.orderPart.orderPartSeqId}"/>
+                        <link url="approveOrder" text="Approve Part" link-type="hidden-form"
+                                condition="orderHeader.statusId == 'OrderApproved' &amp;&amp; ['OrderPlaced', 'OrderProcessing', 'OrderHold'].includes(orderPartInfo.orderPart.statusId) &amp;&amp; canApprove"
+                                parameter-map="{orderId:orderId, orderPartSeqId:orderPartInfo.orderPart.orderPartSeqId}"/>
+                        <link url="completeOrderPart" text="Complete Part" link-type="hidden-form"
+                                parameter-map="{orderId:orderId, orderPartSeqId:orderPart.orderPartSeqId}"
+                                condition="['OrderApproved', 'OrderSent'].includes(orderPartInfo.orderPart.statusId)"
+                                confirmation="Force complete order part? This normally happens automatically and only when all items are shipped."/>
                     </container>
-                    <section-iterate name="OrderPartRoleSection" list="orderPartInfo.orderPartPartyList" entry="orderPartParty"><widgets>
-                        <container>
-                            <link url="deleteOrderPartParty" text="X" link-type="hidden-form-link"
-                                    parameter-map="{orderId:orderPartParty.orderId, orderPartSeqId:orderPartParty.orderPartSeqId,
-                                        partyId:orderPartParty.partyId, roleTypeId:orderPartParty.roleTypeId}"/>
-                            <label text="${orderPartParty.description}: " type="strong"/>
-                            <label text="PartyNameTemplate" text-map="orderPartParty" type="span"/>
-                            <!-- TODO: would be nice to have a general editParty screen to link to from here and elsewhere -->
-                        </container>
-                    </widgets></section-iterate>
+                    <!-- the part's fields as label and value (F1 under compact) -->
+                    <form-single name="PartInfoForm" map="orderPartInfo.orderPart">
+                        <field name="customerPartyId"><conditional-field title="Customer" condition="orderPartInfo.customerDetail != null &amp;&amp; orderPartInfo.isCustomerInternalOrg">
+                                <link url="editParty" text="PartyNameTemplate" text-map="orderPartInfo.customerDetail" link-type="anchor" parameter-map="{partyId:orderPartInfo.customerDetail.partyId}"/></conditional-field>
+                            <conditional-field title="Customer" condition="orderPartInfo.customerDetail != null">
+                                <link url="editCustomer" text="PartyNameTemplate" text-map="orderPartInfo.customerDetail" link-type="anchor" parameter-map="{partyId:orderPartInfo.customerDetail.partyId}"/></conditional-field>
+                            <default-field title="Customer"><display text="No Customer Selected" style="text-danger"/></default-field></field>
+                        <field name="vendorPartyId"><conditional-field title="Vendor" condition="orderPartInfo.vendorDetail &amp;&amp; orderPartInfo.isVendorInternalOrg">
+                                <link url="editParty" text="PartyNameTemplate" text-map="orderPartInfo.vendorDetail" link-type="anchor" parameter-map="{partyId:orderPartInfo.vendorDetail.partyId}"/></conditional-field>
+                            <conditional-field title="Vendor" condition="orderPartInfo.vendorDetail">
+                                <link url="editSupplier" text="PartyNameTemplate" text-map="orderPartInfo.vendorDetail" link-type="anchor" parameter-map="{partyId:orderPartInfo.vendorDetail.partyId}"/></conditional-field></field>
+                        <field name="facilityId"><conditional-field title="Facility" condition="orderPartInfo.facility">
+                            <link url="editFacility" text="FacilityNameTemplate" text-map="orderPartInfo.facility" parameter-map="{facilityId:orderPartInfo.facility.facilityId}" link-type="anchor"/>
+                        </conditional-field></field>
+                        <field name="customerEmail" from="orderPartInfo.customerEmail"><conditional-field title="Customer Email" condition="!orderPartInfo.isCustomerInternalOrg">
+                            <display text="${orderPartInfo.customerEmail || 'No Order or Primary email found'}" style="${orderPartInfo.customerEmail ? '' : 'text-warning'}"/></conditional-field></field>
+                        <field name="isNewCustomer"><conditional-field title="New Customer" condition="orderPartInfo.orderPart.isNewCustomer == 'Y'">
+                            <display text="First Order" style="text-warning"/></conditional-field></field>
+                        <field name="shipmentMethodEnumId"><conditional-field title="Ship Method" condition="shipmentMethodEnumId"><display text="${orderPartInfo.shipmentMethodEnum?.description || ''}"/></conditional-field></field>
+                        <field name="carrierPartyId"><conditional-field title="Carrier" condition="orderPartInfo.carrierPartyDetail">
+                            <display text="${ec.resource.expand('PartyNameTemplate', null, orderPartInfo.carrierPartyDetail)}"/></conditional-field></field>
+                        <field name="priority"><default-field title="Priority"><display text="${orderPartInfo.orderPart.priority || 5}"
+                                style="${orderPartInfo.orderPart.priority == 1 ? 'text-strong text-danger' : (orderPartInfo.orderPart.priority == 2 || orderPartInfo.orderPart.priority == 3 ? 'text-strong text-warning' : '')}"/></default-field></field>
+                        <field name="shipAfterDate"><conditional-field title="Ship After" condition="shipAfterDate"><display format="yyyy-MM-dd HH:mm"/></conditional-field></field>
+                        <field name="shipBeforeDate"><conditional-field title="Ship Before" condition="shipBeforeDate"><display format="yyyy-MM-dd HH:mm"/></conditional-field></field>
+                        <field name="estimatedDeliveryDate"><conditional-field title="Delivery Date" condition="estimatedDeliveryDate"><display format="yyyy-MM-dd HH:mm"/></conditional-field></field>
+                        <field name="estimatedPickUpDate"><conditional-field title="Pick Up Date" condition="estimatedPickUpDate"><display format="yyyy-MM-dd HH:mm"/></conditional-field></field>
+                        <field name="otherPartyOrderId"><conditional-field title="Their Order ID" condition="otherPartyOrderId"><display/></conditional-field></field>
+                        <field name="otherPartyOrderDate"><conditional-field title="Their Order Date" condition="otherPartyOrderDate"><display format="yyyy-MM-dd HH:mm"/></conditional-field></field>
+                        <field name="duplicateOrderParts" from="orderPartInfo.duplicateOrderPartList?.map(it => it.orderId + ':' + it.orderPartSeqId).join(', ')">
+                            <conditional-field title="Duplicate Order Parts" condition="orderPartInfo.duplicateOrderPartList?.length"><display style="text-danger"/></conditional-field></field>
+                        <field name="shippingInstructions"><conditional-field title="Shipping Instructions" condition="shippingInstructions"><display/></conditional-field></field>
+                        <field name="signatureRequiredEnumId"><conditional-field title="Signature Required" condition="signatureRequiredEnumId">
+                            <display text="${orderPartInfo.orderPart.signatureRequiredEnum?.description}"/></conditional-field></field>
+                        <field name="isGift"><conditional-field title="Is Gift" condition="isGift == 'Y'"><display/></conditional-field></field>
+                        <field name="giftMessage"><conditional-field title="Gift Message" condition="giftMessage"><display/></conditional-field></field>
+                        <field name="disablePromotions"><conditional-field title="Disable Promotions" condition="disablePromotions == 'Y'"><display/></conditional-field></field>
+                        <field name="disableTaxCalc"><conditional-field title="Disable Tax Calc" condition="disableTaxCalc == 'Y'"><display/></conditional-field></field>
+                        <field name="disableShippingCalc"><conditional-field title="Disable Shipping Calc" condition="disableShippingCalc == 'Y'"><display/></conditional-field></field>
+                        <field name="reservationAutoEnumId"><conditional-field title="Auto Reservation" condition="reservationAutoEnumId">
+                            <display text="${orderPartInfo.orderPart.reservationAutoEnum?.description}"/></conditional-field></field>
+                        <field name="settlementTermId"><conditional-field title="Payment Terms" condition="orderPartInfo.partSettlementTerm?.description">
+                            <display text="${orderPartInfo.partSettlementTerm.description}"/></conditional-field></field>
+                    </form-single>
+                    <container id="PartFacilityContact">
+                        <render-mode><text type="tui" location="component://mr-marble/template/party/ContactInfo.tui.fancy"/><text type="html,vuet,qvt" location="component://mr-marble/template/party/ContactInfo.html.fancy"/></render-mode>
+                    </container>
+                    <!-- the part's other parties, a row each: one line in the terminal, where a container's labels stack -->
+                    <section name="OrderPartRolesSection" condition="orderPartInfo.orderPartPartyList?.length"><widgets>
+                        <form-list name="OrderPartRoles" list="orderPartInfo.orderPartPartyList" skip-form="true" paginate="false">
+                            <field name="description"><default-field title="Role"><display/></default-field></field>
+                            <field name="partyId"><default-field title="Party">
+                                <link url="editParty" text="PartyNameTemplate" link-type="anchor" parameter-map="{partyId:partyId}"/></default-field></field>
+                            <field name="remove"><default-field title="">
+                                <link url="deleteOrderPartParty" text="Remove" link-type="hidden-form-link"
+                                        parameter-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, partyId:partyId, roleTypeId:roleTypeId}"/>
+                            </default-field></field>
+                        </form-list>
+                    </widgets></section>
                 </row-col>
                 <row-col lg="7">
                     <!-- Payment Information -->
@@ -1255,8 +1174,6 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
 
-                <link url="../QuickItems" text="Quick Add Items"/>
-
                 <link url="recalcOrderPartItemAmounts" text="Re-Calc Prices"
                         confirmation="Re-calculate price for each Item and reset to calculated price?"/>
 
@@ -1289,298 +1206,352 @@ along with this software (see the LICENSE.md file). If not, see
                     condition="orderPartInfo.partNoParentOrderItemCount &gt; orderPartInfo.partNoParentOrderItemList.length"
                     parameter-map="{orderId:orderId, orderPartSeqId:orderPartInfo.orderPart.orderPartSeqId}"/>
 
+            <!-- The lines are the screen (§5.4): one line an item, edited in the row (product, description, quantity with its
+                reason, price with its reason); what was stacked in the cells (reservations, lots, price and quantity history,
+                returns) is behind the row's Details, and its actions (reserve, return, close, delete) are at its end. -->
             <form-list name="OrderItems" list="orderPartInfo.partOrderItemList" list-entry="orderItem" transition="updateItem">
                 <row-actions>
                     <service-call name="mantle.order.OrderServices.get#OrderItemTotal"
                             in-map="{orderItem:orderItem, getChildrenTotals:true}" out-map="orderItemTotalOut"/>
 
                     <set field="product" from="orderItem.product"/>
-                    <if condition="product != null">
+                    <set field="isProductItemType" from="productItemTypes.includes(orderItem.itemTypeEnumId)"/>
+                    <set field="isShippable" from="isProductItemType &amp;&amp; product != null ? ['PtAsset', 'PtDigitalAsset', 'PtAssetUse', 'PtPickAssembly'].includes(product.productTypeEnumId) : false"/>
+                    <set field="reservedQuantity" from="null"/>
+                    <if condition="isShippable &amp;&amp; orderPartInfo.isVendorInternalOrg">
                         <entity-find entity-name="mantle.product.issuance.AssetReservation" list="existingResList">
-                            <econdition field-name="orderId"/><econdition field-name="orderItemSeqId"/></entity-find>
-                        <set field="resInfoList" from="[]"/>
-                        <set field="lotIdSet" from="[]"/>
-                        <set field="oldestLotExpire" from="null"/>
-                        <iterate list="existingResList" entry="existingRes">
-                            <entity-find-one entity-name="mantle.product.asset.AssetLotAndMfgParty" value-field="assetLot">
-                                <field-map field-name="assetId" from="existingRes.assetId"/>
-                                <select-field field-name="productId,lotId,pseudoId,lotNumber,manufacturedDate,expirationDate"/>
-                            </entity-find-one>
-                            <script><![CDATA[
-                            if (assetLot?.lotId && !lotIdSet.includes(assetLot.lotId)) lotIdSet.push(assetLot.lotId)
-                            if (assetLot?.expirationDate != null && (oldestLotExpire == null || assetLot.expirationDate < oldestLotExpire))
-                                oldestLotExpire = assetLot.expirationDate
-                            resInfoList.push({existingRes:existingRes, assetLot:assetLot})
-                            ]]></script>
-                        </iterate>
+                            <econdition field-name="orderId"/><econdition field-name="orderItemSeqId"/>
+                            <select-field field-name="assetReservationId,quantity,quantityNotAvailable"/></entity-find>
+                        <set field="reservedQuantity" from="existingResList.reduce((sum, res) => sum.add(toDecimal(res.quantity ?? 0)), toDecimal(0))"/>
+                        <set field="reservedShort" from="existingResList.some(res => !toDecimal(res.quantityNotAvailable ?? 0).isZero())"/>
                     </if>
 
-                    <!-- returnable quantities and ReturnItems -->
+                    <!-- returnable quantities -->
                     <service-call name="mantle.order.ReturnServices.calculate#OrderItemReturnable" out-map="returnableOut"
                                   in-map="{orderId:orderId, orderItemSeqId:orderItem.orderItemSeqId,
                                         orderItemBillingList:orderItemBillingList, returnItemList:returnItemList}"/>
-                    <set field="returnIdSet" from="[]"/>
-                    <iterate list="returnItemList" entry="returnItem">
-                        <if condition="returnItem.orderItemSeqId != orderItem.orderItemSeqId"><continue/></if>
-                        <script>if (!returnIdSet.includes(returnItem.returnId)) returnIdSet.push(returnItem.returnId)</script>
-                    </iterate>
-                    <script>returnIdSet.sort()</script>
 
-                    <!-- item quantity and unitAmount EntityAuditLog records -->
-                    <set field="itemQuantityAuditList" from="[]"/>
-                    <set field="itemUnitAmountAuditList" from="[]"/>
-                    <iterate list="allItemsAuditLogList" entry="auditLog">
-                        <if condition="auditLog.pkSecondaryValue != orderItem.orderItemSeqId"><continue/></if>
-                        <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="userAccount">
-                            <field-map field-name="userId" from="auditLog.changedByUserId"/></entity-find-one>
-                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="changeReasonEnum">
-                            <field-map field-name="enumId" from="auditLog.changeReason"/></entity-find-one>
-                        <if condition="auditLog.changedFieldName == 'quantity'"><then>
-                            <script>itemQuantityAuditList.push({auditLog:auditLog, userAccount:userAccount, changeReasonEnum:changeReasonEnum})</script>
-                        </then><else>
-                            <script>itemUnitAmountAuditList.push({auditLog:auditLog, userAccount:userAccount, changeReasonEnum:changeReasonEnum})</script>
-                        </else></if>
-                    </iterate>
-
-                    <set field="isProductItemType" from="productItemTypes.includes(orderItem.itemTypeEnumId)"/>
-                    <set field="isShippable" from="isProductItemType &amp;&amp; product != null ? ['PtAsset', 'PtDigitalAsset', 'PtAssetUse', 'PtPickAssembly'].includes(product.productTypeEnumId) : false"/>
                     <set field="itemQuantityNotShipped" from="toDecimal(quantityNotShippedByItem[orderItemSeqId] ?? 0)"/>
                     <set field="itemQuantityShipped" from="toDecimal(orderItem.quantity ?? 0).subtract(itemQuantityNotShipped)"/>
                     <set field="itemTotalNotBilled" from="toDecimal(totalNotBilledByItem[orderItemSeqId] ?? 0)"/>
                     <set field="itemQuantityNotBilled" from="toDecimal(quantityNotBilledByItem[orderItemSeqId] ?? 0)"/>
+                    <set field="itemQuantityBilled" from="toDecimal(orderItem.quantity ?? 0).subtract(itemQuantityNotBilled)"/>
                     <set field="itemCanDelete" from="(!isShippable || itemQuantityNotShipped.compare(quantity ?? 0) == 0) &amp;&amp; itemQuantityNotBilled.compare(quantity ?? 0) == 0 &amp;&amp; toDecimal(returnableOut.returnedQuantity ?? 0).isZero()"/>
-                    <!-- <log level="warn" message="itemCanDelete ${itemCanDelete} quantity ${quantity} itemQuantityNotShipped ${itemQuantityNotShipped} itemQuantityNotBilled ${itemQuantityNotBilled} returnableOut.returnedQuantity ${returnableOut.returnedQuantity}"/> -->
-
-                    <set field="newerThanExpireDate" from="null"/>
-                    <if condition="orderPartInfo.newerInventory &amp;&amp; orderPartInfo.orderPart.customerPartyId">
-                        <!-- get most recent asset issued and lot expire date for it -->
-                        <entity-find entity-name="mantle.product.issuance.AssetIssuanceLotSummary" list="issuanceLotList" limit="1">
-                            <econdition field-name="toPartyId" from="orderPartInfo.orderPart.customerPartyId"/>
-                            <econdition field-name="productId"/>
-                            <select-field field-name="expirationDate,expectedEndOfLife"/>
-                            <order-by field-name="-issuedDate"/>
-                        </entity-find>
-                        <if condition="(issuanceLotList?.length > 0)">
-                            <set field="newerThanExpireDate" from="issuanceLotList[0].expirationDate || issuanceLotList[0].expectedEndOfLife"/></if>
-                    </if>
+                    <set field="itemEditable" from="orderPartInfo.partEditable &amp;&amp; isPromo != 'Y'"/>
+                    <!-- where the price came from (§6.2): entered with its reason, a price, a price list, a rule, the list price -->
+                    <set field="priceFromText" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').priceFrom(orderItem)"/>
                 </row-actions>
 
                 <hidden-parameters>
                     <parameter name="orderId"/>
                     <parameter name="requireInventory" value="false"/>
+                    <parameter name="expectedOrderRevision" from="orderHeader.orderRevision"/>
                 </hidden-parameters>
 
-                <field name="orderItemSeqId"><default-field title="Item" container-style="${parentItemSeqId ? 'text-info' : ''}"><display/></default-field></field>
-                <field name="orderPartSeqId" align="center">
-                    <conditional-field condition="orderPartInfo.partEditable &amp;&amp; isPromo != 'Y'"><drop-down>
-                        <list-options list="orderPartList" key="${orderPartSeqId}" text="${orderPartSeqId}"/></drop-down></conditional-field>
-                    <default-field title="Part"><display text="Part ${orderPartSeqId}"/></default-field>
-                </field>
-                <field name="parentItemSeqId" align="center">
-                    <conditional-field condition="isProductItemType || orderItemWithChildrenSet.includes(orderItem.orderItemSeqId)">
-                        <display text=" "/></conditional-field>
-                    <conditional-field condition="orderPartInfo.partEditable &amp;&amp; isPromo != 'Y'" title="Parent"><drop-down allow-empty="true">
-                        <list-options list="applicableParentItems" key="${orderItemSeqId}" text="${orderItemSeqId}"/></drop-down></conditional-field>
-                    <default-field title="Parent Item"><display text="${parentItemSeqId ? 'Parent ' + parentItemSeqId : ''}"/></default-field>
-                </field>
-
-                <field name="itemTypeEnumId">
-                    <!-- <conditional-field condition="orderPartInfo.partEditable" title="Type">
-                        <drop-down no-current-selected-key="ItemInventory">
-                            <entity-options key="${enumId}" text="${description}"><entity-find entity-name="moqui.basic.Enumeration">
-                                <econdition field-name="enumTypeId" value="ItemType"/><order-by field-name="description"/>
-                            </entity-find></entity-options></drop-down>
-                    </conditional-field> -->
-                    <default-field title="Type" container-style="${isProductItemType ? 'text-info' : (itemTypeEnumId == 'ItemDiscount' ? 'text-success' : (['ItemSalesTax','ItemVatTax'].includes(itemTypeEnumId) ? 'text-warning' : ''))}">
-                       <display-entity entity-name="moqui.basic.Enumeration" text="${description}${isPromo ? ' (Promotion)' : ''}"/>
-                    </default-field>
-                </field>
-                <field name="productId">
-                    <conditional-field condition="isProductItemType &amp;&amp; orderPartInfo.partEditable">
+                <field name="orderItemSeqId" print-width="3" print-width-type="characters"><default-field title="#" container-style="${parentItemSeqId ? 'text-info' : ''}"><display/></default-field></field>
+                <field name="itemTypeEnumId" print-width="9" print-width-type="characters"><default-field title="Type">
+                    <display-entity entity-name="moqui.basic.Enumeration" text="${description}${isPromo == 'Y' ? ' (Promotion)' : ''}"/>
+                </default-field></field>
+                <field name="productId" print-width="22" print-width-type="percent">
+                    <conditional-field title="Product" condition="isProductItemType &amp;&amp; orderPartInfo.partEditable">
                         <drop-down><dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down>
                     </conditional-field>
+                    <default-field title="Product">
+                        <link url="editProduct" text="ProductNameTemplate" entity-name="mantle.product.Product" link-type="anchor" condition="productId"/>
+                    </default-field>
                 </field>
-                <field name="productLink" from="productId"><default-field title="">
-                    <link url="editProduct" text="ProductNameTemplate" entity-name="mantle.product.Product" link-type="anchor" condition="productId"/>
-                </default-field></field>
-                <field name="otherPartyProductId">
-                    <conditional-field condition="isProductItemType &amp;&amp; orderPartInfo.partEditable">
-                        <text-line size="25"/></conditional-field>
-                    <default-field><display/></default-field></field>
-                <field name="itemDescription">
-                    <conditional-field condition="orderPartInfo.partEditable &amp;&amp; isPromo != 'Y'" title="Description">
-                        <text-line size="30"/>
-                        <label text="Promo Code: ${promoCodeText}" condition="promoCodeText" type="div"/>
-                    </conditional-field>
-                    <default-field title="Description">
-                        <display/>
-                        <label text="Promo Code: ${promoCodeText}" condition="promoCodeText" type="div"/>
-                    </default-field></field>
-                <field name="comments"><conditional-field condition="orderPartInfo.partEditable &amp;&amp; isPromo != 'Y'">
-                    <text-line size="30"/></conditional-field>
-                    <default-field><display/></default-field></field>
-                <field name="requiredByDate">
-                    <conditional-field condition="isProductItemType &amp;&amp; orderPartInfo.partEditable">
-                        <date-time/></conditional-field>
-                    <default-field><display/></default-field>
+                <field name="itemDescription" print-width="16" print-width-type="percent">
+                    <conditional-field condition="itemEditable" title="Description"><text-line size="30"/></conditional-field>
+                    <default-field title="Description"><display text="${itemDescription ?? ''}${promoCodeText ? ' (' + promoCodeText + ')' : ''}"/></default-field></field>
+                <field name="quantity" align="right" print-width="6" print-width-type="characters">
+                    <conditional-field condition="itemEditable" title="Qty"><text-line size="5"/></conditional-field>
+                    <default-field title="Qty"><display format="#,##0.###"/></default-field>
                 </field>
-
-                <field name="unitListPrice"><default-field title="List Price">
-                    <display currency-unit-field="orderHeader.currencyUomId"/></default-field></field>
-                <field name="unitAmount">
-                    <conditional-field condition="orderPartInfo.partEditable &amp;&amp; isPromo != 'Y'" title="Price">
-                        <text-line size="8" format="#,##0.00#"/></conditional-field>
+                <field name="unitAmount" align="right" print-width="11" print-width-type="characters">
+                    <conditional-field condition="itemEditable" title="Price"><text-line size="8" format="#,##0.00#"/></conditional-field>
                     <default-field title="Price"><display currency-unit-field="orderHeader.currencyUomId"/></default-field>
                 </field>
-                <field name="unitAmountHist"><default-field title="">
-                    <render-mode><text type="html,vuet"><![CDATA[
-                        <details><summary>${ec.l10n.localize('Price History')}</summary>
-                            <table><#list itemUnitAmountAuditList as auditInfo><tr>
-                                <td>${WebUtilities.encodeHtml(ec.l10n.formatCurrency(auditInfo.auditLog.newValueText, orderHeader.currencyUomId, 3))}</td>
-                                <td>${WebUtilities.encodeHtml(ec.resource.expand('UsernameTemplate', '', auditInfo.userAccount))}</td>
-                                <td>${WebUtilities.encodeHtml(ec.l10n.format(auditInfo.auditLog.changedDate, 'yyyy-MM-dd HH:mm'))}</td>
-                                <td>${WebUtilities.encodeHtml(auditInfo.changeReasonEnum?.description ?? auditInfo.auditLog.changeReason ?? '')}</td>
-                            </tr></#list></table>
-                        </details>
-                    ]]></text><text type="qvt"><![CDATA[
-                        <div class="text-primary cursor-pointer">${ec.l10n.localize('Price History')}<q-tooltip>
-                            <div>${ec.resource.expand('Price History for Item ${orderItemSeqId}', null)}</div>
-                            <table style="width:100%;"><#list itemUnitAmountAuditList as auditInfo><tr>
-                                <td class="text-right">${ec.l10n.formatCurrency(auditInfo.auditLog.newValueText, orderHeader.currencyUomId, 3)}</td>
-                                <td class="text-center">${ec.resource.expand('UsernameTemplate', '', auditInfo.userAccount)}</td>
-                                <td class="text-center">${ec.l10n.format(auditInfo.auditLog.changedDate, 'yyyy-MM-dd HH:mm')}</td>
-                                <td class="text-center">${auditInfo.changeReasonEnum?.description ?? auditInfo.auditLog.changeReason ?? ''}</td>
-                            </tr></#list></table>
-                        </q-tooltip></div>
-                    ]]></text></render-mode>
-                </default-field></field>
-                <field name="quantity">
-                    <conditional-field condition="orderPartInfo.partEditable &amp;&amp; isPromo != 'Y'"><text-line size="5"/></conditional-field>
-                    <default-field><display/></default-field>
-                </field>
-                <field name="quantity_changeReason">
-                    <conditional-field title="Quantity Reason" condition="orderPartInfo.partEditable &amp;&amp; isPromo != 'Y'">
+                <field name="itemTotal" from="orderItemTotalOut.itemTotal" align="right" print-width="10" print-width-type="characters"><default-field title="Amount">
+                    <display currency-unit-field="orderHeader.currencyUomId"/></default-field></field>
+                <!-- the reasons after the amount: blank unless the row is being edited -->
+                <field name="quantity_changeReason" print-width="10" print-width-type="characters">
+                    <conditional-field title="Qty Reason" condition="itemEditable">
                         <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                             <set field="enumTypeId" value="OrderItemQuantityReason"/><set field="allowEmpty" value="true"/></widget-template-include>
                     </conditional-field>
-                    <default-field title="Quantity Reason"><ignored/></default-field>
+                    <default-field title="Qty Reason"><display text=" "/></default-field>
                 </field>
-                <field name="quantityHist"><default-field title="">
-                    <render-mode><text type="html,vuet"><![CDATA[
-                        <details><summary>${ec.l10n.localize('Quantity History')}</summary>
-                            <table><#list itemQuantityAuditList as auditInfo><tr>
-                                <td>${WebUtilities.encodeHtml(auditInfo.auditLog.newValueText)}</td>
-                                <td>${WebUtilities.encodeHtml(ec.resource.expand('UsernameTemplate', '', auditInfo.userAccount))}</td>
-                                <td>${WebUtilities.encodeHtml(ec.l10n.format(auditInfo.auditLog.changedDate, 'yyyy-MM-dd HH:mm'))}</td>
-                                <td>${WebUtilities.encodeHtml(auditInfo.changeReasonEnum?.description ?? auditInfo.auditLog.changeReason ?? '')}</td>
-                            </tr></#list></table>
-                        </details>
-                    ]]></text><text type="qvt"><![CDATA[
-                        <div class="text-primary cursor-pointer">${ec.l10n.localize('Quantity History')}<q-tooltip>
-                            <div>${ec.resource.expand('Quantity History for Item ${orderItemSeqId}', null)}</div>
-                            <table style="width:100%;"><#list itemQuantityAuditList as auditInfo><tr>
-                                <td class="text-right">${auditInfo.auditLog.newValueText}</td>
-                                <td class="text-center">${ec.resource.expand('UsernameTemplate', '', auditInfo.userAccount)}</td>
-                                <td class="text-center">${ec.l10n.format(auditInfo.auditLog.changedDate, 'yyyy-MM-dd HH:mm')}</td>
-                                <td class="text-center">${auditInfo.changeReasonEnum?.description ?? auditInfo.auditLog.changeReason ?? ''}</td>
-                            </tr></#list></table>
-                        </q-tooltip></div>
-                    ]]></text></render-mode>
-                </default-field></field>
-                <field name="standardCost">
-                    <conditional-field condition="orderPartInfo.partEditable &amp;&amp; isProductItemType &amp;&amp; orderPartInfo.isCustomerInternalOrg">
-                        <text-line size="10" format="#,##0.00#"/></conditional-field>
-                    <default-field><display currency-unit-field="orderHeader.currencyUomId"/></default-field>
+                <field name="priceOverrideReason" from="null" print-width="12" print-width-type="characters">
+                    <conditional-field title="Price Reason" condition="itemEditable" tooltip="Why an entered price replaces the calculated one">
+                        <text-line size="14"/></conditional-field>
+                    <default-field title="Price Reason"><display text=" "/></default-field>
                 </field>
+                <field name="reservedQuantity" align="right" print-width="8" print-width-type="characters"><default-field title="Reserved">
+                    <display format="#,##0.###" style="${reservedShort ? 'text-danger' : ''}"/></default-field></field>
+                <field name="itemQuantityShipped" align="right" print-width="7" print-width-type="characters"><conditional-field title="Shipped" condition="isProductItemType">
+                    <display format="#,##0.###"/></conditional-field><default-field title="Shipped"><display text=" "/></default-field></field>
+                <field name="itemQuantityBilled" align="right" print-width="6" print-width-type="characters"><conditional-field title="Billed" condition="isProductItemType">
+                    <display format="#,##0.###"/></conditional-field>
+                    <default-field title="Billed"><display text="${ec.l10n.format(toDecimal(orderItemTotalOut.itemTotal ?? 0).subtract(itemTotalNotBilled), '#,##0.00')}"/></default-field></field>
+                <field name="priceFromText" print-width="14" print-width-type="percent"><default-field title="Price From"><display/></default-field></field>
 
-                <field name="notShippedBilled"><default-field title="Not Shipped/Billed">
-                    <label text="${ec.l10n.format(itemQuantityNotShipped, '#,##0.###')} / ${ec.l10n.format(itemQuantityNotBilled, '#,##0.###')}"
-                            condition="isProductItemType" type="div"/>
-                    <label text="N/A / ${ec.l10n.format(itemTotalNotBilled, '#,##0.00')}"
-                            condition="!isProductItemType" type="div"/>
-                    <label text="Cancelled: ${quantityCancelled}" condition="quantityCancelled" type="p"/>
-                </default-field></field>
-
-                <field name="assetReservations">
-                    <conditional-field condition="isShippable &amp;&amp; orderPartInfo.isVendorInternalOrg">
-                        <section-iterate name="ReservationInfoSection" list="resInfoList" entry="resInfo"><widgets><container>
-                            <section name="ComponentProductSection" condition="resInfo.assetLot.productId != orderItem.productId"><actions>
-                                <entity-find-one entity-name="mantle.product.Product" value-field="componentProduct" cache="true">
-                                    <field-map field-name="productId" from="resInfo.assetLot.productId"/></entity-find-one>
-                            </actions><widgets>
-                                <container><label text="${ec.l10n.localize('Component')}: " type="strong"/>
-                                    <link url="editProduct" text="ProductNameTemplate" text-map="componentProduct"
-                                            link-type="anchor" parameter-map="{productId:componentProduct.productId}"/>
-                                </container>
-                            </widgets></section>
-                            <link url="assetDetail" text="${ec.l10n.localize('Asset')} ${resInfo.existingRes.assetId}" parameter-map="{assetId:resInfo.existingRes.assetId}" link-type="anchor"/>
-                            <label text=" - Res: ${ec.l10n.format(resInfo.existingRes.quantity, null)}, Not Avail: ${ec.l10n.format(resInfo.existingRes.quantityNotAvailable, null)}, Not Issued: ${ec.l10n.format(resInfo.existingRes.quantityNotIssued, null)}"
-                                    type="span" style="${toDecimal(resInfo.existingRes.quantityNotAvailable ?? 0).isZero() ? '' : 'text-danger'}"/>
-                            <container>
-                                <label text="Lot" type="strong" condition="resInfo.assetLot?.lotId"/>
-                                <label text="${ec.resource.expand('LotNameTemplate', '', resInfo.assetLot)}" condition="resInfo.assetLot?.lotId"/>
-                            </container>
-                        </container></widgets></section-iterate>
-                        <label text="Multiple lots ${lotIdSet.join(', ')}" condition="orderPartInfo.singleLot &amp;&amp; lotIdSet.length &gt; 1"
-                                type="div" style="text-danger"/>
-                        <label text="Oldest lot ${ec.l10n.format(oldestLotExpire, 'yyyy-MM-dd')} older than last lot expire ${ec.l10n.format(newerThanExpireDate, 'yyyy-MM-dd')}"
-                                condition="orderPartInfo.newerInventory &amp;&amp; newerThanExpireDate!=null &amp;&amp; oldestLotExpire!=null &amp;&amp; oldestLotExpire &lt; newerThanExpireDate"
-                                type="div" style="text-danger"/>
-                        <dynamic-dialog id="ItemReserveDialog" button-text="Reserve Assets" transition="ItemReserve" width="960"
-                                condition="orderPartInfo.partEditable || orderPartInfo.orderPart.statusId == 'OrderApproved'"/>
-                        <link url="removeOrderItemReservations" text="" btn-type="danger" icon="fa fa-trash" condition="resInfoList?.length"
-                                confirmation="Remove inventory reservations for item ${orderItemSeqId}?"/>
-                    </conditional-field>
-                    <default-field><display text=" "/></default-field>
-                </field>
-
-                <field name="itemTotal" from="orderItemTotalOut.itemTotal" align="right"><default-field>
-                    <display currency-unit-field="orderHeader.currencyUomId"/></default-field></field>
-                <field name="itemPlusChildrenTotal" from="orderItemTotalOut.itemPlusChildrenTotal" align="right">
-                    <conditional-field condition="productId"><display currency-unit-field="orderHeader.currencyUomId"/></conditional-field>
-                    <default-field title="With Children"><display text=""/></default-field>
-                </field>
-
-                <field name="returns"><default-field>
-                    <label text="OrderDetailItemBilled" type="div"/>
-                    <label text="OrderDetailItemReturned" type="div"/>
-                    <section-iterate name="ReturnLinkSection" list="returnIdSet" entry="returnId"><widgets>
-                        <link url="editReturn" text="#${returnId}" link-type="anchor"/></widgets></section-iterate>
-                    <label text="OrderDetailItemReturnable" type="div"/>
-                </default-field></field>
-                <field name="returnItem">
-                    <conditional-field condition="orderPartInfo.openReturnList?.length &amp;&amp; toDecimal(returnableOut.returnableQuantity ?? 0).compare(0) &gt; 0">
-                        <dynamic-dialog id="ReturnItemCtr" button-text="Return" transition="ReturnItem">
-                            <parameter name="orderId"/><parameter name="orderItemSeqId" from="orderItem.orderItemSeqId"/></dynamic-dialog>
-                    </conditional-field>
-                    <default-field title=""><display text=" "/></default-field>
-                </field>
-
-                <field name="submitButton"><conditional-field condition="orderPartInfo.partEditable &amp;&amp; isPromo != 'Y'">
+                <field name="submitButton"><conditional-field title="" condition="itemEditable">
                     <submit text="Update"/>
-                    <link url="deleteItem" text="" btn-type="danger" icon="fa fa-trash" condition="itemCanDelete" confirmation="Delete item ${orderItemSeqId}?"/>
-                </conditional-field><conditional-field condition="orderPartInfo.partEditable &amp;&amp; isPromo == 'Y'">
-                    <link url="deleteItem" text="" btn-type="danger" icon="fa fa-trash" condition="itemCanDelete" confirmation="Delete item ${orderItemSeqId}?"/>
-                </conditional-field><default-field title=""/></field>
-
-                <field name="closeButton"><default-field title="">
+                </conditional-field><default-field title=""><display text=" "/></default-field></field>
+                <field name="rowActions"><default-field title="">
+                    <link url="calcItemPrice" text="Calc" link-type="hidden-form" tooltip="Back to the calculated price"
+                            condition="itemEditable &amp;&amp; isProductItemType &amp;&amp; isModifiedPrice == 'Y'"
+                            parameter-map="{orderItemSeqId:orderItemSeqId, expectedOrderRevision:orderHeader.orderRevision}"/>
+                    <dynamic-dialog id="ItemDetailDialog_${orderItemSeqId}" button-text="Details" transition="EditItem" width="960"
+                            parameter-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
+                    <dynamic-dialog id="ItemReserveDialog_${orderItemSeqId}" button-text="Reserve" transition="ItemReserve" width="960"
+                            condition="isShippable &amp;&amp; orderPartInfo.isVendorInternalOrg &amp;&amp; (orderPartInfo.partEditable || orderPartInfo.orderPart.statusId == 'OrderApproved')"
+                            parameter-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
+                    <link url="removeOrderItemReservations" text="Unreserve" link-type="hidden-form"
+                            condition="reservedQuantity != null &amp;&amp; !toDecimal(reservedQuantity).isZero()"
+                            confirmation="Remove inventory reservations for item ${orderItemSeqId}?"/>
+                    <dynamic-dialog id="ReturnItemCtr_${orderItemSeqId}" button-text="Return" transition="ReturnItem"
+                            condition="orderPartInfo.openReturnList?.length &amp;&amp; toDecimal(returnableOut.returnableQuantity ?? 0).compare(0) &gt; 0"
+                            parameter-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
                     <link url="cancelOrderItem" text="Close" btn-type="warning" link-type="hidden-form"
                             confirmation="Really close item? Quantity will be reduced to quantity shipped and remaining quantity (${ec.l10n.format(itemQuantityNotShipped, null)}) will be cancelled."
                             condition="isProductItemType &amp;&amp; !toDecimal(itemQuantityNotShipped ?? 0).isZero() &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)"
                             parameter-map="{orderItem:null}"/>
+                    <link url="deleteItem" text="" btn-type="danger" icon="fa fa-trash" link-type="hidden-form"
+                            condition="orderPartInfo.partEditable &amp;&amp; itemCanDelete" confirmation="Delete item ${orderItemSeqId}?"/>
                 </default-field></field>
-
-                <form-list-column><field-ref name="orderItemSeqId"/><field-ref name="orderPartSeqId"/><field-ref name="parentItemSeqId"/></form-list-column>
-                <form-list-column><field-ref name="itemTypeEnumId"/><field-ref name="productId"/><field-ref name="productLink"/>
-                    <field-ref name="otherPartyProductId"/></form-list-column>
-                <form-list-column><field-ref name="itemDescription"/><field-ref name="comments"/><field-ref name="requiredByDate"/></form-list-column>
-                <form-list-column><field-ref name="unitListPrice"/><field-ref name="unitAmount"/><field-ref name="unitAmountHist"/>
-                    <field-ref name="quantity"/><field-ref name="quantity_changeReason"/><field-ref name="quantityHist"/></form-list-column>
-                <form-list-column><field-ref name="notShippedBilled"/><field-ref name="assetReservations"/><field-ref name="standardCost"/></form-list-column>
-                <form-list-column><field-ref name="itemTotal"/><field-ref name="itemPlusChildrenTotal"/></form-list-column>
-                <form-list-column><field-ref name="returns"/><field-ref name="returnItem"/></form-list-column>
-                <form-list-column><field-ref name="submitButton"/><field-ref name="closeButton"/></form-list-column>
             </form-list>
+
+            <!-- the entry row (§5.4): product, quantity, price with its reason; Enter adds the line and the page comes back with
+                the cursor on the product. F7 (a dialog that stays open after a create) is not needed here: the form is on the
+                page, so focus-field puts the cursor back. -->
+            <section name="EntryRowSection" condition="orderPartInfo.partEditable"><widgets>
+                <form-single name="AddLineForm" transition="addLine" focus-field="productId">
+                    <field name="orderId"><default-field><hidden/></default-field></field>
+                    <field name="orderPartSeqId" from="orderPartInfo.orderPart.orderPartSeqId"><default-field><hidden/></default-field></field>
+                    <field name="productId"><default-field title="Product">
+                        <drop-down><dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down>
+                    </default-field></field>
+                    <field name="quantity"><default-field><text-line size="5" default-value="1"/></default-field></field>
+                    <field name="unitAmount"><default-field title="Price" tooltip="Empty for the calculated price"><text-line size="8"/></default-field></field>
+                    <field name="priceOverrideReason"><default-field title="Price Reason"><text-line size="20"/></default-field></field>
+                    <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="productId"/><field-ref name="quantity"/><field-ref name="unitAmount"/>
+                        <field-ref name="priceOverrideReason"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+            </widgets></section>
         </widgets></section-iterate>
+        <!-- the side boxes (§5.4): one summary line with the counts, each box closed until opened; none in a peek -->
+        <section name="OrderSideBoxes" condition="!compact"><widgets>
+            <container type="hr"/>
+            <label text="${boxSummary}" type="p"/>
+            <container-row id="OrderSideBoxesRow"><row-col lg="6">
+                <section name="OrderChangesSection" condition="orderChangeList.length"><widgets>
+                    <container-box id="OrderChangesBox" initial="closed"><box-header title="Changes (${orderChangeList.length})"/><box-body-nopad>
+                        <form-list name="OrderChangeList" list="orderChangeList" skip-form="true">
+                            <field name="requestId"><default-field title="Change">
+                                <dynamic-dialog id="OpenChangeDialog_${requestId}" button-text="${requestId}" transition="ProposeChange" width="960"
+                                        parameter-map="{orderId:orderId, changeRequestId:requestId}"/></default-field></field>
+                            <field name="orderChangeKindEnumId"><default-field title="Kind"><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                            <field name="statusId"><default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+                            <field name="description"><default-field title="Reason"><display/></default-field></field>
+                            <field name="requestDate"><default-field title="Asked"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                        </form-list>
+                    </box-body-nopad></container-box>
+                </widgets></section>
+                <section name="OrderPromoCodeSection" condition="!compact"><actions>
+                    <entity-find entity-name="mantle.product.store.PartyPromoCodeDetail" list="partyPromoCodeDetailList">
+                        <date-filter valid-date="orderHeader.placedDate"/>
+                        <date-filter from-field-name="promoFromDate" thru-field-name="promoThruDate" valid-date="orderHeader.placedDate"/>
+                        <econdition field-name="partyId" from="firstPart.customerPartyId"/>
+                        <econdition field-name="productStoreId" from="orderHeader.productStoreId" ignore-if-empty="true"/>
+                    </entity-find>
+                </actions><widgets>
+                    <container-box id="OrderPromoCodesBox" initial="closed"><box-header title="Promo Codes (${orderPromoCodeDetailList?.length ?? 0})"/><box-toolbar>
+                        <container-dialog id="AddPromoCodeDialog" button-text="Add Promo Code">
+                            <form-single name="AddPromoCode" transition="addOrderPromoCode">
+                                <field name="orderId"><default-field><hidden/></default-field></field>
+                                <field name="promoCode"><default-field title="Any Promo Code"><text-line size="8"/></default-field></field>
+                                <field name="addButton"><default-field title=""><submit text="Add Code"/></default-field></field>
+                                <field-layout><field-row-big><field-ref name="promoCode"/><field-ref name="addButton"/></field-row-big></field-layout>
+                            </form-single>
+                            <section name="AddPartyPromoCodeSection" condition="(partyPromoCodeDetailList?.length > 0)"><widgets>
+                                <form-single name="AddPartyPromoCode" transition="addOrderPromoCode">
+                                    <field name="orderId"><default-field><hidden/></default-field></field>
+                                    <field name="promoCode"><default-field title="Customer Promo Code"><drop-down>
+                                        <list-options list="partyPromoCodeDetailList" key="${promoCode}" text="${promoCode} - ${itemDescription || '[' + storePromotionId + ']'}"/>
+                                    </drop-down></default-field></field>
+                                    <field name="addButton"><default-field title=""><submit text="Add Code"/></default-field></field>
+                                    <field-layout><field-row-big><field-ref name="promoCode"/><field-ref name="addButton"/></field-row-big></field-layout>
+                                </form-single>
+                            </widgets></section>
+                        </container-dialog>
+                    </box-toolbar><box-body-nopad>
+                        <form-list name="OrderPromoCodeList" list="orderPromoCodeDetailList" transition="removeOrderPromoCode">
+                            <field name="orderId"><default-field><hidden/></default-field></field>
+                            <field name="promoCodeId"><default-field><hidden/></default-field></field>
+                            <field name="promoCode"><default-field><display/></default-field></field>
+                            <field name="itemDescription"><default-field title="Promotion">
+                                <!-- TODO: change to link to edit promotion screen once exists -->
+                                <display text="${itemDescription || '[' + storePromotionId + ']'}"/></default-field></field>
+                            <field name="thruDate"><default-field title="Code Expires"><display/></default-field></field>
+                            <field name="promoThruDate"><default-field title="Promo Expires"><display/></default-field></field>
+                            <field name="promoThruDate"><default-field title="Promo Expires"><display/></default-field></field>
+                            <field name="removeButton"><default-field title=""><submit icon="fa fa-trash"/></default-field></field>
+                        </form-list>
+                    </box-body-nopad></container-box>
+                </widgets></section>
+                <section name="StatusHistoryBox" condition="!compact"><actions>
+                    <set field="orderStatusHistory" from="Array.from(statusHistoryList || [])"/>
+                    <if condition="!orderStatusHistory.length">
+                        <entity-find entity-name="moqui.entity.EntityAuditLog" list="orderStatusHistory">
+                            <econdition field-name="changedEntityName" value="mantle.order.OrderHeader"/>
+                            <econdition field-name="changedFieldName" value="statusId"/>
+                            <econdition field-name="pkPrimaryValue" from="orderId"/>
+                            <select-field field-name="newValueText,changedByUserId,changedDate"/>
+                        </entity-find>
+                    </if>
+                    <order-map-list list="orderStatusHistory"><order-by field-name="-changedDate"/></order-map-list>
+                </actions><widgets>
+                    <container-box id="OrderStatusHistoryBox" initial="closed"><box-header title="Status History (${orderStatusHistory.length})"/><box-body-nopad>
+                        <form-list name="OrderStatusHistory" list="orderStatusHistory" skip-form="true" paginate="false">
+                            <field name="changedDate"><default-field title="Date"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                            <field name="newValueText"><default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem" key-field-name="statusId"/></default-field></field>
+                            <field name="changedByUserId"><default-field title="By">
+                                <display-entity entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId" text="UsernameTemplate"/></default-field></field>
+                        </form-list>
+                    </box-body-nopad></container-box>
+                </widgets></section>
+                <section name="NotesSection" condition="!compact"><widgets>
+                    <container-box id="OrderNotesBox" initial="closed"><box-header title="Order Notes (${noteCount})"/><box-toolbar>
+                        <container-dialog id="NewNoteDialog" button-text="Add Note">
+                            <form-single name="NewNoteForm" transition="createNote">
+                                <field name="orderId"><default-field><hidden/></default-field></field>
+                                <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
+                                <field name="submitButton"><default-field title="Add Note"><submit/></default-field></field>
+                            </form-single>
+                        </container-dialog>
+                    </box-toolbar><box-body>
+                        <section-iterate name="NoteIterateSection" list="orderNoteList" entry="note"><actions>
+                            <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
+                                <field-map field-name="userId" from="note.userId"/></entity-find-one>
+                            <set field="noteByFirst" from="paua?.firstName || ''"/>
+                            <set field="noteByLast" from="paua?.lastName || ''"/>
+                            <set field="noteByUser" from="paua?.username || note.userId"/>
+                            <set field="noteByWhen" from="ec.l10n.format(note.noteDate, 'yyyy-MM-dd HH:mm')"/>
+                        </actions><widgets>
+                            <label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}" type="strong"/>
+                            <section name="UpdateNoteSection" condition="note.userId == ec.user.userId"><widgets>
+                                <container-dialog id="UpdateNoteContainer" button-text="Edit Note">
+                                    <form-single name="UpdateNoteForm" transition="updateNote" map="note">
+                                        <field name="orderId"><default-field><hidden/></default-field></field>
+                                        <field name="noteDate"><default-field><hidden/></default-field></field>
+                                        <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
+                                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                                    </form-single>
+                                </container-dialog>
+                            </widgets></section>
+                            <label text="${note.noteText}" type="p"/>
+                        </widgets></section-iterate>
+                    </box-body></container-box>
+                </widgets></section>
+            </row-col><row-col lg="6">
+                <section name="ContentSection" condition="!compact"><actions>
+                    <entity-find entity-name="mantle.order.OrderContent" list="contentList">
+                        <econdition field-name="orderId"/><order-by field-name="-contentDate"/></entity-find>
+                </actions><widgets>
+                    <container-box id="OrderContentBox" initial="closed"><box-header title="Attachments (${contentList?.length ?? 0})"/><box-toolbar>
+                        <container-dialog id="NewContentDialog" button-text="Add Attachment">
+                            <form-single name="NewContentForm" transition="createContent">
+                                <field name="orderId"><default-field><hidden/></default-field></field>
+                                <field name="contentFile"><default-field><file/></default-field></field>
+                                <field name="description"><default-field><text-line size="60"/></default-field></field>
+                                <field name="submitButton"><default-field title="Add Attachment"><submit/></default-field></field>
+                            </form-single>
+                        </container-dialog>
+                    </box-toolbar><box-body>
+                        <section-iterate name="ContentIterateSection" list="contentList" entry="content"><actions>
+                            <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
+                                <field-map field-name="userId" from="content.userId"/></entity-find-one>
+                            <set field="noteByFirst" from="paua?.firstName || ''"/>
+                            <set field="noteByLast" from="paua?.lastName || ''"/>
+                            <set field="noteByUser" from="paua?.username || content.userId"/>
+                            <set field="noteByWhen" from="ec.l10n.format(content.contentDate, 'yyyy-MM-dd HH:mm')"/>
+                        </actions><widgets><container>
+                            <link url="downloadContent" condition="content.contentLocation"
+                                    parameter-map="{orderContentId:content.orderContentId}"
+                                    text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
+                            <section name="UpdateContentContainerSection" condition="orderEditable"><widgets>
+                                <container-dialog id="UpdateContentContainer" button-text="Edit Attachment">
+                                    <form-single name="UpdateContentForm" transition="updateContent" map="content">
+                                        <field name="orderContentId"><default-field><hidden/></default-field></field>
+                                        <field name="orderId"><default-field><hidden/></default-field></field>
+                                        <field name="contentFile"><default-field><file/></default-field></field>
+                                        <field name="description"><default-field><text-line size="60"/></default-field></field>
+                                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                                    </form-single>
+                                </container-dialog>
+                            </widgets></section>
+                            <container><label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}"/></container>
+                            <label text="${content.description || 'No Description'}" type="p"/>
+                        </container></widgets></section-iterate>
+                    </box-body></container-box>
+                </widgets></section>
+                <section name="EmailMessageSection" condition="!compact"><widgets>
+                    <container-box id="OrderEmailsBox" initial="closed"><box-header title="Email Messages (${emailCount})"/><box-body-nopad>
+                        <form-list name="EmailMessageList" list="emailMessageList" skip-form="true">
+                            <entity-find entity-name="mantle.order.OrderEmailMessageDetail" list="emailMessageList">
+                                <econdition field-name="orderId"/><order-by field-name="sentDate,emailMessageId"/></entity-find>
+                            <field name="emailMessageId"><default-field title="ID">
+                                <link url="EmailMessage" text="${emailMessageId}" link-type="anchor" target-window="_blank"/>
+                            </default-field></field>
+                            <field name="orderRevision"><default-field title="Rev"><display/></default-field></field>
+                            <field name="sentDate"><default-field><display/></default-field></field>
+                            <field name="toAddresses"><default-field><display/></default-field></field>
+                            <field name="statusId"><default-field title="Status">
+                                <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+                            <field name="receivedDate"><default-field><display/></default-field></field>
+                            <field name="emailTypeEnumId"><default-field title="Email Type">
+                                <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                            <field name="sendLink"><default-field title=""><link url="sendEmailMessage" text="Send"
+                                    parameter-map="{emailMessageId:emailMessageId}" condition="!(['ES_DRAFT', 'ES_CANCELLED'].includes(statusId))"
+                                    confirmation="Send this email message?"/>
+                            </default-field></field>
+                        </form-list>
+                    </box-body-nopad></container-box>
+                </widgets></section>
+                <section name="SystemMessageSection" condition="!compact &amp;&amp; systemMessageList?.length"><widgets>
+                    <container-box id="OrderSystemMessagesBox" initial="closed"><box-header title="System Messages (${systemMessageList?.length ?? 0})"/><box-body-nopad>
+                        <form-list name="SystemMessageList" list="systemMessageList" skip-form="true">
+                            <field name="systemMessageId"><default-field title="Message">
+                                <link url="systemMessageDetail" text="${systemMessageId}" link-type="anchor"/>
+                            </default-field></field>
+                            <field name="isOutgoing"><default-field title="In/Out"><display text="${isOutgoing == 'Y' ? 'Out' : 'In'}"/></default-field></field>
+                            <field name="initDate"><default-field title="Init"><display/></default-field></field>
+                            <field name="processedDate"><default-field title="Processed"><display/></default-field></field>
+                            <field name="statusId"><default-field title="Status">
+                                <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+                            <field name="systemMessageTypeId"><default-field title="Type">
+                                <display-entity entity-name="moqui.service.message.SystemMessageType" text="${description}"/></default-field></field>
+                            <field name="systemMessageRemoteId"><default-field title="Remote">
+                                <display-entity entity-name="moqui.service.message.SystemMessageRemote" text="${description}"/></default-field></field>
+                        </form-list>
+                    </box-body-nopad></container-box>
+                </widgets></section>
+                <section name="ChildOrders" condition="!compact &amp;&amp; childOrderList?.length"><widgets>
+                    <container-box id="OrderChildOrdersBox" initial="closed"><box-header title="Child/Cloned Orders (${childOrderList?.length ?? 0})"/><box-body>
+                        <form-list name="ChildOrderList" list="childOrderList" skip-form="true">
+                            <field name="orderId"><default-field title="Order">
+                                <link url="." text="${orderId}" link-type="anchor"/></default-field></field>
+                            <field name="statusId"><default-field title="Status">
+                                <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+                            <field name="entryDate"><default-field><display/></default-field></field>
+                            <field name="approvedDate"><default-field title="Approved"><display/></default-field></field>
+                            <field name="grandTotal"><default-field title="Total"><display format="#,##0.00"/></default-field></field>
+                        </form-list>
+                    </box-body></container-box>
+                </widgets></section>
+            </row-col></container-row>
+        </widgets></section>
     </widgets>
 </screen>

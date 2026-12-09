@@ -14,6 +14,18 @@ along with this software (see the LICENSE.md file). If not, see
 -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
 
+    <!-- a product in a category, from a date, through Mantle's catalog row writer (both readable and editable, no dated
+        overlap, the change audited); End ends it now (Edit Categories of a product, Edit Products of a category) -->
+    <transition name="storeCategoryMember">
+        <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+                in-map="{kind:'category', productId:productId, productCategoryId:productCategoryId, fromDate:fromDate || ec.user.nowTimestamp,
+                    thruDate:thruDate || null, sequenceNum:sequenceNum, quantity:quantity, comments:comments}"/>
+        <default-response url="."/></transition>
+    <transition name="endCategoryMember">
+        <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+                in-map="{kind:'category', operation:'expire', productId:productId, productCategoryId:productCategoryId, fromDate:fromDate}"/>
+        <default-response url="."/></transition>
+
     <transition name="getProductList">
         <parameter name="term"/>
         <parameter name="productFeatureIds"/>

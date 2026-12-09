@@ -24,8 +24,11 @@ along with this software (see the LICENSE.md file). If not, see
         </if>
     </actions>
     <widgets>
-        <label text="AssetNameTemplate" text-map="asset" type="strong" condition="asset"/>
-        <label text=": ${product.productName}" type="strong" condition="product"/>
+        <!-- the record for the shell, here so that each of the record's tabs has it -->
+        <section name="RecordContext" condition="asset"><widgets>
+            <context record-entity="mantle.product.asset.Asset" record-id="${assetId}" title="Asset ${ec.resource.expand('AssetNameTemplate', '', asset)}"/>
+        </widgets></section>
+        <label text="${ec.resource.expand('AssetNameTemplate', '', asset)}${product ? ': ' + product.productName : ''}" type="strong" condition="asset"/>
         <subscreens-panel id="AssetPanel" type="tab"/>
     </widgets>
 </screen>

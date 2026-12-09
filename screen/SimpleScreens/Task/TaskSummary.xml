@@ -16,91 +16,106 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Task Summary" default-menu-index="0">
 
     <parameter name="workEffortId" required="true"/>
+    <parameter name="peek"/>
 
     <transition name="taskSummary"><default-response url="."/></transition>
     <transition name="projectSummary"><default-response url="../../Project/ProjectSummary"/></transition>
     <transition name="milestoneSummary"><default-response url="../../Project/MilestoneSummary"/></transition>
+    <transition name="editTask"><default-response url="../EditTask"/></transition>
 
     <transition name="editParty"><default-response url="../../Party/EditParty"/></transition>
     <transition name="editRequest"><default-response url="../../Request/EditRequest"/></transition>
     <transition name="gitCommit"><default-response url="../../Project/GitCommit"/></transition>
 
+    <!-- The task's writes go through the Mantle services that check the user may change it (get#TaskAccess, MR-Upgrade §6.1):
+        update#Task for the name, description, resolution, due date and project, set#TaskStatus along its flow,
+        replace#WorkEffortParty for its one Assignee, clone#WorkEffort, the request through create#Request and link#RequestRecord,
+        and the user's timer (start#Timer, stop#Timer: one runs for each person). -->
     <transition name="updateTaskField">
         <actions>
-            <service-call name="update#mantle.work.effort.WorkEffort" in-map="context"/>
-            <script>ec.web.sendTextResponse(context.get(parameterName))</script>
-        </actions>
-        <default-response type="none"/>
-    </transition>
-    <transition name="updateTaskStatus">
-        <actions>
-            <service-call name="update#mantle.work.effort.WorkEffort" in-map="context"/>
-            <entity-find-one entity-name="moqui.basic.StatusItem" value-field="newStatus"/>
-            <script>ec.web.sendTextResponse(newStatus.description)</script>
-        </actions>
-        <default-response type="none"/>
-    </transition>
-    <transition name="getTaskStatuses">
-        <actions>
-            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="task"/>
-            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="project">
-                <field-map field-name="workEffortId" from="task.rootWorkEffortId"/>
-            </entity-find-one>
-            <set field="statusFlowId" from="(task.statusFlowId || project?.statusFlowId) || 'Default'"/>
-
-            <!-- get current status from description in currentValue parameter -->
-            <entity-find-one entity-name="StatusItem" value-field="currentStatus">
-                <field-map field-name="description" from="currentValue?.trim()"/>
-                <field-map field-name="statusTypeId" value="WorkEffort"/>
-            </entity-find-one>
-            <if condition="currentStatus == null">
-                <entity-find entity-name="moqui.basic.LocalizedEntityField" list="currentStatusList">
-                    <econdition field-name="localized" from="currentValue?.trim()"/>
-                    <econdition field-name="entityName" value="moqui.basic.StatusItem"/>
-                </entity-find>
-                <entity-find list="statusItemList" entity-name="moqui.basic.StatusItem">
-                    <econdition field-name="statusId" operator="in" from="currentStatusList.map(it => it.pkValue)"/>
-                    <econdition field-name="statusTypeId" value="WorkEffort"/>
-                </entity-find>
-                <if condition="(statusItemList?.length > 0)">
-                    <set field="currentStatus" from="statusItemList[0]"/></if>
-            </if>
-            <entity-find entity-name="moqui.basic.StatusFlowTransitionToDetail" list="svctdList" cache="true">
-                <econdition field-name="statusFlowId" from="statusFlowId"/>
-                <econdition field-name="statusId" from="currentStatus?.statusId"/>
-            </entity-find>
-            <set field="optionsMap" from="{}"/>
-            <iterate list="svctdList" entry="svctd">
-                <set field="optionsMap[svctd.toStatusId]" value="${svctd.transitionName} (${svctd.description})"/>
-            </iterate>
-            <script>ec.web.sendJsonResponse(optionsMap)</script>
+            <set field="fieldValue" from="ec.web.parameters[parameterName]"/>
+            <if condition="!['workEffortName', 'description'].includes(parameterName)">
+                <return error="true" message="${parameterName} is not edited here"/></if>
+            <service-call name="mantle.work.TaskServices.update#Task" in-map="{workEffortId:workEffortId, [parameterName]:fieldValue}"/>
+            <script>ec.web.sendTextResponse(fieldValue ?? '')</script>
         </actions>
         <default-response type="none"/>
     </transition>
     <transition name="updateTaskResolution">
         <actions>
-            <service-call name="update#mantle.work.effort.WorkEffort" in-map="context"/>
-            <entity-find-one entity-name="moqui.basic.Enumeration" value-field="newEnum">
-                <field-map field-name="enumId" from="resolutionEnumId"/>
-            </entity-find-one>
-            <script>ec.web.sendTextResponse(newEnum.description)</script>
+            <service-call name="mantle.work.TaskServices.update#Task" in-map="{workEffortId:workEffortId, resolutionEnumId:resolutionEnumId}"/>
+            <entity-find-one entity-name="moqui.basic.Enumeration" value-field="newEnum" cache="true">
+                <field-map field-name="enumId" from="resolutionEnumId"/></entity-find-one>
+            <script>ec.web.sendTextResponse(newEnum?.description ?? '')</script>
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getTaskResolutions">
-        <actions>
-            <entity-find entity-name="moqui.basic.Enumeration" list="enumList" cache="true">
-                <econdition field-name="enumTypeId" value="WorkEffortResolution"/>
-                <order-by field-name="description"/>
-            </entity-find>
-            <set field="optionsMap" from="{}"/>
-            <iterate list="enumList" entry="enumItem">
-                <set field="optionsMap[enumItem.enumId]" value="${enumItem.description}"/>
-            </iterate>
-            <script>ec.web.sendJsonResponse(optionsMap)</script>
-        </actions>
-        <default-response type="none"/>
-    </transition>
+    <transition name="setStatus"><service-call name="mantle.work.TaskServices.set#TaskStatus"
+            in-map="{workEffortId:workEffortId, statusId:statusId, resolutionEnumId:resolutionEnumId || null}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="assignToMe"><service-call name="mantle.work.WorkEffortServices.replace#WorkEffortParty"
+            in-map="{workEffortId:workEffortId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId, statusId:'WeptAssigned'}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="reassignTask"><service-call name="mantle.work.WorkEffortServices.replace#WorkEffortParty"
+            in-map="{workEffortId:workEffortId, roleTypeId:'Assignee', newPartyId:partyId, statusId:'WeptAssigned'}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="setDue">
+        <actions><script><![CDATA[
+            const due = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').day(estimatedCompletionDate)
+            if (due === undefined) ec.message.addError(ec.l10n.localize('Not a date: use yyyy-MM-dd'))
+            else ec.service.sync().name('mantle.work.TaskServices.update#Task').parameters({workEffortId, estimatedCompletionDate: due}).call()
+        ]]></script></actions>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="moveToProject"><service-call name="mantle.work.TaskServices.update#Task"
+            in-map="{workEffortId:workEffortId, rootWorkEffortId:rootWorkEffortId, milestoneWorkEffortId:milestoneWorkEffortId || null}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="cloneTask">
+        <actions><script><![CDATA[
+            // a copy of the task, in its project, at the start of its flow, by one who may change the task
+            const source = ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', workEffortId).one()
+            const access = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').access(workEffortId, source?.rootWorkEffortId)
+            if (!access.canUpdate) ec.message.addError(ec.resource.expand('You may not change task ${workEffortId}', '', {workEffortId}))
+            else {
+                const out = ec.service.sync().name('mantle.work.WorkEffortServices.clone#WorkEffort').parameters({baseWorkEffortId: workEffortId,
+                    workEffortName: ec.l10n.localize('Copy of') + ' ' + (source.workEffortName || workEffortId), statusId: 'WeInPlanning'}).call()
+                if (!ec.message.hasError()) cloneId = out?.workEffortId
+            }
+        ]]></script></actions>
+        <conditional-response url="." condition="cloneId"><parameter name="workEffortId" from="cloneId"/></conditional-response>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="convertToRequest">
+        <actions><script><![CDATA[
+            // a request of the task's work, linked to it (link#RequestRecord checks the user sees the task)
+            const task = ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', workEffortId).one()
+            const access = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').access(workEffortId, task?.rootWorkEffortId)
+            if (!access.canUpdate) ec.message.addError(ec.resource.expand('You may not change task ${workEffortId}', '', {workEffortId}))
+            else {
+                const out = ec.service.sync().name('mantle.request.RequestServices.create#Request').parameters({requestName: task.workEffortName,
+                    description: task.description || null, priority: task.priority ?? 5, rootWorkEffortId: task.rootWorkEffortId || null,
+                    requestTypeEnumId: requestTypeEnumId || 'RqtSupport', responseRequiredDate: task.estimatedCompletionDate || null,
+                    statusId: 'ReqSubmitted'}).call()
+                if (!ec.message.hasError()) {
+                    ec.service.sync().name('mantle.request.RequestServices.link#RequestRecord').parameters({requestId: out.requestId,
+                        recordEntityName: 'mantle.work.effort.WorkEffort', recordId: workEffortId}).call()
+                    if (!ec.message.hasError()) newRequestId = out.requestId
+                }
+            }
+        ]]></script></actions>
+        <conditional-response url="../../Request/EditRequest" condition="newRequestId"><parameter name="requestId" from="newRequestId"/></conditional-response>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="startTimer"><service-call name="mantle.work.TimesheetServices.start#Timer"
+            in-map="{workEffortId:workEffortId, comments:comments || null}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="stopTimer"><service-call name="mantle.work.TimesheetServices.stop#Timer" in-map="{timeEntryId:timeEntryId}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <!-- the timer key: stops the user's timer when it runs on this task, else starts it here (a timer elsewhere stops first) -->
+    <transition name="toggleTimer">
+        <actions><script><![CDATA[
+            const timer = ec.service.sync().name('mantle.work.TimesheetServices.get#Timer').call()?.timer
+            if (timer && timer.workEffortId === workEffortId) ec.service.sync().name('mantle.work.TimesheetServices.stop#Timer').parameters({timeEntryId: timer.timeEntryId}).call()
+            else ec.service.sync().name('mantle.work.TimesheetServices.start#Timer').parameters({workEffortId}).call()
+        ]]></script></actions>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition name="createTask"><service-call name="mantle.work.TaskServices.create#Task"
             in-map="Object.assign({}, context, {workEffortId:null})"/>
@@ -114,6 +129,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
     <transition-include name="getTaskList" location="component://mr-marble/template/work/WorkTransitions.xml"/>
+    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <transition name="clockInTimeEntry"><service-call name="mantle.work.TimeServices.create#TimeEntryClockIn"/>
         <default-response url="."/></transition>
@@ -128,13 +144,16 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateContent"><service-call name="mantle.work.WorkEffortServices.update#WorkEffortContent"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
-        <parameter name="workEffortContentId"/>
-        <actions><entity-find-one entity-name="mantle.work.effort.WorkEffortContent" value-field="workEffortContent"/>
-            <script>ec.web.sendResourceResponse(workEffortContent?.contentLocation)</script></actions>
+        <parameter name="workEffortId" required="true"/><parameter name="workEffortContentId" required="true"/>
+        <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
+        <actions><set field="workEffortContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('task', 'mantle.work.effort.WorkEffortContent', 'workEffortId', workEffortId, {workEffortContentId:workEffortContentId})"/>
+            <script>ec.web.sendResourceResponse(workEffortContent.contentLocation)</script></actions>
         <default-response type="none"/>
     </transition>
 
     <actions>
+        <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
+        <set field="compact" from="peek === 'true'"/>
         <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="task"/>
         <entity-find-related-one value-field="task" relationship-name="Root#mantle.work.effort.WorkEffort" to-value-field="project"/>
         <entity-find-related-one value-field="task" relationship-name="Parent#mantle.work.effort.WorkEffort" to-value-field="parentTask"/>
@@ -155,12 +174,10 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="workEffortId"/>
             <order-by field-name="fromDate"/><order-by field-name="lastUpdatedStamp"/>
         </entity-find>
-        <entity-find entity-name="mantle.work.time.TimeEntry" list="openTimeEntryList">
-            <econdition field-name="partyId" from="partyId || ec.user.userAccount?.partyId"/>
-            <econdition field-name="thruDate" operator="is-null"/>
-            <order-by field-name="-fromDate"/>
-        </entity-find>
-        <set field="openTimeEntry" from="openTimeEntryList?.length ? openTimeEntryList[0] : null"/>
+        <!-- the user's running timer (get#Timer: one for each person), on this task or another -->
+        <service-call name="mantle.work.TimesheetServices.get#Timer" out-map="timerOut"/>
+        <set field="timer" from="timerOut?.timer"/>
+        <set field="timerHere" from="timer != null &amp;&amp; timer.workEffortId == workEffortId"/>
 
         <!-- Comments -->
         <entity-find entity-name="mantle.work.effort.WorkEffortCommEventDetail" list="commEventDetailList">
@@ -208,341 +225,408 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find entity-name="mantle.work.effort.WorkEffortGitRef" list="gitRefList">
             <econdition field-name="workEffortId"/><econdition field-name="thruDate" operator="is-null"/>
             <order-by field-name="refName"/></entity-find>
+
+        <!-- the record pass (MR-Upgrade §5.4): who may change the task (get#TaskAccess), its next statuses along its flow, the header
+            band, the projects it may move to, and the counts of the side boxes -->
+        <script><![CDATA[
+            const work = ec.resource.script('component://mr-marble/template/work/WorkScreens.js')
+            const taskAccess = work.access(workEffortId, task?.rootWorkEffortId)
+            canUpdate = !!taskAccess.canUpdate
+            const flow = work.statusFlow(workEffortId)
+            statusNext = canUpdate ? flow.next : []
+            statusStages = flow.stages
+            statusFlowId = flow.statusFlowId
+            assigneeNames = Array.from(weapdList).filter(row => row.roleTypeId === 'Assignee')
+                    .map(row => [row.firstName, row.lastName, row.organizationName].filter(Boolean).join(' ')).join(', ')
+            assignedToMe = Array.from(weapdList).some(row => row.roleTypeId === 'Assignee' && row.partyId === ec.user.userAccount?.partyId)
+            taskBand = work.band(task, ec.l10n.localize(currentStatus?.description ?? task.statusId), project, assigneeNames)
+            moveProjectList = canUpdate ? work.projectList().filter(row => row.workEffortId !== task.rootWorkEffortId) : []
+            const loggedHours = Array.from(timeEntryList).reduce((sum, row) => sum + Number(String(row.hours ?? 0)), 0)
+            boxSummary = [ec.l10n.localize('Assignments') + ' ' + weapdList.length, ec.l10n.localize('Time') + ' ' + ec.l10n.format(loggedHours, '#,##0.##') + ' h',
+                ec.l10n.localize('Sub-tasks') + ' ' + childTaskList.length, ec.l10n.localize('Related') + ' ' + (relatedToList.length + relatedFromList.length),
+                ec.l10n.localize('Requests') + ' ' + werdList.length, ec.l10n.localize('Files') + ' ' + contentList.length,
+                ec.l10n.localize('Commits') + ' ' + gitCommitList.length].join(' · ')
+        ]]></script>
     </actions>
     <widgets>
-        <container-row><row-col md="3">
-            <container-box><box-header title="Task ${workEffortId}"/><box-toolbar>
-                <section name="ClockInSection" condition="openTimeEntry == null"><widgets>
-                    <container-dialog id="ClockInDialog" button-text="Clock In" type="success" condition="openTimeEntry == null">
-                        <form-single name="ClockInForm" transition="clockInTimeEntry">
+        <context record-entity="mantle.work.effort.WorkEffort" record-id="${workEffortId}" title="Task ${workEffortId}${task?.workEffortName ? ': ' + task.workEffortName : ''}"/>
+        <!-- the record (MR-Upgrade §5.4): the header band, the stages, the actions in one row each with its key, the fields as
+            text; then the name, description and comments; then the side boxes, closed, with their counts on one line -->
+        <container id="TaskBand" style="m-record-header"><label text="${taskBand}" type="h5"/></container>
+        <!-- the stages of the task's flow and its next statuses (set#TaskStatus); a status change is taken back by another, so it
+            asks nothing (F6) -->
+        <status-bar id="TaskStatusBar" status-id="${task.statusId}" status-flow-id="${statusFlowId}" stages="${statusStages}"
+                transition="setStatus" parameter-map="{workEffortId:workEffortId}" allowed-status-ids="${statusNext.map(next => next.toStatusId)}"
+                read-only="${!canUpdate}" confirm="false" title="Task ${workEffortId}"/>
+
+        <container id="TaskActions" style="m-record-actions">
+            <!-- who -->
+            <link url="assignToMe" text="Assign to me" link-type="hidden-form" shortcut="m" condition="canUpdate &amp;&amp; !assignedToMe"/>
+            <container-dialog id="ReassignDialog" button-text="Reassign" shortcut="I" condition="canUpdate">
+                <form-single name="ReassignForm" transition="reassignTask" focus-field="partyId">
+                    <field name="workEffortId"><default-field><hidden/></default-field></field>
+                    <field name="partyId"><default-field title="Assignee">
+                        <drop-down><dynamic-options transition="getProjectParties" value-field="partyId" label-field="name"
+                                server-search="true" min-length="0" parameter-map="{rootWorkEffortId:task.rootWorkEffortId, addOptional:'false'}"/></drop-down>
+                    </default-field></field>
+                    <field name="submitButton"><default-field title="Reassign"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <!-- when and where -->
+            <container-dialog id="SetDueDialog" button-text="Set due" shortcut="D" condition="canUpdate">
+                <form-single name="SetDueForm" transition="setDue" focus-field="estimatedCompletionDate">
+                    <field name="workEffortId"><default-field><hidden/></default-field></field>
+                    <field name="estimatedCompletionDate" from="task.estimatedCompletionDate ? ec.l10n.format(task.estimatedCompletionDate, 'yyyy-MM-dd') : ''">
+                        <default-field title="Due"><date-time type="date" format="yyyy-MM-dd"/></default-field></field>
+                    <field name="submitButton"><default-field title="Set due"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="MoveProjectDialog" button-text="Move to project" shortcut="M" condition="canUpdate">
+                <form-single name="MoveProjectForm" transition="moveToProject" focus-field="rootWorkEffortId">
+                    <field name="workEffortId"><default-field><hidden/></default-field></field>
+                    <field name="rootWorkEffortId" from="null"><default-field title="Project"><drop-down>
+                        <list-options list="moveProjectList" key="${workEffortId}" text="WorkEffortNameTemplate"/></drop-down></default-field></field>
+                    <field name="milestoneWorkEffortId"><default-field title="Milestone"><drop-down allow-empty="true">
+                        <dynamic-options transition="getProjectMilestones" value-field="workEffortId" label-field="milestoneLabel">
+                            <depends-on field="rootWorkEffortId"/></dynamic-options></drop-down></default-field></field>
+                    <field name="submitButton"><default-field title="Move"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <!-- time: the user's timer, one running for each person (a timer on another task stops when this one starts) -->
+            <link url="toggleTimer" text="${timerHere ? ec.l10n.localize('Stop timer') + ' (' + (timer?.elapsedMinutes ?? 0) + ' min)' : ec.l10n.localize('Start timer')}"
+                    link-type="hidden-form" shortcut="t" btn-type="${timerHere ? 'warning' : 'success'}"/>
+            <container-dialog id="ClockInDialog" button-text="Clock in" shortcut="W">
+                <form-single name="ClockInForm" transition="clockInTimeEntry">
+                    <field name="workEffortId"><default-field><hidden/></default-field></field>
+                    <field name="partyId" from="ec.user.userAccount.partyId"><default-field><hidden/></default-field></field>
+                    <field name="comments"><default-field><text-area cols="100" rows="3"/></default-field></field>
+                    <!-- NOTE: no fromDate default on server side so if left blank is more accurate time of form submit -->
+                    <field name="fromDate"><default-field title="From" tooltip="Optional, defaults to now"><date-time minute-stepping="1"/></default-field></field>
+                    <field name="submitButton"><default-field title="Clock In"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <!-- other -->
+            <link url="projectSummary" text="Project" link-type="anchor" condition="project != null"
+                    parameter-map="{workEffortId:project?.workEffortId, rootWorkEffortId:project?.workEffortId}"/>
+            <link url="taskSummary" text="Parent" link-type="anchor" condition="parentTask != null" parameter-map="{workEffortId:parentTask?.workEffortId}"/>
+            <link url="editTask" text="Edit" shortcut="E" condition="canUpdate"/>
+            <link url="cloneTask" text="Clone" link-type="hidden-form" shortcut="y" condition="canUpdate"/>
+            <container-dialog id="ConvertRequestDialog" button-text="To request" shortcut="Q" condition="canUpdate">
+                <form-single name="ConvertRequestForm" transition="convertToRequest">
+                    <field name="workEffortId"><default-field><hidden/></default-field></field>
+                    <field name="requestTypeEnumId"><default-field title="Type">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                            <set field="enumTypeId" value="RequestType"/><set field="noCurrentSelectedKey" value="RqtSupport"/></widget-template-include>
+                    </default-field></field>
+                    <field name="submitButton"><default-field title="Make request"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </container>
+
+        <!-- the fields as text (F1 draws them as label and value under compact) -->
+        <form-single name="TaskInfo" map="task">
+            <field name="rootWorkEffortId"><default-field title="Project">
+                <display text="${project ? project.workEffortId + ' ' + (project.workEffortName ?? '') : ''}"/></default-field></field>
+            <field name="milestoneId" from="milestone?.workEffortId"><default-field title="Milestone">
+                <display text="${milestone ? milestone.workEffortId + ' ' + (milestone.workEffortName ?? '') : ''}"/></default-field></field>
+            <field name="parentWorkEffortId"><default-field title="Parent">
+                <display text="${parentTask ? parentTask.workEffortId + ' ' + (parentTask.workEffortName ?? '') : ''}"/></default-field></field>
+            <field name="purposeText" from="purposeEnum?.description ?? ''"><default-field title="Purpose"><display/></default-field></field>
+            <field name="priority"><default-field title="Priority"><display/></default-field></field>
+            <field name="estimatedCompletionDate"><default-field title="Due"><display format="yyyy-MM-dd"/></default-field></field>
+            <!-- a conditional field, not a section in the field, so the terminal draws its label and value on one line -->
+            <field name="resolutionText" from="resolutionEnum?.description ?? ''">
+                <conditional-field condition="canUpdate" title="Resolution">
+                    <!-- the choices in the element, so the terminal's editor has them too (an editable-load is the browser's only) -->
+                    <editable id="TaskResolution" text="${resolutionEnum?.description ?? ''}" transition="updateTaskResolution"
+                            parameter-name="resolutionEnumId" widget-type="select" value="${task.resolutionEnumId ?? ''}"
+                            parameter-map="{workEffortId:workEffortId}" display-if-empty="true">
+                        <entity-options key="${enumId}" text="${description}">
+                            <entity-find entity-name="moqui.basic.Enumeration" cache="true">
+                                <econdition field-name="enumTypeId" value="WorkEffortResolution"/><order-by field-name="description"/></entity-find>
+                        </entity-options></editable>
+                </conditional-field>
+                <default-field title="Resolution"><display/></default-field>
+            </field>
+            <field name="estimatedWorkTime"><default-field title="Estimated"><display format="#,##0.##"/></default-field></field>
+            <field name="actualWorkTime"><default-field title="Actual"><display format="#,##0.##"/></default-field></field>
+            <field name="remainingWorkTime"><default-field title="Remaining"><display format="#,##0.##"/></default-field></field>
+            <field name="lastUpdatedStamp"><default-field title="Updated"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+            <field-layout>
+                <field-row><field-ref name="rootWorkEffortId"/><field-ref name="purposeText"/><field-ref name="estimatedWorkTime"/></field-row>
+                <field-row><field-ref name="milestoneId"/><field-ref name="priority"/><field-ref name="actualWorkTime"/></field-row>
+                <field-row><field-ref name="parentWorkEffortId"/><field-ref name="estimatedCompletionDate"/><field-ref name="remainingWorkTime"/></field-row>
+                <field-row><field-ref name="resolutionText"/><field-ref name="lastUpdatedStamp"/></field-row>
+            </field-layout>
+        </form-single>
+
+        <!-- the name and description, edited in place by one who may change the task (update#Task) -->
+        <section name="TaskText" condition="canUpdate"><widgets>
+            <container><editable id="TaskName" text="${task.workEffortName||''}" transition="updateTaskField"
+                    parameter-name="workEffortName" type="h4" parameter-map="{workEffortId:workEffortId, parameterName:'workEffortName'}"/></container>
+            <editable id="TaskDescription" text="${task.description||''}" transition="updateTaskField" type="pre"
+                    parameter-name="description" parameter-map="{workEffortId:workEffortId, parameterName:'description'}"/>
+        </widgets><fail-widgets>
+            <label text="${task.workEffortName||''}" type="h4"/>
+            <label text="${task.description||''}" type="pre"/>
+        </fail-widgets></section>
+
+        <!-- the comments stay in a peek (plan/impl-context.md) -->
+        <container-box><box-header title="Comments (${commEventDetailList.length})"/><box-toolbar>
+            <container-dialog id="AddCommentDialog" button-text="Add Comment">
+                <form-single name="AddCommentForm" transition="addComment">
+                    <field name="workEffortId"><default-field><hidden/></default-field></field>
+                    <field name="subject"><default-field><text-line/></default-field></field>
+                    <field name="body"><default-field title="Comment"><text-area rows="10"/></default-field></field>
+                    <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </box-toolbar><box-body>
+            <section-iterate name="CommentList" list="commEventDetailList" entry="commEventDetail"><actions>
+                <set field="uniqueExtension" from="commEventDetail_index"/>
+                <entity-find-one entity-name="mantle.party.Person" value-field="fromPerson" cache="true">
+                    <field-map field-name="partyId" from="commEventDetail.fromPartyId"/>
+                </entity-find-one>
+                <entity-find entity-name="mantle.party.communication.CommunicationEvent" list="childCeList">
+                    <econdition field-name="rootCommEventId" from="commEventDetail.communicationEventId"/>
+                    <order-by field-name="entryDate"/>
+                </entity-find>
+            </actions><widgets>
+                <container style="task-comment">
+                    <label text="${commEventDetail.subject}" type="strong" condition="commEventDetail.subject"/>
+                    <label text="from ${fromPerson ? fromPerson.firstName + ' ' + fromPerson?.lastName : 'Unknown'}" type="span"/>
+                    <label text="at ${ec.l10n.format(commEventDetail.entryDate, 'yyyy-MM-dd HH:mm')}" type="span"/>
+                    <dynamic-dialog id="ReplyCommentContainer${uniqueExtension}" button-text="Reply" transition="TaskCommentReply">
+                        <parameter name="parentCommEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
+                    <dynamic-dialog id="EditCommentContainer${uniqueExtension}" button-text="Edit" transition="TaskCommentUpdate">
+                        <parameter name="communicationEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
+                    <link text="Delete" url="deleteComment" parameter-map="{workEffortId:workEffortId,
+                                communicationEventId:commEventDetail.communicationEventId}"
+                            confirmation="Delete comment ${commEventDetail.subject}?"/>
+
+                    <label text="${commEventDetail.body}" type="pre"/>
+
+                    <section name="ChildNestedComments">
+                        <condition><expression>childCeList</expression></condition>
+                        <actions><set field="currentCe" from="commEventDetail"/></actions>
+                        <widgets><include-screen location="component://mr-marble/screen/SimpleScreens/Task/TaskSummary/TaskCommentNested.xml"/></widgets>
+                    </section>
+                </container>
+            </widgets></section-iterate>
+        </box-body></container-box>
+
+        <!-- the side boxes (§5.4): one summary line with the counts, each box closed until opened; none in a peek -->
+        <section name="TaskSideBoxes" condition="!compact"><widgets>
+            <container type="hr"/>
+            <label text="${boxSummary}" type="p"/>
+            <container-row><row-col lg="6">
+                <container-box initial="closed"><box-header title="Assignments (${weapdList.length})"/><box-body>
+                    <section-iterate name="TaskAssignList" list="weapdList" entry="weapd">
+                        <actions>
+                            <entity-find-one entity-name="mantle.party.RoleType" value-field="roleType" cache="true">
+                                <field-map field-name="roleTypeId" from="weapd.roleTypeId"/></entity-find-one>
+                            <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true">
+                                <field-map field-name="statusId" from="weapd.statusId"/></entity-find-one>
+                        </actions>
+                        <widgets>
+                            <container>
+                                <link url="editParty" link-type="anchor" parameter-map="{partyId:weapd.partyId}"
+                                        text="${weapd.firstName||''} ${weapd.lastName||''} ${weapd.organizationName||''}"/>
+                                <label text=" ${roleType?.description||'N/A'} - ${statusItem?.description||'N/A'}" type="span"/>
+                            </container>
+                        </widgets>
+                    </section-iterate>
+                </box-body></container-box>
+
+                <container-box initial="closed"><box-header title="Time Entries (${timeEntryList.length})"/><box-body>
+                    <section-iterate name="TimeEntryList" list="timeEntryList" entry="timeEntry">
+                        <actions>
+                            <entity-find-one entity-name="mantle.party.PersonAndUserAccount" value-field="paua">
+                                <field-map field-name="partyId" from="timeEntry.partyId"/></entity-find-one>
+                        </actions>
+                        <widgets>
+                            <label text="${ec.l10n.format(timeEntry.hours, '0.00')}${timeEntry.hours != null ? 'h' : 'OPEN'} at ${ec.l10n.format(timeEntry.fromDate, '')} by ${paua?.firstName ?? ''} ${paua?.lastName ?? ''} ${paua?.username ? '(' + paua.username + ')' :''}"
+                                    type="div" style="${timeEntry.hours != null ? '' : 'text-strong'}"/>
+                        </widgets>
+                    </section-iterate>
+                </box-body></container-box>
+
+                <container-box initial="closed"><box-header title="Status History (${statusHistoryList.length})"/><box-body>
+                    <section-iterate name="StatusHistoryList" list="statusHistoryList" entry="statusHistory">
+                        <actions>
+                            <entity-find-one entity-name="moqui.security.UserAccount" value-field="userAccount">
+                                <field-map field-name="userId" from="statusHistory?.changedByUserId"/></entity-find-one>
+                            <entity-find-one entity-name="moqui.basic.StatusItem" value-field="oldStatusItem" cache="true">
+                                <field-map field-name="statusId" from="statusHistory?.oldValueText"/></entity-find-one>
+                            <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true">
+                                <field-map field-name="statusId" from="statusHistory?.newValueText"/></entity-find-one>
+                        </actions>
+                        <widgets>
+                            <label text="${oldStatusItem ? oldStatusItem.description + ' to ' : ''}${statusItem?.description}${(userAccount?.username ? ' by ' + userAccount.username : '')} at ${ec.l10n.format(statusHistory.changedDate, 'yyyy-MM-dd HH:mm')}" type="div"/>
+                        </widgets>
+                    </section-iterate>
+                </box-body></container-box>
+
+                <container-box initial="closed"><box-header title="Child Tasks (${childTaskList.length})"/><box-toolbar>
+                    <section name="NewChildTaskSection" condition="canUpdate">
+                        <actions>
+                            <set field="rootWorkEffortId" from="task.rootWorkEffortId"/>
+                            <set field="milestoneWorkEffortId" from="milestone?.workEffortId"/>
+                            <set field="parentWorkEffortId" from="workEffortId"/>
+                            <set field="myProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectList()"/>
+                        </actions>
+                        <widgets>
+                            <container-dialog id="NewChildTaskContainer" button-text="New Child Task">
+                                <form-single name="NewChildTaskForm" transition="createTask"
+                                        extends="component://mr-marble/screen/SimpleScreens/Task/FindTask.xml#NewTaskForm">
+                                </form-single>
+                            </container-dialog>
+                        </widgets>
+                    </section>
+                </box-toolbar><box-body>
+                    <section-iterate name="TaskChildList" list="childTaskList" entry="childTask">
+                        <actions>
+                            <entity-find-one entity-name="moqui.basic.Enumeration" value-field="childPurpose" cache="true">
+                                <field-map field-name="enumId" from="childTask.purposeEnumId"/></entity-find-one>
+                            <entity-find-one entity-name="moqui.basic.Enumeration" value-field="childResolution" cache="true">
+                                <field-map field-name="enumId" from="childTask.resolutionEnumId"/></entity-find-one>
+                        </actions>
+                        <widgets>
+                            <container>
+                                <link text="${childTask.workEffortId} - ${childTask.workEffortName}" url="taskSummary" link-type="anchor">
+                                    <parameter name="workEffortId" from="childTask.workEffortId"/>
+                                </link>
+                                <label text="${[childTask.statusDescription, childTask.priority ? 'P ' + childTask.priority : null, childResolution?.description, childPurpose?.description].filter(it => it).join(' - ')}" type="div"/>
+                            </container>
+                        </widgets>
+                    </section-iterate>
+                </box-body></container-box>
+            </row-col><row-col lg="6">
+                <container-box initial="closed"><box-header title="Related (${relatedToList.length + relatedFromList.length})"/><box-body>
+                    <section-iterate name="TaskRelatedToList" list="relatedToList" entry="relatedTo">
+                        <actions>
+                            <entity-find-one entity-name="moqui.basic.Enumeration" value-field="assocType" cache="true">
+                                <field-map field-name="enumId" from="relatedTo.workEffortAssocTypeEnumId"/></entity-find-one>
+                        </actions>
+                        <widgets>
+                            <container>
+                                <label text="This ${assocType?.description ?? ''} " type="span"/>
+                                <link text="${relatedTo.toWorkEffortId} - ${relatedTo.workEffortName}" url="taskSummary" link-type="anchor">
+                                    <parameter name="workEffortId" from="relatedTo.toWorkEffortId"/></link>
+                            </container>
+                        </widgets>
+                    </section-iterate>
+                    <section-iterate name="TaskRelatedFromList" list="relatedFromList" entry="relatedFrom">
+                        <actions>
+                            <entity-find-one entity-name="moqui.basic.Enumeration" value-field="assocType" cache="true">
+                                <field-map field-name="enumId" from="relatedFrom.workEffortAssocTypeEnumId"/></entity-find-one>
+                        </actions>
+                        <widgets>
+                            <container>
+                                <link text="${relatedFrom.fromWorkEffortId} - ${relatedFrom.workEffortName}" url="taskSummary" link-type="anchor">
+                                    <parameter name="workEffortId" from="relatedFrom.fromWorkEffortId"/></link>
+                                <label text=" ${assocType?.description ?? ''} This" type="span"/>
+                            </container>
+                        </widgets>
+                    </section-iterate>
+                </box-body></container-box>
+
+                <container-box initial="closed"><box-header title="Requests (${werdList.length})"/><box-body>
+                    <section-iterate name="TaskRequestList" list="werdList" entry="werd">
+                        <actions>
+                            <entity-find-one entity-name="moqui.basic.Enumeration" value-field="requestType" cache="true">
+                                <field-map field-name="enumId" from="werd.requestTypeEnumId"/></entity-find-one>
+                            <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true">
+                                <field-map field-name="statusId" from="werd.statusId"/></entity-find-one>
+                        </actions>
+                        <widgets>
+                            <container style="">
+                                <link text="${werd.requestId} - ${werd.requestName}" url="editRequest" link-type="anchor">
+                                    <parameter name="requestId" from="werd.requestId"/></link>
+                                <label text="${requestType.description} - ${statusItem.description}" type="div"/>
+                            </container>
+                        </widgets>
+                    </section-iterate>
+                </box-body></container-box>
+
+                <container-box initial="closed"><box-header title="Wiki Pages (${wpaweList.length})"/><box-body>
+                    <section-iterate name="TaskWikiPageList" list="wpaweList" entry="wpawe">
+                        <widgets><container>
+                            <!-- NOTE: cannot use sparse paths along with extra path elements for screens like wiki.xml that allow extra paths, limit of current sparse path resolution approach -->
+                            <link text="${wpawe.wikiSpaceId}" url="/apps/${appRoot}/Wiki/wiki/${wpawe.wikiSpaceId}" link-type="anchor"/>
+                            <link text="/${wpawe.pagePath}" url="/apps/${appRoot}/Wiki/wiki/${wpawe.wikiSpaceId}/${wpawe.pagePath||''}" link-type="anchor"/>
+                        </container></widgets>
+                    </section-iterate>
+                </box-body></container-box>
+
+                <container-box initial="closed"><box-header title="Commits (${gitCommitList.length})"/><box-body>
+                    <section-iterate name="TaskGitCommitList" list="gitCommitList" entry="gitCommit">
+                        <widgets><container>
+                            <link text="${gitCommit.commitId.substring(0, 10)}" url="gitCommit" link-type="anchor">
+                                <parameter name="repositoryId" from="gitCommit.repositoryId"/>
+                                <parameter name="commitId" from="gitCommit.commitId"/></link>
+                            <label text=" ${gitCommit.summary ?? ''}"/>
+                            <label text="${gitCommit.authorName ?? ''} ${gitCommit.commitDate ? ec.l10n.format(gitCommit.commitDate, 'yyyy-MM-dd HH:mm') : ''} in ${gitCommit.repositoryId}" type="div"/>
+                        </container></widgets>
+                    </section-iterate>
+                </box-body></container-box>
+
+                <container-box initial="closed"><box-header title="Branches and Tags (${gitRefList.length})"/><box-body>
+                    <section-iterate name="TaskGitRefList" list="gitRefList" entry="gitRef">
+                        <widgets><container>
+                            <label text="${gitRef.refType == 'tag' ? 'tag' : 'branch'} ${gitRef.refName.replace('refs/heads/', '').replace('refs/tags/', '')}"/>
+                            <link text=" ${gitRef.objectId?.substring(0, 10) ?? ''}" url="gitCommit" link-type="anchor" condition="gitRef.objectId">
+                                <parameter name="repositoryId" from="gitRef.repositoryId"/>
+                                <parameter name="commitId" from="gitRef.objectId"/></link>
+                            <label text="in ${gitRef.repositoryId}" type="div"/>
+                        </container></widgets>
+                    </section-iterate>
+                </box-body></container-box>
+
+                <container-box initial="closed"><box-header title="Content (${contentList.length})"/><box-toolbar>
+                    <container-dialog id="NewContentDialog" button-text="Add Content">
+                        <form-single name="NewContentForm" transition="createContent">
                             <field name="workEffortId"><default-field><hidden/></default-field></field>
-                            <field name="partyId" from="ec.user.userAccount.partyId"><default-field><hidden/></default-field></field>
-                            <field name="comments"><default-field><text-area cols="100" rows="3"/></default-field></field>
-                            <!-- NOTE: no fromDate default on server side so if left blank is more accurate time of form submit (was: from="ec.user.nowTimestamp") -->
-                            <field name="fromDate"><default-field title="From" tooltip="Optional, defaults to now"><date-time minute-stepping="1"/></default-field></field>
-                            <field name="submitButton"><default-field title="Clock In"><submit/></default-field></field>
+                            <field name="contentTypeEnumId"><default-field title="Content Type">
+                                <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                    <set field="enumTypeId" value="WorkEffortContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                            </default-field></field>
+                            <field name="contentFile"><default-field><file/></default-field></field>
+                            <field name="description"><default-field><text-line size="60"/></default-field></field>
+                            <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
                         </form-single>
                     </container-dialog>
-                </widgets><fail-widgets>
-                    <link id="ClockOutLink" url="../EditTimeEntries" text="Clock Out" btn-type="success"/>
-                </fail-widgets></section>
-            </box-toolbar><box-body>
-                <container><label text="${ec.l10n.localize('Project')}: " type="strong"/></container>
-                <link text="${project.workEffortId} - ${project.workEffortName}" url="projectSummary" link-type="anchor" condition="project != null">
-                    <parameter name="workEffortId" from="project.workEffortId"/><parameter name="rootWorkEffortId" from="project.workEffortId"/></link>
-
-                <section name="MilestoneSection" condition="milestone"><widgets>
-                    <container><label text="${ec.l10n.localize('Milestone')}: " type="strong"/></container>
-                    <link text="${milestone.workEffortId} - ${milestone.workEffortName}" url="milestoneSummary" link-type="anchor">
-                        <parameter name="milestoneWorkEffortId" from="milestone.workEffortId"/></link>
-                </widgets></section>
-                <section name="ParentTaskSection" condition="parentTask"><widgets>
-                    <container><label text="${ec.l10n.localize('Parent Task')}: " type="strong"/></container>
-                    <link text="${parentTask.workEffortId} - ${parentTask.workEffortName}" url="taskSummary" link-type="anchor">
-                        <parameter name="workEffortId" from="parentTask.workEffortId"/></link>
-                </widgets></section>
-
-                <container><label text="${ec.l10n.localize('Priority')}: " type="strong"/><label text="${task.priority || ''}"/></container>
-                <container><label text="Purpose: " type="strong"/><label text="${purposeEnum?.description ?? ''}"/></container>
-                <container><label text="${ec.l10n.localize('Status')}: " type="strong"/>
-                    <editable id="TaskStatus" text="${currentStatus?.description ?? ''}" transition="updateTaskStatus"
-                            parameter-name="statusId" widget-type="select">
-                        <parameter name="workEffortId" from="task.workEffortId"/>
-                        <editable-load transition="getTaskStatuses"/>
-                    </editable>
-                </container>
-                <container><label text="${ec.l10n.localize('Resolution')}: " type="strong"/>
-                    <editable id="TaskResolution" text="${resolutionEnum?.description||''}" transition="updateTaskResolution"
-                            parameter-name="resolutionEnumId" widget-type="select">
-                        <parameter name="workEffortId" from="task.workEffortId"/>
-                        <editable-load transition="getTaskResolutions"/>
-                    </editable>
-                </container>
-                <container><label text="${ec.l10n.localize('Due Date')}: " type="strong"/><label text="${ec.l10n.format(task.estimatedCompletionDate, 'yyyy-MM-dd')}"/></container>
-                <container><label text="${ec.l10n.localize('Estimated Hours')}: " type="strong"/><label text="${ec.l10n.format(task.estimatedWorkTime, '0.00')}"/></container>
-                <container><label text="${ec.l10n.localize('Actual Hours')}: " type="strong"/><label text="${ec.l10n.format(task.actualWorkTime, '0.00')}"/></container>
-                <container><label text="${ec.l10n.localize('Remaining Hours')}: " type="strong"/><label text="${ec.l10n.format(task.remainingWorkTime, '0.00')}"/></container>
-                <container><label text="Act/Est: " type="strong"/>
-                    <label text="${ec.l10n.format(toDecimal(task.actualWorkTime ?? 0).multiply(100).divide(task.estimatedWorkTime), '0.00')}%" condition="toNumber(task.estimatedWorkTime)"/></container>
-                <container><label text="Act+Rem/Est: " type="strong"/>
-                    <label text="${ec.l10n.format(toDecimal(task.actualWorkTime ?? 0).add(task.remainingWorkTime ?? 0).multiply(100).divide(task.estimatedWorkTime), '0.00')}%" condition="toNumber(task.estimatedWorkTime)"/></container>
-                <container><label text="Last Updated: " type="strong"/><label text="${ec.l10n.format(task.lastUpdatedStamp, null)}"/></container>
-            </box-body></container-box>
-
-            <container-box><box-header title="Assignments"/><box-body>
-                <section-iterate name="TaskAssignList" list="weapdList" entry="weapd">
-                    <actions>
-                        <entity-find-one entity-name="mantle.party.RoleType" value-field="roleType" cache="true">
-                            <field-map field-name="roleTypeId" from="weapd.roleTypeId"/></entity-find-one>
-                        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true">
-                            <field-map field-name="statusId" from="weapd.statusId"/></entity-find-one>
-                    </actions>
-                    <widgets>
-                        <container style="shaded-area">
-                            <container><link url="editParty" link-type="anchor" parameter-map="{partyId:weapd.partyId}"
-                                    text="${weapd.firstName||''} ${weapd.lastName||''} ${weapd.organizationName||''}"/></container>
-                            <label text="${roleType?.description||'N/A'} - ${statusItem?.description||'N/A'}" type="div"/>
-                            <!--
-                            <section name="AssignNotificationSection"><condition><expression>weapd.partyTypeEnumId=="PtyPerson"</expression></condition>
-                                <widgets><label text="Notifications? ${weapd.receiveNotifications?:'N'}" type="p"/></widgets>
-                            </section>
-                            -->
+                </box-toolbar><box-body>
+                    <section-iterate name="ContentIterateSection" list="contentList" entry="content"><actions>
+                        <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
+                            <field-map field-name="userId" from="content.userId"/></entity-find-one>
+                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="contentTypeEnum">
+                            <field-map field-name="enumId" from="content.contentTypeEnumId"/></entity-find-one>
+                    </actions><widgets>
+                        <container>
+                            <container><label text="${contentTypeEnum?.description||'No Type'}" type="strong"/></container>
+                            <link url="downloadContent" condition="content.contentLocation"
+                                  parameter-map="{workEffortContentId:content.workEffortContentId}"
+                                  text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
+                            <container-dialog id="UpdateContentContainer" button-text="Edit Content">
+                                <form-single name="UpdateContentForm" transition="updateContent" map="content">
+                                    <field name="workEffortContentId"><default-field><hidden/></default-field></field>
+                                    <field name="workEffortId"><default-field><hidden/></default-field></field>
+                                    <field name="contentTypeEnumId"><default-field title="Content Type">
+                                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                            <set field="enumTypeId" value="WorkEffortContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                                    </default-field></field>
+                                    <field name="contentFile"><default-field><file/></default-field></field>
+                                    <field name="description"><default-field><text-line size="60"/></default-field></field>
+                                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                                </form-single>
+                            </container-dialog>
+                            <container><label condition="paua" text="By ${ec.resource.expand('UsernameTemplate','',Object.assign({}, paua, {userId:content.userId}))} at ${ec.l10n.format(content.contentDate, 'yyyy-MM-dd HH:mm')}"/></container>
+                            <label text="${content.description || 'No Description'}" type="p"/>
                         </container>
-                    </widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-            <container-box><box-header title="Time Entries"/><box-body>
-                <section-iterate name="TimeEntryList" list="timeEntryList" entry="timeEntry">
-                    <actions>
-                        <entity-find-one entity-name="mantle.party.PersonAndUserAccount" value-field="paua">
-                            <field-map field-name="partyId" from="timeEntry.partyId"/></entity-find-one>
-                    </actions>
-                    <widgets>
-                        <label text="&#8226; ${ec.l10n.format(timeEntry.hours, '0.00')}${timeEntry.hours != null ? 'h' : 'OPEN'} at ${ec.l10n.format(timeEntry.fromDate, '')} by ${paua.firstName} ${paua.lastName} ${paua.username ? '(' + paua.username + ')' :''}"
-                                type="div" style="${timeEntry.hours != null ? '' : 'text-strong'}"/>
-                    </widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-        </row-col><row-col md="6">
-
-            <container>
-                <editable id="TaskName" text="${task.workEffortName||''}" transition="updateTaskField"
-                        parameter-name="workEffortName" type="h4"/>
-            </container>
-            <editable id="TaskDescription" text="${task.description||''}" transition="updateTaskField" type="pre"
-                    parameter-name="description"/>
-
-            <container-box><box-header title="Comments"/><box-toolbar>
-                <container-dialog id="AddCommentDialog" button-text="Add Comment">
-                    <form-single name="AddCommentForm" transition="addComment">
-                        <field name="workEffortId"><default-field><hidden/></default-field></field>
-                        <field name="subject"><default-field><text-line/></default-field></field>
-                        <field name="body"><default-field title="Comment"><text-area rows="10"/></default-field></field>
-                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
-            </box-toolbar><box-body>
-                <section-iterate name="CommentList" list="commEventDetailList" entry="commEventDetail"><actions>
-                    <set field="uniqueExtension" from="commEventDetail_index"/>
-                    <entity-find-one entity-name="mantle.party.Person" value-field="fromPerson" cache="true">
-                        <field-map field-name="partyId" from="commEventDetail.fromPartyId"/>
-                    </entity-find-one>
-                    <entity-find entity-name="mantle.party.communication.CommunicationEvent" list="childCeList">
-                        <econdition field-name="rootCommEventId" from="commEventDetail.communicationEventId"/>
-                        <order-by field-name="entryDate"/>
-                    </entity-find>
-                </actions><widgets>
-                    <container style="task-comment">
-                        <label text="${commEventDetail.subject}" type="strong"/>
-                        <label text="from ${fromPerson ? fromPerson.firstName + ' ' + fromPerson?.lastName : 'Unknown'}" type="span"/>
-                        <label text="at ${ec.l10n.format(commEventDetail.entryDate, 'yyyy-MM-dd HH:mm')}" type="span"/>
-                        <dynamic-dialog id="ReplyCommentContainer${uniqueExtension}" button-text="Reply" transition="TaskCommentReply">
-                            <parameter name="parentCommEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
-                        <dynamic-dialog id="EditCommentContainer${uniqueExtension}" button-text="Edit" transition="TaskCommentUpdate">
-                            <parameter name="communicationEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
-                        <link text="Delete" url="deleteComment" parameter-map="{workEffortId:workEffortId,
-                                    communicationEventId:commEventDetail.communicationEventId}"
-                                confirmation="Delete comment ${commEventDetail.subject}?"/>
-
-                        <label text="${commEventDetail.body}" type="pre"/>
-
-                        <section name="ChildNestedComments">
-                            <condition><expression>childCeList</expression></condition>
-                            <actions><set field="currentCe" from="commEventDetail"/></actions>
-                            <widgets><include-screen location="component://mr-marble/screen/SimpleScreens/Task/TaskSummary/TaskCommentNested.xml"/></widgets>
-                        </section>
-                    </container>
-                </widgets></section-iterate>
-            </box-body></container-box>
-
-        </row-col><row-col md="3">
-
-            <container-box><box-header title="Status History"/><box-body>
-                <section-iterate name="StatusHistoryList" list="statusHistoryList" entry="statusHistory">
-                    <actions>
-                        <entity-find-one entity-name="moqui.security.UserAccount" value-field="userAccount">
-                            <field-map field-name="userId" from="statusHistory?.changedByUserId"/></entity-find-one>
-                        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="oldStatusItem" cache="true">
-                            <field-map field-name="statusId" from="statusHistory?.oldValueText"/></entity-find-one>
-                        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true">
-                            <field-map field-name="statusId" from="statusHistory?.newValueText"/></entity-find-one>
-                    </actions>
-                    <widgets>
-                        <label text="${oldStatusItem ? oldStatusItem.description + ' to ' : ''}${statusItem?.description}${(userAccount?.username ? ' by ' + userAccount.username : '')} at ${ec.l10n.format(statusHistory.changedDate, 'yyyy-MM-dd HH:mm')}" type="div"/>
-                    </widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-            <container-box><box-header title="Child Tasks"/><box-toolbar>
-                <section name="NewChildTaskSection">
-                    <actions>
-                        <set field="rootWorkEffortId" from="task.rootWorkEffortId"/>
-                        <set field="milestoneWorkEffortId" from="milestone?.workEffortId"/>
-                        <set field="parentWorkEffortId" from="workEffortId"/>
-                        <entity-find entity-name="mantle.work.effort.WorkEffortAndParty" list="myProjectList">
-                            <econditions combine="or">
-                                <econdition field-name="visibilityEnumId" operator="in" value="WevGeneral,WevAllUsers"/>
-                                <econditions><date-filter/><econdition field-name="partyId" from="ec.user.userAccount.partyId"/></econditions>
-                            </econditions>
-                            <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
-                            <order-by field-name="workEffortId"/>
-                        </entity-find>
-                    </actions>
-                    <widgets>
-                        <container-dialog id="NewChildTaskContainer" button-text="New Child Task">
-                            <form-single name="NewChildTaskForm" transition="createTask"
-                                    extends="component://mr-marble/screen/SimpleScreens/Task/FindTask.xml#NewTaskForm">
-                            </form-single>
-                        </container-dialog>
-                    </widgets>
-                </section>
-            </box-toolbar><box-body>
-                <section-iterate name="TaskChildList" list="childTaskList" entry="childTask">
-                    <actions>
-                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="childPurpose" cache="true">
-                            <field-map field-name="enumId" from="childTask.purposeEnumId"/></entity-find-one>
-                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="childResolution" cache="true">
-                            <field-map field-name="enumId" from="childTask.resolutionEnumId"/></entity-find-one>
-                    </actions>
-                    <widgets>
-                        <container><!--  style="shaded-area" -->
-                            <link text="${childTask.workEffortId} - ${childTask.workEffortName}" url="taskSummary" link-type="anchor">
-                                <parameter name="workEffortId" from="childTask.workEffortId"/>
-                            </link>
-                            <label text="${[childTask.statusDescription, childTask.priority ? 'P ' + childTask.priority : null, childResolution?.description, childPurpose?.description].filter(it => it).join(' - ')}" type="div"/>
-                        </container>
-                    </widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-
-            <container-box><box-header title="Related"/><box-body>
-                <section-iterate name="TaskRelatedToList" list="relatedToList" entry="relatedTo">
-                    <actions>
-                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="assocType" cache="true">
-                            <field-map field-name="enumId" from="relatedTo.workEffortAssocTypeEnumId"/></entity-find-one>
-                    </actions>
-                    <widgets>
-                        <container style="shaded-area">
-                            <label text="This ${assocType.description}" type="div"/>
-                            <link text="${relatedTo.toWorkEffortId} - ${relatedTo.workEffortName}" url="taskSummary" link-type="anchor">
-                                <parameter name="workEffortId" from="relatedTo.toWorkEffortId"/></link>
-                        </container>
-                    </widgets>
-                </section-iterate>
-                <section-iterate name="TaskRelatedFromList" list="relatedFromList" entry="relatedFrom">
-                    <actions>
-                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="assocType" cache="true">
-                            <field-map field-name="enumId" from="relatedFrom.workEffortAssocTypeEnumId"/></entity-find-one>
-                    </actions>
-                    <widgets>
-                        <container style="shaded-area">
-                            <link text="${relatedFrom.fromWorkEffortId} - ${relatedFrom.workEffortName}" url="taskSummary" link-type="anchor">
-                                <parameter name="workEffortId" from="relatedFrom.fromWorkEffortId"/></link>
-                            <label text="${assocType.description} This" type="div"/>
-                        </container>
-                    </widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-            <container-box><box-header title="Requests"/><box-body>
-                <section-iterate name="TaskRequestList" list="werdList" entry="werd">
-                    <actions>
-                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="requestType" cache="true">
-                            <field-map field-name="enumId" from="werd.requestTypeEnumId"/></entity-find-one>
-                        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true">
-                            <field-map field-name="statusId" from="werd.statusId"/></entity-find-one>
-                    </actions>
-                    <widgets>
-                        <container style="">
-                            <link text="${werd.requestId} - ${werd.requestName}" url="editRequest" link-type="anchor">
-                                <parameter name="requestId" from="werd.requestId"/></link>
-                            <label text="${requestType.description} - ${statusItem.description}" type="div"/>
-                        </container>
-                    </widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-            <container-box><box-header title="Wiki Pages"/><box-body>
-                <section-iterate name="TaskWikiPageList" list="wpaweList" entry="wpawe">
-                    <widgets><container>
-                        <!-- NOTE: cannot use sparse paths along with extra path elements for screens like wiki.xml that allow extra paths, limit of current sparse path resolution approach -->
-                        <link text="${wpawe.wikiSpaceId}" url="/apps/${appRoot}/Wiki/wiki/${wpawe.wikiSpaceId}" link-type="anchor"/>
-                        <link text="/${wpawe.pagePath}" url="/apps/${appRoot}/Wiki/wiki/${wpawe.wikiSpaceId}/${wpawe.pagePath||''}" link-type="anchor"/>
-                    </container></widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-            <container-box><box-header title="Commits"/><box-body>
-                <section-iterate name="TaskGitCommitList" list="gitCommitList" entry="gitCommit">
-                    <widgets><container>
-                        <link text="${gitCommit.commitId.substring(0, 10)}" url="gitCommit" link-type="anchor">
-                            <parameter name="repositoryId" from="gitCommit.repositoryId"/>
-                            <parameter name="commitId" from="gitCommit.commitId"/></link>
-                        <label text=" ${gitCommit.summary ?? ''}"/>
-                        <label text="${gitCommit.authorName ?? ''} ${gitCommit.commitDate ? ec.l10n.format(gitCommit.commitDate, 'yyyy-MM-dd HH:mm') : ''} in ${gitCommit.repositoryId}" type="div"/>
-                    </container></widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-            <container-box><box-header title="Branches and Tags"/><box-body>
-                <section-iterate name="TaskGitRefList" list="gitRefList" entry="gitRef">
-                    <widgets><container>
-                        <label text="${gitRef.refType == 'tag' ? 'tag' : 'branch'} ${gitRef.refName.replace('refs/heads/', '').replace('refs/tags/', '')}"/>
-                        <link text=" ${gitRef.objectId?.substring(0, 10) ?? ''}" url="gitCommit" link-type="anchor" condition="gitRef.objectId">
-                            <parameter name="repositoryId" from="gitRef.repositoryId"/>
-                            <parameter name="commitId" from="gitRef.objectId"/></link>
-                        <label text="in ${gitRef.repositoryId}" type="div"/>
-                    </container></widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-            <container-box><box-header title="Content"/><box-toolbar>
-                <container-dialog id="NewContentDialog" button-text="Add Content">
-                    <form-single name="NewContentForm" transition="createContent">
-                        <field name="workEffortId"><default-field><hidden/></default-field></field>
-                        <field name="contentTypeEnumId"><default-field title="Content Type">
-                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                                <set field="enumTypeId" value="WorkEffortContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
-                        </default-field></field>
-                        <field name="contentFile"><default-field><file/></default-field></field>
-                        <field name="description"><default-field><text-line size="60"/></default-field></field>
-                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
-            </box-toolbar><box-body>
-                <section-iterate name="ContentIterateSection" list="contentList" entry="content"><actions>
-                    <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
-                        <field-map field-name="userId" from="content.userId"/></entity-find-one>
-                    <entity-find-one entity-name="moqui.basic.Enumeration" value-field="contentTypeEnum">
-                        <field-map field-name="enumId" from="content.contentTypeEnumId"/></entity-find-one>
-                </actions><widgets>
-                    <container>
-                        <container><label text="${contentTypeEnum?.description||'No Type'}" type="strong"/></container>
-                        <link url="downloadContent" condition="content.contentLocation"
-                              parameter-map="{workEffortContentId:content.workEffortContentId}"
-                              text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
-                        <container-dialog id="UpdateContentContainer" button-text="Edit Content">
-                            <form-single name="UpdateContentForm" transition="updateContent" map="content">
-                                <field name="workEffortContentId"><default-field><hidden/></default-field></field>
-                                <field name="workEffortId"><default-field><hidden/></default-field></field>
-                                <field name="contentTypeEnumId"><default-field title="Content Type">
-                                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                                        <set field="enumTypeId" value="WorkEffortContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
-                                </default-field></field>
-                                <field name="contentFile"><default-field><file/></default-field></field>
-                                <field name="description"><default-field><text-line size="60"/></default-field></field>
-                                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                            </form-single>
-                        </container-dialog>
-                        <container><label condition="paua" text="By ${ec.resource.expand('UsernameTemplate','',Object.assign({}, paua, {userId:content.userId}))} at ${ec.l10n.format(content.contentDate, 'yyyy-MM-dd HH:mm')}"/></container>
-                        <label text="${content.description || 'No Description'}" type="p"/>
-                    </container>
-                </widgets></section-iterate>
-            </box-body></container-box>
-
-        </row-col></container-row>
+                    </widgets></section-iterate>
+                </box-body></container-box>
+            </row-col></container-row>
+        </widgets></section>
     </widgets>
 </screen>

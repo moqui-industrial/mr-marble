@@ -24,6 +24,12 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- a few reads a request, kept for the request (template/party/RecordScope.js) -->
             <if condition="ec.resource.script('component://mr-marble/template/party/RecordScope.js').taskHidden(workEffortId)">
                 <return error="true" message="RECORD_UNAVAILABLE: Task ${workEffortId} is not available"/></if>
+            <!-- and a task the user may not see (get#TaskAccess: a task of a project the user does not see, a Restricted one of
+                others; MR-Upgrade §6.1) -->
+            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardTask" disable-authz="true"/>
+            <if condition="guardTask?.workEffortTypeEnumId == 'WetTask' &amp;&amp;
+                    !ec.resource.script('component://mr-marble/template/work/WorkScreens.js').access(workEffortId, guardTask.rootWorkEffortId).visible">
+                <return error="true" message="RECORD_UNAVAILABLE: Task ${workEffortId} is not available"/></if>
         </if>
     </always-actions>
 
@@ -34,6 +40,10 @@ along with this software (see the LICENSE.md file). If not, see
         </if>
     </actions>
     <widgets>
+        <!-- the record for the shell, here so that each of the record's tabs has it -->
+        <section name="RecordContext" condition="task != null"><widgets>
+            <context record-entity="mantle.work.effort.WorkEffort" record-id="${workEffortId}" title="Task ${workEffortId}${task.workEffortName ? ': ' + task.workEffortName : ''}"/>
+        </widgets></section>
         <label text="Task ${task.workEffortId} - ${task.workEffortName}" type="strong" condition="task != null"/>
         <subscreens-panel id="task-panel" type="tab"/>
     </widgets>

@@ -18,13 +18,27 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="workEffortId" required="true"/>
 
+    <!-- a dependency through Mantle's add#TaskDependency and remove#TaskDependency (the loop and tree checks; MR-Upgrade §6.1);
+        another relation, which Mantle has no service of, by one who may change the task (get#TaskAccess) -->
     <transition name="addRelated">
-        <service-call name="create#mantle.work.effort.WorkEffortAssoc" in-map="Object.assign({}, context, {workEffortId:fromWorkEffortId})"/>
-        <default-response url="."/>
+        <actions><script><![CDATA[
+            if (workEffortAssocTypeEnumId === 'WeatDependsOn') ec.service.sync().name('mantle.work.TaskServices.add#TaskDependency')
+                    .parameters({workEffortId: fromWorkEffortId, toWorkEffortId: toWorkEffortId}).call()
+            else if (ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(fromWorkEffortId))
+                ec.service.sync().name('create#mantle.work.effort.WorkEffortAssoc').parameters({workEffortId: fromWorkEffortId, toWorkEffortId: toWorkEffortId,
+                    workEffortAssocTypeEnumId: workEffortAssocTypeEnumId, fromDate: ec.user.nowTimestamp}).call()
+        ]]></script></actions>
+        <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="deleteRelated">
-        <service-call name="delete#mantle.work.effort.WorkEffortAssoc" in-map="Object.assign({}, context, {workEffortId:fromWorkEffortId})"/>
-        <default-response url="."/>
+        <actions><script><![CDATA[
+            if (workEffortAssocTypeEnumId === 'WeatDependsOn') ec.service.sync().name('mantle.work.TaskServices.remove#TaskDependency')
+                    .parameters({workEffortId: fromWorkEffortId, toWorkEffortId: toWorkEffortId}).call()
+            else if (ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(fromWorkEffortId))
+                ec.service.sync().name('delete#mantle.work.effort.WorkEffortAssoc').parameters({workEffortId: fromWorkEffortId, toWorkEffortId: toWorkEffortId,
+                    workEffortAssocTypeEnumId: workEffortAssocTypeEnumId, fromDate: fromDate}).call()
+        ]]></script></actions>
+        <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="taskSummary"><default-response url="../TaskSummary"/></transition>
 
@@ -38,6 +52,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <actions>
         <set field="mainWorkEffortId" from="workEffortId"/>
+        <!-- the projects the user sees (get#VisibleProjectInfo) -->
+        <set field="myProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectList()"/>
         <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="task"/>
         <entity-find entity-name="mantle.work.effort.WorkEffortAssocAndTo" list="relatedToList">
             <econdition field-name="fromWorkEffortId" from="workEffortId"/>
@@ -67,16 +83,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </entity-options>
                     </drop-down></default-field></field>
                     <field name="rootWorkEffortId"><default-field title="Project"><drop-down>
-                        <entity-options key="${workEffortId}" text="${workEffortId}: ${workEffortName}">
-                            <entity-find entity-name="WorkEffortAndParty">
-                                <econditions combine="or">
-                                    <econdition field-name="visibilityEnumId" operator="in" value="WevGeneral,WevAllUsers"/>
-                                    <econditions><date-filter/><econdition field-name="partyId" from="ec.user.userAccount.partyId"/></econditions>
-                                </econditions>
-                                <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
-                                <order-by field-name="workEffortId"/>
-                            </entity-find>
-                        </entity-options>
+                        <list-options list="myProjectList" key="${workEffortId}" text="${workEffortId}: ${workEffortName}"/>
                     </drop-down></default-field></field>
                     <field name="toWorkEffortId"><default-field title="To Task">
                         <drop-down>
@@ -94,16 +101,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="toWorkEffortId" from="workEffortId"><default-field><hidden/></default-field></field>
 
                     <field name="rootWorkEffortId"><default-field title="Project"><drop-down>
-                        <entity-options key="${workEffortId}" text="${workEffortId}: ${workEffortName}">
-                            <entity-find entity-name="WorkEffortAndParty">
-                                <econditions combine="or">
-                                    <econdition field-name="visibilityEnumId" operator="in" value="WevGeneral,WevAllUsers"/>
-                                    <econditions><date-filter/><econdition field-name="partyId" from="ec.user.userAccount.partyId"/></econditions>
-                                </econditions>
-                                <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
-                                <order-by field-name="workEffortId"/>
-                            </entity-find>
-                        </entity-options>
+                        <list-options list="myProjectList" key="${workEffortId}" text="${workEffortId}: ${workEffortName}"/>
                     </drop-down></default-field></field>
                     <field name="fromWorkEffortId"><default-field title="From Task">
                         <drop-down>
@@ -136,7 +134,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="workEffortAssocTypeEnumId">
                 <default-field title="Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>
-            <field name="toWorkEffortId"><default-field title="To ID"><display text=""/>
+            <field name="toWorkEffortId"><default-field title="To ID"><display text=" "/>
                 <link text="${toWorkEffortId}" url="taskSummary" link-type="anchor"><parameter name="workEffortId" from="toWorkEffortId"/></link>
             </default-field></field>
             <field name="workEffortName"><default-field title="To Name"><display/></default-field></field>
@@ -150,7 +148,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="workEffortId" from="mainWorkEffortId"><default-field><hidden/></default-field></field>
             <field name="toWorkEffortId"><default-field><hidden/></default-field></field>
 
-            <field name="fromWorkEffortId"><default-field title="From ID"><display text=""/>
+            <field name="fromWorkEffortId"><default-field title="From ID"><display text=" "/>
                 <link text="${fromWorkEffortId}" url="taskSummary" link-type="anchor"><parameter name="workEffortId" from="fromWorkEffortId"/></link>
             </default-field></field>
             <field name="workEffortName"><default-field title="From Name"><display/></default-field></field>

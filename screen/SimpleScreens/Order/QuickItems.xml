@@ -13,7 +13,9 @@ along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
-        default-menu-title="Quick Items" default-menu-index="3">
+        default-menu-title="Quick Items" default-menu-index="3" default-menu-include="false">
+    <!-- Order Detail's Quick items dialog (MR-Upgrade §5.4: the order's three tabs are one page); its forms answer with the
+        order, the category's choice opening the dialog again -->
 
     <parameter name="orderId" from="orderId || orderId_0" required="true"/>
     <parameter name="orderPartSeqId" from="orderPartSeqId || orderPartSeqId_0"/>
@@ -24,8 +26,13 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="setItemQuantities">
         <service-call name="mantle.order.OrderServices.add#OrderProductQuantity" multi="true"
                 in-map="Object.assign({}, context, {addToQuantity:false, requireInventory:false, quantity:0, customerPartyId:null})"/>
-        <actions><log message="Order ${orderId} setItemQuantities parameters: ${ec.web.requestParameters}"/></actions>
-        <default-response url="."/>
+        <default-response url="//${appRoot}/Order/OrderDetail"><parameter name="orderId"/></default-response>
+    </transition>
+    <transition name="selectQuickItems">
+        <default-response url="//${appRoot}/Order/OrderDetail">
+            <parameter name="orderId"/><parameter name="quickPartSeqId" from="orderPartSeqId"/><parameter name="productCategoryId"/>
+            <parameter name="_openDialog" value="QuickItemsDialog"/>
+        </default-response>
     </transition>
 
     <actions>
@@ -98,8 +105,9 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
 
     <widgets>
+        <context record-entity="mantle.order.OrderHeader" record-id="${orderId}" title="Order ${orderId}${orderHeader?.orderName ? ': ' + orderHeader.orderName : ''}"/>
         <!-- not needed, now in tab: <link url="../OrderDetail" text="Back to Order ${orderId}"/> -->
-        <form-single name="QuickItemOptions" transition=".">
+        <form-single name="QuickItemOptions" transition="selectQuickItems">
             <field name="orderId"><default-field><hidden/></default-field></field>
             <field name="orderByField"><default-field><hidden/></default-field></field>
             <field name="orderPartSeqId"><default-field title="Order Part"><drop-down>

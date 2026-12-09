@@ -18,7 +18,12 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editTransaction"><default-response url="../EditTransaction"/></transition>
     <transition name="findTransactionEntry"><default-response url="../FindTransactionEntry"/></transition>
 
-    <transition name="createAcctgTrans"><service-call name="mantle.ledger.LedgerServices.create#AcctgTrans"/>
+    <!-- a new journal entry is a draft of Mantle's journal editor (GL posting in the organization; its lines and posting on
+        Edit Transaction) -->
+    <transition name="createAcctgTrans"><service-call name="mantle.ledger.JournalServices.store#DraftEntry"
+            in-map="{organizationPartyId:organizationPartyId, acctgTransTypeEnumId:acctgTransTypeEnumId,
+                transactionDate:transactionDate, amountUomId:amountUomId, glJournalId:glJournalId || null,
+                description:description || null}"/>
         <default-response url="../EditTransaction"/></transition>
 
     <transition name="editInvoice"><default-response url="../../Invoice/EditInvoice"/></transition>
@@ -27,66 +32,138 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
+    <!-- The selected transactions (row-selection, MR-Upgrade §5.3): each posted on its own, in a transaction of its own, with
+        a message for each, through post#AcctgTrans as Edit Transaction posts one (it verifies the transaction and refuses a
+        closed period and a user without GL posting authority); one already posted is refused here. -->
+    <transition name="actOnSelected">
+        <parameter name="selectedAcctgTransIds"/><parameter name="selectedAction"/><parameter name="keep"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const items = []
+            if (selectedAction !== 'post') {
+                ec.message.addError(`No action ${selectedAction} on transactions`)
+            } else {
+                for (const acctgTransId of selection.keys(selectedAcctgTransIds)) {
+                    const label = `Transaction ${acctgTransId}`
+                    const trans = ec.entity.find('mantle.ledger.transaction.AcctgTrans').condition('acctgTransId', acctgTransId)
+                        .selectField('acctgTransId,isPosted').one()
+                    if (trans == null) items.push({label, refused: 'not found'})
+                    else if (trans.isPosted === 'Y') items.push({label, refused: 'it is posted'})
+                    else items.push({label, service: 'mantle.ledger.LedgerServices.post#AcctgTrans', parameters: {acctgTransId}})
+                }
+                selection.run(items, 'posted')
+            }
+            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindTransaction')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
+
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
+    <actions>
+        <!-- the queues (saved finds) with their counts, the quick filter's condition and the find kept by the selected-row
+            actions (template/basic/ListFind.js) -->
+        <script><![CDATA[
+            const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            queueLinks = listFind.queueLinks([{id: 'MARBLE_TX_UNPOSTED', label: 'Not posted'}], formListFindId,
+                (id) => listFind.queueFind('mantle.ledger.transaction.AcctgTrans', id, {keyFields: 'acctgTransId'}).count(), {cacheName: 'FindTransaction'})
+            acctgTransListCondition = listFind.quickCondition(quickFilter, ['acctgTransId', 'description', 'invoiceId', 'paymentId', 'shipmentId'],
+                ['otherPartyId'])
+            keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
+        ]]></script>
+    </actions>
     <widgets>
-        <link url="findTransactionEntry" text="Find Entries"/>
-        <container-dialog id="CreateTxDialog" button-text="New Transaction">
-            <form-single name="CreateAcctgTrans" transition="createAcctgTrans">
-                <field name="acctgTransTypeEnumId"><default-field title="TX Type">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="AcctgTransType"/></widget-template-include>
-                </default-field></field>
+        <!-- one line: the queues, then the quick filter, New and the entries (MR-Upgrade §5.3) -->
+        <container-row id="TransactionListHead"><row-col lg="7" md="6">
+            <container id="TransactionQueues" style="row">
+                <section-iterate name="TransactionQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+        </row-col><row-col lg="5" md="6" style="text-right">
+            <container id="TransactionListTools" style="row">
+                <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
+                    <field name="quickFilter"><default-field title="TX, invoice, payment or party"><text-line size="24"/></default-field></field>
+                    <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+                <link url="findTransactionEntry" text="Find Entries"/>
+                <container-dialog id="CreateTxDialog" button-text="New Transaction">
+                    <form-single name="CreateAcctgTrans" transition="createAcctgTrans">
+                        <field name="acctgTransTypeEnumId"><default-field title="TX Type">
+                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                <set field="enumTypeId" value="AcctgTransType"/></widget-template-include>
+                        </default-field></field>
 
-                <field name="organizationPartyId"><default-field title="Organization">
-                    <drop-down><entity-options key="${partyId}" text="PartyNameTemplate">
-                        <entity-find entity-name="mantle.party.PartyDetailAndRole">
-                            <econdition field-name="roleTypeId" value="OrgInternal"/>
-                            <econdition field-name="disabled" value="N" or-null="true"/>
-                            <order-by field-name="organizationName"/></entity-find>
-                    </entity-options></drop-down>
-                </default-field></field>
-                <field name="transactionDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
+                        <field name="organizationPartyId"><default-field title="Organization">
+                            <drop-down><entity-options key="${partyId}" text="PartyNameTemplate">
+                                <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                    <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                    <econdition field-name="disabled" value="N" or-null="true"/>
+                                    <order-by field-name="organizationName"/></entity-find>
+                            </entity-options></drop-down>
+                        </default-field></field>
+                        <field name="transactionDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
 
-                <field name="amountUomId"><default-field title="Currency">
-                    <drop-down no-current-selected-key="USD"><entity-options key="${uomId}" text="UomNameTemplate">
-                        <entity-find entity-name="moqui.basic.Uom">
-                            <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/>
-                            <order-by field-name="description"/>
-                        </entity-find>
-                    </entity-options></drop-down>
-                </default-field></field>
-                <field name="glJournalId"><default-field title="Journal">
-                    <drop-down allow-empty="true">
-                        <entity-options key="${glJournalId}" text="${glJournalName}">
-                            <entity-find entity-name="mantle.ledger.transaction.GlJournal">
-                                <econdition field-name="isPosted" operator="not-equals" value="Y" or-null="true"/>
-                                <order-by field-name="glJournalName"/></entity-find>
-                        </entity-options>
-                    </drop-down>
-                </default-field></field>
+                        <field name="amountUomId"><default-field title="Currency" tooltip="The organization's base currency when left empty">
+                            <drop-down allow-empty="true"><entity-options key="${uomId}" text="UomNameTemplate">
+                                <entity-find entity-name="moqui.basic.Uom">
+                                    <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/>
+                                    <order-by field-name="description"/>
+                                </entity-find>
+                            </entity-options></drop-down>
+                        </default-field></field>
+                        <field name="glJournalId"><default-field title="Journal">
+                            <drop-down allow-empty="true">
+                                <entity-options key="${glJournalId}" text="${glJournalName}">
+                                    <entity-find entity-name="mantle.ledger.transaction.GlJournal">
+                                        <econdition field-name="isPosted" operator="not-equals" value="Y" or-null="true"/>
+                                        <order-by field-name="glJournalName"/></entity-find>
+                                </entity-options>
+                            </drop-down>
+                        </default-field></field>
 
-                <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
+                        <field name="description"><default-field><text-line size="50"/></default-field></field>
 
+                        <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </container>
+        </row-col></container-row>
+
+        <!-- One line a row (MR-Upgrade §5.3): id, date, type, posted, the parties, the total; the rest in the column picker -->
         <form-list name="TransactionList" list="acctgTransList" skip-form="true" header-dialog="true" select-columns="true"
-                   saved-finds="true" show-csv-button="true" show-xlsx-button="true">
+                   saved-finds="true" show-csv-button="true" show-xlsx-button="true" row-open-field="acctgTransId">
             <entity-find entity-name="mantle.ledger.transaction.AcctgTrans" list="acctgTransList">
+                <!-- the quick filter finds in every date -->
                 <search-form-inputs default-order-by="-transactionDate">
-                    <default-parameters transactionDate_poffset="-1" transactionDate_period="30d"/></search-form-inputs>
+                    <default-parameters transactionDate_poffset="${quickFilter ? '' : '-1'}" transactionDate_period="${quickFilter ? '' : '30d'}"/></search-form-inputs>
+                <econdition-object field="acctgTransListCondition"/>
+                <select-field field-name="amountUomId"/>
             </entity-find>
             <row-actions>
                 <service-call name="mantle.ledger.LedgerServices.calculate#AcctgTransTrialBalance"
                         in-map="{acctgTransId:acctgTransId}" out-map="context"/>
             </row-actions>
+            <row-selection id-field="acctgTransId" parameter="selectedAcctgTransIds" list-mode="true">
+                <action><form-single name="PostSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'post'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Post"><submit confirmation="Post the selected transactions to the ledger?"/></default-field></field>
+                </form-single></action>
+            </row-selection>
 
-            <field name="transactionDate"><header-field show-order-by="true"><date-period/></header-field>
-                <default-field><display/></default-field></field>
-            <field name="acctgTransId"><header-field show-order-by="true" title="TX ID"><text-find hide-options="true" default-operator="begins"/></header-field>
+            <field name="transactionDate" print-width="10" print-width-type="characters"><header-field show-order-by="true"><date-period/></header-field>
+                <default-field><display format="yyyy-MM-dd"/></default-field></field>
+            <field name="acctgTransId" print-width="12" print-width-type="characters"><header-field show-order-by="true" title="TX ID"><text-find hide-options="true" default-operator="begins"/></header-field>
                 <default-field><link url="editTransaction" text="${acctgTransId}" link-type="anchor"/></default-field></field>
 
-            <field name="acctgTransTypeEnumId">
+            <field name="acctgTransTypeEnumId" print-width="18" print-width-type="percent">
                 <header-field title="TX Type" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                         <set field="enumTypeId" value="AcctgTransType"/><set field="allowEmpty" value="true"/>
@@ -117,7 +194,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </drop-down></header-field>
                 <default-field><link url="editParty" link-type="anchor" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field>
             </field>
-            <field name="otherPartyId">
+            <field name="otherPartyId" print-width="22" print-width-type="percent">
                 <header-field title="Other Party"><drop-down allow-empty="true">
                     <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field>
                 <default-field><link url="editParty" link-type="anchor" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" condition="otherPartyId"/></default-field>
@@ -142,26 +219,36 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><link url="editTransaction" text="${reverseOfAcctgTransId}" link-type="anchor" condition="reverseOfAcctgTransId"
                         parameter-map="{acctgTransId:reverseOfAcctgTransId}"/></default-field></field>
 
-            <field name="isPosted">
+            <field name="isPosted" print-width="6" print-width-type="characters">
                 <header-field title="Posted" show-order-by="true"><drop-down allow-empty="true"><option key="Y"/><option key="N"/></drop-down></header-field>
                 <default-field><display/></default-field>
             </field>
             <field name="postedDate"><header-field show-order-by="true"><date-period/></header-field>
-                <default-field><display/></default-field></field>
+                <default-field><display format="yyyy-MM-dd"/></default-field></field>
 
-            <field name="debitTotal" align="right"><default-field title="Total"><display currency-unit-field="amountUomId"/></default-field></field>
+            <field name="debitTotal" align="right" show-total="sum" print-width="11" print-width-type="characters"><default-field title="Total">
+                <display currency-unit-field="amountUomId"/></default-field></field>
 
             <field name="find"><header-field title="Find"><submit/></header-field></field>
 
-            <form-list-column><field-ref name="transactionDate"/><field-ref name="acctgTransId"/></form-list-column>
-            <form-list-column><field-ref name="acctgTransTypeEnumId"/><field-ref name="glJournalId"/></form-list-column>
-            <form-list-column><field-ref name="organizationPartyId"/><field-ref name="otherPartyId"/></form-list-column>
-            <form-list-column><field-ref name="description"/></form-list-column>
-            <form-list-column><field-ref name="invoiceId"/><field-ref name="paymentId"/></form-list-column>
-            <form-list-column><field-ref name="assetId"/><field-ref name="shipmentId"/></form-list-column>
-            <form-list-column><field-ref name="reversedByAcctgTransId"/><field-ref name="reverseOfAcctgTransId"/></form-list-column>
-            <form-list-column><field-ref name="isPosted"/><field-ref name="postedDate"/></form-list-column>
-            <form-list-column><field-ref name="debitTotal"/></form-list-column>
+            <columns>
+                <column><field-ref name="acctgTransId"/></column>
+                <column><field-ref name="transactionDate"/></column>
+                <column><field-ref name="acctgTransTypeEnumId"/></column>
+                <column><field-ref name="isPosted"/></column>
+                <column><field-ref name="otherPartyId"/></column>
+                <column><field-ref name="debitTotal"/></column>
+                <column><field-ref name="description"/></column>
+                <column><field-ref name="invoiceId"/></column>
+                <column><field-ref name="paymentId"/></column>
+                <column><field-ref name="glJournalId"/></column>
+                <column><field-ref name="organizationPartyId"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="acctgTransId"/></column>
+                <column><field-ref name="transactionDate"/></column>
+                <column><field-ref name="debitTotal"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

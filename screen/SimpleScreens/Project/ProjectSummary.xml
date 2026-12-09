@@ -65,6 +65,7 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="thruDate" operator="is-null"/><order-by field-name="-linkedDate"/></entity-find>
     </actions>
     <widgets>
+        <context record-entity="mantle.work.effort.WorkEffort" record-id="${workEffortId}" title="Project ${workEffortId}${workEffort?.workEffortName ? ': ' + workEffort.workEffortName : ''}"/>
         <section-iterate name="ActiveProjectSection" list="projectList" entry="project" paginate="true"><actions>
             <service-call name="mantle.work.ProjectServices.get#ProjectStats" in-map="{workEffort:project}" out-map="pstats"/>
             <set field="estimatedCompletePercentString" from="ec.l10n.format(pstats.estimatedCompletePercent, '0')"/>
@@ -72,6 +73,18 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="clientBudgetUsedPercentString" from="ec.l10n.format(pstats.clientBudgetUsedPercent, '0')"/>
             <set field="timeBudgetCompletePercentString" from="ec.l10n.format(pstats.timeBudgetCompletePercent, '0')"/>
             <set field="timeBudgetRemainingPercentString" from="ec.l10n.format(pstats.timeBudgetRemainingPercent, '0')"/>
+            <!-- the bars as text, for the terminal: # done, + left, . the rest, twenty marks for 100% -->
+            <script><![CDATA[
+                const textBar = (done, left) => {
+                    const d = Math.max(0, Math.min(20, Math.round(toNumber(done ?? 0) / 5)))
+                    const l = Math.max(0, Math.min(20 - d, Math.round(toNumber(left ?? 0) / 5)))
+                    return '[' + '#'.repeat(d) + '+'.repeat(l) + '.'.repeat(20 - d - l) + ']'
+                }
+                estimatedBarText = textBar(pstats.estimatedCompletePercent, pstats.estimatedRemainingPercent)
+                timeBudgetBarText = textBar(pstats.timeBudgetCompletePercent, pstats.timeBudgetRemainingPercent)
+                clientBudgetBarText = textBar(pstats.clientBudgetUsedPercent, 0)
+                estimatedCompleteBarText = textBar(pstats.estimatedCompletePercent, 0)
+            ]]></script>
         </actions><widgets>
             <container-box><box-header>
                 <link url="projectSummary" text="${project.workEffortId}"
@@ -93,10 +106,11 @@ along with this software (see the LICENSE.md file). If not, see
                             ]]></text><text type="qvt" template="true"><![CDATA[
                                 <q-linear-progress size="xl" class="q-mt-xs" :value="${toNumber(pstats.estimatedCompletePercent)/100}" :buffer="${toNumber(pstats.estimatedRemainingPercent)/100}"
                                     color="<#if pstats.actualPlusRemainingOverEstimated>negative<#else>positive</#if>" track-color="info"/>
-                            ]]></text></render-mode>
+                            ]]></text><text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(estimatedBarText + ' ' + estimatedCompletePercentString + '% done, ' + estimatedRemainingPercentString + '% left')}}]]></text></render-mode>
                     </row-col><row-col sm="3">
                         <label text="${ec.l10n.format(pstats.estimatedCompletePercent, '00.00')}%"/>
-                        <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<i class="fa <#if pstats.actualPlusRemainingOverEstimated>fa-exclamation-circle text-danger<#else>fa-check-circle text-success</#if>"></i>]]></text></render-mode>
+                        <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<i class="fa <#if pstats.actualPlusRemainingOverEstimated>fa-exclamation-circle text-danger<#else>fa-check-circle text-success</#if>"></i>]]></text>
+                            <text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(pstats.actualPlusRemainingOverEstimated ? 'Over the estimate' : 'Within the estimate')}}]]></text></render-mode>
                     </row-col></container-row>
                     <section name="TimeBudgetGraphs" condition="toNumber(project.totalTimeAllowed)"><widgets>
                         <container-row><row-col sm="2">
@@ -110,10 +124,11 @@ along with this software (see the LICENSE.md file). If not, see
                                 ]]></text><text type="qvt" template="true"><![CDATA[
                                     <q-linear-progress size="xl" class="q-mt-xs" :value="${toNumber(pstats.timeBudgetCompletePercent)/100}" :buffer="${toNumber(pstats.timeBudgetRemainingPercent)/100}"
                                         color="<#if pstats.actualPlusRemainingOverTimeBudget>negative<#else>positive</#if>" track-color="info"/>
-                                ]]></text></render-mode>
+                                ]]></text><text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(timeBudgetBarText + ' ' + timeBudgetCompletePercentString + '% done, ' + timeBudgetRemainingPercentString + '% left')}}]]></text></render-mode>
                         </row-col><row-col sm="3">
                             <label text="${ec.l10n.format(pstats.timeBudgetCompletePercent, '00.00')}%"/>
-                            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<i class="fa <#if pstats.actualPlusRemainingOverEstimated>fa-exclamation-circle text-danger<#else>fa-check-circle text-success</#if>"></i>]]></text></render-mode>
+                            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<i class="fa <#if pstats.actualPlusRemainingOverTimeBudget>fa-exclamation-circle text-danger<#else>fa-check-circle text-success</#if>"></i>]]></text>
+                                <text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(pstats.actualPlusRemainingOverTimeBudget ? 'Over the hours budget' : 'Within the hours budget')}}]]></text></render-mode>
                         </row-col></container-row>
                     </widgets></section>
                     <section name="CostBudgetGraphs" condition="toNumber(project.totalClientCostAllowed)"><widgets>
@@ -124,10 +139,11 @@ along with this software (see the LICENSE.md file). If not, see
                                 ]]></text><text type="qvt" template="true"><![CDATA[
                                     <q-linear-progress size="xl" class="q-mt-xs" :value="${toNumber(pstats.clientBudgetUsedPercent)/100}"
                                         color="<#if pstats.clientActualOverBudget>negative<#else>positive</#if>"/>
-                                ]]></text></render-mode>
+                                ]]></text><text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(clientBudgetBarText + ' ' + clientBudgetUsedPercentString + '% used')}}]]></text></render-mode>
                         </row-col><row-col sm="3">
                             <label text="${ec.l10n.format(pstats.clientBudgetUsedPercent, '00.00')}%"/>
-                            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<i class="fa <#if pstats.clientActualOverBudget>fa-exclamation-circle text-danger<#else>fa-check-circle text-success</#if>"></i>]]></text></render-mode>
+                            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<i class="fa <#if pstats.clientActualOverBudget>fa-exclamation-circle text-danger<#else>fa-check-circle text-success</#if>"></i>]]></text>
+                                <text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(pstats.clientActualOverBudget ? 'Over the cost budget' : 'Within the cost budget')}}]]></text></render-mode>
                         </row-col></container-row>
                         <container-row><row-col sm="2">
                             <label text="P-CB Gap" type="strong"/>
@@ -140,10 +156,11 @@ along with this software (see the LICENSE.md file). If not, see
                                         color="<#if pstats.estimatedCompleteOverBudget>negative<#else>positive</#if>"/>
                                     <q-linear-progress size="sm" class="q-mt-xs" :value="${toNumber(pstats.clientBudgetUsedPercent)/100}"
                                         color="<#if pstats.estimatedCompleteOverBudget>negative<#else>positive</#if>"/>
-                                ]]></text></render-mode>
+                                ]]></text><text type="tui"><![CDATA[[{"t":"text","text":${JSON.stringify(estimatedCompleteBarText + ' ' + estimatedCompletePercentString + '% done')}},{"t":"text","text":${JSON.stringify(clientBudgetBarText + ' ' + clientBudgetUsedPercentString + '% of the budget used')}}]]]></text></render-mode>
                         </row-col><row-col sm="3">
                             <label text="${ec.l10n.format(pstats.estimatedCompleteBudgetPercentGap, '00.00')}%"/>
-                            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<i class="fa <#if pstats.estimatedCompleteOverBudget>fa-exclamation-circle text-warning<#else>fa-check-circle text-success</#if>"></i>]]></text></render-mode>
+                            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<i class="fa <#if pstats.estimatedCompleteOverBudget>fa-exclamation-circle text-warning<#else>fa-check-circle text-success</#if>"></i>]]></text>
+                                <text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(pstats.estimatedCompleteOverBudget ? 'Budget used ahead of the work done' : 'Work done ahead of the budget used')}}]]></text></render-mode>
                         </row-col></container-row>
                     </widgets></section>
                     <container-row>
@@ -204,7 +221,9 @@ along with this software (see the LICENSE.md file). If not, see
                                         host.replaceChildren(svg);
                                     })();
                                 </script>
-                            ]]></text></render-mode>
+                            ]]></text>
+                            <!-- the terminal has the counts as the links beside it -->
+                            <text type="tui"><![CDATA[[]]]></text></render-mode>
                     </row-col><row-col sm="9">
                         <container-row>
                             <row-col xs="12"><label text="${pstats.taskCount} Tasks" type="strong"/></row-col>
@@ -337,10 +356,10 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="rootWorkEffortId" from="projectWorkEffortId"><default-field><hidden/></default-field></field>
                 <field name="wikiPageId"><default-field><hidden/></default-field></field>
 
-                <field name="wikiSpaceId"><default-field title="Wiki Space"><display text=""/>
+                <field name="wikiSpaceId"><default-field title="Wiki Space"><display text=" "/>
                     <link text="${wikiSpaceId}" url="//${appRoot}/Wiki/wiki/${wikiSpaceId}"/>
                 </default-field></field>
-                <field name="pagePath"><default-field title="Page"><display text=""/>
+                <field name="pagePath"><default-field title="Page"><display text=" "/>
                     <link text="${pagePath}" url="//${appRoot}/Wiki/wiki/${wikiSpaceId}/${pagePath||''}"/>
                 </default-field></field>
             </form-list>
@@ -359,7 +378,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="linkedDate"><default-field title="Linked"><display format="yyyy-MM-dd"/></default-field></field>
             </form-list>
 
-            <form-list name="ViewUserAssignForm" list="wepapList" skip-form="true">
+            <form-list name="ViewUserAssignForm" list="wepapList" skip-form="true" select-columns="true">
                 <field name="rootWorkEffortId"><default-field><hidden/></default-field></field>
                 <field name="workEffortId"><default-field><hidden/></default-field></field>
                 <field name="partyId"><default-field><hidden/></default-field></field>
@@ -383,10 +402,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <display-entity entity-name="moqui.basic.StatusItem"/>
                 </default-field></field>
 
-                <form-list-column><field-ref name="username"/><field-ref name="roleTypeId"/></form-list-column>
-                <form-list-column><field-ref name="firstName"/><field-ref name="lastName"/></form-list-column>
-                <form-list-column><field-ref name="fromDate"/><field-ref name="thruDate"/></form-list-column>
-                <form-list-column><field-ref name="expectationEnumId"/><field-ref name="emplPositionClassId"/></form-list-column>
+                <!-- by importance; the other fields are in the column picker -->
+                <form-list-column><field-ref name="username"/></form-list-column>
+                <form-list-column><field-ref name="firstName"/></form-list-column>
+                <form-list-column><field-ref name="lastName"/></form-list-column>
+                <form-list-column><field-ref name="roleTypeId"/></form-list-column>
+                <form-list-column><field-ref name="fromDate"/></form-list-column>
                 <form-list-column><field-ref name="statusId"/></form-list-column>
             </form-list>
         </row-col></container-row>

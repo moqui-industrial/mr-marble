@@ -25,9 +25,10 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
 
     <transition name="downloadContent" read-only="true">
-        <parameter name="productContentId"/>
+        <parameter name="productId" required="true"/><parameter name="productContentId" required="true"/>
         <actions>
-            <entity-find-one entity-name="mantle.product.ProductContent" value-field="productContent"/>
+            <!-- the record's own content, for a user who sees the record (template/basic/RecordContent.js) -->
+            <set field="productContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('product', 'mantle.product.ProductContent', 'productId', productId, {productContentId:productContentId})"/>
             <!-- only a file of the record's own content folder, or an image (Content.js served, SEC-BAP-138) -->
             <set field="contentLib" from="ec.resource.script('component://mr-mantle/service/mantle/product/Content.js')"/>
             <if condition="productContent == null || !contentLib.served(productContent, contentLib.config({recordKind:'product'}))">
@@ -140,8 +141,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <form-list-column><field-ref name="locale"/></form-list-column>
                 <form-list-column><field-ref name="productFeatureId"/></form-list-column>
                 <form-list-column><field-ref name="userId"/></form-list-column>
-                <form-list-column><field-ref name="fromDate"/><field-ref name="thruDate"/></form-list-column>
-                <form-list-column><field-ref name="description"/><field-ref name="contentLocation"/></form-list-column>
+                <form-list-column><field-ref name="fromDate"/></form-list-column><form-list-column><field-ref name="thruDate"/></form-list-column>
+                <form-list-column><field-ref name="description"/></form-list-column><form-list-column><field-ref name="contentLocation"/></form-list-column>
             </form-list>
         </box-body></container-box>
     </widgets>

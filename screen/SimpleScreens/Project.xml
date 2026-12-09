@@ -16,6 +16,23 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Projects" default-menu-index="12" menu-image="/ssstatic/images/project-business120.png">
 
     <subscreens default-item="FindProject"/>
+    <!-- a project the user does not see (mantle.work.ProjectServices.get#ProjectAccess, by get#VisibleProjectInfo: a Work group
+        project of others, another organization's) is not available on any screen or transition under here (MR-Upgrade §6.1) -->
+    <always-actions>
+        <script><![CDATA[
+            // the project named (rootWorkEffortId or workEffortId), and a milestone's (MilestoneSummary), each one the user sees
+            const one = (id) => id ? ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', id).disableAuthz().one() : null
+            const milestone = one(milestoneWorkEffortId || milestoneWorkEffortId_0)
+            guardRefusal = null
+            const guardIds = [rootWorkEffortId || workEffortId, milestone?.rootWorkEffortId].filter((id) => id)
+            for (const id of new Set(guardIds)) {
+                if (one(id)?.workEffortTypeEnumId !== 'WetProject') continue
+                const projectAccess = ec.service.sync().name('mantle.work.ProjectServices.get#ProjectAccess').parameters({workEffortId: id, need: 'none'}).call() || {}
+                if (!projectAccess.canView) { guardRefusal = 'RECORD_UNAVAILABLE: Project ' + id + ' is not available'; break }
+            }
+        ]]></script>
+        <if condition="guardRefusal"><return error="true" message="${guardRefusal}"/></if>
+    </always-actions>
 
     <widgets>
         <subscreens-panel id="task-panel" type="tab"/>

@@ -1,0 +1,292 @@
+// Find Order as a power user's list (MR-Upgrade §5.3, plan/impl-lists-a.md): its queues, saved finds of
+// data/ZmeMarbleListPresetsData.xml with the conditions of template/order/OrderQueues.js, find the right orders; the quick
+// filter finds an order by its id, the other party's reference or a party's name (an _ in it is itself); and an action on
+// the selected order parts reports each one's result, refusing one whose status the action does not start from and a Send
+// of a sales order, and acting on the selected part of an order alone. The queues and the quick filter
+// run the list's own find (OrderQueues.queueFind and condition) on spec orders; one qvt render shows the queues, the
+// selection and a quick filter; one post of the selected-row action.
+// Run: ./moq test mr-marble --spec FindOrderQueues
+const webroot = "component://webroot/screen/webroot.xml"
+const SELLER = "ORG_ZIZI_RETAIL"
+const CUSTOMER = "SPEC_FOQ_CUST"
+const SUPPLIER = "SPEC_FOQ_SUPP"
+const DAY = 24 * 60 * 60 * 1000
+
+function sys(run) {
+    const wasDisabled = ec.artifactExecution.disableAuthz()
+    try {
+        return run()
+    } finally {
+        if (!wasDisabled) ec.artifactExecution.enableAuthz()
+    }
+}
+const make = (entity, values) =>
+    sys(() =>
+        ec.service
+            .sync()
+            .name("create#" + entity)
+            .parameters(values)
+            .call()
+    )
+const queues = () => ec.resource.script("component://mr-marble/template/order/OrderQueues.js")
+const status = (orderId, orderPartSeqId = "01") =>
+    sys(() => ec.entity.find("mantle.order.OrderPart").condition({orderId, orderPartSeqId}).one().statusId)
+// an order of two parts, outside the queues' expectations
+const TWO = "SPEC_FOQ_TWO"
+
+// An order of one part and one line: a sale from the seller to the customer, or a purchase from the supplier
+function order(
+    orderId,
+    statusId,
+    {purchase = false, otherPartyOrderId = null, estimatedDeliveryDate = null, channel = null} = {}
+) {
+    make("mantle.order.OrderHeader", {
+        orderId,
+        statusId,
+        currencyUomId: "USD",
+        entryDate: ec.user.nowTimestamp,
+        placedDate: ec.user.nowTimestamp,
+        salesChannelEnumId: channel
+    })
+    make("mantle.order.OrderPart", {
+        orderId,
+        orderPartSeqId: "01",
+        statusId,
+        otherPartyOrderId,
+        estimatedDeliveryDate,
+        vendorPartyId: purchase ? SUPPLIER : SELLER,
+        customerPartyId: purchase ? SELLER : CUSTOMER,
+        partTotal: 10
+    })
+    make("mantle.order.OrderItem", {
+        orderId,
+        orderItemSeqId: "01",
+        orderPartSeqId: "01",
+        itemTypeEnumId: "ItemProduct",
+        itemDescription: "FOQSPEC line",
+        quantity: 2,
+        unitAmount: 5
+    })
+}
+const ORDERS = {
+    placed: "SPEC_FOQ_PLACED",
+    held: "SPEC_FOQ_HELD",
+    toShip: "SPEC_FOQ_SHIP",
+    shipped: "SPEC_FOQ_SHIPPED",
+    billed: "SPEC_FOQ_BILLED",
+    draft: "SPEC_FOQ_DRAFT",
+    cart: "SPEC_FOQ_CART",
+    completed: "SPEC_FOQ_DONE",
+    poPlaced: "SPEC_FOQ_PO_PLACED",
+    poLate: "SPEC_FOQ_PO_LATE",
+    poSoon: "SPEC_FOQ_PO_SOON",
+    poReceived: "SPEC_FOQ_PO_RCVD"
+}
+const SPEC_IDS = Object.values(ORDERS)
+
+spec({
+    setupSpec() {
+        login("john.doe")
+        make("mantle.party.Party", {partyId: CUSTOMER, pseudoId: CUSTOMER, partyTypeEnumId: "PtyOrganization"})
+        make("mantle.party.Organization", {partyId: CUSTOMER, organizationName: "Foqspec Quickfind Buyer"})
+        make("mantle.party.Party", {partyId: SUPPLIER, pseudoId: SUPPLIER, partyTypeEnumId: "PtyOrganization"})
+        make("mantle.party.Organization", {partyId: SUPPLIER, organizationName: "Foqspec Supplier"})
+        order(ORDERS.placed, "OrderPlaced", {otherPartyOrderId: "FOQ-REF-7781"})
+        order(ORDERS.held, "OrderHold")
+        order(ORDERS.toShip, "OrderApproved")
+        order(ORDERS.shipped, "OrderCompleted")
+        order(ORDERS.billed, "OrderCompleted")
+        order(ORDERS.draft, "OrderOpen")
+        order(ORDERS.cart, "OrderOpen", {channel: "ScWeb"})
+        order(ORDERS.completed, "OrderCompleted")
+        order(ORDERS.poPlaced, "OrderPlaced", {purchase: true})
+        order(ORDERS.poLate, "OrderApproved", {purchase: true, estimatedDeliveryDate: new Date(Date.now() - DAY)})
+        order(ORDERS.poSoon, "OrderApproved", {purchase: true, estimatedDeliveryDate: new Date(Date.now() + 10 * DAY)})
+        order(ORDERS.poReceived, "OrderCompleted", {purchase: true})
+        order(TWO, "OrderPlaced")
+        make("mantle.order.OrderPart", {
+            orderId: TWO,
+            orderPartSeqId: "02",
+            statusId: "OrderPlaced",
+            vendorPartyId: SELLER,
+            customerPartyId: CUSTOMER
+        })
+        // delivered: two shipped of the sale (none billed), one and one of the billed sale (two billed), three received of the
+        // purchase
+        const asset = sys(() => ec.entity.find("mantle.product.asset.Asset").limit(1).list()[0])
+        make("mantle.product.issuance.AssetIssuance", {
+            assetIssuanceId: "SPEC_FOQ_ISS1",
+            assetId: asset.assetId,
+            orderId: ORDERS.shipped,
+            orderItemSeqId: "01",
+            quantity: 2,
+            issuedDate: ec.user.nowTimestamp
+        })
+        make("mantle.product.issuance.AssetIssuance", {
+            assetIssuanceId: "SPEC_FOQ_ISS2",
+            assetId: asset.assetId,
+            orderId: ORDERS.billed,
+            orderItemSeqId: "01",
+            quantity: 1,
+            issuedDate: ec.user.nowTimestamp
+        })
+        make("mantle.product.issuance.AssetIssuance", {
+            assetIssuanceId: "SPEC_FOQ_ISS3",
+            assetId: asset.assetId,
+            orderId: ORDERS.billed,
+            orderItemSeqId: "01",
+            quantity: 1,
+            issuedDate: ec.user.nowTimestamp
+        })
+        const invoiceItem = sys(() => ec.entity.find("mantle.account.invoice.InvoiceItem").limit(1).list()[0])
+        make("mantle.order.OrderItemBilling", {
+            orderItemBillingId: "SPEC_FOQ_BIL",
+            orderId: ORDERS.billed,
+            orderItemSeqId: "01",
+            invoiceId: invoiceItem.invoiceId,
+            invoiceItemSeqId: invoiceItem.invoiceItemSeqId,
+            quantity: 2,
+            amount: 10
+        })
+        make("mantle.product.receipt.AssetReceipt", {
+            assetReceiptId: "SPEC_FOQ_RCV",
+            assetId: asset.assetId,
+            orderId: ORDERS.poReceived,
+            orderItemSeqId: "01",
+            quantityAccepted: 3,
+            receivedDate: ec.user.nowTimestamp
+        })
+    }
+})
+
+feature("each queue finds its orders among the spec's", {
+    when() {
+        const found = {}
+        for (const queue of queues().QUEUES) {
+            found[queue.id] = sys(() =>
+                queues()
+                    .queueFind(queue.id)
+                    .condition("orderId", "in", SPEC_IDS)
+                    .list()
+                    .map(row => row.orderId)
+                    .sort()
+            )
+        }
+        return {found}
+    },
+    then({found}) {
+        found.MARBLE_ORD_APPROVE == [ORDERS.placed]
+        found.MARBLE_ORD_HELD == [ORDERS.held]
+        found.MARBLE_ORD_SHIP == [ORDERS.toShip]
+        found.MARBLE_ORD_INVOICE == [ORDERS.shipped]
+        found.MARBLE_ORD_DRAFTS == [ORDERS.draft]
+        found.MARBLE_PO_APPROVE == [ORDERS.poPlaced]
+        found.MARBLE_PO_SEND == [ORDERS.poLate, ORDERS.poSoon].sort()
+        found.MARBLE_PO_LATE == [ORDERS.poLate]
+        found.MARBLE_PO_BILL == [ORDERS.poReceived]
+    }
+})
+
+feature("the quick filter finds an order by its id, the other party's reference or a party's name", {
+    when() {
+        const find = text =>
+            sys(() =>
+                ec.entity
+                    .find("mantle.order.OrderPartFindView")
+                    .condition(queues().condition({quickFilter: text}))
+                    .condition("orderId", "in", SPEC_IDS)
+                    .selectField("orderId")
+                    .distinct(true)
+                    .list()
+                    .map(row => row.orderId)
+                    .sort()
+            )
+        return {
+            byId: find("spec_foq_po_l"),
+            byRef: find("foq-ref-7781"),
+            byName: find("quickfind buyer"),
+            byNone: find("nothing like this")
+        }
+    },
+    then({byId, byRef, byName, byNone}) {
+        byId == [ORDERS.poLate]
+        byRef == [ORDERS.placed]
+        // every sale is to the spec customer, none of the purchases
+        byName.length == 8 && byName.includes(ORDERS.placed) && !byName.includes(ORDERS.poLate)
+        byNone.length == 0
+    }
+})
+
+feature("Find Order shows the queues with counts, the selection and a quick filter's orders", {
+    when() {
+        const out = ec.screen
+            .makeTest()
+            .rootScreen(webroot)
+            .renderMode("qvt")
+            .render("apps/marble/Order/FindOrder", {quickFilter: "FOQ-REF-7781", lastStandalone: "true"}, null)
+        const errors = Array.from(out.errorMessages || []).join(" | ")
+        ec.message.clearErrors()
+        return {status: out.status, errors, output: String(out.output || "")}
+    },
+    then({status, errors, output}) {
+        status == 200 && errors == ""
+        output.includes("formListFindId=MARBLE_ORD_HELD") && output.includes("To approve") && output.includes("PO to bill")
+        output.includes(ORDERS.placed) && !output.includes(ORDERS.held)
+        output.includes("ApproveSelected") && output.includes("CloseSelected")
+        // a row is selected as its order part; the peek's key is the order
+        output.includes(`'${ORDERS.placed}:01'`) && output.includes("'keyField':'orderId'")
+    }
+})
+
+// one selected-row action of Find Order, and the messages it gave
+function act(selectedAction, parts, extra = {}) {
+    const out = ec.screen
+        .makeTest()
+        .rootScreen(webroot)
+        .render(
+            "apps/marble/Order/FindOrder/actOnSelected",
+            Object.assign(
+                {
+                    selectedOrderParts: parts.join(","),
+                    selectedAction,
+                    keep: JSON.stringify({formListFindId: "MARBLE_ORD_APPROVE"})
+                },
+                extra
+            ),
+            "post"
+        )
+    const messages = Array.from(ec.message.messages || [])
+    const errors = Array.from(out.errorMessages || []).join(" | ")
+    ec.message.clearAll()
+    return {errors, messages}
+}
+
+feature("an action on the selected order parts reports each one's result, Send only a purchase order's, a part alone", {
+    when() {
+        return {
+            approve: act("approve", [ORDERS.placed + ":01", ORDERS.completed + ":01"]),
+            send: act("send", [ORDERS.toShip + ":01", ORDERS.poSoon + ":01"]),
+            hold: act("hold", [TWO + ":01"], {holdTypeEnumId: "OhtManual", holdComment: "Spec hold of one part"}),
+            placed: status(ORDERS.placed),
+            completed: status(ORDERS.completed),
+            toShip: status(ORDERS.toShip),
+            poSoon: status(ORDERS.poSoon),
+            twoFirst: status(TWO, "01"),
+            twoSecond: status(TWO, "02")
+        }
+    },
+    then({approve, send, hold, placed, completed, toShip, poSoon, twoFirst, twoSecond}) {
+        approve.errors == "" && send.errors == "" && hold.errors == ""
+        approve.messages.includes(`Order ${ORDERS.placed} approved`)
+        approve.messages.includes(`Order ${ORDERS.completed} not approved: it is Completed`)
+        placed == "OrderApproved"
+        completed == "OrderCompleted"
+        send.messages.includes(`Order ${ORDERS.toShip} not sent: not a purchase order`)
+        send.messages.includes(`Order ${ORDERS.poSoon} sent`)
+        toShip == "OrderApproved"
+        poSoon == "OrderSent"
+        hold.messages.includes(`Order ${TWO} held`)
+        twoFirst == "OrderHold"
+        twoSecond == "OrderPlaced"
+    }
+})

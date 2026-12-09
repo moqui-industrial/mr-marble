@@ -18,10 +18,24 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="workEffortId"/>
     <parameter name="rootWorkEffortId" required="true" from="rootWorkEffortId || workEffortId"/>
 
-    <transition name="updateProject"><service-call name="mantle.work.ProjectServices.update#Project" in-map="context"/>
-        <default-response url="."/></transition>
+    <!-- a project is changed by one who manages it (get#ProjectAccess need manage, MR-Upgrade §6.1), its status along its flow
+        through update#Project; a clone by one who sees it -->
+    <transition name="updateProject">
+        <actions>
+            <service-call name="mantle.work.ProjectServices.get#ProjectAccess" in-map="{workEffortId:workEffortId, need:'manage'}"/>
+            <if condition="!ec.message.hasError()"><service-call name="mantle.work.ProjectServices.update#Project" in-map="context"/></if>
+        </actions>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="setProjectStatus">
+        <actions>
+            <service-call name="mantle.work.ProjectServices.get#ProjectAccess" in-map="{workEffortId:workEffortId, need:'manage'}"/>
+            <if condition="!ec.message.hasError()"><service-call name="mantle.work.ProjectServices.update#Project"
+                    in-map="{workEffortId:workEffortId, statusId:statusId}"/></if>
+        </actions>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="cloneProject"><service-call name="mantle.work.ProjectServices.clone#Project" in-map="context"/>
         <default-response url="."><parameter name="rootWorkEffortId" from="workEffortId"/></default-response></transition>
+    <transition name="projectTime"><default-response url="../ProjectTimeEntries"/></transition>
 
     <transition name="editClient"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
     <transition name="editVendor"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
@@ -53,11 +67,36 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="roleTypeId" operator="in" value="Vendor,VendorBillFrom"/>
         </entity-find>
         <set field="vendorWep" from="vendorWepList?.[0]"/>
+        <!-- the record pass (MR-Upgrade §5.4): the header band, whether the user manages the project, its next statuses -->
+        <service-call name="mantle.work.ProjectServices.get#ProjectAccess" in-map="{workEffortId:workEffortId, need:'none'}" out-map="projectAccess"/>
+        <set field="canManage" from="!!projectAccess.canManage"/>
+        <entity-find entity-name="moqui.basic.StatusFlowTransition" list="projectNextList" cache="true">
+            <econdition field-name="statusFlowId" from="workEffort?.statusFlowId || 'Default'"/>
+            <econdition field-name="statusId" from="workEffort?.statusId"/></entity-find>
+        <set field="projectNextIds" from="canManage ? Array.from(projectNextList).map(row => row.toStatusId) : []"/>
+        <script><![CDATA[
+            const partyName = (partyId) => partyId ? ec.resource.expand('PartyNameTemplate', '', ec.entity.find('mantle.party.PartyDetail').condition('partyId', partyId).one() || {}) : ''
+            projectBand = ['Project ' + workEffortId, ec.l10n.localize(currentStatus?.description ?? workEffort?.statusId ?? ''),
+                [partyName(vendorWep?.partyId), partyName(clientWep?.partyId)].filter(Boolean).join(' → '),
+                workEffort?.estimatedCompletionDate ? ec.l10n.localize('due') + ' ' + ec.l10n.format(workEffort.estimatedCompletionDate, 'yyyy-MM-dd') : null,
+                workEffort?.totalTimeAllowed ? ec.l10n.format(workEffort.actualWorkTime ?? 0, '#,##0.##') + ' ' + ec.l10n.localize('of') + ' ' + ec.l10n.format(workEffort.totalTimeAllowed, '#,##0.##') + ' h' : null].filter(Boolean).join(' · ')
+        ]]></script>
     </actions>
     <widgets>
+        <context record-entity="mantle.work.effort.WorkEffort" record-id="${rootWorkEffortId}" title="Project ${rootWorkEffortId}${workEffort?.workEffortName ? ': ' + workEffort.workEffortName : ''}"/>
+        <!-- the record (MR-Upgrade §5.4): the header band, the stages with the next statuses (update#Project; a status change is
+            taken back by another, so it asks nothing), the actions with their keys; then the summary and the edit form -->
+        <container id="ProjectBand" style="m-record-header"><label text="${projectBand}" type="h5"/></container>
+        <status-bar id="ProjectStatusBar" status-id="${workEffort?.statusId ?? ''}" status-flow-id="${workEffort?.statusFlowId || 'Default'}"
+                transition="setProjectStatus" parameter-map="{workEffortId:workEffortId}" allowed-status-ids="${projectNextIds}"
+                read-only="${!canManage}" confirm="false" title="Project ${workEffortId}"/>
+        <container id="ProjectActions" style="m-record-actions">
+            <link url="findTask" text="Tasks" parameter-map="{rootWorkEffortId:workEffortId}"/>
+            <link url="projectTime" text="Time and billing" shortcut="i" parameter-map="{rootWorkEffortId:workEffortId}"/>
+        </container>
         <section-include name="ActiveProjectSection" location="component://mr-marble/screen/SimpleScreens/Project/ProjectSummary.xml"/>
 
-        <container-dialog id="CloneProjectDialog" button-text="Clone Project">
+        <container-dialog id="CloneProjectDialog" button-text="Clone Project" shortcut="y">
             <form-single name="CloneProject" transition="cloneProject">
                 <field name="baseWorkEffortId" from="rootWorkEffortId"><default-field><hidden/></default-field></field>
                 <field name="workEffortId" from="null"><default-field title="New ID"><text-line size="8"/></default-field></field>

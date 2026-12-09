@@ -1,0 +1,309 @@
+// Order Detail's writes after the record pass (MR-Upgrade §5.4, §6.1, §6.2, D10; plan/impl-orders.md), where the screen's
+// wiring is the logic: the Hold dialog holds through hold#Order with its type and reason (and a hold without a reason is
+// refused), the Release dialog releases that hold with its comment and the order is then approved; a row's entered price
+// takes its reason and the entry row adds a line at a price with its reason; Find Order's New dialogs make purpose-bound
+// orders (create#SalesOrder, create#Quote, create#PurchaseOrder). One html render of Order Detail (RecordPeek renders it in
+// qvt) carries the header band, the keys of the actions, the open hold, the lines' price source and the entry row. The rules
+// themselves (the hold types' permissions, the organization, the price reason, the batch) are Mantle's and tested there.
+// Run: ./moq test mr-marble --spec OrderDetailActions
+const webroot = "component://webroot/screen/webroot.xml"
+const SELLER = "ORG_ZIZI_RETAIL"
+const CUSTOMER = "SPEC_ODA_CUST"
+const SUPPLIER = "ZiddlemanInc"
+const ORDER = "SPEC_ODA_SO"
+const DRAFT = "SPEC_ODA_DRAFT"
+
+function sys(run) {
+    const wasDisabled = ec.artifactExecution.disableAuthz()
+    try {
+        return run()
+    } finally {
+        if (!wasDisabled) ec.artifactExecution.enableAuthz()
+    }
+}
+const make = (entity, values) =>
+    sys(() =>
+        ec.service
+            .sync()
+            .name("create#" + entity)
+            .parameters(values)
+            .call()
+    )
+const one = (entity, conditions) => sys(() => ec.entity.find(entity).condition(conditions).useCache(false).one())
+// a post to a transition, with its messages and errors
+function post(path, parameters) {
+    const out = ec.screen.makeTest().rootScreen(webroot).render(path, parameters, "post")
+    const result = {
+        errors: Array.from(out.errorMessages || []).join(" | "),
+        messages: Array.from(ec.message.messages || []).join(" | ")
+    }
+    ec.message.clearAll()
+    return result
+}
+// two service products of the demo data: the fixture's line, and the entry row's
+const products = () =>
+    sys(() =>
+        Array.from(
+            ec.entity
+                .find("mantle.product.Product")
+                .condition("productTypeEnumId", "PtService")
+                .orderBy("productId")
+                .limit(2)
+                .list()
+        )
+    )
+// an order of one part and one line, a sale of the seller to the spec customer
+function order(orderId, statusId) {
+    make("mantle.order.OrderHeader", {orderId, statusId, currencyUomId: "USD", entryDate: ec.user.nowTimestamp, orderRevision: 1})
+    make("mantle.order.OrderPart", {orderId, orderPartSeqId: "01", statusId, vendorPartyId: SELLER, customerPartyId: CUSTOMER})
+    make("mantle.order.OrderItem", {
+        orderId,
+        orderItemSeqId: "01",
+        orderPartSeqId: "01",
+        itemTypeEnumId: "ItemProduct",
+        productId: products()[0].productId,
+        itemDescription: "ODASPEC line",
+        quantity: 2,
+        unitAmount: 5
+    })
+}
+
+spec({
+    setupSpec() {
+        login("john.doe")
+        make("mantle.party.Party", {partyId: CUSTOMER, pseudoId: CUSTOMER, partyTypeEnumId: "PtyOrganization"})
+        make("mantle.party.Organization", {partyId: CUSTOMER, organizationName: "Odaspec Buyer"})
+        make("mantle.party.PartyRole", {partyId: CUSTOMER, roleTypeId: "Customer"})
+        order(ORDER, "OrderPlaced")
+        order(DRAFT, "OrderOpen")
+    }
+})
+
+feature("the Hold dialog holds with its type and reason; a release with a comment returns the order, which is then approved", {
+    when() {
+        const base = "apps/marble/Order/OrderDetail/"
+        const noReason = post(base + "holdOrder", {orderId: ORDER, holdTypeEnumId: "OhtManual", holdComment: " "})
+        const afterNoReason = one("mantle.order.OrderPart", {orderId: ORDER, orderPartSeqId: "01"}).statusId
+        const hold = post(base + "holdOrder", {
+            orderId: ORDER,
+            holdTypeEnumId: "OhtManual",
+            holdComment: "ODASPEC customer asked to wait"
+        })
+        const reason = one("mantle.order.OrderHoldReason", {orderId: ORDER})
+        const held = one("mantle.order.OrderHeader", {orderId: ORDER}).statusId
+        // the record's html render while held: band, keys, the open hold, the lines' price source, the entry row (not while placed)
+        const render = ec.screen
+            .makeTest()
+            .rootScreen(webroot)
+            .renderMode("html")
+            .render("apps/marble/Order/OrderDetail", {orderId: ORDER}, null)
+        const page = {
+            status: render.status,
+            errors: Array.from(render.errorMessages || []).join(" | "),
+            output: String(render.output || "")
+        }
+        ec.message.clearAll()
+        const release = post(base + "releaseHold", {
+            orderId: ORDER,
+            orderHoldReasonId: reason?.orderHoldReasonId,
+            releaseComment: "ODASPEC ready"
+        })
+        const released = one("mantle.order.OrderHoldReason", {orderId: ORDER})
+        const afterRelease = one("mantle.order.OrderHeader", {orderId: ORDER}).statusId
+        const approve = post(base + "approveOrder", {
+            orderId: ORDER,
+            orderRevision: one("mantle.order.OrderHeader", {orderId: ORDER}).orderRevision
+        })
+        return {
+            noReason,
+            afterNoReason,
+            hold,
+            reason,
+            held,
+            page,
+            release,
+            released,
+            afterRelease,
+            approve,
+            approved: one("mantle.order.OrderHeader", {orderId: ORDER}).statusId
+        }
+    },
+    then({noReason, afterNoReason, hold, reason, held, page, release, released, afterRelease, approve, approved}) {
+        noReason.errors.includes("Give the reason for the hold") && afterNoReason == "OrderPlaced"
+        hold.errors == "" && held == "OrderHold"
+        reason.holdTypeEnumId == "OhtManual" && reason.holdComment == "ODASPEC customer asked to wait"
+        page.status == 200 && page.errors == "" && !/Error rendering|Exception in render/.test(page.output)
+        page.output.includes("SO " + ORDER + " · ")
+        page.output.includes("Holds (1)") && page.output.includes("ODASPEC customer asked to wait")
+        page.output.includes('accesskey="p"') &&
+            page.output.includes('id="HoldOrderDialog-button"') &&
+            page.output.includes('id="ReleaseHoldDialog-button"')
+        page.output.includes("Price From") && page.output.includes("ODASPEC line")
+        release.errors == "" && released.releaseComment == "ODASPEC ready" && afterRelease == "OrderPlaced"
+        approve.errors == "" && approved == "OrderApproved"
+    }
+})
+
+feature("a row's entered price takes its reason, and the entry row adds a line at a price with its reason", {
+    when() {
+        const base = "apps/marble/Order/OrderDetail/"
+        const noReason = post(base + "updateItem", {
+            orderId: DRAFT,
+            orderItemSeqId: "01",
+            unitAmount: "4",
+            quantity: "2",
+            requireInventory: "false"
+        })
+        const afterNoReason = one("mantle.order.OrderItem", {orderId: DRAFT, orderItemSeqId: "01"})
+        const entered = post(base + "updateItem", {
+            orderId: DRAFT,
+            orderItemSeqId: "01",
+            unitAmount: "4",
+            quantity: "2",
+            priceOverrideReason: "ODASPEC price match",
+            requireInventory: "false"
+        })
+        const item = one("mantle.order.OrderItem", {orderId: DRAFT, orderItemSeqId: "01"})
+        const product = products()[1]
+        const added = post(base + "addLine", {
+            orderId: DRAFT,
+            orderPartSeqId: "01",
+            productId: product.productId,
+            quantity: "3",
+            unitAmount: "9",
+            priceOverrideReason: "ODASPEC quoted"
+        })
+        const line = sys(
+            () => ec.entity.find("mantle.order.OrderItem").condition({orderId: DRAFT, productId: product.productId}).list()[0]
+        )
+        return {noReason, afterNoReason, entered, item, added, line}
+    },
+    then({noReason, afterNoReason, entered, item, added, line}) {
+        noReason.errors.includes("PRICE_REASON_REQUIRED") && toDecimal(afterNoReason.unitAmount).toNumber() == 5
+        entered.errors == "" && toDecimal(item.unitAmount).toNumber() == 4 && item.priceSource == "manual"
+        item.priceOverrideReason == "ODASPEC price match"
+        added.errors == "" &&
+            line != null &&
+            toDecimal(line.quantity).toNumber() == 3 &&
+            toDecimal(line.unitAmount).toNumber() == 9
+        line.priceOverrideReason == "ODASPEC quoted" && line.priceSource == "manual"
+    }
+})
+
+feature("Find Order's New dialogs make a sales order, a quote and a purchase order through their purpose's services", {
+    when() {
+        const base = "apps/marble/Order/FindOrder/"
+        const created = path => {
+            const before = sys(() =>
+                ec.entity
+                    .find("mantle.order.OrderHeader")
+                    .condition("orderName", "ODASPEC " + path)
+                    .count()
+            )
+            const out = post(base + path, {
+                vendorPartyId: path == "createPurchaseOrder" ? SUPPLIER : SELLER,
+                customerPartyId: path == "createPurchaseOrder" ? SELLER : CUSTOMER,
+                orderName: "ODASPEC " + path,
+                priority: "2"
+            })
+            const order = sys(
+                () =>
+                    ec.entity
+                        .find("mantle.order.OrderHeader")
+                        .condition("orderName", "ODASPEC " + path)
+                        .list()[0]
+            )
+            const part = order ? one("mantle.order.OrderPart", {orderId: order.orderId, orderPartSeqId: "01"}) : null
+            return {out, before, purpose: order?.orderPurposeEnumId ?? null, status: order?.statusId ?? null, part}
+        }
+        return {sales: created("createSalesOrder"), quote: created("createQuote"), purchase: created("createPurchaseOrder")}
+    },
+    then({sales, quote, purchase}) {
+        sales.out.errors == "" && sales.purpose == "OrpSalesOrder" && sales.status == "OrderOpen" && sales.part.priority == 2
+        quote.out.errors == "" && quote.purpose == "OrpSalesQuote"
+        purchase.out.errors == "" && purchase.status == "OrderOpen" && purchase.part.customerPartyId == SELLER
+        purchase.part.vendorPartyId == SUPPLIER
+    }
+})
+
+// A line's Details dialog (EditItem) lists its reservations: the cells read the row (existingRes, assetLot), not a
+// section-iterate's entry, which threw before; and a change in its History with no user has a blank By, not "[]" (MR
+// Upgrade phase 4, plan/impl-terminal.md).
+feature("a line's details list its reservations, and a change with no user has no By", {
+    when() {
+        const orderId = "SPEC_ODA_RES"
+        make("mantle.product.Product", {
+            productId: "SPEC_ODA_GOOD",
+            productName: "ODASPEC good",
+            productTypeEnumId: "PtAsset",
+            assetTypeEnumId: "AstTpInventory",
+            ownerPartyId: SELLER
+        })
+        make("mantle.order.OrderHeader", {
+            orderId,
+            statusId: "OrderOpen",
+            currencyUomId: "USD",
+            entryDate: ec.user.nowTimestamp,
+            orderRevision: 1
+        })
+        make("mantle.order.OrderPart", {
+            orderId,
+            orderPartSeqId: "01",
+            statusId: "OrderOpen",
+            vendorPartyId: SELLER,
+            customerPartyId: CUSTOMER
+        })
+        make("mantle.order.OrderItem", {
+            orderId,
+            orderItemSeqId: "01",
+            orderPartSeqId: "01",
+            itemTypeEnumId: "ItemProduct",
+            productId: "SPEC_ODA_GOOD",
+            itemDescription: "ODASPEC good",
+            quantity: 2,
+            unitAmount: 5
+        })
+        make("mantle.product.asset.Asset", {
+            assetId: "SPEC_ODA_ASSET",
+            assetTypeEnumId: "AstTpInventory",
+            productId: "SPEC_ODA_GOOD",
+            statusId: "AstAvailable",
+            ownerPartyId: SELLER,
+            quantityOnHandTotal: 5,
+            availableToPromiseTotal: 3
+        })
+        make("mantle.product.issuance.AssetReservation", {
+            assetReservationId: "SPEC_ODA_RES",
+            assetId: "SPEC_ODA_ASSET",
+            productId: "SPEC_ODA_GOOD",
+            orderId,
+            orderItemSeqId: "01",
+            quantity: 2,
+            quantityNotAvailable: 0,
+            quantityNotIssued: 2
+        })
+        // a quantity change loaded with the data: no user
+        make("moqui.entity.EntityAuditLog", {
+            auditHistorySeqId: "SPEC_ODA_AUDIT",
+            changedEntityName: "mantle.order.OrderItem",
+            changedFieldName: "quantity",
+            pkPrimaryValue: orderId,
+            pkSecondaryValue: "01",
+            newValueText: "2",
+            changedDate: ec.user.nowTimestamp
+        })
+        const out = ec.screen
+            .makeTest()
+            .rootScreen(webroot)
+            .renderMode("html")
+            .render("apps/marble/Order/OrderDetail/EditItem", {orderId, orderItemSeqId: "01"}, null)
+        const errors = Array.from(out.errorMessages || []).join(" | ")
+        ec.message.clearAll()
+        return {errors, output: String(out.output || "")}
+    },
+    then({errors, output}) {
+        errors == ""
+        output.includes("SPEC_ODA_ASSET") && !output.includes("Error rendering")
+        output.includes("History") && !output.includes("[]")
+    }
+})

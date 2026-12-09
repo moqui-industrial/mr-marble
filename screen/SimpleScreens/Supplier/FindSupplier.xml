@@ -15,13 +15,51 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
+    <!-- a new supplier that may duplicate others comes back with its values, to show the candidates (plan/MR-Upgrade.md §6.5 B) -->
+    <parameter name="newOrganizationName"/>
+    <parameter name="newFirstName"/>
+    <parameter name="newLastName"/>
+    <parameter name="newExternalId"/>
+    <parameter name="newEmailAddress"/>
+    <parameter name="newContactNumber"/>
+    <parameter name="newOrganizationPartyId"/>
+
     <transition name="editSupplier"><default-response url="../EditSupplier"/></transition>
     <transition name="findOrder"><default-response url="../../Order/FindOrder"/></transition>
 
-    <transition name="createPerson"><service-call name="mantle.party.PartyServices.create#Person"/>
-        <default-response url="../EditSupplier"/></transition>
-    <transition name="createOrganization"><service-call name="mantle.party.PartyServices.create#Organization"/>
-        <default-response url="../EditSupplier"/></transition>
+    <!-- A new supplier of one of the user's organizations through Mantle's create#Supplier (owned by the organization, in the
+        Supplier role, Pending where its buying policy requires approval), after Mantle's duplicate search
+        (find#SupplierDuplicates): with candidates the find comes back showing them, and Create anyway creates it. The quick
+        create's New supplier takes this transition too. -->
+    <transition name="createSupplier"><actions>
+        <set field="supplierOrganizationPartyId" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js')
+            .organizationFor(null, organizationPartyId, 'supplier')"/>
+        <set field="duplicateRows" from="[]"/>
+        <if condition="createAnyway != 'Y'">
+            <service-call name="mantle.party.SupplierServices.find#SupplierDuplicates" out-map="duplicates"
+                    in-map="{organizationPartyId:supplierOrganizationPartyId, organizationName:organizationName, firstName:firstName,
+                        lastName:lastName, externalId:externalId, emailAddress:emailAddress}"/>
+            <set field="duplicateRows" from="Array.from(duplicates?.duplicateRows ?? [])"/>
+        </if>
+        <if condition="!duplicateRows.length">
+            <service-call name="mantle.party.SupplierServices.create#Supplier" out-map="created"
+                    in-map="{organizationPartyId:supplierOrganizationPartyId, organizationName:organizationName, firstName:firstName,
+                        lastName:lastName, externalId:externalId, emailAddress:emailAddress, contactNumber:contactNumber}"/>
+            <message type="success">Supplier ${created.partyId} created${created.approvalStatusId == 'SupaPending' ? ', pending approval' : ''}</message>
+        </if>
+    </actions>
+        <conditional-response url="//${appRoot}/Supplier/FindSupplier">
+            <condition><expression>duplicateRows.length</expression></condition>
+            <parameter name="newOrganizationName" from="organizationName"/>
+            <parameter name="newFirstName" from="firstName"/>
+            <parameter name="newLastName" from="lastName"/>
+            <parameter name="newExternalId" from="externalId"/>
+            <parameter name="newEmailAddress" from="emailAddress"/>
+            <parameter name="newContactNumber" from="contactNumber"/>
+            <parameter name="newOrganizationPartyId" from="supplierOrganizationPartyId"/>
+        </conditional-response>
+        <default-response url="//${appRoot}/Supplier/EditSupplier"><parameter name="partyId" from="created?.partyId"/></default-response>
+    </transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <transition-include name="getPartyClassificationList" location="component://mr-marble/template/party/PartyTransitions.xml"/>
@@ -29,22 +67,88 @@ along with this software (see the LICENSE.md file). If not, see
     <pre-actions><set field="roleTypeId" value="Supplier"/></pre-actions>
     <actions>
         <service-call name="mantle.party.PartyServices.search#Party" in-map="context" out-map="context"/>
+        <!-- the queues: saved finds, no count (each would be a search of its own) -->
+        <set field="queueLinks" from="ec.resource.script('component://mr-marble/template/basic/ListFind.js').queueLinks(
+                [{id:'MARBLE_SUPP_DUPS', label:'Possible duplicates', count:false}, {id:'MARBLE_SUPP_HIDDEN', label:'Hidden', count:false}], formListFindId, null)"/>
+        <!-- a new supplier's duplicate candidates, again as the create found them -->
+        <set field="checkingNew" from="!!(newOrganizationName || newLastName)"/>
+        <if condition="checkingNew">
+            <service-call name="mantle.party.SupplierServices.find#SupplierDuplicates" out-map="candidates" transaction="force-new"
+                    ignore-error="true" in-map="{organizationPartyId:newOrganizationPartyId, organizationName:newOrganizationName,
+                        firstName:newFirstName, lastName:newLastName, externalId:newExternalId, emailAddress:newEmailAddress}"/>
+        </if>
+        <set field="duplicateRows" from="Array.from(candidates?.duplicateRows ?? [])"/>
+        <set field="newSupplierName" from="newOrganizationName || [newFirstName, newLastName].filter((name) =&gt; name).join(' ')"/>
+        <set field="newSupplier" from="{organizationPartyId:newOrganizationPartyId, organizationName:newOrganizationName,
+                firstName:newFirstName, lastName:newLastName, externalId:newExternalId, emailAddress:newEmailAddress,
+                contactNumber:newContactNumber, createAnyway:'Y'}"/>
+        <set field="organizationOptions" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizations().options"/>
+        <set field="defaultOrganizationPartyId" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizationFor(null, null, 'supplier')"/>
     </actions>
     <widgets>
-        <container-dialog id="CreatePersonDialog" button-text="New Person Supplier">
-            <form-single name="CreatePersonForm" transition="createPerson"
-                    extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreatePersonForm"/>
-        </container-dialog>
-        <container-dialog id="CreateOrganizationDialog" button-text="New Organization Supplier">
-            <form-single name="CreateOrganizationForm" transition="createOrganization"
-                    extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreateOrganizationForm"/>
-        </container-dialog>
+        <!-- one line: the queues, then the search and New (MR-Upgrade §5.3) -->
+        <container-row id="SupplierListHead"><row-col lg="5" md="4">
+            <container id="SupplierQueues" style="row">
+                <section-iterate name="SupplierQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}" parameter-map="{formListFindId:queue.id}" btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}" parameter-map="{formListFindId:queue.id}" btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+        </row-col><row-col lg="7" md="8" style="text-right">
+            <container id="SupplierListTools" style="row">
+                <link url="https://docs.opensearch.org/latest/query-dsl/full-text/query-string/#query-string-syntax"
+                        url-type="plain" link-type="anchor" target-window="_blank" text="Search String Reference"/>
+                <form-single name="OuterSearchForm" extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#OuterSearchForm"/>
+                <button-menu text="New" icon="sym_o_add">
+                    <container-dialog id="CreatePersonDialog" button-text="Person Supplier">
+                        <form-single name="CreatePersonForm" transition="createSupplier">
+                            <field name="organizationPartyId" from="defaultOrganizationPartyId"><default-field title="Supplier of">
+                                <drop-down><list-options list="organizationOptions" key="${partyId}" text="${name}"/></drop-down></default-field></field>
+                            <field name="firstName"><default-field><text-line size="30"/></default-field></field>
+                            <field name="lastName"><default-field><text-line size="30"/></default-field></field>
+                            <field name="externalId"><default-field title="External ID" tooltip="The supplier's ID in another system"><text-line size="20"/></default-field></field>
+                            <field name="emailAddress"><default-field title="Email"><text-line size="40"/></default-field></field>
+                            <field name="contactNumber"><default-field title="Phone"><text-line size="20"/></default-field></field>
+                            <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                    <container-dialog id="CreateOrganizationDialog" button-text="Organization Supplier">
+                        <form-single name="CreateOrganizationForm" transition="createSupplier">
+                            <field name="organizationPartyId" from="defaultOrganizationPartyId"><default-field title="Supplier of">
+                                <drop-down><list-options list="organizationOptions" key="${partyId}" text="${name}"/></drop-down></default-field></field>
+                            <field name="organizationName"><default-field><text-line size="60"/></default-field></field>
+                            <field name="externalId"><default-field title="External ID" tooltip="The supplier's ID in another system"><text-line size="20"/></default-field></field>
+                            <field name="emailAddress"><default-field title="Email"><text-line size="40"/></default-field></field>
+                            <field name="contactNumber"><default-field title="Phone"><text-line size="20"/></default-field></field>
+                            <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </button-menu>
+            </container>
+        </row-col></container-row>
 
-        <link url="https://docs.opensearch.org/latest/query-dsl/full-text/query-string/#query-string-syntax"
-                url-type="plain" link-type="anchor" target-window="_blank" text="Search String Reference"/>
-        <form-single name="OuterSearchForm" extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#OuterSearchForm"/>
+        <!-- a new supplier that may duplicate one already here: open it, or create the new one anyway -->
+        <section name="DuplicateCandidates" condition="checkingNew"><widgets>
+            <container-box type="warning"><box-header title="Is ${newSupplierName} one of these suppliers?"/><box-body>
+                <section-iterate name="DuplicateCandidateList" list="duplicateRows" entry="duplicateRow"><widgets>
+                    <link url="editSupplier" text="${duplicateRow.pseudoId}: ${duplicateRow.supplierName}${duplicateRow.emailText ? ' · ' + duplicateRow.emailText : ''}"
+                            link-type="anchor" parameter-map="{partyId:duplicateRow.partyId}"/>
+                </widgets></section-iterate>
+                <form-single name="CreateSupplierAnyway" transition="createSupplier" map="newSupplier">
+                    <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                    <field name="organizationName"><default-field><hidden/></default-field></field>
+                    <field name="firstName"><default-field><hidden/></default-field></field>
+                    <field name="lastName"><default-field><hidden/></default-field></field>
+                    <field name="externalId"><default-field><hidden/></default-field></field>
+                    <field name="emailAddress"><default-field><hidden/></default-field></field>
+                    <field name="contactNumber"><default-field><hidden/></default-field></field>
+                    <field name="createAnyway"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Create ${newSupplierName} anyway"><submit/></default-field></field>
+                </form-single>
+            </box-body></container-box>
+        </widgets></section>
 
-        <form-list name="SupplierListForm" list="documentList" skip-form="true" header-dialog="true"
+        <form-list name="SupplierListForm" list="documentList" skip-form="true" header-dialog="true" peek-url="../EditSupplier"
                 extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#PartyListForm">
             <field name="pseudoId"><default-field><link url="editSupplier" text="${pseudoId}" link-type="anchor"/></default-field></field>
             <field name="combinedName"><default-field><link url="editSupplier" text="PartyNameOnlyTemplate" text-map="party" link-type="anchor"/></default-field></field>

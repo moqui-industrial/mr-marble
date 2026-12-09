@@ -16,8 +16,20 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Calendar" default-menu-index="3">
 
     <parameter name="facilityId" required="true"/>
+    <parameter name="month"/>
 
     <transition name="eventDetail"><default-response url="."/></transition><!-- TODO add when implemented -->
+    <!-- the terminal twin of the browser calendar: a month of the events that book this facility (template/work/CalendarMonth.js) -->
+    <transition name="events" method="get" read-only="true">
+        <actions><script><![CDATA[
+            const calendar = ec.resource.script('component://mr-marble/template/work/CalendarMonth.js')
+            // the facility found as the user (the screen's authorization and the organization filters apply, as the facility's
+            // screens find it; a transition does not run the parent's actions): none, no events
+            const record = facilityId ? ec.entity.find('mantle.facility.Facility').condition('facilityId', facilityId).one() : null
+            ec.web.sendJsonResponse(record == null ? calendar.read(month, null, []) : calendar.read(month, {facilityId: facilityId}, [calendar.EVENTS]))
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
     <transition name="getCalendarEvents">
         <service-call name="mantle.work.EventServices.get#FullCalendarData" web-send-json-response="eventList"
                 in-map="Object.assign({}, context, {maxRangeDays:400, urlGString:(sri.buildUrl('eventDetail').url + '?workEffortId=${workEffort.workEffortId}')})"/>
@@ -29,6 +41,8 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
     <widgets>
         <render-mode>
+            <!-- the facility goes in the source's query: the client asks the transition by the screen's path, without this screen's parameters -->
+            <text type="tui"><![CDATA[${JSON.stringify({t: 'component', name: 'calendar', props: {source: 'events?facilityId=' + encodeURIComponent(facilityId), events: 'events', month: 'month'}})}]]></text>
             <text type="html,vuet,qvt"><![CDATA[
                 <mr-calendar data-events-url="/rest/s1/mantle/workEfforts/calendar/events" data-event-detail-url="/apps/my/User/Calendar/EventDetail"
                     data-facility-id="${WebUtilities.encodeHtml(facilityId)}"></mr-calendar>

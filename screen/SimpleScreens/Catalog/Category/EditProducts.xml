@@ -21,18 +21,15 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateCategory"><service-call name="update#mantle.product.category.ProductCategory"/>
         <default-response url="."/></transition>
 
-    <transition name="createProductCategoryMember"><service-call name="create#mantle.product.category.ProductCategoryMember"/>
-        <default-response url="."/></transition>
-    <transition name="updateProductCategoryMember"><service-call name="update#mantle.product.category.ProductCategoryMember"/>
-        <default-response url="."/></transition>
-    <transition name="deleteProductCategoryMember"><service-call name="delete#mantle.product.category.ProductCategoryMember"/>
-        <default-response url="."/></transition>
+    <transition-include name="storeCategoryMember" location="component://mr-marble/template/product/ProductTransitions.xml"/>
+    <transition-include name="endCategoryMember" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
     <widgets>
+        <context record-entity="mantle.product.category.ProductCategory" record-id="${productCategoryId}" title="Category ${productCategoryId}"/>
         <container-dialog id="AddProductDialog" button-text="Add Product">
-            <form-single name="AddProductForm" transition="createProductCategoryMember">
+            <form-single name="AddProductForm" transition="storeCategoryMember">
                 <field name="productCategoryId"><default-field><hidden/></default-field></field>
                 <field name="productId"><default-field title="Product"><drop-down>
                     <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down>
@@ -42,7 +39,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
             </form-single>
         </container-dialog>
-        <form-list name="ProductsForm" list="pcmpList" transition="updateProductCategoryMember" header-dialog="true">
+        <form-list name="ProductsForm" list="pcmpList" transition="storeCategoryMember" header-dialog="true">
             <entity-find entity-name="mantle.product.category.ProductCategoryMemberProduct" list="pcmpList">
                 <search-form-inputs default-order-by="sequenceNum,pseudoId"/>
                 <econdition field-name="productCategoryId"/></entity-find>
@@ -73,8 +70,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="submitButton"><header-field title="Find"><submit/></header-field>
                 <default-field title="Update"><submit/></default-field></field>
-            <field name="delete"><default-field title=""><link url="deleteProductCategoryMember" text=""
-                    icon="fa fa-trash" confirmation="Delete record of product in category?"
+            <field name="endButton"><default-field title=""><link url="endCategoryMember" text="End" condition="!thruDate"
                     parameter-map="{productId:productId, productCategoryId:productCategoryId, fromDate:fromDate}"/>
             </default-field></field>
         </form-list>

@@ -19,15 +19,19 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="assetId" required="true"/>
 
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="addParty"><service-call name="create#mantle.product.asset.AssetPartyAssignment" in-map="context"/>
-        <default-response url="."/></transition>
-    <transition name="updatePartyAssignment"><service-call name="update#mantle.product.asset.AssetPartyAssignment" in-map="context"/>
-        <default-response url="."/></transition>
+    <!-- A new holder through MaintenanceResourceServices.change#MaintenanceCustody (MR-Upgrade §6.1, §3 Kept): a role's
+        current holders end and the new one starts at the effective date (now or earlier), MAINTENANCE_RESOURCE_EDIT, the
+        equipment of the user's organizations; the new holder is one of the user's internal organizations, a person one of them
+        employs now, or the equipment's own owner. An assignment ends by the next holder's start, so the list is read only. -->
+    <transition name="addParty">
+        <service-call name="mantle.product.MaintenanceResourceServices.change#MaintenanceCustody"
+                in-map="{assetId:assetId, roleTypeId:roleTypeId || null, newPartyId:partyId, effectiveDate:fromDate || null}"/>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <widgets>
-        <container-dialog id="AddUserDialog" button-text="Assign Party">
+        <container-dialog id="AddUserDialog" button-text="Change Holder" shortcut="H">
             <form-single name="AddUserForm" transition="addParty">
                 <field name="assetId"><default-field><hidden/></default-field></field>
 
@@ -41,14 +45,13 @@ along with this software (see the LICENSE.md file). If not, see
                             <order-by field-name="description"/></entity-find></entity-options>
                 </drop-down></default-field></field>
 
-                <field name="fromDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
-                <field name="thruDate"><default-field><date-time/></default-field></field>
+                <field name="fromDate"><default-field title="From" tooltip="Now when empty"><date-time/></default-field></field>
 
-                <field name="submitButton"><default-field title="Add Assignment"><submit/></default-field></field>
+                <field name="submitButton"><default-field title="Change Holder"><submit/></default-field></field>
             </form-single>
         </container-dialog>
 
-        <form-list name="UpdateUserForm" list="rpapList" transition="updatePartyAssignment" paginate-always-show="false">
+        <form-list name="UpdateUserForm" list="rpapList" skip-form="true" paginate-always-show="false">
             <entity-find entity-name="mantle.product.maintenance.AssetAndPartyDetail" list="rpapList">
                 <search-form-inputs default-order-by="firstName,lastName,organizationName"/>
                 <econdition field-name="assetId"/>
@@ -66,8 +69,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display-entity entity-name="mantle.party.RoleType"/></default-field>
             </field>
             <field name="fromDate"><header-field show-order-by="true"/><default-field><display/></default-field></field>
-            <field name="thruDate"><header-field show-order-by="true"/><default-field><date-time/></default-field></field>
-            <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+            <field name="thruDate"><header-field show-order-by="true"/><default-field><display/></default-field></field>
         </form-list>
     </widgets>
 </screen>

@@ -12,14 +12,38 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- Lines of the customer's recent orders added to a return (plan/MR-Upgrade.md §6.4). On an open customer return each product
+    line shows what is left of it, Mantle's ceiling (evaluate#ReturnPolicy: shipped and invoiced less every other return not
+    cancelled, drafts included), and is added through save#ReturnItem, which refuses more than is left; other lines (a charge,
+    a supplier return's) through add#OrderItemToReturn as before. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Add From Orders" default-menu-index="3">
 
     <parameter name="returnId" required="true"/>
     <parameter name="lookBackDays"/>
 
-    <transition name="addOrderItemToReturn"><service-call name="mantle.order.ReturnServices.add#OrderItemToReturn"/>
-        <default-response url="../EditReturnItems"/></transition>
+    <!-- the service is chosen on the server: a customer return takes lines only while open, a product line through
+        save#ReturnItem (its lock and ceiling) and only a charge line through add#OrderItemToReturn -->
+    <transition name="addOrderItemToReturn"><actions>
+        <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="addReturnHeader"/>
+        <if condition="addReturnHeader == null"><return error="true" message="Return ${returnId} not found"/></if>
+        <entity-find-one entity-name="mantle.order.OrderItem" value-field="addOrderItem">
+            <field-map field-name="orderId"/><field-map field-name="orderItemSeqId"/></entity-find-one>
+        <entity-find-one entity-name="moqui.basic.EnumGroupMember" value-field="addProductTypeMember" cache="true">
+            <field-map field-name="enumGroupEnumId" value="EngItemsProduct"/>
+            <field-map field-name="enumId" from="addOrderItem?.itemTypeEnumId ?? '_NA_'"/></entity-find-one>
+        <if condition="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(addReturnHeader)
+                &amp;&amp; !ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').policyLines(addReturnHeader)">
+            <return error="true" message="RETURN_NOT_OPEN: Return ${returnId} is authorized; its lines no longer change"/></if>
+        <if condition="addProductTypeMember != null &amp;&amp;
+                ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').policyLines(addReturnHeader)"><then>
+            <service-call name="mantle.order.ReturnPolicyServices.save#ReturnItem"
+                    in-map="{returnId:returnId, orderId:orderId, orderItemSeqId:orderItemSeqId, returnQuantity:returnQuantity,
+                        returnReasonEnumId:returnReasonEnumId, returnResponseEnumId:returnResponseEnumId}"/>
+        </then><else>
+            <service-call name="mantle.order.ReturnServices.add#OrderItemToReturn" in-map="context"/>
+        </else></if>
+    </actions><default-response url="../EditReturn"/></transition>
 
     <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
 
@@ -28,55 +52,100 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="returnHeader == null"><return error="true" message="Return not found with ID ${returnId}"/></if>
 
         <!-- an item added to an approved return is born approved: only a return authorizer adds one (Mantle's
-            add#OrderItemToReturn refuses anyone else, SEC-BAP-93) -->
+            add#OrderItemToReturn refuses anyone else, SEC-BAP-93); a customer return's lines change only while it is open -->
+        <set field="policyLines" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').policyLines(returnHeader)"/>
+        <set field="customerLines" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(returnHeader)"/>
         <set field="returnChangeable" from="['ReturnCreated', 'ReturnRequested'].includes(returnHeader.statusId)
-                || (returnHeader.statusId == 'ReturnApproved' &amp;&amp; ec.user.hasPermission('RETURN_AUTHORIZE'))"/>
+                || (!customerLines &amp;&amp; returnHeader.statusId == 'ReturnApproved' &amp;&amp; ec.user.hasPermission('RETURN_AUTHORIZE'))"/>
         <if condition="returnChangeable">
             <service-call name="mantle.order.ReturnServices.find#ReturnableOrderItems" out-map="context"
                     in-map="{returnId:returnId, lookBackDays:lookBackDays}"/>
         </if>
+        <!-- each sale's product lines with Mantle's ceiling: shipped, invoiced, on other returns and what is left -->
+        <set field="ceilings" from="{}"/>
+        <if condition="policyLines">
+            <iterate list="Array.from(new Set((orderItemInfoList ?? []).filter(it => it.isProductItemType).map(it => it.orderId)))" entry="ceilingOrderId">
+                <service-call name="mantle.order.ReturnPolicyServices.evaluate#ReturnPolicy" out-map="evaluated" out-map-add-to-existing="false"
+                        transaction="force-new" ignore-error="true" in-map="{orderId:ceilingOrderId, lineList:(orderItemInfoList ?? [])
+                            .filter(it => it.orderId == ceilingOrderId &amp;&amp; it.isProductItemType).map(it => ({orderItemSeqId:it.orderItemSeqId}))}"/>
+                <script>for (const row of Array.from(evaluated?.lineRows ?? [])) ceilings[ceilingOrderId + ':' + row.orderItemSeqId] = row</script>
+            </iterate>
+        </if>
     </actions>
     <widgets>
+        <context record-entity="mantle.order.return.ReturnHeader" record-id="${returnId}" title="Return ${returnId}"/>
         <section name="AddItemsSection" condition="returnChangeable"><widgets>
             <form-single name="LookBackDaysForm" transition=".">
                 <field name="returnId"><default-field><hidden/></default-field></field>
-                <field name="lookBackDays"><default-field><text-line size="4" default-value="30"/></default-field></field>
+                <field name="lookBackDays"><default-field title="Orders of the last days"><text-line size="4" default-value="30"/></default-field></field>
                 <field name="submitButton"><default-field title="Set"><submit/></default-field></field>
                 <field-layout><field-row-big><field-ref name="lookBackDays"/><field-ref name="submitButton"/></field-row-big></field-layout>
             </form-single>
-            <form-list name="AddOrderItemToReturn" list="orderItemInfoList" transition="addOrderItemToReturn">
+            <form-list name="AddOrderItemToReturn" list="orderItemInfoList" transition="addOrderItemToReturn" select-columns="true">
+                <row-actions>
+                    <set field="ceiling" from="ceilings[orderId + ':' + orderItemSeqId] ?? null"/>
+                    <set field="leftQuantity" from="ceiling ? ceiling.eligibleQuantity : (returnableQuantity != null ? ec.l10n.format(returnableQuantity, '#,##0.###') : '')"/>
+                </row-actions>
                 <field name="returnId"><default-field><hidden/></default-field></field>
-                <field name="orderId"><default-field title="Order"><display text=" "/>
-                    <link url="orderDetail" text="${orderId}" link-type="anchor"/></default-field></field>
-                <field name="orderItemSeqId"><default-field title="Item"><display/></default-field></field>
+                <field name="orderId"><default-field><hidden/></default-field></field>
+                <field name="orderItemSeqId"><default-field><hidden/></default-field></field>
+                <field name="orderLink" print-width="16" print-width-type="characters"><default-field title="Order line">
+                    <link url="orderDetail" text="${orderId}:${orderItemSeqId}" link-type="anchor" parameter-map="{orderId:orderId}"/></default-field></field>
+                <field name="productId" print-width="24" print-width-type="percent"><default-field title="Product">
+                    <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
+                <field name="shippedQuantity" from="ceiling?.shippedQuantity ?? ''" align="right"><default-field title="Shipped"><display/></default-field></field>
+                <field name="invoicedQuantity" from="ceiling?.invoicedQuantity ?? (invoiceQuantity != null ? ec.l10n.format(invoiceQuantity, '#,##0.###') : '')" align="right">
+                    <default-field title="Invoiced"><display/></default-field></field>
+                <field name="otherReturnsQuantity" from="ceiling?.returnedQuantity ?? (returnedQuantity != null ? ec.l10n.format(returnedQuantity, '#,##0.###') : '')" align="right">
+                    <default-field title="On returns"><display/></default-field></field>
+                <field name="leftQuantity" align="right"><default-field title="Left"><display/></default-field></field>
+
+                <field name="returnQuantity" from="isProductItemType ? (ceiling ? ceiling.eligibleQuantity : returnableQuantity) : 1.0"><default-field title="Qty">
+                    <text-line size="6"/></default-field></field>
+                <field name="responseAmount" from="!isProductItemType ? returnableTotal : null">
+                    <conditional-field condition="!isProductItemType" title="Refund Amount"><text-line size="6"/></conditional-field>
+                    <default-field title="Refund Amount"><display text=" "/></default-field></field>
+                <field name="returnReasonEnumId"><default-field title="Reason">
+                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                        <set field="enumTypeId" value="ReturnReason"/><set field="style" value=" "/></widget-template-include>
+                </default-field></field>
+                <field name="returnResponseEnumId"><default-field title="Remedy">
+                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                        <set field="enumTypeId" value="ReturnResponse"/><set field="style" value=" "/></widget-template-include>
+                </default-field></field>
                 <field name="itemTypeEnumId"><default-field title="Item Type">
                     <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
-                <field name="productId"><default-field title="Product">
-                    <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
-
-                <field name="returnQuantity" from="isProductItemType ? returnableQuantity : 1.0"><default-field>
-                    <text-line size="6"/></default-field></field>
-                <field name="responseAmount" from="!isProductItemType ? returnableTotal : null"><default-field title="Refund Amount">
-                    <text-line size="6"/></default-field></field>
                 <field name="inventoryStatusId">
-                    <conditional-field condition="isShippable">
+                    <conditional-field condition="isShippable &amp;&amp; !policyLines">
                         <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
                             <set field="statusTypeId" value="Asset"/><set field="noCurrentSelectedKey" value="AstReturned"/></widget-template-include>
                     </conditional-field>
                     <default-field title="Inventory Status"><display-entity entity-name="moqui.basic.StatusItem"/></default-field>
                 </field>
-                <field name="returnReasonEnumId"><default-field title="Reason">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="ReturnReason"/><set field="style" value=" "/></widget-template-include>
-                </default-field></field>
-                <field name="returnResponseEnumId"><default-field title="Response">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="ReturnResponse"/><set field="style" value=" "/></widget-template-include>
-                </default-field></field>
-                <field name="responseImmediate"><default-field title="Immediate?">
-                    <drop-down><option key="N" text="N - On Received"/><option key="Y" text="Y - On Approved"/></drop-down></default-field></field>
+                <field name="responseImmediate">
+                    <conditional-field condition="!policyLines" title="Immediate?">
+                        <drop-down><option key="N" text="N - On Received"/><option key="Y" text="Y - On Approved"/></drop-down></conditional-field>
+                    <default-field><ignored/></default-field></field>
 
                 <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+
+                <columns>
+                    <column><field-ref name="orderLink"/></column>
+                    <column><field-ref name="productId"/></column>
+                    <column><field-ref name="shippedQuantity"/></column>
+                    <column><field-ref name="invoicedQuantity"/></column>
+                    <column><field-ref name="otherReturnsQuantity"/></column>
+                    <column><field-ref name="leftQuantity"/></column>
+                    <column><field-ref name="returnQuantity"/></column>
+                    <column><field-ref name="returnReasonEnumId"/></column>
+                    <column><field-ref name="returnResponseEnumId"/></column>
+                    <column><field-ref name="responseAmount"/></column>
+                    <column><field-ref name="submitButton"/></column>
+                </columns>
+                <columns type="mobile">
+                    <column><field-ref name="orderLink"/><field-ref name="productId"/></column>
+                    <column><field-ref name="leftQuantity"/><field-ref name="submitButton"/></column>
+                </columns>
             </form-list>
         </widgets><fail-widgets>
             <label text="Return ${returnId} cannot be changed" type="strong"/>

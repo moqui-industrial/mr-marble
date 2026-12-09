@@ -32,10 +32,22 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="timeEntries"><default-response url="../../TimeEntries"/></transition>
 
-    <transition name="updateTask"><service-call name="update#mantle.work.effort.WorkEffort" in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId,
+    <!-- the task's writes through Mantle (D5, MR-Upgrade §6.1), which checks the user may change the task (get#TaskAccess):
+        update#Task for its fields, set#TaskStatus along its flow, add#WorkEffortParty; the user's own timer (start#Timer,
+        stop#Timer, one running for each person) -->
+    <transition name="updateTask"><service-call name="mantle.work.TaskServices.update#Task" in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId,
             workEffortName:workEffortName, priority:priority, purposeEnumId:purposeEnumId, resolutionEnumId:resolutionEnumId,
             estimatedCompletionDate:estimatedCompletionDate, estimatedWorkTime:estimatedWorkTime, remainingWorkTime:remainingWorkTime,
-            description:description, statusId:statusId}).filter((entry) =&gt; entry[1] != null))"/><default-response url="."/></transition>
+            description:description}).filter((entry) =&gt; entry[1] != null))"/><default-response url="."/><error-response url="."/></transition>
+    <transition name="setTaskStatus"><service-call name="mantle.work.TaskServices.set#TaskStatus"
+            in-map="{workEffortId:workEffortId, statusId:statusId}"/><default-response url="."/><error-response url="."/></transition>
+    <transition name="toggleTimer">
+        <actions><script><![CDATA[
+            const timer = ec.service.sync().name('mantle.work.TimesheetServices.get#Timer').call()?.timer
+            if (timer && timer.workEffortId === workEffortId) ec.service.sync().name('mantle.work.TimesheetServices.stop#Timer').parameters({timeEntryId: timer.timeEntryId}).call()
+            else ec.service.sync().name('mantle.work.TimesheetServices.start#Timer').parameters({workEffortId}).call()
+        ]]></script></actions>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="cloneWorkEffort"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"
             in-map="{baseWorkEffortId:workEffortId, clearDates:true, copyAssetAssign:true, copyParty:true}"/><default-response url="."/></transition>
 
@@ -50,13 +62,21 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <service-call name="mantle.smithy.SmithyIssueServices.check#TaskParty" in-map="{workEffortId:workEffortId, partyId:partyId}" disable-authz="true"/>
             <if condition="ec.message.hasError()"><return/></if>
-            <service-call name="create#mantle.work.effort.WorkEffortParty" in-map="{workEffortId:workEffortId, partyId:partyId,
-                    roleTypeId:(roleTypeId || '_NA_'), fromDate:(fromDate || ec.user.nowTimestamp), statusId:statusId}"/>
+            <!-- the user adds themself as a Watcher of a task they see (the page's party check); any other party or role needs the
+                right to change the task (get#TaskAccess) -->
+            <if condition="!(partyId == ec.user.userAccount?.partyId &amp;&amp; roleTypeId == 'Watcher')
+                    &amp;&amp; !ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(workEffortId)"><return/></if>
+            <service-call name="mantle.work.WorkEffortServices.add#WorkEffortParty" in-map="{workEffortId:workEffortId, partyId:partyId,
+                    roleTypeId:(roleTypeId || '_NA_'), statusId:statusId}"/>
         </actions>
-        <default-response url="."/></transition>
-    <transition name="updateAssignment"><service-call name="update#mantle.work.effort.WorkEffortParty"
-            in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate, statusId:statusId, thruDate:thruDate}).filter((entry) =&gt; entry[1] != null))"/>
-        <default-response url="."/></transition>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateAssignment">
+        <actions>
+            <if condition="!ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(workEffortId)"><return/></if>
+            <service-call name="update#mantle.work.effort.WorkEffortParty"
+                in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate, statusId:statusId, thruDate:thruDate}).filter((entry) =&gt; entry[1] != null))"/>
+        </actions>
+        <default-response url="."/><error-response url="."/></transition>
     <!-- <transition name="editParty"><default-response url="."/></transition> -->
 
     <actions>
@@ -69,15 +89,20 @@ along with this software (see the LICENSE.md file). If not, see
             <order-by field-name="changedDate"/>
         </entity-find>
         <set field="statusId" from="workEffort?.statusId"/>
-        <set field="statusChangeTransition" value="updateTask"/>
+        <set field="statusChangeTransition" value="setTaskStatus"/>
+        <!-- the user's running timer (get#Timer) -->
+        <service-call name="mantle.work.TimesheetServices.get#Timer" out-map="timerOut"/>
+        <set field="timerHere" from="timerOut?.timer?.workEffortId == workEffortId"/>
 
         <!-- Party Assignments -->
         <entity-find entity-name="mantle.work.effort.WorkEffortAndPartyDetail" list="weapdList">
             <date-filter/><econdition field-name="workEffortId"/><order-by field-name="firstName,lastName,organizationName"/></entity-find>
     </actions>
     <widgets>
+        <context record-entity="mantle.work.effort.WorkEffort" record-id="${workEffortId}" title="Task ${workEffortId}${workEffort?.workEffortName ? ': ' + workEffort.workEffortName : ''}"/>
         <container-row><row-col lg="6">
             <container-box><box-header title="Task ${workEffortId}"/><box-toolbar>
+                <link url="toggleTimer" text="${timerHere ? ec.l10n.localize('Stop timer') : ec.l10n.localize('Start timer')}" link-type="hidden-form" shortcut="t"/>
                 <link url="timeEntries" text="Task Time Entries" parameter-map="{workEffortId:workEffortId}"/>
                 <link url="cloneWorkEffort" text="Clone Task" parameter-map="{baseWorkEffortId:workEffortId,
                         clearDates:true, copyAssetAssign:true, copyParty:true}"/>

@@ -17,48 +17,77 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="editGlAccount"><default-response url="../EditGlAccount"/></transition>
     <transition name="glAccountTree"><default-response url="../GlAccountTree"/></transition>
-    <transition name="createGlAccount"><service-call name="mantle.ledger.LedgerServices.create#GlAccount"/>
-        <default-response url="../EditGlAccount"/></transition>
+    <!-- a new chart account assigned to the organization, through Mantle's store#Account with a reason (GL posting in the
+        organization; a code in use is named) -->
+    <transition name="createGlAccount">
+        <service-call name="mantle.ledger.AccountServices.store#Account"
+                in-map="{organizationPartyId:organizationPartyId, accountCode:accountCode, accountName:accountName,
+                    parentGlAccountId:parentGlAccountId || null, glAccountClassEnumId:glAccountClassEnumId,
+                    glAccountTypeEnumId:glAccountTypeEnumId || null, changeReason:changeReason}"/>
+        <default-response url="../EditGlAccount"/>
+    </transition>
 
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
 
     <actions>
+        <!-- the quick filter: the text in the account code or name (template/basic/ListFind.js) -->
+        <set field="glAccountListCondition" from="ec.resource.script('component://mr-marble/template/basic/ListFind.js').quickCondition(quickFilter, ['accountCode', 'accountName'], [])"/>
         <entity-find entity-name="mantle.ledger.account.GlAccount" list="glAccountList">
-            <search-form-inputs default-order-by="accountCode"/></entity-find>
+            <search-form-inputs default-order-by="accountCode"/>
+            <econdition-object field="glAccountListCondition"/></entity-find>
 
         <set field="glAccountCodeMask" from="ec.user.getPreference('GlAccountCodeMask')"/>
         <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
     </actions>
     <widgets>
-        <link url="glAccountTree" text="Account Tree"/>
-        <container-dialog id="NewGlAccountDialog" button-text="New GL Account">
-            <form-single name="NewGlAccountForm" transition="createGlAccount">
-                <field name="parentGlAccountId"><default-field title="Parent Account"><drop-down allow-empty="true">
-                    <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></default-field></field>
-
-                <field name="accountCode"><default-field tooltip="Enter digits only, masking is added on display">
-                    <text-line size="20"/></default-field></field>
-                <field name="accountName"><default-field><text-line size="40"/></default-field></field>
-
-                <field name="glAccountClassEnumId"><default-field title="Account Class">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="GlAccountClass"/></widget-template-include>
-                </default-field></field>
-                <field name="glAccountTypeEnumId"><default-field title="Account Type">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="GlAccountType"/><set field="allowEmpty" value="true"/></widget-template-include>
-                </default-field></field>
-
-                <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+        <!-- one line: the quick filter, New and the tree (MR-Upgrade §5.3) -->
+        <container id="GlAccountListTools" style="row">
+            <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
+                <field name="quickFilter"><default-field title="Account code or name"><text-line size="24"/></default-field></field>
+                <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
+                <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
             </form-single>
-        </container-dialog>
+            <container-dialog id="NewGlAccountDialog" button-text="New GL Account">
+                <form-single name="NewGlAccountForm" transition="createGlAccount">
+                    <field name="organizationPartyId" from="ec.user.context?.activeOrgId"><default-field title="Organization"><drop-down>
+                        <entity-options key="${partyId}" text="PartyNameTemplate">
+                            <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                <econdition field-name="disabled" value="N" or-null="true"/>
+                                <order-by field-name="organizationName"/>
+                            </entity-find></entity-options>
+                    </drop-down></default-field></field>
+                    <field name="parentGlAccountId"><default-field title="Parent Account"><drop-down allow-empty="true">
+                        <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></default-field></field>
 
-        <form-list name="GlAccountListForm" list="glAccountList" skip-form="true" header-dialog="true" show-csv-button="true">
-            <field name="accountCode">
+                    <field name="accountCode"><default-field tooltip="Enter digits only, masking is added on display">
+                        <text-line size="20"/></default-field></field>
+                    <field name="accountName"><default-field><text-line size="40"/></default-field></field>
+
+                    <field name="glAccountClassEnumId"><default-field title="Account Class">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                            <set field="enumTypeId" value="GlAccountClass"/></widget-template-include>
+                    </default-field></field>
+                    <field name="glAccountTypeEnumId"><default-field title="Account Type">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                            <set field="enumTypeId" value="GlAccountType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                    </default-field></field>
+
+                    <field name="changeReason" from="'New account'"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                    <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <link url="glAccountTree" text="Account Tree"/>
+        </container>
+
+        <!-- one field a column (MR-Upgrade §5.3); Enter opens the account -->
+        <form-list name="GlAccountListForm" list="glAccountList" skip-form="true" header-dialog="true" show-csv-button="true"
+                select-columns="true" row-open-field="accountCode">
+            <field name="accountCode" print-width="14" print-width-type="characters">
                 <header-field show-order-by="case-insensitive"><text-find size="10" hide-options="true"/></header-field>
                 <default-field><link url="editGlAccount" text="${accountCodeFormatter != null ? accountCodeFormatter.valueToString(accountCode) : accountCode}" link-type="anchor"/></default-field>
             </field>
-            <field name="accountName">
+            <field name="accountName" print-width="30" print-width-type="percent">
                 <header-field title="Name" show-order-by="case-insensitive"><text-find size="15" hide-options="true"/></header-field>
                 <default-field><link url="editGlAccount" text="${accountName}" link-type="anchor"/></default-field>
             </field>
@@ -69,14 +98,14 @@ along with this software (see the LICENSE.md file). If not, see
                         text="GlAccountNameTemplate"/>
             </default-field></field>
 
-            <field name="glAccountTypeEnumId">
+            <field name="glAccountTypeEnumId" print-width="16" print-width-type="percent">
                 <header-field title="Account Type" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                         <set field="enumTypeId" value="GlAccountType"/><set field="allowEmpty" value="true"/></widget-template-include>
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>
-            <field name="glAccountClassEnumId">
+            <field name="glAccountClassEnumId" print-width="16" print-width-type="percent">
                 <header-field title="Account Class" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                         <set field="enumTypeId" value="GlAccountClass"/><set field="allowEmpty" value="true"/></widget-template-include>
@@ -85,6 +114,19 @@ along with this software (see the LICENSE.md file). If not, see
             </field>
 
             <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
+
+            <columns>
+                <column><field-ref name="accountCode"/></column>
+                <column><field-ref name="accountName"/></column>
+                <column><field-ref name="glAccountTypeEnumId"/></column>
+                <column><field-ref name="glAccountClassEnumId"/></column>
+                <column><field-ref name="parentGlAccountId"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="accountCode"/></column>
+                <column><field-ref name="accountName"/></column>
+                <column><field-ref name="glAccountClassEnumId"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

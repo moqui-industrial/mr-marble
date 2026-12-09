@@ -30,12 +30,34 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updatePhysicalInventoryDate"><service-call name="mantle.product.AssetServices.update#PhysicalInventoryDate"/>
         <default-response url="."/></transition>
 
+    <actions>
+        <!-- the queues (saved finds) with their counts -->
+        <script><![CDATA[
+            const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            queueLinks = listFind.queueLinks([{id: 'MARBLE_PHI_PLANNING', label: 'In planning'}, {id: 'MARBLE_PHI_PROGRESS', label: 'In progress'},
+                    {id: 'MARBLE_PHI_VALIDATE', label: 'To validate'}], formListFindId,
+                (id) => listFind.queueFind('mantle.product.asset.PhysicalInventory', id, {keyFields: 'physicalInventoryId'}).count(), {cacheName: 'FindPhysicalInventory'})
+        ]]></script>
+    </actions>
     <widgets>
-        <form-list name="PhysicalInventoryList" list="physicalInventoryList" skip-form="true" header-dialog="true">
+        <!-- the queues above the list (MR-Upgrade §5.3) -->
+        <container id="PhysicalInventoryQueues" style="row">
+            <section-iterate name="PhysicalInventoryQueueLinks" list="queueLinks" entry="queue"><widgets>
+                <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                        btn-type="primary" condition="queue.active"/>
+                <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                        btn-type="default" condition="!queue.active"/>
+            </widgets></section-iterate>
+        </container>
+
+        <!-- One line a row (MR-Upgrade §5.3): id, date, status, facility, the assets counted on one line; the assets with links
+            in the column picker -->
+        <form-list name="PhysicalInventoryList" list="physicalInventoryList" skip-form="true" header-dialog="true" select-columns="true"
+                saved-finds="true" row-open-field="physicalInventoryId">
             <entity-find entity-name="mantle.product.asset.PhysicalInventory" list="physicalInventoryList">
                 <search-form-inputs default-order-by="-physicalInventoryDate">
                     <default-parameters physicalInventoryDate_poffset="-3" physicalInventoryDate_period="30d"/></search-form-inputs>
-                <select-field field-name="physicalInventoryId"/>
+                <select-field field-name="physicalInventoryId,facilityId"/>
             </entity-find>
             <row-actions>
                 <entity-find entity-name="mantle.product.asset.AssetAndDetailSummary" list="assetList" limit="11">
@@ -45,12 +67,12 @@ along with this software (see the LICENSE.md file). If not, see
                 </entity-find>
             </row-actions>
 
-            <field name="physicalInventoryId"><header-field title="Phys. Inv. ID" show-order-by="true"><text-find default-operator="begins"/></header-field>
+            <field name="physicalInventoryId" print-width="12" print-width-type="characters"><header-field title="Phys. Inv. ID" show-order-by="true"><text-find default-operator="begins"/></header-field>
                 <default-field><link url="editPhysicalInventory" text="${physicalInventoryId}" link-type="anchor"/></default-field></field>
-            <field name="physicalInventoryDate"><header-field title="Date" show-order-by="true"><date-period/></header-field>
-                <default-field><display/></default-field></field>
+            <field name="physicalInventoryDate" print-width="10" print-width-type="characters"><header-field title="Date" show-order-by="true"><date-period/></header-field>
+                <default-field><display format="yyyy-MM-dd"/></default-field></field>
 
-            <field name="statusId">
+            <field name="statusId" print-width="12" print-width-type="percent">
                 <header-field title="Status" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
                         <set field="statusTypeId" value="PhysicalInventory"/><set field="allowMultiple" value="true"/></widget-template-include>
@@ -58,26 +80,45 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display-entity entity-name="moqui.basic.StatusItem"/></default-field>
             </field>
 
-            <field name="facilityId">
+            <field name="facilityId" print-width="20" print-width-type="percent">
                 <header-field title="Facility" show-order-by="true"><drop-down allow-empty="true">
                     <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down></header-field>
                 <default-field><link url="editFacility" entity-name="mantle.facility.Facility" text="FacilityNameTemplate" link-type="anchor"/></default-field>
             </field>
 
             <field name="assetList"><default-field title="Assets">
-                <section-iterate name="AssetListSection" list="assetList" entry="assetProduct"><widgets><container>
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
+                <section-iterate name="AssetListSection" list="assetList" entry="assetProduct"><widgets>
                     <link url="editAsset" text="${assetProduct.assetId}" link-type="anchor" parameter-map="{assetId:assetProduct.assetId}"/>
                     <label text=" - "/>
                     <link url="editProduct" text="ProductNameTemplate" text-map="assetProduct"
                             link-type="anchor" parameter-map="{productId:assetProduct.productId}"/>
                     <label text="ATP ${ec.l10n.format(assetProduct.availableToPromiseDiff, null)} QOH ${ec.l10n.format(assetProduct.quantityOnHandDiff, null)} at ${ec.l10n.format(assetProduct.effectiveDate, null)}"/>
-                </container></widgets></section-iterate>
+                    <label text="&lt;br&gt;" encode="false"/>
+                </widgets></section-iterate>
             </default-field></field>
+
+            <field name="assetSummary" from="assetList.map(it => (it.pseudoId || it.productId) + ' ' + ec.l10n.format(it.quantityOnHandDiff, null)).join(', ') + (assetList.length &gt; 10 ? ' …' : '')">
+                <default-field title="Products (QOH change)"><display/></default-field></field>
 
             <field name="comments"><header-field show-order-by="case-insensitive"><text-find/></header-field>
                 <default-field><display/></default-field></field>
             
             <field name="findButton"><header-field title="Find"><submit/></header-field></field>
+
+            <columns>
+                <column><field-ref name="physicalInventoryId"/></column>
+                <column><field-ref name="physicalInventoryDate"/></column>
+                <column><field-ref name="statusId"/></column>
+                <column><field-ref name="facilityId"/></column>
+                <column><field-ref name="assetSummary"/></column>
+                <column><field-ref name="comments"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="physicalInventoryId"/></column>
+                <column><field-ref name="physicalInventoryDate"/></column>
+                <column><field-ref name="statusId"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

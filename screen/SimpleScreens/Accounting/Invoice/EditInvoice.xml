@@ -12,10 +12,19 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- An invoice or bill on one page (plan/MR-Upgrade.md §5.4): a header band (kind, id, status, parties, total, paid and
+    unpaid), the status bar, the actions in one row by group with their keys (status: Cancel x, Cancel with payments X, Resume u, Reinstate U, Send S;
+    documents: PDF p, Past due email l; make: Credit memo m, Adjust J, Record payment P, Apply A, New bill b; other:
+    Audit z), the header fields, the lines edited in the row, and the side boxes collapsed to a line with their counts.
+    Status changes go through Mantle's change#InvoiceState with the invoice's lastUpdatedStamp and an operation key, so
+    a stale page, a closed period, a missing approval or a self-approval is refused there; Approve and Finalize state
+    the total in their confirmation, Cancel and Resume take a reason. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Invoice" default-menu-index="1">
 
     <parameter name="invoiceId" required="true"/>
+    <parameter name="peek"/>
+    <parameter name="settlePreviewId"/>
 
     <transition name="editPayment"><default-response url="../../Payment/EditPayment"/></transition>
     <transition name="editTransaction"><default-response url="../../Transaction/EditTransaction"/></transition>
@@ -30,10 +39,61 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="updateInvoiceClosed"><service-call name="mantle.account.InvoiceServices.update#InvoiceClosed"/>
         <default-response url="."/></transition>
-    <transition name="updateStatus"><service-call name="update#mantle.account.invoice.Invoice"/><default-response url="."/></transition>
+    <!-- The invoice's status through Mantle's rules: the status bar posts the new statusId, the Cancel and Resume dialogs an
+        action with its reason; each with the lastUpdatedStamp the page showed and an operation key of its render and action.
+        A bill is sent for approval (Receive) through request#PayableApproval, which notifies the approvers, and approved
+        through approve#Payable, which clears those notices; a customer invoice is finalized through change#InvoiceState,
+        approved and issued in one step when it needs approval. -->
+    <transition name="changeInvoiceState">
+        <actions>
+            <set field="stateAction" from="action || (statusId == 'InvoiceFinalized' &amp;&amp; approvalRequired == 'true' ? 'approve' : null)"/>
+            <!-- the render's key, the invoice and the action, as the finds' selections make them (Mantle takes 40 characters) -->
+            <set field="actionKey" from="operationKey ? ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
+                .rowOperationKey('iv:', operationKey, invoiceId, stateAction || statusId) : null"/>
+            <if condition="!action &amp;&amp; statusId == 'InvoiceReceived'"><then>
+                <service-call name="mantle.account.InvoiceServices.request#PayableApproval"
+                        in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:lastUpdatedStamp}"/>
+            </then><else-if condition="!action &amp;&amp; statusId == 'InvoiceApproved'">
+                <service-call name="mantle.account.InvoiceServices.approve#Payable"
+                        in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:lastUpdatedStamp,
+                            operationKey:actionKey}"/>
+            </else-if><else>
+                <service-call name="mantle.account.InvoiceServices.change#InvoiceState"
+                        in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, action:stateAction,
+                            statusId:(stateAction ? null : statusId), lastUpdatedStamp:lastUpdatedStamp, operationKey:actionKey,
+                            changeReason:changeReason}"/>
+            </else></if>
+        </actions>
+        <default-response url="."/>
+    </transition>
+    <!-- Finalize a draft and send it, or send a finalized one, in one step: Mantle's send#Invoice keeps the PDF as it was
+        sent (an immutable file of the invoice) with copies of the files chosen, each at the version shown -->
+    <transition name="sendInvoice">
+        <actions>
+            <!-- each file chosen is invoiceContentId~version -->
+            <set field="attachmentTokens" from="!attachmentTokenList ? [] : typeof attachmentTokenList != 'string'
+                ? Array.from(attachmentTokenList).map(String) : attachmentTokenList.trim().startsWith('[')
+                ? JSON.parse(attachmentTokenList) : attachmentTokenList.split(',')"/>
+            <set field="attachmentContentIdList" from="attachmentTokens.map((token) =&gt; token.split('~')[0])"/>
+            <set field="attachmentVersions" from="Object.fromEntries(attachmentTokens.map((token) =&gt; [token.split('~')[0],
+                token.split('~').slice(1).join('~')]))"/>
+            <service-call name="mantle.account.InvoiceServices.send#Invoice" out-map="sent"
+                    in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:lastUpdatedStamp,
+                        operationKey:(operationKey ? ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
+                            .rowOperationKey('is:', operationKey, invoiceId, 'send') : null), toAddresses:toAddresses,
+                        subject:subject, note:note, copyOnly:copyOnly == 'true', emailTemplateId:emailTemplateId || null,
+                        attachmentContentIdList:attachmentContentIdList, attachmentVersions:attachmentVersions}"/>
+            <iterate list="sent.recipientResults ?? []" entry="recipient">
+                <if condition="recipient.status == 'failed'"><then>
+                    <message type="warning">${recipient.recipient}: ${recipient.errorMessage}</message>
+                </then><else>
+                    <message>${recipient.recipient}: ${recipient.status == 'queued' ? 'queued for delivery' : 'sent'}</message>
+                </else></if>
+            </iterate>
+        </actions>
+        <default-response url="."/>
+    </transition>
     <transition name="reverseInvoice"><service-call name="mantle.account.InvoiceServices.reverse#Invoice"/>
-        <default-response url="."/></transition>
-    <transition name="cancelInvoiceAndPayments"><service-call name="mantle.account.InvoiceServices.cancel#InvoiceAndPayments"/>
         <default-response url="."/></transition>
 
     <transition name="adjustInvoice"><service-call name="mantle.account.InvoiceServices.adjust#Invoice"/>
@@ -46,8 +106,23 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="produceEdiInvoice"><service-call name="mantle.edi.account.X12InvoiceServices.produce#Invoice"/><default-response url="."/></transition> -->
 
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
+    <transition-include name="getAssetList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
     <transition-include name="getItemTypeGlAccount" location="component://mr-marble/template/account/AccountTransitions.xml"/>
+    <!-- the lines, edited on this page (EditInvoiceItems.xml's section InvoiceItemsSection) -->
+    <transition-include name="createInvoiceItem" location="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoiceItems.xml"/>
+    <transition-include name="updateInvoiceItem" location="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoiceItems.xml"/>
+    <transition-include name="updateInvoiceItemClosed" location="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoiceItems.xml"/>
+    <transition-include name="deleteInvoiceItem" location="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoiceItems.xml"/>
+    <transition-include name="assetDetail" location="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoiceItems.xml"/>
+    <transition-include name="editProduct" location="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoiceItems.xml"/>
+    <!-- payments and credits applied to this invoice, or this credit to invoices, in one confirm -->
+    <transition-include name="previewSettlement" location="component://mr-marble/template/account/Settlement.xml"/>
+    <transition-include name="applySettlement" location="component://mr-marble/template/account/Settlement.xml"/>
+    <transition-include name="getSettlementAccounts" location="component://mr-marble/template/account/Settlement.xml"/>
+    <!-- a supplier's bill in one dialog -->
+    <transition-include name="enterBill" location="component://mr-marble/template/account/BillEntry.xml"/>
+    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <transition name="createCreditMemo"><service-call name="mantle.account.InvoiceServices.create#InvoiceCreditMemo"/>
         <default-response url="."/></transition>
@@ -63,13 +138,13 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="unapplyPaymentApplication"><service-call name="mantle.account.PaymentServices.unapply#PaymentApplication"/>
         <default-response url="."/></transition>
 
-    <transition name="sendInvoiceStoreEmail"><service-call name="mantle.account.InvoiceServices.send#InvoiceStoreEmail"/>
-        <default-response url="."/></transition>
     <transition name="sendCustomerPastDueEmail"><service-call name="mantle.account.InvoiceServices.send#CustomerPastDueEmail"/>
         <default-response url="."/></transition>
     <!-- sends again only a message of this invoice, as its list finds them, never any message by its id
         (plans/archive/Security-Review-Medium.md SEC-MAIL-64) -->
-    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><actions>
+    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><parameter name="invoiceId" required="true"/><actions>
+        <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
+        <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('invoice', invoiceId)</script>
         <set field="recordEmailMessage" from="null"/>
         <if condition="emailMessageId &amp;&amp; invoiceId">
             <entity-find-one entity-name="mantle.account.invoice.InvoiceEmailMessage" value-field="recordEmailMessage">
@@ -83,8 +158,10 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="updateContent"><service-call name="mantle.account.InvoiceServices.update#InvoiceContent"/>
         <default-response url="."/></transition>
-    <transition name="downloadContent" read-only="true"><parameter name="invoiceContentId"/>
-        <actions><entity-find-one entity-name="mantle.account.invoice.InvoiceContent" value-field="invoiceContent"/>
+    <transition name="downloadContent" read-only="true">
+        <parameter name="invoiceId" required="true"/><parameter name="invoiceContentId" required="true"/>
+        <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
+        <actions><set field="invoiceContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('invoice', 'mantle.account.invoice.InvoiceContent', 'invoiceId', invoiceId, {invoiceContentId:invoiceContentId})"/>
             <script>ec.web.sendResourceResponse(invoiceContent.contentLocation)</script></actions>
         <default-response type="none"/>
     </transition>
@@ -92,7 +169,9 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- One message of this invoice's, as its list finds them, never any message by its id (any message's body, a
         password reset's included, was readable). Its HTML is mail, not cleaned, so it is sent sandboxed: no script, no
         origin of the application's (plans/archive/Security-Review.md SEC-MAIL-63, as Party > Emails). -->
-    <transition name="EmailMessage" read-only="true"><parameter name="emailMessageId"/><actions>
+    <transition name="EmailMessage" read-only="true"><parameter name="emailMessageId"/><parameter name="invoiceId" required="true"/><actions>
+        <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
+        <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('invoice', invoiceId)</script>
         <set field="recordEmailMessage" from="null"/>
         <if condition="emailMessageId &amp;&amp; invoiceId">
             <entity-find-one entity-name="mantle.account.invoice.InvoiceEmailMessage" value-field="recordEmailMessage">
@@ -118,13 +197,51 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
 
     <actions>
+        <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
+        <set field="compact" from="peek === 'true'"/>
         <service-call name="mantle.account.InvoiceServices.get#InvoiceDisplayInfo" in-map="{invoiceId:invoiceId}" out-map="context"/>
         <if condition="invoice == null"><return error="true" message="Invoice ${invoiceId} not found"/></if>
-        <!-- set statusId for StatusChangeSection -->
         <set field="statusId" from="invoice?.statusId"/>
+        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true"/>
+        <!-- what the user may do and the revision a change posts back, by Mantle's rules; nothing for a user Mantle does not
+            let read the invoice in their organization (its actions then show nothing to do) -->
+        <service-call name="mantle.account.InvoiceServices.get#InvoiceCapabilities" out-map="invoiceAccess"
+                in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}" transaction="force-new" ignore-error="true"/>
+        <set field="can" from="invoiceAccess?.capabilities ?? {}"/>
+        <set field="invoiceStamp" from="String(Number(invoiceAccess?.lastUpdatedStamp ?? invoice.lastUpdatedStamp))"/>
+        <!-- one key per render: a second submit of the same form answers the first result -->
+        <set field="invoiceOperationKey" from="'invoice-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
+        <set field="canPostedEdit" from="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
+        <set field="isDraft" from="['InvoiceInProcess', 'InvoiceIncoming', 'InvoiceReceived'].includes(statusId)"/>
+        <set field="isCreditMemo" from="invoice.invoiceTypeEnumId == 'InvoiceCreditMemo'"/>
 
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="organizationParty">
             <field-map field-name="partyId" from="organizationPartyId"/></entity-find-one>
+        <!-- the other party, for the context's title and the header band -->
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="otherPartyDetail">
+            <field-map field-name="partyId" from="isPayableInvoice ? invoice.fromPartyId : invoice.toPartyId"/></entity-find-one>
+        <set field="organizationName" from="organizationParty ? ec.resource.expand('PartyNameTemplate', '', organizationParty) : organizationPartyId"/>
+        <set field="otherPartyName" from="otherPartyDetail ? ec.resource.expand('PartyNameTemplate', '', otherPartyDetail) : ''"/>
+
+        <!-- the status bar: the stages of the invoice's side, and the moves Mantle lets this user make from here -->
+        <set field="statusStages" from="isPayableInvoice ? ['InvoiceIncoming', 'InvoiceReceived', 'InvoiceApproved', 'InvoicePmtSent']
+            : ['InvoiceInProcess', 'InvoiceFinalized', 'InvoiceSent', 'InvoicePmtRecvd']"/>
+        <set field="statusMoves" from="(isPayableInvoice
+            ? [statusId == 'InvoiceIncoming' &amp;&amp; can.canDraftEdit ? 'InvoiceReceived' : null,
+                ['InvoiceIncoming', 'InvoiceReceived'].includes(statusId) &amp;&amp; can.canApprove ? 'InvoiceApproved' : null]
+            : [statusId == 'InvoiceInProcess' &amp;&amp; (can.canFinalize || (can.approvalRequired &amp;&amp; can.canApprove))
+                ? 'InvoiceFinalized' : null]).filter((id) =&gt; id)"/>
+        <set field="invoiceTitle" from="(isPayableInvoice ? 'bill ' : 'invoice ') + invoiceId + ' for ' +
+            ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)"/>
+
+        <!-- the settlement dialog's anchor: this invoice paid by payments and credits, or this credit applied to invoices -->
+        <set field="settleAnchorKey" from="!compact &amp;&amp; !isDraft &amp;&amp; statusId != 'InvoiceCancelled' &amp;&amp;
+            toDecimal(unpaidTotal ?? 0).compare(0) &gt; 0 ? (isCreditMemo ? 'credit:' : 'invoice:') + encodeURIComponent(invoiceId) : null"/>
+        <set field="settleAnchorRole" from="isCreditMemo ? 'source' : 'target'"/>
+        <set field="settleOrganizationPartyId" from="organizationPartyId"/>
+        <set field="settlePartyId" from="isPayableInvoice ? invoice.fromPartyId : invoice.toPartyId"/>
+        <set field="settleDirection" from="isPayableInvoice ? 'payable' : 'receivable'"/>
+        <set field="settleCurrencyUomId" from="invoice.currencyUomId"/>
 
         <!-- find associated system messages (EDI, etc) -->
         <entity-find entity-name="moqui.service.message.SystemMessage" list="outSystemMessageList">
@@ -135,377 +252,201 @@ along with this software (see the LICENSE.md file). If not, see
             <filter-map-list list="outSystemMessageList" to-list="inMessageList"><field-map field-name="docType" value="IN"/></filter-map-list> -->
     </actions>
     <widgets>
-        <container-row><row-col lg="6">
-            <container>
-                <section name="AdjustSection" condition="['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoiceApproved'].includes(statusId)"><widgets>
-                    <container-dialog id="AdjustDialog" button-text="Adjust Invoice">
-                        <form-single name="AdjustInvoice" transition="adjustInvoice">
-                            <field name="invoiceId"><default-field><hidden/></default-field></field>
-                            <field name="itemTypeEnumId"><default-field title="Item Type">
-                                <drop-down><entity-options key="${enumId}" text="${description}">
-                                    <entity-find entity-name="moqui.basic.EnumAndGroup">
-                                        <econdition field-name="enumGroupEnumId" value="EngItemsAdjust"/>
-                                        <order-by field-name="description"/></entity-find>
-                                </entity-options></drop-down>
-                            </default-field></field>
-                            <field name="itemDate" from="invoice.invoiceDate"><default-field title="Adjustment Item Date"><date-time/></default-field></field>
-                            <field name="description"><default-field><text-line size="40"/></default-field></field>
-                            <field name="amount"><default-field tooltip="May be positive or negative to add to or subtract from invoice total">
-                                <text-line size="10"/></default-field></field>
-                            <field name="parentInvoiceItemSeqId"><default-field title="Adjust Item">
-                                <drop-down allow-empty="true"><entity-options key="${invoiceItemSeqId}"
-                                        text="${invoiceItemSeqId} ${itemTypeDescription||''} ${description||''}">
-                                    <entity-find entity-name="mantle.account.invoice.InvoiceItemAndType">
-                                        <econdition field-name="invoiceId"/></entity-find>
-                                </entity-options></drop-down>
-                            </default-field></field>
-                            <field name="productId"><default-field title="Product"><drop-down allow-empty="true">
-                                <dynamic-options transition="getProductList" server-search="true" min-length="0"/>
-                            </drop-down></default-field></field>
+        <context record-entity="mantle.account.invoice.Invoice" record-id="${invoiceId}" title="Invoice ${invoiceId}${otherPartyDetail ? ' · ' + otherPartyName : ''}"/>
 
-                            <field name="typeGlAccount"><default-field title="Default GL Account">
-                                <display dynamic-transition="getItemTypeGlAccount" also-hidden="false" depends-optional="true"
-                                        parameter-map="{organizationPartyId:organizationPartyId, direction:(isPayableInvoice ? 'I' : 'O')}">
-                                    <depends-on field="itemTypeEnumId"/><depends-on field="productId"/></display>
-                            </default-field></field>
-                            <field name="overrideGlAccountId"><default-field title="Override GL Account"><drop-down allow-empty="true">
-                                <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></default-field></field>
+        <!-- ===== the header band: kind, id, status, parties, total, paid and unpaid; then the status bar ===== -->
+        <container style="m-record-header">
+            <label type="h6" text="${isCreditMemo ? 'Credit' : (isPayableInvoice ? 'Bill' : 'Invoice')} ${invoiceId} · ${statusItem?.description ?? statusId} · ${isPayableInvoice ? otherPartyName + ' → ' + organizationName : organizationName + ' → ' + otherPartyName} · ${ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)} · paid ${ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId)} · unpaid ${ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)}"/>
+            <status-bar id="InvoiceStatusBar" status-id="${statusId}" status-flow-id="${statusFlowId || 'Default'}" stages="${statusStages}"
+                    transition="changeInvoiceState" allowed-status-ids="${statusMoves}" title="${invoiceTitle}"
+                    shortcuts="InvoiceApproved:a, InvoiceFinalized:F"
+                    parameter-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:invoiceStamp,
+                        operationKey:invoiceOperationKey, approvalRequired:String(!!can.approvalRequired)}"/>
+            <label text="${can.approveRefusal}" style="text-warning" condition="isDraft &amp;&amp; can.approvalRequired &amp;&amp; can.approveRefusal"/>
+        </container>
 
-                            <field name="submitButton"><default-field title="Add Adjustment Item"><submit/></default-field></field>
-                        </form-single>
-                    </container-dialog>
-                </widgets></section>
-
-                <link url="Invoice.pdf" text="Current PDF" link-type="anchor-button"><parameter name="invoiceId"/></link>
-                <link url="Invoice.pdf" text="Original PDF" link-type="anchor-button">
-                    <parameter name="invoiceId"/><parameter name="original" value="true"/></link>
-
-                <section-iterate name="OrderLinks" list="orderIdSet" entry="orderId"><widgets>
-                    <link url="orderDetail" text="${ec.l10n.localize('Order')} ${orderId}" link-type="anchor-button"/>
-                </widgets></section-iterate>
-                <section-iterate name="ShipmentLinks" list="shipmentIdSet" entry="shipmentId"><widgets>
-                    <link url="shipmentDetail" text="${ec.l10n.localize('Shipment')} ${shipmentId}" link-type="anchor-button"/>
-                </widgets></section-iterate>
-                <section-iterate name="ReturnLinks" list="returnIdSet" entry="returnId"><widgets>
-                    <link url="editReturn" text="Return ${returnId}" link-type="anchor-button"/>
-                </widgets></section-iterate>
-                <!-- replaced by tx list below:
-                <section-iterate name="AcctgTransLinks" list="acctgTransIdSet" entry="acctgTransId"><widgets>
-                    <link url="editTransaction" text="TX ${acctgTransId}" link-type="anchor-button"/>
-                </widgets></section-iterate>
-                -->
-
-                <link url="updateStatus" text="Uncancel" parameter-map="{invoiceId:invoiceId, statusId:'InvoiceInProcess'}"
-                        condition="statusId == 'InvoiceCancelled' &amp;&amp; !isPayableInvoice" confirmation="Go back to In Process status?"/>
-                <link url="updateStatus" text="Uncancel" parameter-map="{invoiceId:invoiceId, statusId:'InvoiceReceived'}"
-                        condition="statusId == 'InvoiceCancelled' &amp;&amp; isPayableInvoice" confirmation="Go back to Received status?"/>
-
-                <link url="cancelInvoiceAndPayments" text="Cancel Invoice and Payments" btn-type="warning"
-                        confirmation="Cancel this invoice and all payments applied to it?" condition="statusId != 'InvoiceCancelled'"/>
-
-                <link url="reverseInvoice" text="Reverse Invoice" btn-type="warning" condition="toDecimal(invoice.invoiceTotal ?? 0).compare(0) &lt; 0"/>
-
-                <!-- see note above about more generic SystemRemote send transition:
-                <section name="SendEdiInvoiceSection" condition="!isPayableInvoice &amp;&amp; invoice.systemMessageRemoteId"><widgets>
-                    <link url="produceEdiInvoice" text="${inMessageList ? 'Resend' : 'Send'} EDI Invoice" parameter-map="[invoiceId:invoiceId]"/>
-                </widgets></section>
-                -->
-                <section name="OutMessageSection" condition="(outSystemMessageList?.length > 0)"><widgets>
-                    <container-dialog id="OutMessageDialog" button-text="Invoice Message History" width="800">
-                        <form-list name="OutSystemMessageList" list="outSystemMessageList" skip-form="true">
-                            <field name="systemMessageId"><default-field title="Message ID"><display/></default-field></field>
-                            <field name="systemMessageTypeId"><default-field title="Type">
-                                <display-entity entity-name="moqui.service.message.SystemMessageType"/></default-field></field>
-                            <field name="systemMessageRemoteId"><default-field title="Remote">
-                                <display-entity entity-name="moqui.service.message.SystemMessageRemote"/></default-field></field>
-                            <field name="statusId"><default-field title="Status">
-                                <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
-                            <field name="initDate"><default-field><display/></default-field></field>
-                            <field name="docType"><default-field><display/></default-field></field>
-                            <field name="docSubType"><default-field><display/></default-field></field>
-                            <field name="ackMessageId"><default-field><display/></default-field></field>
-                        </form-list>
-                    </container-dialog>
-                </widgets></section>
-
-                <container-dialog id="AuditLogDialog" button-text="Audit Log" width="960">
-                    <form-list name="AuditLogList" list="auditLogList" skip-form="true">
-                        <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
-                            <econdition field-name="changedEntityName" operator="in"
-                                    from="['mantle.account.invoice.Invoice', 'mantle.account.invoice.InvoiceItem']"/>
-                            <econdition field-name="changedFieldName" operator="not-equals" value="statusId"/>
-                            <econdition field-name="pkPrimaryValue" from="invoiceId"/>
-                            <select-field field-name="changedEntityName"/>
-                            <order-by field-name="-changedDate,pkSecondaryValue"/>
-                        </entity-find>
-
-                        <field name="changedDate"><default-field title="Date"><display/></default-field></field>
-                        <field name="changedByUserId"><default-field title="User">
-                            <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
-                        <field name="pkSecondaryValue"><default-field title="Item"><display/></default-field></field>
-                        <field name="changedFieldName"><default-field title="Field">
-                            <display text="${StringUtilities.camelCaseToPretty(changedFieldName)}"/></default-field></field>
-                        <field name="oldValueText"><default-field title="From">
-                            <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, oldValueText)}"/></default-field></field>
-                        <field name="newValueText"><default-field title="To">
-                            <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, newValueText)}"/></default-field></field>
-                    </form-list>
+        <!-- ===== the actions, in one row by group: status, documents, make, other ===== -->
+        <container style="row items-center q-gutter-xs m-record-actions">
+            <!-- status -->
+            <section name="CancelSection" condition="can.canCancel"><widgets>
+                <container-dialog id="CancelInvoiceDialog" button-text="Cancel" shortcut="x" type="danger">
+                    <form-single name="CancelInvoice" transition="changeInvoiceState">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="lastUpdatedStamp" from="invoiceStamp"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="action" from="'cancel'"><default-field><hidden/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Cancel ${isPayableInvoice ? 'bill' : 'invoice'}"><submit/></default-field></field>
+                    </form-single>
                 </container-dialog>
-            </container>
-
-            <form-single name="EditInvoice" transition="${invoiceEditable ? 'updateInvoice' : 'updateInvoiceClosed'}" map="invoice">
-                <field name="invoiceId"><default-field><display/></default-field></field>
-                <field name="fromPartyId"><default-field title="From">
-                    <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"
-                            parameter-map="{partyId:fromPartyId}"/>
-                </default-field></field>
-                <field name="toPartyId"><default-field title="To">
-                    <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"
-                            parameter-map="{partyId:toPartyId}"/>
-                </default-field></field>
-                <field name="invoiceTypeEnumId">
-                    <conditional-field title="Type" condition="invoiceEditable">
-                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                            <set field="enumTypeId" value="InvoiceType"/></widget-template-include>
-                    </conditional-field>
-                    <default-field title="Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
-                </field>
-                <field name="productStoreId">
-                    <conditional-field title="Store" condition="invoiceEditable">
-                        <drop-down allow-empty="true"><entity-options key="${productStoreId}" text="${productStoreId}: ${storeName}">
-                            <entity-find entity-name="mantle.product.store.ProductStore">
-                                <order-by field-name="storeName"/></entity-find></entity-options>
-                        </drop-down>
-                    </conditional-field>
-                    <conditional-field title="Store" condition="invoice.productStoreId">
-                        <display-entity entity-name="mantle.product.store.ProductStore" text="${productStoreId}: ${storeName}"/>
-                    </conditional-field>
-                    <default-field><ignored/></default-field>
-                </field>
-                <field name="timePeriodId">
-                    <conditional-field condition="invoice.timePeriodId" title="Time Period">
-                        <link url="editTimePeriod" text="TimePeriodNameTemplate" link-type="anchor"
-                                entity-name="mantle.party.time.TimePeriod" parameter-map="{timePeriodId:invoice.timePeriodId}"/>
-                    </conditional-field>
-                    <default-field><ignored/></default-field>
-                </field>
-                <field name="referenceNumber"><default-field title="Their Invoice" tooltip="Other party invoice or other reference number">
-                    <text-line size="40"/></default-field></field>
-                <field name="otherPartyOrderId"><default-field title="Their Order" tooltip="Other party purchase or sales order ID">
-                    <text-line size="40"/></default-field></field>
-                <field name="dupWarning">
-                    <conditional-field title="" condition="dupInvoiceList?.length > 0">
-                        <label text="Found invoice(s) with same Reference Number: ${dupInvoiceList.invoiceId}" style="text-danger"/>
-                    </conditional-field>
-                    <default-field><ignored/></default-field>
-                </field>
-                <field name="invoiceDate">
-                    <conditional-field condition="invoiceEditable"><date-time/></conditional-field>
-                    <default-field title="Date"><display also-hidden="false"/></default-field>
-                </field>
-                <field name="invoiceTotal"><default-field title="Total"><display currency-unit-field="invoice.currencyUomId"/></default-field></field>
-                <field name="dueDate"><default-field><date-time type="date"/></default-field></field>
-                <field name="settlementTermId"><default-field title="Settlement Term">
-                    <drop-down allow-empty="true">
-                        <entity-options key="${settlementTermId}" text="${description}">
-                            <entity-find entity-name="mantle.account.invoice.SettlementTerm">
-                                <order-by field-name="description"/>
-                            </entity-find>
-                        </entity-options>
-                    </drop-down>
-                </default-field></field>
-                <field name="description"><default-field><text-line size="60"/></default-field></field>
-                <field name="invoiceMessage"><default-field><text-area cols="60" rows="3"/></default-field></field>
-
-                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-
-                <field-layout>
-                    <field-row><field-ref name="invoiceId"/><field-ref name="invoiceTypeEnumId"/></field-row>
-                    <field-row><field-ref name="invoiceDate"/><field-ref name="invoiceTotal"/></field-row>
-                    <fields-not-referenced/>
-                </field-layout>
-            </form-single>
-
-            <section name="TermsSection"><actions>
-                <entity-find entity-name="mantle.account.invoice.InvoiceTerm" list="invoiceTermList">
-                    <econdition field-name="invoiceId"/><order-by field-name="invoiceItemSeqId,invoiceTermId"/></entity-find>
+            </widgets></section>
+            <section name="ResumeSection" condition="can.canResume"><widgets>
+                <container-dialog id="ResumeInvoiceDialog" button-text="Resume" shortcut="u">
+                    <form-single name="ResumeInvoice" transition="changeInvoiceState">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="lastUpdatedStamp" from="invoiceStamp"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="action" from="'resume'"><default-field><hidden/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Back to draft"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <!-- an issued or applied invoice with its payments (the payments are cancelled or voided, the postings reversed) -->
+            <section name="CancelWithPaymentsSection" condition="!compact &amp;&amp; can.canCancelWithPayments"><widgets>
+                <container-dialog id="CancelWithPaymentsDialog" button-text="Cancel with payments" shortcut="X" type="danger">
+                    <form-single name="CancelWithPayments" transition="changeInvoiceState">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="lastUpdatedStamp" from="invoiceStamp"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="action" from="'cancelWithPayments'"><default-field><hidden/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Cancel ${isPayableInvoice ? 'bill' : 'invoice'} and its payments">
+                            <submit confirmation="Cancel ${invoiceTitle} and cancel or void its payments, reversing their postings?"/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <!-- a cancelled invoice back to its draft status (Mantle's Uncancel) -->
+            <section name="ReinstateSection" condition="can.canReinstate"><widgets>
+                <container-dialog id="ReinstateInvoiceDialog" button-text="Reinstate" shortcut="U">
+                    <form-single name="ReinstateInvoice" transition="changeInvoiceState">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="lastUpdatedStamp" from="invoiceStamp"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="action" from="'reinstate'"><default-field><hidden/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Back to draft"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <!-- a sent or paid customer invoice: a copy, its state unchanged (the PDF as issued) -->
+            <section name="SendSection" condition="!compact &amp;&amp; !isPayableInvoice &amp;&amp; (can.canSend || (can.canCredit &amp;&amp;
+                    ['InvoiceSent', 'InvoicePmtRecvd'].includes(statusId)))"><actions>
+                <set field="sendCopy" from="['InvoiceSent', 'InvoicePmtRecvd'].includes(statusId)"/>
+                <!-- the files that may go with it, each at the version shown; the customer's billing addresses -->
+                <service-call name="mantle.account.InvoiceServices.get#InvoiceDeliveryAttachments" out-map="delivery"
+                        in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}" transaction="force-new" ignore-error="true"/>
+                <set field="sendAttachmentOptions" from="Array.from(delivery?.attachmentRows ?? []).map((row) =&gt;
+                    ({token:row.invoiceContentId + '~' + row.attachmentVersion, text:(row.description || row.fileName) + ' (' + row.fileName + ')'}))"/>
+                <!-- the customer's billing addresses and those of its contacts (PrtContact) -->
+                <service-call name="mantle.party.ContactServices.get#PartyContactInfoList" out-map="billingContacts"
+                        in-map="{partyId:invoice.toPartyId, emailContactMechPurposeId:'EmailBilling', alsoIncludePrimaryPurpose:true}"/>
+                <set field="sendAddresses" from="Array.from(billingContacts.emailAddressList ?? []).map((row) =&gt; row.emailAddress)"/>
+                <entity-find entity-name="mantle.party.PartyRelationship" list="sendContactRelList">
+                    <date-filter/><econdition field-name="toPartyId" from="invoice.toPartyId"/>
+                    <econdition field-name="relationshipTypeEnumId" value="PrtContact"/></entity-find>
+                <iterate list="sendContactRelList" entry="sendContactRel">
+                    <service-call name="mantle.party.ContactServices.get#PartyContactInfoList" out-map="sendContactInfo"
+                            out-map-add-to-existing="false" in-map="{partyId:sendContactRel.fromPartyId,
+                                emailContactMechPurposeId:'EmailBilling', alsoIncludePrimaryPurpose:true}"/>
+                    <script>sendAddresses.push(...Array.from(sendContactInfo.emailAddressList ?? []).map((row) =&gt; row.emailAddress))</script>
+                </iterate>
+                <set field="sendTo" from="Array.from(new Set(sendAddresses.filter((address) =&gt; address))).join(', ')"/>
+                <!-- the store's own invoice email (its server and sender), when it has one -->
+                <set field="sendTemplateId" from="null"/>
+                <if condition="invoice.productStoreId">
+                    <entity-find entity-name="mantle.product.store.ProductStoreEmail" list="storeEmailList" limit="1">
+                        <date-filter/><econdition field-name="productStoreId" from="invoice.productStoreId"/>
+                        <econdition field-name="emailTypeEnumId" value="PsetInvoiceFinalized"/></entity-find>
+                    <set field="sendTemplateId" from="storeEmailList[0]?.emailTemplateId ?? null"/>
+                </if>
             </actions><widgets>
-                <container-box><box-header title="Terms and Conditions"/><box-toolbar>
-                    <container-dialog id="AddInvoiceTermDialog" button-text="Add Term" condition="invoiceEditable">
-                        <form-single name="AddInvoiceTermForm" transition="createInvoiceTerm">
-                            <field name="invoiceId"><default-field><hidden/></default-field></field>
-                            <field name="termTypeEnumId"><default-field title="Term Type">
-                                <drop-down allow-empty="true">
-                                    <entity-options key="${enumId}" text="${description}">
-                                        <entity-find entity-name="moqui.basic.Enumeration">
-                                            <econditions combine="or">
-                                                <econdition field-name="parentEnumId" value="TtInco"/>
-                                                <econdition field-name="parentEnumId" value="ItemVatTax"/>
-                                                <econdition field-name="enumId" operator="in" value="ItemShipping,ItemShippingOther,TtOther"/>
-                                            </econditions>
-                                            <econdition field-name="enumId" operator="not-equals" value="ItemVatTaxTotal"/>
-                                            <order-by field-name="description"/>
-                                        </entity-find>
-                                    </entity-options>
-                                </drop-down>
-                            </default-field></field>
-                            <field name="termNumber"><default-field title="Value / Days"><text-line size="10"/></default-field></field>
-                            <field name="termText"><default-field title="Description / Note"><text-line size="50"/></default-field></field>
-                            <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                        </form-single>
-                    </container-dialog>
-                </box-toolbar><box-body-nopad>
-                    <form-list name="InvoiceTermsList" list="invoiceTermList" skip-form="true">
-                        <field name="termTypeEnumId"><default-field title="Type">
-                            <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
-                        <field name="termNumber"><default-field title="Value"><display/></default-field></field>
-                        <field name="termText"><default-field title="Details"><display/></default-field></field>
-                        <field name="deleteLink"><default-field title="">
-                            <link url="deleteInvoiceTerm" text="Remove" link-type="hidden-form" btn-type="danger"
-                                    condition="invoiceEditable" confirmation="Remove this term?"
-                                    parameter-map="{invoiceTermId:invoiceTermId, invoiceId:invoiceId}"/>
+                <container-dialog id="SendInvoiceDialog" button-text="Send" shortcut="S" width="800">
+                    <form-single name="SendInvoice" transition="sendInvoice">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="lastUpdatedStamp" from="invoiceStamp"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="copyOnly" from="String(sendCopy)"><default-field><hidden/></default-field></field>
+                        <field name="emailTemplateId" from="sendTemplateId"><default-field><hidden/></default-field></field>
+                        <field name="toAddresses" from="sendTo"><default-field title="To" tooltip="Comma separated; the customer's billing addresses when empty">
+                            <text-line size="60"/></default-field></field>
+                        <field name="subject" from="ec.l10n.localize('Invoice') + ' ' + invoiceId + ' · ' + organizationName"><default-field><text-line size="60"/></default-field></field>
+                        <field name="note"><default-field title="Message"><text-area cols="60" rows="4"/></default-field></field>
+                        <field name="attachmentTokenList"><default-field title="Files">
+                            <drop-down allow-multiple="true" allow-empty="true"><list-options list="sendAttachmentOptions" key="${token}" text="${text}"/></drop-down>
                         </default-field></field>
-                    </form-list>
-                </box-body-nopad></container-box>
+                        <field name="submitButton"><default-field title="${isDraft ? 'Finalize and send' : (sendCopy ? 'Send a copy' : 'Send')}">
+                            <submit confirmation="${isDraft ? 'Finalize and send' : (sendCopy ? 'Send a copy of' : 'Send')} ${invoiceTitle}?"/></default-field></field>
+                    </form-single>
+                </container-dialog>
             </widgets></section>
 
-            <section name="ContentSection"><actions>
-                <entity-find entity-name="mantle.account.invoice.InvoiceContent" list="contentList">
-                    <econdition field-name="invoiceId"/><order-by field-name="-contentDate"/></entity-find>
+            <!-- documents -->
+            <link url="Invoice.pdf" text="PDF" shortcut="p" link-type="anchor-button"><parameter name="invoiceId"/></link>
+            <link url="Invoice.pdf" text="Original PDF" link-type="anchor-button">
+                <parameter name="invoiceId"/><parameter name="original" value="true"/></link>
+            <section name="PastDueEmailSection" condition="!compact &amp;&amp; !isPayableInvoice &amp;&amp; ['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoicePmtRecvd'].includes(statusId)"><actions>
+                <set field="emailAddressList" from="[]"/>
+                <if condition="invoice.toPartyId">
+                    <service-call name="mantle.party.ContactServices.get#PartyContactInfoList" out-map="emailInfo"
+                            in-map="{partyId:invoice.toPartyId, emailContactMechPurposeId:'EmailBilling', alsoIncludePrimaryPurpose:true}"/>
+                    <set field="emailAddressList" from="emailInfo.emailAddressList || []"/>
+                    <!-- also find Sales Contacts and include their email addresses -->
+                    <entity-find entity-name="mantle.party.PartyRelationship" list="contactRelList">
+                        <date-filter/>
+                        <econdition field-name="toPartyId" from="invoice.toPartyId"/>
+                        <econdition field-name="relationshipTypeEnumId" value="PrtContact"/>
+                    </entity-find>
+                    <iterate list="contactRelList" entry="contactRel">
+                        <service-call name="mantle.party.ContactServices.get#PartyContactInfoList" out-map="contactEmailInfo" out-map-add-to-existing="false"
+                                in-map="{partyId:contactRel.fromPartyId, emailContactMechPurposeId:'EmailBilling', alsoIncludePrimaryPurpose:true}"/>
+                        <if condition="contactEmailInfo.emailAddressList?.length > 0"><script>emailAddressList.push(...Array.from(contactEmailInfo.emailAddressList))</script></if>
+                    </iterate>
+                </if>
             </actions><widgets>
-                <container-box><box-header title="Content"/><box-toolbar>
-                    <container-dialog id="NewContentDialog" button-text="Add Content">
-                        <form-single name="NewContentForm" transition="createContent">
-                            <field name="invoiceId"><default-field><hidden/></default-field></field>
-                            <field name="contentTypeEnumId"><default-field title="Content Type">
-                                <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                                    <set field="enumTypeId" value="InvoiceContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
-                            </default-field></field>
-                            <field name="contentFile"><default-field><file/></default-field></field>
-                            <field name="description"><default-field><text-line size="60"/></default-field></field>
-                            <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                        </form-single>
-                    </container-dialog>
-                </box-toolbar><box-body>
-                    <section-iterate name="ContentIterateSection" list="contentList" entry="content"><actions>
-                        <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
-                            <field-map field-name="userId" from="content.userId"/></entity-find-one>
-                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="contentTypeEnum">
-                            <field-map field-name="enumId" from="content.contentTypeEnumId"/></entity-find-one>
-                    </actions><widgets><container>
-                        <container><label text="${contentTypeEnum?.description||'No Type'}" type="strong"/></container>
-                        <link url="downloadContent" condition="content.contentLocation"
-                                parameter-map="{invoiceContentId:content.invoiceContentId}"
-                                text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
-                        <container-dialog id="UpdateContentContainer" button-text="Edit Content">
-                            <form-single name="UpdateContentForm" transition="updateContent" map="content">
-                                <field name="invoiceContentId"><default-field><hidden/></default-field></field>
-                                <field name="invoiceId"><default-field><hidden/></default-field></field>
-                                <field name="contentTypeEnumId"><default-field title="Content Type">
-                                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                                        <set field="enumTypeId" value="InvoiceContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
-                                </default-field></field>
-                                <field name="contentFile"><default-field><file/></default-field></field>
-                                <field name="description"><default-field><text-line size="60"/></default-field></field>
-                                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                            </form-single>
-                        </container-dialog>
-                        <container><label text="By ${ec.resource.expand('UsernameTemplate','',Object.assign({}, paua, {userId:content.userId}))} at ${ec.l10n.format(content.contentDate, 'yyyy-MM-dd HH:mm')}"
-                                condition="paua"/></container>
-                        <label text="${content.description || 'No Description'}" type="p"/>
-                    </container></widgets></section-iterate>
-                </box-body></container-box>
-            </widgets></section>
-
-            <section name="EmailMessageSection"><widgets>
-                <container-box><box-header title="Email Messages"/><box-toolbar>
-                    <section name="SendFinalizedEmailSection" condition="!isPayableInvoice &amp;&amp; ['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoicePmtRecvd'].includes(invoice.statusId)"><actions>
-                        <if condition="invoice.toPartyId">
-                            <service-call name="mantle.party.ContactServices.get#PartyContactInfoList" out-map="emailInfo"
-                                    in-map="{partyId:invoice.toPartyId, emailContactMechPurposeId:'EmailBilling', alsoIncludePrimaryPurpose:true}"/>
-                            <set field="emailAddressList" from="emailInfo.emailAddressList || []"/>
-                            <!-- also find Sales Contacts and include their email addresses -->
-                            <entity-find entity-name="mantle.party.PartyRelationship" list="contactRelList">
-                                <date-filter/>
-                                <econdition field-name="toPartyId" from="invoice.toPartyId"/>
-                                <econdition field-name="relationshipTypeEnumId" value="PrtContact"/>
-                            </entity-find>
-                            <iterate list="contactRelList" entry="contactRel">
-                                <service-call name="mantle.party.ContactServices.get#PartyContactInfoList" out-map="contactEmailInfo" out-map-add-to-existing="false"
-                                        in-map="{partyId:contactRel.fromPartyId, emailContactMechPurposeId:'EmailBilling', alsoIncludePrimaryPurpose:true}"/>
-                                <if condition="contactEmailInfo.emailAddressList?.length > 0"><script>emailAddressList.push(...Array.from(contactEmailInfo.emailAddressList))</script></if>
-                            </iterate>
-                        </if>
-                    </actions><widgets>
-                        <container-dialog id="SendPastDueEmailDialog" button-text="Send Past Due Email">
-                            <form-single name="SendPastDueEmailForm" transition="sendCustomerPastDueEmail">
-                                <field name="invoiceId"><default-field><hidden/></default-field></field>
-                                <field name="fromPartyId" from="invoice.fromPartyId"><default-field><hidden/></default-field></field>
-                                <field name="toPartyId" from="invoice.toPartyId"><default-field><hidden/></default-field></field>
-                                <field name="toAddresses"><default-field title="To Address"><text-line size="40"/></default-field></field>
-                                <field name="toAddressList"><default-field title="To Address">
-                                    <drop-down allow-multiple="true"><list-options list="emailAddressList" key="${emailAddress}"
-                                            text="${emailAddress} (${emailContactMechPurpose.description})"/></drop-down>
-                                </default-field></field>
-                                <field name="daysPastDue"><default-field title="Days Past Due"><text-line size="4" default-value="7"/></default-field></field>
-                                <field name="daysPastInvoice"><default-field title="Days Past Invoice"><text-line size="4" default-value="40"/></default-field></field>
-                                <field name="daysLastEmail"><default-field title="Days Singe Last Past Due Email"><text-line size="4" default-value="2"/></default-field></field>
-                                <field name="submitButton"><default-field title="Send Email"><submit/></default-field></field>
-                            </form-single>
-                        </container-dialog>
-                        <container-dialog id="SendFinalizedEmailDialog" button-text="Send Invoice Email">
-                            <form-single name="SendFinalizedEmailForm" transition="sendInvoiceStoreEmail">
-                                <field name="invoiceId"><default-field><hidden/></default-field></field>
-                                <field name="emailTypeEnumId" from="'PsetInvoiceFinalized'"><default-field><hidden/></default-field></field>
-                                <field name="toAddresses"><default-field title="To Address"><text-line size="40"/></default-field></field>
-                                <field name="toAddressList"><default-field title="To Address">
-                                    <drop-down allow-multiple="true"><list-options list="emailAddressList" key="${emailAddress}"
-                                            text="${emailAddress} (${emailContactMechPurpose.description})"/></drop-down>
-                                </default-field></field>
-                                <field name="submitButton"><default-field title="Send Email"><submit/></default-field></field>
-                            </form-single>
-                        </container-dialog>
-                    </widgets></section>
-                </box-toolbar><box-body>
-                    <form-list name="EmailMessageList" list="emailMessageList" skip-form="true">
-                        <entity-find entity-name="mantle.account.invoice.InvoiceEmailMessageDetail" list="emailMessageList">
-                            <econdition field-name="invoiceId"/><order-by field-name="sentDate,emailMessageId"/></entity-find>
-                        <field name="emailMessageId"><default-field title="ID">
-                            <link url="EmailMessage" text="${emailMessageId}" link-type="anchor" target-window="_blank"/>
+                <container-dialog id="SendPastDueEmailDialog" button-text="Past due email" shortcut="l">
+                    <form-single name="SendPastDueEmailForm" transition="sendCustomerPastDueEmail">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="fromPartyId" from="invoice.fromPartyId"><default-field><hidden/></default-field></field>
+                        <field name="toPartyId" from="invoice.toPartyId"><default-field><hidden/></default-field></field>
+                        <field name="toAddresses"><default-field title="To Address"><text-line size="40"/></default-field></field>
+                        <field name="toAddressList"><default-field title="To Address">
+                            <drop-down allow-multiple="true"><list-options list="emailAddressList" key="${emailAddress}"
+                                    text="${emailAddress} (${emailContactMechPurpose.description})"/></drop-down>
                         </default-field></field>
-                        <field name="sentDate"><default-field><display/></default-field></field>
-                        <field name="toAddresses"><default-field><display/></default-field></field>
+                        <field name="daysPastDue"><default-field title="Days Past Due"><text-line size="4" default-value="7"/></default-field></field>
+                        <field name="daysPastInvoice"><default-field title="Days Past Invoice"><text-line size="4" default-value="40"/></default-field></field>
+                        <field name="daysLastEmail"><default-field title="Days Since Last Past Due Email"><text-line size="4" default-value="2"/></default-field></field>
+                        <field name="submitButton"><default-field title="Send Email"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <!-- see note above about more generic SystemRemote send transition:
+            <section name="SendEdiInvoiceSection" condition="!isPayableInvoice &amp;&amp; invoice.systemMessageRemoteId"><widgets>
+                <link url="produceEdiInvoice" text="${inMessageList ? 'Resend' : 'Send'} EDI Invoice" parameter-map="[invoiceId:invoiceId]"/>
+            </widgets></section>
+            -->
+            <section name="OutMessageSection" condition="!compact &amp;&amp; (outSystemMessageList?.length > 0)"><widgets>
+                <container-dialog id="OutMessageDialog" button-text="Message history" width="800">
+                    <form-list name="OutSystemMessageList" list="outSystemMessageList" skip-form="true">
+                        <field name="systemMessageId"><default-field title="Message ID"><display/></default-field></field>
+                        <field name="systemMessageTypeId"><default-field title="Type">
+                            <display-entity entity-name="moqui.service.message.SystemMessageType"/></default-field></field>
+                        <field name="systemMessageRemoteId"><default-field title="Remote">
+                            <display-entity entity-name="moqui.service.message.SystemMessageRemote"/></default-field></field>
                         <field name="statusId"><default-field title="Status">
                             <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
-                        <field name="receivedDate"><default-field><display/></default-field></field>
-                        <field name="emailTypeEnumId"><default-field title="Email Type">
-                            <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
-                        <!-- commented for now as relies on attachment and that isn't saved to be sent again:
-                        <field name="sendLink"><default-field title=""><link url="sendEmailMessage" text="Send"
-                                parameter-map="[emailMessageId:emailMessageId]" condition="!(statusId in ['ES_DRAFT', 'ES_CANCELLED'])"
-                                confirmation="Send this email message?"/>
-                        </default-field></field>
-                        -->
+                        <field name="initDate"><default-field><display/></default-field></field>
+                        <field name="docType"><default-field><display/></default-field></field>
+                        <field name="docSubType"><default-field><display/></default-field></field>
+                        <field name="ackMessageId"><default-field><display/></default-field></field>
                     </form-list>
-                </box-body></container-box>
+                </container-dialog>
             </widgets></section>
-        </row-col><row-col lg="6">
-            <label text="Payable Invoice ${invoiceId} for ${ec.resource.expand('PartyNameTemplate', null, organizationParty)}" condition="isPayableInvoice"/>
-            <label text="Receivable Invoice ${invoiceId} for ${ec.resource.expand('PartyNameTemplate', null, organizationParty)}" condition="!isPayableInvoice"/>
 
-            <section-include name="StatusChangeSection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
-            <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
-
-            <container-box><box-header title="Payment Applications"/><box-toolbar>
-                <container-dialog id="NewCreditMemoDialog" button-text="New Credit Memo" condition="!toDecimal(unpaidTotal ?? 0).isZero()">
+            <!-- make -->
+            <section name="CreditMemoSection" condition="!compact &amp;&amp; !toDecimal(unpaidTotal ?? 0).isZero()"><widgets>
+                <container-dialog id="NewCreditMemoDialog" button-text="Credit memo" shortcut="R">
                     <form-single name="NewCreditMemoForm" transition="createCreditMemo">
                         <field name="originalInvoiceId" from="invoiceId"><default-field><display/></default-field></field>
-
                         <field name="invoiceDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
-
                         <field name="description"><default-field><text-line size="50"/></default-field></field>
                         <field name="amount" from="unpaidTotal"><default-field><text-line size="8" format="#,##0.00"/></default-field></field>
-
                         <field name="itemTypeEnumId"><default-field title="Item Type">
                             <drop-down><entity-options key="${enumId}" text="${description}">
                                 <entity-find entity-name="moqui.basic.EnumAndGroup">
@@ -513,7 +454,6 @@ along with this software (see the LICENSE.md file). If not, see
                                     <order-by field-name="description"/></entity-find>
                             </entity-options></drop-down>
                         </default-field></field>
-
                         <field name="typeGlAccount"><default-field title="Default GL Account">
                             <display dynamic-transition="getItemTypeGlAccount" also-hidden="false" depends-optional="true"
                                     parameter-map="{organizationPartyId:organizationPartyId, direction:(isPayableInvoice ? 'I' : 'O')}">
@@ -521,12 +461,49 @@ along with this software (see the LICENSE.md file). If not, see
                         </default-field></field>
                         <field name="overrideGlAccountId"><default-field title="Override GL Account"><drop-down allow-empty="true">
                             <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></default-field></field>
-
                         <field name="submitButton"><default-field title="Record Credit Memo"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-
-                <container-dialog id="RecordPaymentContainer" button-text="New Payment for Invoice" condition="!toDecimal(unpaidTotal ?? 0).isZero()">
+            </widgets></section>
+            <section name="AdjustSection" condition="!compact &amp;&amp; ['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoiceApproved'].includes(statusId)"><widgets>
+                <container-dialog id="AdjustDialog" button-text="Adjust" shortcut="J">
+                    <form-single name="AdjustInvoice" transition="adjustInvoice">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="itemTypeEnumId"><default-field title="Item Type">
+                            <drop-down><entity-options key="${enumId}" text="${description}">
+                                <entity-find entity-name="moqui.basic.EnumAndGroup">
+                                    <econdition field-name="enumGroupEnumId" value="EngItemsAdjust"/>
+                                    <order-by field-name="description"/></entity-find>
+                            </entity-options></drop-down>
+                        </default-field></field>
+                        <field name="itemDate" from="invoice.invoiceDate"><default-field title="Adjustment Item Date"><date-time/></default-field></field>
+                        <field name="description"><default-field><text-line size="40"/></default-field></field>
+                        <field name="amount"><default-field tooltip="May be positive or negative to add to or subtract from invoice total">
+                            <text-line size="10"/></default-field></field>
+                        <field name="parentInvoiceItemSeqId"><default-field title="Adjust Item">
+                            <drop-down allow-empty="true"><entity-options key="${invoiceItemSeqId}"
+                                    text="${invoiceItemSeqId} ${itemTypeDescription||''} ${description||''}">
+                                <entity-find entity-name="mantle.account.invoice.InvoiceItemAndType">
+                                    <econdition field-name="invoiceId"/></entity-find>
+                            </entity-options></drop-down>
+                        </default-field></field>
+                        <field name="productId"><default-field title="Product"><drop-down allow-empty="true">
+                            <dynamic-options transition="getProductList" server-search="true" min-length="0"/>
+                        </drop-down></default-field></field>
+                        <field name="typeGlAccount"><default-field title="Default GL Account">
+                            <display dynamic-transition="getItemTypeGlAccount" also-hidden="false" depends-optional="true"
+                                    parameter-map="{organizationPartyId:organizationPartyId, direction:(isPayableInvoice ? 'I' : 'O')}">
+                                <depends-on field="itemTypeEnumId"/><depends-on field="productId"/></display>
+                        </default-field></field>
+                        <field name="overrideGlAccountId"><default-field title="Override GL Account"><drop-down allow-empty="true">
+                            <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></default-field></field>
+                        <field name="submitButton"><default-field title="Add Adjustment Item"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <!-- record a payment and apply it to this invoice in one step (Marble keeps it, plan/MR-Upgrade.md §3) -->
+            <section name="RecordPaymentDialogSection" condition="!compact &amp;&amp; !toDecimal(unpaidTotal ?? 0).isZero()"><widgets>
+                <container-dialog id="RecordPaymentContainer" button-text="Record payment" shortcut="Y">
                     <form-single name="RecordPaymentForm" transition="recordPayment">
                         <field name="invoiceId"><default-field><display/></default-field></field>
                         <field name="statusId" from="paymentStatusId"><default-field title="Payment Status">
@@ -569,10 +546,179 @@ along with this software (see the LICENSE.md file). If not, see
                         </field-layout>
                     </form-single>
                 </container-dialog>
-            </box-toolbar><box-body>
-                <label text="Applied Payments ${ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId)}, Unpaid ${ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)}" type="strong"/>
-            </box-body><box-body-nopad>
-                <form-list name="PaymentApplicationList" list="paymentApplicationList" skip-form="true">
+            </widgets></section>
+            <section-include name="SettlementDialog" location="component://mr-marble/template/account/Settlement.xml"/>
+            <section name="EnterBillSection" condition="!compact &amp;&amp; isPayableInvoice"><widgets>
+                <section-include name="EnterBillDialog" location="component://mr-marble/template/account/BillEntry.xml"/>
+            </widgets></section>
+
+            <!-- other -->
+            <link url="reverseInvoice" text="Reverse invoice" btn-type="warning" condition="!compact &amp;&amp; toDecimal(invoice.invoiceTotal ?? 0).compare(0) &lt; 0"/>
+            <section name="AuditLogSection" condition="!compact"><widgets>
+                <container-dialog id="AuditLogDialog" button-text="Audit log" shortcut="z" width="960">
+                    <form-list name="AuditLogList" list="auditLogList" skip-form="true">
+                        <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
+                            <econdition field-name="changedEntityName" operator="in"
+                                    from="['mantle.account.invoice.Invoice', 'mantle.account.invoice.InvoiceItem']"/>
+                            <econdition field-name="changedFieldName" operator="not-equals" value="statusId"/>
+                            <econdition field-name="pkPrimaryValue" from="invoiceId"/>
+                            <select-field field-name="changedEntityName"/>
+                            <order-by field-name="-changedDate,pkSecondaryValue"/>
+                        </entity-find>
+
+                        <field name="changedDate"><default-field title="Date"><display/></default-field></field>
+                        <field name="changedByUserId"><default-field title="User">
+                            <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
+                        <field name="pkSecondaryValue"><default-field title="Item"><display/></default-field></field>
+                        <field name="changedFieldName"><default-field title="Field">
+                            <display text="${StringUtilities.camelCaseToPretty(changedFieldName)}"/></default-field></field>
+                        <field name="oldValueText"><default-field title="From">
+                            <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, oldValueText)}"/></default-field></field>
+                        <field name="newValueText"><default-field title="To">
+                            <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, newValueText)}"/></default-field></field>
+                    </form-list>
+                </container-dialog>
+            </widgets></section>
+        </container>
+        <!-- the records this invoice came from -->
+        <container style="row items-center q-gutter-sm">
+            <section-iterate name="OrderLinks" list="orderIdSet" entry="orderId"><widgets>
+                <link url="orderDetail" text="${ec.l10n.localize('Order')} ${orderId}" link-type="anchor"/>
+            </widgets></section-iterate>
+            <section-iterate name="ShipmentLinks" list="shipmentIdSet" entry="shipmentId"><widgets>
+                <link url="shipmentDetail" text="${ec.l10n.localize('Shipment')} ${shipmentId}" link-type="anchor"/>
+            </widgets></section-iterate>
+            <section-iterate name="ReturnLinks" list="returnIdSet" entry="returnId"><widgets>
+                <link url="editReturn" text="Return ${returnId}" link-type="anchor"/>
+            </widgets></section-iterate>
+        </container>
+
+        <!-- ===== the header fields ===== -->
+        <form-single name="EditInvoice" transition="${invoiceEditable ? 'updateInvoice' : 'updateInvoiceClosed'}" map="invoice">
+            <field name="invoiceId"><default-field><display/></default-field></field>
+            <field name="fromPartyId"><default-field title="From">
+                <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"
+                        parameter-map="{partyId:fromPartyId}"/>
+            </default-field></field>
+            <field name="toPartyId"><default-field title="To">
+                <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"
+                        parameter-map="{partyId:toPartyId}"/>
+            </default-field></field>
+            <field name="invoiceTypeEnumId">
+                <conditional-field title="Type" condition="invoiceEditable">
+                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                        <set field="enumTypeId" value="InvoiceType"/></widget-template-include>
+                </conditional-field>
+                <default-field title="Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
+            </field>
+            <field name="productStoreId">
+                <conditional-field title="Store" condition="invoiceEditable">
+                    <drop-down allow-empty="true"><entity-options key="${productStoreId}" text="${productStoreId}: ${storeName}">
+                        <entity-find entity-name="mantle.product.store.ProductStore">
+                            <order-by field-name="storeName"/></entity-find></entity-options>
+                    </drop-down>
+                </conditional-field>
+                <conditional-field title="Store" condition="invoice.productStoreId">
+                    <display-entity entity-name="mantle.product.store.ProductStore" text="${productStoreId}: ${storeName}"/>
+                </conditional-field>
+                <default-field><ignored/></default-field>
+            </field>
+            <field name="timePeriodId">
+                <conditional-field condition="invoice.timePeriodId" title="Time Period">
+                    <link url="editTimePeriod" text="TimePeriodNameTemplate" link-type="anchor"
+                            entity-name="mantle.party.time.TimePeriod" parameter-map="{timePeriodId:invoice.timePeriodId}"/>
+                </conditional-field>
+                <default-field><ignored/></default-field>
+            </field>
+            <field name="referenceNumber"><default-field title="Their Invoice" tooltip="Other party invoice or other reference number">
+                <text-line size="40"/></default-field></field>
+            <field name="otherPartyOrderId"><default-field title="Their Order" tooltip="Other party purchase or sales order ID">
+                <text-line size="40"/></default-field></field>
+            <field name="dupWarning">
+                <conditional-field title="" condition="dupInvoiceList?.length > 0">
+                    <label text="Found invoice(s) with same Reference Number: ${dupInvoiceList.map((dup) =&gt; dup.invoiceId).join(', ')}" style="text-danger"/>
+                </conditional-field>
+                <default-field><ignored/></default-field>
+            </field>
+            <field name="invoiceDate">
+                <conditional-field condition="invoiceEditable"><date-time/></conditional-field>
+                <default-field title="Date"><display also-hidden="false"/></default-field>
+            </field>
+            <field name="invoiceTotal" align="right"><default-field title="Total"><display currency-unit-field="invoice.currencyUomId"/></default-field></field>
+            <field name="dueDate"><default-field><date-time type="date"/></default-field></field>
+            <field name="settlementTermId"><default-field title="Settlement Term">
+                <drop-down allow-empty="true">
+                    <entity-options key="${settlementTermId}" text="${description}">
+                        <entity-find entity-name="mantle.account.invoice.SettlementTerm">
+                            <order-by field-name="description"/>
+                        </entity-find>
+                    </entity-options>
+                </drop-down>
+            </default-field></field>
+            <field name="description"><default-field><text-line size="60"/></default-field></field>
+            <field name="invoiceMessage"><default-field><text-area cols="60" rows="3"/></default-field></field>
+
+            <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+
+            <field-layout>
+                <field-row><field-ref name="invoiceId"/><field-ref name="invoiceTypeEnumId"/><field-ref name="invoiceDate"/></field-row>
+                <field-row><field-ref name="fromPartyId"/><field-ref name="toPartyId"/><field-ref name="invoiceTotal"/></field-row>
+                <field-row><field-ref name="referenceNumber"/><field-ref name="otherPartyOrderId"/><field-ref name="dueDate"/></field-row>
+                <fields-not-referenced/>
+            </field-layout>
+        </form-single>
+
+        <section name="TermsSection" condition="!compact"><actions>
+            <entity-find entity-name="mantle.account.invoice.InvoiceTerm" list="invoiceTermList">
+                <econdition field-name="invoiceId"/><order-by field-name="invoiceItemSeqId,invoiceTermId"/></entity-find>
+        </actions><widgets>
+            <container-box><box-header title="Terms and Conditions"/><box-toolbar>
+                <container-dialog id="AddInvoiceTermDialog" button-text="Add Term" condition="invoiceEditable">
+                    <form-single name="AddInvoiceTermForm" transition="createInvoiceTerm">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="termTypeEnumId"><default-field title="Term Type">
+                            <drop-down allow-empty="true">
+                                <entity-options key="${enumId}" text="${description}">
+                                    <entity-find entity-name="moqui.basic.Enumeration">
+                                        <econditions combine="or">
+                                            <econdition field-name="parentEnumId" value="TtInco"/>
+                                            <econdition field-name="parentEnumId" value="ItemVatTax"/>
+                                            <econdition field-name="enumId" operator="in" value="ItemShipping,ItemShippingOther,TtOther"/>
+                                        </econditions>
+                                        <econdition field-name="enumId" operator="not-equals" value="ItemVatTaxTotal"/>
+                                        <order-by field-name="description"/>
+                                    </entity-find>
+                                </entity-options>
+                            </drop-down>
+                        </default-field></field>
+                        <field name="termNumber"><default-field title="Value / Days"><text-line size="10"/></default-field></field>
+                        <field name="termText"><default-field title="Description / Note"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </box-toolbar><box-body-nopad>
+                <form-list name="InvoiceTermsList" list="invoiceTermList" skip-form="true">
+                    <field name="termTypeEnumId"><default-field title="Type">
+                        <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                    <field name="termNumber"><default-field title="Value"><display/></default-field></field>
+                    <field name="termText"><default-field title="Details"><display/></default-field></field>
+                    <field name="deleteLink"><default-field title="">
+                        <link url="deleteInvoiceTerm" text="Remove" link-type="hidden-form" btn-type="danger"
+                                condition="invoiceEditable" confirmation="Remove this term?"
+                                parameter-map="{invoiceTermId:invoiceTermId, invoiceId:invoiceId}"/>
+                    </default-field></field>
+                </form-list>
+            </box-body-nopad></container-box>
+        </widgets></section>
+
+        <!-- ===== the lines, edited in the row ===== -->
+        <section-include name="InvoiceItemsSection" location="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoiceItems.xml"/>
+
+        <!-- ===== the side boxes, each collapsed to its title line with a count ===== -->
+        <container-row><row-col lg="6">
+            <container-box initial="closed"><box-header title="Payments ${paymentApplicationList?.length ?? 0} · applied ${ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId)} · unpaid ${ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)}"/>
+            <box-body-nopad>
+                <form-list name="PaymentApplicationList" list="paymentApplicationList" skip-form="true" paginate="false">
                     <row-actions>
                         <set field="otherInvoiceId" from="toInvoiceId ? (toInvoiceId == invoice.invoiceId ? invoiceId : toInvoiceId) : null"/>
                         <if condition="otherInvoiceId"><then>
@@ -602,8 +748,8 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-list>
             </box-body-nopad></container-box>
 
-            <section name="RecordPaymentSection" condition="canRecordPayments"><widgets>
-                <container-box><box-header title="Promised Order Payments"/><box-body-nopad>
+            <section name="RecordPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; orderPromisedPaymentList?.length"><widgets>
+                <container-box initial="closed"><box-header title="Promised order payments ${orderPromisedPaymentList.length}"/><box-body-nopad>
                     <form-list name="OrderPromisedPaymentList" list="orderPromisedPaymentList" transition="sendPromisedPayment">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="orderId"><default-field title="Order">
@@ -616,8 +762,9 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-list>
                 </box-body-nopad></container-box>
             </widgets></section>
-            <section name="ApplyPaymentSection" condition="canRecordPayments"><widgets>
-                <container-box><box-header title="Applicable Payments"/><box-body-nopad>
+            <!-- one payment at a time, as Marble has done; Apply (A) does several with a write-off in one confirm -->
+            <section name="ApplyPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; unappliedPaymentInfoList?.length"><widgets>
+                <container-box initial="closed"><box-header title="Applicable payments ${unappliedPaymentInfoList.length}"/><box-body-nopad>
                     <form-list name="UnappliedPaymentList" list="unappliedPaymentInfoList" transition="applyInvoicePayment">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="paymentId" from="payment.paymentId"><default-field title="Payment">
@@ -644,8 +791,8 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-list>
                 </box-body-nopad></container-box>
             </widgets></section>
-            <section name="ApplyToInvoiceSection" condition="canRecordPayments"><widgets>
-                <container-box><box-header title="Applicable Unpaid Invoices"/><box-body-nopad>
+            <section name="ApplyToInvoiceSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; unpaidInvoiceInfoList?.length"><widgets>
+                <container-box initial="closed"><box-header title="Applicable unpaid invoices ${unpaidInvoiceInfoList.length}"/><box-body-nopad>
                     <form-list name="UnpaidInvoiceList" list="unpaidInvoiceInfoList" transition="applyInvoiceToInvoice">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="toInvoiceId" from="invoice.invoiceId"><default-field title="Invoice">
@@ -671,7 +818,90 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body-nopad></container-box>
             </widgets></section>
 
-            <section name="GlTransactionsSection"><actions>
+            <section name="StatusHistoryBox" condition="!compact"><widgets>
+                <container-box initial="closed"><box-header title="Status history ${statusHistoryList?.length ?? 0}"/><box-body-nopad>
+                    <form-list name="InvoiceStatusHistory" list="statusHistoryList" skip-form="true" paginate="false">
+                        <field name="changedDate"><default-field title="Date"><display/></default-field></field>
+                        <field name="changedByUserId"><default-field title="User">
+                            <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
+                        <field name="oldValueText"><default-field title="From">
+                            <display-entity entity-name="moqui.basic.StatusItem" key-field-name="statusId"/></default-field></field>
+                        <field name="newValueText"><default-field title="To">
+                            <display-entity entity-name="moqui.basic.StatusItem" key-field-name="statusId"/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason"><display/></default-field></field>
+                    </form-list>
+                </box-body-nopad></container-box>
+            </widgets></section>
+        </row-col><row-col lg="6">
+            <section name="ContentSection" condition="!compact"><actions>
+                <entity-find entity-name="mantle.account.invoice.InvoiceContent" list="contentList">
+                    <econdition field-name="invoiceId"/><order-by field-name="-contentDate"/></entity-find>
+            </actions><widgets>
+                <container-box initial="closed"><box-header title="Files ${contentList.length}"/><box-toolbar>
+                    <container-dialog id="NewContentDialog" button-text="Add Content">
+                        <form-single name="NewContentForm" transition="createContent">
+                            <field name="invoiceId"><default-field><hidden/></default-field></field>
+                            <field name="contentTypeEnumId"><default-field title="Content Type">
+                                <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                    <set field="enumTypeId" value="InvoiceContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                            </default-field></field>
+                            <field name="contentFile"><default-field><file/></default-field></field>
+                            <field name="description"><default-field><text-line size="60"/></default-field></field>
+                            <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </box-toolbar><box-body>
+                    <section-iterate name="ContentIterateSection" list="contentList" entry="content"><actions>
+                        <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
+                            <field-map field-name="userId" from="content.userId"/></entity-find-one>
+                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="contentTypeEnum">
+                            <field-map field-name="enumId" from="content.contentTypeEnumId"/></entity-find-one>
+                    </actions><widgets><container>
+                        <container><label text="${contentTypeEnum?.description||'No Type'}" type="strong"/></container>
+                        <link url="downloadContent" condition="content.contentLocation"
+                                parameter-map="{invoiceContentId:content.invoiceContentId}"
+                                text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
+                        <container-dialog id="UpdateContentContainer" button-text="Edit Content" condition="content.isImmutable != 'Y'">
+                            <form-single name="UpdateContentForm" transition="updateContent" map="content">
+                                <field name="invoiceContentId"><default-field><hidden/></default-field></field>
+                                <field name="invoiceId"><default-field><hidden/></default-field></field>
+                                <field name="contentTypeEnumId"><default-field title="Content Type">
+                                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                        <set field="enumTypeId" value="InvoiceContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                                </default-field></field>
+                                <field name="contentFile"><default-field><file/></default-field></field>
+                                <field name="description"><default-field><text-line size="60"/></default-field></field>
+                                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                            </form-single>
+                        </container-dialog>
+                        <container><label text="By ${ec.resource.expand('UsernameTemplate','',Object.assign({}, paua, {userId:content.userId}))} at ${ec.l10n.format(content.contentDate, 'yyyy-MM-dd HH:mm')}"
+                                condition="paua"/></container>
+                        <label text="${content.description || 'No Description'}" type="p"/>
+                    </container></widgets></section-iterate>
+                </box-body></container-box>
+            </widgets></section>
+
+            <section name="EmailMessageSection" condition="!compact"><actions>
+                <entity-find entity-name="mantle.account.invoice.InvoiceEmailMessageDetail" list="emailMessageList">
+                    <econdition field-name="invoiceId"/><order-by field-name="sentDate,emailMessageId"/></entity-find>
+            </actions><widgets>
+                <container-box initial="closed"><box-header title="Emails ${emailMessageList.length}"/><box-body-nopad>
+                    <form-list name="EmailMessageList" list="emailMessageList" skip-form="true" paginate="false">
+                        <field name="emailMessageId"><default-field title="ID">
+                            <link url="EmailMessage" text="${emailMessageId}" link-type="anchor" target-window="_blank"/>
+                        </default-field></field>
+                        <field name="sentDate"><default-field><display/></default-field></field>
+                        <field name="toAddresses"><default-field><display/></default-field></field>
+                        <field name="statusId"><default-field title="Status">
+                            <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+                        <field name="receivedDate"><default-field><display/></default-field></field>
+                        <field name="emailTypeEnumId"><default-field title="Email Type">
+                            <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                    </form-list>
+                </box-body-nopad></container-box>
+            </widgets></section>
+
+            <section name="GlTransactionsSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.ledger.transaction.AcctgTrans" list="acctgTransList">
                     <econditions combine="or">
                         <econdition field-name="invoiceId"/>
@@ -700,24 +930,20 @@ along with this software (see the LICENSE.md file). If not, see
                         <else><set field="curEntry.credits" from="entrySummary.amount"/></else></if>
                     <set field="curEntry.cdDiff" from="entrySummary.isDebit == 'Y' ? toDecimal(curEntry.debits ?? 0).subtract(curEntry.credits ?? 0) : toDecimal(curEntry.credits ?? 0).subtract(curEntry.debits ?? 0)"/>
                 </iterate>
-                <!-- might as well include all, don't exclude 0 net balance:
-                <set field="glaSummaryList" from="[]"/>
-                <iterate list="glaSummaryMap.values()" entry="curEntry">
-                    <if condition="curEntry.cdDiff != 0.0"><script>glaSummaryList.add(curEntry)</script></if></iterate>
-                -->
                 <set field="glaSummaryList" from="Object.values(glaSummaryMap)"/>
                 <order-map-list list="glaSummaryList"><order-by field-name="accountCode"/></order-map-list>
 
                 <set field="glAccountCodeMask" from="ec.user.getPreference('GlAccountCodeMask')"/>
                 <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
             </actions><widgets>
-                <container-box><box-header title="GL Transactions"/><box-toolbar>
+                <container-box initial="closed"><box-header title="GL transactions ${acctgTransList.length}"/><box-toolbar>
                     <link url="postInvoice" text="Post Invoice" condition="!acctgTransList?.length &amp;&amp; !unpostableStatus"
                             confirmation="This will attempt to create and post a GL transaction for this invoice, and one for each invoice adjustment item if there are any. Post now?"/>
-                    <link url="repostInvoice" text="Re-post Invoice" condition="(acctgTransList?.length > 0) &amp;&amp; !unpostableStatus"
+                    <!-- a posted-ledger tool: only for a holder of ACCOUNTING_POSTED_EDIT, which Mantle checks too -->
+                    <link url="repostInvoice" text="Re-post Invoice" condition="canPostedEdit &amp;&amp; (acctgTransList?.length > 0) &amp;&amp; !unpostableStatus"
                             confirmation="This will delete the current invoice and invoice adjustment transactions and post new ones based on the current state of the invoice. Re-post this invoice?"/>
                 </box-toolbar><box-body-nopad>
-                    <form-list name="InvoiceTxList" list="acctgTransList" skip-form="true">
+                    <form-list name="InvoiceTxList" list="acctgTransList" skip-form="true" paginate="false">
                         <row-actions>
                             <service-call name="mantle.ledger.LedgerServices.calculate#AcctgTransTrialBalance"
                                     in-map="{acctgTransId:acctgTransId}" out-map="context"/>
@@ -743,7 +969,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                         <field name="debitTotal" align="right"><default-field title="Total"><display currency-unit-field="amountUomId"/></default-field></field>
                     </form-list>
-                    <form-list name="InvoiceGlaList" list="glaSummaryList" skip-form="true">
+                    <form-list name="InvoiceGlaList" list="glaSummaryList" skip-form="true" paginate="false">
                         <field name="glAccountId"><conditional-field condition="glAccountId"><display text="GlAccountNameTemplate"/></conditional-field>
                             <default-field title="GL Account"><display text=" "/></default-field></field>
                         <field name="debits" align="right" show-total="true"><default-field container-style="${(!glAccountId &amp;&amp; credits != debits) ? 'text-danger' : ''}">

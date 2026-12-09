@@ -54,6 +54,7 @@ along with this software (see the LICENSE.md file). If not, see
                 in-map="{excludeOnPicklist:excludeOnPicklist, inventoryCategoryId:inventoryCategoryId}"/>
     </actions>
     <widgets>
+        <context record-entity="mantle.work.effort.WorkEffort" record-id="${workEffortId}" title="Picklist ${workEffortId}"/>
         <form-list name="AddOrderList" list="orderList" transition="addOrderPartToLoad" multi="true"
                 header-dialog="true" select-columns="true" saved-finds="true">
             <!-- NOTE: see similar entity-find in ShipmentWorkServices.create#ShipmentLoadsForOrders in mr-mantle -->
@@ -175,10 +176,12 @@ along with this software (see the LICENSE.md file). If not, see
                 <display-entity entity-name="mantle.party.Party" text="${carrierPartyId == '_NA_' ? 'N/A' : pseudoId}"/>
             </default-field></field>
             <field name="shipments"><default-field>
-                <section-iterate name="ShipmentListSection" list="oissList" entry="oiss"><widgets><container>
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
+                <section-iterate name="ShipmentListSection" list="oissList" entry="oiss"><widgets>
                     <link url="shipmentDetail" link-type="anchor" text="${oiss.shipmentId}" parameter-map="{shipmentId:oiss.shipmentId}"/>
                     <label text=" (${ec.l10n.format(oiss.quantityHandled, null)} of ${ec.l10n.format(oiss.shipmentQuantity, null)})"/>
-                </container></widgets></section-iterate>
+                    <label text="&lt;br&gt;" encode="false"/>
+                </widgets></section-iterate>
             </default-field></field>
             <field name="excludeOnPicklist"><header-field title="Exclude On Picklist">
                 <radio><option key="true" text="Yes"/><option key="false" text="No"/></radio>
@@ -203,7 +206,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display/></default-field></field>
 
             <field name="orderId"><header-field title="Order" show-order-by="true"><text-find size="20" hide-options="true"/></header-field>
-                <default-field><display text=""/><link text="${orderId}:${orderPartSeqId}" url="orderDetail" link-type="anchor" condition="orderId"/></default-field></field>
+                <default-field><display text=" "/><link text="${orderId}:${orderPartSeqId}" url="orderDetail" link-type="anchor" condition="orderId"/></default-field></field>
             <field name="orderPartSeqId"><default-field><hidden/></default-field></field>
             <field name="otherPartyOrderId"><header-field title="Their Order" show-order-by="true"><text-find size="20" hide-options="true"/></header-field>
                 <default-field><display/></default-field></field>
@@ -284,7 +287,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="otherParties"><default-field>
                 <section-iterate name="OtherPartyListSection" list="partPartyList" entry="partParty"><widgets><container>
                     <link url="editParty" link-type="anchor" parameter-map="[partyId:partParty.partyId]"
-                            text="* ${ec.resource.expand('PartyNameTemplate','',partParty)} - ${partParty.description?:'N/A'}"/>
+                            text="* ${ec.resource.expand('PartyNameTemplate','',partParty)} - ${partParty.description ?? 'N/A'}"/>
                 </container></widgets></section-iterate>
             </default-field></field>
             -->
@@ -354,21 +357,18 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field title="Add to Picklist"><submit/></default-field>
             </field>
 
+            <!-- one field a column: order, status, customer, total, dates; method, carrier, shipments, source, store and vendor are in the column picker -->
             <form-list-column><field-ref name="_rowSubmit"/></form-list-column>
             <form-list-column><field-ref name="binLocationNumber"/></form-list-column>
-            <form-list-column><field-ref name="shipmentMethodSequenceNum"/><field-ref name="carrierPartyId"/>
-                <field-ref name="shipments"/></form-list-column>
-            <form-list-column><field-ref name="placedDate"/><field-ref name="shipBeforeDate"/>
-                <field-ref name="entryDate"/></form-list-column>
-
-            <form-list-column><field-ref name="orderId"/><field-ref name="otherPartyOrderId"/>
-                <field-ref name="salesChannelEnumId"/></form-list-column>
-            <form-list-column><field-ref name="partStatusId"/><field-ref name="facilityId"/>
-                <field-ref name="productStoreId"/></form-list-column>
-            <form-list-column><field-ref name="vendorPartyId"/><field-ref name="customerPartyId"/></form-list-column>
-            <form-list-column><field-ref name="partTotal"/><field-ref name="quantityTotal"/>
-                <field-ref name="resPickLocQuantity"/></form-list-column>
-            <!-- <form-list-column><field-ref name="shipmentCount"/></form-list-column> -->
+            <form-list-column><field-ref name="orderId"/></form-list-column>
+            <form-list-column><field-ref name="partStatusId"/></form-list-column>
+            <form-list-column><field-ref name="customerPartyId"/></form-list-column>
+            <form-list-column><field-ref name="partTotal"/></form-list-column>
+            <form-list-column><field-ref name="placedDate"/></form-list-column>
+            <form-list-column><field-ref name="shipBeforeDate"/></form-list-column>
+            <form-list-column><field-ref name="facilityId"/></form-list-column>
+            <form-list-column><field-ref name="quantityTotal"/></form-list-column>
+            <form-list-column><field-ref name="resPickLocQuantity"/></form-list-column>
             <form-list-column><field-ref name="submitButton"/></form-list-column>
         </form-list>
 

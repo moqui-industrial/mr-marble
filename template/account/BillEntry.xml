@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A supplier's bill entered in one dialog (plan/MR-Upgrade.md §6.10): Mantle's import#Bill makes the draft bill with
+    the supplier's reference, one line for the amount and the file, and refuses a reference already on another of the
+    organization's bills from that supplier (BILL_DUPLICATE, naming it). A library, not rendered: a screen takes the
+    transitions enterBill and searchPartyList (component://mr-marble/template/party/PartyForms.xml) with transition-include
+    and includes the section EnterBillDialog; the new bill opens in Edit Invoice. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false">
+
+    <transition name="enterBill">
+        <service-call name="mantle.account.InvoiceServices.import#Bill" out-map="billEntered"
+                in-map="{organizationPartyId:organizationPartyId, supplierPartyId:supplierPartyId, referenceNumber:referenceNumber,
+                    invoiceDate:invoiceDate, amount:amount, description:description, contentFile:contentFile,
+                    fileDescription:fileDescription, operationKey:operationKey}"/>
+        <default-response url="//${appRoot}/Accounting/Invoice/EditInvoice">
+            <parameter name="invoiceId" from="billEntered.invoiceId"/></default-response>
+    </transition>
+
+    <widgets>
+        <section name="EnterBillDialog"><actions>
+            <!-- one key per form render: a second submit of the same form answers the first bill -->
+            <set field="billOperationKey" from="'bill-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
+        </actions><widgets>
+            <container-dialog id="EnterBillDialog" button-text="New bill" shortcut="b" width="700">
+                <form-single name="EnterBill" transition="enterBill">
+                    <field name="operationKey" from="billOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="organizationPartyId" from="activeOrgId"><default-field title="Organization">
+                        <drop-down><entity-options key="${partyId}" text="PartyNameTemplate">
+                            <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                <econdition field-name="partyId" from="activeOrgId" ignore="!activeOrgId"/>
+                                <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                <econdition field-name="disabled" value="N" or-null="true"/>
+                                <order-by field-name="organizationName"/></entity-find>
+                        </entity-options></drop-down>
+                    </default-field></field>
+                    <field name="supplierPartyId"><default-field title="Supplier">
+                        <drop-down><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
+                    </default-field></field>
+                    <field name="referenceNumber"><default-field title="Their bill" tooltip="The supplier's bill number; one already recorded from this supplier is refused">
+                        <text-line size="24"/></default-field></field>
+                    <field name="invoiceDate" from="ec.user.nowTimestamp"><default-field title="Date"><date-time type="date"/></default-field></field>
+                    <field name="amount"><default-field title="Amount" tooltip="One line for the total; leave empty to enter the lines on the bill">
+                        <text-line size="12"/></default-field></field>
+                    <field name="description"><default-field><text-line size="50"/></default-field></field>
+                    <field name="contentFile"><default-field title="File"><file/></default-field></field>
+                    <field name="submitButton"><default-field title="Enter bill"><submit/></default-field></field>
+                    <field-layout>
+                        <field-row><field-ref name="organizationPartyId"/><field-ref name="supplierPartyId"/></field-row>
+                        <field-row><field-ref name="referenceNumber"/><field-ref name="invoiceDate"/></field-row>
+                        <field-row><field-ref name="amount"/><field-ref name="description"/></field-row>
+                        <fields-not-referenced/>
+                    </field-layout>
+                </form-single>
+            </container-dialog>
+        </widgets></section>
+    </widgets>
+</screen>

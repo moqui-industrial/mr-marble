@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Quick create's supplier: Find Supplier's New Organization Supplier form and its createSupplier (Mantle's duplicate search,
+    then create#Supplier); opens the new supplier, or Find Supplier with the candidates when it may duplicate one. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="New supplier" default-menu-include="false">
+    <transition-include name="createSupplier" location="component://mr-marble/screen/SimpleScreens/Supplier/FindSupplier.xml"/>
+    <actions>
+        <set field="organizationOptions" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizations().options"/>
+        <set field="defaultOrganizationPartyId" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizationFor(null, null, 'supplier')"/>
+    </actions>
+    <widgets>
+        <form-single name="CreateOrganizationForm" transition="createSupplier" extends="component://mr-marble/screen/SimpleScreens/Supplier/FindSupplier.xml#CreateOrganizationForm"/>
+    </widgets>
+</screen>

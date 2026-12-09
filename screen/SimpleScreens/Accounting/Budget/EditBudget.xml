@@ -12,41 +12,254 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- A budget on one page (plan/MR-Upgrade.md §5.4, §6.1, §6.11): a header band (id, status, type, organization, period,
+    total, revision), the actions in one row by group with their keys (status: Approve a, Cancel or Close x; make: Add line
+    L on a draft, Revise Q on an approved budget), the header fields, the lines as the screen (as of the last revision),
+    and the revisions collapsed to a line with their count. Every write is Mantle's budget service: the header through
+    update#Budget with the budget's lastUpdatedStamp, a draft's lines through store#BudgetItem, the status through
+    change#BudgetState (approval by another user than the drafter unless self approval is allowed; Cancel and Close with a
+    reason), and an approved budget's amounts through revise#Budget with a reason and the revision the page showed
+    (lastRevisionSeqId), so a revision made since is refused (STALE_REVISION). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-index="1" default-menu-title="Budget">
 
     <parameter name="budgetId" required="true"/>
 
-    <transition name="updateBudget"><service-call name="update#mantle.other.budget.Budget"/>
-        <default-response url="."/></transition>
+    <transition name="updateBudget">
+        <service-call name="mantle.other.BudgetServices.update#Budget"
+                in-map="{budgetId:budgetId, description:description ?? '', comments:comments ?? '', budgetTypeEnumId:budgetTypeEnumId,
+                    timePeriodId:timePeriodId, lastUpdatedStamp:lastUpdatedStamp}"/>
+        <default-response url="."/>
+    </transition>
+    <!-- a draft's line: added or changed, and removed when its amount is empty -->
+    <transition name="storeBudgetItem">
+        <service-call name="mantle.other.BudgetServices.store#BudgetItem"
+                in-map="{budgetId:budgetId, budgetItemSeqId:budgetItemSeqId || null, glAccountId:glAccountId,
+                    subTimePeriodId:subTimePeriodId || null, amount:(amount === '' ? null : amount), purpose:purpose || null}"/>
+        <default-response url="."/>
+    </transition>
+    <transition name="changeBudgetState">
+        <service-call name="mantle.other.BudgetServices.change#BudgetState"
+                in-map="{budgetId:budgetId, action:action, changeReason:changeReason || null}"/>
+        <default-response url="."/>
+    </transition>
+    <!-- an approved budget's account: its total and its periods' amounts, with a reason, against the revision shown -->
+    <transition name="reviseBudget">
+        <actions>
+            <set field="revision" from="{budgetId:budgetId, glAccountId:glAccountId, changeReason:changeReason,
+                lastRevisionSeqId:lastRevisionSeqId}"/>
+            <script>for (const field of ['amountMain'].concat(Array.from({length: 12}, (v, i) =&gt; 'amountPer' + (i + 1))))
+                if (context[field] != null &amp;&amp; context[field] !== '') revision[field] = context[field]</script>
+            <service-call name="mantle.other.BudgetServices.revise#Budget" in-map="revision" out-map="revised"/>
+            <message>Revision ${revised?.revisionSeqId ?? ''}: ${revised?.changedCount ?? 0} amounts changed</message>
+        </actions>
+        <default-response url="."/>
+    </transition>
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
     <transition-include name="getOrgFiscalPeriods" location="component://mr-marble/template/party/PartyTransitions.xml"/>
+    <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
 
     <actions>
         <entity-find-one entity-name="mantle.other.budget.BudgetAndTimePeriod" value-field="budget"/>
+        <if condition="budget == null"><return error="true" message="Budget ${budgetId} not found"/></if>
+        <!-- the amounts as of the last revision (a draft's as they are), its revisions and sub periods, by Mantle's read -->
+        <service-call name="mantle.other.BudgetServices.get#BudgetAmounts" out-map="amounts" transaction="force-new" ignore-error="true"
+                in-map="{budgetId:budgetId}"/>
+        <set field="statusId" from="budget.statusId || 'BudgetDraft'"/>
+        <set field="isDraft" from="statusId == 'BudgetDraft'"/>
+        <set field="isApproved" from="statusId == 'BudgetApproved'"/>
+        <set field="organizationPartyId" from="budget.partyId"/>
+        <set field="lastRevisionSeqId" from="Array.from(amounts?.revisionList ?? []).map((row) =&gt; row.revisionSeqId).pop() ?? ''"/>
+        <set field="subTimePeriodList" from="Array.from(amounts?.subTimePeriodList ?? [])"/>
+        <set field="revisionList" from="Array.from(amounts?.revisionList ?? [])"/>
+        <set field="subPeriodNames" from="Object.fromEntries(subTimePeriodList.map((row) =&gt; [row.timePeriodId, row.periodName ?? row.timePeriodId]))"/>
+        <entity-find-one entity-name="mantle.other.budget.Budget" value-field="budgetRow"/>
+        <set field="budgetStamp" from="String(Number(budgetRow.lastUpdatedStamp))"/>
+        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true"/>
+        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="typeEnum" cache="true">
+            <field-map field-name="enumId" from="budget.budgetTypeEnumId"/></entity-find-one>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="orgDetail">
+            <field-map field-name="partyId" from="budget.partyId"/></entity-find-one>
+
+        <!-- the lines as of the revision: each account's total line first, then its periods -->
+        <script><![CDATA[
+            const lines = Array.from(amounts?.itemList ?? []).map((row) => Object.assign({}, row, {
+                subPeriodName: row.subTimePeriodId ? (subPeriodNames[row.subTimePeriodId] ?? row.subTimePeriodId) : ''}))
+            const order = (row) => String(row.glAccountId) + '|' + String(row.subTimePeriodId ?? '')
+            lines.sort((a, b) => (order(a) < order(b) ? -1 : order(a) > order(b) ? 1 : 0))
+            // the budget's total: each account's total line, else the sum of its periods
+            const byAccount = {}
+            for (const row of lines) {
+                const entry = (byAccount[row.glAccountId] ??= {main: null, subs: toDecimal(0)})
+                if (row.subTimePeriodId) entry.subs = entry.subs.add(toDecimal(row.amount ?? 0))
+                else entry.main = toDecimal(row.amount ?? 0)
+            }
+            budgetLineList = lines
+            budgetTotal = Object.values(byAccount).reduce((sum, entry) => sum.add(entry.main ?? entry.subs), toDecimal(0))
+        ]]></script>
+
+        <!-- what the user may do, by Mantle's finance capabilities (the services refuse the rest) -->
+        <service-call name="mantle.ledger.AccountingServices.get#Access" out-map="financeAccess" transaction="force-new" ignore-error="true"/>
+        <set field="canEdit" from="!!financeAccess?.capabilities?.budgetEdit"/>
+        <set field="canApprove" from="!!financeAccess?.capabilities?.budgetApprove"/>
+        <set field="budgetTitle" from="'budget ' + budgetId + (budget.description ? ' (' + budget.description + ')' : '')"/>
     </actions>
     <widgets>
-        <container-box><box-header title="Budget #${budgetId}"/><box-toolbar>
-        </box-toolbar><box-body>
-            <form-single name="UpdateBudgetForm" transition="updateBudget" map="budget">
-                <field name="budgetTypeEnumId"><default-field title="Type">
+        <context record-entity="mantle.other.budget.Budget" record-id="${budgetId}" title="Budget ${budgetId}${budget?.description ? ': ' + budget.description : ''}"/>
+
+        <!-- ===== the header band: id, status, type, organization, period, total, revision ===== -->
+        <container style="m-record-header">
+            <label type="h6" text="Budget ${budgetId} · ${statusItem?.description ?? statusId} · ${typeEnum?.description ?? ''} · ${orgDetail ? ec.resource.expand('PartyNameTemplate', '', orgDetail) : (budget.partyId ?? '')} · ${budget.periodName ?? budget.timePeriodId ?? ''} · ${ec.l10n.formatCurrency(budgetTotal, budget.currencyUomId)}${lastRevisionSeqId ? ' · rev ' + lastRevisionSeqId : ''}"/>
+        </container>
+
+        <!-- ===== the actions, in one row by group: status, make ===== -->
+        <container style="row items-center q-gutter-xs m-record-actions">
+            <!-- status -->
+            <link url="changeBudgetState" text="Approve" shortcut="a" parameter-map="{budgetId:budgetId, action:'approve'}"
+                    condition="isDraft &amp;&amp; canApprove" confirmation="Approve ${budgetTitle} for ${ec.l10n.formatCurrency(budgetTotal, budget.currencyUomId)}?"/>
+            <!-- a draft is cancelled, an approved budget closed, each with a reason -->
+            <section name="EndSection" condition="(isDraft || isApproved) &amp;&amp; canEdit"><widgets>
+                <container-dialog id="EndBudgetDialog" button-text="${isDraft ? 'Cancel' : 'Close'}" shortcut="x" type="danger">
+                    <form-single name="EndBudget" transition="changeBudgetState">
+                        <field name="budgetId"><default-field><hidden/></default-field></field>
+                        <field name="action" from="isDraft ? 'cancel' : 'close'"><default-field><hidden/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="${isDraft ? 'Cancel budget' : 'Close budget'}"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+
+            <!-- make: a draft's lines one after another (the dialog stays open, F7) -->
+            <section name="AddLineSection" condition="isDraft &amp;&amp; canEdit"><widgets>
+                <container-dialog id="AddLineDialog" button-text="Add line" shortcut="L" keep-open="true" keep-values="glAccountId">
+                    <form-single name="AddLine" transition="storeBudgetItem" focus-field="glAccountId">
+                        <field name="budgetId"><default-field><hidden/></default-field></field>
+                        <field name="glAccountId"><default-field title="GL account" required="true"><drop-down allow-empty="true">
+                            <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"
+                                    parameter-map="{organizationPartyId:organizationPartyId}"/></drop-down></default-field></field>
+                        <field name="subTimePeriodId">
+                            <conditional-field condition="subTimePeriodList.length" title="Period"><drop-down allow-empty="true">
+                                <list-options list="subTimePeriodList" key="${timePeriodId}" text="${periodNum ?? ''} ${periodName ?? timePeriodId}"/>
+                            </drop-down></conditional-field>
+                            <default-field><ignored/></default-field>
+                        </field>
+                        <field name="amount"><default-field required="true"><text-line size="12"/></default-field></field>
+                        <field name="purpose"><default-field><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Add line"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <!-- make: an approved budget's account, revised with a reason against the revision shown -->
+            <section name="ReviseSection" condition="isApproved &amp;&amp; canEdit"><widgets>
+                <container-dialog id="ReviseBudgetDialog" button-text="Revise" shortcut="Q" width="900">
+                    <label text="An account's total and its periods' amounts; an empty amount is left as it is, and the periods add up to the total." type="p"/>
+                    <form-single name="ReviseBudget" transition="reviseBudget" focus-field="glAccountId">
+                        <field name="budgetId"><default-field><hidden/></default-field></field>
+                        <field name="lastRevisionSeqId"><default-field><hidden/></default-field></field>
+                        <field name="glAccountId"><default-field title="GL account" required="true"><drop-down allow-empty="true">
+                            <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"
+                                    parameter-map="{organizationPartyId:organizationPartyId}"/></drop-down></default-field></field>
+                        <field name="amountMain"><default-field title="Total"><text-line size="12"/></default-field></field>
+                        <field name="amountPer1" hide="subTimePeriodList.length &lt; 1"><default-field title="${subTimePeriodList[0]?.periodName ?? '1'}"><text-line size="9"/></default-field></field>
+                        <field name="amountPer2" hide="subTimePeriodList.length &lt; 2"><default-field title="${subTimePeriodList[1]?.periodName ?? '2'}"><text-line size="9"/></default-field></field>
+                        <field name="amountPer3" hide="subTimePeriodList.length &lt; 3"><default-field title="${subTimePeriodList[2]?.periodName ?? '3'}"><text-line size="9"/></default-field></field>
+                        <field name="amountPer4" hide="subTimePeriodList.length &lt; 4"><default-field title="${subTimePeriodList[3]?.periodName ?? '4'}"><text-line size="9"/></default-field></field>
+                        <field name="amountPer5" hide="subTimePeriodList.length &lt; 5"><default-field title="${subTimePeriodList[4]?.periodName ?? '5'}"><text-line size="9"/></default-field></field>
+                        <field name="amountPer6" hide="subTimePeriodList.length &lt; 6"><default-field title="${subTimePeriodList[5]?.periodName ?? '6'}"><text-line size="9"/></default-field></field>
+                        <field name="amountPer7" hide="subTimePeriodList.length &lt; 7"><default-field title="${subTimePeriodList[6]?.periodName ?? '7'}"><text-line size="9"/></default-field></field>
+                        <field name="amountPer8" hide="subTimePeriodList.length &lt; 8"><default-field title="${subTimePeriodList[7]?.periodName ?? '8'}"><text-line size="9"/></default-field></field>
+                        <field name="amountPer9" hide="subTimePeriodList.length &lt; 9"><default-field title="${subTimePeriodList[8]?.periodName ?? '9'}"><text-line size="9"/></default-field></field>
+                        <field name="amountPer10" hide="subTimePeriodList.length &lt; 10"><default-field title="${subTimePeriodList[9]?.periodName ?? '10'}"><text-line size="9"/></default-field></field>
+                        <field name="amountPer11" hide="subTimePeriodList.length &lt; 11"><default-field title="${subTimePeriodList[10]?.periodName ?? '11'}"><text-line size="9"/></default-field></field>
+                        <field name="amountPer12" hide="subTimePeriodList.length &lt; 12"><default-field title="${subTimePeriodList[11]?.periodName ?? '12'}"><text-line size="9"/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Revise"><submit/></default-field></field>
+                        <field-layout>
+                            <field-row><field-ref name="glAccountId"/><field-ref name="amountMain"/></field-row>
+                            <field-row-big><field-ref name="amountPer1"/><field-ref name="amountPer2"/><field-ref name="amountPer3"/>
+                                <field-ref name="amountPer4"/><field-ref name="amountPer5"/><field-ref name="amountPer6"/></field-row-big>
+                            <field-row-big><field-ref name="amountPer7"/><field-ref name="amountPer8"/><field-ref name="amountPer9"/>
+                                <field-ref name="amountPer10"/><field-ref name="amountPer11"/><field-ref name="amountPer12"/></field-row-big>
+                            <field-row><field-ref name="changeReason"/><field-ref name="submitButton"/></field-row>
+                        </field-layout>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+        </container>
+
+        <!-- ===== the header fields: changed against the budget's revision; the period only on a draft ===== -->
+        <form-single name="UpdateBudgetForm" transition="updateBudget" map="budget">
+            <field name="budgetId"><default-field><hidden/></default-field></field>
+            <field name="lastUpdatedStamp" from="budgetStamp"><default-field><hidden/></default-field></field>
+            <field name="budgetTypeEnumId">
+                <conditional-field condition="canEdit &amp;&amp; (isDraft || isApproved)" title="Type">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                         <set field="enumTypeId" value="BudgetType"/><set field="noCurrentSelectedKey" value="BudgetOperating"/></widget-template-include>
-                </default-field></field>
-                <field name="partyId"><default-field title="Organization">
-                    <display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
-                <field name="timePeriodId"><default-field title="Time Period"><drop-down>
+                </conditional-field>
+                <default-field title="Type"><display text="${typeEnum?.description ?? ''}" also-hidden="false"/></default-field>
+            </field>
+            <field name="partyId"><default-field title="Organization">
+                <display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" also-hidden="false"/></default-field></field>
+            <field name="timePeriodId">
+                <conditional-field condition="canEdit &amp;&amp; isDraft" title="Period"><drop-down>
                     <dynamic-options transition="getOrgFiscalPeriods" value-field="timePeriodId" label-field="periodName"
                             parameter-map="{organizationPartyId:partyId, timePeriodTypeId:'FiscalYear'}"/>
-                </drop-down></default-field></field>
-                <field name="subTimePeriodTypeId"><default-field title="Sub Period Type">
-                    <display-entity entity-name="mantle.party.time.TimePeriodType"/></default-field></field>
+                </drop-down></conditional-field>
+                <default-field title="Period"><display text="${budget.periodName ?? timePeriodId ?? ''}"/></default-field>
+            </field>
+            <field name="subTimePeriodTypeId"><default-field title="Periods of">
+                <display-entity entity-name="mantle.party.time.TimePeriodType" also-hidden="false"/></default-field></field>
+            <field name="currencyUomId"><default-field title="Currency"><display also-hidden="false"/></default-field></field>
+            <field name="description">
+                <conditional-field condition="canEdit &amp;&amp; (isDraft || isApproved)"><text-line size="60"/></conditional-field>
+                <default-field><display also-hidden="false"/></default-field>
+            </field>
+            <field name="comments">
+                <conditional-field condition="canEdit &amp;&amp; (isDraft || isApproved)"><text-area cols="100" rows="3"/></conditional-field>
+                <default-field><display also-hidden="false"/></default-field>
+            </field>
+            <field name="submitButton">
+                <conditional-field condition="canEdit &amp;&amp; (isDraft || isApproved)" title="Save"><submit/></conditional-field>
+                <default-field><ignored/></default-field>
+            </field>
+            <field-layout>
+                <field-row><field-ref name="budgetTypeEnumId"/><field-ref name="partyId"/><field-ref name="timePeriodId"/></field-row>
+                <field-row><field-ref name="subTimePeriodTypeId"/><field-ref name="currencyUomId"/><field-ref name="description"/></field-row>
+                <field-row><field-ref name="comments"/><field-ref name="submitButton"/></field-row>
+            </field-layout>
+        </form-single>
 
-                <field name="description"><default-field><text-line size="60"/></default-field></field>
-                <field name="comments"><default-field><text-area cols="100" rows="6"/></default-field></field>
-                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-            </form-single>
-        </box-body></container-box>
+        <!-- ===== the lines as of the revision: a draft's edited in the row (an empty amount removes the line) ===== -->
+        <form-list name="BudgetLineList" list="budgetLineList" transition="storeBudgetItem" paginate="false">
+            <field name="budgetId"><default-field><hidden/></default-field></field>
+            <field name="budgetItemSeqId"><default-field title="#"><display/></default-field></field>
+            <field name="glAccountId"><default-field title="GL account">
+                <display-entity entity-name="mantle.ledger.account.GlAccount" text="GlAccountNameTemplate"/></default-field></field>
+            <field name="subTimePeriodId"><default-field title="Period"><display text="${subPeriodName || ec.l10n.localize('Total')}"/></default-field></field>
+            <field name="amount" align="right">
+                <conditional-field condition="isDraft &amp;&amp; canEdit"><text-line size="12"/></conditional-field>
+                <default-field><display currency-unit-field="budget.currencyUomId"/></default-field>
+            </field>
+            <field name="purpose">
+                <conditional-field condition="isDraft &amp;&amp; canEdit"><text-line size="30"/></conditional-field>
+                <default-field><display/></default-field>
+            </field>
+            <field name="submitButton">
+                <conditional-field condition="isDraft &amp;&amp; canEdit" title=""><submit text="Save"/></conditional-field>
+                <default-field title=""><display text=""/></default-field>
+            </field>
+        </form-list>
+
+        <!-- ===== the revisions, collapsed ===== -->
+        <container-box initial="closed"><box-header title="Revisions ${revisionList.length}"/><box-body-nopad>
+            <form-list name="RevisionList" list="revisionList" skip-form="true" paginate="false">
+                <field name="revisionSeqId"><default-field title="Revision"><display/></default-field></field>
+                <field name="dateRevisedText"><default-field title="When"><display/></default-field></field>
+                <field name="revisedByUserId"><default-field title="By">
+                    <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
+                <field name="description"><default-field title="Reason"><display/></default-field></field>
+            </form-list>
+        </box-body-nopad></container-box>
     </widgets>
 </screen>

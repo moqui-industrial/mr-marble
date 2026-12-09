@@ -21,9 +21,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateContent"><service-call name="mantle.product.ProductServices.update#ProductContent"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
-        <parameter name="productContentId"/>
+        <parameter name="productId" required="true"/><parameter name="productContentId" required="true"/>
         <actions>
-            <entity-find-one entity-name="mantle.product.ProductContent" value-field="productContent"/>
+            <!-- the record's own content, for a user who sees the record (template/basic/RecordContent.js) -->
+            <set field="productContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('product', 'mantle.product.ProductContent', 'productId', productId, {productContentId:productContentId})"/>
             <!-- only a file of the record's own content folder, or an image (Content.js served, SEC-BAP-138) -->
             <set field="contentLib" from="ec.resource.script('component://mr-mantle/service/mantle/product/Content.js')"/>
             <if condition="productContent == null || !contentLib.served(productContent, contentLib.config({recordKind:'product'}))">
@@ -34,7 +35,8 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <actions>
-        <entity-find-one entity-name="mantle.product.ProductContent" value-field="productContent"/>
+        <!-- the record's own content, for a user who sees the record (template/basic/RecordContent.js) -->
+        <set field="productContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('product', 'mantle.product.ProductContent', 'productId', productId, {productContentId:productContentId})"/>
         <!-- a file of the record's own content folder only is read (Content.js owned, SEC-BAP-138) -->
         <set field="contentLib" from="ec.resource.script('component://mr-mantle/service/mantle/product/Content.js')"/>
         <set field="resourceRef" from="productContent != null &amp;&amp; contentLib.owned(productContent, contentLib.config({recordKind:'product'}))

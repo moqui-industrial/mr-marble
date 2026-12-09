@@ -1,0 +1,67 @@
+# Upgrading a database
+
+A database loaded before the MR Upgrade of Marble ([plan/MR-Upgrade.md](../plan/MR-Upgrade.md)) needs three things that
+no ordinary load does for it, and its `MarbleErpAdmin` members a look. A new database needs none of them.
+
+## A seed load
+
+With the server stopped, load the seed type: `./moq load seed` in a checkout, `moqui load types=seed` on an installed
+server. It brings, from mr-marble: the grants of the record codes, quick create, the Organization screen and Quick
+Search, the palette's results page (`data/ZmeMarbleErpShellSeedData.xml`); the permissions the deprecated
+`MarbleErpAdmin` gained, Full's, Work's and `MarbleErpAdmin`'s `PROJECT_VIEW_ALL` and `PROJECT_MANAGE`, Full's and
+`MarbleErpAdmin`'s `RECORD_NOTE_ADMIN`, Setup's refusal of a bank's payment files and their registry rows
+(`data/ZmeMarbleErpSetupPermissionData.xml`); and the screens' help, whose rows now
+name Mantle's reference notes in mr-mantle `docs/screen/` (`data/SimpleScreensDocumentData.xml`: each row of an older
+database, which names a `component://mr-marble/document/...` file that is gone, is rewritten by its key). From mr-mantle
+it brings the permissions the moved writes check (`ACCOUNTING_POSTED_EDIT`, `SHIPMENT_UNSHIP`, `PROJECT_VIEW_ALL`,
+`PROJECT_MANAGE`, `RECORD_NOTE_ADMIN`), each granted to `ADMIN`. Without it a Marble area user has no codes, quick
+create or Quick Search, a Setup user still opens a bank's payment files, the screens' help opens nothing, and
+`ADMIN` loses the posted-ledger tools and Un-Ship.
+
+## The groups and the queues, by hand
+
+Marble's groups (`MarbleErpFull` and one per menu group) and the lists' queues (the `MARBLE_*` saved finds) are
+seed-initial, so that a seed load does not undo an administrator's changes to them, and a database made before them, or
+before a grant or a queue was added or changed, gets them only by loading the files:
+
+```sh
+./moq load -l runtime/components/addon/mr-marble/data/ZmeMarbleErpSetupGroupsData.xml   # or moqui load location=...
+./moq load -l runtime/components/addon/mr-marble/data/ZmeMarbleListPresetsData.xml
+./moq load -l runtime/components/addon/mr-marble/data/ZmeMarbleListPresetsWorkData.xml
+```
+
+The first writes the groups' rows as the file has them again: their permissions (among the later ones `SHIPMENT_UNSHIP`,
+`COMMERCE_MERCHANDISE`, `SALES_TEAM_VIEW`), their filter sets (`MARBLE_USER_ORG` with its asset filter) and their
+compact-density preferences; the other two the queues, their fields and the groups they are listed for. Redo an
+administrator's own changes to those groups and queues afterwards. Without them a Marble area user has no queues.
+
+Do the seed load and these loads in the same downtime, the server stopped for both. Between them, a `MarbleErpAdmin`
+member would hold the seed load's `PROJECT_VIEW_ALL`, `PROJECT_MANAGE` and `RECORD_NOTE_ADMIN` while the group still
+reaches every organization, before the groups file brings its `MARBLE_USER_ORG` filter.
+
+## MarbleErpAdmin, retired
+
+`MarbleErpAdmin`, the group of the older Marble, is deprecated: give `MarbleErpFull`. MR Moqui has no step that runs
+once on an upgrade, so the group is kept for the accounts already in it, with grants exactly Full's, its bundle
+disabled, so Admin's access screens give it to no one new, and its group type cleared, so Edit Party's Add to Group does
+not offer it. Both take effect only once `ZmeMarbleErpSetupGroupsData.xml` is loaded as above; until then an older
+database offers and gives it as before. That load also brings it in step with Full: it gains Full's permissions, the handheld app and the compact preferences, and its access to the
+app is narrowed to the organizations each member works for (`MARBLE_USER_ORG`), as Full's is, where it was every
+organization while none was chosen. A member who works for no organization sees no records afterwards: relate them to
+their organizations first. To move the members to Full, add each to `MarbleErpFull` and end their `MarbleErpAdmin`
+membership (Edit Party's groups or Admin's access screens end one; they refuse a new one).
+
+## Retired header parts
+
+The Quick Search box and the organization chooser in the header are gone (the palette and the Organization screen
+replace them), but the loader does not delete rows. Delete these `moqui.screen.ScreenThemeResource` rows (the System
+app's entity data editor, or SQL), of resource type `STRT_HEADER_NAVBAR_COMP`:
+
+| Theme | Sequence | Resource |
+| --- | --- | --- |
+| `DEFAULT_QUASAR` | 125 | `/ssstatic/lib/QuickSearch.qvue` |
+| `DEFAULT_QUASAR` | 130 | `/ssstatic/lib/ActiveOrgNav.qvue` |
+| `DEFAULT` | 135 | `/ssstatic/lib/ActiveOrgNav.js` |
+
+Until they are deleted, the three files stay in `screen/ssstatic/lib/` as stubs that draw nothing; once no database
+names them, the files can be deleted too.

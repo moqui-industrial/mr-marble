@@ -117,8 +117,12 @@ feature("an HR case is in no request list, is not opened or changed, and no one 
 feature("an HR case and a hidden work order are in no Party tab, Add to Request choice, project or milestone list or task autocomplete (SEC-DAT-98)", {
     when() {
         const now = ec.user.nowTimestamp
+        // a General project of the user's organization, so the user sees it (get#VisibleProjectInfo; Project.xml refuses a
+        // project the user does not see) without being a party to it or to the hidden work order under it
         make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_RSS_PROJ", workEffortTypeEnumId: "WetProject", statusId: "WeInProgress",
-            workEffortName: "SPECRSS project"})
+            workEffortName: "SPECRSS project", visibilityEnumId: "WevGeneral", ownerPartyId: "ORG_ZIZI_RETAIL"})
+        make("mantle.party.PartyRelationship", {relationshipTypeEnumId: "PrtEmployee", fromPartyId: PLAIN, fromRoleTypeId: "Employee",
+            toPartyId: "ORG_ZIZI_RETAIL", toRoleTypeId: "OrgInternal", fromDate: now})
         make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_RSS_MS", workEffortTypeEnumId: "WetMilestone", statusId: "WeInProgress",
             rootWorkEffortId: "SPEC_RSS_PROJ", workEffortName: "SPECRSS milestone"})
         make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_RSS_WO2", workEffortTypeEnumId: "WetTask", statusId: "WeApproved",
@@ -153,7 +157,7 @@ feature("an HR case and a hidden work order are in no Party tab, Add to Request 
         }
     },
     then({requests, tasks, project, milestone, autocomplete}) {
-        requests.errors == "" && tasks.errors == "" && milestone.errors == ""
+        requests.errors == "" && tasks.errors == "" && milestone.errors == "" && project.errors == ""
         !requests.output.includes("SPECRSS harassment complaint")
         !requests.output.includes("SPECRSS pump leak")
         !tasks.output.includes("SPECRSS furnace repair")

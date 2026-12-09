@@ -16,6 +16,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Shipment" default-menu-index="1">
 
     <parameter name="shipmentId" required="true"/>
+    <parameter name="peek"/>
 
     <transition name="packShipmentScreen"><default-response url="//${appRoot}/Shipping/PackShipment"/></transition>
     <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
@@ -38,22 +39,38 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="scheduleShipment">
         <service-call name="update#mantle.shipment.Shipment" in-map="{shipmentId:shipmentId, statusId:'ShipScheduled'}"/>
         <default-response url="."/></transition>
-    <transition name="pickShipment">
-        <service-call name="update#mantle.shipment.Shipment" in-map="{shipmentId:shipmentId, statusId:'ShipPicked'}"/>
-        <default-response url="."/></transition>
     <transition name="packShipment"><service-call name="mantle.shipment.ShipmentServices.pack#Shipment"/>
         <default-response url="."/></transition>
-    <transition name="shipShipment"><service-call name="mantle.shipment.ShipmentServices.ship#Shipment"/>
-        <default-response url="."/></transition>
-    <transition name="unshipShipment">
-        <service-call name="update#mantle.shipment.Shipment" in-map="{shipmentId:shipmentId, statusId:'ShipPacked'}"/>
-        <default-response url="."/></transition>
+    <!-- Ship (MR-Upgrade §6.1, §6.8 A): a sales shipment through the Warehouse posting guard, which ships only when ready
+        and names each blocker (ShipmentShip.xml); an incoming shipment (the supplier's dispatch) and a transfer keep Mantle's
+        ship#Shipment, as ship#OutgoingShipment refuses them (transfers ship through Transfers) -->
+    <transition-include name="shipShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
+    <transition-include name="recordTracking" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
+    <transition-include name="unshipShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
     <transition name="deliverShipment"><service-call name="mantle.shipment.ShipmentServices.deliver#Shipment"/>
         <default-response url="."/></transition>
-    <transition name="receiveEntireShipment"><service-call name="mantle.shipment.ShipmentServices.receive#EntireShipment"/>
-        <default-response url="."/></transition>
+    <!-- receiving a purchase receipt (MR-Upgrade §6.3 A, §6.8 A): the line entry loop, receive all as expected, a short
+        receipt closed or backordered, and the draft bill (ShipmentReceive.xml) -->
+    <transition-include name="receiveLine" location="component://mr-marble/template/shipment/ShipmentReceive.xml"/>
+    <transition-include name="receiveAll" location="component://mr-marble/template/shipment/ShipmentReceive.xml"/>
+    <transition-include name="finishReceipt" location="component://mr-marble/template/shipment/ShipmentReceive.xml"/>
+    <transition-include name="draftBill" location="component://mr-marble/template/shipment/ShipmentReceive.xml"/>
+    <!-- a return or a transfer received whole: Mantle's receive#EntireShipment, which receive#ExpectedShipment does not take
+        (it receives purchase receipts only); their receipts are the Returns and Transfers ports' -->
+    <transition name="receiveEntireShipment"><actions>
+        <entity-find-one entity-name="mantle.shipment.Shipment" value-field="wholeShipment"/>
+        <if condition="wholeShipment?.shipmentTypeEnumId == 'ShpTpPurchase'">
+            <return error="true" message="A purchase receipt is received with Receive all as expected"/></if>
+        <service-call name="mantle.shipment.ShipmentServices.receive#EntireShipment" in-map="{shipmentId:shipmentId}"/>
+    </actions><default-response url="."/></transition>
     <transition name="cancelShipment"><service-call name="mantle.shipment.ShipmentServices.cancel#Shipment"/>
         <default-response url="."/></transition>
+    <!-- picking (MR-Upgrade §6.8 A): a line picked with the scanned product checked, a short pick, a put back and the
+        finish with a backorder (ShipmentPicking.xml) -->
+    <transition-include name="pickLine" location="component://mr-marble/template/shipment/ShipmentPicking.xml"/>
+    <transition-include name="shortPick" location="component://mr-marble/template/shipment/ShipmentPicking.xml"/>
+    <transition-include name="putBack" location="component://mr-marble/template/shipment/ShipmentPicking.xml"/>
+    <transition-include name="finishPick" location="component://mr-marble/template/shipment/ShipmentPicking.xml"/>
 
     <transition name="validateAddress"><service-call name="mantle.shipment.CarrierServices.validate#PostalAddress"/>
         <default-response url="."/></transition>
@@ -62,7 +79,9 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <!-- sends again only a message of this shipment, as its list finds them, never any message by its id
         (plans/archive/Security-Review-Medium.md SEC-MAIL-64) -->
-    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><actions>
+    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><parameter name="shipmentId" required="true"/><actions>
+        <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
+        <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('shipment', shipmentId)</script>
         <set field="recordEmailMessage" from="null"/>
         <if condition="emailMessageId &amp;&amp; shipmentId">
             <entity-find-one entity-name="mantle.shipment.ShipmentEmailMessage" value-field="recordEmailMessage">
@@ -81,8 +100,10 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="updateContent"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentContent"/>
         <default-response url="."/></transition>
-    <transition name="downloadContent" read-only="true"><parameter name="shipmentContentId"/>
-        <actions><entity-find-one entity-name="mantle.shipment.ShipmentContent" value-field="shipmentContent"/>
+    <transition name="downloadContent" read-only="true">
+        <parameter name="shipmentId" required="true"/><parameter name="shipmentContentId" required="true"/>
+        <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
+        <actions><set field="shipmentContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('shipment', 'mantle.shipment.ShipmentContent', 'shipmentId', shipmentId, {shipmentContentId:shipmentContentId})"/>
             <script>ec.web.sendResourceResponse(shipmentContent.contentLocation)</script></actions>
         <default-response type="none"/>
     </transition>
@@ -92,8 +113,6 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateItem"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentItem"/>
         <default-response url="."/></transition>
 
-    <transition name="pickMoveShipmentProduct"><service-call name="mantle.shipment.ShipmentServices.pickMove#ShipmentProduct"/>
-        <default-response url="."/></transition>
 
     <transition name="packShipmentProductScan"><service-call name="mantle.shipment.ShipmentServices.pack#ShipmentProductScan"/>
         <default-response url="."/></transition>
@@ -142,6 +161,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getAssetList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getContainerList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
+    <transition-include name="getLocationList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
 
     <transition-include name="getPackageWeight" location="component://mr-marble/template/shipment/ShipmentTransitions.xml"/>
     <transition-include name="getShippingOptions" location="component://mr-marble/template/shipment/ShipmentTransitions.xml"/>
@@ -150,7 +170,9 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- One message of this shipment's, as its list finds them, never any message by its id (any message's body, a
         password reset's included, was readable). Its HTML is mail, not cleaned, so it is sent sandboxed: no script, no
         origin of the application's (plans/archive/Security-Review.md SEC-MAIL-63, as Party > Emails). -->
-    <transition name="EmailMessage" read-only="true"><parameter name="emailMessageId"/><actions>
+    <transition name="EmailMessage" read-only="true"><parameter name="emailMessageId"/><parameter name="shipmentId" required="true"/><actions>
+        <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
+        <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('shipment', shipmentId)</script>
         <set field="recordEmailMessage" from="null"/>
         <if condition="emailMessageId &amp;&amp; shipmentId">
             <entity-find-one entity-name="mantle.shipment.ShipmentEmailMessage" value-field="recordEmailMessage">
@@ -190,10 +212,112 @@ along with this software (see the LICENSE.md file). If not, see
         <subscreens-item name="UpdateContactInfo" location="component://mr-marble/screen/SimpleScreens/Party/EditParty/UpdateContactInfo.xml"/>
     </subscreens>
     <actions>
+        <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
+        <set field="compact" from="peek === 'true'"/>
         <set field="defaultItemLimit" from="ec.user.getPreference('shipment.detail.item.limit') || '10'"/>
         <set field="pageSize" from="pageSize || defaultItemLimit"/>
 
         <service-call name="mantle.shipment.ShipmentInfoServices.get#ShipmentDisplayInfo" in-map="{shipmentId:shipmentId}" out-map="context"/>
+
+        <!-- the header band (MR-Upgrade §5.4): kind, id, status, parties, facility and the date that matters -->
+        <set field="kindText" from="isTransfer ? 'Transfer' : (isIncoming ? 'In' : (isOutgoing ? 'Out' : ''))"/>
+        <set field="fromName" from="fromPartyDetail ? ec.resource.expand('PartyNameTemplate', '', fromPartyDetail) : ''"/>
+        <set field="toName" from="toPartyDetail ? ec.resource.expand('PartyNameTemplate', '', toPartyDetail) : ''"/>
+        <set field="facilityText" from="isIncoming ? (destinationFacility?.facilityName || destinationFacility?.facilityId || '')
+                : (originFacility?.facilityName || originFacility?.facilityId || '')"/>
+        <set field="bandDate" from="shipment.statusId == 'ShipDelivered' ? lastRouteSegment?.actualArrivalDate
+                : (shipment.statusId == 'ShipShipped' ? firstRouteSegment?.actualStartDate
+                    : (isIncoming ? shipment.estimatedArrivalDate : shipment.estimatedShipDate))"/>
+        <set field="bandDateText" from="bandDate ? (['ShipShipped', 'ShipDelivered'].includes(shipment.statusId) ? '' : 'due ')
+                + ec.l10n.format(bandDate, 'yyyy-MM-dd') : ''"/>
+        <set field="statusStages" from="isIncoming ? ['ShipInput', 'ShipScheduled', 'ShipShipped', 'ShipDelivered']
+                : ['ShipInput', 'ShipScheduled', 'ShipPicked', 'ShipPacked', 'ShipShipped', 'ShipDelivered']"/>
+
+        <!-- receiving a purchase receipt (template/shipment/ShipmentReceive.xml): its lines with what is due, the units a
+            line may be counted in, and the operation key of this render's forms -->
+        <set field="isPurchaseReceipt" from="shipment.shipmentTypeEnumId == 'ShpTpPurchase'"/>
+        <set field="receivingOpen" from="isPurchaseReceipt &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipShipped'].includes(shipment.statusId)"/>
+        <set field="receiveKey" from="'receive-' + ec.user.randomString(24)"/>
+        <set field="receiptLineList" from="[]"/>
+        <set field="receiptUnbilled" from="false"/>
+        <set field="receiptInvoiceIds" from="[]"/>
+        <set field="receiptUnitList" from="[]"/>
+        <set field="rejectionReasonList" from="[]"/>
+        <if condition="isPurchaseReceipt">
+            <script><![CDATA[
+                const unitIds = new Set()
+                for (const sid of Array.from(shipmentItemDetailList || [])) {
+                    const expected = toDecimal(sid.quantity ?? 0)
+                    const accepted = toDecimal(sid.quantityAcceptedTotal ?? 0)
+                    const rejected = toDecimal(sid.quantityRejectedTotal ?? 0)
+                    const due = expected.subtract(accepted).subtract(rejected)
+                    if (sid.amountUomId) unitIds.add(sid.amountUomId)
+                    const unit = sid.amountUomId ? ec.entity.find('moqui.basic.Uom').condition('uomId', sid.amountUomId).useCache(true).one() : null
+                    receiptLineList.push({productId: sid.productId, productDetail: sid, expected: expected.toNumber(),
+                        accepted: accepted.toNumber(), rejected: rejected.toNumber(), due: Math.max(0, due.toNumber()),
+                        unitText: unit?.abbreviation || unit?.description || ''})
+                }
+                for (const source of Array.from(shipmentItemSourceList || [])) {
+                    if (!source.orderId || !source.orderItemSeqId) continue
+                    const item = ec.entity.find('mantle.order.OrderItem').condition({orderId: source.orderId,
+                        orderItemSeqId: source.orderItemSeqId}).one()
+                    if (item?.quantityUomId) unitIds.add(item.quantityUomId)
+                }
+                // a unit that converts to a line's stock unit (a case, a dozen) may be counted in too
+                for (const uomId of [...unitIds]) {
+                    for (const conversion of Array.from(ec.entity.find('moqui.basic.UomConversion').condition('toUomId', uomId)
+                            .useCache(true).list())) unitIds.add(conversion.uomId)
+                }
+                receiptUnitList = Array.from(ec.entity.find('moqui.basic.Uom').condition('uomId', 'in', [...unitIds])
+                    .orderBy('description').useCache(true).list())
+            ]]></script>
+            <!-- the draft bill: what is accepted and not yet billed (AssetReceipt.invoiceId, as create#InvoiceFromSource reads
+                it); the delivery itself bills a supplier unless its organization bills receipts by hand
+                (ShipmentIncomingDeliveredCreateInvoices), so the receipt's invoices are shown in its place -->
+            <entity-find entity-name="mantle.product.receipt.AssetReceipt" list="receiptRows">
+                <econdition field-name="shipmentId"/><select-field field-name="assetReceiptId,invoiceId,quantityAccepted"/></entity-find>
+            <set field="receiptUnbilled" from="Array.from(receiptRows).some(row =&gt; !row.invoiceId &amp;&amp;
+                    toDecimal(row.quantityAccepted ?? 0).compare(0) &gt; 0)"/>
+            <set field="receiptInvoiceIds" from="[...new Set(Array.from(receiptRows).map(row =&gt; row.invoiceId).filter(Boolean))]
+                    .filter(id =&gt; !Array.from(invoiceIdSet || []).includes(id)).sort()"/>
+            <set field="rejectionReasonList" from="Array.from(ec.entity.find('moqui.basic.Enumeration')
+                    .condition('enumTypeId', 'RejectionReason').orderBy('sequenceNum,description').useCache(true).list())"/>
+        </if>
+        <set field="anyDue" from="receiptLineList.some(line =&gt; line.due &gt; 0)"/>
+        <set field="anyReceived" from="anyReceived || receiptLineList.some(line =&gt; line.accepted + line.rejected &gt; 0)"/>
+
+        <!-- picking an outgoing shipment or a transfer (template/shipment/ShipmentPicking.xml): its lines with picked, short
+            and left; a transfer's line has no order and is picked from a scanned location or asset -->
+        <set field="pickOpen" from="(isOutgoing || isTransfer) &amp;&amp; ['ShipInput', 'ShipScheduled'].includes(shipment.statusId)
+                &amp;&amp; !hasNoItems"/>
+        <set field="pickKey" from="'pick-' + ec.user.randomString(24)"/>
+        <set field="pickContainerId" from="shipment.pickContainerId"/>
+        <set field="pickLineList" from="[]"/>
+        <if condition="isOutgoing || isTransfer">
+            <script><![CDATA[
+                for (const source of Array.from(shipmentItemSourceList || [])) {
+                    if (source.statusId === 'SisCancelled') continue
+                    const ordered = toDecimal(source.quantity ?? 0).toNumber()
+                    const picked = toDecimal(source.quantityPicked ?? 0).toNumber()
+                    const shortQty = Array.from(ec.entity.find('mantle.shipment.ShipmentPickException')
+                        .condition('shipmentItemSourceId', source.shipmentItemSourceId).list())
+                        .reduce((sum, row) => sum + toDecimal(row.quantityShort ?? 0).toNumber(), 0)
+                    const product = ec.entity.find('mantle.product.Product').condition('productId', source.productId)
+                        .useCache(true).one()
+                    pickLineList.push({shipmentId: shipmentId, shipmentItemSourceId: source.shipmentItemSourceId,
+                        productId: source.productId,
+                        productText: product ? ec.resource.expand('ProductNameTemplate', '', product) : source.productId,
+                        orderText: source.orderId ? source.orderId + ':' + source.orderItemSeqId : '',
+                        ordered, picked, shortQty, left: Math.max(0, ordered - picked)})
+                }
+            ]]></script>
+        </if>
+        <set field="pickedLineList" from="pickLineList.filter(row =&gt; row.picked &gt; 0)"/>
+        <set field="anyPicked" from="pickedLineList.length &gt; 0"/>
+        <set field="shortReasonList" from="Array.from(ec.entity.find('moqui.basic.Enumeration')
+                .condition('enumTypeId', 'ShortPickReason').orderBy('sequenceNum,description').useCache(true).list())"/>
+        <set field="shortResolutionList" from="Array.from(ec.entity.find('moqui.basic.Enumeration')
+                .condition('enumTypeId', 'ShortPickResolution').orderBy('sequenceNum,description').useCache(true).list())"/>
 
         <!-- get first 'open' package for default -->
         <set field="activePackage" from="shipmentPackageList?.find(it => it.weight == null || it.shipmentBoxTypeId == null)"/>
@@ -300,59 +424,34 @@ along with this software (see the LICENSE.md file). If not, see
             <order-by field-name="description,printerName"/></entity-find>
     </actions>
     <widgets>
-        <container-row><row-col md="6">
-            <label text="${isIncoming ? 'Incoming' : (isOutgoing ? 'Outgoing' : (isTransfer ? 'Transfer' : 'Unknown Type'))} Shipment #${shipmentId}" type="h4"/>
+        <context record-entity="mantle.shipment.Shipment" record-id="${shipmentId}" title="Shipment ${shipmentId}"/>
+        <!-- the header band (MR-Upgrade §5.4): kind, id, status, parties, facility, the date; then the stages -->
+        <label text="${shipmentTypeEnum?.description || kindText} ${shipmentId} · ${statusItem?.description || shipment.statusId}${fromName || toName ? ' · ' + (fromName || '—') + ' → ' + (toName || '—') : ''}${facilityText ? ' · ' + facilityText : ''}${bandDateText ? ' · ' + bandDateText : ''}"
+                type="h5" style="m-record-band"/>
+        <status-bar status-id="${shipment.statusId}" status-type-id="Shipment" stages="${statusStages}" read-only="true"/>
 
-            <!-- Links and Buttons -->
-            <section name="ShipInputSection" condition="shipment.statusId == 'ShipInput'"><widgets>
-                <section name="ShipInputInOutSection" condition="isIncoming"><widgets>
-                    <link url="scheduleShipment" text="Set Scheduled" btn-type="success"/>
-                </widgets><fail-widgets>
-                    <!-- isOutgoing || isTransfer -->
-                    <link url="scheduleShipment" text="Set Scheduled" btn-type="success"/>
-                    <link url="pickShipment" text="Set Picked"/>
-                </fail-widgets></section>
+        <!-- the actions, grouped and all visible, each with its key (MR-Upgrade §5.4, F2): status, documents and labels,
+            make and other. Keys shared with the other records: d Ship, x Cancel, i Invoice (the draft bill), p PDF,
+            z Audit, w Receive all, F Finish (the receipt or the pick, docs/Codes-and-Keys.md); a shipment's own: M Short
+            pick, b Pack, t Tracking, D Un-Ship -->
+        <container id="ShipmentStatusActions" style="m-action-row">
+            <link url="scheduleShipment" text="Set Scheduled" btn-type="success" condition="shipment.statusId == 'ShipInput'"/>
+            <section-include name="ReceiveActionsSection" location="component://mr-marble/template/shipment/ShipmentReceive.xml"/>
+            <section name="ReceiveWholeSection" condition="!isPurchaseReceipt &amp;&amp; ((isIncoming &amp;&amp; ['ShipScheduled', 'ShipPacked', 'ShipShipped'].includes(shipment.statusId)) ||
+                    (isTransfer &amp;&amp; shipment.statusId == 'ShipShipped'))"><widgets>
+                <link url="receiveEntireShipment" text="Receive Entire Shipment" confirmation="Receive full quantity of all items with defaults?"/>
             </widgets></section>
-            <section name="ShipScheduledSection" condition="shipment.statusId == 'ShipScheduled'"><widgets>
-                <section name="ShipScheduledInOutSection" condition="isIncoming"><widgets>
-                    <link url="receiveEntireShipment" text="Receive Entire Shipment"/>
-                    <link url="requestShipmentLabels" text="Get Labels" condition="shippingGatewayConfigId &amp;&amp; !hasAllLabels"/>
-                </widgets><fail-widgets>
-                    <!-- isOutgoing || isTransfer -->
-                    <link url="pickShipment" text="Set Picked" condition="!hasNoItems"/>
-                    <!-- for no product outgoing shipments used to get labels -->
-                    <link url="shipShipment" text="Set Shipped" condition="hasNoItems"/>
-                </fail-widgets></section>
-            </widgets></section>
-
+            <section-include name="PickActionsSection" location="component://mr-marble/template/shipment/ShipmentPicking.xml"/>
+            <section-include name="PutBackActionSection" location="component://mr-marble/template/shipment/ShipmentPicking.xml"/>
+            <link url="packShipment" text="Set Packed" condition="isOutgoing &amp;&amp; hasNoItems &amp;&amp; shipment.statusId == 'ShipScheduled'"/>
             <section-include name="PackShipmentSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml"/>
-            <section-include name="ShipShipmentSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
-            <section-include name="DeliverShipmentSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml"/>
-
-            <section-include name="RequestLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
-            <link url="trackShipmentLabels" text="Track Labels" condition="shippingGatewayConfigId &amp;&amp; hasAnyLabels"/>
-            <section-include name="PrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
-            <section-include name="QzPrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
-
-            <section name="ShipPackedSection" condition="shipment.statusId == 'ShipPacked'"><widgets>
-                <section name="ShipPackedInSection" condition="isIncoming"><widgets>
-                    <link url="receiveEntireShipment" text="Receive Entire Shipment"><parameter name="shipmentId"/></link>
-                </widgets></section>
-            </widgets></section>
-            <section name="ShipShippedSection" condition="shipment.statusId == 'ShipShipped'"><widgets>
-                <section name="ShipShippedInOutSection" condition="isIncoming"><widgets>
-                    <link url="unshipShipment" text="Set Packed (Un-Ship)"><parameter name="shipmentId"/></link>
-                    <link url="receiveEntireShipment" text="Receive Entire Shipment" confirmation="Receive full quantity of all items with defaults?">
-                        <parameter name="shipmentId"/></link>
-                </widgets><fail-widgets>
-                    <link url="unshipShipment" text="Set Packed (Un-Ship)" confirmation="Set shipment status back to Packed?"/>
-                </fail-widgets></section>
-            </widgets></section>
-            <section name="ShipDeliveredSection" condition="shipment.statusId == 'ShipDelivered'"><widgets>
-                <link url="shipShipment" text="Set Shipped (Un-deliver)"/>
+            <section-include name="ShipActionsSection" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
+            <!-- a purchase receipt is delivered by Finish receipt -->
+            <section name="DeliverOtherSection" condition="!isPurchaseReceipt"><widgets>
+                <section-include name="DeliverShipmentSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml"/>
             </widgets></section>
 
-            <container-dialog id="CancelDialog" button-text="Cancel Shipment" condition="!(['ShipDelivered', 'ShipRejected', 'ShipCancelled'].includes(shipment.statusId))">
+            <container-dialog id="CancelDialog" button-text="Cancel Shipment" shortcut="x" condition="!(['ShipDelivered', 'ShipRejected', 'ShipCancelled'].includes(shipment.statusId))">
                 <label text="Invoices associated with this shipment will be CANCELLED: ${invoiceIdSet.join(', ')}"
                         condition="isOutgoing &amp;&amp; invoiceIdSet?.length" type="p" style="text-danger"/>
                 <label text="Invoices (found ${invoiceIdSet.length} associated with this shipment) will not be changed, must be cancelled manually"
@@ -366,8 +465,28 @@ along with this software (see the LICENSE.md file). If not, see
                 <label text="Are you sure you want to cancel this shipment?"/>
                 <link url="cancelShipment" text="Cancel Shipment"/>
             </container-dialog>
-
-            <container-dialog id="AuditLogDialog" button-text="Audit Log" width="960">
+        </container>
+        <container id="ShipmentDocumentActions" style="m-action-row">
+            <section name="OutgoingTransferSection" condition="isOutgoing || isTransfer"><widgets>
+                <!-- the downloads first, then the qz print buttons (browser only): an empty tui text between links breaks the terminal's line of links -->
+                <link url="ShipmentPick.pdf" text="Pick" icon="fa fa-download" shortcut="p" style="${['ShipScheduled', 'ShipPicked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
+                <link url="ShipmentPack.pdf" text="Pack" icon="fa fa-download" style="${['ShipShipped', 'ShipPacked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
+                <link url="ShipmentByPackage.pdf" text="Package##Shipment" icon="fa fa-download" style="${['ShipScheduled', 'ShipPicked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
+                <link url="ShipmentInsert.pdf" text="Insert" icon="fa fa-download" style="${['ShipShipped', 'ShipPacked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
+                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentPick?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Pick</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
+                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentPack?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Pack</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
+                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentByPackage?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Package</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
+                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentInsert?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Insert</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
+            </widgets></section>
+            <link url="requestShipmentLabels" text="Get Labels" condition="isIncoming &amp;&amp; shipment.statusId == 'ShipScheduled' &amp;&amp; shippingGatewayConfigId &amp;&amp; !hasAllLabels"/>
+            <section-include name="RequestLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
+            <link url="trackShipmentLabels" text="Track Labels" condition="shippingGatewayConfigId &amp;&amp; hasAnyLabels"/>
+            <section-include name="PrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
+            <section-include name="QzPrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
+        </container>
+        <container id="ShipmentOtherActions" style="m-action-row">
+            <link url="packShipmentScreen" text="Pack Screen" shortcut="b" condition="isOutgoing || isTransfer"/>
+            <container-dialog id="AuditLogDialog" button-text="Audit Log" width="960" shortcut="z">
                 <form-list name="AuditLogList" list="auditLogList" skip-form="true">
                     <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
                         <econdition field-name="changedEntityName" operator="in"
@@ -390,33 +509,21 @@ along with this software (see the LICENSE.md file). If not, see
                         <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, newValueText)}"/></default-field></field>
                 </form-list>
             </container-dialog>
+            <section-iterate name="OrderLinks" list="orderIdSet" entry="orderId"><widgets>
+                <link url="orderDetail" text="${ec.l10n.localize('Order')} ${orderId}" link-type="anchor-button"/></widgets></section-iterate>
+            <section-iterate name="ReturnLinks" list="returnIdSet" entry="returnId"><widgets>
+                <link url="editReturn" text="Return ${returnId}" link-type="anchor-button"/></widgets></section-iterate>
+            <section-iterate name="InvoiceLinks" list="invoiceIdSet" entry="invoiceId"><widgets>
+                <link url="editInvoice" text="Invoice ${invoiceId}" link-type="anchor-button"/></widgets></section-iterate>
+            <section-iterate name="ReceiptInvoiceLinks" list="receiptInvoiceIds" entry="invoiceId"><widgets>
+                <link url="editInvoice" text="Bill ${invoiceId}" link-type="anchor-button"/></widgets></section-iterate>
+        </container>
 
-            <container>
-                <section name="OutgoingTransferSection" condition="isOutgoing || isTransfer"><widgets>
-                    <link url="ShipmentPick.pdf" text="Pick" icon="fa fa-download" style="${['ShipScheduled', 'ShipPicked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
-                    <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentPick?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Pick</button>]]></text></render-mode>
-                    <link url="ShipmentPack.pdf" text="Pack" icon="fa fa-download" style="${['ShipShipped', 'ShipPacked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
-                    <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentPack?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Pack</button>]]></text></render-mode>
-                    <link url="ShipmentByPackage.pdf" text="Package##Shipment" icon="fa fa-download" style="${['ShipScheduled', 'ShipPicked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
-                    <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentByPackage?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Package</button>]]></text></render-mode>
-                    <link url="ShipmentInsert.pdf" text="Insert" icon="fa fa-download" style="${['ShipShipped', 'ShipPacked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
-                    <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentInsert?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Insert</button>]]></text></render-mode>
-                </widgets></section>
+        <!-- the lines of a purchase receipt with the entry row, and the lines to pick with the scan row: the work of the screen -->
+        <section-include name="ReceiptLinesSection" location="component://mr-marble/template/shipment/ShipmentReceive.xml"/>
+        <section-include name="PickLinesSection" location="component://mr-marble/template/shipment/ShipmentPicking.xml"/>
 
-                <section-iterate name="OrderLinks" list="orderIdSet" entry="orderId"><widgets>
-                    <link url="orderDetail" text="${ec.l10n.localize('Order')} ${orderId}" link-type="anchor-button"/></widgets></section-iterate>
-                <section-iterate name="ReturnLinks" list="returnIdSet" entry="returnId"><widgets>
-                    <link url="editReturn" text="Return ${returnId}" link-type="anchor-button"/></widgets></section-iterate>
-                <section-iterate name="InvoiceLinks" list="invoiceIdSet" entry="invoiceId"><widgets>
-                    <link url="editInvoice" text="Invoice ${invoiceId}" link-type="anchor-button"/></widgets></section-iterate>
-                <!-- no value in this as shown in better context in issuance or receipt list:
-                <section-iterate name="AcctgTransLinks" list="acctgTransIdSet" entry="acctgTransId"><widgets>
-                    <link url="editTransaction" text="TX ${acctgTransId}" link-type="anchor-button"/>
-                </widgets></section-iterate>
-                -->
-
-                <link url="packShipmentScreen" text="Pack Screen"/>
-            </container>
+        <container-row><row-col md="6">
 
             <!-- Address Selection - Outgoing -->
             <section name="PostalAddressOtherDestSection" condition="isOutgoing || isTransfer"><widgets>
@@ -481,14 +588,15 @@ along with this software (see the LICENSE.md file). If not, see
                 </container>
             </widgets></section>
 
-            <container type="dl" style="dl-horizontal">
-                <label text="Store" type="dt" condition="productStore != null"/>
-                <label text="${productStore.productStoreId}: ${productStore.storeName}" type="dd" condition="productStore != null"/>
-                <label text="Shipping Gateway" type="dt" condition="shippingGatewayConfig != null"/>
-                <label text="${shippingGatewayConfig.description}" type="dd" condition="shippingGatewayConfig != null"/>
-                <label text="Order Ship By" type="dt"/>
-                <label text="${orderCarrierShipmentMethod?.description ? orderCarrierShipmentMethod.description : (orderCarrierDetail ? orderCarrierDetail.pseudoId : 'N/A') + ' ' + (orderShipmentMethodEnum ? orderShipmentMethodEnum.description : 'None')}" type="dd"/>
-            </container>
+            <!-- label and value on a line in both clients (a dl's dt and dd are a line each in the terminal) -->
+            <form-single name="ShipmentStoreInfo">
+                <field name="productStoreId"><conditional-field title="Store" condition="productStore != null">
+                    <display text="${productStore.productStoreId}: ${productStore.storeName}" also-hidden="false"/></conditional-field></field>
+                <field name="shippingGatewayConfigId"><conditional-field title="Shipping Gateway" condition="shippingGatewayConfig != null">
+                    <display text="${shippingGatewayConfig.description}" also-hidden="false"/></conditional-field></field>
+                <field name="orderShipBy"><default-field title="Order Ship By">
+                    <display text="${orderCarrierShipmentMethod?.description ? orderCarrierShipmentMethod.description : (orderCarrierDetail ? orderCarrierDetail.pseudoId : 'N/A') + ' ' + (orderShipmentMethodEnum ? orderShipmentMethodEnum.description : 'None')}" also-hidden="false"/></default-field></field>
+            </form-single>
 
             <!-- Main/Header Form -->
             <form-single name="EditShipment" transition="updateShipment" map="shipment">
@@ -675,7 +783,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </widgets></section>
 
-            <section name="ScanReceiveSection" condition="((isIncoming &amp;&amp; ['ShipScheduled', 'ShipShipped'].includes(shipment.statusId)) ||
+            <section name="ScanReceiveSection" condition="!isPurchaseReceipt &amp;&amp; ((isIncoming &amp;&amp; ['ShipScheduled', 'ShipShipped'].includes(shipment.statusId)) ||
                         (isTransfer &amp;&amp; shipment.statusId == 'ShipShipped'))"><actions>
                 <set field="scanReceiveUrl" from="sri.buildUrl('ReceiveItem').addParameter('shipmentId', shipmentId).addParameter('statusId', 'AstAvailable')"/>
             </actions><widgets><render-mode><text type="vuet,qvt"><![CDATA[
@@ -708,7 +816,7 @@ along with this software (see the LICENSE.md file). If not, see
                         dialog.addEventListener('close', () => input.focus());
                     })();
                 </m-script>
-            ]]></text></render-mode></widgets></section>
+            ]]></text><text type="tui"><![CDATA[[]]]></text></render-mode></widgets></section>
 
             <section name="PackScanSection" condition="isOutgoing &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId)"><widgets>
                 <form-single name="PackScanForm" transition="packShipmentProductScan" focus-field="scanInput">
@@ -724,22 +832,9 @@ along with this software (see the LICENSE.md file). If not, see
                         <field-ref name="shipmentPackageSeqId"/><field-ref name="packButton"/></field-row-big></field-layout>
                 </form-single>
             </widgets></section>
-            <section name="PickScanSection" condition="isOutgoing &amp;&amp; ['ShipInput', 'ShipScheduled'].includes(shipment.statusId)"><actions>
-                <entity-find-one entity-name="mantle.product.asset.Container" value-field="pickContainer">
-                    <field-map field-name="containerId" from="shipment.pickContainerId"/></entity-find-one>
-            </actions><widgets>
-                <form-single name="PickScanForm" transition="pickMoveShipmentProduct">
-                    <field name="shipmentId"><default-field><hidden/></default-field></field>
-                    <field name="quantity" from="1"><default-field><text-line size="4"/></default-field></field>
-                    <field name="scanProduct"><default-field title="Product"><text-line size="20"/></default-field></field>
-                    <field name="scanLocation"><default-field title="From Location"><text-line size="20"/></default-field></field>
-                    <field name="pickButton"><default-field title=""><submit text="Pick${pickContainer ? ' and Move to Container ' + (pickContainer.serialNumber || pickContainer.containerId) : ''}"/></default-field></field>
-                    <field-layout><field-row-big><field-ref name="quantity"/><field-ref name="scanProduct"/>
-                        <field-ref name="scanLocation"/><field-ref name="pickButton"/></field-row-big></field-layout>
-                </form-single>
+            <section name="StatusHistoryBox" condition="!compact"><widgets>
+                <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
             </widgets></section>
-
-            <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
 
             <section name="CustomerNotesSection" condition="isOutgoing"><actions>
                 <entity-find entity-name="mantle.party.PartyNote" list="customerNoteList">
@@ -780,45 +875,47 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body></container-box>
             </widgets></section>
 
-            <container-box><box-header title="Payments"/><box-body-nopad>
-                <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList">
-                    <entity-find entity-name="mantle.shipment.ShipmentOrderPayment" list="shipmentPaymentList" distinct="true">
-                        <econdition field-name="shipmentId"/>
-                        <select-field field-name="orderId,paymentId,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
-                        <order-by field-name="orderId,paymentId"/>
-                    </entity-find>
-                    <field name="orderId"><default-field title="Order">
-                        <link url="orderDetail" text="${orderId}" link-type="anchor"/></default-field></field>
-                    <field name="paymentId"><default-field title="Payment">
-                        <link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
-                    <field name="amount"><default-field title="Amount"><display currency-unit-field="amountUomId"/></default-field></field>
-                    <field name="paymentInstrumentEnumId"><default-field title="Instrument">
-                        <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
-                    <field name="statusId"><default-field title="Status" container-style="strong ${['PmntDelivered','PmntConfirmed'].includes(statusId) ? 'text-success' : 'text-danger'}">
-                        <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
-                    <field name="paymentRefNum" from="payment?.paymentRefNum"><default-field title="Ref"><display/></default-field></field>
-                </form-list>
-                <form-list name="ShipmentInvoicePaymentList" list="shipmentPaymentList">
-                    <entity-find entity-name="mantle.shipment.ShipmentInvoicePayment" list="shipmentPaymentList" distinct="true">
-                        <econdition field-name="shipmentId"/>
-                        <select-field field-name="invoiceId,paymentId,amountApplied,appliedDate,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
-                        <order-by field-name="invoiceId,paymentId"/>
-                    </entity-find>
-                    <field name="invoiceId"><default-field title="Invoice">
-                        <link url="editInvoice" text="${invoiceId}" link-type="anchor"/></default-field></field>
-                    <field name="paymentId"><default-field title="Payment">
-                        <link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
-                    <field name="amountApplied"><default-field title="Amount"><display currency-unit-field="amountUomId"/></default-field></field>
-                    <field name="appliedDate"><default-field title="Applied"><display/></default-field></field>
-                    <field name="paymentInstrumentEnumId"><default-field title="Instrument">
-                        <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
-                    <field name="statusId"><default-field title="Status" container-style="strong ${['PmntDelivered','PmntConfirmed'].includes(statusId) ? 'text-success' : 'text-danger'}">
-                        <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
-                    <field name="paymentRefNum" from="payment?.paymentRefNum"><default-field title="Ref"><display/></default-field></field>
-                </form-list>
-            </box-body-nopad></container-box>
+            <section name="PaymentsBox" condition="!compact"><widgets>
+                <container-box initial="closed"><box-header title="Payments"/><box-body-nopad>
+                    <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList">
+                        <entity-find entity-name="mantle.shipment.ShipmentOrderPayment" list="shipmentPaymentList" distinct="true">
+                            <econdition field-name="shipmentId"/>
+                            <select-field field-name="orderId,paymentId,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
+                            <order-by field-name="orderId,paymentId"/>
+                        </entity-find>
+                        <field name="orderId"><default-field title="Order">
+                            <link url="orderDetail" text="${orderId}" link-type="anchor"/></default-field></field>
+                        <field name="paymentId"><default-field title="Payment">
+                            <link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
+                        <field name="amount"><default-field title="Amount"><display currency-unit-field="amountUomId"/></default-field></field>
+                        <field name="paymentInstrumentEnumId"><default-field title="Instrument">
+                            <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                        <field name="statusId"><default-field title="Status" container-style="strong ${['PmntDelivered','PmntConfirmed'].includes(statusId) ? 'text-success' : 'text-danger'}">
+                            <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+                        <field name="paymentRefNum" from="payment?.paymentRefNum"><default-field title="Ref"><display/></default-field></field>
+                    </form-list>
+                    <form-list name="ShipmentInvoicePaymentList" list="shipmentPaymentList">
+                        <entity-find entity-name="mantle.shipment.ShipmentInvoicePayment" list="shipmentPaymentList" distinct="true">
+                            <econdition field-name="shipmentId"/>
+                            <select-field field-name="invoiceId,paymentId,amountApplied,appliedDate,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
+                            <order-by field-name="invoiceId,paymentId"/>
+                        </entity-find>
+                        <field name="invoiceId"><default-field title="Invoice">
+                            <link url="editInvoice" text="${invoiceId}" link-type="anchor"/></default-field></field>
+                        <field name="paymentId"><default-field title="Payment">
+                            <link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
+                        <field name="amountApplied"><default-field title="Amount"><display currency-unit-field="amountUomId"/></default-field></field>
+                        <field name="appliedDate"><default-field title="Applied"><display/></default-field></field>
+                        <field name="paymentInstrumentEnumId"><default-field title="Instrument">
+                            <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                        <field name="statusId"><default-field title="Status" container-style="strong ${['PmntDelivered','PmntConfirmed'].includes(statusId) ? 'text-success' : 'text-danger'}">
+                            <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+                        <field name="paymentRefNum" from="payment?.paymentRefNum"><default-field title="Ref"><display/></default-field></field>
+                    </form-list>
+                </box-body-nopad></container-box>
+            </widgets></section>
 
-            <container-box><box-header title="Parties"/><box-toolbar>
+            <container-box initial="closed"><box-header title="Parties"/><box-toolbar>
                 <container-dialog id="AddPartyDialog" button-text="Add Party">
                     <form-single name="AddParty" transition="createShipmentParty">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
@@ -851,45 +948,47 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-list>
             </box-body-nopad></container-box>
 
-            <container-box><box-header title="Content"/><box-toolbar>
-                <container-dialog id="NewContentDialog" button-text="Add Content">
-                    <form-single name="NewContentForm" transition="createContent">
-                        <field name="shipmentId"><default-field><hidden/></default-field></field>
-                        <field name="contentFile"><default-field><file/></default-field></field>
-                        <field name="description"><default-field><text-line size="60"/></default-field></field>
-                        <field name="submitButton"><default-field title="Add Attachment"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
-            </box-toolbar><box-body>
-                <section-iterate name="ContentIterateSection" list="contentList" entry="content"><actions>
-                    <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
-                        <field-map field-name="userId" from="content.userId"/></entity-find-one>
-                    <set field="noteByFirst" from="paua?.firstName || ''"/>
-                    <set field="noteByLast" from="paua?.lastName || ''"/>
-                    <set field="noteByUser" from="paua?.username || content.userId"/>
-                    <set field="noteByWhen" from="ec.l10n.format(content.contentDate, 'yyyy-MM-dd HH:mm')"/>
-                </actions><widgets>
-                    <container>
-                        <link url="downloadContent" condition="content.contentLocation"
-                                parameter-map="{shipmentContentId:content.shipmentContentId}"
-                                text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
-                        <container-dialog id="UpdateContentContainer" button-text="Edit Attachment">
-                            <form-single name="UpdateContentForm" transition="updateContent" map="content">
-                                <field name="shipmentContentId"><default-field><hidden/></default-field></field>
-                                <field name="shipmentId"><default-field><hidden/></default-field></field>
-                                <field name="contentFile"><default-field><file/></default-field></field>
-                                <field name="description"><default-field><text-line size="60"/></default-field></field>
-                                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                            </form-single>
-                        </container-dialog>
-                        <container><label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}"/></container>
-                        <label text="${content.description || 'No Description'}" type="p"/>
-                    </container>
-                </widgets></section-iterate>
-            </box-body></container-box>
+            <section name="ContentBox" condition="!compact"><widgets>
+                <container-box initial="closed"><box-header title="Content ${contentList?.length || 0}"/><box-toolbar>
+                    <container-dialog id="NewContentDialog" button-text="Add Content">
+                        <form-single name="NewContentForm" transition="createContent">
+                            <field name="shipmentId"><default-field><hidden/></default-field></field>
+                            <field name="contentFile"><default-field><file/></default-field></field>
+                            <field name="description"><default-field><text-line size="60"/></default-field></field>
+                            <field name="submitButton"><default-field title="Add Attachment"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </box-toolbar><box-body>
+                    <section-iterate name="ContentIterateSection" list="contentList" entry="content"><actions>
+                        <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
+                            <field-map field-name="userId" from="content.userId"/></entity-find-one>
+                        <set field="noteByFirst" from="paua?.firstName || ''"/>
+                        <set field="noteByLast" from="paua?.lastName || ''"/>
+                        <set field="noteByUser" from="paua?.username || content.userId"/>
+                        <set field="noteByWhen" from="ec.l10n.format(content.contentDate, 'yyyy-MM-dd HH:mm')"/>
+                    </actions><widgets>
+                        <container>
+                            <link url="downloadContent" condition="content.contentLocation"
+                                    parameter-map="{shipmentContentId:content.shipmentContentId}"
+                                    text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
+                            <container-dialog id="UpdateContentContainer" button-text="Edit Attachment">
+                                <form-single name="UpdateContentForm" transition="updateContent" map="content">
+                                    <field name="shipmentContentId"><default-field><hidden/></default-field></field>
+                                    <field name="shipmentId"><default-field><hidden/></default-field></field>
+                                    <field name="contentFile"><default-field><file/></default-field></field>
+                                    <field name="description"><default-field><text-line size="60"/></default-field></field>
+                                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                                </form-single>
+                            </container-dialog>
+                            <container><label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}"/></container>
+                            <label text="${content.description || 'No Description'}" type="p"/>
+                        </container>
+                    </widgets></section-iterate>
+                </box-body></container-box>
+            </widgets></section>
 
-            <section name="EmailMessageSection"><widgets>
-                <container-box><box-header title="Email Messages"/><box-toolbar>
+            <section name="EmailMessageSection" condition="!compact"><widgets>
+                <container-box initial="closed"><box-header title="Email Messages ${emailMessageCount || 0}"/><box-toolbar>
                     <section name="SendPlacedEmailSection" condition="['ShipPacked', 'ShipShipped', 'ShipDelivered'].includes(shipment.statusId)"><actions>
                         <if condition="shipment.toPartyId">
                             <service-call name="mantle.party.ContactServices.get#PartyContactInfo" out-map="emailInfo"

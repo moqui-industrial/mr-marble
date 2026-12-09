@@ -5,11 +5,40 @@
         {"query": "new sales order: 10 widgets for Ziziwork Retail", "expect": ["place-sales-order"]},
         {"query": "take an order from this customer", "expect": ["place-sales-order"]},
         {"query": "enter an order of two products for Joe's Shop", "expect": ["place-sales-order"]},
-        {"query": "add a product item to the order", "page": "/qapps/marble/Order/OrderDetail", "expect": ["place-sales-order"]},
+        {"query": "add a product item to the order", "page": "/qapps/marble/Order/OrderDetail", "expect": ["place-sales-order", "change-placed-order"]},
         {"query": "start a new order", "page": "/apps/marble/Order/FindOrder", "expect": ["place-sales-order"]},
         {"query": "place a sales order for the demo customer", "expect": ["place-sales-order"]},
         {"query": "orders", "negatives": ["place-sales-order"]},
         {"query": "show open orders", "expect": [], "negatives": ["place-sales-order"]},
-        {"query": "find the purchase orders from our supplier", "negatives": ["place-sales-order"]}
+        {"query": "find the purchase orders from our supplier", "negatives": ["place-sales-order"]},
+
+        {"query": "change the price of line 2 on this order to 45", "page": "/qapps/marble/Order/OrderDetail", "expect": ["change-placed-order"]},
+        {"query": "the customer wants 3 more of the filters on their approved order", "expect": ["change-placed-order"]},
+        {"query": "propose a change to the order, it is already approved", "expect": ["change-placed-order"]},
+        {"query": "cancel the rest of a line on the order", "expect": ["change-placed-order"]},
+        {"query": "amend order 100000", "expect": ["change-placed-order"]},
+
+        {"query": "put this order on hold until the customer calls back", "page": "/qapps/marble/Order/OrderDetail", "expect": ["hold-release-order"]},
+        {"query": "release the hold on the order", "expect": ["hold-release-order"]},
+        {"query": "the order is on credit hold, release it", "expect": ["hold-release-order"]},
+        {"query": "hold the order", "expect": ["hold-release-order"], "negatives": ["place-sales-order"]},
+
+        {"query": "apply this payment to the customer's two open invoices", "page": "/qapps/marble/Accounting/Payment/EditPayment", "expect": ["apply-payment"]},
+        {"query": "the customer short paid, write off the difference", "expect": ["apply-payment"]},
+        {"query": "settle the open invoices with the payment we received", "expect": ["apply-payment"]},
+        {"query": "apply a credit to an invoice", "expect": ["apply-payment"]},
+
+        {"query": "enter the bill we got from our supplier", "expect": ["enter-approve-bill"]},
+        {"query": "new vendor bill for 480 dollars", "expect": ["enter-approve-bill"]},
+        {"query": "approve the bill", "page": "/qapps/marble/Accounting/Invoice/EditInvoice", "expect": ["enter-approve-bill"]},
+        {"query": "send the supplier invoice for approval", "expect": ["enter-approve-bill"]},
+
+        {"query": "receive the purchase order", "expect": ["receive-purchase-goods"]},
+        {"query": "the delivery from the supplier arrived, check it in", "expect": ["receive-purchase-goods"]},
+        {"query": "only 3 of 5 came, backorder the rest", "expect": ["receive-purchase-goods"]},
+        {"query": "receive goods on po 100000", "expect": ["receive-purchase-goods"], "negatives": ["place-sales-order"]},
+
+        {"query": "show the invoices", "negatives": ["apply-payment", "enter-approve-bill"]},
+        {"query": "list the shipments", "negatives": ["receive-purchase-goods"]}
     ]
 }

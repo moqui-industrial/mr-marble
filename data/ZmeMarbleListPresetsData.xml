@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- The queues of Marble's find screens (plan/MR-Upgrade.md §5.3 "Queues", plan/impl-lists-a.md): saved finds each find
+    screen shows as a row of links above its list, and the saved-finds menu, the drawer and the palette list for the groups
+    named. A queue is opened by its id (?formListFindId=), whoever is asking; a group here only lists it. After
+    ZmeMarbleErpSetupGroupsData.xml (the groups). Seed-initial, as the groups are (the user's call of Dec 9, 2026): a new
+    database gets them, and an administrator's change to a MARBLE_* saved find, its fields or its groups is kept by a later
+    seed load. A database made before them, or before a queue was added or changed here, gets it by loading this file
+    (docs/Upgrading.md); until then a list leaves out a queue whose saved find is not there (ListFind.queueLinks). -->
+<entity-facade-xml type="seed-initial">
+    <!-- Order/FindOrder: the find fields of OrderList, with onlyLate and notBilled read by template/order/OrderQueues.js.
+        Each names its statuses, so the list's default window (open statuses, the last 90 days) does not apply. -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_ORD_APPROVE" description="To approve" orderByField="placedDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Sales"/>
+        <fields fieldName="partStatusId" fieldOperator="in" fieldValue="OrderPlaced,OrderProcessing"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpSell"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_ORD_HELD" description="Held" orderByField="placedDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="partStatusId" fieldValue="OrderHold"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpSell"/><userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_ORD_SHIP" description="To ship" orderByField="shipBeforeDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Sales"/>
+        <fields fieldName="partStatusId" fieldValue="OrderApproved"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpSell"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_ORD_INVOICE" description="To invoice" orderByField="placedDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Sales"/>
+        <fields fieldName="partStatusId" fieldOperator="in" fieldValue="OrderApproved,OrderSent,OrderCompleted"/>
+        <fields fieldName="notBilled" fieldValue="true"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpSell"/>
+    </moqui.screen.form.FormListFind>
+    <!-- open orders, not a web store's carts -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_ORD_DRAFTS" description="Drafts" orderByField="-entryDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="partStatusId" fieldValue="OrderOpen"/>
+        <fields fieldName="salesChannelEnumId" fieldValue="ScWeb" fieldNot="Y"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpSell"/><userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PO_APPROVE" description="PO to approve" orderByField="placedDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Purchase"/>
+        <fields fieldName="partStatusId" fieldOperator="in" fieldValue="OrderPlaced,OrderProcessing"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PO_SEND" description="PO not sent" orderByField="placedDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Purchase"/>
+        <fields fieldName="partStatusId" fieldValue="OrderApproved"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PO_LATE" description="PO late" orderByField="estimatedDeliveryDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Purchase"/>
+        <fields fieldName="partStatusId" fieldOperator="in" fieldValue="OrderApproved,OrderSent"/>
+        <fields fieldName="onlyLate" fieldValue="true"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PO_BILL" description="PO received not billed" orderByField="placedDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Purchase"/>
+        <fields fieldName="partStatusId" fieldOperator="in" fieldValue="OrderApproved,OrderSent,OrderCompleted"/>
+        <fields fieldName="notBilled" fieldValue="true"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <!-- Return/FindReturn -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_RTN_AUTHORIZE" description="Returns to authorize" orderByField="entryDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Return/FindReturn.xml.form_list$ReturnHeaderList">
+        <fields fieldName="statusId" fieldOperator="in" fieldValue="ReturnCreated,ReturnRequested"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpSell"/><userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_RTN_GOODS" description="Returns awaiting goods" orderByField="entryDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Return/FindReturn.xml.form_list$ReturnHeaderList">
+        <fields fieldName="statusId" fieldOperator="in" fieldValue="ReturnApproved,ReturnShipped"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpSell"/><userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_RTN_SETTLE" description="Returns to settle" orderByField="entryDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Return/FindReturn.xml.form_list$ReturnHeaderList">
+        <fields fieldName="statusId" fieldOperator="in" fieldValue="ReturnReceived,ReturnManResp"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpSell"/><userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <!-- Customer/FindCustomer: the search's own fields (mantle.party.PartyServices.search#Party) -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_CUST_DUPS" description="Customers: possible duplicates"
+            formLocation="component://mr-marble/screen/SimpleScreens/Customer/FindCustomer.xml.form_list$CustomerListForm">
+        <fields fieldName="hasDuplicates" fieldValue="Y"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpSell"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_CUST_HIDDEN" description="Customers: hidden"
+            formLocation="component://mr-marble/screen/SimpleScreens/Customer/FindCustomer.xml.form_list$CustomerListForm">
+        <fields fieldName="disabled" fieldValue="Y"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpSell"/>
+    </moqui.screen.form.FormListFind>
+    <!-- Supplier/FindSupplier: the search's own fields (mantle.party.PartyServices.search#Party) -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_SUPP_DUPS" description="Suppliers: possible duplicates"
+            formLocation="component://mr-marble/screen/SimpleScreens/Supplier/FindSupplier.xml.form_list$SupplierListForm">
+        <fields fieldName="hasDuplicates" fieldValue="Y"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_SUPP_HIDDEN" description="Suppliers: hidden"
+            formLocation="component://mr-marble/screen/SimpleScreens/Supplier/FindSupplier.xml.form_list$SupplierListForm">
+        <fields fieldName="disabled" fieldValue="Y"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <!-- Party/FindParty: the search's own fields (mantle.party.PartyServices.search#Party) -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PTY_DUPS" description="Parties: possible duplicates"
+            formLocation="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml.form_list$PartyListForm">
+        <fields fieldName="hasDuplicates" fieldValue="Y"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpSetup"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PTY_HIDDEN" description="Parties: hidden"
+            formLocation="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml.form_list$PartyListForm">
+        <fields fieldName="disabled" fieldValue="Y"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/><userGroups userGroupId="MarbleErpSetup"/>
+    </moqui.screen.form.FormListFind>
+    <!-- Request/FindRequest; onlyOverdue is a find field the screen reads -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_REQ_REVIEW" description="Requests to review" orderByField="priority"
+            formLocation="component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml.form_list$ListRequests">
+        <fields fieldName="statusId" fieldValue="ReqSubmitted"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpWork"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_REQ_PROGRESS" description="Requests in progress" orderByField="priority"
+            formLocation="component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml.form_list$ListRequests">
+        <fields fieldName="statusId" fieldValue="ReqInProgress"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpWork"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_REQ_WAITING" description="Requests waiting" orderByField="priority"
+            formLocation="component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml.form_list$ListRequests">
+        <fields fieldName="statusId" fieldOperator="in" fieldValue="ReqWaitingCustomer,ReqOnHold"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpWork"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_REQ_OVERDUE" description="Requests overdue" orderByField="responseRequiredDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml.form_list$ListRequests">
+        <fields fieldName="statusId" fieldOperator="in" fieldValue="ReqSubmitted,ReqReviewed,ReqInProgress,ReqWaitingCustomer,ReqOnHold"/>
+        <fields fieldName="onlyOverdue" fieldValue="true"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpWork"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_REQ_DRAFTS" description="Request drafts" orderByField="-requestDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml.form_list$ListRequests">
+        <fields fieldName="statusId" fieldValue="ReqDraft"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpWork"/>
+    </moqui.screen.form.FormListFind>
+    <!-- Catalog/Product/FindProduct: by product type -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PROD_GOODS" description="Products: goods" orderByField="productName"
+            formLocation="component://mr-marble/screen/SimpleScreens/Catalog/Product/FindProduct.xml.form_list$ProductsForm">
+        <fields fieldName="productTypeEnumId" fieldValue="PtAsset"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpSetup"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PROD_SERVICES" description="Products: services" orderByField="productName"
+            formLocation="component://mr-marble/screen/SimpleScreens/Catalog/Product/FindProduct.xml.form_list$ProductsForm">
+        <fields fieldName="productTypeEnumId" fieldValue="PtService"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpSetup"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PROD_VIRTUAL" description="Products: virtual" orderByField="productName"
+            formLocation="component://mr-marble/screen/SimpleScreens/Catalog/Product/FindProduct.xml.form_list$ProductsForm">
+        <fields fieldName="productTypeEnumId" fieldValue="PtVirtual"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpSetup"/>
+    </moqui.screen.form.FormListFind>
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PROD_KITS" description="Products: kits" orderByField="productName"
+            formLocation="component://mr-marble/screen/SimpleScreens/Catalog/Product/FindProduct.xml.form_list$ProductsForm">
+        <fields fieldName="productTypeEnumId" fieldValue="PtPickAssembly"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpSetup"/>
+    </moqui.screen.form.FormListFind>
+</entity-facade-xml>

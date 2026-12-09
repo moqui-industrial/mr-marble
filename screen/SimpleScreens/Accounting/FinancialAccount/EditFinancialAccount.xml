@@ -12,6 +12,9 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- A financial account on one page (plan/MR-Upgrade.md §5.4): a header band (id, name, status, owner, balance, available),
+    the status bar (the moves of its status flow, through Mantle's update#FinancialAccount), the documents (Statement PDF p,
+    the full history), the account's fields and the status history collapsed. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Financial Account" default-menu-index="1">
@@ -35,9 +38,18 @@ along with this software (see the LICENSE.md file). If not, see
 
     <actions>
         <entity-find-one entity-name="mantle.account.financial.FinancialAccount" value-field="financialAccount"/>
+        <if condition="financialAccount == null"><return error="true" message="Financial account ${finAccountId} not found"/></if>
         <set field="statusId" from="financialAccount?.statusId"/>
-        <set field="changedEntityName" value="mantle.account.financial.FinancialAccount"/>
-        <set field="pkPrimaryValue" from="finAccountId"/>
+        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true"/>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="ownerDetail">
+            <field-map field-name="partyId" from="financialAccount.ownerPartyId"/></entity-find-one>
+        <set field="ownerName" from="ownerDetail ? ec.resource.expand('PartyNameTemplate', '', ownerDetail) : (financialAccount.ownerPartyId ?? '')"/>
+        <entity-find entity-name="moqui.entity.EntityAuditLog" list="statusHistoryList">
+            <econdition field-name="changedEntityName" value="mantle.account.financial.FinancialAccount"/>
+            <econdition field-name="changedFieldName" value="statusId"/>
+            <econdition field-name="pkPrimaryValue" from="finAccountId"/>
+            <order-by field-name="-changedDate"/>
+        </entity-find>
 
         <script><![CDATA[
             yearList = [];
@@ -46,63 +58,79 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script>
     </actions>
     <widgets>
-        <container-dialog id="StatementDialog" button-text="Statement PDF">
-            <form-single name="StatementForm" transition="FinancialAccountStatement.pdf">
-                <field name="finAccountId"><default-field><hidden/></default-field></field>
-                <field name="year"><default-field>
-                    <drop-down><list-options list="yearList"/></drop-down>
-                </default-field></field>
-                <field name="month"><default-field>
-                    <drop-down>
-                        <option key="01" text="January"/><option key="02" text="February"/>
-                        <option key="03" text="March"/><option key="04" text="April"/>
-                        <option key="05" text="May"/><option key="06" text="June"/>
-                        <option key="07" text="July"/><option key="08" text="August"/>
-                        <option key="09" text="September"/><option key="10" text="October"/>
-                        <option key="11" text="November"/><option key="12" text="December"/>
-                    </drop-down>
-                </default-field></field>
-                <field name="submitButton"><default-field title="Get Statement"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
-        <link url="FinancialAccountStatement.pdf" text="Full History PDF"/>
+        <context record-entity="mantle.account.financial.FinancialAccount" record-id="${finAccountId}" title="Financial account ${financialAccount?.finAccountName || finAccountId}"/>
 
-        <container-row>
-            <row-col lg="6">
-                <form-single name="UpdateFinancialAccountForm" transition="updateFinancialAccount" map="financialAccount">
+        <!-- ===== the header band: id, name, status, owner, balance and available; then the status bar ===== -->
+        <container style="m-record-header">
+            <label type="h6" text="Financial account ${finAccountId} · ${financialAccount.finAccountName ?? ''} · ${statusItem?.description ?? statusId ?? ''} · ${ownerName} · ${ec.l10n.formatCurrency(financialAccount.actualBalance ?? 0, financialAccount.currencyUomId)} · available ${ec.l10n.formatCurrency(financialAccount.availableBalance ?? 0, financialAccount.currencyUomId)}"/>
+            <status-bar id="FinancialAccountStatusBar" status-id="${statusId}" transition="updateStatus"
+                    title="financial account ${finAccountId}" parameter-map="{finAccountId:finAccountId}"/>
+        </container>
+
+        <!-- ===== the actions: documents ===== -->
+        <container style="row items-center q-gutter-xs m-record-actions">
+            <container-dialog id="StatementDialog" button-text="Statement PDF" shortcut="p">
+                <form-single name="StatementForm" transition="FinancialAccountStatement.pdf">
                     <field name="finAccountId"><default-field><hidden/></default-field></field>
-                    <field name="finAccountTypeId"><default-field title="Type">
+                    <field name="year"><default-field>
+                        <drop-down><list-options list="yearList"/></drop-down>
+                    </default-field></field>
+                    <field name="month"><default-field>
                         <drop-down>
-                            <entity-options key="${finAccountTypeId}" text="${description}">
-                                <entity-find entity-name="mantle.account.financial.FinancialAccountType">
-                                    <order-by field-name="description"/></entity-find></entity-options>
+                            <option key="01" text="January"/><option key="02" text="February"/>
+                            <option key="03" text="March"/><option key="04" text="April"/>
+                            <option key="05" text="May"/><option key="06" text="June"/>
+                            <option key="07" text="July"/><option key="08" text="August"/>
+                            <option key="09" text="September"/><option key="10" text="October"/>
+                            <option key="11" text="November"/><option key="12" text="December"/>
                         </drop-down>
                     </default-field></field>
-                    <field name="organizationPartyId"><default-field title="Organization">
-                        <display-entity entity-name="mantle.party.PartyDetail" also-hidden="false"
-                                text="PartyNameTemplate"/>
-                    </default-field></field>
-                    <field name="ownerPartyId"><default-field title="Account Owner"><drop-down>
-                        <dynamic-options transition="searchPartyList" server-search="true"/></drop-down></default-field></field>
-
-                    <field name="finAccountName"><default-field title="Account Name"><text-line size="50"/></default-field></field>
-                    <field name="finAccountCode"><default-field title="Account #"><display/></default-field></field>
-                    <!-- Do something with finAccountPin? -->
-
-                    <field name="negativeBalanceLimit"><default-field title="Credit Limit"><text-line size="12"/></default-field></field>
-
-                    <field name="actualBalance"><default-field title="Balance">
-                        <display currency-unit-field="currencyUomId"/></default-field></field>
-                    <field name="availableBalance"><default-field title="Available">
-                        <display currency-unit-field="currencyUomId"/></default-field></field>
-
-                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                    <field name="submitButton"><default-field title="Get Statement"><submit/></default-field></field>
                 </form-single>
-            </row-col>
-            <row-col lg="6">
-                <section-include name="StatusChangeSection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
-                <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
-            </row-col>
-        </container-row>
+            </container-dialog>
+            <link url="FinancialAccountStatement.pdf" text="Full history PDF"/>
+        </container>
+
+        <!-- ===== the account's fields ===== -->
+        <form-single name="UpdateFinancialAccountForm" transition="updateFinancialAccount" map="financialAccount">
+            <field name="finAccountId"><default-field><hidden/></default-field></field>
+            <field name="finAccountTypeId"><default-field title="Type">
+                <drop-down>
+                    <entity-options key="${finAccountTypeId}" text="${description}">
+                        <entity-find entity-name="mantle.account.financial.FinancialAccountType">
+                            <order-by field-name="description"/></entity-find></entity-options>
+                </drop-down>
+            </default-field></field>
+            <field name="organizationPartyId"><default-field title="Organization">
+                <display-entity entity-name="mantle.party.PartyDetail" also-hidden="false" text="PartyNameTemplate"/>
+            </default-field></field>
+            <field name="ownerPartyId"><default-field title="Account Owner"><drop-down>
+                <dynamic-options transition="searchPartyList" server-search="true"/></drop-down></default-field></field>
+
+            <field name="finAccountName"><default-field title="Account Name"><text-line size="50"/></default-field></field>
+            <field name="finAccountCode"><default-field title="Account #"><display also-hidden="false"/></default-field></field>
+            <field name="negativeBalanceLimit"><default-field title="Credit Limit"><text-line size="12"/></default-field></field>
+            <field name="actualBalance"><default-field title="Balance">
+                <display currency-unit-field="currencyUomId" also-hidden="false"/></default-field></field>
+            <field name="availableBalance"><default-field title="Available">
+                <display currency-unit-field="currencyUomId" also-hidden="false"/></default-field></field>
+            <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
+            <field-layout>
+                <field-row><field-ref name="finAccountTypeId"/><field-ref name="organizationPartyId"/><field-ref name="ownerPartyId"/></field-row>
+                <field-row><field-ref name="finAccountName"/><field-ref name="finAccountCode"/><field-ref name="negativeBalanceLimit"/></field-row>
+                <field-row><field-ref name="actualBalance"/><field-ref name="availableBalance"/><field-ref name="submitButton"/></field-row>
+            </field-layout>
+        </form-single>
+
+        <!-- ===== the status history, collapsed ===== -->
+        <container-box initial="closed"><box-header title="Status history ${statusHistoryList.length}"/><box-body-nopad>
+            <form-list name="StatusHistoryList" list="statusHistoryList" skip-form="true" paginate="false">
+                <field name="changedDate"><default-field title="When"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                <field name="oldValueText"><default-field title="From"><display-entity entity-name="moqui.basic.StatusItem" key-field-name="statusId"/></default-field></field>
+                <field name="newValueText"><default-field title="To"><display-entity entity-name="moqui.basic.StatusItem" key-field-name="statusId"/></default-field></field>
+                <field name="changedByUserId"><default-field title="By">
+                    <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
+            </form-list>
+        </box-body-nopad></container-box>
     </widgets>
 </screen>

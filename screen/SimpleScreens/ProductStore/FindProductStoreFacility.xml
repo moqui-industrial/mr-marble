@@ -18,16 +18,21 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="productStoreId" required="true"/>
     <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <!-- a facility of the store's organization from a date with its priority through Mantle's store#StoreFacility, ending the
+        row it replaces; End ends the row in effect (or withdraws one that starts later) -->
     <transition name="updateProductStoreFacility">
-        <service-call name="update#mantle.product.store.ProductStoreFacility"/>
+        <service-call name="mantle.product.StoreAdminServices.store#StoreFacility"
+                in-map="{productStoreId:productStoreId, facilityId:facilityId, fromDate:fromDate, thruDate:thruDate, sequenceNum:sequenceNum}"/>
         <default-response url="."/>
     </transition>
     <transition name="createProductStoreFacility">
-        <service-call name="create#mantle.product.store.ProductStoreFacility"/>
+        <service-call name="mantle.product.StoreAdminServices.store#StoreFacility"
+                in-map="{productStoreId:productStoreId, facilityId:facilityId, fromDate:fromDate, thruDate:thruDate, sequenceNum:sequenceNum}"/>
         <default-response url="."/>
     </transition>
-    <transition name="deleteProductStoreFacility">
-        <service-call name="delete#mantle.product.store.ProductStoreFacility"/>
+    <transition name="endProductStoreFacility">
+        <service-call name="mantle.product.StoreAdminServices.store#StoreFacility"
+                in-map="{productStoreId:productStoreId, facilityId:facilityId, fromDate:fromDate, end:true}"/>
         <default-response url="."/>
     </transition>
 
@@ -77,9 +82,8 @@ along with this software (see the LICENSE.md file). If not, see
             </field>
             <field name="submitButton" align="right"><default-field title="Update"><submit/></default-field></field>
             <field name="deleteButton" align="right"><default-field title="">
-                <link url="deleteProductStoreFacility" icon="fa fa-trash"
-                      parameter-map="{productStoreId:productStoreId, facilityId:facilityId, fromDate:fromDate}"
-                      confirmation="Are you sure you want to remove this Facility?"/>
+                <link url="endProductStoreFacility" text="End" condition="!thruDate"
+                      parameter-map="{productStoreId:productStoreId, facilityId:facilityId, fromDate:fromDate}"/>
             </default-field></field>
         </form-list>
     </widgets>

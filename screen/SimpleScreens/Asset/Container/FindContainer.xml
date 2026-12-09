@@ -15,7 +15,8 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" default-menu-title="Containers">
 
-    <transition name="createContainer"><service-call name="create#mantle.product.asset.Container"/>
+    <!-- an empty container at a facility of the user's organizations (AssetRecordServices.create#Container: STOCK_MOVE) -->
+    <transition name="createContainer"><service-call name="mantle.product.AssetRecordServices.create#Container"/>
         <default-response url="../EditContainer"/></transition>
 
     <transition name="editContainer"><default-response url="../EditContainer"/></transition>
@@ -51,7 +52,10 @@ along with this software (see the LICENSE.md file). If not, see
             </form-single>
         </container-dialog>
 
-        <form-list name="ContainerList" list="containerList" skip-form="true" header-dialog="true">
+        <!-- One line a row (MR-Upgrade §5.3): id, serial, type, where, the products on one line; the products with links in the
+            column picker -->
+        <form-list name="ContainerList" list="containerList" skip-form="true" header-dialog="true" select-columns="true"
+                saved-finds="true" row-open-field="containerId">
             <entity-find entity-name="mantle.product.asset.ContainerAndAsset" list="containerList">
                 <search-form-inputs default-order-by="serialNumber,containerId"/></entity-find>
             <row-actions>
@@ -63,9 +67,9 @@ along with this software (see the LICENSE.md file). If not, see
                 </entity-find>
             </row-actions>
 
-            <field name="serialNumber"><header-field show-order-by="true"><text-find/></header-field>
+            <field name="serialNumber" print-width="14" print-width-type="characters"><header-field show-order-by="true"><text-find/></header-field>
                 <default-field><link url="editContainer" text="${serialNumber}" link-type="anchor"/></default-field></field>
-            <field name="containerId"><header-field show-order-by="true"><text-find hide-options="true"/></header-field>
+            <field name="containerId" print-width="12" print-width-type="characters"><header-field show-order-by="true"><text-find hide-options="true"/></header-field>
                 <default-field><link url="editContainer" text="${containerId}" link-type="anchor"/></default-field></field>
 
             <field name="containerTypeEnumId">
@@ -83,7 +87,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- <field name="externalId"><header-field show-order-by="true"><text-find/></header-field>
                 <default-field><display/></default-field></field> -->
 
-            <field name="facilityId">
+            <field name="facilityId" print-width="20" print-width-type="percent">
                 <header-field title="Facility" show-order-by="case-insensitive"><drop-down allow-empty="true">
                     <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down></header-field>
                 <default-field><link url="editFacility" entity-name="mantle.facility.Facility" text="FacilityNameTemplate" link-type="anchor"/></default-field>
@@ -97,17 +101,37 @@ along with this software (see the LICENSE.md file). If not, see
             </field>
 
             <field name="assetList"><default-field title="Product">
-                <section-iterate name="AssetListSection" list="assetList" entry="assetProduct"><widgets><container>
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
+                <section-iterate name="AssetListSection" list="assetList" entry="assetProduct"><widgets>
                     <label text="ATP ${ec.l10n.format(assetProduct.availableToPromiseTotal, null)} QOH ${ec.l10n.format(assetProduct.quantityOnHandTotal, null)}"/>
                     <link url="editProduct" text="ProductNameTemplate" text-map="assetProduct"
                             link-type="anchor" parameter-map="{productId:assetProduct.productId}"/>
-                </container></widgets></section-iterate>
+                    <label text="&lt;br&gt;" encode="false"/>
+                </widgets></section-iterate>
             </default-field></field>
+
+            <field name="productSummary" from="assetList.map(it => (it.pseudoId || it.productId) + ' QOH ' + ec.l10n.format(it.quantityOnHandTotal, null)).join(', ')">
+                <default-field title="Products"><display/></default-field></field>
 
             <field name="assetId"><header-field title="Asset"><drop-down allow-empty="true">
                 <dynamic-options transition="getAssetList" server-search="true" min-length="2"/></drop-down></header-field></field>
 
             <field name="findButton"><header-field title="Find"><submit/></header-field></field>
+
+            <columns>
+                <column><field-ref name="containerId"/></column>
+                <column><field-ref name="serialNumber"/></column>
+                <column><field-ref name="containerTypeEnumId"/></column>
+                <column><field-ref name="facilityId"/></column>
+                <column><field-ref name="locationSeqId"/></column>
+                <column><field-ref name="productSummary"/></column>
+                <column><field-ref name="description"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="containerId"/></column>
+                <column><field-ref name="serialNumber"/></column>
+                <column><field-ref name="facilityId"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

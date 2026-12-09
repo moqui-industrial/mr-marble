@@ -22,10 +22,67 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="selectAsset"><default-response url="//${appRoot}/Asset/Asset/SelectAsset"/></transition>
     <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
 
+    <!-- Pick faces below minimum (MR-Upgrade §6.8 B): the pick locations of a facility whose available stock is under their
+        minimum, each with its bulk sources and the quantity to move (WarehouseTaskServices.find#PickFaceReplenishment), and a
+        one-step Move of a source to the face through move#Stock (STOCK_MOVE, held stock kept held, the reservations moved and
+        checked again), with the render's operation key so a double submit moves once. -->
+    <transition name="replenish">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.move#Stock" out-map="moved"
+                    in-map="{operationKey:operationKey, assetId:assetId, quantity:quantity || null, toLocationSeqId:toLocationSeqId,
+                        reason:'Pick face replenishment'}"/>
+            <message type="success">${moved.result.alreadyApplied ? 'Already moved' : 'Moved'} ${moved.result.quantity} of asset ${assetId} to ${toLocationSeqId}</message>
+            <iterate list="moved.result.warnings || []" entry="warning"><message type="warning">${warning.message}</message></iterate>
+        </actions>
+        <default-response url="." parameter-map="{belowMinimumFacilityId:belowMinimumFacilityId}"/>
+        <error-response url="."/>
+    </transition>
+
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
+    <actions>
+        <set field="replenishRows" from="[]"/>
+        <if condition="belowMinimumFacilityId">
+            <service-call name="mantle.shipment.WarehouseTaskServices.find#PickFaceReplenishment" out-map="faces"
+                    in-map="{facilityId:belowMinimumFacilityId, includeWithoutSource:'Y'}"/>
+            <!-- one row a source, the face's own row when it has none -->
+            <set field="replenishRows" from="Array.from(faces?.faceRows || []).flatMap(face =&gt; (face.sources?.length ? Array.from(face.sources) : [null])
+                    .map(source =&gt; ({productId: face.productId, productName: face.productName, faceLocationSeqId: face.locationSeqId,
+                        minimumStock: face.minimumStock, currentQuantity: face.currentQuantity, suggestedQuantity: face.suggestedQuantity,
+                        assetId: source?.assetId || null, sourceLocationSeqId: source?.locationSeqId || null, lotId: source?.lotId || null,
+                        available: source?.available ?? null, moveQuantity: source?.moveQuantity ?? null})))"/>
+            <set field="replenishKey" from="'repl-' + ec.user.randomString(24)"/>
+        </if>
+    </actions>
     <widgets>
+        <container-box id="BelowMinimumBox"><box-header title="Pick faces below minimum${belowMinimumFacilityId ? ' (' + replenishRows.length + ')' : ''}"/><box-body>
+            <form-single name="BelowMinimumFind" transition=".">
+                <field name="belowMinimumFacilityId"><default-field title="Facility"><drop-down>
+                    <dynamic-options transition="getFacilityList" server-search="true" min-length="0" parameter-map="{facilityTypeEnumId:'FcTpWarehouse'}"/>
+                </drop-down></default-field></field>
+                <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
+                <field-layout><field-row-big><field-ref name="belowMinimumFacilityId"/><field-ref name="submitButton"/></field-row-big></field-layout>
+            </form-single>
+        </box-body><box-body-nopad>
+            <form-list name="ReplenishList" list="replenishRows" skip-form="true" paginate="false">
+                <field name="productId"><default-field title="Product">
+                    <link url="editProduct" text="${productId}${productName ? ': ' + productName : ''}" link-type="anchor"/></default-field></field>
+                <field name="faceLocationSeqId"><default-field title="Face"><display/></default-field></field>
+                <field name="minimumStock" align="right"><default-field title="Minimum"><display format="#,##0.###"/></default-field></field>
+                <field name="currentQuantity" align="right"><default-field title="There"><display format="#,##0.###"/></default-field></field>
+                <field name="sourceLocationSeqId"><default-field title="From"><display text="${sourceLocationSeqId || 'no bulk stock'}"/></default-field></field>
+                <field name="assetId"><default-field title="Asset"><link url="assetDetail" text="${assetId}" link-type="anchor" condition="assetId"/></default-field></field>
+                <field name="available" align="right"><default-field title="Available"><display format="#,##0.###"/></default-field></field>
+                <field name="moveQuantity" align="right"><default-field title="Move"><display format="#,##0.###"/></default-field></field>
+                <field name="moveButton"><default-field title="">
+                    <link url="replenish" text="Move" condition="assetId &amp;&amp; moveQuantity"
+                            parameter-map="{assetId:assetId, quantity:moveQuantity, toLocationSeqId:faceLocationSeqId,
+                                belowMinimumFacilityId:belowMinimumFacilityId, operationKey:replenishKey + ':' + assetId + ':' + faceLocationSeqId}"/>
+                </default-field></field>
+            </form-list>
+        </box-body-nopad></container-box>
+
         <form-list name="PickMoveList" list="pickMoveList" skip-form="true" header-dialog="true" select-columns="true" saved-finds="true"
                 show-csv-button="true" show-xlsx-button="true" show-page-size="true">
             <entity-find entity-name="mantle.product.issuance.AssetAndReservationSummary" list="pickMoveList">
@@ -121,26 +178,30 @@ along with this software (see the LICENSE.md file). If not, see
                 <dynamic-dialog id="QuickMoveDialog" button-text="Move" transition="QuickMove"/>
             </default-field></field>
 
+            <!-- a link a column: two links in a cell take two lines in the terminal -->
             <field name="moveLink"><default-field title="">
-                <link url="selectAsset" text="Move Screen" parameter-map="{quantity:quantity}"/>
-                <link url="moveAsset" text="Move Asset" condition="assetId" parameter-map="{quantity:quantity}"/>
-            </default-field></field>
+                <link url="selectAsset" text="Move Screen" parameter-map="{quantity:quantity}"/></default-field></field>
+            <field name="moveAssetLink"><default-field title="">
+                <link url="moveAsset" text="Move Asset" condition="assetId" parameter-map="{quantity:quantity}"/></default-field></field>
             <field name="assetSummaryLink"><default-field title="">
                 <link url="findSummary" text="Product Assets" parameter-map="{productId:productId, facilityId:facilityId}" link-type="anchor"/>
             </default-field></field>
 
             <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
 
+            <!-- one field a column, the move links after them; UPC-A and the reservation count are in the column picker -->
             <columns>
-                <column><field-ref name="productId"/><field-ref name="facilityId"/></column>
-                <column><field-ref name="upca"/></column>
-                <column><field-ref name="locationSeqId"/><field-ref name="locationTypeEnumId"/></column>
+                <column><field-ref name="productId"/></column>
+                <column><field-ref name="facilityId"/></column>
+                <column><field-ref name="locationSeqId"/></column>
+                <column><field-ref name="locationTypeEnumId"/></column>
                 <column><field-ref name="quantityOnHandTotal"/></column>
-                <column><field-ref name="quantity"/><field-ref name="reservationCount"/></column>
+                <column><field-ref name="quantity"/></column>
                 <column><field-ref name="needQuantity"/></column>
                 <column><field-ref name="recLocations"/></column>
                 <column><field-ref name="moveDialog"/></column>
                 <column><field-ref name="moveLink"/></column>
+                <column><field-ref name="moveAssetLink"/></column>
                 <column><field-ref name="assetSummaryLink"/></column>
             </columns>
         </form-list>

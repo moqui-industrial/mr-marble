@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Quick create's task: Find Task's New Task form, in the project on screen (a project, or a task's project); opens the new task. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="New task" default-menu-include="false">
+    <parameter name="recordEntity"/>
+    <parameter name="recordId"/>
+    <!-- the write of the find screen's own createTask, which answers with the new record here: a change to one is a change to both -->
+    <transition name="createTask"><service-call name="mantle.work.TaskServices.create#Task" in-map="context"/>
+        <default-response url="//${appRoot}/Task/TaskSummary"/></transition>
+    <transition-include name="getProjectMilestones" location="component://mr-marble/screen/SimpleScreens/Task/FindTask.xml"/>
+    <transition-include name="getProjectParties" location="component://mr-marble/screen/SimpleScreens/Task/FindTask.xml"/>
+    <transition-include name="getTaskList" location="component://mr-marble/template/work/WorkTransitions.xml"/>
+    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
+    <actions>
+        <!-- the projects the user may see, as Find Task lists them for its Project drop-down -->
+        <entity-find entity-name="mantle.work.effort.WorkEffortAndParty" list="myProjectList">
+            <econditions combine="or">
+                <econdition field-name="visibilityEnumId" operator="in" value="WevGeneral,WevAllUsers"/>
+                <econditions><date-filter/><econdition field-name="partyId" from="ec.user.userAccount.partyId"/></econditions>
+            </econditions>
+            <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
+            <order-by field-name="workEffortId"/>
+        </entity-find>
+        <!-- the project of the record on screen: a project, or a task's project -->
+        <if condition="!rootWorkEffortId &amp;&amp; recordEntity == 'mantle.work.effort.WorkEffort' &amp;&amp; recordId">
+            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="recordEffort">
+                <field-map field-name="workEffortId" from="recordId"/></entity-find-one>
+            <set field="rootWorkEffortId" from="recordEffort?.workEffortTypeEnumId == 'WetProject' ? recordEffort.workEffortId : recordEffort?.rootWorkEffortId"/>
+            <if condition="!myProjectList.some(project => project.workEffortId == rootWorkEffortId)"><set field="rootWorkEffortId" from="null"/></if>
+        </if>
+    </actions>
+    <widgets>
+        <form-single name="NewTaskForm" transition="createTask" extends="component://mr-marble/screen/SimpleScreens/Task/FindTask.xml#NewTaskForm"/>
+    </widgets>
+</screen>

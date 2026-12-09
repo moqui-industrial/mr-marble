@@ -31,15 +31,21 @@ The acceptance suite (`acceptance/`) holds the screen sweeps:
   shipment, asset, invoice, payment, financial-account and financial-report screens; search and autocomplete JSON;
   SalesSummary over flow data (dated January 2 of next year so this year's orders count in any time zone). Print
   content is checked through the legacy `renderMode=xsl-fo` alias and the HTML-print replacements.
-- `MarbleScreens`: the Marble ERP dashboard and organization chooser, every parameter-free mounted page, and populated
+- `MarbleScreens`: the Marble ERP dashboard and Organization screen, every parameter-free mounted page, and populated
   pages. Tests restore the user's active-organization preference.
 - `GitScreens`: the git screens of projects and tasks, My Account's Git Access and the tools repository detail (needs
   the `git` feature).
+- `MoneyWalkData`: the organization, Money users and records of the money walks below (also the client suite's fixture).
 
 The regression suite (`test/`):
 
 - `ProjectSummarySource`: `Project/ProjectSummary.xml` shows its percents and budgets as numbers.
 - `ClientAccess`: the **test-only** grant the client specs' server needs (below).
+- `MarbleAccess`: with artifact authorization on, a `MarbleErpFull` user who is not in `ADMIN` holds the group's Mantle
+  permissions and opens the app (a user in no Marble group is refused); a `MarbleErpSell` user opens Sell's areas and is
+  refused a Money screen; each group's bundle carries exactly its grants, and the posted-ledger tools are Full's, never
+  Money's; the deprecated `MarbleErpAdmin`'s grants are exactly Full's, its bundle disabled, and its member passes what
+  the Full user passes. The posted-ledger rule is Mantle's own spec (`test/ledger/PostedLedgerEdit` in mr-mantle).
 - `OrderRoleFilters`: evaluates `FindOrder.xml`'s two OrgInternal `econdition ignore` expressions for ten `orderType`
   values against Java's case-insensitive sales/purchase behavior.
 - `ScreenDocuments`: Find Order's menu data lists its help documents (Mantle's order references) with their titles,
@@ -58,12 +64,34 @@ The regression suite (`test/`):
   `documentType` a request names; Quick Search (html) offers no message or wiki page type.
 - `ProductContentLocation`: Catalog's New by Location makes a product content row through Mantle's
   `create#ProductContent`, so a description outside the product's content folder is refused; an image by URL is made.
+- `RecordCodes`: as a `MarbleErpSell` user with authorization on, the palette's record codes (`so <id>`, `so`, `so <name>`, a
+  bare id) answer the order, its find and the filtered find, never another organization's order nor an area the user is
+  not given (`iv`); the Organization screen's Choose sets the active organization and refuses another one.
+- `FindOrderQueues`: Find Order's queues (the seeded saved finds with `template/order/OrderQueues.js`) each find their spec
+  orders, late and delivered-not-billed included; the quick filter by id (an `_` itself), their ref and party name; one qvt
+  render (the queues, the part-level selection, the peek key); the selection's actions on order parts (a refused status, a
+  Send of a sales order refused, one part of two held alone).
+- `OrderDetailActions`: Order Detail's Hold dialog holds through `hold#Order` with its type and reason (none refused), one html
+  render while held (band, keys, the hold's box, Price From), Release with a comment then Approve; a row's entered price needs
+  its reason, the entry row's line keeps it; Find Order's New dialogs make a purpose-bound sales order, quote and purchase order.
+- `ListPresets`: every Marble preset names a list of its screen and that list's fields, listed for ADMIN and the full
+  group; the selected-row actions of Find Return and Find Request, one done and one refused by status each.
+- `ListAccess`: as a `MarbleErpSell` and `MarbleErpWork` user with authorization on, Find Order's selection approves the
+  user's organization's order and answers another organization's not found; Find Request's answers a hidden HR case not
+  found; a queue's count leaves the other organization's order out.
+- `MoneyRecords`: Edit Invoice's status change posts the page's `lastUpdatedStamp` (a stale one refused), the bill
+  dialog is `import#Bill` (a repeated supplier reference refused) and a bill's Approve `approve#Payable`, Edit Payment's
+  settlement previews and applies one payment across two invoices with a write-off; one html render of Edit Invoice.
+- `CatalogPrices`: as a `MarbleErpSetup` user with authorization on, a price changes from a date with its reason through
+  `replace#ProductPrice`, a correction with a stale revision is refused, Find Product's Change prices is reviewed with
+  nothing changed and applied row by row on Price Change, a draft is activated from Edit Product (one qvt render), and a
+  product with no status past its discontinuation date is Discontinued in Find Product.
 - `ScreenReport`: lists every screen with whether a sweep, a targeted spec or the browser smoke reaches it, and its
   companion files; ignored unless `mrss_screen_report` names the file. The checklist in `../plan/MIGRATION-STATUS.md` is
   ticked by hand.
 
-Tests disable authz around features. Passing does not establish production authorization, organization isolation,
-CSRF enforcement, every browser interaction or physical printing.
+Tests disable authz around features, but for `MarbleAccess`, `RecordCodes` and `ListAccess`, which check it. Passing does not establish production
+authorization, organization isolation, CSRF enforcement, every browser interaction or physical printing.
 
 ## Client specs
 
@@ -83,11 +111,18 @@ server of your own with disposable data, load that grant there (`moqui test mr-m
 existing`) and pass `--server <url>`; `--param user=` and `--param password=` override the local demo credentials.
 
 - `BrowserSmoke` (the regression suite's one walk): customer, order, invoice, payment and My Account pages; the
-  organization menu (select Ziziwork Retail, then clear it); PrintOrder 55400 with its SVG barcode and a PDF. It changes
+  organization chip and screen (select Ziziwork Retail, then clear it); PrintOrder 55400 with its SVG barcode and a PDF. It changes
   the demo user's active organization, so use disposable data.
+- `MoneyBillWalk`, `MoneySettlementWalk` (in `acceptance/client/`): the lead tasks "enter and approve a bill" and "apply a
+  payment across invoices", each in the browser and in the terminal at 132 x 43 (`agent-apps` over the server's SSH
+  listener, which the suite turns on), as the Money users of `acceptance/MoneyWalkData`.
 - `FindScreens` (in `acceptance/client/`): a row for every `Find*.xml` with a list, Find Options and no required
   parameter (or the one `--param screen=` names), checking the page, the list and overflow. It is a layout smoke, not a
   check of rows.
+- `OrderHoldWalk`, `OrderChangeWalk`, `OrderHoldTerminal`, `OrderChangeTerminal` (in `acceptance/client/`): the order lead
+  tasks, hold and release, change an order (the entry row; propose, approve by another user, apply), as `MarbleErpSell` and
+  `MarbleErpBuy` users of `acceptance/OrderLeadTaskFixtures`, in Chromium and over SSH's `agent-apps` at 132x43 (the suite's
+  server turns its SSH on).
 
 Every row fails on page problems (uncaught exceptions, console errors, HTTP 400 and up, render errors), leaving
 `failed-<feature>-<n>.png` and `.txt`. Output goes to `runtime/tmp/test-client/<time>-<pid>/` or `--out <dir>`. With no

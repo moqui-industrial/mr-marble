@@ -15,29 +15,17 @@ along with this software (see the LICENSE.md file). If not, see
 <entity-facade-xml type="seed-initial">
     <moqui.basic.Enumeration description="Marble ERP App" enumId="UgtMarbleErp" enumTypeId="UserGroupType"/>
 
-    <!-- Administrators User Group -->
-    <userGroups userGroupId="MarbleErpAdmin" description="Marble ERP Administrators" groupTypeEnumId="UgtMarbleErp">
-        <permissions userPermissionId="INVOICE_APPROVE" fromDate="0"/>
-        <permissions userPermissionId="ORDER_APPROVE" fromDate="0"/>
-        <permissions userPermissionId="CARD_NUMBER_EDIT" fromDate="0"/>
-        <permissions userPermissionId="FISCAL_REOPEN" fromDate="0"/>
-        <authz artifactAuthzId="MarbleAdminMyAccount" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL"/>
-    </userGroups>
-    <!-- a registered bundle, so it is given through Admin's rules (store#Membership), from Edit Party's Add to Group too
-        (SEC-ADM-91); full Marble access, CARD_NUMBER_EDIT and FISCAL_REOPEN among it, is given only by a holder of
-        ADMIN_IDENTITY_GLOBAL, a sealed permission the framework grants ADMIN alone, never by every organization's access
-        administrators -->
-    <moqui.security.CapabilityBundle userGroupId="MarbleErpAdmin" delegablePermissionId="ADMIN_IDENTITY_GLOBAL" appName="Marble"
-            description="Marble ERP administrator" scopeDependency="organization" sequenceNum="10"/>
+    <!-- MarbleErpAdmin, deprecated for MarbleErpFull, is in ZmeMarbleErpSetupGroupsData.xml with Full, its grants exactly
+        Full's (plan/impl-access.md) -->
     <artifactGroups artifactGroupId="MarbleErpAll" description="Marble ERP (via root screen)">
         <artifacts artifactName="component://mr-marble/screen/marble.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
         <authz artifactAuthzId="MARBLE_ERP_ADMIN" userGroupId="ADMIN"  authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
-        <authz artifactAuthzId="MARBLE_ERP_MERP_ADMIN" userGroupId="MarbleErpAdmin" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
     </artifactGroups>
 
-    <!-- Root screen (no inherit) and general screens group, for all non-admin user groups -->
+    <!-- Root screen (no inherit) and general screens group, for all non-admin user groups: the seven menu-group groups of
+        ZmeMarbleErpSetupGroupsData.xml are allowed it, and their areas on their own; Quick Search, the palette's full results
+        page, is added to it in the seed file ZmeMarbleErpShellSeedData.xml -->
     <artifactGroups artifactGroupId="MarbleErpApp" description="Marble ERP App Access">
         <artifacts artifactName="component://mr-marble/screen/marble.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="N"/>
         <artifacts artifactName="component://mr-marble/screen/marble/dashboard.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
@@ -47,8 +35,8 @@ along with this software (see the LICENSE.md file). If not, see
     </artifactGroups>
 
     <!-- ========== User Groups ========== -->
-    <!-- NOTE: see SimpleScreensSetupData.xml for Artifact Groups for parts of SimpleScreens -->
-    <!-- TODO: revisit and redesign role specific groups, variation on those in PopCommerceAaaSetupData.xml -->
+    <!-- The full-access group and one group per menu group are in ZmeMarbleErpSetupGroupsData.xml; the artifact groups of
+        the parts of SimpleScreens are in SimpleScreensSetupData.xml -->
 
     <!-- ========== DataDocument Links ========== -->
 

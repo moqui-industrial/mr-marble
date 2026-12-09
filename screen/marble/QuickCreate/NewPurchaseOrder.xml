@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Quick create's purchase order: Find Order's Create Purchase Order form (create#PurchaseOrder), the supplier from a party on screen; opens the new order. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="New purchase order" default-menu-include="false">
+    <parameter name="recordEntity"/>
+    <parameter name="recordId"/>
+    <!-- the write of the find screen's own createPurchaseOrder (template/order/OrderScreens.js, D10), which answers with the new record here -->
+    <transition name="createPurchaseOrder"><actions>
+        <set field="orderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').purchaseOrder(context)"/>
+    </actions><default-response url="//${appRoot}/Order/OrderDetail"/><error-response url="."/></transition>
+    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
+    <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
+    <actions>
+        <!-- the user's default store and facility, as Find Order reads them -->
+        <set field="defaultProductStoreId" from="ec.user.getPreference('OrderSalesStoreDefault')"/>
+        <if condition="defaultProductStoreId">
+            <entity-find-one entity-name="mantle.product.store.ProductStore" value-field="defaultProductStore">
+                <field-map field-name="productStoreId" from="defaultProductStoreId"/></entity-find-one>
+            <if condition="defaultProductStore == null"><set field="defaultProductStoreId" from="null"/></if>
+        </if>
+        <set field="defaultFacilityId" from="ec.user.getPreference('FacilityGeneralDefault')"/>
+        <if condition="defaultFacilityId">
+            <entity-find-one entity-name="mantle.facility.Facility" value-field="defaultFacility">
+                <field-map field-name="facilityId" from="defaultFacilityId"/></entity-find-one>
+            <if condition="defaultFacility == null"><set field="defaultFacilityId" from="null"/></if>
+        </if>
+        <set field="vendorRole" value="Supplier,Vendor,VendorBillFrom"/>
+        <!-- the party of the record on screen (a customer, supplier or party screen's context) -->
+        <set field="recordPartyId" from="/^mantle\.party\.Party(Detail)?$/.test(recordEntity || '') ? recordId : null"/>
+        <set field="vendorPartyId" from="vendorPartyId || recordPartyId"/>
+    </actions>
+    <widgets>
+        <form-single name="CreatePurchaseOrder" transition="createPurchaseOrder" extends="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml#CreatePurchaseOrder"/>
+    </widgets>
+</screen>

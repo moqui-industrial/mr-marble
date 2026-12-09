@@ -27,10 +27,24 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="../Transaction/FindTransaction"/></transition>
 
     <actions>
+        <!-- the queues (saved finds) with their counts (template/basic/ListFind.js) -->
+        <script><![CDATA[
+            const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            queueLinks = listFind.queueLinks([{id: 'MARBLE_JRNL_UNPOSTED', label: 'Not posted'}], formListFindId,
+                (id) => listFind.queueFind('mantle.ledger.transaction.GlJournal', id).count(), {cacheName: 'FindJournal'})
+        ]]></script>
         <entity-find entity-name="mantle.ledger.transaction.GlJournal" list="glJournalList">
             <search-form-inputs default-order-by="-glJournalId"/></entity-find>
     </actions>
     <widgets>
+        <container id="JournalQueues" style="row">
+            <section-iterate name="JournalQueueLinks" list="queueLinks" entry="queue"><widgets>
+                <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                        btn-type="primary" condition="queue.active"/>
+                <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                        btn-type="default" condition="!queue.active"/>
+            </widgets></section-iterate>
+        </container>
         <container-dialog id="CreateTxDialog" button-text="New Journal">
             <form-single name="CreateGlJournal" transition="createGlJournal">
                 <field name="glJournalName"><default-field title="Journal Name"><text-line size="40"/></default-field></field>
@@ -53,7 +67,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <form-list name="TransactionList" list="glJournalList" transition="updateGlJournal" header-dialog="true"
                    select-columns="true" saved-finds="true" show-csv-button="true">
-            <field name="glJournalId">
+            <field name="glJournalId" print-width="12" print-width-type="characters">
                 <header-field title="ID" show-order-by="true"><text-find size="10" hide-options="true"/></header-field>
                 <default-field><display/></default-field>
             </field>
@@ -87,14 +101,14 @@ along with this software (see the LICENSE.md file). If not, see
                 </default-field>
             </field>
 
-            <field name="isPosted">
+            <field name="isPosted" print-width="6" print-width-type="characters">
                 <header-field title="Posted" show-order-by="true">
                     <drop-down allow-empty="true"><option key="Y"/><option key="N"/></drop-down></header-field>
                 <default-field><display also-hidden="false"/></default-field>
             </field>
             <field name="postedDate">
                 <header-field show-order-by="true"><date-period/></header-field>
-                <default-field><display also-hidden="false"/></default-field>
+                <default-field><display format="yyyy-MM-dd" also-hidden="false"/></default-field>
             </field>
 
             <field name="submitButton">
@@ -111,11 +125,23 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="findTransaction" text="Transactions" link-type="anchor-button" parameter-map="{glJournalId:glJournalId}"/>
             </default-field></field>
 
-            <form-list-column><field-ref name="glJournalId"/><field-ref name="glJournalName"/></form-list-column>
-            <form-list-column><field-ref name="organizationPartyId"/><field-ref name="glJournalTypeEnumId"/></form-list-column>
-            <form-list-column><field-ref name="isPosted"/><field-ref name="postedDate"/></form-list-column>
-            <form-list-column><field-ref name="submitButton"/></form-list-column>
-            <form-list-column><field-ref name="postButton"/><field-ref name="findTransactionLink"/></form-list-column>
+            <!-- one field a column (MR-Upgrade §5.3); an editable list, so no Enter to open (a journal has no screen of its own) -->
+            <columns>
+                <column><field-ref name="glJournalId"/></column>
+                <column><field-ref name="glJournalName"/></column>
+                <column><field-ref name="isPosted"/></column>
+                <column><field-ref name="postButton"/></column>
+                <column><field-ref name="submitButton"/></column>
+                <column><field-ref name="glJournalTypeEnumId"/></column>
+                <column><field-ref name="postedDate"/></column>
+                <column><field-ref name="organizationPartyId"/></column>
+                <column><field-ref name="findTransactionLink"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="glJournalId"/></column>
+                <column><field-ref name="glJournalName"/></column>
+                <column><field-ref name="isPosted"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

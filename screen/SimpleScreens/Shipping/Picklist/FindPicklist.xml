@@ -28,51 +28,87 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <transition-include name="getAssetList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
+    <actions>
+        <!-- the queues (saved finds) with their counts, and the quick filter (MR-Upgrade §5.3) -->
+        <script><![CDATA[
+            const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            queueLinks = listFind.queueLinks([{id: 'MARBLE_PKL_PLANNED', label: 'Planned'}, {id: 'MARBLE_PKL_PROGRESS', label: 'In progress'},
+                    {id: 'MARBLE_PKL_HELD', label: 'On hold'}], formListFindId,
+                (id) => listFind.queueFind('mantle.work.effort.WorkEffortShipmentLoadFind', id, {keyFields: 'workEffortId',
+                    more: (p, find) => find.condition('purposeEnumId', 'WepShipmentShip')}).count(), {cacheName: 'FindPicklist'})
+            picklistListCondition = listFind.quickCondition(quickFilter, ['workEffortId', 'workEffortName', 'shipmentId'],
+                ['partyId', 'shipToPartyId'])
+        ]]></script>
+    </actions>
     <widgets>
-        <container>
-            <container-dialog id="NewPicklistContainer" button-text="New Picklist">
-                <form-single name="NewPicklist" transition="createPicklist">
-                    <field name="facilityId"><default-field title="Facility"><drop-down>
-                        <dynamic-options transition="getFacilityList" server-search="true" min-length="0"
-                                parameter-map="{facilityTypeEnumId:'FcTpWarehouse,FcTpDock'}"/>
-                    </drop-down></default-field></field>
-                    <field name="ownerPartyId"><default-field title="Owner Org"><drop-down allow-empty="true">
-                        <entity-options key="${partyId}" text="PartyNameTemplate">
-                            <entity-find entity-name="mantle.party.PartyDetailAndRole">
-                                <econdition field-name="roleTypeId" value="OrgInternal"/>
-                                <econdition field-name="disabled" value="N" or-null="true"/>
-                                <order-by field-name="organizationName"/>
-                            </entity-find>
-                        </entity-options>
-                    </drop-down></default-field></field>
-                    <field name="productStoreId"><default-field title="Store"><drop-down allow-empty="true">
-                        <entity-options key="${productStoreId}" text="${productStoreId}: ${storeName}">
-                            <entity-find entity-name="mantle.product.store.ProductStore">
-                                <order-by field-name="storeName"/></entity-find></entity-options>
-                    </drop-down></default-field></field>
-
-                    <field name="workEffortName"><default-field title="Name"><text-line size="40"/></default-field></field>
-                    <field name="estimatedStartDate" from="ec.user.nowTimestamp">
-                        <default-field title="Est. Start"><date-time/></default-field></field>
-                    <field name="estimatedWorkDuration"><default-field title="Est. Hours">
-                        <text-line size="8" default-value="1"/></default-field></field>
-                    <!-- <field name="assetIdList"><default-field title="Truck / Equipment">
-                        <drop-down allow-multiple="true"><dynamic-options transition="getAssetList" server-search="true" min-length="0"
-                                parameter-map="[assetTypeEnumId:'AstTpEquipment']"/></drop-down>
-                    </default-field></field> -->
-                    <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+        <!-- one line: the queues, then the quick filter and New (MR-Upgrade §5.3) -->
+        <container-row id="PicklistListHead"><row-col lg="7" md="6">
+            <container id="PicklistQueues" style="row">
+                <section-iterate name="PicklistQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+        </row-col><row-col lg="5" md="6" style="text-right">
+            <container id="PicklistListTools" style="row">
+                <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
+                    <field name="quickFilter"><default-field title="Picklist, shipment or person"><text-line size="24"/></default-field></field>
+                    <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
                 </form-single>
-            </container-dialog>
-            <link url="../BulkPicklist" text="Bulk Create Picklists"/>
-        </container>
+                <button-menu text="New" icon="sym_o_add">
+                    <container-dialog id="NewPicklistContainer" button-text="New Picklist">
+                        <form-single name="NewPicklist" transition="createPicklist">
+                            <field name="facilityId"><default-field title="Facility"><drop-down>
+                                <dynamic-options transition="getFacilityList" server-search="true" min-length="0"
+                                        parameter-map="{facilityTypeEnumId:'FcTpWarehouse,FcTpDock'}"/>
+                            </drop-down></default-field></field>
+                            <field name="ownerPartyId"><default-field title="Owner Org"><drop-down allow-empty="true">
+                                <entity-options key="${partyId}" text="PartyNameTemplate">
+                                    <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                        <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                        <econdition field-name="disabled" value="N" or-null="true"/>
+                                        <order-by field-name="organizationName"/>
+                                    </entity-find>
+                                </entity-options>
+                            </drop-down></default-field></field>
+                            <field name="productStoreId"><default-field title="Store"><drop-down allow-empty="true">
+                                <entity-options key="${productStoreId}" text="${productStoreId}: ${storeName}">
+                                    <entity-find entity-name="mantle.product.store.ProductStore">
+                                        <order-by field-name="storeName"/></entity-find></entity-options>
+                            </drop-down></default-field></field>
 
-        <form-list name="PicklistList" list="picklistList" skip-form="true" header-dialog="true" select-columns="true" saved-finds="true">
-            <entity-find entity-name="mantle.work.effort.WorkEffortShipmentLoadFind" list="picklistList" use-clone="true">
+                            <field name="workEffortName"><default-field title="Name"><text-line size="40"/></default-field></field>
+                            <field name="estimatedStartDate" from="ec.user.nowTimestamp">
+                                <default-field title="Est. Start"><date-time/></default-field></field>
+                            <field name="estimatedWorkDuration"><default-field title="Est. Hours">
+                                <text-line size="8" default-value="1"/></default-field></field>
+                            <!-- <field name="assetIdList"><default-field title="Truck / Equipment">
+                                <drop-down allow-multiple="true"><dynamic-options transition="getAssetList" server-search="true" min-length="0"
+                                        parameter-map="[assetTypeEnumId:'AstTpEquipment']"/></drop-down>
+                            </default-field></field> -->
+                            <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                    <link url="../BulkPicklist" text="Bulk Create Picklists"/>
+                </button-menu>
+            </container>
+        </row-col></container-row>
+
+        <!-- One line a row (MR-Upgrade §5.3): id, status, start, facility, store, the people, equipment and shipments on one
+            line each; the linked lists in the column picker -->
+        <form-list name="PicklistList" list="picklistList" skip-form="true" header-dialog="true" select-columns="true" saved-finds="true"
+                row-open-field="workEffortId">
+            <entity-find entity-name="mantle.work.effort.WorkEffortShipmentLoadFind" list="picklistList" use-clone="true" distinct="true">
+                <!-- the quick filter finds in every status -->
                 <search-form-inputs default-order-by="estimatedStartDate">
-                    <default-parameters statusId="WeInPlanning,WeApproved,WeInProgress,WeOnHold" statusId_op="in"/></search-form-inputs>
+                    <default-parameters statusId="${quickFilter ? '' : 'WeInPlanning,WeApproved,WeInProgress,WeOnHold'}" statusId_op="in"/></search-form-inputs>
                 <econdition field-name="purposeEnumId" value="WepShipmentShip"/>
+                <econdition-object field="picklistListCondition"/>
                 <!-- NOTE: select facilityOwnerPartyId for user org filtering -->
-                <select-field field-name="workEffortName,facilityOwnerPartyId"/>
+                <select-field field-name="workEffortId,workEffortName,facilityOwnerPartyId"/>
             </entity-find>
             <row-actions>
                 <entity-find entity-name="mantle.work.effort.WorkEffortAndPartyDetail" list="weapdList">
@@ -85,23 +121,23 @@ along with this software (see the LICENSE.md file). If not, see
                 </entity-find>
             </row-actions>
 
-            <field name="statusId">
+            <field name="statusId" print-width="12" print-width-type="percent">
                 <header-field title="Status" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
                         <set field="statusTypeId" value="WorkEffort"/><set field="allowMultiple" value="true"/></widget-template-include>
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.StatusItem"/></default-field>
             </field>
-            <field name="estimatedStartDate">
+            <field name="estimatedStartDate" print-width="10" print-width-type="characters">
                 <header-field title="Start Date" show-order-by="true"><date-period/></header-field>
-                <default-field><display/></default-field>
+                <default-field><display format="yyyy-MM-dd"/></default-field>
             </field>
 
-            <field name="workEffortId">
+            <field name="workEffortId" print-width="24" print-width-type="percent">
                 <header-field title="Picklist" show-order-by="true"><text-find size="10" hide-options="true"/></header-field>
                 <default-field><link url="picklistDetail" text="WorkEffortNameTemplate" link-type="anchor"/></default-field>
             </field>
-            <field name="facilityId">
+            <field name="facilityId" print-width="18" print-width-type="percent">
                 <header-field title="Facility" show-order-by="true"><drop-down allow-empty="true">
                     <dynamic-options transition="getFacilityList" server-search="true" min-length="0"
                             parameter-map="{facilityTypeEnumId:'FcTpWarehouse,FcTpDock'}"/>
@@ -134,9 +170,11 @@ along with this software (see the LICENSE.md file). If not, see
                         parameter-map="{roleTypeId:'Employee,Worker'}"/></drop-down>
             </header-field></field>
             <field name="partyList"><default-field title="People">
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
                 <section-iterate name="PartyList" list="weapdList" entry="weapd"><widgets>
-                    <container><link url="editParty" text="PartyNameTemplate" text-map="weapd"
-                            link-type="anchor" parameter-map="{partyId:weapd.partyId}"/></container>
+                    <link url="editParty" text="PartyNameTemplate" text-map="weapd"
+                            link-type="anchor" parameter-map="{partyId:weapd.partyId}"/>
+                    <label text="&lt;br&gt;" encode="false"/>
                 </widgets></section-iterate>
             </default-field></field>
 
@@ -145,28 +183,48 @@ along with this software (see the LICENSE.md file). If not, see
                         parameter-map="{assetTypeEnumId:'AstTpEquipment'}"/></drop-down>
             </header-field></field>
             <field name="assetList"><default-field title="Equipment">
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
                 <section-iterate name="AssetList" list="assetList" entry="asset"><widgets>
-                    <container><link url="equipmentDetail" text="AssetNameTemplate" text-map="asset"
-                            link-type="anchor" parameter-map="{assetId:asset.assetId}"/></container>
+                    <link url="equipmentDetail" text="AssetNameTemplate" text-map="asset"
+                            link-type="anchor" parameter-map="{assetId:asset.assetId}"/>
+                    <label text="&lt;br&gt;" encode="false"/>
                 </widgets></section-iterate>
             </default-field></field>
             <field name="shipmentId"><header-field title="Shipments"><text-find size="10" hide-options="true"/></header-field></field>
             <field name="shipmentList"><default-field title="Shipments">
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
                 <section-iterate name="ShipmentList" list="shipmentList" entry="shipment"><widgets>
-                    <container><link url="shipmentDetail" text="${shipment.shipmentId}" link-type="anchor"
-                            parameter-map="{shipmentId:shipment.shipmentId}"/></container>
+                    <link url="shipmentDetail" text="${shipment.shipmentId}" link-type="anchor"
+                            parameter-map="{shipmentId:shipment.shipmentId}"/>
+                    <label text="&lt;br&gt;" encode="false"/>
                 </widgets></section-iterate>
             </default-field></field>
 
-            <field name="submitButton"><header-field title="Find"><submit/></header-field>
-                <default-field><display text=" "/></default-field></field>
+            <field name="peopleSummary" from="weapdList.map(it => ec.resource.expand('PartyNameTemplate', '', it)).join(', ')">
+                <default-field title="People"><display/></default-field></field>
+            <field name="equipmentSummary" from="assetList.map(it => ec.resource.expand('AssetNameTemplate', '', it)).join(', ')">
+                <default-field title="Equipment"><display/></default-field></field>
+            <field name="shipmentSummary" from="shipmentList.map(it => it.shipmentId).join(', ')">
+                <default-field title="Shipments"><display/></default-field></field>
 
-            <form-list-column><field-ref name="workEffortId"/><field-ref name="estimatedStartDate"/></form-list-column>
-            <form-list-column><field-ref name="statusId"/><field-ref name="facilityId"/></form-list-column>
-            <form-list-column><field-ref name="productStoreId"/><field-ref name="ownerPartyId"/></form-list-column>
-            <form-list-column><field-ref name="partyList"/></form-list-column>
-            <form-list-column><field-ref name="assetList"/><field-ref name="shipmentList"/></form-list-column>
-            <form-list-column><field-ref name="submitButton"/></form-list-column>
+            <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
+
+            <columns>
+                <column><field-ref name="workEffortId"/></column>
+                <column><field-ref name="statusId"/></column>
+                <column><field-ref name="estimatedStartDate"/></column>
+                <column><field-ref name="facilityId"/></column>
+                <column><field-ref name="shipmentSummary"/></column>
+                <column><field-ref name="peopleSummary"/></column>
+                <column><field-ref name="equipmentSummary"/></column>
+                <column><field-ref name="productStoreId"/></column>
+                <column><field-ref name="ownerPartyId"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="workEffortId"/></column>
+                <column><field-ref name="statusId"/></column>
+                <column><field-ref name="estimatedStartDate"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

@@ -1,0 +1,247 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a 
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A product's bill of materials on one page (MR-Upgrade D6, §5.4, §6.9 B; plan/impl-stock.md), over Mantle's dated BOM
+    services (mantle.product.BomServices): the header band, the actions with their keys, the released lines as of now, the
+    changes waiting for release, the entry row that adds a component, and the release history collapsed. A released line is
+    never changed in place: Change and Remove stage a draft that replaces or ends it at the release, and a new component is
+    a draft too. Every change takes a reason (the audit log keeps it) and the BOM's revision, so a stale edit is refused.
+    Validate (V) lists what the release would refuse (validate#BomDraft: a consumed component, units that convert, scrap and
+    shares in range, no cycle now or at a later release); Release (R, release#BomDraft: METHOD_APPROVE) starts the changes from
+    now or a later date. New Run (P) opens a production order from the released BOM. Editing needs METHOD_EDIT, reading any
+    METHOD_* permission, and the BOM's organization must be one of the user's. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="BOM" default-menu-index="2">
+
+    <parameter name="productBomId" required="true"/>
+
+    <!-- store#Bom and store#BomItem read a field given as empty as cleared: only the fields the form gave are sent -->
+    <transition name="storeBom">
+        <actions>
+            <set field="given" from="Object.fromEntries(['productBomId', 'bomName', 'baseQuantity', 'quantityUomId', 'isPhantom',
+                    'leadTimeDays', 'prepareDays', 'expectedRevision', 'changeReason'].filter(name =&gt; context[name] != null &amp;&amp;
+                    context[name] !== '').map(name =&gt; [name, context[name]]))"/>
+            <service-call name="mantle.product.BomServices.store#Bom" in-map="given"/>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="storeItem">
+        <actions>
+            <set field="given" from="Object.fromEntries(['productBomId', 'bomItemId', 'productId', 'quantity', 'quantityUomId',
+                    'roleEnumId', 'scrapFactor', 'sequenceNum', 'removeOnRelease', 'expectedRevision', 'changeReason']
+                    .filter(name =&gt; context[name] != null &amp;&amp; context[name] !== '').map(name =&gt; [name, context[name]]))"/>
+            <service-call name="mantle.product.BomServices.store#BomItem" in-map="given"/>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="releaseBom">
+        <service-call name="mantle.product.BomServices.release#BomDraft"
+                in-map="{productBomId:productBomId, expectedRevision:expectedRevision, changeReason:changeReason, fromDate:fromDate || null}"/>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition-include name="createProductionOrder" location="component://mr-marble/template/work/ProductionOrder.xml"/>
+    <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
+
+    <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
+
+    <actions>
+        <service-call name="mantle.product.BomServices.get#BomDetail" out-map="detail" in-map="{productBomId:productBomId}"
+                transaction="force-new" ignore-error="true"/>
+        <set field="bom" from="detail?.productBom"/>
+        <if condition="bom">
+            <set field="expectedRevision" from="detail.expectedRevision"/>
+            <set field="lineRows" from="Array.from(detail.bomItemRows || [])"/>
+            <set field="draftRows" from="Array.from(detail.draftItemRows || [])"/>
+            <set field="releaseRows" from="Array.from(detail.releaseHistory || [])"/>
+            <set field="canEdit" from="!!detail.methodAccess?.edit"/>
+            <set field="canApprove" from="!!detail.methodAccess?.approve"/>
+            <!-- the lines a draft replaces or removes at the release -->
+            <set field="replacedIds" from="draftRows.map(row =&gt; row.replacesBomItemId).filter(Boolean)"/>
+            <if condition="validateDraft == 'Y'">
+                <service-call name="mantle.product.BomServices.validate#BomDraft" out-map="validation" in-map="{productBomId:productBomId}"
+                        transaction="force-new" ignore-error="true"/>
+                <set field="validationFindings" from="Array.from(validation?.findings || [])"/>
+            </if>
+            <set field="released" from="releaseRows.length &gt; 0"/>
+            <script><![CDATA[
+                const unit = bom.quantityUomId ? ec.entity.find('moqui.basic.Uom').condition('uomId', bom.quantityUomId).useCache(true).one() : null
+                bandText = ['BOM ' + bom.productBomId, (detail.product?.pseudoId || bom.productId) + ': ' + (detail.product?.productName || ''),
+                    'method ' + bom.methodCode, 'base ' + ec.l10n.format(bom.baseQuantity, '#,##0.######') + ' ' + (unit?.abbreviation || unit?.description || ''),
+                    released ? 'released ' + ec.l10n.format(releaseRows[0].fromDate, 'yyyy-MM-dd') : 'not released',
+                    draftRows.length ? draftRows.length + ' change(s) to release' : 'no changes'].join(' · ')
+            ]]></script>
+        </if>
+    </actions>
+    <widgets>
+        <section name="BomFound" condition="bom"><widgets>
+            <context record-entity="mantle.product.bom.ProductBom" record-id="${productBomId}" title="BOM ${productBomId}: ${bom.bomName || bom.productId}"/>
+            <!-- the header band -->
+            <label text="${bandText}" type="h5" style="m-record-band"/>
+
+            <!-- the actions with their keys: V Validate, R Release, E Edit header, P New run -->
+            <container id="BomActions" style="m-action-row">
+                <link url="." text="Validate" shortcut="V" parameter-map="{productBomId:productBomId, validateDraft:'Y'}"/>
+                <container-dialog id="ReleaseBomDialog" button-text="Release" shortcut="a" type="success" condition="draftRows.length &amp;&amp; canApprove">
+                    <label text="Releases the ${draftRows.length} change(s) from the date: the lines they replace end then." type="p"/>
+                    <form-single name="ReleaseBomForm" transition="releaseBom">
+                        <field name="productBomId"><default-field><hidden/></default-field></field>
+                        <field name="expectedRevision"><default-field><hidden/></default-field></field>
+                        <field name="fromDate"><default-field title="From" tooltip="Now when empty"><date-time/></default-field></field>
+                        <field name="changeReason" from="null"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Release"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <container-dialog id="EditBomDialog" button-text="Edit" shortcut="E" condition="canEdit">
+                    <form-single name="EditBomForm" transition="storeBom" map="bom">
+                        <field name="productBomId"><default-field><hidden/></default-field></field>
+                        <field name="expectedRevision" from="expectedRevision"><default-field><hidden/></default-field></field>
+                        <field name="bomName"><default-field title="Name"><text-line size="40"/></default-field></field>
+                        <field name="baseQuantity"><default-field title="Base quantity"><text-line size="8"/></default-field></field>
+                        <field name="quantityUomId"><default-field title="Unit"><drop-down>
+                            <entity-options key="${uomId}" text="${description} (${abbreviation})">
+                                <entity-find entity-name="moqui.basic.Uom" cache="true">
+                                    <econdition field-name="uomTypeEnumId" operator="not-equals" value="UT_CURRENCY_MEASURE"/>
+                                    <order-by field-name="description"/></entity-find></entity-options>
+                        </drop-down></default-field></field>
+                        <field name="isPhantom"><default-field title="Phantom"><drop-down><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
+                        <field name="leadTimeDays"><default-field title="Lead days"><text-line size="4"/></default-field></field>
+                        <field name="prepareDays"><default-field title="Prepare days"><text-line size="4"/></default-field></field>
+                        <field name="changeReason" from="null"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <container-dialog id="NewRunDialog" button-text="New Run" shortcut="P" condition="released">
+                    <form-single name="NewRunForm" transition="createProductionOrder" focus-field="quantity">
+                        <field name="operationKey" from="'mpo-' + ec.user.randomString(24)"><default-field><hidden/></default-field></field>
+                        <field name="productId" from="bom.productId"><default-field><hidden/></default-field></field>
+                        <field name="productBomId"><default-field><hidden/></default-field></field>
+                        <field name="quantity" from="null"><default-field title="Quantity"><text-line size="10"/></default-field></field>
+                        <field name="facilityId" from="null"><default-field title="Plant or line"><drop-down>
+                            <dynamic-options transition="getFacilityList" server-search="true" min-length="0"
+                                    parameter-map="{facilityTypeEnumId:'FcTpLine,FcTpPlant,FcTpWarehouse', ownerPartyId:bom.organizationPartyId}"/></drop-down>
+                        </default-field></field>
+                        <field name="estimatedStartDate"><default-field title="Start"><date-time/></default-field></field>
+                        <field name="estimatedCompletionDate"><default-field title="Due"><date-time/></default-field></field>
+                        <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <link url="editProduct" text="Product" link-type="anchor-button" parameter-map="{productId:bom.productId}"/>
+            </container>
+
+            <!-- what Validate found -->
+            <section name="ValidationSection" condition="validateDraft == 'Y'"><widgets>
+                <label text="Ready to release" condition="validation?.valid" type="p" style="text-positive"/>
+                <section-iterate name="ValidationFindings" list="validationFindings" entry="finding"><widgets>
+                    <label text="${finding.recordId}: ${finding.message}" type="p" style="text-negative"/>
+                </widgets></section-iterate>
+            </widgets></section>
+
+            <!-- the released lines as of now: the lines are the screen -->
+            <form-list name="BomLines" list="lineRows" skip-form="true" paginate="false">
+                <field name="sequenceNum" align="right"><default-field title="#"><display/></default-field></field>
+                <field name="productId"><default-field title="Component">
+                    <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
+                <field name="roleEnumId"><default-field title="Role"><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                <field name="quantity" align="right"><default-field title="Quantity"><display format="#,##0.######"/></default-field></field>
+                <field name="quantityUomId"><default-field title="Unit"><display-entity entity-name="moqui.basic.Uom" text="${abbreviation || description}"/></default-field></field>
+                <field name="scrapFactor" align="right"><default-field title="Scrap"><display/></default-field></field>
+                <field name="fromDate"><default-field title="From"><display format="yyyy-MM-dd"/></default-field></field>
+                <field name="pending"><default-field title=""><display text="${replacedIds.includes(bomItemId) ? 'changes at release' : ''}"/></default-field></field>
+                <field name="change"><default-field title="">
+                    <container-dialog id="ChangeLine_${bomItemId}" button-text="Change" condition="canEdit &amp;&amp; !replacedIds.includes(bomItemId)">
+                        <form-single name="ChangeLineForm" transition="storeItem">
+                            <field name="productBomId"><default-field><hidden/></default-field></field>
+                            <field name="bomItemId"><default-field><hidden/></default-field></field>
+                            <field name="expectedRevision"><default-field><hidden/></default-field></field>
+                            <field name="quantity"><default-field title="Quantity"><text-line size="8"/></default-field></field>
+                            <field name="scrapFactor"><default-field title="Scrap" tooltip="A share from 0 to 1"><text-line size="6"/></default-field></field>
+                            <field name="sequenceNum"><default-field title="#"><text-line size="4"/></default-field></field>
+                            <field name="changeReason" from="null"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                            <field name="submitButton"><default-field title="Stage change"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                    <container-dialog id="RemoveLine_${bomItemId}" button-text="Remove" condition="canEdit &amp;&amp; !replacedIds.includes(bomItemId)">
+                        <form-single name="RemoveLineForm" transition="storeItem">
+                            <field name="productBomId"><default-field><hidden/></default-field></field>
+                            <field name="bomItemId"><default-field><hidden/></default-field></field>
+                            <field name="expectedRevision"><default-field><hidden/></default-field></field>
+                            <field name="removeOnRelease" from="'Y'"><default-field><hidden/></default-field></field>
+                            <field name="changeReason" from="null"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                            <field name="submitButton"><default-field title="Remove at release"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </default-field></field>
+            </form-list>
+
+            <!-- the entry row: a new component, staged; the cursor comes back to the product -->
+            <section name="AddComponentSection" condition="canEdit"><widgets>
+                <form-single name="AddComponentForm" transition="storeItem" focus-field="productId">
+                    <field name="productBomId"><default-field><hidden/></default-field></field>
+                    <field name="expectedRevision"><default-field><hidden/></default-field></field>
+                    <field name="productId" from="null"><default-field title="Component"><drop-down>
+                        <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                    <field name="quantity" from="null"><default-field title="Qty"><text-line size="6"/></default-field></field>
+                    <field name="roleEnumId" from="null"><default-field title="Role"><drop-down no-current-selected-key="BmirConsume">
+                        <option key="BmirConsume" text="Consume"/><option key="BmirByproduct" text="By-product"/></drop-down></default-field></field>
+                    <field name="scrapFactor" from="null"><default-field title="Scrap"><text-line size="4"/></default-field></field>
+                    <field name="changeReason" from="null"><default-field title="Reason"><text-line size="24"/></default-field></field>
+                    <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="productId"/><field-ref name="quantity"/><field-ref name="roleEnumId"/>
+                        <field-ref name="scrapFactor"/><field-ref name="changeReason"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+            </widgets></section>
+
+            <!-- the changes waiting for release -->
+            <container-box id="BomDraftsBox"><box-header title="Changes to release (${draftRows.length})"/><box-body-nopad>
+                <form-list name="BomDrafts" list="draftRows" skip-form="true" paginate="false">
+                    <field name="productId"><default-field title="Component">
+                        <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
+                    <field name="change"><default-field title="Change">
+                        <display text="${removeOnRelease == 'Y' ? 'remove' : (replacesBomItemId ? 'replace ' + replacesBomItemId : 'add')}"/></default-field></field>
+                    <field name="quantity" align="right"><default-field title="Quantity"><display format="#,##0.######"/></default-field></field>
+                    <field name="quantityUomId"><default-field title="Unit"><display-entity entity-name="moqui.basic.Uom" text="${abbreviation || description}"/></default-field></field>
+                    <field name="scrapFactor" align="right"><default-field title="Scrap"><display/></default-field></field>
+                    <field name="changeReason"><default-field title="Reason"><display/></default-field></field>
+                    <field name="edit"><default-field title="">
+                        <container-dialog id="EditDraft_${bomItemId}" button-text="Edit" condition="canEdit &amp;&amp; removeOnRelease != 'Y'">
+                            <form-single name="EditDraftForm" transition="storeItem">
+                                <field name="productBomId"><default-field><hidden/></default-field></field>
+                                <field name="bomItemId"><default-field><hidden/></default-field></field>
+                                <field name="expectedRevision"><default-field><hidden/></default-field></field>
+                                <field name="quantity"><default-field title="Quantity"><text-line size="8"/></default-field></field>
+                                <field name="scrapFactor"><default-field title="Scrap"><text-line size="6"/></default-field></field>
+                                <field name="changeReason" from="null"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                                <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
+                            </form-single>
+                        </container-dialog>
+                    </default-field></field>
+                </form-list>
+            </box-body-nopad></container-box>
+
+            <container-box id="BomReleasesBox" initial="closed"><box-header title="Releases (${releaseRows.length})"/><box-body-nopad>
+                <form-list name="BomReleases" list="releaseRows" skip-form="true" paginate="false">
+                    <field name="fromDate"><default-field title="From"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                    <field name="approvedDate"><default-field title="Approved"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                    <field name="approvedByUserId"><default-field title="By">
+                        <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
+                    <field name="changeReason"><default-field title="Reason"><display/></default-field></field>
+                </form-list>
+            </box-body-nopad></container-box>
+        </widgets><fail-widgets>
+            <label text="BOM ${productBomId} is not available" type="p" style="text-warning"/>
+            <link url="../FindBom" text="Find BOMs"/>
+        </fail-widgets></section>
+    </widgets>
+</screen>

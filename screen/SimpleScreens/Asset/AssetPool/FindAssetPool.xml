@@ -43,7 +43,10 @@ along with this software (see the LICENSE.md file). If not, see
             </form-single>
         </container-dialog>
 
-        <form-list name="AssetPoolList" list="assetPoolList" skip-form="true" header-dialog="true">
+        <!-- One line a row (MR-Upgrade §5.3): id, name, owner, its parties and stores on one line each; the linked lists in the
+            column picker -->
+        <form-list name="AssetPoolList" list="assetPoolList" skip-form="true" header-dialog="true" select-columns="true"
+                saved-finds="true" row-open-field="pseudoId">
             <entity-find entity-name="mantle.product.asset.AssetPoolDetail" list="assetPoolList">
                 <search-form-inputs default-order-by="pseudoId"/>
                 <econdition field-name="partyId" from="findPartyId" ignore-if-empty="true"/>
@@ -63,9 +66,9 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="assetPoolId"><default-field><hidden/></default-field></field>
 
-            <field name="pseudoId"><header-field show-order-by="true" title="ID"><text-find hide-options="true"/></header-field>
+            <field name="pseudoId" print-width="14" print-width-type="characters"><header-field show-order-by="true" title="ID"><text-find hide-options="true"/></header-field>
                 <default-field><link url="editAssetPool" text="${pseudoId}" link-type="anchor"/></default-field></field>
-            <field name="description"><header-field show-order-by="case-insensitive"><text-find/></header-field>
+            <field name="description" print-width="30" print-width-type="percent"><header-field show-order-by="case-insensitive"><text-find/></header-field>
                 <default-field><display/></default-field></field>
             <field name="ownerPartyId">
                 <header-field>
@@ -86,23 +89,45 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="findPartyId"><header-field title="Party"><drop-down allow-empty="true">
                 <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field></field>
             <field name="partyList"><default-field title="Party">
-                <section-iterate name="PartyListSection" list="poolPartyList" entry="poolParty"><widgets><container>
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
+                <section-iterate name="PartyListSection" list="poolPartyList" entry="poolParty"><widgets>
                     <link url="editParty" text="PartyNameTemplate" text-map="poolParty"
                             link-type="anchor" parameter-map="{partyId:poolParty.partyId}"/>
                     <label text=" (${poolParty.roleDescription})" condition="poolParty.roleDescription"/>
-                </container></widgets></section-iterate>
+                    <label text="&lt;br&gt;" encode="false"/>
+                </widgets></section-iterate>
             </default-field></field>
 
             <field name="findProductStoreId"><header-field title="Party"><drop-down allow-empty="true">
                 <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field></field>
             <field name="storeList"><default-field title="Store">
-                <section-iterate name="StoreListSection" list="poolStoreList" entry="poolStore"><widgets><container>
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
+                <section-iterate name="StoreListSection" list="poolStoreList" entry="poolStore"><widgets>
                     <link url="editProductStore" text="${poolStore.storeName}"
                             link-type="anchor" parameter-map="{productStoreId:poolStore.productStoreId}"/>
-                </container></widgets></section-iterate>
+                    <label text="&lt;br&gt;" encode="false"/>
+                </widgets></section-iterate>
             </default-field></field>
 
+            <field name="partySummary" from="poolPartyList.map(it => ec.resource.expand('PartyNameTemplate', '', it) + (it.roleDescription ? ' (' + it.roleDescription + ')' : '')).join(', ')">
+                <default-field title="Parties"><display/></default-field></field>
+            <field name="storeSummary" from="poolStoreList.map(it => it.storeName).join(', ')">
+                <default-field title="Stores"><display/></default-field></field>
+
             <field name="findButton"><header-field title="Find"><submit/></header-field></field>
+
+            <columns>
+                <column><field-ref name="pseudoId"/></column>
+                <column><field-ref name="description"/></column>
+                <column><field-ref name="ownerPartyId"/></column>
+                <column><field-ref name="partySummary"/></column>
+                <column><field-ref name="storeSummary"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="pseudoId"/></column>
+                <column><field-ref name="description"/></column>
+                <column><field-ref name="ownerPartyId"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

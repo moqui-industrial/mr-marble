@@ -1,0 +1,906 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Marble ERP's access groups (plan/MR-Upgrade.md D3, D7, D12; plan/impl-access.md has the menu mapping and the reasons).
+    After ZmeMarbleErpSetupData.xml (the group type, MarbleErpAll and MarbleErpApp) and SimpleScreensSetupData.xml (the
+    SimpleScreens<Area> artifact groups, SimpleHhWh and MY_ACCOUNT).
+
+    - MarbleErpFull: everything Marble's screens need, AUTHZT_ALWAYS on the whole app, and every Mantle
+      permission of the seven groups below plus the ones given only with full access:
+      the posted-ledger tools (ACCOUNTING_POSTED_EDIT, D12, never with Money), Un-Ship and Un-deliver (SHIPMENT_UNSHIP,
+      never with Stock), force posting to a closed period
+      (GL_POST_CLOSED), reopening a period (FISCAL_REOPEN) and a payment method's whole numbers (CARD_NUMBER_EDIT,
+      PAYMENT_NUMBER_VIEW). What Mantle keeps for ADMIN alone stays so: the *_ALL_ORGANIZATIONS scopes (a member works in
+      their own organizations, SEC-BOS-02) and turning on accounting self approval (SEC-BOS-06).
+    - One group per menu group, in the order of the flow: Sell, Buy, Stock, Make, Money, Work, Setup. Each opens the app
+      root (MarbleErpApp), its own areas (the SimpleScreens<Area> artifact groups) and My Account, and holds the Mantle permissions the services behind its screens check. A screen of
+      another group's area is refused. A person may be in several.
+    - MarbleErpAdmin: deprecated, kept for the accounts in it with grants exactly Full's (after Full's below); not given.
+
+    Every group's authz carries three filter sets, as the IronStone users' groups do: the user's organizations
+    (MARBLE_USER_ORG, below), the active one within them (MANTLE_ACTIVE_ORG, which applies only while one is chosen) and no
+    other user's personal contacts (MANTLE_PRIVATE_CONTACT). Unlike ADMIN, a member with no active organization sees only
+    the organizations they work for.
+
+    Each group is a registered capability bundle (Admin's access screens assign it and grant from it; the registry
+    describes, the UserGroupPermission and ArtifactAuthz rows grant). MarbleErpFull is given only by a holder of
+    ADMIN_IDENTITY_GLOBAL; the seven by any access administrator. Each group's default is the
+    compact density with the drawer closed, in the browser and the terminal (D7): a member's own preference wins, and it
+    is the user's in every app. -->
+<entity-facade-xml type="seed-initial">
+    <!-- The user's organizations for Marble's records: MANTLE_USER_ORG's filters (mr-mantle 15-seed-initial/OrganizationFilters.xml
+        and 10-seed/PartyAndIdentity.xml), each as Mantle has it, on the organizations the user works for (filterOrgIds, set by
+        marble.xml's setup#UserOrganizationInfo; none for a user with none), but for two. Facility is left unfiltered, as
+        MANTLE_ACTIVE_ORG leaves it, for third-party facilities; a personal contact is MANTLE_PRIVATE_CONTACT's, which the
+        groups carry. One is added: an asset by its owner or its facility (MARBLE_USER_ORG_AST), which Mantle does not
+        filter. Unlike MANTLE_USER_ORG the set allows a missing alias, as MANTLE_ACTIVE_ORG does: a view that joins a
+        filtered entity without its field (Find Order's OrderPartFindView joins Product without ownerPartyId) drops that
+        term instead of answering nothing. Kept in step with Mantle by the MarbleAccess spec. -->
+    <moqui.security.EntityFilterSet entityFilterSetId="MARBLE_USER_ORG" description="Marble ERP: the user's organizations" allowMissingAlias="Y">
+        <filters entityFilterId="MARBLE_USER_ORG_AUDACCOUN" entityName="mantle.party.AuditLogAccountOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AUDMEMBER" entityName="mantle.party.AuditLogMemberOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AUDORG" entityName="mantle.party.AuditLogOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AUDRELATI" entityName="mantle.party.AuditLogRelationshipOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AUDINVITA" entityName="mantle.party.AuditLogInvitationOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AUDLIFECY" entityName="mantle.party.AuditLogLifecycleOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AUDACTOR" entityName="mantle.party.AuditLogActorOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_UINV" entityName="mantle.party.UserInvitation"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ULOP" entityName="mantle.party.UserLifecycleOperation"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_1" entityName="mantle.account.invoice.Invoice" joinOr="Y"
+                filterMap="({fromPartyId: (filterOrgIds || []), toPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_2" entityName="mantle.account.payment.Payment" joinOr="Y"
+                filterMap="({fromPartyId: (filterOrgIds || []), toPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_3" entityName="mantle.order.OrderPart" joinOr="Y"
+                filterMap="({vendorPartyId: (filterOrgIds || []), customerPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_3R" entityName="mantle.order.return.ReturnHeader" joinOr="Y"
+                filterMap="({vendorPartyId: (filterOrgIds || []), customerPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_4" entityName="mantle.shipment.Shipment" joinOr="Y"
+                filterMap="({fromPartyId: (filterOrgIds || []), toPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_5" entityName="mantle.account.financial.FinancialAccount"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_6" entityName="mantle.ledger.transaction.AcctgTrans"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_7" entityName="mantle.party.time.TimePeriod"
+                filterMap="({partyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_9" entityName="mantle.party.Party" joinOr="Y"
+                filterMap="({ownerPartyId: ['_NA_'].concat(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_A" entityName="mantle.product.Product"
+                filterMap="({ownerPartyId: ['_NA_'].concat(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_B" entityName="mantle.product.category.ProductCategory"
+                filterMap="({ownerPartyId: ['_NA_'].concat(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_C" entityName="mantle.product.feature.ProductFeature"
+                filterMap="({ownerPartyId: ['_NA_'].concat(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_FG" entityName="mantle.product.feature.ProductFeatureGroup"
+                filterMap="({_join:'or',_list:[{ownerPartyId:null},{ownerPartyId:['_NA_'].concat(filterOrgIds || [])}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_D" entityName="mantle.product.store.ProductStore"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <!-- Marble's own, not Mantle's: an asset of the user's organizations or in one of their facilities (Find Asset, Asset
+            Detail and the asset views of every screen; plan/impl-stock.md), as Mantle's StockScope.js assetAllowed reads it:
+            its owner, or its facility (filterFacilityIds: the organizations' facilities and the owner-less ones below them,
+            set with filterOrgIds by setup#UserOrganizationInfo), so another party's stock in the user's warehouse and an
+            owner-less asset there are seen. A view that joins Asset without one of the fields drops that term
+            (allowMissingAlias), without both the filter: the optional asset members of the return, party and container
+            views. -->
+        <filters entityFilterId="MARBLE_USER_ORG_AST" entityName="mantle.product.asset.Asset"
+                filterMap="({_join: 'or', _list: [{ownerPartyId: filterOrgIds || [], _comp: 'in'}, {facilityId: filterFacilityIds || [], _comp: 'in'}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_UAO" entityName="mantle.party.UserAccountOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_IORG" entityName="mantle.party.InternalOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_SOPP" entityName="mantle.sales.opportunity.SalesOpportunity"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_SFC" entityName="mantle.sales.forecast.SalesForecast"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AGR" entityName="mantle.party.agreement.Agreement"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_MCMP" entityName="mantle.marketing.campaign.MarketingCampaign"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_MSEG" entityName="mantle.marketing.segment.MarketSegment"
+                filterMap="({ownerPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_CLST" entityName="mantle.marketing.contact.ContactList"
+                filterMap="({_join: 'or', _list: [{contactListTypeEnumId: 'MAILBOX'}, {ownerPartyId: filterOrgIds || [], _comp: 'in'}]})"/>
+    </moqui.security.EntityFilterSet>
+
+    <!-- MarbleErpFull -->
+    <userGroups userGroupId="MarbleErpFull" description="Marble ERP: full access" groupTypeEnumId="UgtMarbleErp">
+        <permissions userPermissionId="ORDER_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="SALES_VIEW" fromDate="0"/>
+        <permissions userPermissionId="SALES_TEAM_VIEW" fromDate="0"/>
+        <permissions userPermissionId="SALES_ORDER_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SALES_ORDER_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="SALES_ORDER_CHANGE" fromDate="0"/>
+        <permissions userPermissionId="SALES_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="SALES_QUOTE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SALES_QUOTE_SEND" fromDate="0"/>
+        <permissions userPermissionId="SALES_RECURRENCE_MANAGE" fromDate="0"/>
+        <permissions userPermissionId="SALES_AGREEMENT_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SALES_ACCOUNT_EDIT" fromDate="0"/>
+        <permissions userPermissionId="ORDER_CHANGE_REQUEST" fromDate="0"/>
+        <permissions userPermissionId="ORDER_CHANGE_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="ORDER_CHANGE_APPLY" fromDate="0"/>
+        <permissions userPermissionId="ORDER_CHANGE_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="CUSTOMER_CREDIT_VIEW" fromDate="0"/>
+        <permissions userPermissionId="RETURN_AUTHORIZE" fromDate="0"/>
+        <permissions userPermissionId="RETURN_EXCEPTION_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PRICE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
+        <permissions userPermissionId="COMMERCE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="COMMERCE_STORE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="COMMERCE_PROMOTION_EDIT" fromDate="0"/>
+        <permissions userPermissionId="COMMERCE_MERCHANDISE" fromDate="0"/>
+        <permissions userPermissionId="PURCHASE_ORDER_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PURCHASE_ORDER_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PURCHASE_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PURCHASE_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_PROFILE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_SCORECARD_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_PRICE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PAYABLE_IMPORT" fromDate="0"/>
+        <permissions userPermissionId="FACILITY_EDIT" fromDate="0"/>
+        <permissions userPermissionId="STOCK_RECEIVE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_MOVE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_ADJUST" fromDate="0"/>
+        <permissions userPermissionId="STOCK_ISSUE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_COUNT" fromDate="0"/>
+        <permissions userPermissionId="STOCK_COUNT_REVIEW" fromDate="0"/>
+        <permissions userPermissionId="STOCK_POLICY_MANAGE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_POLICY_PLAN" fromDate="0"/>
+        <permissions userPermissionId="LOT_EXPIRY_EXTEND" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_PICK" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_PACK" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_SHIP" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_UNSHIP" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_LOAD_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SHIPPING_CARRIER_EDIT" fromDate="0"/>
+        <permissions userPermissionId="QUALITY_INSPECT" fromDate="0"/>
+        <permissions userPermissionId="QUALITY_DISPOSE" fromDate="0"/>
+        <permissions userPermissionId="MAINTENANCE_RESOURCE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="MAINTENANCE_RESOURCE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_PLAN" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_SCHEDULE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_OPERATE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_SUPERVISE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_COST_REVIEW" fromDate="0"/>
+        <permissions userPermissionId="METHOD_VIEW" fromDate="0"/>
+        <permissions userPermissionId="METHOD_EDIT" fromDate="0"/>
+        <permissions userPermissionId="METHOD_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_COST_VIEW" fromDate="0"/>
+        <permissions userPermissionId="ACCOUNTING_VIEW" fromDate="0"/>
+        <permissions userPermissionId="ACCOUNTING_GL_POST" fromDate="0"/>
+        <permissions userPermissionId="ACCOUNTING_ADMIN" fromDate="0"/>
+        <permissions userPermissionId="RECEIVABLE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="RECEIVABLE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYABLE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PAYABLE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_RUN_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="INVOICE_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="INVOICE_HOLD" fromDate="0"/>
+        <permissions userPermissionId="INVOICE_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="INVOICE_MATCH" fromDate="0"/>
+        <permissions userPermissionId="BANK_RECONCILE" fromDate="0"/>
+        <permissions userPermissionId="BUDGET_EDIT" fromDate="0"/>
+        <permissions userPermissionId="BUDGET_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="BUDGET_OVERRIDE" fromDate="0"/>
+        <permissions userPermissionId="FISCAL_CLOSE" fromDate="0"/>
+        <permissions userPermissionId="CREDIT_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="RETURN_CREDIT_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_TERMS_EDIT" fromDate="0"/>
+        <permissions userPermissionId="TAX_STATEMENT_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_COST_POST" fromDate="0"/>
+        <permissions userPermissionId="SALES_REPORT_VIEW" fromDate="0"/>
+        <permissions userPermissionId="TIMESHEET_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="TIME_ENTRY_RATE" fromDate="0"/>
+        <permissions userPermissionId="ALLOCATION_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="MILESTONE_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="WORKING_HOURS_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYROLL_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PAYROLL_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_ADMIN" fromDate="0"/>
+        <permissions userPermissionId="PRICE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_PRICE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_COST_ESTIMATE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_COST_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="CONTACT_ADMIN" fromDate="0"/>
+        <permissions userPermissionId="PARTY_LOCATION_EDIT" fromDate="0"/>
+        <permissions userPermissionId="ACCOUNTING_POSTED_EDIT" fromDate="0"/>
+        <permissions userPermissionId="GL_POST_CLOSED" fromDate="0"/>
+        <permissions userPermissionId="FISCAL_REOPEN" fromDate="0"/>
+        <permissions userPermissionId="CARD_NUMBER_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_NUMBER_VIEW" fromDate="0"/>
+        <authz artifactAuthzId="MarbleErpFull_All" artifactGroupId="MarbleErpAll" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpFull_HhWh" artifactGroupId="SimpleHhWh" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpFull_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+        <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
+        <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
+        <preferences preferenceKey="TUI_DRAWER_OPEN" preferenceValue="false"/>
+    </userGroups>
+    <moqui.security.CapabilityBundle userGroupId="MarbleErpFull" delegablePermissionId="ADMIN_IDENTITY_GLOBAL" appName="Marble" description="Marble ERP: full access"
+            scopeDependency="organization" sequenceNum="5">
+        <permissions userPermissionId="ORDER_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="SALES_TEAM_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="SALES_ORDER_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_ORDER_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_ORDER_CHANGE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_QUOTE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_QUOTE_SEND" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_RECURRENCE_MANAGE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_AGREEMENT_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_ACCOUNT_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="ORDER_CHANGE_REQUEST" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="ORDER_CHANGE_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="ORDER_CHANGE_APPLY" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="ORDER_CHANGE_HOLD_RELEASE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="CUSTOMER_CREDIT_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="RETURN_AUTHORIZE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="RETURN_EXCEPTION_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRICE_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="COMMERCE_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="COMMERCE_STORE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="COMMERCE_PROMOTION_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="COMMERCE_MERCHANDISE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PURCHASE_ORDER_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PURCHASE_ORDER_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PURCHASE_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PURCHASE_HOLD_RELEASE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SUPPLIER_PROFILE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SUPPLIER_SCORECARD_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SUPPLIER_PRICE_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="PAYABLE_IMPORT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="FACILITY_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_RECEIVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_MOVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_ADJUST" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_ISSUE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_COUNT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_COUNT_REVIEW" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_POLICY_MANAGE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_POLICY_PLAN" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="LOT_EXPIRY_EXTEND" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SHIPMENT_PICK" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SHIPMENT_PACK" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SHIPMENT_SHIP" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SHIPMENT_UNSHIP" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SHIPMENT_LOAD_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SHIPPING_CARRIER_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="QUALITY_INSPECT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="QUALITY_DISPOSE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="MAINTENANCE_RESOURCE_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="MAINTENANCE_RESOURCE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCTION_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="PRODUCTION_PLAN" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCTION_SCHEDULE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCTION_OPERATE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCTION_SUPERVISE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCTION_COST_REVIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="METHOD_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="METHOD_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="METHOD_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCT_COST_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="ACCOUNTING_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="ACCOUNTING_GL_POST" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="ACCOUNTING_ADMIN" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="RECEIVABLE_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="RECEIVABLE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PAYABLE_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="PAYABLE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PAYMENT_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="PAYMENT_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PAYMENT_RUN_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PAYMENT_HOLD_RELEASE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="INVOICE_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="INVOICE_HOLD" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="INVOICE_HOLD_RELEASE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="INVOICE_MATCH" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="BANK_RECONCILE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="BUDGET_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="BUDGET_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="BUDGET_OVERRIDE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="FISCAL_CLOSE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="CREDIT_HOLD_RELEASE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="RETURN_CREDIT_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SUPPLIER_TERMS_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="TAX_STATEMENT_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCTION_COST_POST" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="SALES_REPORT_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="TIMESHEET_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="TIME_ENTRY_RATE" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="ALLOCATION_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="MILESTONE_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="WORKING_HOURS_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PAYROLL_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="PAYROLL_EDIT" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_ADMIN" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRICE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SUPPLIER_PRICE_EDIT" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="PRODUCT_COST_ESTIMATE" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="PRODUCT_COST_APPROVE" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="CONTACT_ADMIN" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PARTY_LOCATION_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="ACCOUNTING_POSTED_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="GL_POST_CLOSED" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="FISCAL_REOPEN" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="CARD_NUMBER_EDIT" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="PAYMENT_NUMBER_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <artifacts artifactGroupId="MarbleErpAll" description="Marble ERP: every screen" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleHhWh" description="Handheld warehouse" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+    </moqui.security.CapabilityBundle>
+
+    <!-- MarbleErpAdmin, deprecated (the user's call of Dec 9, 2026; plan/impl-access.md): give MarbleErpFull. It is kept for the
+        accounts already in it, since MR Moqui has no step that runs once on an upgrade to move them, and its grants are
+        exactly Full's, kept in step here: the same permissions, authz (the ids of its earlier rows, so a load of this file
+        brings an older database's in step) and preferences. Its bundle is disabled, so no access screen gives it to anyone
+        new, and its group type is cleared (an empty attribute loads as null, so a load of this file clears an older
+        database's UgtMarbleErp), so Marble's Add to Group lists do not offer it. Nothing new names it. The MarbleAccess
+        spec fails when it drifts from Full. -->
+    <userGroups userGroupId="MarbleErpAdmin" description="Marble ERP Administrators (deprecated: use MarbleErpFull)" groupTypeEnumId="">
+        <permissions userPermissionId="ORDER_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="SALES_VIEW" fromDate="0"/>
+        <permissions userPermissionId="SALES_TEAM_VIEW" fromDate="0"/>
+        <permissions userPermissionId="SALES_ORDER_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SALES_ORDER_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="SALES_ORDER_CHANGE" fromDate="0"/>
+        <permissions userPermissionId="SALES_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="SALES_QUOTE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SALES_QUOTE_SEND" fromDate="0"/>
+        <permissions userPermissionId="SALES_RECURRENCE_MANAGE" fromDate="0"/>
+        <permissions userPermissionId="SALES_AGREEMENT_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SALES_ACCOUNT_EDIT" fromDate="0"/>
+        <permissions userPermissionId="ORDER_CHANGE_REQUEST" fromDate="0"/>
+        <permissions userPermissionId="ORDER_CHANGE_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="ORDER_CHANGE_APPLY" fromDate="0"/>
+        <permissions userPermissionId="ORDER_CHANGE_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="CUSTOMER_CREDIT_VIEW" fromDate="0"/>
+        <permissions userPermissionId="RETURN_AUTHORIZE" fromDate="0"/>
+        <permissions userPermissionId="RETURN_EXCEPTION_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PRICE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
+        <permissions userPermissionId="COMMERCE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="COMMERCE_STORE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="COMMERCE_PROMOTION_EDIT" fromDate="0"/>
+        <permissions userPermissionId="COMMERCE_MERCHANDISE" fromDate="0"/>
+        <permissions userPermissionId="PURCHASE_ORDER_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PURCHASE_ORDER_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PURCHASE_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PURCHASE_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_PROFILE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_SCORECARD_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_PRICE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PAYABLE_IMPORT" fromDate="0"/>
+        <permissions userPermissionId="FACILITY_EDIT" fromDate="0"/>
+        <permissions userPermissionId="STOCK_RECEIVE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_MOVE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_ADJUST" fromDate="0"/>
+        <permissions userPermissionId="STOCK_ISSUE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_COUNT" fromDate="0"/>
+        <permissions userPermissionId="STOCK_COUNT_REVIEW" fromDate="0"/>
+        <permissions userPermissionId="STOCK_POLICY_MANAGE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_POLICY_PLAN" fromDate="0"/>
+        <permissions userPermissionId="LOT_EXPIRY_EXTEND" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_PICK" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_PACK" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_SHIP" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_UNSHIP" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_LOAD_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SHIPPING_CARRIER_EDIT" fromDate="0"/>
+        <permissions userPermissionId="QUALITY_INSPECT" fromDate="0"/>
+        <permissions userPermissionId="QUALITY_DISPOSE" fromDate="0"/>
+        <permissions userPermissionId="MAINTENANCE_RESOURCE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="MAINTENANCE_RESOURCE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_PLAN" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_SCHEDULE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_OPERATE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_SUPERVISE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_COST_REVIEW" fromDate="0"/>
+        <permissions userPermissionId="METHOD_VIEW" fromDate="0"/>
+        <permissions userPermissionId="METHOD_EDIT" fromDate="0"/>
+        <permissions userPermissionId="METHOD_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_COST_VIEW" fromDate="0"/>
+        <permissions userPermissionId="ACCOUNTING_VIEW" fromDate="0"/>
+        <permissions userPermissionId="ACCOUNTING_GL_POST" fromDate="0"/>
+        <permissions userPermissionId="ACCOUNTING_ADMIN" fromDate="0"/>
+        <permissions userPermissionId="RECEIVABLE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="RECEIVABLE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYABLE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PAYABLE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_RUN_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="INVOICE_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="INVOICE_HOLD" fromDate="0"/>
+        <permissions userPermissionId="INVOICE_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="INVOICE_MATCH" fromDate="0"/>
+        <permissions userPermissionId="BANK_RECONCILE" fromDate="0"/>
+        <permissions userPermissionId="BUDGET_EDIT" fromDate="0"/>
+        <permissions userPermissionId="BUDGET_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="BUDGET_OVERRIDE" fromDate="0"/>
+        <permissions userPermissionId="FISCAL_CLOSE" fromDate="0"/>
+        <permissions userPermissionId="CREDIT_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="RETURN_CREDIT_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_TERMS_EDIT" fromDate="0"/>
+        <permissions userPermissionId="TAX_STATEMENT_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_COST_POST" fromDate="0"/>
+        <permissions userPermissionId="SALES_REPORT_VIEW" fromDate="0"/>
+        <permissions userPermissionId="TIMESHEET_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="TIME_ENTRY_RATE" fromDate="0"/>
+        <permissions userPermissionId="ALLOCATION_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="MILESTONE_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="WORKING_HOURS_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYROLL_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PAYROLL_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_ADMIN" fromDate="0"/>
+        <permissions userPermissionId="PRICE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_PRICE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_COST_ESTIMATE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_COST_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="CONTACT_ADMIN" fromDate="0"/>
+        <permissions userPermissionId="PARTY_LOCATION_EDIT" fromDate="0"/>
+        <permissions userPermissionId="ACCOUNTING_POSTED_EDIT" fromDate="0"/>
+        <permissions userPermissionId="GL_POST_CLOSED" fromDate="0"/>
+        <permissions userPermissionId="FISCAL_REOPEN" fromDate="0"/>
+        <permissions userPermissionId="CARD_NUMBER_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_NUMBER_VIEW" fromDate="0"/>
+        <authz artifactAuthzId="MARBLE_ERP_MERP_ADMIN" artifactGroupId="MarbleErpAll" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpAdmin_HhWh" artifactGroupId="SimpleHhWh" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleAdminMyAccount" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+        <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
+        <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
+        <preferences preferenceKey="TUI_DRAWER_OPEN" preferenceValue="false"/>
+    </userGroups>
+    <moqui.security.CapabilityBundle userGroupId="MarbleErpAdmin" delegablePermissionId="ADMIN_IDENTITY_GLOBAL" appName="Marble"
+            description="Deprecated: use MarbleErpFull" scopeDependency="organization" sequenceNum="10" disabled="Y"/>
+
+    <!-- Sell -->
+    <userGroups userGroupId="MarbleErpSell" description="Marble ERP: sell (orders, customers, returns, stores)" groupTypeEnumId="UgtMarbleErp">
+        <permissions userPermissionId="ORDER_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="SALES_VIEW" fromDate="0"/>
+        <!-- the organization's every sales order, not only the user's own and their team's (MR-Upgrade phase 3, plan/impl-orders.md:
+            Marble works across the organization; Sales' verbs, approve#SalesOrder and clone#SalesOrder among them, see an order
+            through it) -->
+        <permissions userPermissionId="SALES_TEAM_VIEW" fromDate="0"/>
+        <permissions userPermissionId="SALES_ORDER_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SALES_ORDER_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="SALES_ORDER_CHANGE" fromDate="0"/>
+        <permissions userPermissionId="SALES_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="SALES_QUOTE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SALES_QUOTE_SEND" fromDate="0"/>
+        <permissions userPermissionId="SALES_RECURRENCE_MANAGE" fromDate="0"/>
+        <permissions userPermissionId="SALES_AGREEMENT_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SALES_ACCOUNT_EDIT" fromDate="0"/>
+        <permissions userPermissionId="ORDER_CHANGE_REQUEST" fromDate="0"/>
+        <permissions userPermissionId="ORDER_CHANGE_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="ORDER_CHANGE_APPLY" fromDate="0"/>
+        <permissions userPermissionId="ORDER_CHANGE_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="CUSTOMER_CREDIT_VIEW" fromDate="0"/>
+        <permissions userPermissionId="RETURN_AUTHORIZE" fromDate="0"/>
+        <permissions userPermissionId="RETURN_EXCEPTION_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PRICE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
+        <permissions userPermissionId="COMMERCE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="COMMERCE_STORE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="COMMERCE_PROMOTION_EDIT" fromDate="0"/>
+        <permissions userPermissionId="COMMERCE_MERCHANDISE" fromDate="0"/>
+        <authz artifactAuthzId="MarbleErpSell_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpSell_Order" artifactGroupId="SimpleScreensOrder" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpSell_Customer" artifactGroupId="SimpleScreensCustomer" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpSell_Return" artifactGroupId="SimpleScreensReturn" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpSell_ProductStore" artifactGroupId="SimpleScreensProductStore" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpSell_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+        <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
+        <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
+        <preferences preferenceKey="TUI_DRAWER_OPEN" preferenceValue="false"/>
+    </userGroups>
+    <moqui.security.CapabilityBundle userGroupId="MarbleErpSell" appName="Marble" description="Marble ERP: sell (orders, customers, returns, stores)"
+            scopeDependency="organization" sequenceNum="20">
+        <permissions userPermissionId="ORDER_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="SALES_TEAM_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="SALES_ORDER_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_ORDER_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_ORDER_CHANGE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_QUOTE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_QUOTE_SEND" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_RECURRENCE_MANAGE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_AGREEMENT_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SALES_ACCOUNT_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="ORDER_CHANGE_REQUEST" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="ORDER_CHANGE_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="ORDER_CHANGE_APPLY" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="ORDER_CHANGE_HOLD_RELEASE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="CUSTOMER_CREDIT_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="RETURN_AUTHORIZE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="RETURN_EXCEPTION_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRICE_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="COMMERCE_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="COMMERCE_STORE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="COMMERCE_PROMOTION_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="COMMERCE_MERCHANDISE" capabilityKindEnumId="CpkEdit"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensOrder" description="Order screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensCustomer" description="Customer screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensReturn" description="Return screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensProductStore" description="ProductStore screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+    </moqui.security.CapabilityBundle>
+
+    <!-- Buy -->
+    <userGroups userGroupId="MarbleErpBuy" description="Marble ERP: buy (purchase orders, suppliers)" groupTypeEnumId="UgtMarbleErp">
+        <permissions userPermissionId="ORDER_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PURCHASE_ORDER_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PURCHASE_ORDER_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PURCHASE_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PURCHASE_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_PROFILE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_SCORECARD_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_PRICE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PAYABLE_IMPORT" fromDate="0"/>
+        <permissions userPermissionId="RETURN_AUTHORIZE" fromDate="0"/>
+        <permissions userPermissionId="PRICE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
+        <authz artifactAuthzId="MarbleErpBuy_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpBuy_Order" artifactGroupId="SimpleScreensOrder" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpBuy_Supplier" artifactGroupId="SimpleScreensSupplier" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpBuy_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+        <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
+        <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
+        <preferences preferenceKey="TUI_DRAWER_OPEN" preferenceValue="false"/>
+    </userGroups>
+    <moqui.security.CapabilityBundle userGroupId="MarbleErpBuy" appName="Marble" description="Marble ERP: buy (purchase orders, suppliers)"
+            scopeDependency="organization" sequenceNum="30">
+        <permissions userPermissionId="ORDER_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PURCHASE_ORDER_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PURCHASE_ORDER_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PURCHASE_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PURCHASE_HOLD_RELEASE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SUPPLIER_PROFILE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SUPPLIER_SCORECARD_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SUPPLIER_PRICE_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="PAYABLE_IMPORT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="RETURN_AUTHORIZE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRICE_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensOrder" description="Order screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensSupplier" description="Supplier screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+    </moqui.security.CapabilityBundle>
+
+    <!-- Stock -->
+    <userGroups userGroupId="MarbleErpStock" description="Marble ERP: stock (assets, facilities, shipments, shipping, the handheld)" groupTypeEnumId="UgtMarbleErp">
+        <permissions userPermissionId="FACILITY_EDIT" fromDate="0"/>
+        <permissions userPermissionId="STOCK_RECEIVE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_MOVE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_ADJUST" fromDate="0"/>
+        <permissions userPermissionId="STOCK_ISSUE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_COUNT" fromDate="0"/>
+        <permissions userPermissionId="STOCK_COUNT_REVIEW" fromDate="0"/>
+        <permissions userPermissionId="STOCK_POLICY_MANAGE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_POLICY_PLAN" fromDate="0"/>
+        <permissions userPermissionId="LOT_EXPIRY_EXTEND" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_PICK" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_PACK" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_SHIP" fromDate="0"/>
+        <permissions userPermissionId="SHIPMENT_LOAD_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SHIPPING_CARRIER_EDIT" fromDate="0"/>
+        <permissions userPermissionId="QUALITY_INSPECT" fromDate="0"/>
+        <permissions userPermissionId="QUALITY_DISPOSE" fromDate="0"/>
+        <permissions userPermissionId="MAINTENANCE_RESOURCE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="MAINTENANCE_RESOURCE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
+        <authz artifactAuthzId="MarbleErpStock_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpStock_Asset" artifactGroupId="SimpleScreensAsset" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpStock_Facility" artifactGroupId="SimpleScreensFacility" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpStock_Shipment" artifactGroupId="SimpleScreensShipment" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpStock_Shipping" artifactGroupId="SimpleScreensShipping" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpStock_HhWh" artifactGroupId="SimpleHhWh" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpStock_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+        <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
+        <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
+        <preferences preferenceKey="TUI_DRAWER_OPEN" preferenceValue="false"/>
+    </userGroups>
+    <moqui.security.CapabilityBundle userGroupId="MarbleErpStock" appName="Marble" description="Marble ERP: stock (assets, facilities, shipments, shipping, the handheld)"
+            scopeDependency="organization" sequenceNum="40">
+        <permissions userPermissionId="FACILITY_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_RECEIVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_MOVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_ADJUST" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_ISSUE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_COUNT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_COUNT_REVIEW" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_POLICY_MANAGE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_POLICY_PLAN" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="LOT_EXPIRY_EXTEND" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SHIPMENT_PICK" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SHIPMENT_PACK" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SHIPMENT_SHIP" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SHIPMENT_LOAD_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SHIPPING_CARRIER_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="QUALITY_INSPECT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="QUALITY_DISPOSE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="MAINTENANCE_RESOURCE_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="MAINTENANCE_RESOURCE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensAsset" description="Asset screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensFacility" description="Facility screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensShipment" description="Shipment screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensShipping" description="Shipping screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleHhWh" description="Handheld warehouse" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+    </moqui.security.CapabilityBundle>
+
+    <!-- Make -->
+    <userGroups userGroupId="MarbleErpMake" description="Marble ERP: make (production runs, bills of materials)" groupTypeEnumId="UgtMarbleErp">
+        <permissions userPermissionId="PRODUCTION_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_PLAN" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_SCHEDULE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_OPERATE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_SUPERVISE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_COST_REVIEW" fromDate="0"/>
+        <permissions userPermissionId="METHOD_VIEW" fromDate="0"/>
+        <permissions userPermissionId="METHOD_EDIT" fromDate="0"/>
+        <permissions userPermissionId="METHOD_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_ISSUE" fromDate="0"/>
+        <permissions userPermissionId="STOCK_RECEIVE" fromDate="0"/>
+        <permissions userPermissionId="QUALITY_INSPECT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_COST_VIEW" fromDate="0"/>
+        <authz artifactAuthzId="MarbleErpMake_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpMake_Manufacturing" artifactGroupId="SimpleScreensManufacturing" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpMake_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+        <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
+        <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
+        <preferences preferenceKey="TUI_DRAWER_OPEN" preferenceValue="false"/>
+    </userGroups>
+    <moqui.security.CapabilityBundle userGroupId="MarbleErpMake" appName="Marble" description="Marble ERP: make (production runs, bills of materials)"
+            scopeDependency="organization" sequenceNum="50">
+        <permissions userPermissionId="PRODUCTION_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="PRODUCTION_PLAN" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCTION_SCHEDULE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCTION_OPERATE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCTION_SUPERVISE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCTION_COST_REVIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="METHOD_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="METHOD_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="METHOD_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_ISSUE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="STOCK_RECEIVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="QUALITY_INSPECT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="PRODUCT_COST_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensManufacturing" description="Manufacturing screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+    </moqui.security.CapabilityBundle>
+
+    <!-- Money -->
+    <userGroups userGroupId="MarbleErpMoney" description="Marble ERP: money (invoices, payments, ledger, periods, budgets, banking)" groupTypeEnumId="UgtMarbleErp">
+        <permissions userPermissionId="ACCOUNTING_VIEW" fromDate="0"/>
+        <permissions userPermissionId="ACCOUNTING_GL_POST" fromDate="0"/>
+        <permissions userPermissionId="ACCOUNTING_ADMIN" fromDate="0"/>
+        <permissions userPermissionId="RECEIVABLE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="RECEIVABLE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYABLE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PAYABLE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYABLE_IMPORT" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_RUN_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="PAYMENT_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="INVOICE_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="INVOICE_HOLD" fromDate="0"/>
+        <permissions userPermissionId="INVOICE_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="INVOICE_MATCH" fromDate="0"/>
+        <permissions userPermissionId="BANK_RECONCILE" fromDate="0"/>
+        <permissions userPermissionId="BUDGET_EDIT" fromDate="0"/>
+        <permissions userPermissionId="BUDGET_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="BUDGET_OVERRIDE" fromDate="0"/>
+        <permissions userPermissionId="FISCAL_CLOSE" fromDate="0"/>
+        <permissions userPermissionId="CUSTOMER_CREDIT_VIEW" fromDate="0"/>
+        <permissions userPermissionId="CREDIT_HOLD_RELEASE" fromDate="0"/>
+        <permissions userPermissionId="RETURN_CREDIT_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_TERMS_EDIT" fromDate="0"/>
+        <permissions userPermissionId="TAX_STATEMENT_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_COST_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PRODUCTION_COST_POST" fromDate="0"/>
+        <permissions userPermissionId="SALES_REPORT_VIEW" fromDate="0"/>
+        <permissions userPermissionId="COMMERCE_VIEW" fromDate="0"/>
+        <authz artifactAuthzId="MarbleErpMoney_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpMoney_Accounting" artifactGroupId="SimpleScreensAccounting" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpMoney_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+        <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
+        <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
+        <preferences preferenceKey="TUI_DRAWER_OPEN" preferenceValue="false"/>
+    </userGroups>
+    <moqui.security.CapabilityBundle userGroupId="MarbleErpMoney" appName="Marble" description="Marble ERP: money (invoices, payments, ledger, periods, budgets, banking)"
+            scopeDependency="organization" sequenceNum="60">
+        <permissions userPermissionId="ACCOUNTING_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="ACCOUNTING_GL_POST" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="ACCOUNTING_ADMIN" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="RECEIVABLE_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="RECEIVABLE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PAYABLE_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="PAYABLE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PAYABLE_IMPORT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PAYMENT_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="PAYMENT_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PAYMENT_RUN_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PAYMENT_HOLD_RELEASE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="INVOICE_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="INVOICE_HOLD" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="INVOICE_HOLD_RELEASE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="INVOICE_MATCH" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="BANK_RECONCILE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="BUDGET_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="BUDGET_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="BUDGET_OVERRIDE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="FISCAL_CLOSE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="CUSTOMER_CREDIT_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="CREDIT_HOLD_RELEASE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="RETURN_CREDIT_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SUPPLIER_TERMS_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="TAX_STATEMENT_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCT_COST_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="PRODUCTION_COST_POST" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="SALES_REPORT_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="COMMERCE_VIEW" capabilityKindEnumId="CpkView"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensAccounting" description="Accounting screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+    </moqui.security.CapabilityBundle>
+
+    <!-- Work -->
+    <userGroups userGroupId="MarbleErpWork" description="Marble ERP: work (projects, tasks, requests, people, wiki, surveys)" groupTypeEnumId="UgtMarbleErp">
+        <permissions userPermissionId="TIMESHEET_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="TIME_ENTRY_RATE" fromDate="0"/>
+        <permissions userPermissionId="ALLOCATION_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="MILESTONE_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="WORKING_HOURS_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PAYROLL_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PAYROLL_EDIT" fromDate="0"/>
+        <permissions userPermissionId="RECEIVABLE_EDIT" fromDate="0"/>
+        <authz artifactAuthzId="MarbleErpWork_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpWork_Project" artifactGroupId="SimpleScreensProject" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpWork_Task" artifactGroupId="SimpleScreensTask" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpWork_Request" artifactGroupId="SimpleScreensRequest" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpWork_HumanRes" artifactGroupId="SimpleScreensHumanRes" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpWork_Wiki" artifactGroupId="SimpleScreensWiki" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpWork_Survey" artifactGroupId="SimpleScreensSurvey" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpWork_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+        <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
+        <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
+        <preferences preferenceKey="TUI_DRAWER_OPEN" preferenceValue="false"/>
+    </userGroups>
+    <moqui.security.CapabilityBundle userGroupId="MarbleErpWork" appName="Marble" description="Marble ERP: work (projects, tasks, requests, people, wiki, surveys)"
+            scopeDependency="organization" sequenceNum="70">
+        <permissions userPermissionId="TIMESHEET_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="TIME_ENTRY_RATE" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="ALLOCATION_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="MILESTONE_APPROVE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="WORKING_HOURS_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PAYROLL_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="PAYROLL_EDIT" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="RECEIVABLE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensProject" description="Project screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensTask" description="Task screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensRequest" description="Request screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensHumanRes" description="HumanRes screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensWiki" description="Wiki screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensSurvey" description="Survey screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+    </moqui.security.CapabilityBundle>
+
+    <!-- Setup -->
+    <userGroups userGroupId="MarbleErpSetup" description="Marble ERP: setup (catalog, parties, gateways)" groupTypeEnumId="UgtMarbleErp">
+        <permissions userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_ADMIN" fromDate="0"/>
+        <permissions userPermissionId="PRICE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PRICE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_PRICE_VIEW" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_PRICE_EDIT" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_COST_VIEW" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_COST_ESTIMATE" fromDate="0"/>
+        <permissions userPermissionId="PRODUCT_COST_APPROVE" fromDate="0"/>
+        <permissions userPermissionId="SALES_ACCOUNT_EDIT" fromDate="0"/>
+        <permissions userPermissionId="CONTACT_ADMIN" fromDate="0"/>
+        <permissions userPermissionId="PARTY_LOCATION_EDIT" fromDate="0"/>
+        <authz artifactAuthzId="MarbleErpSetup_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpSetup_Catalog" artifactGroupId="SimpleScreensCatalog" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpSetup_Party" artifactGroupId="SimpleScreensParty" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpSetup_Gateway" artifactGroupId="SimpleScreensGateway" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpSetup_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+        <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
+        <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
+        <preferences preferenceKey="TUI_DRAWER_OPEN" preferenceValue="false"/>
+    </userGroups>
+    <moqui.security.CapabilityBundle userGroupId="MarbleErpSetup" appName="Marble" description="Marble ERP: setup (catalog, parties, gateways)"
+            scopeDependency="organization" sequenceNum="80">
+        <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRODUCT_CATALOG_ADMIN" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PRICE_VIEW" capabilityKindEnumId="CpkView"/>
+        <permissions userPermissionId="PRICE_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SUPPLIER_PRICE_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="SUPPLIER_PRICE_EDIT" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="PRODUCT_COST_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="PRODUCT_COST_ESTIMATE" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="PRODUCT_COST_APPROVE" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="SALES_ACCOUNT_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="CONTACT_ADMIN" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PARTY_LOCATION_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensCatalog" description="Catalog screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensParty" description="Party screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensGateway" description="Gateway screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+    </moqui.security.CapabilityBundle>
+</entity-facade-xml>

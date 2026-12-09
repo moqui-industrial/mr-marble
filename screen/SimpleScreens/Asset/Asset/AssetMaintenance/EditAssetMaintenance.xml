@@ -26,9 +26,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateContent"><service-call name="mantle.product.EquipmentServices.update#AssetMaintenanceContent"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
-        <parameter name="contentDate"/>
+        <parameter name="assetMaintenanceId" required="true"/><parameter name="contentDate" required="true"/>
+        <!-- the maintenance's own content only, for a user who sees its asset (template/basic/RecordContent.js) -->
         <actions>
-            <entity-find-one entity-name="mantle.product.maintenance.AssetMaintenanceContent" value-field="curContent"/>
+            <set field="curContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('assetMaintenance', 'mantle.product.maintenance.AssetMaintenanceContent', 'assetMaintenanceId', assetMaintenanceId, {contentDate:contentDate})"/>
             <script>ec.web.sendResourceResponse(curContent.contentLocation)</script>
         </actions>
         <default-response type="none"/>
@@ -51,6 +52,7 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="assetMaintenanceId"/><order-by field-name="-contentDate"/></entity-find>
     </actions>
     <widgets>
+        <context record-entity="mantle.product.maintenance.AssetMaintenance" record-id="${assetMaintenanceId}" title="Maintenance ${assetMaintenanceId} of asset ${assetId}"/>
         <container-row><row-col lg="6">
             <form-single name="UpdateMaintenanceForm" map="assetMaintenance" transition="updateAssetMaintenance">
                 <field name="assetId"><default-field><hidden/></default-field></field>
