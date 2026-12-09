@@ -277,9 +277,9 @@ function orderOf(orderId) {
 // approval the credit check turned into a hold, and a supplier's warning, are warnings.
 function act(operation, p) {
     const orderId = text(p.orderId)
+    const found = orderOf(orderId)
+    if (!found || refuseQuote(found)) return null
     if (operation === "hold") {
-        const found = orderOf(orderId)
-        if (!found) return null
         if (!holdTypes(found.kind).some(option => option.key === text(p.holdTypeEnumId))) {
             ec.message.addError("Choose a hold type you may place")
             return null
@@ -354,6 +354,24 @@ function clone(p) {
             ? service("mantle.order.PurchaseServices.clone#PurchaseOrder", {orderId: order.orderId})
             : service("mantle.order.OrderServices.clone#Order", {baseOrderId: order.orderId})
     return failed() ? null : out.orderId
+}
+
+// ===== a quote is its own verbs' (round 2 tier B, plan/impl-r2-tierb.md) =====
+// The one guard of Order Detail's generic transitions (place, close, the old quote statuses, the part's and header's edits, lines
+// added outside the entry row): a quote not yet placed is refused with the quote's verbs named, as Mantle's own generic verbs
+// refuse it (SalesQuoteGuard.js). Answers true when refused.
+function refuseQuote(found) {
+    if (!found?.kind?.quote) return false
+    ec.message.addError(
+        "Order " + found.order.orderId + " is a quote: use its own actions (Propose, Send, Accept, Withdraw, Revise, Edit)"
+    )
+    return true
+}
+// A generic order service of Order Detail's for any order but a quote, with the request's parameters
+function generic(serviceName, p) {
+    const found = orderOf(p.orderId)
+    if (!found || refuseQuote(found)) return null
+    return service(serviceName, Object.assign({}, p))
 }
 
 // ===== the lines by the order's kind (round 2 tier B, plan/impl-r2-tierb.md) =====
@@ -562,6 +580,32 @@ function approvalOf(orderId, kind, statusId) {
         open: rows.filter(row => row.state !== "approved").length
     }
 }
+// What the user may do with a quote now, as Mantle says it (get#QuoteIssues: canPropose, canSend, canRespond, canWithdraw,
+// canRevise, the recipients, the standing issue), or {} for an order that is not a quote or one the user does not see in Sales
+function quoteCanOf(orderId, kind) {
+    if (!kind?.quote) return {}
+    let out = null
+    ec.message.pushErrors()
+    try {
+        out = ec.service.sync().name("mantle.order.SalesQuoteIssueServices.get#QuoteIssues").parameters({orderId}).call()
+    } catch (error) {
+        out = null
+    } finally {
+        ec.message.clearErrors()
+        ec.message.popErrors()
+    }
+    return out?.quoteFound ? out : {}
+}
+// What Approve does with the approval rules (approvalOf's), as Mantle decides it: an order of a Sales purpose (a direct sales
+// order, an accepted quote) is approved through approve#SalesOrder, which decides each open rule and refuses one the user may not
+// decide; any other through approve#Order, which refuses open rules only where its seller's approval setting is on (the gate).
+// {blocked: Approve is not offered, decides: the rules Approve decides, named in its confirmation}
+function approveState(approval, kind) {
+    const open = Array.from(approval?.rows || []).filter(row => row.state !== "approved")
+    if (!open.length || kind?.quote) return {blocked: false, decides: []}
+    if (kind?.noPurpose) return {blocked: !!approval.gateOn, decides: []}
+    return {blocked: open.some(row => !row.canDecide), decides: open.map(row => row.ruleText)}
+}
 // The shipments of an order (Marble's own find): each with its status, the parts it carries, its tracking numbers and its dates
 function shipmentsOf(orderId) {
     const items = ec.entity
@@ -615,6 +659,10 @@ function shipmentsOf(orderId) {
     purchaseOrder,
     addLine,
     act,
+    refuseQuote,
+    generic,
+    approveState,
+    quoteCanOf,
     place,
     approve,
     release,

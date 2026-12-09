@@ -115,7 +115,8 @@ along with this software (see the LICENSE.md file). If not, see
                 if (!action.batch) {
                     selection.run(items, action.verb)
                 } else {
-                    // the batch: the refused rows as they are, the others one call of process#InvoiceBatch an organization,
+                    // the batch: the refused rows as they are, the others one call of process#InvoiceBatch an organization, each
+                    // in a transaction of its own (an organization refused leaves the others' batches),
                     // each with the lastUpdatedStamp read here (in ms, as Edit Invoice posts it) and a key of the render, the
                     // organization and the action, so a second submit answers the first result
                     const rows = items.filter(item => item.refused).map(item => ({label: item.label, ok: false, message: item.refused}))
@@ -129,7 +130,8 @@ along with this software (see the LICENSE.md file). If not, see
                         try {
                             out = ec.service.sync().name(invoiceServices + 'process#InvoiceBatch').parameters({organizationPartyId,
                                 invoiceIdList: list.map(one => one.invoiceId), action: selectedAction, operationKey: batchKey,
-                                sourceVersions: Object.fromEntries(list.map(one => [one.invoiceId, String(Number(one.lastUpdatedStamp))]))}).call()
+                                sourceVersions: Object.fromEntries(list.map(one => [one.invoiceId, String(Number(one.lastUpdatedStamp))]))})
+                                .requireNewTransaction(true).call()
                             if (ec.message.hasError()) throw new Error(ec.message.errors.join(' '))
                         } catch (err) {
                             for (const one of list) rows.push({label: `Invoice ${one.invoiceId}`, ok: false, message: String(err?.message ?? err)})

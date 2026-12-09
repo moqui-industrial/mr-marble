@@ -42,11 +42,15 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <transition name="storeSettings">
         <actions>
-            <service-call name="mantle.order.SalesApprovalServices.store#SalesPolicy"
-                    in-map="{organizationPartyId:organizationPartyId, revision:(revision || null),
+            <!-- a new version of the defaults only when one of them changed (their preview names the changes) -->
+            <set field="policyValues" from="{organizationPartyId:organizationPartyId, revision:(revision || null),
                         orderApprovalRequired:(orderApprovalRequired == 'Y' ? 'Y' : 'N'),
                         approveNetTermsOrders:(approveNetTermsOrders == 'Y' ? 'Y' : 'N'),
                         responsePoRequired:(responsePoRequired == 'Y' ? 'Y' : 'N'), changeReason:(changeReason || null)}"/>
+            <service-call name="mantle.order.SalesApprovalServices.store#SalesPolicy" out-map="policyPreview"
+                    in-map="Object.assign({}, policyValues, {previewOnly:'Y'})"/>
+            <if condition="!ec.message.hasError() &amp;&amp; policyPreview.changes?.length">
+                <service-call name="mantle.order.SalesApprovalServices.store#SalesPolicy" in-map="policyValues"/></if>
             <if condition="!ec.message.hasError() &amp;&amp; commercialRevisionOnly != null &amp;&amp; commercialRevisionOnly != commercialRevisionWas">
                 <service-call name="mantle.order.SalesApprovalServices.store#SalesCommercialRevision"
                         in-map="{organizationPartyId:organizationPartyId, commercialRevisionOnly:(commercialRevisionOnly == 'Y' ? 'Y' : 'N'),
@@ -101,11 +105,8 @@ along with this software (see the LICENSE.md file). If not, see
         <container id="ApprovalRulesActions" style="m-record-actions">
             <form-single name="RulesFind" transition="." map="{organizationPartyId:organizationPartyId, includeEnded:includeEnded}">
                 <field name="organizationPartyId"><default-field title="Organization">
-                    <drop-down allow-empty="false"><entity-options key="${partyId}" text="PartyNameTemplate">
-                        <entity-find entity-name="mantle.party.PartyDetailAndRole">
-                            <econdition field-name="roleTypeId" value="OrgInternal"/>
-                            <econdition field-name="disabled" value="N" or-null="true"/>
-                            <order-by field-name="organizationName"/></entity-find></entity-options></drop-down>
+                    <!-- the user's organizations (the Organization screen's list) -->
+                    <drop-down allow-empty="false"><list-options list="userOrgList ?? []" key="${partyId}" text="PartyNameTemplate"/></drop-down>
                 </default-field></field>
                 <field name="includeEnded"><default-field title=""><check><option key="Y" text="Ended too"/></check></default-field></field>
                 <field name="submitButton"><default-field title="Show"><submit/></default-field></field>

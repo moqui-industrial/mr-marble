@@ -252,6 +252,12 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="releasableInvoiceHolds" from="openInvoiceHolds.filter(row =&gt; row.canRelease)"/>
         <set field="canHoldInvoice" from="!!holdsOut?.payableCapabilities?.canHold"/>
         <set field="invoiceHoldReasons" from="ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId', 'InvoiceHoldReason').orderBy('sequenceNum').useCache(true).list()"/>
+        <!-- what a new linked credit may still take: the total less the credits not cancelled (Mantle's cap, CREDIT_EXCEEDS_INVOICE) -->
+        <entity-find entity-name="mantle.account.invoice.Invoice" list="linkedCredits">
+            <econdition field-name="creditForInvoiceId" from="invoiceId"/>
+            <econdition field-name="statusId" operator="not-equals" value="InvoiceCancelled"/>
+            <select-field field-name="invoiceId,invoiceTotal"/></entity-find>
+        <set field="creditableAmount" from="Array.from(linkedCredits).reduce((left, row) =&gt; left.subtract(toDecimal(row.invoiceTotal ?? 0)), toDecimal(invoice.invoiceTotal ?? invoiceTotal ?? 0))"/>
         <set field="creditOriginal" from="invoice.creditForInvoiceId ? ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId', invoice.creditForInvoiceId).one() : null"/>
         <set field="creditOriginalUnpaid" from="creditOriginal ? toDecimal(ec.service.sync().name('mantle.account.InvoiceServices.get#InvoiceTotal').parameters({invoiceId:creditOriginal.invoiceId}).call()?.unpaidTotal ?? 0) : toDecimal(0)"/>
         <set field="mayApplyCredit" from="isCreditMemo &amp;&amp; creditOriginal != null &amp;&amp; !isDraft &amp;&amp; statusId != 'InvoiceCancelled'
@@ -521,7 +527,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <!-- make -->
             <!-- a credit linked to this issued invoice, capped at its total (§6.10 B) -->
-            <section name="CreditMemoSection" condition="!compact &amp;&amp; !isCreditMemo &amp;&amp; can.canCredit"><widgets>
+            <section name="CreditMemoSection" condition="!compact &amp;&amp; !isCreditMemo &amp;&amp; can.canCredit &amp;&amp; creditableAmount.compare(0) &gt; 0"><widgets>
                 <container-dialog id="NewCreditMemoDialog" button-text="Credit memo" shortcut="R">
                     <form-single name="NewCreditMemoForm" transition="createCreditMemo" focus-field="amount">
                         <field name="originalInvoiceId" from="invoiceId"><default-field><display/></default-field></field>
@@ -530,7 +536,8 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="allocateToLines"><default-field title=""><check><option key="Y" text="Split over the lines (each on its account)"/></check></default-field></field>
                         <field name="invoiceDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
                         <field name="description"><default-field><text-line size="50"/></default-field></field>
-                        <field name="amount" from="unpaidTotal"><default-field><text-line size="8" format="#,##0.00"/></default-field></field>
+                        <field name="amount" from="creditableAmount"><default-field title="Amount" tooltip="At most what the earlier credits leave of the total">
+                            <text-line size="8" format="#,##0.00"/></default-field></field>
                         <field name="itemTypeEnumId"><default-field title="Item Type">
                             <drop-down><entity-options key="${enumId}" text="${description}">
                                 <entity-find entity-name="moqui.basic.EnumAndGroup">

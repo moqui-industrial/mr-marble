@@ -14,6 +14,9 @@ const OUT = "SPEC_QTR_OUT"
 const RULE_ORG = "SPEC_QTR_ORG"
 const RULE_ORDER = "SPEC_QTR_SO"
 const SHIPPED = "SPEC_QTR_SHIP"
+const CHANGING = "SPEC_QTR_CHG"
+// a Sales reader of both sellers who may not configure, approve or edit quotes
+const VIEWER = "SPEC_QTR_VIEWER"
 let draftId = null
 let productId = null
 
@@ -37,8 +40,17 @@ const make = (entity, values) =>
 const one = (entity, conditions) => sys(() => ec.entity.find(entity).condition(conditions).useCache(false).one())
 const rows = (entity, conditions) => sys(() => Array.from(ec.entity.find(entity).condition(conditions).useCache(false).list()))
 const days = count => new Date(Date.now() + count * 86400000)
-// a post to a transition (or a render), with its messages and errors
-function post(path, parameters, mode = null) {
+// a post to a transition (or a render), with its messages and errors; as the viewer with viewer true
+function post(path, parameters, mode = null, viewer = false) {
+    if (viewer) login(VIEWER)
+    try {
+        // the viewer is in no Marble group: the screen's artifact authorization off, Mantle's rules as the user
+        return viewer ? sys(() => postAs(path, parameters, mode)) : postAs(path, parameters, mode)
+    } finally {
+        if (viewer) login("john.doe")
+    }
+}
+function postAs(path, parameters, mode) {
     let test = ec.screen.makeTest().rootScreen(webroot)
     if (mode) test = test.renderMode(mode)
     const out = test.render(path, parameters, mode ? null : "post")
@@ -156,6 +168,29 @@ spec({
             shipmentRouteSegmentSeqId: "01",
             trackingCode: "QTRSPEC-TRACK"
         })
+        // an accepted quote under change: placed, so never a quote draft
+        order(CHANGING, "OrderBeingChanged", {orderPurposeEnumId: "OrpSalesQuote", placedDate: ec.user.nowTimestamp})
+        make("moqui.security.UserGroup", {userGroupId: VIEWER, description: "Quote spec viewer"})
+        for (const userPermissionId of ["SALES_VIEW", "SALES_TEAM_VIEW"])
+            make("moqui.security.UserGroupPermission", {userGroupId: VIEWER, userPermissionId, fromDate: 0})
+        make("mantle.party.Party", {partyId: VIEWER, partyTypeEnumId: "PtyPerson"})
+        make("mantle.party.Person", {partyId: VIEWER, firstName: "Quote", lastName: "Viewer"})
+        make("moqui.security.UserAccount", {
+            userId: VIEWER,
+            username: VIEWER,
+            partyId: VIEWER,
+            currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+            passwordHashType: "SHA"
+        })
+        make("moqui.security.UserGroupMember", {userId: VIEWER, userGroupId: VIEWER, fromDate: 0})
+        for (const toPartyId of [SELLER, RULE_ORG])
+            make("mantle.party.PartyRelationship", {
+                fromPartyId: VIEWER,
+                toPartyId,
+                relationshipTypeEnumId: "PrtAgent",
+                toRoleTypeId: "OrgInternal",
+                fromDate: 0
+            })
     }
 })
 
@@ -306,36 +341,72 @@ feature(
                 responsePoRequired: "N",
                 changeReason: "Spec settings"
             })
-            const page = post(base + "ApprovalRules", {organizationPartyId: RULE_ORG}, "html")
+            const settingsAgain = post(base + "ApprovalRules/storeSettings", {
+                organizationPartyId: RULE_ORG,
+                revision: String(
+                    Number(rows("mantle.sales.policy.SalesPolicy", {organizationPartyId: RULE_ORG})[0]?.lastUpdatedStamp ?? "")
+                ),
+                orderApprovalRequired: "Y",
+                approveNetTermsOrders: "N",
+                responsePoRequired: "N",
+                changeReason: "Spec settings again"
+            })
+            // the one render, as a reader: the rules, and neither New rule nor Settings
+            const page = post(base + "ApprovalRules", {organizationPartyId: RULE_ORG}, "html", true)
             const screens = ec.resource.script("component://mr-marble/template/order/OrderScreens.js")
             const header = one("mantle.order.OrderHeader", {orderId: RULE_ORDER})
-            const approval = sys(() =>
-                screens.approvalOf(
-                    RULE_ORDER,
-                    screens.kindOf(header, one("mantle.order.OrderPart", {orderId: RULE_ORDER, orderPartSeqId: "01"})),
-                    "OrderPlaced"
-                )
+            const kind = sys(() =>
+                screens.kindOf(header, one("mantle.order.OrderPart", {orderId: RULE_ORDER, orderPartSeqId: "01"}))
             )
+            const approval = sys(() => screens.approvalOf(RULE_ORDER, kind, "OrderPlaced"))
+            // the reader may not decide the rule: Approve is not offered on its order
+            login(VIEWER)
+            const viewerApproval = sys(() => screens.approvalOf(RULE_ORDER, kind, "OrderPlaced"))
+            login("john.doe")
+            const open = [{state: "required", canDecide: false, ruleText: "R"}]
             ec.message.clearAll()
             return {
                 noReason,
                 stored,
                 settings,
+                settingsAgain,
                 page,
                 approval,
-                rules: rows("mantle.sales.policy.SalesApprovalPolicy", {organizationPartyId: RULE_ORG})
+                viewerApproval,
+                viewerState: screens.approveState(viewerApproval, kind),
+                // as Mantle decides it: no purpose, approve#Order, which refuses open rules only with the gate on
+                noPurposeOff: screens.approveState({gateOn: false, rows: open}, {noPurpose: true}),
+                noPurposeOn: screens.approveState({gateOn: true, rows: open}, {noPurpose: true}),
+                rules: rows("mantle.sales.policy.SalesApprovalPolicy", {organizationPartyId: RULE_ORG}),
+                policies: rows("mantle.sales.policy.SalesPolicy", {organizationPartyId: RULE_ORG})
             }
         },
-        then({noReason, stored, settings, page, approval, rules}) {
+        then({
+            noReason,
+            stored,
+            settings,
+            settingsAgain,
+            page,
+            approval,
+            viewerApproval,
+            viewerState,
+            noPurposeOff,
+            noPurposeOn,
+            rules,
+            policies
+        }) {
             noReason.errors.includes("REASON_REQUIRED")
             stored.errors == "" && settings.errors == "" && rules.length == 1
+            // the same settings again write no new version
+            settingsAgain.errors == "" && policies.length == 1 && policies[0].orderApprovalRequired == "Y"
             page.status == 200 && page.errors == ""
             page.output.includes("Total at or above") && page.output.includes("QTRSPEC big orders")
-            page.output.includes("wait for a Sales approval") &&
-                page.output.includes("New rule") &&
-                page.output.includes("Settings")
+            !page.output.includes("NewRuleDialog") && !page.output.includes("SettingsDialog")
             approval != null && approval.gateOn && approval.rows.length == 1 && approval.rows[0].state != "approved"
             approval.rows[0].ruleText.includes("Total at or above")
+            viewerApproval != null && viewerApproval.rows[0].canDecide == false
+            viewerState.blocked == true
+            noPurposeOff.blocked == false && noPurposeOn.blocked == true
         }
     }
 )
@@ -348,19 +419,84 @@ feature("an order lists its shipments with tracking, the billing queues are coun
             shipments: sys(() => screens.shipmentsOf(SHIPPED)),
             invoiceCount: sys(() => queues.queueCount("MARBLE_ORD_INVOICE")),
             billCount: sys(() => queues.queueCount("MARBLE_PO_BILL")),
+            // the list's own find of each (its ids): the same parts
+            invoiceListed: sys(() => queues.queueFind("MARBLE_ORD_INVOICE").count()),
+            billListed: sys(() => queues.queueFind("MARBLE_PO_BILL").count()),
+            draftCount: sys(() => queues.queueCount("MARBLE_QUOTE_DRAFTS")),
+            draftListed: sys(() => queues.queueFind("MARBLE_QUOTE_DRAFTS").count()),
+            changing: sys(() => queues.queueFind("MARBLE_QUOTE_DRAFTS").condition("orderId", CHANGING).list().length),
             counted: queues.QUEUES.filter(queue => queue.count === false).length,
             quoteRow: queues.rowKind(SELLER, CUSTOMER, "OrpSalesQuote", null).kind,
             placedRow: queues.rowKind(SELLER, CUSTOMER, "OrpSalesQuote", ec.user.nowTimestamp).kind,
             drafts: sys(() => queues.queueFind("MARBLE_QUOTE_DRAFTS").condition("orderId", draftId).list().length)
         }
     },
-    then({shipments, invoiceCount, billCount, counted, quoteRow, placedRow, drafts}) {
+    then({
+        shipments,
+        invoiceCount,
+        billCount,
+        invoiceListed,
+        billListed,
+        draftCount,
+        draftListed,
+        changing,
+        counted,
+        quoteRow,
+        placedRow,
+        drafts
+    }) {
         shipments.length == 1
         shipments[0].shipmentId == SHIPPED
         shipments[0].trackingText == "QTRSPEC-TRACK"
         shipments[0].lineCount == 1 && shipments[0].statusText != ""
-        invoiceCount != null && billCount != null && counted == 0
+        invoiceCount == invoiceListed && billCount == billListed && counted == 0
+        draftCount == draftListed && draftCount >= 1 && changing == 0
         quoteRow == "QT" && placedRow == "SO"
         drafts == 1
+    }
+})
+
+feature("a quote is refused by the order's generic verbs, its own verbs refuse an order, and what a reader may do with it", {
+    when() {
+        const screens = ec.resource.script("component://mr-marble/template/order/OrderScreens.js")
+        const kindOf = orderId =>
+            sys(() =>
+                screens.kindOf(
+                    one("mantle.order.OrderHeader", {orderId}),
+                    one("mantle.order.OrderPart", {orderId, orderPartSeqId: "01"})
+                )
+            )
+        const propose = post(base + "OrderDetail/proposeOrder", {orderId: draftId})
+        const header = post(base + "OrderDetail/updateOrderHeader", {orderId: draftId, orderName: "QTRSPEC generic"})
+        const selection = post(base + "FindOrder/actOnSelected", {
+            selectedOrderParts: draftId + ":01",
+            selectedAction: "place",
+            keep: "{}"
+        })
+        const notQuote = post(base + "OrderDetail/actOnQuote", {orderId: RULE_ORDER, quoteAction: "withdraw", reason: "Spec"})
+        const adminCan = sys(() => screens.quoteCanOf(draftId, kindOf(draftId)))
+        login(VIEWER)
+        const viewerCan = sys(() => screens.quoteCanOf(draftId, kindOf(draftId)))
+        login("john.doe")
+        return {
+            propose,
+            header,
+            selection,
+            notQuote,
+            adminCan,
+            viewerCan,
+            orderCan: screens.quoteCanOf(RULE_ORDER, kindOf(RULE_ORDER)),
+            draft: one("mantle.order.OrderHeader", {orderId: draftId})
+        }
+    },
+    then({propose, header, selection, notQuote, adminCan, viewerCan, orderCan, draft}) {
+        propose.errors.includes("is a quote") && header.errors.includes("is a quote")
+        draft.statusId == "OrderOpen" && draft.orderName != "QTRSPEC generic"
+        selection.messages.includes("not placed") && selection.messages.includes("it is a quote")
+        notQuote.errors.includes("is not a quote")
+        adminCan.quoteFound == true && adminCan.canWithdraw == false
+        // a reader sees the quote and may not change it
+        viewerCan.quoteFound == true && !viewerCan.canPropose && !viewerCan.canSend && !viewerCan.canRevise
+        Object.keys(orderCan).length == 0
     }
 })

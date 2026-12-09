@@ -494,11 +494,31 @@ feature("a credit memo is linked to an issued invoice and applied to it through 
 
 // Send rather than Print: the batch and its results are the same, and a PDF's render is the slowest part (the list of a print's
 // PDFs reads get#InvoiceBatchResult, Mantle's)
-feature("the selection sends customer invoices through process#InvoiceBatch, each its result, a bill refused by name", {
+feature("the selection sends customer invoices through process#InvoiceBatch, one call an organization, each its result", {
     when() {
         login("john.doe")
-        const invoice = settle().invoice(f, "60")
+        // the customer's billing address, so its invoice is sent; one with none is refused by Mantle for itself
+        const billingCustomer = "SPEC_MNY_BILLTO"
+        settle().call("create#mantle.party.Party", {partyId: billingCustomer, partyTypeEnumId: "PtyOrganization"})
+        settle().call("create#mantle.party.Organization", {partyId: billingCustomer, organizationName: "Spec billed customer"})
+        settle().call("create#mantle.party.PartyRole", {partyId: billingCustomer, roleTypeId: "Customer"})
+        settle().call("mantle.party.ContactServices.create#EmailAddress", {
+            partyId: billingCustomer,
+            emailAddress: "billing@spec-mny.example.test",
+            contactMechPurposeId: "EmailBilling"
+        })
+        const sent = settle().invoice(Object.assign({}, f, {customer: billingCustomer}), "55")
+        const unaddressed = settle().invoice(f, "60")
         const bill = settle().invoice(f, "65", "payable")
+        // a customer invoice of another of the organizations, which the clerk does not work in: its own batch, refused
+        const other = settle().call("create#mantle.account.invoice.Invoice", {
+            invoiceTypeEnumId: "InvoiceSales",
+            fromPartyId: "SPEC_MNY_OTHER_ORG",
+            toPartyId: billingCustomer,
+            statusId: "InvoiceFinalized",
+            invoiceDate: f.timestamp,
+            currencyUomId: "USD"
+        }).invoiceId
         login(arUser)
         const wasDisabled = ec.artifactExecution.disableAuthz()
         let printed
@@ -509,7 +529,7 @@ feature("the selection sends customer invoices through process#InvoiceBatch, eac
                 .render(
                     base + "Invoice/FindInvoice/actOnSelected",
                     {
-                        selectedInvoiceIds: invoice + "," + bill,
+                        selectedInvoiceIds: [sent, unaddressed, bill, other].join(","),
                         selectedAction: "send",
                         operationKey: "spec-mny-send",
                         keep: "{}"
@@ -526,13 +546,22 @@ feature("the selection sends customer invoices through process#InvoiceBatch, eac
             if (!wasDisabled) ec.artifactExecution.enableAuthz()
             login("john.doe")
         }
-        return {invoice, bill, printed}
+        const batches = settle().lib.rows("mantle.ledger.transaction.PostingOperation", {
+            operationType: "InvoiceBatch",
+            userId: arUser
+        })
+        return {sent, unaddressed, bill, other, printed, batches, sentStatus: invoiceRow(sent).statusId}
     },
-    then({invoice, bill, printed}) {
+    then({sent, unaddressed, bill, other, printed, batches, sentStatus}) {
         printed.errors == ""
-        // the spec's customer has no billing address: Mantle's refusal for that invoice, named without its code
-        printed.messages.includes(`Invoice ${invoice} not sent: Choose at least one invoice recipient`)
+        // the reviewed stamp is the invoice's: it is sent
+        printed.messages.includes(`Invoice ${sent} sent`) && sentStatus == "InvoiceSent"
+        // the spec's first customer has no billing address: Mantle's refusal for that invoice, named without its code
+        printed.messages.includes(`Invoice ${unaddressed} not sent: Choose at least one invoice recipient`)
         printed.messages.includes(`Invoice ${bill} not sent: it is not a customer invoice`)
+        printed.messages.includes(`Invoice ${other} not sent`)
+        // one batch for the clerk's organization (the other organization's is refused before it starts)
+        batches.length == 1 && batches[0].organizationPartyId == f.org
         // nothing printed, so no list of PDFs
         !printed.location.includes("printedBatches")
     }

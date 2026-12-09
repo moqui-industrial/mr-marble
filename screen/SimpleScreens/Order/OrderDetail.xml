@@ -36,17 +36,19 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="systemMessageDetail"><default-response url="//apps/system/Integrations/SystemMessageDetail"/></transition>
 
-    <transition name="updateOrderHeader"><service-call name="mantle.order.OrderServices.update#OrderHeader"/>
+    <transition name="updateOrderHeader"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderHeader', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="updateOrderRecur"><service-call name="mantle.order.OrderServices.update#OrderRecur"/>
+    <transition name="updateOrderRecur"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderRecur', context)</script></actions>
         <default-response url="."/></transition>
 
-    <transition name="requestOrder"><service-call name="mantle.order.OrderServices.update#OrderStatus" in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderRequested'}"/>
+    <!-- the generic edits and the old quote statuses are for an order, never a quote, which its own verbs change
+        (OrderScreens.generic; Mantle's update#OrderStatus and place#Order refuse a quote too) -->
+    <transition name="requestOrder"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderRequested'})</script></actions>
         <default-response url="."/></transition>
-    <transition name="proposeOrder"><service-call name="mantle.order.OrderServices.update#OrderStatus" in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderProposed'}"/>
+    <transition name="proposeOrder"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderProposed'})</script></actions>
         <default-response url="."/></transition>
     <!-- TODO: consider using cancel#Order service with parameter to reject instead of cancel, but rejected should always happen before Approved so nothing should be shipped, unless the order goes backward through statuses... -->
-    <transition name="rejectOrder"><service-call name="mantle.order.OrderServices.update#OrderStatus" in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderRejected'}"/>
+    <transition name="rejectOrder"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderRejected'})</script></actions>
         <default-response url="."/></transition>
     <!-- Place, Approve, Clone and Release by the order's purpose and the hold's type (MR-Upgrade D10, §6.1, §6.2;
         template/order/OrderScreens.js): a direct sales order through Sales' verbs, a draft purchase order through
@@ -113,12 +115,12 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="org.moqui.mail.EmailServices.send#EmailMessage" in-map="{emailMessageId:emailMessageId}"/>
     </actions><default-response url="."/></transition>
 
-    <transition name="recalcOrderPartItemAmounts"><service-call name="mantle.order.OrderServices.recalc#OrderPartItemAmounts"/>
+    <transition name="recalcOrderPartItemAmounts"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.recalc#OrderPartItemAmounts', context)</script></actions>
         <default-response url="."/></transition>
 
-    <transition name="invoiceOrderPart"><service-call name="mantle.account.InvoiceServices.create#EntireOrderPartInvoice"/>
+    <transition name="invoiceOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.account.InvoiceServices.create#EntireOrderPartInvoice', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="shipOrderPart"><service-call name="mantle.shipment.ShipmentServices.create#OrderPartShipment"/>
+    <transition name="shipOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.shipment.ShipmentServices.create#OrderPartShipment', context)</script></actions>
         <default-response url="."/></transition>
     <transition name="addOrderPartToShipment"><service-call name="mantle.shipment.ShipmentServices.add#OrderPartToShipment"/>
         <default-response url="."/></transition>
@@ -152,9 +154,9 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="validateAddress"><service-call name="mantle.shipment.CarrierServices.validate#PostalAddress"/>
         <default-response url="."/></transition>
 
-    <transition name="createOrderPart"><service-call name="mantle.order.OrderServices.create#OrderPart"/>
+    <transition name="createOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.create#OrderPart', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="updateOrderPart"><service-call name="mantle.order.OrderServices.update#OrderPart"/>
+    <transition name="updateOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderPart', context)</script></actions>
         <default-response url="."/></transition>
 
     <transition name="addOrderPartPayment"><service-call name="mantle.order.OrderServices.add#OrderPartPayment"/>
@@ -175,9 +177,9 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="deleteOrderPartParty"><service-call name="mantle.order.OrderServices.remove#OrderPartParty"/>
         <default-response url="."/></transition>
 
-    <transition name="addProductItem"><service-call name="mantle.order.OrderServices.add#OrderProductQuantity"/>
+    <transition name="addProductItem"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.add#OrderProductQuantity', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="createItem"><service-call name="mantle.order.OrderServices.create#OrderItem"/>
+    <transition name="createItem"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.create#OrderItem', context)</script></actions>
         <default-response url="."/></transition>
     <!-- a line edited in its row: an entered price takes its reason (requirePriceReason), the order's revision as the page read
         it is the stale guard (expectedOrderRevision); back to the calculated price (useCalculatedPrice) -->
@@ -312,22 +314,18 @@ along with this software (see the LICENSE.md file). If not, see
             shipments. A quote is placed only by its acceptance, and a sales order whose open rule the user may not decide is not
             offered Approve (approve#SalesOrder decides the rules, and refuses one the user may not decide). -->
         <set field="isQuote" from="!!orderBand.quote"/>
-        <if condition="isQuote">
-            <service-call name="mantle.order.SalesQuoteIssueServices.get#QuoteIssues" in-map="{orderId:orderId}" out-map="quoteIssues"
-                    transaction="force-new" ignore-error="true"/>
-            <script>ec.message.clearErrors()</script>
-        </if>
-        <set field="quoteCan" from="quoteIssues?.quoteFound ? quoteIssues : {}"/>
+        <set field="quoteCan" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').quoteCanOf(orderId, orderBand)"/>
         <set field="approvalInfo" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approvalOf(orderId, orderBand, orderStatusId)"/>
         <set field="quoteInfo" from="approvalInfo?.quote ?? null"/>
         <set field="quoteEditable" from="!!quoteInfo?.canEdit"/>
         <set field="approvalRows" from="approvalInfo?.rows ?? []"/>
         <set field="approvalOpenRows" from="approvalRows.filter(row =&gt; row.state != 'approved')"/>
-        <set field="approveBlocked" from="!isQuote &amp;&amp; approvalOpenRows.some(row =&gt; !row.canDecide || (orderBand.noPurpose &amp;&amp; approvalInfo?.gateOn))"/>
-        <set field="approveDecides" from="!isQuote &amp;&amp; !orderBand.noPurpose ? approvalOpenRows.map(row =&gt; row.ruleText) : []"/>
+        <set field="approveState" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approveState(approvalInfo, orderBand)"/>
+        <set field="approveBlocked" from="approveState.blocked"/>
+        <set field="approveDecides" from="approveState.decides"/>
         <set field="orderShipments" from="compact ? [] : ec.resource.script('component://mr-marble/template/order/OrderScreens.js').shipmentsOf(orderId)"/>
         <set field="mayPlace" from="!isQuote &amp;&amp; (['OrderOpen', 'OrderProposed', 'OrderBeingChanged'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
-        <set field="mayApprove" from="canApprove &amp;&amp; !approveBlocked &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
+        <set field="mayApprove" from="canApprove &amp;&amp; !isQuote &amp;&amp; !approveBlocked &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayHold" from="holdTypeOptions.length &gt; 0 &amp;&amp; (['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId) || (orderStatusId == 'OrderSent' &amp;&amp; orderBand.purchase))"/>
         <!-- D2: a sales order placed or later changes by a proposal where the direct edit is closed (approved, picked, billed) -->
         <!-- a line is closed to the direct edit once any of it is shipped or billed (Mantle's update#OrderItem keeps a shipped
@@ -373,7 +371,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <label text="${orderBand.text}" type="h5"/>
                 <label text="Web Order (ecommerce)" condition="orderHeader?.salesChannelEnumId == 'ScWeb'" type="span" style="text-success"/>
                 <label text="Recurring Order: ${recurCronDescription}" condition="recurCronDescription" type="span" style="text-success"/>
-                <label text="Valid ${quoteInfo?.validFromText ?? ''} to ${quoteInfo?.validThruText ?? ''}${quoteInfo?.expired ? ' (expired)' : ''}${quoteIssues?.standingIssueId ? ' · sent as issue ' + quoteIssues.standingIssueId : ''}"
+                <label text="Valid ${quoteInfo?.validFromText ?? ''} to ${quoteInfo?.validThruText ?? ''}${quoteInfo?.expired ? ' (expired)' : ''}${quoteCan.standingIssueId ? ' · sent as issue ' + quoteCan.standingIssueId : ''}"
                         condition="isQuote &amp;&amp; quoteInfo" type="span" style="${quoteInfo?.expired ? 'text-negative' : ''}"/>
             </container>
             <!-- the stages; the status actions are the keyed buttons below (a status-bar's buttons take no key) -->

@@ -149,13 +149,15 @@ along with this software (see the LICENSE.md file). If not, see
         <script>
             const orderQueues = ec.resource.script('component://mr-marble/template/order/OrderQueues.js')
             queueLinks = orderQueues.queueLinks(formListFindId)
-            orderListCondition = orderQueues.condition({orderType, onlyLate, notBilled, quickFilter})
+            orderListCondition = orderQueues.condition({orderType, onlyLate, notBilled, notPlaced, quickFilter})
         </script>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
         <!-- the selection's Hold: the hold types the user may place (Manual, Change; Purchase is refused on a sales order by
             hold#Order); a key for one render, each action's form its own suffix (apply#OrderBatch answers a second submit of
             that form with the first result) -->
         <set field="holdTypeOptions" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').holdTypes({purchase: true})"/>
+        <!-- a list of quotes (their queues, or the Purpose find): no Place or Close on the selection -->
+        <set field="showsQuotes" from="['MARBLE_QUOTE_DRAFTS', 'MARBLE_QUOTE_OUT'].includes(formListFindId) || orderPurposeEnumId == 'OrpSalesQuote'"/>
         <set field="batchKey" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').formKey('MOB')"/>
     </actions>
     <widgets>
@@ -332,7 +334,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="operationKey" from="batchKey + '-A'"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Approve"><submit/></default-field></field>
                 </form-single></action>
-                <action><form-single name="PlaceSelected" transition="actOnSelected">
+                <!-- a quote is placed by its acceptance and closed by Withdraw (Order Detail): neither on the quote queues -->
+                <action condition="!showsQuotes"><form-single name="PlaceSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'place'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="batchKey + '-P'"><default-field><hidden/></default-field></field>
@@ -370,7 +373,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="operationKey" from="batchKey + '-C'"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Complete"><submit/></default-field></field>
                 </form-single></action>
-                <action><form-single name="CloseSelected" transition="actOnSelected">
+                <action condition="!showsQuotes"><form-single name="CloseSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'close'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="batchKey + '-X'"><default-field><hidden/></default-field></field>
@@ -398,6 +401,9 @@ along with this software (see the LICENSE.md file). If not, see
             </header-field></field>
             <field name="notBilled"><header-field title="Billing">
                 <check><option key="true" text="Delivered not billed"/></check>
+            </header-field></field>
+            <field name="notPlaced"><header-field title="Placed">
+                <check><option key="true" text="Not placed yet"/></check>
             </header-field></field>
             <!-- a quote (its queues, round 2 tier B) or a direct sales order, by the order's purpose -->
             <field name="orderPurposeEnumId"><header-field title="Purpose"><drop-down allow-empty="true">

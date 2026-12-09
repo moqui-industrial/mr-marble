@@ -4,11 +4,11 @@
 // and by the counts alike:
 // - onlyLate: still open (the find's statuses) and its ship-by or expected delivery date passed;
 // - notBilled: a line delivered (issued for a sale, received for a purchase) in a greater quantity than it is billed;
+// - notPlaced: not placed yet (a quote's draft, not an accepted quote under change);
 // - quickFilter: the text in the order id, the other party's order id, the external id, or a party's name or id.
 // Marble's own entity finds, no service. CC0 plus patent grant.
 
-// The queues in the order shown, each counted; the two billing queues count the order parts their delivered-not-billed find
-// names (at most NOT_BILLED_CAP orders, then the count says "+")
+// The queues in the order shown, each counted (queueCount)
 const QUEUES = [
     {id: "MARBLE_ORD_APPROVE", label: "To approve", count: true},
     {id: "MARBLE_ORD_HELD", label: "Held", count: true},
@@ -61,32 +61,25 @@ const NOT_BILLED_CAP = 5000
 // received) beyond what is billed, found in the database (entity/MarbleOrderViews.xml: each sum is its member's sub-select,
 // so the comparison is a condition on each line), the newest NOT_BILLED_CAP of them by entry date, with a warning when
 // there are more
-function notBilledOrderIds(orderType, quiet = false) {
+// The line conditions of the delivered-not-billed view (entity/MarbleOrderViews.xml): the order's kind (a purchase: the customer
+// one of ours and the vendor not, as rowKind; a sale: any other; null for any) and a line delivered (issued or received) beyond
+// what is billed
+function kindCondition(orderType) {
     const type = String(orderType ?? "").toLowerCase()
     const internal = internalOrgIds().length ? internalOrgIds() : ["_NA_"]
-    let find = ec.entity
-        .find("marble.order.OrderItemDeliveryBilling")
-        .condition("partStatusId", "in", DELIVERY_STATUSES)
-        .selectField("orderId,entryDate")
-        .distinct(true)
-        .orderBy("-entryDate,-orderId")
-        .limit(NOT_BILLED_CAP + 1)
-    // a purchase: the customer one of ours and the vendor not (rowKind); a sale: any other
-    const purchase = cf.makeCondition(
-        [cf.makeCondition("customerPartyId", "in", internal), cf.makeCondition("vendorPartyId", "not-in", internal, true)],
-        "and"
-    )
-    if (type === "purchase") find = find.condition(purchase)
-    if (type === "sales")
-        find = find.condition(
-            cf.makeCondition(
-                [
-                    cf.makeCondition("vendorPartyId", "in", internal),
-                    cf.makeCondition("customerPartyId", "not-in", internal, true)
-                ],
-                "or"
-            )
+    if (type === "purchase")
+        return cf.makeCondition(
+            [cf.makeCondition("customerPartyId", "in", internal), cf.makeCondition("vendorPartyId", "not-in", internal, true)],
+            "and"
         )
+    if (type === "sales")
+        return cf.makeCondition(
+            [cf.makeCondition("vendorPartyId", "in", internal), cf.makeCondition("customerPartyId", "not-in", internal, true)],
+            "or"
+        )
+    return null
+}
+function deliveredCondition() {
     const delivered = field =>
         cf.makeCondition(
             [
@@ -98,12 +91,23 @@ function notBilledOrderIds(orderType, quiet = false) {
             ],
             "or"
         )
+    return cf.makeCondition([delivered("issuedQuantity"), delivered("receivedQuantity")], "or")
+}
+function notBilledOrderIds(orderType) {
+    let find = ec.entity
+        .find("marble.order.OrderItemDeliveryBilling")
+        .condition("partStatusId", "in", DELIVERY_STATUSES)
+        .selectField("orderId,entryDate")
+        .distinct(true)
+        .orderBy("-entryDate,-orderId")
+        .limit(NOT_BILLED_CAP + 1)
+    const kind = kindCondition(orderType)
+    if (kind) find = find.condition(kind)
     const ids = find
-        .condition(cf.makeCondition([delivered("issuedQuantity"), delivered("receivedQuantity")], "or"))
+        .condition(deliveredCondition())
         .list()
         .map(row => row.orderId)
     if (ids.length > NOT_BILLED_CAP) {
-        if (quiet) return ids
         ec.message.addMessage(
             `More than ${NOT_BILLED_CAP} orders are delivered and not billed; the newest ${NOT_BILLED_CAP} by entry date are listed`,
             "warning"
@@ -114,7 +118,7 @@ function notBilledOrderIds(orderType, quiet = false) {
 }
 
 // The list's conditions beyond its find fields (null for none), from the request's or a saved find's parameters
-function condition(parameters, counting = false) {
+function condition(parameters) {
     const p = parameters || {}
     const parts = []
     if (p.onlyLate === "true") {
@@ -126,13 +130,10 @@ function condition(parameters, counting = false) {
             )
         )
     }
+    // not placed yet: a quote's draft, never an accepted quote under change
+    if (p.notPlaced === "true") parts.push(cf.makeCondition("placedDate", "is-null", null))
     if (p.notBilled === "true") {
-        // counting: past the cap the count is marked (queueLinks) and the list's warning is left to the list
-        const ids = notBilledOrderIds(p.orderType, counting)
-        if (counting && ids.length > NOT_BILLED_CAP) {
-            ec.context.put("marbleNotBilledCapped", true)
-            ids.length = NOT_BILLED_CAP
-        }
+        const ids = notBilledOrderIds(p.orderType)
         // no order: a condition nothing matches
         parts.push(cf.makeCondition("orderId", "in", ids.length ? ids : ["_NA_"]))
     }
@@ -146,7 +147,7 @@ function condition(parameters, counting = false) {
 }
 
 // The order parts a queue finds, as the list finds them (its find fields, the role filters and the conditions above)
-function queueFind(formListFindId, counting = false) {
+function queueFind(formListFindId) {
     return listFind.queueFind("mantle.order.OrderPartFindView", formListFindId, {
         skipFields: SKIP_FIELDS,
         keyFields: "orderId,orderPartSeqId",
@@ -154,16 +155,27 @@ function queueFind(formListFindId, counting = false) {
             const type = String(p.orderType ?? "").toLowerCase()
             if (type === "sales") find = find.condition("vendorRoleTypeId", "OrgInternal")
             if (type === "purchase") find = find.condition("customerRoleTypeId", "OrgInternal")
-            return find.condition(condition(p, counting))
+            return find.condition(condition(p))
         }
     })
 }
 
-// A queue's count: the parts its find names; a billing queue past the cap of its orders says so ("5000+")
+// A queue's count: the order parts its find names. A billing queue (notBilled) is counted on the delivered-not-billed view
+// itself, its distinct order parts in one query with the saved find's fields the view has (the part's status) and its kind:
+// exact, with no list of ids (the list itself names the newest NOT_BILLED_CAP orders)
 function queueCount(formListFindId) {
-    ec.context.put("marbleNotBilledCapped", false)
-    const count = queueFind(formListFindId, true).count()
-    return ec.context.get("marbleNotBilledCapped") ? count + "+" : count
+    const p = listFind.findParameters(formListFindId)
+    if (p.notBilled !== "true") return queueFind(formListFindId).count()
+    return listFind
+        .queueFind("marble.order.OrderItemDeliveryBilling", formListFindId, {
+            skipFields: SKIP_FIELDS,
+            keyFields: "orderId,orderPartSeqId",
+            more(parameters, find) {
+                const kind = kindCondition(parameters.orderType)
+                return (kind ? find.condition(kind) : find).condition(deliveredCondition())
+            }
+        })
+        .count()
 }
 
 // The queues as links: {id, label, count (null when not counted), active}
