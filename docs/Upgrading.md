@@ -59,8 +59,9 @@ Round 2 moved the last direct writes of the ledger, parties, catalog, work and s
 - Find Customer's New Person Customer and Sales Account need `SALES_ACCOUNT_EDIT` (Sell's and Full's): they look for a
   likely duplicate first, and a user without it is refused.
 - A party's roles are added and removed by the permission of the role's kind: `PEOPLE_HR_EDIT` for Employee, Contractor,
-  Applicant and Worker, `SALES_ACCOUNT_EDIT` for a customer's, `SUPPLIER_PROFILE_EDIT` for a supplier's or vendor's,
-  `CONTACT_ADMIN` for the rest; an internal organization's roles only by `ADMIN`. A party's setting is removed with
+  Applicant and Worker, `SALES_ACCOUNT_EDIT` for a customer's, `SALES_TEAM_MANAGE` for a sales team, `SUPPLIER_PROFILE_EDIT`
+  for a supplier's or vendor's, `SHIPPING_CARRIER_EDIT` for a carrier, `CONTACT_ADMIN` for a directory's contact roles;
+  the Org* roles, an internal organization's roles and any other role only by `ADMIN`. A party's setting is removed with
   `CONTACT_ADMIN`.
 - Catalog categories, features and feature groups need `PRODUCT_CATALOG_EDIT`, and a shared one (owned by none)
   `PRODUCT_CATALOG_ADMIN`.

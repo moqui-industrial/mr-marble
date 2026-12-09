@@ -102,7 +102,8 @@ Period of a fiscal year has **Close year** (`C`): `close#Year`, a result per per
 
 - **Product moves once.** New Mantle `WarehouseTaskServices.move#ProductStock` (`ProductMoves.js`): the plan (each
   asset and its quantity) is fixed at the first run and kept under the operation key in its own transaction before any
-  move; a retry runs the same plan, each `move#Stock` answering its first result. Quick Move and Select Asset call it.
+  move; a retry runs the same plan, each `move#Stock` answering its first result, and a row's asset moved elsewhere since
+  is refused (`SOURCE_MOVED`, `move#Stock`'s `checkSource`). Quick Move and Select Asset call it.
 - **A new task.** In a project, one who works in it (`get#ProjectAccess` update: a member or a manager, never a client,
   as BOSS Projects' quick add); of no project, a personal task (owner or assignee) or a manager of its owner's
   organization; under a parent, one who may change the parent. `create#SimpleTask` runs the same check.
@@ -117,9 +118,11 @@ Period of a fiscal year has **Close year** (`C`): `close#Year`, a result per per
   `store#ShipmentBoxType` (a retirement too) and `store#CarrierShipmentMethod` (not a removal). BOSS's Locations, Box
   types and Carriers read models now carry the stamp and their edit forms post it; Mantle's `WarehouseFacilities` and
   `WarehousePacking` specs post it on their changes.
-- **Roles.** Added (`ensure#PartyRole`, a person's call) and removed by the role's kind: employment's `PEOPLE_HR_EDIT`,
-  sales `SALES_ACCOUNT_EDIT`, supplier `SUPPLIER_PROFILE_EDIT`, else `CONTACT_ADMIN`; `OrgInternal` and an internal
-  organization's roles `ADMIN`'s only. Mantle's own callers (a hire, an onboarding) pass.
+- **Roles.** Added (`ensure#PartyRole`, a person's call) and removed by the role's kind, deny by default: employment's
+  `PEOPLE_HR_EDIT`, sales accounts' `SALES_ACCOUNT_EDIT`, `SalesTeam` `SALES_TEAM_MANAGE`, suppliers' and vendors'
+  `SUPPLIER_PROFILE_EDIT`, `Carrier` `SHIPPING_CARRIER_EDIT`, a directory's contact roles `CONTACT_ADMIN`; `OrgInternal`,
+  an internal organization's roles and every role not listed (the other Org* roles, `OrgAccountingTemplate`) `ADMIN`'s
+  only. Mantle's own callers (a hire, an onboarding) pass.
 - **Catalog rollup.** Checked on both categories: a shared parent's tree needs `PRODUCT_CATALOG_ADMIN`.
 - **Party Time.** `find#TimeEntries` takes the facility, position class, rate type and Mod filters and sorts by every
   column the list offers; the list applies them all.
