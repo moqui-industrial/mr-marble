@@ -97,11 +97,10 @@ along with this software (see the LICENSE.md file). If not, see
             </field>
 
             <field name="assetList"><default-field title="Product">
-                <section-iterate name="AssetListSection" list="assetList" entry="assetProduct"><widgets><container>
-                    <label text="ATP ${ec.l10n.format(assetProduct.availableToPromiseTotal, null)} QOH ${ec.l10n.format(assetProduct.quantityOnHandTotal, null)}"/>
-                    <link url="editProduct" text="ProductNameTemplate" text-map="assetProduct"
-                            link-type="anchor" parameter-map="{productId:assetProduct.productId}"/>
-                </container></widgets></section-iterate>
+                <!-- a label per product, not a container of links: a container node in a list cell draws nothing in the TUI -->
+                <section-iterate name="AssetListSection" list="assetList" entry="assetProduct"><widgets>
+                    <label type="div" text="ATP ${ec.l10n.format(assetProduct.availableToPromiseTotal, null)} QOH ${ec.l10n.format(assetProduct.quantityOnHandTotal, null)} ${ec.resource.expand('ProductNameTemplate', '', assetProduct)}"/>
+                </widgets></section-iterate>
             </default-field></field>
 
             <field name="assetId"><header-field title="Asset"><drop-down allow-empty="true">
