@@ -1,8 +1,8 @@
 # Codes and keys
 
-Marble ERP is made to be used from the keyboard: type a record's code and id anywhere, go to a list with two keys, and
-create a record from any screen. All of it works the same in the browser client (`/qapps/marble`) and in the terminal
-(`moqui tui`), in either key scheme (Modern or Classic).
+Marble ERP is made to be used from the keyboard: type a record's code and id anywhere, go to a list with two keys,
+act on a record with one, and create a record from any screen. All of it works the same in the browser client
+(`/qapps/marble`) and in the terminal (`moqui tui`), in either key scheme (Modern or Classic).
 
 ## Record codes
 
@@ -57,6 +57,110 @@ seconds for the next key and lists the choices on the message line (`/`, `g` or 
 is the current app its keys come before another app's of the same key: with IronStone BOSS installed, Commons' global
 `g c` (Contacts), `g k` (Tasks), `g l` (Calendar), `g f` (Files) and `g n` (Notes) are Marble's here, and its `g h`
 and `g v` stay. `?` in the browser and F1 in the terminal list the keys of the screen you are on.
+
+## Record action keys
+
+Every action of a record screen is a button with its key on it. Press the key with the focus anywhere but in a text
+field: a link is followed, a dialog opens, and an action that cannot be taken back asks first, as a click would. A
+capital is the letter with Shift. Inside an open dialog its own keys act. The browser's `?` lists them under "This
+screen"; the terminal shows them on the key line (`h=Hold`), in F1, and first in F10. Plain HTML (`/apps/marble`) gives
+them to the browser as access keys.
+
+One letter is one action, the same on every record that has it. These letters mean the same everywhere in Marble:
+
+| Key | Action | Its name on a record |
+| --- | --- | --- |
+| `a` | Approve | Approve (order, budget), Authorize (return), Activate (product), Release (BOM, production order) |
+| `u` | Undo the last step | Un-approve (order), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction) |
+| `U` | Reinstate | Reinstate (a cancelled invoice) |
+| `x` | Cancel or close | Close (order, budget, period), Cancel (invoice, payment, return, shipment, production order, budget draft), Discontinue (product) |
+| `X` | Cancel for good | Cancel with payments (invoice), Void (payment), Obsolete (product) |
+| `h` | Hold | Hold (order, asset, production order) |
+| `r` | Release a hold | Release (order), Release hold (asset), Release credit hold (customer), Resume (production order) |
+| `p` | PDF or print | PDF (order, invoice), Statement PDF, Check PDF, RMA, Pick |
+| `l` | Email | Email (order), Past due email (invoice), Email RMA (return) |
+| `S` | Send | Send (invoice), Sent (order) |
+| `i` | Invoice from it | Invoice (order), Draft bill (receipt), Bill project |
+| `d` | Ship | Shipment (order), Ship (shipment) |
+| `w` | Receive | Receive (order), Receive all (receipt), Open receipt (Receive Purchase) |
+| `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview) |
+| `R` | Reverse | Reverse (transaction), Refund (payment), Credit memo (invoice) |
+| `E` | Edit | Edit (asset, facility, BOM, run, task), Correct description (posted transaction) |
+| `L` | Add line | Add line (invoice, transaction, budget) |
+| `J` | Adjust | Adjust (invoice), Adjust stock (asset) |
+| `y` | Clone | Clone (order, product, store, task, project) |
+| `z` | Audit log | Audit log |
+
+The other letters mean one action within a part of Marble, and may mean another in another part:
+
+| Key | Orders and money | Stock and production | Catalog and stores | Work |
+| --- | --- | --- | --- | --- |
+| `b` | New bill | Pack (the Pack screen) | New supplier price | |
+| `m` | Propose change (order) | Move (asset) | | Assign to me |
+| `q` | Quick items (order) | Quarantine (asset) | | |
+| `t` | | Tracking (shipment) | | Timer |
+| `B` | Buying profile (supplier) | Rates & Labels (pack) | | |
+| `C` | Close remainder (return) | Complete (pack, production order) | | |
+| `D` | Find duplicates (party) | Un-ship, Un-deliver (shipment) | | Set due |
+| `F` | | Finish (pick, receipt) | | |
+| `G` | Generate fiscal periods | Start (production order) | | |
+| `H` | | Change holder (asset) | | |
+| `I` | Assign to organization (GL account) | New meter reading (asset) | | Reassign (task) |
+| `M` | | Short pick (shipment) | | Move to project (task) |
+| `O` | Decide exception (return) | | | |
+| `P` | Place (order), Post (transaction) | New run (BOM) | | |
+| `Q` | Revise (budget) | | | To request (task) |
+| `T` | Terms (supplier), Credit limit (customer) | TX entries (asset) | | Make task (request) |
+| `V` | | Validate (BOM), Preview Picklists | | |
+| `W` | | Weigh (pack) | | Clock in (task) |
+| `Y` | Record payment (invoice) | | | |
+
+The keys a client keeps for itself are never an action's: `c`, `e`, `f`, `g`, `j`, `k`, `n`, `N`, `o`, `s`, `v`, `?`,
+`[`, `]`, the digits and the terminal's symbols. `moqui lint --screens` reports a key on a screen that would never act.
+
+## Lists
+
+A list opens one line a row, with its queues above it (To approve, Held, Unpaid, Overdue, ...) and a quick filter
+beside New that takes an id, a reference or a party's name.
+
+| Keys | On a focused row (browser and terminal) |
+| --- | --- |
+| Up, Down (`k`, `j`) | The row before and after; Home and End the first and last |
+| Enter | Open the row's record; in the terminal's Classic scheme Enter edits a row with fields, and Right opens it |
+| `e` | Edit the row |
+| Space | Select the row; `*` in the terminal selects all |
+| `f` | The list's find |
+
+In the browser, Tab or a click on a row starts the row keys; they never act while a field in the row has the focus.
+The selected rows' actions (Approve, Hold, Close, ...) are buttons on the selection bar, each row reporting its own
+result; in the terminal they are buttons after the list, and in F10. From 1280 px the main lists (orders, invoices, payments,
+shipments, products, parties, returns, tasks) open a record beside the list in a peek, and Up and Down walk it.
+
+## Next and previous record
+
+A record opened from a list keeps the list's page: `[` and `]` open the record before and after it, on the same tab,
+and the header (browser) or title line (terminal) says where it is (`5 of 212`). Past the page's first or last row a
+message says so. Another screen, or the list found, sorted or paged again, ends the walk.
+
+## Dialogs and entry rows
+
+A dialog's first field has the focus and Enter submits it. Some dialogs stay open after a save, for a run of entries:
+Add line on a journal entry and a budget, and New supplier price on a product, which keeps its supplier, customer and
+currency for the next one. The list behind shows the new row; Esc ends the run.
+
+The lines of an order, a receipt and a product's prices end with an entry row: type the product (or price), the
+quantity, Enter, and the line is added. Where Marble reviews before it posts (Post on a journal entry, Apply on a
+settlement, Settle on a return, Preview Picklists), the review comes back in the same dialog in the browser; in the
+terminal the page says a review is waiting, and the action's key opens it.
+
+## In the terminal
+
+The keys above work in both terminal key schemes, Modern and Classic (5250 style), which are the user's choice or the
+theme's, never Marble's. What differs between them is the terminal's own: Back is Backspace in Modern and F3 in
+Classic, Esc with nothing open is the palette in Modern, PgUp and PgDn are also F7 and F8 in Classic, and on a list row
+Classic's Enter edits a row with fields. F10 lists every action of the screen, the selected rows' and the focused row's
+included, so an action is reachable even where its key is taken. Designed for 132 × 43; usable at 80 × 24, where a
+list shows its first columns and Shift+Right brings the rest. F9 shows the menu; it starts closed for a Marble user.
 
 ## Palette actions
 
