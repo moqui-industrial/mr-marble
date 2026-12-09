@@ -20,27 +20,32 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editFeature"><default-response url="../../Feature/EditFeature"/></transition>
     <transition name="editCategory"><default-response url="../../Category/EditCategory"/></transition>
 
-    <transition name="updateFeatureGroup"><service-call name="update#mantle.product.feature.ProductFeatureGroup"/>
-        <default-response url="."/></transition>
+    <!-- the group's master data and links through Mantle (store#CatalogMaster) -->
+    <transition name="updateFeatureGroup"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productFeatureGroupId,description,ownerPartyId,lastUpdatedStamp', {kind:'featureGroup', operation:'update'})"/>
+        <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="createProductCategoryFeatGrpAppl"><service-call name="create#mantle.product.feature.ProductCategoryFeatGrpAppl"/>
-        <default-response url="."/></transition>
-    <transition name="updateProductCategoryFeatGrpAppl"><service-call name="update#mantle.product.feature.ProductCategoryFeatGrpAppl"/>
-        <default-response url="."/></transition>
+    <transition name="createProductCategoryFeatGrpAppl"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productFeatureGroupId,fromDate,thruDate,applTypeEnumId', {kind:'categoryFeatureGroup'})"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateProductCategoryFeatGrpAppl"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productFeatureGroupId,fromDate,thruDate,applTypeEnumId', {kind:'categoryFeatureGroup'})"/>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition name="createProductFeatureGroupAppl">
         <actions>
             <!-- the browser posts repeated values as an array, the TUI one comma-joined string, one choice a single value -->
             <set field="featureIdList" from="Array.isArray(productFeatureId) ? productFeatureId : String(productFeatureId ?? '').split(',').filter(it => it)"/>
             <iterate list="featureIdList" entry="curId">
-                <service-call name="create#mantle.product.feature.ProductFeatureGroupAppl"
-                        in-map="{productFeatureId:curId, productFeatureGroupId:productFeatureGroupId, fromDate:fromDate}"/>
+                <service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+                        in-map="{kind:'groupFeature', productFeatureId:curId, productFeatureGroupId:productFeatureGroupId, fromDate:fromDate || null}"/>
             </iterate>
         </actions>
-        <default-response url="."/>
+        <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="updateProductFeatureGroupAppl"><service-call name="update#mantle.product.feature.ProductFeatureGroupAppl"/>
-        <default-response url="."/></transition>
+    <transition name="updateProductFeatureGroupAppl"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productFeatureGroupId,productFeatureId,fromDate,thruDate,sequenceNum', {kind:'groupFeature'})"/>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition-include name="getCategoryList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
@@ -59,6 +64,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container-row><row-col lg="6">
             <form-single name="EditFeatureGroupForm" map="featureGroup" transition="updateFeatureGroup">
                 <field name="productFeatureGroupId"><default-field title="ID"><display/></default-field></field>
+                <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
                 <field name="description"><default-field><text-line size="60"/></default-field></field>
                 <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
             </form-single>
