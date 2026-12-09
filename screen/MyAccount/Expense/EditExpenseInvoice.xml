@@ -28,18 +28,21 @@ along with this software (see the LICENSE.md file). If not, see
         </if>
     </always-actions>
 
-    <!-- only what the screen offers: its description while the invoice is incoming, and submit or cancel it -->
+    <!-- only what the screen offers: its description while the invoice is incoming; submit or cancel it through Mantle's
+        humanres.ExpenseServices.submit#ExpenseInvoice (an expense claim by submit#Claim and decide#Claim, a project expense invoice
+        by its own person while a draft), not a direct status write, which an employee could not take on to finance's approval
+        (request#PayableApproval needs PAYABLE_EDIT) -->
     <transition name="updateInvoice">
         <actions>
             <if condition="invoice.statusId != 'InvoiceIncoming'"><return error="true" message="Invoice #${invoiceId} is no longer open for changes"/></if>
-            <if condition="statusId &amp;&amp; !['InvoiceReceived', 'InvoiceCancelled'].includes(statusId)">
-                <return error="true" message="An expense invoice is submitted or cancelled here"/></if>
-            <set field="invoiceChange" from="{invoiceId:invoiceId}"/>
-            <if condition="description != null"><set field="invoiceChange.description" from="description"/></if>
-            <if condition="statusId"><set field="invoiceChange.statusId" from="statusId"/></if>
-            <service-call name="update#mantle.account.invoice.Invoice" in-map="invoiceChange"/>
+            <if condition="description != null">
+                <service-call name="update#mantle.account.invoice.Invoice" in-map="{invoiceId:invoiceId, description:description}"/></if>
         </actions>
-        <default-response url="."/></transition>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="submitInvoice"><service-call name="mantle.humanres.ExpenseServices.submit#ExpenseInvoice" in-map="{invoiceId:invoiceId, action:'submit'}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="cancelInvoice"><service-call name="mantle.humanres.ExpenseServices.submit#ExpenseInvoice" in-map="{invoiceId:invoiceId, action:'cancel'}"/>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="createProjectInvoiceItems">
         <actions>
             <if condition="invoice.statusId != 'InvoiceIncoming'"><return error="true" message="Invoice #${invoiceId} is no longer open for changes"/></if>
@@ -58,10 +61,10 @@ along with this software (see the LICENSE.md file). If not, see
     <widgets>
         <context record-entity="mantle.account.invoice.Invoice" record-id="${invoiceId}" title="Expense invoice ${invoiceId}"/>
         <section name="SubmitInvoiceSection" condition="invoice.statusId == 'InvoiceIncoming' &amp;&amp; !toDecimal(invoiceTotal ?? 0).isZero()"><widgets>
-            <link url="updateInvoice" text="Submit Invoice" parameter-map="{invoiceId:invoiceId, statusId:'InvoiceReceived'}"/>
+            <link url="submitInvoice" text="Submit Invoice" link-type="hidden-form" parameter-map="{invoiceId:invoiceId}"/>
         </widgets></section>
         <section name="CancelInvoiceSection" condition="invoice.statusId == 'InvoiceIncoming'"><widgets>
-            <link url="updateInvoice" text="Cancel Invoice" parameter-map="{invoiceId:invoiceId, statusId:'InvoiceCancelled'}"/>
+            <link url="cancelInvoice" text="Cancel Invoice" link-type="hidden-form" parameter-map="{invoiceId:invoiceId}" confirmation="Cancel invoice ${invoiceId}?"/>
             <container-dialog id="WorkerInvoiceDialog" button-text="Invoice Time" width="700">
                 <form-single name="WorkerInvoice" transition="createProjectInvoiceItems">
                     <field name="workerPartyId" from="partyId"><default-field><hidden/></default-field></field>

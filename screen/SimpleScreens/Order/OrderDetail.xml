@@ -896,16 +896,18 @@ along with this software (see the LICENSE.md file). If not, see
                     <container id="PartFacilityContact">
                         <render-mode><text type="tui" location="component://mr-marble/template/party/ContactInfo.tui.fancy"/><text type="html,vuet,qvt" location="component://mr-marble/template/party/ContactInfo.html.fancy"/></render-mode>
                     </container>
-                    <section-iterate name="OrderPartRoleSection" list="orderPartInfo.orderPartPartyList" entry="orderPartParty"><widgets>
-                        <container>
-                            <link url="deleteOrderPartParty" text="X" link-type="hidden-form-link"
-                                    parameter-map="{orderId:orderPartParty.orderId, orderPartSeqId:orderPartParty.orderPartSeqId,
-                                        partyId:orderPartParty.partyId, roleTypeId:orderPartParty.roleTypeId}"/>
-                            <label text="${orderPartParty.description}: " type="strong"/>
-                            <label text="PartyNameTemplate" text-map="orderPartParty" type="span"/>
-                            <!-- TODO: would be nice to have a general editParty screen to link to from here and elsewhere -->
-                        </container>
-                    </widgets></section-iterate>
+                    <!-- the part's other parties, a row each: one line in the terminal, where a container's labels stack -->
+                    <section name="OrderPartRolesSection" condition="orderPartInfo.orderPartPartyList?.length"><widgets>
+                        <form-list name="OrderPartRoles" list="orderPartInfo.orderPartPartyList" skip-form="true" paginate="false">
+                            <field name="description"><default-field title="Role"><display/></default-field></field>
+                            <field name="partyId"><default-field title="Party">
+                                <link url="editParty" text="PartyNameTemplate" link-type="anchor" parameter-map="{partyId:partyId}"/></default-field></field>
+                            <field name="remove"><default-field title="">
+                                <link url="deleteOrderPartParty" text="Remove" link-type="hidden-form-link"
+                                        parameter-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, partyId:partyId, roleTypeId:roleTypeId}"/>
+                            </default-field></field>
+                        </form-list>
+                    </widgets></section>
                 </row-col>
                 <row-col lg="7">
                     <!-- Payment Information -->
@@ -1259,6 +1261,13 @@ along with this software (see the LICENSE.md file). If not, see
                     <conditional-field condition="itemEditable" title="Qty"><text-line size="5"/></conditional-field>
                     <default-field title="Qty"><display format="#,##0.###"/></default-field>
                 </field>
+                <field name="unitAmount" align="right" print-width="11" print-width-type="characters">
+                    <conditional-field condition="itemEditable" title="Price"><text-line size="8" format="#,##0.00#"/></conditional-field>
+                    <default-field title="Price"><display currency-unit-field="orderHeader.currencyUomId"/></default-field>
+                </field>
+                <field name="itemTotal" from="orderItemTotalOut.itemTotal" align="right" print-width="10" print-width-type="characters"><default-field title="Amount">
+                    <display currency-unit-field="orderHeader.currencyUomId"/></default-field></field>
+                <!-- the reasons after the amount: blank unless the row is being edited -->
                 <field name="quantity_changeReason" print-width="10" print-width-type="characters">
                     <conditional-field title="Qty Reason" condition="itemEditable">
                         <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
@@ -1266,17 +1275,11 @@ along with this software (see the LICENSE.md file). If not, see
                     </conditional-field>
                     <default-field title="Qty Reason"><display text=" "/></default-field>
                 </field>
-                <field name="unitAmount" align="right" print-width="11" print-width-type="characters">
-                    <conditional-field condition="itemEditable" title="Price"><text-line size="8" format="#,##0.00#"/></conditional-field>
-                    <default-field title="Price"><display currency-unit-field="orderHeader.currencyUomId"/></default-field>
-                </field>
                 <field name="priceOverrideReason" from="null" print-width="12" print-width-type="characters">
                     <conditional-field title="Price Reason" condition="itemEditable" tooltip="Why an entered price replaces the calculated one">
                         <text-line size="14"/></conditional-field>
                     <default-field title="Price Reason"><display text=" "/></default-field>
                 </field>
-                <field name="itemTotal" from="orderItemTotalOut.itemTotal" align="right" print-width="10" print-width-type="characters"><default-field title="Amount">
-                    <display currency-unit-field="orderHeader.currencyUomId"/></default-field></field>
                 <field name="reservedQuantity" align="right" print-width="8" print-width-type="characters"><default-field title="Reserved">
                     <display format="#,##0.###" style="${reservedShort ? 'text-danger' : ''}"/></default-field></field>
                 <field name="itemQuantityShipped" align="right" print-width="7" print-width-type="characters"><conditional-field title="Shipped" condition="isProductItemType">

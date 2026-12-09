@@ -462,13 +462,14 @@ along with this software (see the LICENSE.md file). If not, see
         </container>
         <container id="ShipmentDocumentActions" style="m-action-row">
             <section name="OutgoingTransferSection" condition="isOutgoing || isTransfer"><widgets>
+                <!-- the downloads first, then the qz print buttons (browser only): an empty tui text between links breaks the terminal's line of links -->
                 <link url="ShipmentPick.pdf" text="Pick" icon="fa fa-download" shortcut="p" style="${['ShipScheduled', 'ShipPicked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
-                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentPick?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Pick</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
                 <link url="ShipmentPack.pdf" text="Pack" icon="fa fa-download" style="${['ShipShipped', 'ShipPacked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
-                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentPack?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Pack</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
                 <link url="ShipmentByPackage.pdf" text="Package##Shipment" icon="fa fa-download" style="${['ShipScheduled', 'ShipPicked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
-                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentByPackage?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Package</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
                 <link url="ShipmentInsert.pdf" text="Insert" icon="fa fa-download" style="${['ShipShipped', 'ShipPacked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
+                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentPick?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Pick</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
+                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentPack?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Pack</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
+                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentByPackage?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Package</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
                 <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentInsert?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Insert</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
             </widgets></section>
             <link url="requestShipmentLabels" text="Get Labels" condition="isIncoming &amp;&amp; shipment.statusId == 'ShipScheduled' &amp;&amp; shippingGatewayConfigId &amp;&amp; !hasAllLabels"/>
@@ -581,14 +582,15 @@ along with this software (see the LICENSE.md file). If not, see
                 </container>
             </widgets></section>
 
-            <container type="dl" style="dl-horizontal">
-                <label text="Store" type="dt" condition="productStore != null"/>
-                <label text="${productStore.productStoreId}: ${productStore.storeName}" type="dd" condition="productStore != null"/>
-                <label text="Shipping Gateway" type="dt" condition="shippingGatewayConfig != null"/>
-                <label text="${shippingGatewayConfig.description}" type="dd" condition="shippingGatewayConfig != null"/>
-                <label text="Order Ship By" type="dt"/>
-                <label text="${orderCarrierShipmentMethod?.description ? orderCarrierShipmentMethod.description : (orderCarrierDetail ? orderCarrierDetail.pseudoId : 'N/A') + ' ' + (orderShipmentMethodEnum ? orderShipmentMethodEnum.description : 'None')}" type="dd"/>
-            </container>
+            <!-- label and value on a line in both clients (a dl's dt and dd are a line each in the terminal) -->
+            <form-single name="ShipmentStoreInfo">
+                <field name="productStoreId"><conditional-field title="Store" condition="productStore != null">
+                    <display text="${productStore.productStoreId}: ${productStore.storeName}" also-hidden="false"/></conditional-field></field>
+                <field name="shippingGatewayConfigId"><conditional-field title="Shipping Gateway" condition="shippingGatewayConfig != null">
+                    <display text="${shippingGatewayConfig.description}" also-hidden="false"/></conditional-field></field>
+                <field name="orderShipBy"><default-field title="Order Ship By">
+                    <display text="${orderCarrierShipmentMethod?.description ? orderCarrierShipmentMethod.description : (orderCarrierDetail ? orderCarrierDetail.pseudoId : 'N/A') + ' ' + (orderShipmentMethodEnum ? orderShipmentMethodEnum.description : 'None')}" also-hidden="false"/></default-field></field>
+            </form-single>
 
             <!-- Main/Header Form -->
             <form-single name="EditShipment" transition="updateShipment" map="shipment">

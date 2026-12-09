@@ -43,6 +43,12 @@ along with this software (see the LICENSE.md file). If not, see
                 in-map="{partyId:partyId}" out-map="context"/>
 
         <set field="hasRatePermission" from="ec.user.hasPermission('TIME_ENTRY_RATE')"/>
+        <!-- the rates only to whoever may read them (MR-Upgrade §6.1): client rates to one who manages money (check#Money); the worker
+            rates of an employee are their pay, to PAYROLL_VIEW (get#PayRateAccess), a contractor's to one who manages money -->
+        <service-call name="mantle.work.ProjectBillingServices.check#Money" in-map="{need:'none'}" out-map="moneyAccess"/>
+        <service-call name="mantle.humanres.EmploymentServices.get#PayRateAccess" in-map="{partyIdList:[partyId]}" out-map="payAccess"/>
+        <set field="showClientRates" from="!!moneyAccess.managesMoney"/>
+        <set field="showWorkerRates" from="Array.from(payAccess.employeePartyIds || []).includes(partyId) ? !!payAccess.canViewPay : !!moneyAccess.managesMoney"/>
     </actions>
     <widgets>
         <section name="ClockInOutSection"><actions>
@@ -92,9 +98,9 @@ along with this software (see the LICENSE.md file). If not, see
         <dynamic-dialog id="AddTimeDialogDyn" button-text="Record Time" transition="EditTimeEntry"
                 parameter-map="{partyId:partyId, timeEntryId:''}"/>
 
-        <link url="resetAndGetTimeEntryRates" text="Auto Update Rates" parameter-map="{partyId:partyId}"/>
+        <link url="resetAndGetTimeEntryRates" text="Auto Update Rates" parameter-map="{partyId:partyId}" condition="showClientRates"/>
 
-        <container-dialog id="WorkerInvoiceDialog" button-text="Worker Invoice" width="700">
+        <container-dialog id="WorkerInvoiceDialog" button-text="Worker Invoice" width="700" condition="showWorkerRates">
             <form-single name="WorkerInvoice" transition="createWorkerInvoiceItems">
                 <field name="partyId"><default-field><hidden/></default-field></field>
                 <field name="workerPartyId" from="partyId"><default-field><hidden/></default-field></field>
@@ -179,26 +185,26 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display-entity entity-name="moqui.basic.Enumeration" key-field-name="enumId"/></default-field>
             </field>
 
-            <field name="clientHourRate"><default-field title="Client Hour Rate"><display format="0.00#"/></default-field></field>
-            <field name="rateAmountId"><default-field title="Client Hour Calc">
+            <field name="clientHourRate"><conditional-field condition="showClientRates" title="Client Hour Rate"><display format="0.00#"/></conditional-field></field>
+            <field name="rateAmountId"><conditional-field condition="showClientRates" title="Client Hour Calc">
                 <display-entity text="C: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
-            </default-field></field>
-            <field name="vendorHourRate"><default-field title="Worker Hour Rate"><display format="0.00"/></default-field></field>
-            <field name="vendorRateAmountId"><default-field title="Worker Hour Calc">
+            </conditional-field></field>
+            <field name="vendorHourRate"><conditional-field condition="showWorkerRates" title="Worker Hour Rate"><display format="0.00"/></conditional-field></field>
+            <field name="vendorRateAmountId"><conditional-field condition="showWorkerRates" title="Worker Hour Calc">
                 <display-entity text="W: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
-            </default-field></field>
+            </conditional-field></field>
 
             <field name="pieceRateTypeEnumId"><default-field title="Piece Rate Type">
                 <display-entity entity-name="moqui.basic.Enumeration" key-field-name="enumId"/></default-field></field>
 
-            <field name="clientPieceRate"><default-field title="Client Piece Rate"><display format="0.00#"/></default-field></field>
-            <field name="pieceRateAmountId"><default-field title="Client Piece Calc">
+            <field name="clientPieceRate"><conditional-field condition="showClientRates" title="Client Piece Rate"><display format="0.00#"/></conditional-field></field>
+            <field name="pieceRateAmountId"><conditional-field condition="showClientRates" title="Client Piece Calc">
                 <display-entity text="C: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
-            </default-field></field>
-            <field name="vendorPieceRate"><default-field title="Worker Piece Rate"><display format="0.00#"/></default-field></field>
-            <field name="vendorPieceRateAmountId"><default-field title="Worker Piece Calc">
+            </conditional-field></field>
+            <field name="vendorPieceRate"><conditional-field condition="showWorkerRates" title="Worker Piece Rate"><display format="0.00#"/></conditional-field></field>
+            <field name="vendorPieceRateAmountId"><conditional-field condition="showWorkerRates" title="Worker Piece Calc">
                 <display-entity text="W: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
-            </default-field></field>
+            </conditional-field></field>
 
             <field name="hasModifiedRates">
                 <header-field title="Mod" show-order-by="true"><drop-down allow-empty="true"><option key="Y"/><option key="N"/></drop-down></header-field>
@@ -228,20 +234,16 @@ along with this software (see the LICENSE.md file). If not, see
                         parameter-map="{partyId:partyId, timeEntryId:timeEntryId}"/></default-field>
             </field>
 
-            <form-list-column><field-ref name="fromDate"/><field-ref name="thruDate"/></form-list-column>
-            <form-list-column><field-ref name="hours"/><field-ref name="breakHours"/><field-ref name="pieceCount"/></form-list-column>
-            <form-list-column><field-ref name="clientPartyId"/><field-ref name="workEffortId"/>
-                <field-ref name="facilityId"/></form-list-column>
-            <form-list-column><field-ref name="workTypeEnumId"/><field-ref name="emplPositionClassId"/></form-list-column>
-            <!-- leave out by default, too cluttered, info available in the edit dialog
-            <form-list-column><field-ref name="rateTypeEnumId"/><field-ref name="clientHourRate"/><field-ref name="rateAmountId"/>
-                <field-ref name="vendorHourRate"/><field-ref name="vendorRateAmountId"/></form-list-column>
-            <form-list-column><field-ref name="pieceRateTypeEnumId"/><field-ref name="clientPieceRate"/><field-ref name="pieceRateAmountId"/>
-                <field-ref name="vendorPieceRate"/><field-ref name="vendorPieceRateAmountId"/></form-list-column>
-            <form-list-column><field-ref name="hasModifiedRates"/></form-list-column>
-            -->
+            <!-- by importance; the other fields are in the column picker -->
+            <form-list-column><field-ref name="fromDate"/></form-list-column>
+            <form-list-column><field-ref name="thruDate"/></form-list-column>
+            <form-list-column><field-ref name="hours"/></form-list-column>
+            <form-list-column><field-ref name="workEffortId"/></form-list-column>
+            <form-list-column><field-ref name="clientPartyId"/></form-list-column>
+            <form-list-column><field-ref name="workTypeEnumId"/></form-list-column>
+            <form-list-column><field-ref name="emplPositionClassId"/></form-list-column>
             <form-list-column><field-ref name="comments"/></form-list-column>
-            <form-list-column><field-ref name="invoiceId"/><field-ref name="vendorInvoiceId"/></form-list-column>
+            <form-list-column><field-ref name="invoiceId"/></form-list-column>
             <form-list-column><field-ref name="findButton"/></form-list-column>
         </form-list>
     </widgets>
