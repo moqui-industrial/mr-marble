@@ -263,6 +263,8 @@ feature(
             dashboard.output.includes('id="SavedFinds"') && dashboard.output.includes('id="RecentRecords"')
             dashboard.output.search(/Order\/FindOrder\?[^"]*formListFindId=SPEC_MA_FIND/) >= 0
             dashboard.output.includes("SPECMA placed")
+            // the whole app's headings and separators, which a group member's home leaves out with the areas it may not open
+            dashboard.output.includes(">Sales<") && dashboard.output.includes("Content: ")
             legacy.admin == false
             legacy.notHeld.length == 0
             legacy.dashboard.status == 200

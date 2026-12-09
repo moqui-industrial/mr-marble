@@ -130,7 +130,10 @@ Pages and Repositories), and the comment, milestone, commit, blog and compare sc
 updated and given a phone, the Organization screen's choice and All organizations, the gateways; Setup is refused a
 bank's files. Not ticked: the contact dialogs (their rows' pieces a line each in the terminal), a bank's lines (Setup
 adds a line, which needs no bank permission, and cannot reconcile; Money cannot open them), the agreement, time entry
-and payment dialogs not opened. Catalog, which the Setup menu also holds, is the other batch's.
+and payment dialogs not opened. Catalog, which the Setup menu also holds, is the other batch's. My Account and the
+Marble home as Work, Money, Full and an administrator: the account updated, an email added, a task's dialog; the home's
+headings and separators now follow the areas the user may open. Not ticked: the event, message, request, scheduled find,
+task and expense detail screens not opened.
 
 | Screen | Migrated | Validated |
 | --- | :-: | :-: |
@@ -145,37 +148,37 @@ and payment dialogs not opened. Catalog, which the Setup menu also holds, is the
 | `email/InvoicesPastDue` | [ ] | [ ] |
 | `email/OrderPlaced` | [ ] | [ ] |
 | `email/ShipmentShipped` | [ ] | [ ] |
-| `MyAccount` | [x] | [ ] |
-| `MyAccount/Expense` | [x] | [ ] |
+| `MyAccount` | [x] | TUI (Dec 9) |
+| `MyAccount/Expense` | [x] | TUI (Dec 9) |
 | `MyAccount/Expense/EditExpenseInvoice` | [x] | [ ] |
 | `MyAccount/Expense/EditExpenseInvoiceItems` | [x] | [ ] |
-| `MyAccount/Expense/FindExpenseInvoice` | [x] | [ ] |
-| `MyAccount/User` | [x] | [ ] |
-| `MyAccount/User/Account` | [x] | [ ] |
-| `MyAccount/User/Calendar` | [x] | [ ] |
+| `MyAccount/Expense/FindExpenseInvoice` | [x] | TUI (Dec 9) |
+| `MyAccount/User` | [x] | TUI (Dec 9) |
+| `MyAccount/User/Account` | [x] | TUI (Dec 9) |
+| `MyAccount/User/Calendar` | [x] | TUI (Dec 9) |
 | `MyAccount/User/Calendar/EventDetail` | [x] | [ ] |
-| `MyAccount/User/Calendar/MyCalendar` | [x] | [ ] |
-| `MyAccount/User/ContactInfo` | [x] | [ ] |
+| `MyAccount/User/Calendar/MyCalendar` | [x] | TUI (Dec 9) |
+| `MyAccount/User/ContactInfo` | [x] | TUI (Dec 9) |
 | `MyAccount/User/ContactInfo/UpdateContactInfo` | [x] | [ ] |
-| `MyAccount/User/GitAccess` | [x] | [ ] |
-| `MyAccount/User/Messages` | [x] | [ ] |
+| `MyAccount/User/GitAccess` | [x] | TUI (Dec 9) |
+| `MyAccount/User/Messages` | [x] | TUI (Dec 9) |
 | `MyAccount/User/Messages/EditMessage` | [x] | [ ] |
-| `MyAccount/User/Messages/FindMessage` | [x] | [ ] |
+| `MyAccount/User/Messages/FindMessage` | [x] | TUI (Dec 9) |
 | `MyAccount/User/Messages/MessageThread` | [x] | [ ] |
 | `MyAccount/User/Messages/MessageThread/SingleMessage` | [x] | [ ] |
-| `MyAccount/User/Notifications` | [x] | [ ] |
-| `MyAccount/User/Request` | [x] | [ ] |
+| `MyAccount/User/Notifications` | [x] | TUI (Dec 9) |
+| `MyAccount/User/Request` | [x] | TUI (Dec 9) |
 | `MyAccount/User/Request/EditRequest` | [x] | [ ] |
 | `MyAccount/User/Request/EditRequest/RequestCommentNested` | [x] | [ ] |
 | `MyAccount/User/Request/EditRequest/RequestCommentReply` | [x] | [ ] |
 | `MyAccount/User/Request/EditRequest/RequestCommentUpdate` | [x] | [ ] |
-| `MyAccount/User/Request/MyRequests` | [x] | [ ] |
-| `MyAccount/User/ScheduledFinds` | [x] | [ ] |
+| `MyAccount/User/Request/MyRequests` | [x] | TUI (Dec 9) |
+| `MyAccount/User/ScheduledFinds` | [x] | TUI (Dec 9) |
 | `MyAccount/User/ScheduledFinds/EditScheduledFind` | [x] | [ ] |
-| `MyAccount/User/Task` | [x] | [ ] |
-| `MyAccount/User/Task/MyTasks` | [x] | [ ] |
+| `MyAccount/User/Task` | [x] | TUI (Dec 9) |
+| `MyAccount/User/Task/MyTasks` | [x] | TUI (Dec 9) |
 | `MyAccount/User/Task/TaskDetail` | [x] | [ ] |
-| `MyAccount/User/TimeEntries` | [x] | [ ] |
+| `MyAccount/User/TimeEntries` | [x] | TUI (Dec 9) |
 | `SimpleScreens` | [x] | [ ] |
 | `SimpleScreens/Accounting` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Budget` | [x] | TUI (Dec 9) |
