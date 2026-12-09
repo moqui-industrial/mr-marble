@@ -77,6 +77,38 @@ Validated rows are done later in a browser by the same method, with the print ou
 
 Since Dec 5, 2026 a row is ticked Validated when its screen has had the screen pass of [MR-Upgrade.md](MR-Upgrade.md#7-work-plan), which includes that browser check.
 
+### The screen pass by area
+
+No row is ticked Validated yet: the batches of the MR Upgrade did items 1 to 4 and 7 of the pass, and items 5 and 6
+in part, but none exercised every form, dialog and action of its screens in the browser as a non-ADMIN member of the
+area's group. The table says what is done for each area, so that the next person runs item 5 (and 6 where it is
+partial) and ticks the rows. The pass's items: **1** writes through Mantle's rule-bearing services with the stale-edit
+stamp and an operation key; **2** layout (§5.3 finds, §5.4 records); **3** confirmations only on what cannot be undone;
+**4** the area's ports; **5** the browser as a non-ADMIN group member, every form; **6** the terminal at 132 × 43, and
+80 × 24 once; **7** `context`, code and keys. The detail is in each `impl-*.md`.
+
+| Area | 1 | 2 | 3 | 4 | 5 browser | 6 terminal | 7 | What is left |
+| --- | :-: | :-: | :-: | :-: | --- | --- | :-: | --- |
+| Finds (every area's find screen) | done | done | done | n/a | not | snapshots at both sizes | done | lists-a, lists-b: no column set under 1280 px |
+| Order (Find Order, Order Detail and its dialogs) | done | done | done | A | the hold and change walks as Sell and Buy users | walks at 132 × 43, snapshots at 80 × 24 | done | order notes and part parties direct; tier B (approval rules, quotes, resend); Sent's key to `S` (impl-docs) |
+| Invoice, Payment | done | done | done | A | the bill and settlement walks as Money users | the same walks | done | payment state and invoice header and line edits through `update#`; Void's key to `X` (impl-docs) |
+| Ledger (Transaction, GL account, period, budget, financial account, Org Settings, bank lines) | done | done | done | B | journal entry, reverse, keep-open lines and Close as a Money member | snapshots and agent at both sizes | done | Org Settings mappings, financial account and GL journal edits direct; Find Transaction's Post legacy |
+| Shipment (receiving, ship, pick, Un-Ship), Receive Purchase | done | done | done | A | receiving as a Stock user | the receiving walk, snapshots at both sizes | done | returns' and transfers' receipts legacy; the outgoing item boxes not flat |
+| Shipping (pack, picklists, pick faces) | done | partly | done | B | not | snapshots at both sizes | done | box types and carrier methods direct |
+| Asset | done | done | done | B | Find Asset's Hold and Asset Detail's Release as a Stock user | snapshots at both sizes | done | Physical Inventory selection; Asset Calendar's browser-only part |
+| Facility | done | done | done | n/a | not | snapshots at both sizes | done | facility products and locations direct; Facility Calendar's browser-only part |
+| Manufacturing (BOM, production order, legacy run) | done | done | done | B | BOM to production order as a Make user | snapshots at both sizes | done | legacy runs' writes direct by design (D6) |
+| Catalog | done | done | done | A, B | Edit Product's prices as a Setup user | 132 × 43 (Edit Product also 80 × 24) | done | category and feature master data direct |
+| Product Store | done | done | done | n/a (C) | not | 132 × 43 | done | a store's label, insurance, profile, wiki and remote fields direct |
+| Return | done | done | done | A, B | Edit Return and the RMA as a Sell user | snapshots at both sizes, Settle in agent | done | exceptions only decided here; labels and receipt by box are Warehouse's |
+| Customer, Supplier, Party | done | done | done | A, B | Edit Customer (Sell), Edit Supplier with its dialog and Prices (Buy) | snapshots at both sizes | done | roles' deletes and party notes direct; Edit Party not in the browser |
+| Project, Task, Request, HumanRes, My Account | in review | in review | in review | B | not | 132 × 43 and 80 × 24 as john.doe | in review | the projects batch (impl-projects); Project Summary's browser-only parts |
+| Wiki, Survey, Reports, Gateway, Vendor, Quick Search, `marble/` | n/a | finds only | n/a | C | not | walked at both widths (impl-terminal) | done | no record pass: tier C or nothing to port |
+
+Item 6 in the terminal batch's areas (Order, Accounting, Shipment, Catalog, Product Store, Return, Customer,
+Supplier, Party, Wiki, Survey, Gateway, Reports, Quick Search, `marble/`) walked every screen at 132 and 80 columns;
+in Asset, Facility, Shipping, Manufacturing and the work areas only the screens the batches changed were looked at.
+
 | Screen | Migrated | Validated |
 | --- | :-: | :-: |
 | `BasicHandheld/Warehouse` | [x] | [ ] |
