@@ -45,10 +45,24 @@ keys, `[` `]`, `g` and the palette codes were tried, and the refusals. Rows that
 | Edit Request | "Parties ()" | counted before the box | none: its one html render is a refusal |
 | Marble home | a group member saw headings and separators of areas they may not open ("Sales" empty, "Content:", lone " - ") | each shown with its area | MarbleAccess (Full keeps them) |
 
+## After the coordinator's follow-ups
+
+- **Bank lines.** Accounting › Payments › Bank Lines (`Accounting/Payment/BankLines.xml`), Bank Files' pattern: the lines,
+  their transitions and widgets moved to `template/account/BankLines.xml`, which Party › Payment Method › Transactions and
+  the new screen include; the new screen checks `check#BankAccess` read on every request (`PaymentMethodFiles.js
+  requireRead`), lists the readable bank accounts with no payment method (`bankAccountChoices`, shared with Bank Files) and
+  mounts the line's New Payment dialog. The Accounting home's bank account link and Find Payment's Checks & files menu go
+  there. Mantle (`8dfd8489`): a person's `create#`/`update#PaymentMethodTrans`, `upload#`/`import#OfxVersion1` and
+  `upload#`/`import#BaiVersion2` need `check#BankAccess` reconcile (EntityLib `personCall`, the `legacyEdit` stack rule).
+  Specs: mr-mantle AccountingBankReconciliation (banker adds; a contacts administrator and another organization's banker
+  refused a line and an import), mr-marble PaymentMethodFiles (Money adds and reconciles under Accounting; Setup's line
+  and another organization's Money user's refused). BOSS's AccountingBanking and the Mantle bank specs: 59 of 59.
+- **Gateways.** Full's (and ADMIN's): `MarbleGatewayConfig` (Gateway.xml, inherited) denied to Setup at the end of
+  `ZmeMarbleErpSetupPermissionData.xml`, with its registry row. MarbleAccess: Setup opens Party, not a gateway, and its
+  update is refused; Full's applies.
+
 ## Left
 
-- **Bank lines** (MR-Upgrade §11 Left): Money cannot open them, Setup adds lines without a bank permission and cannot
-  reconcile.
 - **BOSS's HTML comments** shown with their tags (§11 Left).
 - Project Summary's tabs leave out Milestones, Wiki Pages and Repositories (their `rootWorkEffortId` has no `from`, and
   adding one would put the project id in Create Milestone's id field).

@@ -812,11 +812,10 @@ the project billing services, and the generic order batch (new). Added in Mantle
 - **Money group and bank files.** Done: Accounting › Payments › Bank Files is Money's path to a bank's payment files,
   with the checks of Party › Payment Method › Files (one template), and Setup is denied both
   ([impl-r2-stock](impl-r2-stock.md)).
-- **Bank lines (round 2 terminal validation).** Money, which holds `BANK_RECONCILE`, cannot open a bank's lines: they are
-  only Party › Payment Method › Transactions, under Setup's Party area, and the Accounting home's bank account link answers
-  an entity authorization error. Setup opens them and adds a line (`create#PaymentMethodTrans` checks no permission, nor
-  does an OFX or BAI upload) but cannot reconcile one. The fix is Bank Files' pattern: an Accounting › Payments path to a
-  bank's lines behind `check#BankAccess`, and Mantle's line services checked for a person's call
+- **Bank lines.** Done after the round 2 terminal validation: Accounting › Payments › Bank Lines is Money's path to a bank's
+  lines (one template with Party › Payment Method › Transactions, behind `check#BankAccess` read), and the Accounting
+  home's bank account links there; Mantle's `create#`/`update#PaymentMethodTrans` and the OFX and BAI uploads and imports
+  need bank reconciliation in the bank's organization for a person's call, so Setup reads the lines and changes none
   ([impl-r2-val-b](impl-r2-val-b.md)).
 - **Comments of BOSS's in Marble.** A task's, request's and wiki page's comment BOSS writes is HTML; Marble shows its body
   as text, the tags included, in both clients (seven `label type="pre"` of the comment screens).

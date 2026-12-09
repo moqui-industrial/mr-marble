@@ -118,8 +118,8 @@ Send, Cancel and Reinstate, credit memo, a bill entered, received, held, release
 payments (new, Deliver, settlement across two invoices), journal entries (lines, review and Post, Correct description,
 Reverse; Un-post and Move refused by Mantle), GL accounts, periods (generate, the close checklist), budgets (lines,
 approval by another user, Revise, Close), financial accounts and Org Settings. Not ticked: the print screens (PDF, a
-browser part), Bulk Checks (no checks in the demo), and the Accounting dashboard's bank lines, which Money cannot open
-([impl-r2-val-b](impl-r2-val-b.md)). Make: a BOM made, given a component, validated and released, a production order
+browser part) and Bulk Checks (no checks in the demo); a bank's lines, which Money could not open, are now Accounting ›
+Payments › Bank Lines, a line added and reconciled as Money ([impl-r2-val-b](impl-r2-val-b.md)). Make: a BOM made, given a component, validated and released, a production order
 from it released, started, its material issued, its output received and completed; a legacy run made, approved,
 begun, its output produced; Find Run's selection (a legacy run refused). The BOM screens have no rows in the table;
 Run Pick Document (a PDF) and Produce Asset's row dialog are not ticked. Work: a task added in Find Task's row, assigned,
@@ -128,9 +128,9 @@ accepted from the selection; a project approved, a milestone added; a rate added
 Summary and Edit Request (a comment BOSS wrote shows its HTML tags), Project Summary (its tabs leave out Milestones, Wiki
 Pages and Repositories), and the comment, milestone, commit, blog and compare screens not opened. Setup: a party
 updated and given a phone, the Organization screen's choice and All organizations, the gateways; Setup is refused a
-bank's files. Not ticked: the contact dialogs (their rows' pieces a line each in the terminal), a bank's lines (Setup
-adds a line, which needs no bank permission, and cannot reconcile; Money cannot open them), the agreement, time entry
-and payment dialogs not opened. Catalog, which the Setup menu also holds, is the other batch's. My Account and the
+bank's files. A bank's lines: Setup reads them and is refused a line (Mantle's bank check). The gateways are now
+Full's, denied to Setup. Not ticked: the contact dialogs (their rows' pieces a line each in the terminal), the
+agreement, time entry and payment dialogs not opened. Catalog, which the Setup menu also holds, is the other batch's. My Account and the
 Marble home as Work, Money, Full and an administrator: the account updated, an email added, a task's dialog; the home's
 headings and separators now follow the areas the user may open. Not ticked: the event, message, request, scheduled find,
 task and expense detail screens not opened.
@@ -188,7 +188,7 @@ task and expense detail screens not opened.
 | `SimpleScreens/Accounting/Budget/EditBudgetItems` (its lines are on `EditBudget` since the MR Upgrade, plan/impl-ledger.md) | [x] | [ ] |
 | `SimpleScreens/Accounting/Budget/FindBudget` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/dashboard` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Accounting/dashboard/OrgInternalSummary` | [x] | [ ] |
+| `SimpleScreens/Accounting/dashboard/OrgInternalSummary` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/FinancialAccount` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/FinancialAccount/EditFinancialAccount` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/FinancialAccount/FinancialAccountStatement` | [x] | [ ] |
@@ -387,7 +387,7 @@ task and expense detail screens not opened.
 | `SimpleScreens/Party/PaymentMethod/PaymentGatewayResponses` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/PaymentMethod/PaymentMethodChecks` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/PaymentMethod/PaymentMethodFiles` | [x] | [ ] |
-| `SimpleScreens/Party/PaymentMethod/PaymentMethodTrans` | [x] | [ ] |
+| `SimpleScreens/Party/PaymentMethod/PaymentMethodTrans` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/PaymentMethod/PaymentMethodTrans/CreatePayment` | [x] | [ ] |
 | `SimpleScreens/ProductStore` | [x] | [ ] |
 | `SimpleScreens/ProductStore/EditProductStore` | [x] | [ ] |
