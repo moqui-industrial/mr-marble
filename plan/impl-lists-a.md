@@ -5,7 +5,8 @@ ProductStore and Request (branch `mru/lists-a`). Find Order is the model; its pa
 
 ## How to do a find (the Find Order pattern)
 
-Read `screen/SimpleScreens/Order/FindOrder.xml` beside this list.
+Read `screen/SimpleScreens/Order/FindOrder.xml` beside this list; `Return/FindReturn.xml` and `Request/FindRequest.xml` are
+the same pattern on a plain list with no module of its own, the shorter example.
 
 1. **One line a row.** One field a column in the untyped `<columns>`, by importance: id, kind, status (a word, no
    style), the other party, the amount, the dates; then what still fits at 132 columns. A stacked column is split into
@@ -54,17 +55,34 @@ Read `screen/SimpleScreens/Order/FindOrder.xml` beside this list.
    </widgets></section-iterate>
    ```
 
-   `queueLinks` comes from the list's JS module (`template/order/OrderQueues.js` `queueLinks`): the queue ids and
-   labels in order, the count by `queueFind(id).count()` (the saved find's fields through `searchFormMap`, the list's
-   own conditions). A condition the find fields cannot say (late, delivered not billed) is a header field of the find
-   dialog (a `check`) that the module turns into a condition, passed to the list's find as
-   `<econdition-object field="orderListCondition"/>`. A script module cannot be kept in the context (its functions do
-   not survive): call `ec.resource.script(...)` where it is used, in a `<script>` or a `from`.
+   `queueLinks` is set in the screen's actions by `template/basic/ListFind.js` `queueLinks(queues, formListFindId,
+   countOf)`: the queues in the order shown (`{id, label}`, `count: false` for one not counted), and a count by
+   `ListFind.queueFind(entityName, id, {skipFields, keyFields, more}).count()` (the saved find's fields through
+   `searchFormMap`, `more(parameters, find)` adding the list's own conditions, `keyFields` distinct). Find Return's:
+
+   ```xml
+   <script><![CDATA[
+       const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+       queueLinks = listFind.queueLinks([{id: 'MARBLE_RTN_AUTHORIZE', label: 'To authorize'}, ...], formListFindId,
+           (id) => listFind.queueFind('mantle.order.return.ReturnHeaderDetail', id, {skipFields: 'orderId', keyFields: 'returnId'}).count())
+       returnListCondition = listFind.quickCondition(quickFilter, ['returnId', 'orderId', 'orderDisplayId', 'supplierRmaId'],
+           ['customerPartyId', 'vendorPartyId'])
+       keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
+   ]]></script>
+   ```
+
+   A condition the find fields cannot say (late, delivered not billed, overdue) is a header field of the find dialog (a
+   `check`) that the screen (or the list's module, `template/order/OrderQueues.js`) turns into a condition with the
+   quick filter's, passed to the list's find as `<econdition-object field="returnListCondition"/>`, and to the counts
+   by `more`. A rule the list's find has in XML (Find Request's HR case) goes into that condition too, so the counts
+   keep it. A script module cannot be kept in the context (its functions do not survive): call `ec.resource.script(...)`
+   where it is used, in a `<script>` or a `from`.
 
 5. **Quick filter.** A `form-single` with `transition="."` and one `text-line` (`quickFilter`) and a submit, beside
-   New. The module's `condition` makes an `or` over the id fields (`like`, ignore case) and the party ids whose name or
-   pseudo id has every word (`PartyDetail`, at most 200). With a quick filter the list's default window goes:
-   `default-parameters partStatusId="${quickFilter ? '' : '...'}"`.
+   New. `ListFind.quickCondition(text, idFields, partyFields)` makes an `or` over the id fields (`like`, ignore case)
+   and the party fields in the ids whose name or pseudo id has every word (`PartyDetail`, at most 200). With a quick
+   filter the list's default window goes: `default-parameters partStatusId="${quickFilter ? '' : '...'}"`. A list on
+   the search index (the party finds) keeps its search field as the quick filter.
 
 6. **Selection.** `row-selection id-field="<id>" parameter="selected<Ids>" list-mode="true"`, after `row-actions`.
    One `action` a status verb, a form-single without a dialog (a button on the selection bar; after the list in the
@@ -79,7 +97,9 @@ Read `screen/SimpleScreens/Order/FindOrder.xml` beside this list.
    ```
 
    The transition builds one item a row (`{label, service, parameters}`, or `{label, refused}` when the row is not in
-   a status the action starts from) and hands them to `template/basic/ListSelection.js` `run(items, verb)`: each item in
+   a status the action starts from; `ListSelection.byStatus(selected, {entityName, idField, label, from, service,
+   parameters, hidden})` builds them for a plain record, as Find Return and Find Request do) and hands them to
+   `template/basic/ListSelection.js` `run(items, verb)`: each item in
    its own transaction (`requireNewTransaction`), a success or warning message for each, and an item's
    `check(out)` for a refusal the service answers without an error (credit held). The response keeps the find:
    `<default-response url="." parameter-map="keptParams"/>` with `keptParams = selection.kept(keep)`; screen actions set
@@ -108,6 +128,33 @@ and party names; selection with Approve, Place, Hold, Send, Complete and Close; 
 Purchase Order) and Reports menus. The "apply to everything the filter matches" dialogs (Approve Orders, Close Orders,
 `change#OrderPartsStatus` with `pass-through-parameters`) are gone.
 
+**Find Return**: Return, Type (Customer or Supplier), Status, Customer / Supplier, Entered, Orders, Warehouse; queues To
+authorize, Awaiting goods, To settle with counts; quick filter on the return id, order id or display id, supplier RMA
+and party names; selection with Request, Approve and Cancel (`request#`, `approve#`, `cancel#Return`, Edit Return's);
+peek to Edit Return; New (Customer Return, Supplier Return).
+
+**Find Request**: ID, Name, Status, Pri, Customer, Due, Assigned To, Type, Requested (the stacked columns split); queues
+To review, In progress, Waiting, Overdue (a new Overdue check in the find dialog), Drafts with counts; quick filter on the
+id and name; selection with Submit, Reviewed, Start, Hold, Complete and Cancel (`update#Request` with the status, as Edit
+Request sets it), a request hidden from the user (SEC-DAT-98) refused as not found. No peek: Edit Request takes no
+`peek`.
+
+**Find Product**: ID, Name, Product Type, Product Class, Owned By, Other IDs, Asset Type; queues by type (Goods,
+Services, Virtual, Kits) with counts; quick filter on the id, pseudo id and name; peek to Edit Product (`productId` a
+hidden field, the peek's key). One kind of New, so no menu.
+
+**Find Party, Find Customer, Find Supplier** (Customer and Supplier extend Find Party's list): ID, Name, Roles, Class,
+Username, the order links, Matches; queues Possible duplicates and Hidden (saved finds on the search's own
+`hasDuplicates` and `disabled`), not counted, as each count would be a search; the search field as the quick filter,
+beside New; peek to Edit Party, Edit Customer or Edit Supplier (`partyId` a hidden field); the create dialogs in one New
+menu (their form names unchanged, so Find Customer's and Find Supplier's forms that extend them still do).
+
+**Find Category, Feature, Feature Group, Product Store, Promo Code, Agreement**: already one field a column, with no
+status action; they get the column picker and `row-open-field`.
+
+Not changed: Find Promotion (an editable multi-row list), Catalog Search, and the store's own tabs
+(`FindProductStoreCategory` and the like), which are lists on a record.
+
 ## Decisions
 
 - A selection is of orders (`id-field="orderId"`), as the peek needs the order id. An action acts on each part of each
@@ -122,7 +169,45 @@ Purchase Order) and Reports menus. The "apply to everything the filter matches" 
   (`ORDER_HOLD_OPEN`), which the row's message says; `release#OrderHold` comes with phase 3.
 - The queue counts run on each render of Find Order: seven counts of `OrderPartFindView`.
 
+- Each queue is a saved find listed for ADMIN, `MarbleErpFull`, `MarbleErpAdmin` and the menu group of its screen
+  (Sell, Buy, Work, Setup), and opened by its id for anyone who may open the screen. Seed-initial, as the groups and
+  the other saved finds, after `ZmeMarbleErpSetupGroupsData.xml`; a database made before needs it loaded by hand
+  (`moqui load location=component://mr-marble/data/ZmeMarbleListPresetsData.xml`).
+- The selection-row actions are buttons, not dialogs, as §5.1 wants every action visible; in the terminal they are the
+  list's forms after the list, a line each (six on Find Order and Find Request), until F3 gives the browser list keys and
+  the terminal keeps F10.
+- `print-width` sizes the first columns in the terminal only; the browser keeps its own widths.
+
 ## Left
 
-- The two billing queues have no count; their find reads the issuances, receipts and billings of every order after
-  approval, fine on demo data and to be measured on a large one.
+- The two billing queues of Find Order have no count; their find reads the issuances, receipts and billings of every
+  order after approval, fine on demo data and to be measured on a large one.
+- Hold with a reason, Release and the purpose-bound sales and purchase verbs are phase 3 (§6.2, §6.3); the selection's
+  transitions name their services in one table each, so that change is a line an action.
+- No narrower column set under 1280 px (see above).
+- The browser at 900 px high was not measured here; the rows are one line each at the compact density, which is what
+  gives about 25 rows.
+
+## Checks
+
+- Terminal, `moqui tui --snapshot` on the demo data at 132x43 and 80x24: Find Order shows Order, Type, Status, Customer /
+  Supplier, Total and Placed at 80 columns, the rest by Shift+Right; Find Return, Find Request and Find Product their
+  first four or five at 80; one line a row on each; the party finds list with the search empty (Find Party needs a search, as
+  before).
+- `moqui lint --screens` against the baseline (`.claude/worktrees/mru-logs/lint-baseline.txt`): nothing new in
+  mr-marble; one extension-anchor finding fewer (Find Order's top row has an id).
+
+## Tests
+
+- `test/FindOrderQueues.spec.js` (new, regression): each of the nine order queues finds exactly its spec orders (sales and
+  purchase, late by date, delivered and billed lines); the quick filter by id, their ref and party name; one qvt render
+  of Find Order with a quick filter (the queues, the selection forms, the order found and one not); one post of the
+  selection's approve (a Placed order approved, a Completed one refused by status). Checked to fail with a wrong
+  expectation.
+- `test/ListPresets.spec.js` (new, regression): every preset names a list of its screen and only that list's fields, and
+  is listed for ADMIN and the full group; an approve over two selected returns and a start over two selected requests,
+  one done and one refused by status, each.
+- Run on the release binary: `FindOrderQueues`, `ListPresets`, `OrderRoleFilters`, `CreateDialogValues`,
+  `LookupDocumentType`, `PromoCodeWrites`, `RecordScreenScope`, `AppRootLinks`, `ScreenDocuments`, `ScheduledFindEdit`,
+  `RecordPeek`, `MarbleAccess`: 42 features, 42 passed, 2.4 s of mr-marble's feature time; `./moq test-client mr-marble
+  --serve --spec BrowserSmoke` (Find Customer in Chromium): 3 passed.
