@@ -13,21 +13,42 @@ along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
-        default-menu-title="Run Products" default-menu-index="2">
+        default-menu-title="Run Products"
+        default-menu-include="!workEffortId || !ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', workEffortId).one()?.productBomId" default-menu-index="2">
 
     <parameter name="workEffortId" required="true"/>
 
     <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
     <transition name="findAsset"><default-response url="//${appRoot}/Asset/Asset/FindAsset"/></transition>
 
-    <transition name="addRunProduct"><service-call name="mantle.work.WorkEffortServices.add#WorkEffortProduct"/>
+    <transition name="addRunProduct"><actions>
+            <!-- a production order (made from a released BOM) changes only through Mantle's production services, on Edit Run -->
+            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
+            <if condition="guardRun?.productBomId"><return error="true"
+                    message="PRODUCTION_ORDER: Run ${workEffortId} is a production order; issue, return and receive on its Production Run page"/></if>
+            <service-call name="mantle.work.WorkEffortServices.add#WorkEffortProduct" in-map="context" out-map="context"/></actions>
         <default-response url="."/></transition>
-    <transition name="updateRunProduct"><service-call name="update#mantle.work.effort.WorkEffortProduct"/>
+    <transition name="updateRunProduct"><actions>
+            <!-- a production order (made from a released BOM) changes only through Mantle's production services, on Edit Run -->
+            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
+            <if condition="guardRun?.productBomId"><return error="true"
+                    message="PRODUCTION_ORDER: Run ${workEffortId} is a production order; issue, return and receive on its Production Run page"/></if>
+            <service-call name="update#mantle.work.effort.WorkEffortProduct" in-map="context" out-map="context"/></actions>
         <default-response url="."/></transition>
 
-    <transition name="issueAssetToWorkEffort"><service-call name="mantle.product.AssetServices.issue#AssetToWorkEffort"/>
+    <transition name="issueAssetToWorkEffort"><actions>
+            <!-- a production order (made from a released BOM) changes only through Mantle's production services, on Edit Run -->
+            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
+            <if condition="guardRun?.productBomId"><return error="true"
+                    message="PRODUCTION_ORDER: Run ${workEffortId} is a production order; issue, return and receive on its Production Run page"/></if>
+            <service-call name="mantle.product.AssetServices.issue#AssetToWorkEffort" in-map="context" out-map="context"/></actions>
         <default-response url="."/></transition>
-    <transition name="receiveAsset"><service-call name="mantle.product.AssetServices.receive#Asset"/><default-response url="."/></transition>
+    <transition name="receiveAsset"><actions>
+            <!-- a production order (made from a released BOM) changes only through Mantle's production services, on Edit Run -->
+            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
+            <if condition="guardRun?.productBomId"><return error="true"
+                    message="PRODUCTION_ORDER: Run ${workEffortId} is a production order; issue, return and receive on its Production Run page"/></if>
+            <service-call name="mantle.product.AssetServices.receive#Asset" in-map="context" out-map="context"/></actions><default-response url="."/></transition>
 
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getProductAmount" location="component://mr-marble/template/product/ProductTransitions.xml"/>

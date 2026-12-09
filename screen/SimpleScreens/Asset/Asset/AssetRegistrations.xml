@@ -17,10 +17,12 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="assetId" required="true"/>
 
-    <transition name="createAssetRegistration"><service-call name="create#mantle.product.maintenance.AssetRegistration"/>
-        <default-response url="."/></transition>
-    <transition name="updateAssetRegistration"><service-call name="update#mantle.product.maintenance.AssetRegistration"/>
-        <default-response url="."/></transition>
+    <!-- a registration of the user's equipment through MaintenanceResourceServices.store#MaintenanceRegistration
+        (MAINTENANCE_RESOURCE_EDIT, the equipment of the user's organizations, a number required, dates in order; MR-Upgrade §6.1) -->
+    <transition name="createAssetRegistration"><service-call name="mantle.product.MaintenanceResourceServices.store#MaintenanceRegistration"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateAssetRegistration"><service-call name="mantle.product.MaintenanceResourceServices.store#MaintenanceRegistration"/>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 

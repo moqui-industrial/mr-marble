@@ -47,11 +47,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="produceAvailableAssemblies"><service-call name="mantle.work.ManufacturingServices.produce#AvailableAssemblies"/>
         <default-response url="."/></transition>
 
-    <transition name="updatePackageAndRouteSeg"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentPackageAndRouteSeg"/>
-        <default-response url="."/></transition>
-
-    <transition name="requestShipmentLabels"><service-call name="mantle.shipment.CarrierServices.request#ShipmentLabels"/>
-        <default-response url="."/></transition>
+    <!-- the package's box type and weight, Complete Pack, labels and their refund (template/shipment/ShipmentPacking.xml) -->
+    <transition-include name="editPackage" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
+    <transition-include name="completePack" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
+    <transition-include name="refundLabels" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
     <transition name="printShipmentLabels"><service-call name="mantle.shipment.ShipmentServices.print#ShipmentLabels"/>
         <default-response url="."/></transition>
     <transition name="removeShipmentLabelInfo"><service-call name="mantle.shipment.CarrierServices.remove#ShipmentLabelInfo"/>
@@ -176,30 +175,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- TODO qvt -->
                 <render-mode><text type="vuet"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentInsert?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Insert</button>]]></text></render-mode>
 
-                <!-- Pack Completed dialog - disabled unless at least one item packed and non-empty packages have box type and weight -->
-                <container-dialog id="PackCompletedErrorDialog" button-text="Pack Completed" type="warning"
-                        condition="statusPrePacked &amp;&amp; (!anyItemPacked || !packagesComplete)">
-                    <label text="No items packed" condition="!anyItemPacked" style="text-danger" type="p"/>
-                    <label text="Not all quantity of all items packed" condition="anyItemPacked &amp;&amp; !allItemsPacked" style="text-warning" type="p"/>
-                    <section-iterate name="PackComplShipmentPackageList" list="shipmentPackageList" entry="shipmentPackage"><widgets>
-                        <label text="Package ${shipmentPackage.shipmentPackageSeqId} missing box type" condition="!shipmentPackage.shipmentBoxTypeId" style="text-danger" type="p"/>
-                        <label text="Package ${shipmentPackage.shipmentPackageSeqId} missing weight" condition="!toNumber(shipmentPackage.weight)" style="text-danger" type="p"/>
-                    </widgets></section-iterate>
-                </container-dialog>
-
-                <dynamic-dialog id="PackCompletedDialog" button-text="Pack Completed" transition="PackCompleted" type="success"
-                        condition="statusPrePacked &amp;&amp; anyItemPacked &amp;&amp; packagesComplete"/>
-                <dynamic-dialog id="GetLabelsDialog" button-text="Get Labels" transition="PackCompleted" type="success"
-                        condition="!statusPrePacked &amp;&amp; anyItemPacked &amp;&amp; packagesComplete &amp;&amp; !hasAllLabels"/>
-                <!-- use Get Labels button above, basically Pack Completed dialog again:
-                <link url="requestShipmentLabels" text="Get Labels"
-                        condition="shippingGatewayConfigId &amp;&amp; !hasAllLabels &amp;&amp; destContactMechValid &amp;&amp; shipment.statusId in ['ShipPacked', 'ShipShipped']"/>
-                <container-dialog id="RequestLabelsDialog" button-text="Get Labels" type="warning"
-                        condition="shippingGatewayConfigId &amp;&amp; !hasAllLabels &amp;&amp; !destContactMechValid &amp;&amp; shipment.statusId in ['ShipPacked', 'ShipShipped']">
-                    <label text="Warning: destination address is incomplete or invalid according to address validation." style="text-warning"/>
-                    <link url="requestShipmentLabels" text="Get Labels Anyway"/>
-                </container-dialog>
-                -->
+                <!-- Complete Pack (C), Rates & Labels (L) and Refund Labels through Warehouse; Mantle names what blocks a pack -->
+                <section-include name="PackActionsSection" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
 
                 <container-dialog id="PrintLabelsDialog" button-text="Net Print" condition="hasAnyLabels &amp;&amp; (networkPrinterList?.length > 0)">
                     <form-single name="PrintAllShipmentLabels" transition="printShipmentLabels">
@@ -280,10 +257,15 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="ActivePackageSection" condition="activePackageAndRouteSeg"><actions>
                 <set field="shipmentPackageContentList" from="allShipmentPackageContentList.filter(it => activePackageSeqId == it.shipmentPackageSeqId)"/>
             </actions><widgets>
-                <container-box><box-header title="Active Package ${activePackageAndRouteSeg.shipmentPackageSeqId}"/><box-body>
-                    <form-single name="ClosePackageForm" map="activePackageAndRouteSeg" transition="updatePackageAndRouteSeg">
+                <container-box><box-header title="Active Package ${activePackageAndRouteSeg.shipmentPackageSeqId}"/><box-toolbar>
+                    <!-- the weight of the box type and contents, stored (edit#ShipmentPackage weigh) -->
+                    <link url="editPackage" text="Weigh" shortcut="W" parameter-map="{shipmentId:shipmentId, packageAction:'weigh',
+                            shipmentPackageSeqId:activePackageAndRouteSeg.shipmentPackageSeqId, operationKey:'pkg-' + ec.user.randomString(24)}"/>
+                </box-toolbar><box-body>
+                    <form-single name="ClosePackageForm" map="activePackageAndRouteSeg" transition="editPackage">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
-                        <field name="shipmentRouteSegmentSeqId"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="'pkg-' + ec.user.randomString(24)"><default-field><hidden/></default-field></field>
+                        <field name="packageAction" from="'update'"><default-field><hidden/></default-field></field>
 
                         <field name="shipmentPackageSeqId"><default-field><hidden/></default-field></field>
                         <field name="shipmentBoxTypeId"><default-field title="Box Type"><drop-down allow-empty="true">

@@ -21,7 +21,28 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
     <transition name="equipmentDetail"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
 
-    <transition name="updateRun"><service-call name="update#mantle.work.effort.WorkEffort"/><default-response url="."/></transition>
+    <!-- Two kinds of run (MR-Upgrade D6, §6.9; plan/impl-stock.md): a production order, made from a released BOM
+        (WorkEffort.productBomId), runs on Mantle's production services (template/work/ProductionOrder.xml: lifecycle,
+        materials, issue, return, output); a legacy run keeps this screen's forms and tabs, with its known limit that its issues
+        post to cost of goods sold rather than work in process. -->
+    <transition-include name="transitionRun" location="component://mr-marble/template/work/ProductionOrder.xml"/>
+    <transition-include name="issueMaterial" location="component://mr-marble/template/work/ProductionOrder.xml"/>
+    <transition-include name="returnMaterial" location="component://mr-marble/template/work/ProductionOrder.xml"/>
+    <transition-include name="receiveOutput" location="component://mr-marble/template/work/ProductionOrder.xml"/>
+    <transition-include name="getLocationList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
+    <!-- a production order's header while it is a draft (store#ProductionOrder: PRODUCTION_PLAN, its revision) -->
+    <transition name="storeProductionOrder">
+        <service-call name="mantle.work.ProductionServices.store#ProductionOrder"
+                in-map="{operationKey:operationKey, workEffortId:workEffortId, expectedRevision:expectedRevision,
+                    workEffortName:workEffortName, estimatedStartDate:estimatedStartDate || null,
+                    estimatedCompletionDate:estimatedCompletionDate || null}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateRun"><actions>
+            <!-- a production order (made from a released BOM) changes only through Mantle's production services, on Edit Run -->
+            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
+            <if condition="guardRun?.productBomId"><return error="true"
+                    message="PRODUCTION_ORDER: Run ${workEffortId} is a production order; issue, return and receive on its Production Run page"/></if>
+            <service-call name="update#mantle.work.effort.WorkEffort" in-map="context" out-map="context"/></actions><default-response url="."/></transition>
     <transition name="cloneWorkEffort"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"/>
         <default-response url="."/></transition>
 
@@ -50,67 +71,92 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.work.ManufacturingServices.get#ProductionRunDisplayInfo" in-map="context" out-map="context"/>
         <set field="statusId" from="workEffort?.statusId"/>
         <set field="statusChangeTransition" value="updateRun"/>
+        <set field="isProductionOrder" from="!!workEffort?.productBomId"/>
+        <set field="headerKey" from="'runh-' + ec.user.randomString(24)"/>
     </actions>
     <widgets>
         <context record-entity="mantle.work.effort.WorkEffort" record-id="${workEffortId}" title="Run ${workEffortId}${workEffort?.workEffortName ? ': ' + workEffort.workEffortName : ''}"/>
-        <container-row><row-col lg="5">
-            <link url="cloneWorkEffort" text="Clone Run" parameter-map="{baseWorkEffortId:workEffortId, clearDates:true, copyAssetAssign:true}"/>
-            <link url="RunPickDocument.pdf" text="Run Pick PDF"/>
+        <!-- a production order: Mantle's production services, the lines are the screen -->
+        <section name="ProductionOrderKind" condition="isProductionOrder"><widgets>
+            <section-include name="ProductionOrderSection" location="component://mr-marble/template/work/ProductionOrder.xml"/>
+            <container id="ProductionOrderOther" style="m-action-row">
+                <container-dialog id="EditProductionOrderDialog" button-text="Edit" shortcut="E" condition="workEffort.statusId == 'WeInPlanning'">
+                    <form-single name="StoreProductionOrder" transition="storeProductionOrder" map="workEffort">
+                        <field name="workEffortId"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="headerKey"><default-field><hidden/></default-field></field>
+                        <field name="expectedRevision" from="workEffort.productionRevision"><default-field><hidden/></default-field></field>
+                        <field name="workEffortName"><default-field title="Name"><text-line size="40"/></default-field></field>
+                        <field name="estimatedStartDate"><default-field title="Start"><date-time/></default-field></field>
+                        <field name="estimatedCompletionDate"><default-field title="Due"><date-time/></default-field></field>
+                        <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <link url="RunPickDocument.pdf" text="Pick PDF" shortcut="p"/>
+            </container>
+        </widgets></section>
 
-            <form-single name="UpdateRun" transition="updateRun" map="workEffort">
-                <field name="workEffortName"><default-field title="Name"><text-line size="60"/></default-field></field>
-                <field name="warehouse"><conditional-field condition="inventoryFacility &amp;&amp; inventoryFacility.facilityId != workEffort.facilityId">
-                    <display text="FacilityNameTemplate" text-map="inventoryFacility"/></conditional-field></field>
-                <field name="workEffortId"><default-field><hidden/></default-field></field>
-                <field name="facilityId"><default-field title="WH/Line">
-                    <drop-down allow-empty="true"><dynamic-options transition="getFacilityList" server-search="true"
-                            min-length="0" parameter-map="{facilityTypeEnumId:'FcTpLine,FcTpPlant,FcTpWarehouse'}"/></drop-down>
-                </default-field></field>
-                <field name="estimatedStartDate"><default-field title="Start Date"><date-time/></default-field></field>
-                <field name="estimatedWorkDuration"><default-field title="Est. Hours"><text-line size="8"/></default-field></field>
-                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-            </form-single>
-        </row-col><row-col lg="7">
-            <section-include name="StatusChangeAndHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+        <!-- a legacy run: its own forms and tabs -->
+        <section name="LegacyRunKind" condition="!isProductionOrder"><widgets>
+            <label text="Legacy run ${workEffortId}${workEffort?.workEffortName ? ' · ' + workEffort.workEffortName : ''} · issues post to cost of goods sold" type="h5" style="m-record-band"/>
+            <container-row><row-col lg="5">
+                <link url="cloneWorkEffort" text="Clone Run" parameter-map="{baseWorkEffortId:workEffortId, clearDates:true, copyAssetAssign:true}"/>
+                <link url="RunPickDocument.pdf" text="Run Pick PDF"/>
 
-            <section name="NotesSection"><actions>
-                <entity-find entity-name="mantle.work.effort.WorkEffortNote" list="noteList">
-                    <econdition field-name="workEffortId"/><order-by field-name="-noteDate"/></entity-find>
-            </actions><widgets>
-                <container-box><box-header title="Notes"/><box-toolbar>
-                    <container-dialog id="NewNoteDialog" button-text="Add Note">
-                        <form-single name="NewNoteForm" transition="createNote">
-                            <field name="workEffortId"><default-field><hidden/></default-field></field>
-                            <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
-                            <field name="submitButton"><default-field title="Add Note"><submit/></default-field></field>
-                        </form-single>
-                    </container-dialog>
-                </box-toolbar><box-body>
-                    <section-iterate name="NoteIterateSection" list="noteList" entry="note"><actions>
-                        <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
-                            <field-map field-name="userId" from="note.userId"/></entity-find-one>
-                    </actions><widgets>
-                        <container-row><row-col sm="4">
-                            <label text="${ec.l10n.format(note.noteDate, 'yyyy-MM-dd HH:mm')}" type="strong" style="text-nowrap"/>
-                            <label text="by ${ec.resource.expand('UsernameTemplate','',Object.assign({}, paua, {userId:note.userId}))}" condition="paua" style="text-nowrap"/>
-                        </row-col><row-col sm="6">
-                            <label text="${note.noteText}"/>
-                        </row-col><row-col sm="2" style="text-right">
-                            <section name="UpdateNoteSection" condition="note.userId == ec.user.userId"><widgets>
-                                <container-dialog id="UpdateNoteContainer" button-text="Edit">
-                                    <form-single name="UpdateNoteForm" transition="updateNote" map="note">
-                                        <field name="workEffortId"><default-field><hidden/></default-field></field>
-                                        <field name="noteDate"><default-field><hidden/></default-field></field>
-                                        <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
-                                        <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                                    </form-single>
-                                </container-dialog>
-                            </widgets></section>
-                        </row-col></container-row>
-                    </widgets></section-iterate>
-                </box-body></container-box>
-            </widgets></section>
-        </row-col></container-row>
+                <form-single name="UpdateRun" transition="updateRun" map="workEffort">
+                    <field name="workEffortName"><default-field title="Name"><text-line size="60"/></default-field></field>
+                    <field name="warehouse"><conditional-field condition="inventoryFacility &amp;&amp; inventoryFacility.facilityId != workEffort.facilityId">
+                        <display text="FacilityNameTemplate" text-map="inventoryFacility"/></conditional-field></field>
+                    <field name="workEffortId"><default-field><hidden/></default-field></field>
+                    <field name="facilityId"><default-field title="WH/Line">
+                        <drop-down allow-empty="true"><dynamic-options transition="getFacilityList" server-search="true"
+                                min-length="0" parameter-map="{facilityTypeEnumId:'FcTpLine,FcTpPlant,FcTpWarehouse'}"/></drop-down>
+                    </default-field></field>
+                    <field name="estimatedStartDate"><default-field title="Start Date"><date-time/></default-field></field>
+                    <field name="estimatedWorkDuration"><default-field title="Est. Hours"><text-line size="8"/></default-field></field>
+                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                </form-single>
+            </row-col><row-col lg="7">
+                <section-include name="StatusChangeAndHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+
+                <section name="NotesSection"><actions>
+                    <entity-find entity-name="mantle.work.effort.WorkEffortNote" list="noteList">
+                        <econdition field-name="workEffortId"/><order-by field-name="-noteDate"/></entity-find>
+                </actions><widgets>
+                    <container-box><box-header title="Notes"/><box-toolbar>
+                        <container-dialog id="NewNoteDialog" button-text="Add Note">
+                            <form-single name="NewNoteForm" transition="createNote">
+                                <field name="workEffortId"><default-field><hidden/></default-field></field>
+                                <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
+                                <field name="submitButton"><default-field title="Add Note"><submit/></default-field></field>
+                            </form-single>
+                        </container-dialog>
+                    </box-toolbar><box-body>
+                        <section-iterate name="NoteIterateSection" list="noteList" entry="note"><actions>
+                            <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
+                                <field-map field-name="userId" from="note.userId"/></entity-find-one>
+                        </actions><widgets>
+                            <container-row><row-col sm="4">
+                                <label text="${ec.l10n.format(note.noteDate, 'yyyy-MM-dd HH:mm')}" type="strong" style="text-nowrap"/>
+                                <label text="by ${ec.resource.expand('UsernameTemplate','',Object.assign({}, paua, {userId:note.userId}))}" condition="paua" style="text-nowrap"/>
+                            </row-col><row-col sm="6">
+                                <label text="${note.noteText}"/>
+                            </row-col><row-col sm="2" style="text-right">
+                                <section name="UpdateNoteSection" condition="note.userId == ec.user.userId"><widgets>
+                                    <container-dialog id="UpdateNoteContainer" button-text="Edit">
+                                        <form-single name="UpdateNoteForm" transition="updateNote" map="note">
+                                            <field name="workEffortId"><default-field><hidden/></default-field></field>
+                                            <field name="noteDate"><default-field><hidden/></default-field></field>
+                                            <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
+                                            <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                                        </form-single>
+                                    </container-dialog>
+                                </widgets></section>
+                            </row-col></container-row>
+                        </widgets></section-iterate>
+                    </box-body></container-box>
+                </widgets></section>
+            </row-col></container-row>
+        </widgets></section>
 
         <container-box><box-header title="Equipment"/><box-toolbar>
             <container-dialog id="AddEquipment" button-text="Add">

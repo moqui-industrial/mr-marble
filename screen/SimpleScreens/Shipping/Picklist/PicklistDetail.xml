@@ -26,10 +26,16 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editCustomer"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
 
     <transition name="addShipment"><default-response url="../AddShipment"/></transition>
+    <!-- the load's shipments, header and people through ShipmentWorkServices' guarded load services (SHIPMENT_LOAD_EDIT, the
+        load's facility of the user's organizations, an open load): edit#ShipmentLoadMember (remove a shipment nothing of which
+        is picked; a staging bin), store#ShipmentLoad (name, dates, description), store#ShipmentLoadAssignment (a picker or
+        equipment, and its end). The status links stay on Mantle's update#WorkEffort, guarded by its
+        check#ShipmentLoadStatusChange rule. -->
     <transition name="removeShipment">
         <parameter name="shipmentId"/>
-        <service-call name="update#mantle.shipment.Shipment" in-map="{shipmentId:shipmentId, shipWorkEffortId:null, binLocationNumber:null}"/>
-        <default-response url="."/>
+        <service-call name="mantle.work.ShipmentWorkServices.edit#ShipmentLoadMember"
+                in-map="{workEffortId:workEffortId, shipmentId:shipmentId, memberAction:'remove'}"/>
+        <default-response url="."/><error-response url="."/>
     </transition>
 
     <transition name="completeShipmentLoadShip"><service-call name="mantle.work.ShipmentWorkServices.complete#ShipmentLoadShip"/>
@@ -39,18 +45,31 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="setStatusFromShipments"><service-call name="mantle.work.ShipmentWorkServices.set#ShipmentLoadStatusFromShipments"/>
         <default-response url="."/></transition>
 
-    <transition name="updateShipmentLoad"><service-call name="update#mantle.work.effort.WorkEffort"/>
+    <transition name="updateShipmentLoad"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoad"
+            in-map="{workEffortId:workEffortId, workEffortName:workEffortName, estimatedStartDate:estimatedStartDate,
+                estimatedCompletionDate:estimatedCompletionDate, description:description}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="changeLoadStatus"><service-call name="update#mantle.work.effort.WorkEffort" in-map="{workEffortId:workEffortId, statusId:statusId}"/>
         <default-response url="."/></transition>
-    <transition name="updateShipment"><service-call name="update#mantle.shipment.Shipment"/>
-        <default-response url="."/></transition>
+    <transition name="updateShipment"><service-call name="mantle.work.ShipmentWorkServices.edit#ShipmentLoadMember"/>
+        <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="addAssetAssign"><service-call name="create#mantle.work.effort.WorkEffortAssetAssign"/>
-        <default-response url="."/></transition>
+    <transition name="addAssetAssign"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
+            in-map="{workEffortId:workEffortId, assignmentKind:'equipment', assetId:assetId}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="removeAssetAssign"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
+            in-map="{workEffortId:workEffortId, assignmentKind:'equipment', assetId:assetId, fromDate:fromDate, endAssignment:'Y'}"/>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="updateAssetAssign"><service-call name="update#mantle.work.effort.WorkEffortAssetAssign"/>
         <default-response url="."/></transition>
 
-    <transition name="addAssignment"><service-call name="create#mantle.work.effort.WorkEffortParty" in-map="context"/>
-        <default-response url="."/></transition>
+    <transition name="addAssignment"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
+            in-map="{workEffortId:workEffortId, assignmentKind:'party', partyId:partyId, roleTypeId:roleTypeId || 'Worker'}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="removeAssignment"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
+            in-map="{workEffortId:workEffortId, assignmentKind:'party', partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate,
+                endAssignment:'Y'}"/>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="updateAssignment"><service-call name="update#mantle.work.effort.WorkEffortParty" in-map="context"/>
         <default-response url="."/></transition>
 
@@ -74,7 +93,7 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="workEffort"/>
         <set field="statusId" from="workEffort?.statusId"/>
-        <set field="statusChangeTransition" value="updateShipmentLoad"/>
+        <set field="statusChangeTransition" value="changeLoadStatus"/>
         <set field="changedEntityName" value="mantle.work.effort.WorkEffort"/>
         <set field="pkPrimaryValue" from="workEffortId"/>
 
@@ -99,35 +118,19 @@ along with this software (see the LICENSE.md file). If not, see
                 <form-single name="UpdateShipmentLoad" transition="updateShipmentLoad" map="workEffort">
                     <field name="workEffortId"><default-field title="ID"><display/></default-field></field>
                     <field name="workEffortName"><default-field title="Name"><text-line size="40"/></default-field></field>
-                    <field name="facilityId"><default-field title="Facility"><drop-down>
-                        <dynamic-options transition="getFacilityList" server-search="true" min-length="0" parameter-map="{facilityTypeEnumId:'FcTpWarehouse,FcTpDock'}"/>
-                    </drop-down></default-field></field>
-                    <field name="ownerPartyId"><default-field title="Owner Org"><drop-down allow-empty="true">
-                        <entity-options key="${partyId}" text="PartyNameTemplate">
-                            <entity-find entity-name="mantle.party.PartyDetailAndRole">
-                                <econdition field-name="roleTypeId" value="OrgInternal"/>
-                                <econdition field-name="disabled" value="N" or-null="true"/>
-                                <order-by field-name="organizationName"/>
-                            </entity-find>
-                        </entity-options>
-                    </drop-down></default-field></field>
-                    <field name="productStoreId"><default-field title="Store"><drop-down allow-empty="true">
-                        <entity-options key="${productStoreId}" text="${productStoreId}: ${storeName}">
-                            <entity-find entity-name="mantle.product.store.ProductStore">
-                                <order-by field-name="storeName"/></entity-find></entity-options>
-                    </drop-down></default-field></field>
-
+                    <field name="facilityId"><default-field title="Facility">
+                        <display-entity entity-name="mantle.facility.Facility" text="FacilityNameTemplate"/></default-field></field>
                     <field name="estimatedStartDate"><default-field title="Est. Start"><date-time/></default-field></field>
-                    <field name="estimatedWorkDuration"><default-field title="Est. Hours"><text-line size="8"/></default-field></field>
-
-                    <field name="actualStartDate"><default-field title="Actual Start"><date-time/></default-field></field>
-                    <field name="actualCompletionDate"><default-field title="Actual Complete"><date-time/></default-field></field>
+                    <field name="estimatedCompletionDate"><default-field title="Est. Complete"><date-time/></default-field></field>
+                    <field name="description"><default-field><text-line size="40"/></default-field></field>
+                    <field name="actualStartDate"><default-field title="Actual Start"><display/></default-field></field>
+                    <field name="actualCompletionDate"><default-field title="Actual Complete"><display/></default-field></field>
 
                     <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
                     <field-layout>
                         <field-row><field-ref name="workEffortId"/><field-ref name="workEffortName"/></field-row>
                         <fields-not-referenced/>
-                        <field-row><field-ref name="estimatedStartDate"/><field-ref name="estimatedWorkDuration"/></field-row>
+                        <field-row><field-ref name="estimatedStartDate"/><field-ref name="estimatedCompletionDate"/></field-row>
                         <field-row><field-ref name="actualStartDate"/><field-ref name="actualCompletionDate"/></field-row>
                         <field-ref name="submitButton"/>
                     </field-layout>
@@ -135,9 +138,9 @@ along with this software (see the LICENSE.md file). If not, see
             </row-col>
             <row-col lg="6">
                 <container-box><box-header title="${ec.l10n.localize('Status')}: ${workEffort.status?.description || statusId}"/><box-toolbar>
-                    <link url="updateShipmentLoad" text="Approve" parameter-map="{statusId:'WeApproved'}"
+                    <link url="changeLoadStatus" text="Approve" parameter-map="{statusId:'WeApproved'}"
                             condition="shipmentCount &amp;&amp; statusId == 'WeInPlanning'" btn-type="success"/>
-                    <link url="updateShipmentLoad" text="Begin (In Progress)" parameter-map="{statusId:'WeInProgress'}"
+                    <link url="changeLoadStatus" text="Begin (In Progress)" parameter-map="{statusId:'WeInProgress'}"
                             condition="shipmentCount &amp;&amp; ['WeInPlanning', 'WeApproved'].includes(statusId)"/>
 
                     <link url="completeShipmentLoadShip" text="Force Complete" btn-type="warning"
@@ -201,6 +204,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                 <field name="shipmentId"><default-field><hidden/></default-field></field>
                 <field name="workEffortId"><default-field><hidden/></default-field></field>
+                <field name="memberAction" from="'bin'"><default-field><hidden/></default-field></field>
 
                 <field name="binLocationNumber"><default-field title="Pick Bin #">
                     <text-line size="4"/></default-field></field>
@@ -272,17 +276,14 @@ along with this software (see the LICENSE.md file). If not, see
                             <dynamic-options transition="searchPartyList" server-search="true" min-length="0"
                                     parameter-map="{roleTypeId:'Employee,Worker'}"/>
                         </drop-down></default-field></field>
-                        <field name="roleTypeId"><default-field><hidden default-value="_NA_"/></default-field></field>
-                        <field name="statusId" from="null"><default-field title="Status">
-                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                                <set field="statusTypeId" value="WorkEffortParty"/><set field="noCurrentSelectedKey" value="WeptAssigned"/></widget-template-include>
-                        </default-field></field>
+                        <field name="roleTypeId"><default-field title="Role"><drop-down no-current-selected-key="Worker">
+                            <option key="Worker" text="Picker"/><option key="Manager" text="Supervisor"/></drop-down></default-field></field>
                         <field name="submitButton"><default-field title="Add Assignment"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
             </box-toolbar>
             <box-body>
-                <form-list name="UpdateAssignForm" list="weapdList" transition="updateAssignment">
+                <form-list name="UpdateAssignForm" list="weapdList" skip-form="true">
                     <row-actions>
                         <entity-find-one entity-name="moqui.basic.StatusItem" value-field="currentStatus"/>
                     </row-actions>
@@ -294,13 +295,11 @@ along with this software (see the LICENSE.md file). If not, see
                         <link url="editParty" text="PartyNameTemplate" link-type="anchor"/></default-field></field>
                     <field name="username"><default-field><link url="editParty" text="${username||'--'}" link-type="anchor"/></default-field></field>
 
-                    <field name="roleTypeId"><default-field><hidden/></default-field></field>
-                    <field name="statusId"><default-field title="Status">
-                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusTransitionDropDown">
-                            <set field="currentDescription" from="currentStatus?.description"/>
-                            <set field="statusId"/></widget-template-include>
-                    </default-field></field>
-                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                    <field name="roleTypeId"><default-field title="Role"><display-entity entity-name="mantle.party.RoleType"/></default-field></field>
+                    <field name="statusId"><default-field title="Status"><display text="${currentStatus?.description || ''}"/></default-field></field>
+                    <field name="removeButton"><default-field title="">
+                        <link url="removeAssignment" text="Remove" parameter-map="{workEffortId:workEffortId, partyId:partyId,
+                            roleTypeId:roleTypeId, fromDate:fromDate}"/></default-field></field>
                 </form-list>
             </box-body>
         </container-box>
@@ -313,11 +312,6 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="assetId"><default-field title="Truck / Equipment">
                             <drop-down><dynamic-options transition="getAssetList" server-search="true" min-length="0"
                                     parameter-map="{assetTypeEnumId:'AstTpEquipment'}"/></drop-down>
-                        </default-field></field>
-                        <field name="statusId" from="null"><default-field>
-                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                                <set field="statusTypeId" value="WorkEffortAssetAssign"/>
-                                <set field="noCurrentSelectedKey" value="WeaaAssigned"/></widget-template-include>
                         </default-field></field>
                         <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
                     </form-single>
@@ -342,9 +336,8 @@ along with this software (see the LICENSE.md file). If not, see
                             <box-header title="AssetNameTemplate"/>
                             <box-toolbar>
                                 <link url="equipmentDetail" text="Edit Equipment"/>
-                                <link url="updateAssetAssign" text="Remove from Load"
-                                        parameter-map="{workEffortId:workEffortId, assetId:assetId, fromDate:fromDate,
-                                            thruDate:ec.user.nowTimestamp}"/>
+                                <link url="removeAssetAssign" text="Remove from Load"
+                                        parameter-map="{workEffortId:workEffortId, assetId:assetId, fromDate:fromDate}"/>
                             </box-toolbar>
                             <box-body>
                                 <container-row>

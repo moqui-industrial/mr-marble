@@ -35,11 +35,12 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="deletePackage"><service-call name="mantle.shipment.ShipmentServices.delete#ShipmentPackage"/>
         <default-response url="."/></transition>
 
-    <transition name="requestShipmentLabels"><service-call name="mantle.shipment.CarrierServices.request#ShipmentLabels"/>
-        <default-response url="."/></transition>
+    <!-- a package's label and return label bought, its label refunded, a packed package reopened with a reason, all through
+        Warehouse (template/shipment/ShipmentPacking.xml) -->
+    <transition-include name="requestLabels" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
+    <transition-include name="refundLabels" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
+    <transition-include name="reopenPackage" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
     <transition name="printShipmentLabels"><service-call name="mantle.shipment.ShipmentServices.print#ShipmentLabels"/>
-        <default-response url="."/></transition>
-    <transition name="removeShipmentLabelInfo"><service-call name="mantle.shipment.CarrierServices.remove#ShipmentLabelInfo"/>
         <default-response url="."/></transition>
     <transition name="removeShipmentReturnLabelInfo"><service-call name="mantle.shipment.CarrierServices.remove#ShipmentReturnLabelInfo"/>
         <default-response url="."/></transition>
@@ -53,6 +54,7 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.shipment.ShipmentServices.get#ShipmentDisplayInfo" in-map="{shipmentId:shipmentId}" out-map="context"/>
         <if condition="!isOutgoing &amp;&amp; !isTransfer"><return error="true" message="Shipment ${shipmentId} is not an outgoing or transfer shipment"/></if>
         <set field="statusPrePacked" from="['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId)"/>
+        <set field="packageKey" from="'pkg-' + ec.user.randomString(24)"/>
 
         <set field="filteredShipmentPackageList" from="shipmentPackageList"/>
         <if condition="filterProductId">
@@ -156,43 +158,35 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
 
-                <link url="requestShipmentLabels" text="Get Label"
-                        condition="shippingGatewayConfigId &amp;&amp; !hasLabel &amp;&amp; shipmentPackage.shipmentBoxTypeId &amp;&amp; destContactMechValid"
+                <link url="requestLabels" text="Get Label"
+                        condition="shippingGatewayConfigId &amp;&amp; !hasLabel &amp;&amp; shipmentPackage.shipmentBoxTypeId &amp;&amp; shipment.statusId == 'ShipPacked'"
                         parameter-map="{shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackage.shipmentPackageSeqId,
-                            shipmentRouteSegmentSeqId:packageRouteSeg.shipmentRouteSegmentSeqId}"/>
-                <container-dialog id="RequestPkgLabelDialog" button-text="Get Label" type="warning"
-                        condition="shippingGatewayConfigId &amp;&amp; !hasLabel &amp;&amp; shipmentPackage.shipmentBoxTypeId &amp;&amp; !destContactMechValid">
-                    <label text="Warning: destination address is incomplete or invalid according to address validation." style="text-warning"/>
-                    <link url="requestShipmentLabels" text="Get Label Anyway"
-                            parameter-map="{shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackage.shipmentPackageSeqId,
-                                shipmentRouteSegmentSeqId:packageRouteSeg.shipmentRouteSegmentSeqId}"/>
-                </container-dialog>
-
-                <container-dialog id="RequestRetLabelDialog" button-text="Return Label"
-                        condition="shippingGatewayConfigId &amp;&amp; hasLabel &amp;&amp; !hasReturnLabel">
-                    <form-single name="RequestRetLabel" transition="requestShipmentLabels" pass-through-parameters="true">
+                            operationKey:packageKey + ':label:' + shipmentPackage.shipmentPackageSeqId}"/>
+                <link url="requestLabels" text="Return Label"
+                        condition="shippingGatewayConfigId &amp;&amp; hasLabel &amp;&amp; !hasReturnLabel &amp;&amp; shipment.statusId == 'ShipPacked'"
+                        parameter-map="{shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackage.shipmentPackageSeqId, returnLabels:'Y',
+                            operationKey:packageKey + ':return:' + shipmentPackage.shipmentPackageSeqId}"/>
+                <link url="refundLabels" text="Refund Label" btn-type="danger" confirmation="Void this package's label with the carrier?"
+                        condition="hasLabel &amp;&amp; shipment.statusId == 'ShipPacked'"
+                        parameter-map="{shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackage.shipmentPackageSeqId,
+                            operationKey:packageKey + ':refund:' + shipmentPackage.shipmentPackageSeqId}"/>
+                <!-- a packed package back off the shipment, with a reason (its confirmation) -->
+                <container-dialog id="ReopenPackageDialog_${shipmentPackage.shipmentPackageSeqId}" button-text="Reopen"
+                        condition="shipment.statusId == 'ShipPacked' &amp;&amp; shipmentPackageContentList?.length">
+                    <label text="The shipment goes back to Picked and the package's contents come off it, the stock staying where it was packed; a draft invoice is released, a finalized one keeps the package closed." type="p"/>
+                    <form-single name="ReopenPackageForm" transition="reopenPackage">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
-                        <field name="shipmentPackageSeqId" from="shipmentPackage.shipmentPackageSeqId">
-                            <default-field><hidden/></default-field></field>
-                        <field name="shipmentRouteSegmentSeqId" from="packageRouteSeg.shipmentRouteSegmentSeqId">
-                            <default-field><hidden/></default-field></field>
-                        <field name="getReturnLabels" from="'true'"><default-field><hidden/></default-field></field>
-                        <field name="shipmentMethodEnumId" from="firstRouteSegment.shipmentMethodEnumId"><default-field title="Return By"><drop-down>
-                            <entity-options key="${shipmentMethodEnumId}" text="${description}">
-                                <entity-find entity-name="mantle.shipment.carrier.CarrierShipmentMethod" list="carrierShipmentMethods">
-                                    <econdition field-name="carrierPartyId" from="firstRouteSegment.carrierPartyId"/>
-                                    <order-by field-name="sequenceNum,description"/></entity-find>
-                            </entity-options>
+                        <field name="shipmentPackageSeqId" from="shipmentPackage.shipmentPackageSeqId"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="packageKey + ':reopen:' + shipmentPackage.shipmentPackageSeqId"><default-field><hidden/></default-field></field>
+                        <field name="productId"><default-field title="Only product"><drop-down allow-empty="true">
+                            <list-options list="shipmentPackageContentList" key="${productId}" text="${productId} (${quantity})"/>
                         </drop-down></default-field></field>
-                        <field name="submitButton"><default-field title="Get Return Label"><submit/></default-field></field>
+                        <field name="quantity"><default-field title="Quantity" tooltip="Empty takes all of it"><text-line size="6"/></default-field></field>
+                        <field name="reason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Reopen"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
 
-                <link url="removeShipmentLabelInfo" text="Reset Label" btn-type="danger"
-                        confirmation="Clear label data? This will allow getting a new label, and system keeps a history of label IDs, but otherwise current label will no longer be tracked. Use only when there are errors, etc with the label."
-                        condition="shippingGatewayConfigId &amp;&amp; packageRouteSeg?.gatewayLabelId"
-                        parameter-map="{shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackage.shipmentPackageSeqId,
-                                shipmentRouteSegmentSeqId:packageRouteSeg.shipmentRouteSegmentSeqId}"/>
                 <link url="removeShipmentReturnLabelInfo" text="Reset Ret Label" btn-type="danger"
                         confirmation="Clear return label data? This will allow getting a new label, and system keeps a history of label IDs, but otherwise current label will no longer be tracked. Use only when there are errors, etc with the label."
                         condition="shippingGatewayConfigId &amp;&amp; packageRouteSeg?.returnGatewayLabelId"

@@ -362,13 +362,15 @@ feature(
                 if (JSON.stringify(authz) !== JSON.stringify(bound))
                     problems.push(`${userGroupId}: authz ${authz}, bound ${bound}`)
             }
-            // MARBLE_USER_ORG is MANTLE_USER_ORG but for Facility and the personal-contact filter (MANTLE_PRIVATE_CONTACT's)
+            // MARBLE_USER_ORG is MANTLE_USER_ORG but for Facility and the personal-contact filter (MANTLE_PRIVATE_CONTACT's), and
+            // with Marble's own asset filter (an asset by its owner, plan/impl-stock.md)
             const terms = setId =>
                 system(() =>
                     Array.from(ec.entity.find("moqui.security.EntityFilter").condition("entityFilterSetId", setId).list())
                         .filter(
                             row =>
                                 row.entityName !== "mantle.facility.Facility" &&
+                                row.entityFilterId !== "MARBLE_USER_ORG_AST" &&
                                 !String(row.filterMap).includes("privateOwnerUserId")
                         )
                         .map(row => row.entityName + " " + row.filterMap)
