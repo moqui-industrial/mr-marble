@@ -72,30 +72,12 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
         </row-col></container-row>
 
-        <!-- the user's own saved finds of Marble's lists, each opening its list with the find (plan/MR-Upgrade.md §5.2 Home);
-            the framework keeps no pins, counts of a saved find or a server-side list of the records last opened, so those are
-            left to it (plan/impl-shell.md) -->
-        <section name="SavedFindsSection"><actions>
-            <entity-find entity-name="moqui.screen.form.FormListFindUserView" list="ownFindList" limit="12">
-                <econdition field-name="userId" from="ec.user.userId"/>
-                <econdition field-name="formLocation" operator="like" value="component://mr-marble/screen/SimpleScreens/%"/>
-                <select-field field-name="formListFindId,description,formLocation"/>
-                <order-by field-name="^description"/>
-            </entity-find>
-            <!-- Order/FindOrder from component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList -->
-            <set field="savedFindList" from="ownFindList.map(find => ({formListFindId: find.formListFindId, description: find.description,
-                    screenPath: String(find.formLocation).replace('component://mr-marble/screen/SimpleScreens/', '').replace(/\.xml\.form_list\$.*$/, '')}))"/>
-        </actions><widgets>
-            <section name="SavedFindsList" condition="savedFindList.length"><widgets>
-                <container id="SavedFinds" style="q-my-sm">
-                    <label text="My finds" type="strong"/>
-                    <section-iterate name="SavedFindLinks" list="savedFindList" entry="savedFind"><widgets>
-                        <link url="../${savedFind.screenPath}" text="${savedFind.description}" link-type="anchor-button" btn-type="default"
-                                parameter-map="{formListFindId: savedFind.formListFindId}"/>
-                    </widgets></section-iterate>
-                </container>
-            </widgets></section>
-        </widgets></section>
+        <!-- above the flow map (plan/MR-Upgrade.md §5.2 Home): the user's saved finds of Marble's lists, each with the count of
+            rows it gives as the user, and the records the user last opened in Marble (in the browser or the terminal), each
+            listed only while its screen still shows it to the user (the framework's home widgets, docs/ui/Qvt-Client.md) -->
+        <saved-find-pins id="SavedFinds" screen-root="component://mr-marble/screen/marble.xml" link-base=".."
+                under="component://mr-marble/screen/SimpleScreens/" title="My finds"/>
+        <recent-records id="RecentRecords" app="marble" screen-root="component://mr-marble/screen/marble.xml" link-base=".." title="Recent"/>
 
         <label text="&amp;nbsp;" type="p" encode="false"/>
 

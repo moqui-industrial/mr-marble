@@ -766,13 +766,15 @@ the project billing services, and the generic order batch (new). Added in Mantle
   group member) was done only for the lead tasks and a few screens per area ([MIGRATION-STATUS](MIGRATION-STATUS.md),
   The screen pass by area). mr-marble's budget was raised to the final run's measure (22 s server, 14 s client, with
   the user's agreement) in a run where every component was 1.5 to 2 times over its own; a quieter run may lower it.
-- **Framework.** Left in mr-moqui: a form-list's `focus-field`; no column set by window width; the terminal draws no
-  shell indicator (the organization chip) and its quick create has no record to
-  prefill from; home has no pin or count of a saved find and no server list of recent records. What fw4 built is for
-  Marble to use where it has not yet: Edit Invoice's Approve `a` and Finalize `F` are its status bar's keys, but Order
-  Detail's bar stays read only beside its keyed buttons; the pages that say "a review is waiting" could drop the text now
-  that both clients open the dialog; a box remembers only with an `id`, which most of the record screens' side boxes do
-  not have. `m-record-band` and `m-action-row` have no CSS.
+- **Framework.** Left in mr-moqui: no column set by window width; the palette's Recent is still the tab's history; under
+  Caps Lock the terminal's screen keys of small letters do not act (mr-moqui `plans/MR-Upgrade-Framework.md`, Round 2).
+  Round 2's framework batch built the rest, and Marble uses it ([impl-r2-adopt](impl-r2-adopt.md)): Order Detail's status
+  bar moves and keys Place `P`, Approve `a` and Send `S`; the "a review is waiting" texts are gone; the record screens'
+  side boxes have ids, so a box opens as the user left it; the order header is three columns of label and value; the home
+  has the framework's pins with counts and recent records. Left of it: the side boxes of the screens another batch held
+  (Shipment, Asset, Manufacturing, Return, Payment, Payment Method, Project, Task, Physical Inventory; listed in the note).
+  No entry row is a form-list (Order Detail's and the receipt's are forms after their lists), so none takes a list's
+  `focus-field`.
 - **Orders.** Tier C: recurring orders. Of tier B ([impl-r2-tierb](impl-r2-tierb.md)): `SALES_CONFIGURE`, which the
   Approval Rules screen needs, is Full's alone (not Sell's); a quote's Send needs the seller's commercial
   revisions on (its Settings); quote templates, requests for quote and a quote's own address are not ported (its part's
@@ -836,6 +838,10 @@ built) but the three marked **Changed (Dec 9)**.
 - **Orders.** **Confirmed (Dec 9).** `hold#Order`, not `hold#SalesOrder` (every order, purchase orders included, by
   the type's permission); the status bar is read only and the statuses are keyed buttons; the price reason is a
   caller's parameter, not a rule for every caller.
+  - **Changed (Dec 9, round 2): the status bar moves Place, Approve and Send** with their keys (`P`, `a`, `S`), in place of
+    the keyed buttons, since a bar's buttons now take keys (fw4) and the bar is where a record's stages are; Un-approve
+    (also a move to Placed, and a bar keys one move per status) and the dialogs stay buttons. The questions follow §5.1:
+    Send asks, Approve only with approval warnings or rules it decides, Place never ([impl-r2-adopt](impl-r2-adopt.md)).
 - **Money.** **Confirmed (Dec 9):** Uncancel is Reinstate (`change#InvoiceState` `reinstate`, with a reason); cancel
   with payments is a new guarded action; a selection's stale guard is read when it runs; Draft bill is offered to all
   and refused by Mantle without `PAYABLE_EDIT`. **Changed (Dec 9):** a payment's status goes through Mantle's lifecycle

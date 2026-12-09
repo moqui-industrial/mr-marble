@@ -142,8 +142,12 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
         })
         const released = one("mantle.order.OrderHoldReason", {orderId: ORDER})
         const afterRelease = one("mantle.order.OrderHeader", {orderId: ORDER}).statusId
-        const approve = post(base + "approveOrder", {
+        // the status bar's moves: a status it does not move to is refused, and Approved approves
+        const cancel = post(base + "changeOrderStatus", {orderId: ORDER, statusId: "OrderCancelled"})
+        const afterCancel = one("mantle.order.OrderHeader", {orderId: ORDER}).statusId
+        const approve = post(base + "changeOrderStatus", {
             orderId: ORDER,
+            statusId: "OrderApproved",
             orderRevision: one("mantle.order.OrderHeader", {orderId: ORDER}).orderRevision
         })
         return {
@@ -156,11 +160,27 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
             release,
             released,
             afterRelease,
+            cancel,
+            afterCancel,
             approve,
             approved: one("mantle.order.OrderHeader", {orderId: ORDER}).statusId
         }
     },
-    then({noReason, afterNoReason, hold, reason, held, page, release, released, afterRelease, approve, approved}) {
+    then({
+        noReason,
+        afterNoReason,
+        hold,
+        reason,
+        held,
+        page,
+        release,
+        released,
+        afterRelease,
+        cancel,
+        afterCancel,
+        approve,
+        approved
+    }) {
         noReason.errors.includes("Give the reason for the hold") && afterNoReason == "OrderPlaced"
         hold.errors == "" && held == "OrderHold"
         reason.holdTypeEnumId == "OhtManual" && reason.holdComment == "ODASPEC customer asked to wait"
@@ -175,6 +195,7 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
         page.output.includes('id="ResendConfirmationDialog-button"') && page.output.includes('accesskey="M"')
         page.output.includes("Shipments (1)") && page.output.includes("SPEC_ODA_SHIP")
         release.errors == "" && released.releaseComment == "ODASPEC ready" && afterRelease == "OrderPlaced"
+        cancel.errors.includes("does not move an order to OrderCancelled") && afterCancel == "OrderPlaced"
         approve.errors == "" && approved == "OrderApproved"
     }
 })

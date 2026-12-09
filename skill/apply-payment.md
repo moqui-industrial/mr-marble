@@ -24,8 +24,8 @@ and credits to that invoice, or a credit invoice to others.
    invoice), Kind (Discount or Write-off), the amount, Account (the GL account; ask when the user did not say) and
    Reason. Leave the row empty otherwise.
 4. `do Review`. The dialog shows the review: each allocation, each adjustment, and each record's Open now and Open
-   after (a ledger reader also sees the ledger lines). In the terminal the page says "A settlement review is waiting":
-   `do Apply` opens it again. Read it to the user and wait for their yes.
+   after (a ledger reader also sees the ledger lines), in the browser and the terminal alike. Read it to the user and
+   wait for their yes.
 5. Apply: the review's Apply button (`do ApplySettlement.submitButton` in the terminal). The answer says
    `Applied: n application(s)`. A refusal that the records changed since the review means: review again.
 6. Report: the payment, each invoice and the amount applied to it, the adjustment if any, and what is left unapplied.

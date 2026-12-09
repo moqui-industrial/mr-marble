@@ -65,8 +65,9 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="uncomplete"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approve(context)</script>
     </actions><default-response url="."/></transition>
-    <transition name="sendOrder"><actions>
-        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('send', context)</script>
+    <!-- the status bar's moves: Place, Approve and Send by the status moved to (OrderScreens.changeStatus), the same verbs -->
+    <transition name="changeOrderStatus"><parameter name="statusId"/><parameter name="orderRevision"/><parameter name="operationKey"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').changeStatus(context)</script>
     </actions><default-response url="."/></transition>
     <!-- a hold names one of the types the user may place (OrderScreens.holdTypes) and its reason, through apply#OrderBatchItem
         (the organization, then hold#Order's permission of the type); the reason is its own confirmation -->
@@ -327,6 +328,17 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="mayPlace" from="!isQuote &amp;&amp; (['OrderOpen', 'OrderProposed', 'OrderBeingChanged'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayApprove" from="canApprove &amp;&amp; !isQuote &amp;&amp; !approveBlocked &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayHold" from="holdTypeOptions.length &gt; 0 &amp;&amp; (['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId) || (orderStatusId == 'OrderSent' &amp;&amp; orderBand.purchase))"/>
+        <!-- the status bar's moves, each with its key: Place P (without place warnings, else the Place Warnings dialog), Approve a,
+            Send S (a purchase order, never a quote); Un-approve u moves to Placed too, so it stays a button of its own. A bar
+            has one confirmation and one title for its moves, and an order offers one move at a time (Place and Approve both
+            only on a hold with none open), so they are the move's (§5.1): Send asks; Approve asks only with approval warnings
+            or rules it decides, and names them; Place does not ask (Place Warnings is its guard). -->
+        <set field="orderStatusMoves" from="[mayPlace &amp;&amp; !placeWarnings?.length ? 'OrderPlaced' : null, mayApprove ? 'OrderApproved' : null,
+                !isQuote &amp;&amp; orderStatusId == 'OrderApproved' &amp;&amp; firstPartInfo?.isCustomerInternalOrg ? 'OrderSent' : null].filter(Boolean)"/>
+        <set field="approveAsks" from="mayApprove &amp;&amp; !!(approveWarnings?.length || approveDecides.length)"/>
+        <set field="orderStatusConfirm" from="orderStatusMoves.includes('OrderSent') || approveAsks"/>
+        <set field="orderStatusTitle" from="'order ' + orderId + (approveAsks &amp;&amp; approveWarnings?.length ? ' with these warnings: ' + Array.from(approveWarnings).join(' · ') : '')
+                + (approveAsks &amp;&amp; approveDecides.length ? '. Approving decides: ' + approveDecides.join(' · ') : '')"/>
         <!-- D2: a sales order placed or later changes by a proposal where the direct edit is closed (approved, picked, billed) -->
         <!-- a line is closed to the direct edit once any of it is shipped or billed (Mantle's update#OrderItem keeps a shipped
             quantity; a billed line is the invoice's) -->
@@ -374,26 +386,22 @@ along with this software (see the LICENSE.md file). If not, see
                 <label text="Valid ${quoteInfo?.validFromText ?? ''} to ${quoteInfo?.validThruText ?? ''}${quoteInfo?.expired ? ' (expired)' : ''}${quoteCan.standingIssueId ? ' · sent as issue ' + quoteCan.standingIssueId : ''}"
                         condition="isQuote &amp;&amp; quoteInfo" type="span" style="${quoteInfo?.expired ? 'text-negative' : ''}"/>
             </container>
-            <!-- the stages; the status actions are the keyed buttons below (a status-bar's buttons take no key) -->
-            <status-bar id="OrderStatusBar" status-id="${orderHeader.statusId}" read-only="true"
-                    stages="${orderBand.purchase ? ['OrderOpen', 'OrderPlaced', 'OrderApproved', 'OrderSent', 'OrderCompleted'] : ['OrderOpen', 'OrderPlaced', 'OrderApproved', 'OrderCompleted']}"/>
+            <!-- the stages, and the moves Place, Approve and Send with their keys (orderStatusMoves); the other status actions
+                are the keyed buttons below -->
+            <status-bar id="OrderStatusBar" status-id="${orderHeader.statusId}"
+                    stages="${orderBand.purchase ? ['OrderOpen', 'OrderPlaced', 'OrderApproved', 'OrderSent', 'OrderCompleted'] : ['OrderOpen', 'OrderPlaced', 'OrderApproved', 'OrderCompleted']}"
+                    transition="changeOrderStatus" allowed-status-ids="${orderStatusMoves}" title="${orderStatusTitle}"
+                    confirm="${orderStatusConfirm}" shortcuts="OrderPlaced:P, OrderApproved:a, OrderSent:S"
+                    parameter-map="{orderId:orderId, orderRevision:orderHeader.orderRevision, operationKey:formKey}"/>
 
             <container id="OrderActions" style="m-record-actions">
                 <!-- status -->
-                <link url="placeOrder" text="Place" link-type="hidden-form" btn-type="success" shortcut="P"
-                        parameter-map="{orderRevision:orderHeader.orderRevision}" condition="mayPlace &amp;&amp; !placeWarnings?.length"/>
                 <container-dialog id="PlaceOrderDialog" button-text="Place Warnings" condition="mayPlace &amp;&amp; placeWarnings?.length" type="success">
                     <section-iterate name="PlaceWarningsSection" list="placeWarnings" entry="placeWarning"><widgets>
                         <label text="${placeWarning}" type="p"/></widgets></section-iterate>
                     <link url="placeOrder" text="Place Order Anyway" link-type="hidden-form" parameter-map="{orderRevision:orderHeader.orderRevision}"/>
                 </container-dialog>
-                <!-- Approve has its key with or without approval warnings: with them, its confirmation lists them -->
-                <link url="approveOrder" text="Approve" link-type="hidden-form" btn-type="${approveWarnings?.length ? 'warning' : 'success'}" shortcut="a"
-                        parameter-map="{orderRevision:orderHeader.orderRevision, operationKey:formKey}" condition="mayApprove"
-                        confirmation="${approveWarnings?.length || approveDecides.length ? 'Approve order ' + orderId + (approveWarnings?.length ? ' with these warnings? ' + Array.from(approveWarnings).join(' · ') : '?') + (approveDecides.length ? ' Approving decides: ' + approveDecides.join(' · ') : '') : ''}"/>
                 <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="orderStatusId == 'OrderApproved'"/>
-                <link url="sendOrder" text="Sent" link-type="hidden-form" shortcut="S"
-                        condition="orderStatusId == 'OrderApproved' &amp;&amp; firstPartInfo.isCustomerInternalOrg"/>
                 <!-- Hold with its type and reason (hold#Order), of the order or one part -->
                 <container-dialog id="HoldOrderDialog" button-text="Hold" shortcut="h" condition="mayHold">
                     <form-single name="HoldOrderForm" transition="holdOrder" focus-field="holdComment">
@@ -602,30 +610,32 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section-iterate>
             </container>
 
+            <!-- the header's fields as label and value text in three columns (F1 under compact; full width, so the terminal
+                keeps the three side by side at 132 columns) -->
+            <form-single name="HeaderForm" map="orderHeader">
+                <field name="placedDate"><conditional-field title="Placed" condition="placedDate"><display format="yyyy-MM-dd HH:mm"/></conditional-field></field>
+                <field name="entryDate"><default-field title="Entered"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                <field name="orderName"><default-field title="Name"><display/></default-field></field>
+                <!-- the fields with no value are left out, so the header takes the lines it needs -->
+                <field name="salesChannelEnumId"><conditional-field title="Source" condition="salesChannelEnumId"><display-entity entity-name="moqui.basic.Enumeration"/></conditional-field></field>
+                <field name="otherPartyOrderId" from="firstPartInfo?.orderPart?.otherPartyOrderId"><conditional-field title="Their Ref" condition="otherPartyOrderId"><display/></conditional-field></field>
+                <field name="productStoreId"><conditional-field title="Store" condition="productStore"><display text="${productStore ? productStore.productStoreId + ': ' + (productStore.storeName ?? '') : ''}"/></conditional-field></field>
+                <field name="displayId"><conditional-field title="Display ID" condition="displayId"><display/></conditional-field></field>
+                <field name="externalId"><conditional-field title="External ID" condition="externalId"><display/></conditional-field></field>
+                <field name="systemMessageRemoteId"><conditional-field title="Message Remote" condition="systemMessageRemoteId"><display-entity entity-name="moqui.service.message.SystemMessageRemote" key-field-name="systemMessageRemoteId"/></conditional-field></field>
+                <field name="parentOrderId"><conditional-field title="Parent Order" condition="parentOrderId">
+                    <link url="." text="${parentOrderId}" parameter-map="{orderId:parentOrderId}" link-type="anchor"/>
+                </conditional-field></field>
+                <field name="externalRevision"><conditional-field title="Ext Rev" condition="externalRevision">
+                    <display also-hidden="false"/></conditional-field></field>
+                <field-layout>
+                    <field-row><field-ref name="placedDate"/><field-ref name="entryDate"/><field-ref name="orderName"/></field-row>
+                    <field-row><field-ref name="salesChannelEnumId"/><field-ref name="otherPartyOrderId"/><field-ref name="productStoreId"/></field-row>
+                    <field-row><field-ref name="displayId"/><field-ref name="externalId"/><field-ref name="systemMessageRemoteId"/></field-row>
+                    <field-row><field-ref name="parentOrderId"/><field-ref name="externalRevision"/></field-row>
+                </field-layout>
+            </form-single>
             <container-row id="OrderHeaderRow"><row-col lg="7">
-                <form-single name="HeaderForm" map="orderHeader">
-                    <field name="placedDate"><conditional-field title="Placed" condition="placedDate"><display format="yyyy-MM-dd HH:mm"/></conditional-field></field>
-                    <field name="entryDate"><default-field title="Entered"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
-                    <field name="orderName"><default-field title="Name"><display/></default-field></field>
-                    <!-- the fields with no value are left out, so the header takes the lines it needs -->
-                    <field name="salesChannelEnumId"><conditional-field title="Source" condition="salesChannelEnumId"><display-entity entity-name="moqui.basic.Enumeration"/></conditional-field></field>
-                    <field name="otherPartyOrderId" from="firstPartInfo?.orderPart?.otherPartyOrderId"><conditional-field title="Their Ref" condition="otherPartyOrderId"><display/></conditional-field></field>
-                    <field name="productStoreId"><conditional-field title="Store" condition="productStore"><display text="${productStore ? productStore.productStoreId + ': ' + (productStore.storeName ?? '') : ''}"/></conditional-field></field>
-                    <field name="displayId"><conditional-field title="Display ID" condition="displayId"><display/></conditional-field></field>
-                    <field name="externalId"><conditional-field title="External ID" condition="externalId"><display/></conditional-field></field>
-                    <field name="systemMessageRemoteId"><conditional-field title="Message Remote" condition="systemMessageRemoteId"><display-entity entity-name="moqui.service.message.SystemMessageRemote" key-field-name="systemMessageRemoteId"/></conditional-field></field>
-                    <field name="parentOrderId"><conditional-field title="Parent Order" condition="parentOrderId">
-                        <link url="." text="${parentOrderId}" parameter-map="{orderId:parentOrderId}" link-type="anchor"/>
-                    </conditional-field></field>
-                    <field name="externalRevision"><conditional-field title="Ext Rev" condition="externalRevision">
-                        <display also-hidden="false"/></conditional-field></field>
-                    <field-layout>
-                        <field-row><field-ref name="placedDate"/><field-ref name="entryDate"/><field-ref name="orderName"/></field-row>
-                        <field-row><field-ref name="salesChannelEnumId"/><field-ref name="otherPartyOrderId"/><field-ref name="productStoreId"/></field-row>
-                        <field-row><field-ref name="displayId"/><field-ref name="externalId"/><field-ref name="systemMessageRemoteId"/></field-row>
-                        <field-row><field-ref name="parentOrderId"/><field-ref name="externalRevision"/></field-row>
-                    </field-layout>
-                </form-single>
                 <section name="ItemLimitSection" condition="orderItemNoParentCount &gt; 10"><widgets>
                     <form-single name="ItemLimitForm" transition="setItemLimit">
                         <field name="orderId"><default-field><hidden/></default-field></field>
@@ -691,7 +701,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </entity-find>
                 </actions><widgets>
                     <section name="CustomerNotesInner" condition="(customerNoteList?.length > 0)"><widgets>
-                        <container-box type="danger"><box-header title="Customer Notes"/><box-body>
+                        <container-box id="CustomerNotesBox" type="danger"><box-header title="Customer Notes"/><box-body>
                             <section-iterate name="CustomerNoteIterate" list="customerNoteList" entry="partyNote"><actions>
                                 <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
                                     <field-map field-name="userId" from="partyNote.userId"/></entity-find-one>
@@ -1014,7 +1024,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <row-col lg="7">
                     <!-- Payment Information -->
                     <section name="PaymentInfoSection"><widgets>
-                        <container-box><box-header title="Payment Information"/><box-toolbar>
+                        <container-box id="PartPaymentBox"><box-header title="Payment Information"/><box-toolbar>
                             <container-dialog id="AddPaymentInfo" button-text="Add Payment" condition="orderPartInfo.partEditable">
                                 <form-single name="AddPaymentForm" transition="addOrderPartPayment" focus-field="paymentMethodId">
                                     <field name="orderId"><default-field><hidden/></default-field></field>
@@ -1127,7 +1137,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </widgets></section>
 
                     <!-- Shipping Address, Carrier/Method -->
-                    <container-box><box-header title="Shipping Address and Method"/><box-toolbar>
+                    <container-box id="PartShippingBox"><box-header title="Shipping Address and Method"/><box-toolbar>
                         <dynamic-dialog id="AddPostalInfo" button-text="Add Shipping Address" transition="UpdateContactInfo"
                                 width="800" condition="orderPartInfo.partEditable"
                                 parameter-map="{partyId:customerPartyId, postalContactMechPurposeId:'PostalShippingDest',

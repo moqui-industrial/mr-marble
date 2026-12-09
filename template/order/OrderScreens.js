@@ -306,6 +306,16 @@ function act(operation, p) {
 }
 const place = p => act("place", p)
 const approve = p => act(p.uncomplete === "true" || p.uncomplete === true ? "uncomplete" : "approve", p)
+// Order Detail's status bar: the status it moves to names the verb (Un-approve, also to Placed, is a button of its own)
+const STATUS_VERBS = {OrderPlaced: "place", OrderApproved: "approve", OrderSent: "send"}
+function changeStatus(p) {
+    const operation = STATUS_VERBS[text(p.statusId)]
+    if (!operation) {
+        ec.message.addError("Order Detail does not move an order to " + (text(p.statusId) || "no status"))
+        return null
+    }
+    return act(operation, p)
+}
 // Release one hold reason with its comment: a Credit hold through release#CreditHold (CREDIT_HOLD_RELEASE), another through
 // release#OrderHold (the permission its type names)
 function release(p) {
@@ -665,6 +675,7 @@ function shipmentsOf(orderId) {
     quoteCanOf,
     place,
     approve,
+    changeStatus,
     release,
     clone,
     updateLine,
