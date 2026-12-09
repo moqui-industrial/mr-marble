@@ -7,7 +7,6 @@
 //   it on Find Run, which Edit Run shows as a production order (rendered once in qvt); a legacy issue on it is refused, and
 //   its free material stock is the organization's own available stock;
 // - the picklist preview of Bulk Create Picklists names a held order with its reason (ORDER_HELD);
-// - a shipped shipment's Cancel (which un-ships it) is refused to a Stock user and taken from a holder of SHIPMENT_UNSHIP;
 // - Shipment Packages draws a package's details as a display form (label and value on a line), rendered once in tui;
 // - an asset pool and its store are written through Mantle's pool services, a store already in the pool refused by name.
 // The rules are Mantle's (mr-mantle test/shipment/StockStatus, test/work/ProductionOrders, the BOM and load specs).
@@ -604,48 +603,10 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
     }
 })
 
-// Cancelling a shipped shipment un-ships it (its packing undone, its stock back, its invoices cancelled): Shipment Detail's
-// Cancel takes it only from a holder of Un-Ship's SHIPMENT_UNSHIP (Full's), not from a Stock user (round 2's validation)
-feature("a shipped shipment is cancelled by a holder of SHIPMENT_UNSHIP and refused to a Stock user", {
-    when() {
-        system(() => {
-            for (const shipmentId of ["SPEC_SR_SHIPPED", "SPEC_SR_SHIPPED2"]) {
-                make("mantle.shipment.Shipment", {
-                    shipmentId,
-                    shipmentTypeEnumId: "ShpTpSales",
-                    statusId: "ShipShipped",
-                    fromPartyId: ORG,
-                    toPartyId: "SPEC_SR_CUST"
-                })
-                make("mantle.shipment.ShipmentRouteSegment", {
-                    shipmentId,
-                    shipmentRouteSegmentSeqId: "01",
-                    originFacilityId: FACILITY
-                })
-            }
-            user("SPEC_SR_FULL", "MarbleErpFull")
-        })
-        const stockCancel = asUser(STOCK, () => post("Shipment/ShipmentDetail/cancelShipment", {shipmentId: "SPEC_SR_SHIPPED"}))
-        const fullCancel = asUser("SPEC_SR_FULL", () =>
-            post("Shipment/ShipmentDetail/cancelShipment", {shipmentId: "SPEC_SR_SHIPPED2"})
-        )
-        return {
-            stockCancel,
-            stockStatus: one("mantle.shipment.Shipment", {shipmentId: "SPEC_SR_SHIPPED"}).statusId,
-            fullCancel,
-            fullStatus: one("mantle.shipment.Shipment", {shipmentId: "SPEC_SR_SHIPPED2"}).statusId
-        }
-    },
-    then({stockCancel, stockStatus, fullCancel, fullStatus}) {
-        stockCancel.includes("SHIPMENT_UNSHIP") && stockStatus == "ShipShipped"
-        fullCancel == "" && fullStatus == "ShipCancelled"
-    }
-})
-
 // Asset pools through Mantle's store#AssetPool and store#AssetPoolStore (STOCK_POLICY_MANAGE, a reason; round 2's
-// validation): Find Asset Pool's Create makes the pool, Edit Asset Pool adds a store, and the same store again is refused
-// by name, not as a database error
-feature("a pool is created and given a store through Mantle; the store again is refused by name", {
+// validation): Find Asset Pool's Create makes the pool, Edit Asset Pool adds a store, the same store again is refused by
+// name (an Add is addOnly: MEMBER_EXISTS), and Remove ends the membership
+feature("a pool is created and given a store through Mantle; the store again is refused by name; Remove ends it", {
     when() {
         make("mantle.product.store.ProductStore", {
             productStoreId: "SPEC_SR_STORE",
@@ -663,19 +624,21 @@ feature("a pool is created and given a store through Mantle; the store again is 
             const store = {assetPoolId: pool?.assetPoolId, productStoreId: "SPEC_SR_STORE", changeReason: "spec"}
             const added = post("Asset/AssetPool/EditAssetPool/createAssetPoolStore", store)
             const again = post("Asset/AssetPool/EditAssetPool/createAssetPoolStore", store)
-            return {
-                created,
-                pool,
-                added,
-                again,
-                stores: rows("mantle.product.asset.AssetPoolStore", {assetPoolId: pool?.assetPoolId})
-            }
+            const stores = rows("mantle.product.asset.AssetPoolStore", {assetPoolId: pool?.assetPoolId})
+            // Remove ends the membership with its reason (endNow), the row kept for the history
+            const removed = post(
+                "Asset/AssetPool/EditAssetPool/deleteAssetPoolStore",
+                Object.assign({}, store, {changeReason: "closed"})
+            )
+            const ended = rows("mantle.product.asset.AssetPoolStore", {assetPoolId: pool?.assetPoolId})
+            return {created, pool, added, again, stores, removed, ended}
         })
     },
-    then({created, pool, added, again, stores}) {
+    then({created, pool, added, again, stores, removed, ended}) {
         created == "" && pool.ownerPartyId == ORG
         added == "" && stores.length == 1
-        again.includes("already in this pool")
+        again.includes("MEMBER_EXISTS")
+        removed == "" && ended.length == 1 && ended[0].thruDate != null
     }
 })
 

@@ -30,23 +30,16 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/><error-response url="."/></transition>
 
     <transition name="createAssetPoolParty"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolParty"
-            in-map="{assetPoolId:assetPoolId, partyId:partyId, roleTypeId:roleTypeId || null, changeReason:changeReason}"/>
+            in-map="{assetPoolId:assetPoolId, partyId:partyId, roleTypeId:roleTypeId || null, addOnly:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="deleteAssetPoolParty"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolParty"
             in-map="{assetPoolId:assetPoolId, partyId:partyId, endNow:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
 
-    <!-- a store already in the pool is refused by name (Mantle's store# would take it as a change of its dates) -->
-    <transition name="createAssetPoolStore"><actions>
-        <entity-find entity-name="mantle.product.asset.AssetPoolStore" list="currentPoolStores">
-            <date-filter/><econdition field-name="assetPoolId"/><econdition field-name="productStoreId"/></entity-find>
-        <if condition="productStoreId &amp;&amp; currentPoolStores.length &gt; 0"><then>
-            <message error="true">Store ${productStoreId} is already in this pool</message>
-        </then><else>
-            <service-call name="mantle.product.AssetPoolServices.store#AssetPoolStore"
-                    in-map="{assetPoolId:assetPoolId, productStoreId:productStoreId, changeReason:changeReason}"/>
-        </else></if>
-    </actions><default-response url="."/><error-response url="."/></transition>
+    <!-- an Add is an add (addOnly): a party or store already in the pool is refused by name (MEMBER_EXISTS), never changed -->
+    <transition name="createAssetPoolStore"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolStore"
+            in-map="{assetPoolId:assetPoolId, productStoreId:productStoreId, addOnly:true, changeReason:changeReason}"/>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="deleteAssetPoolStore"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolStore"
             in-map="{assetPoolId:assetPoolId, productStoreId:productStoreId, endNow:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>

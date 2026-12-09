@@ -41,15 +41,14 @@ Methods (direct, §11); Facility Calendar; Vendor, which Marble does not mount.
 
 | Item | Done | Test |
 | --- | --- | --- |
-| Mantle `cancel#Shipment` | a person's call needs a warehouse permission and the shipment's facility, `SHIPMENT_UNSHIP` once shipped (ShipmentRecords.js `requirePersonCancel`) | mr-mantle CancelShipmentGuard |
-| Mantle `create#ReturnFromOrder` | a person's call needs its side's return permission (customer: `SUPPORT_CASE_EDIT` or `RETURN_AUTHORIZE`; supplier: `RETURN_AUTHORIZE`) in the order's organization; the order's customer may ask to return its own order (ReturnHeaders.js `requirePersonFromOrder`) | mr-mantle ReturnFromOrderGuard |
-| Asset pools | Find and Edit Asset Pool through `store#AssetPool`, `store#AssetPoolParty`, `store#AssetPoolStore` with a reason; members ended, not deleted; a store already in the pool refused by name | StockRecords |
+| Mantle `cancel#Shipment` | a person's call needs a warehouse permission and the shipment's facility (a drop shipment has none: Mantle's services cancel it), `SHIPMENT_PACK` or `SHIPMENT_SHIP` once packed, `SHIPMENT_UNSHIP` once shipped (ShipmentRecords.js `requirePersonCancel`); Marble keeps only the hiding of a shipped one's Cancel | mr-mantle CancelShipmentGuard |
+| Mantle `create#ReturnFromOrder` | a person's call needs its side's return permission (customer: `SUPPORT_CASE_EDIT` or `RETURN_AUTHORIZE`; supplier: `RETURN_AUTHORIZE`) in the order's organization, or, for a customer return, `STOCK_RECEIVE` in a receiving facility of the user's organizations that the part shipped from or its vendor owns (BOSS Warehouse's New Return); the order's customer may return its own order, not another's (ReturnHeaders.js `requirePersonFromOrder`) | mr-mantle ReturnFromOrderGuard |
+| Asset pools | Find and Edit Asset Pool through `store#AssetPool`, `store#AssetPoolParty`, `store#AssetPoolStore` with a reason; members ended, not deleted; an Add is `addOnly` (Mantle's, new): a party or store already in the pool is refused by name (MEMBER_EXISTS), never changed | mr-mantle WarehouseOperationPolicy, StockRecords (Add, again, Remove) |
 | Buy and returns | MarbleErpBuy holds the Return screens (authz and bundle) | MarbleAccess |
 | Small | the new PO's organizations and warehouses the user's; Supplier RMA on a supplier return only; the weigh message's unit `lb`; a held asset "none available" | StockRecords, PartyReturnRecords |
 
-Mantle's callers beneath pass both guards, BOSS's PurchasingRecordAccess and CustomerServiceAccess pass, and so do the
-flows that cancel shipments and make returns (OrderToCashBasicFlow, ReturnToResponseBasicFlow, the warehouse and return
-specs). A held asset's ATP field is not a Mantle error: Mantle's reservation finds take available stock only.
+Mantle's callers beneath pass both guards; BOSS's Warehouse, Customer Service and Purchasing specs pass (271 features),
+and so do Mantle's return, shipment and pool specs (155). A held asset's ATP field is not a Mantle error: Mantle's reservation finds take available stock only.
 
 ## Left
 
