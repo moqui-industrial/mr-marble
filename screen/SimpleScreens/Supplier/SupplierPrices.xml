@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a 
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A supplier's prices (plan/MR-Upgrade.md §6.5 B): the purchase prices of the products it sells to the user's organizations,
+    one line a price with the supplier's item code and name, the minimum quantity, the price, the lead time, the order
+    increment and the preferred order, each read through Mantle's find#ProductPrices (supplier price read authority; a price
+    the user may not read is left out there). The first 50 products, by ID. Prices are changed on the product
+    (Catalog, Edit Product's prices). -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Prices" default-menu-index="2">
+
+    <parameter name="partyId" required="true"/>
+
+    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+
+    <actions>
+        <!-- the products the supplier has a price for, then each product's prices through Mantle, the supplier's kept -->
+        <entity-find entity-name="mantle.product.ProductPrice" list="supplierProductList" distinct="true" limit="51">
+            <econdition field-name="vendorPartyId" from="partyId"/>
+            <select-field field-name="productId"/>
+            <order-by field-name="productId"/>
+        </entity-find>
+        <set field="morePrices" from="supplierProductList.length &gt; 50"/>
+        <script><![CDATA[
+            priceRows = []
+            priceError = null
+            for (const product of Array.from(supplierProductList).slice(0, 50)) {
+                ec.message.pushErrors()
+                try {
+                    const found = ec.service.sync().name('mantle.product.PriceServices.find#ProductPrices')
+                        .parameters({productId: product.productId, direction: 'purchase'}).call() || {}
+                    if (ec.message.hasError()) { priceError = ec.message.getErrorsString(); break }
+                    for (const row of Array.from(found.productPriceList ?? [])) if (row.vendorPartyId === partyId) priceRows.push(row)
+                } catch (error) {
+                    priceError = String(error.message || error)
+                    break
+                } finally {
+                    ec.message.clearErrors()
+                    ec.message.popErrors()
+                }
+            }
+        ]]></script>
+    </actions>
+    <widgets>
+        <context record-entity="mantle.party.Party" record-id="${partyId}" title="Prices of ${partyId}"/>
+        <label text="Supplier prices are not available to you" style="text-warning" condition="priceError"/>
+        <label text="The first 50 products of this supplier" style="text-caption" condition="morePrices"/>
+        <form-list name="SupplierPriceList" list="priceRows" skip-form="true" paginate="false" select-columns="true">
+            <field name="productId" print-width="22" print-width-type="percent"><default-field title="Product">
+                <link url="editProduct" entity-name="mantle.product.Product" text="ProductNameTemplate" link-type="anchor"
+                        parameter-map="{productId:productId}"/></default-field></field>
+            <field name="otherPartyItemId" print-width="12" print-width-type="characters"><default-field title="Their item"><display/></default-field></field>
+            <field name="otherPartyItemName"><default-field title="Their name"><display/></default-field></field>
+            <field name="minQuantity" align="right"><default-field title="Min qty"><display format="#,##0.###"/></default-field></field>
+            <field name="price" align="right"><default-field title="Price"><display currency-unit-field="priceUomId"/></default-field></field>
+            <field name="standardLeadTimeDays" align="right"><default-field title="Lead days"><display format="#,##0.#"/></default-field></field>
+            <field name="quantityIncrement" align="right"><default-field title="Order increment"><display format="#,##0.###"/></default-field></field>
+            <field name="preferredOrderEnumId"><default-field title="Preferred">
+                <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+            <field name="customerPartyId"><default-field title="For">
+                <display-entity entity-name="mantle.party.PartyDetail" text="PartyNameOnlyTemplate" key-field-name="partyId"/></default-field></field>
+            <field name="fromDate"><default-field title="From"><display format="yyyy-MM-dd"/></default-field></field>
+            <field name="thruDate"><default-field title="Thru"><display format="yyyy-MM-dd"/></default-field></field>
+            <field name="quantityUomId"><default-field title="Unit"><display-entity entity-name="moqui.basic.Uom"/></default-field></field>
+            <columns>
+                <column><field-ref name="productId"/></column>
+                <column><field-ref name="otherPartyItemId"/></column>
+                <column><field-ref name="minQuantity"/></column>
+                <column><field-ref name="price"/></column>
+                <column><field-ref name="standardLeadTimeDays"/></column>
+                <column><field-ref name="quantityIncrement"/></column>
+                <column><field-ref name="preferredOrderEnumId"/></column>
+                <column><field-ref name="fromDate"/></column>
+                <column><field-ref name="thruDate"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="productId"/><field-ref name="otherPartyItemId"/></column>
+                <column><field-ref name="price"/><field-ref name="standardLeadTimeDays"/></column>
+            </columns>
+        </form-list>
+    </widgets>
+</screen>
