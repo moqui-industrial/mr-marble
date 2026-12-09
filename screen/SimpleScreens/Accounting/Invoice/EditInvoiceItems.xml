@@ -46,7 +46,9 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- needs invoice, invoiceEditable, organizationPartyId and isFromPartyOrgInternal (get#InvoiceBasicInfo) -->
         <section name="InvoiceItemsSection"><actions>
             <entity-find entity-name="mantle.account.invoice.InvoiceItem" list="invoiceItemList">
+                <search-form-inputs/>
                 <econdition field-name="invoiceId"/>
+                <!-- in spite of search-form-inputs use for filtering always order by invoiceItemSeqId -->
                 <order-by field-name="invoiceItemSeqId"/>
             </entity-find>
 
@@ -113,7 +115,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
             </container></widgets></section>
 
-            <form-list name="EditInvoiceItems" list="invoiceItemList" transition="updateInvoiceItem" multi="true" paginate="false"
+            <form-list name="EditInvoiceItems" list="invoiceItemList" transition="updateInvoiceItem" multi="true" header-dialog="true"
                     select-columns="true">
                 <hidden-parameters><parameter name="invoiceId"/></hidden-parameters>
 
@@ -128,9 +130,11 @@ along with this software (see the LICENSE.md file). If not, see
                 </field>
 
                 <field name="description">
+                    <header-field><text-find/></header-field>
                     <default-field><text-line size="40"/></default-field>
                 </field>
                 <field name="productId">
+                    <header-field><drop-down allow-empty="true"><dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></header-field>
                     <conditional-field condition="invoiceEditable"><drop-down allow-empty="true">
                         <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></conditional-field>
                     <default-field title="Product"><display text=" "/><!-- need display to not hide but get hidden field for typeGlAccount display.@dynamic-transition -->
@@ -138,6 +142,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </default-field>
                 </field>
                 <field name="otherPartyProductId">
+                    <header-field><text-find/></header-field>
                     <default-field><text-line size="25"/></default-field>
                 </field>
                 <field name="assetId">
@@ -150,6 +155,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </field>
 
                 <field name="itemTypeEnumId">
+                    <header-field><drop-down allow-empty="true"><list-options list="itemTypeEnumList" key="${enumId}" text="${description}"/></drop-down></header-field>
                     <conditional-field condition="invoiceEditable || isAdjustment == 'Y'">
                         <drop-down><list-options list="itemTypeEnumList" key="${enumId}" text="${description}"/></drop-down></conditional-field>
                     <default-field title="Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
@@ -183,6 +189,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </default-field></field>
 
                 <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                <field name="findButton"><header-field title="Find"><submit/></header-field></field>
 
                 <!-- one line an item (plan/MR-Upgrade.md §5.4); the parent, other party's product, asset, default account, date and
                     adjustment flag are in the column picker -->

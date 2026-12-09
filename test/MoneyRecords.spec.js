@@ -21,7 +21,11 @@ function render(username, path, parameters, method = "post", mode = null) {
         const result = test.render(base + path, parameters, method)
         const errors = ec.message.getErrorsString ? ec.message.getErrorsString() : String(result.errorMessages ?? "")
         ec.message.clearErrors()
-        return {output: String(result.output ?? ""), errors: String(errors || "") + String(result.errorMessages ?? "")}
+        return {
+            output: String(result.output ?? ""),
+            errors: String(errors || "") + String(result.errorMessages ?? ""),
+            location: String(result.header("Location") ?? "")
+        }
     } finally {
         if (!wasDisabled) ec.artifactExecution.enableAuthz()
         login("john.doe")
@@ -168,9 +172,9 @@ feature("Edit Payment's settlement applies one payment across two invoices with 
             glAccountId_2: "550000000",
             reason_2: "Small residual"
         })
-        const review = settle()
-            .lib.rows("mantle.account.payment.PaymentReview", {userId: arUser, previewKindEnumId: "PrkSettlement"})
-            .sort((a, b) => String(b.previewId).localeCompare(String(a.previewId)))[0]
+        // the page comes back on the review: its id in the answer's settlePreviewId, the dialog open
+        const previewId = (/[?&]settlePreviewId=([^&]+)/.exec(previewed.location) || [])[1] || null
+        const review = settle().lib.one("mantle.account.payment.PaymentReview", {previewId})
         const applied = render(arUser, "Payment/EditPayment/applySettlement", {
             paymentId,
             previewId: review?.previewId,
@@ -180,6 +184,7 @@ feature("Edit Payment's settlement applies one payment across two invoices with 
         const credits = settle().lib.rows("mantle.account.invoice.Invoice", {creditForInvoiceId: second})
         return {
             previewed,
+            previewId,
             applied,
             first: invoiceRow(first),
             second: invoiceRow(second),
@@ -187,8 +192,10 @@ feature("Edit Payment's settlement applies one payment across two invoices with 
             payment: settle().lib.one("mantle.account.payment.Payment", {paymentId})
         }
     },
-    then({previewed, applied, first, second, credits, payment}) {
+    then({previewed, previewId, applied, first, second, credits, payment}) {
         previewed.errors == ""
+        previewId != null
+        previewed.location.includes("_openDialog=SettleDialog")
         applied.errors == ""
         first.statusId == "InvoicePmtRecvd"
         second.statusId == "InvoicePmtRecvd"
@@ -213,5 +220,7 @@ feature("Edit Invoice shows the header band, the status bar's move and the actio
         output.includes("PDF")
         !output.includes("Re-post Invoice")
         output.includes("Files 0")
+        // the invoice's posting, in its collapsed box
+        output.includes("GL transactions 1")
     }
 })

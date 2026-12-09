@@ -146,9 +146,10 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- ===== the header band: kind, id, status, parties, amount, applied and unapplied; then the status bar ===== -->
         <container style="m-record-header">
             <label type="h6" text="${isInvoicePayment ? 'Payment' : (payment.type?.description ?? 'Payment')} ${paymentId} · ${statusItem?.description ?? statusId} · ${fromPartyDetail ? ec.resource.expand('PartyNameTemplate', '', fromPartyDetail) : payment.fromPartyId} → ${toPartyDetail ? ec.resource.expand('PartyNameTemplate', '', toPartyDetail) : payment.toPartyId} · ${ec.l10n.formatCurrency(payment.amount, payment.amountUomId)} · applied ${ec.l10n.formatCurrency(appliedTotal, payment.amountUomId)} · unapplied ${ec.l10n.formatCurrency(unappliedTotal, payment.amountUomId)}"/>
-            <!-- the payment's own status moves, as before (Mantle's reviewed change#PaymentState is §6.10's tier B) -->
+            <!-- the payment's own status moves, as before, now with the revision shown (Payment is optimistic-locked, so a
+                stale page is refused); Mantle's reviewed change#PaymentState is §6.10's tier B -->
             <status-bar id="PaymentStatusBar" status-id="${statusId}" transition="updateStatus" title="${paymentTitle}"
-                    parameter-map="{paymentId:paymentId}"/>
+                    parameter-map="{paymentId:paymentId, lastUpdatedStamp:String(Number(payment.lastUpdatedStamp))}"/>
         </container>
 
         <!-- ===== the actions, in one row by group: status, documents, make, other ===== -->

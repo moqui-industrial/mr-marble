@@ -35,7 +35,13 @@ along with this software (see the LICENSE.md file). If not, see
             <script><![CDATA[
                 const posted = ec.web.parameters
                 const indexes = Object.keys(posted).filter((name) => /^rowKind_\d+$/.test(name)).map((name) => name.slice(8))
-                const text = (value) => String(value ?? "").replace(/,/g, "").trim()
+                // an amount as the user's locale writes it; one that does not read as a number is passed on for Mantle to refuse
+                const text = (value) => {
+                    const written = String(value ?? "").trim()
+                    if (!written) return ""
+                    const parsed = ec.l10n.parseNumber(written, null)
+                    return parsed == null ? written : String(parsed)
+                }
                 const anchorKey = String(settleAnchorKey || "")
                 settleVersions = {[anchorKey]: settleAnchorVersion || null}
                 for (const index of indexes)

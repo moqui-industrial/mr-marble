@@ -54,9 +54,16 @@ function confirmDialogs(page) {
         return true
     }) == true
 }
-function choose(page, dialog, label, search, option) {
-    dialog.getByLabel(label, {exact: true}).click()
-    if (search) dialog.getByLabel(label, {exact: true}).fill(search)
+// a drop-down of the bill dialog by its field: open it by its control (a chosen value may spill over the field's label)
+function choose(page, field, search, option) {
+    const control = ".q-dialog .q-field:has(input[id$='EnterBill_" + field + "'])"
+    page.locator(control + " .q-field__control")
+        .first()
+        .click()
+    if (search)
+        page.locator(control + " input")
+            .first()
+            .fill(search)
     page.getByRole("option", {name: option}).first().click()
     closeMenus(page)
 }
@@ -65,8 +72,8 @@ function enterBill(page, reference, amount) {
         .first()
         .click()
     const dialog = page.getByRole("dialog")
-    choose(page, dialog, "Organization", null, /WALK_MNY finance organization/)
-    choose(page, dialog, "Supplier", "WALK_MNY_PARTY_B", /Walk B Trading/)
+    choose(page, "organizationPartyId", null, /WALK_MNY finance organization/)
+    choose(page, "supplierPartyId", "WALK_MNY_PARTY_B", /Walk B Trading/)
     dialog.locator("input[name=referenceNumber]").fill(reference)
     dialog.locator("input[name=amount]").fill(amount)
     dialog.getByRole("button", {name: "Enter bill", exact: true}).click()

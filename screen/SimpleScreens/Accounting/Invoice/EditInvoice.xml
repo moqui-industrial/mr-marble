@@ -13,7 +13,7 @@ along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
 <!-- An invoice or bill on one page (plan/MR-Upgrade.md §5.4): a header band (kind, id, status, parties, total, paid and
-    unpaid), the status bar, the actions in one row by group with their keys (status: Cancel x, Resume u, Send S;
+    unpaid), the status bar, the actions in one row by group with their keys (status: Cancel x, Cancel with payments X, Resume u, Reinstate U, Send S;
     documents: PDF p, Past due email l; make: Credit memo m, Adjust J, Record payment P, Apply A, New bill b; other:
     Audit z), the header fields, the lines edited in the row, and the side boxes collapsed to a line with their counts.
     Status changes go through Mantle's change#InvoiceState with the invoice's lastUpdatedStamp and an operation key, so
@@ -81,7 +81,7 @@ along with this software (see the LICENSE.md file). If not, see
                     in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:lastUpdatedStamp,
                         operationKey:(operationKey ? ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
                             .rowOperationKey('is:', operationKey, invoiceId, 'send') : null), toAddresses:toAddresses,
-                        subject:subject, note:note,
+                        subject:subject, note:note, copyOnly:copyOnly == 'true', emailTemplateId:emailTemplateId || null,
                         attachmentContentIdList:attachmentContentIdList, attachmentVersions:attachmentVersions}"/>
             <iterate list="sent.recipientResults ?? []" entry="recipient">
                 <if condition="recipient.status == 'failed'"><then>
@@ -94,8 +94,6 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
     </transition>
     <transition name="reverseInvoice"><service-call name="mantle.account.InvoiceServices.reverse#Invoice"/>
-        <default-response url="."/></transition>
-    <transition name="cancelInvoiceAndPayments"><service-call name="mantle.account.InvoiceServices.cancel#InvoiceAndPayments"/>
         <default-response url="."/></transition>
 
     <transition name="adjustInvoice"><service-call name="mantle.account.InvoiceServices.adjust#Invoice"/>
@@ -267,7 +265,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="lastUpdatedStamp" from="invoiceStamp"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
                         <field name="action" from="'cancel'"><default-field><hidden/></default-field></field>
-                        <field name="changeReason"><default-field title="Reason"><text-line size="50"/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
                         <field name="submitButton"><default-field title="Cancel ${isPayableInvoice ? 'bill' : 'invoice'}"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
@@ -280,21 +278,71 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="lastUpdatedStamp" from="invoiceStamp"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
                         <field name="action" from="'resume'"><default-field><hidden/></default-field></field>
-                        <field name="changeReason"><default-field title="Reason"><text-line size="50"/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
                         <field name="submitButton"><default-field title="Back to draft"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>
-            <section name="SendSection" condition="can.canSend &amp;&amp; !compact"><actions>
+            <!-- an issued or applied invoice with its payments (the payments are cancelled or voided, the postings reversed) -->
+            <section name="CancelWithPaymentsSection" condition="!compact &amp;&amp; can.canCancelWithPayments"><widgets>
+                <container-dialog id="CancelWithPaymentsDialog" button-text="Cancel with payments" shortcut="X" type="danger">
+                    <form-single name="CancelWithPayments" transition="changeInvoiceState">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="lastUpdatedStamp" from="invoiceStamp"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="action" from="'cancelWithPayments'"><default-field><hidden/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Cancel ${isPayableInvoice ? 'bill' : 'invoice'} and its payments">
+                            <submit confirmation="Cancel ${invoiceTitle} and cancel or void its payments, reversing their postings?"/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <!-- a cancelled invoice back to its draft status (Mantle's Uncancel) -->
+            <section name="ReinstateSection" condition="can.canReinstate"><widgets>
+                <container-dialog id="ReinstateInvoiceDialog" button-text="Reinstate" shortcut="U">
+                    <form-single name="ReinstateInvoice" transition="changeInvoiceState">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="lastUpdatedStamp" from="invoiceStamp"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="action" from="'reinstate'"><default-field><hidden/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Back to draft"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <!-- a sent or paid customer invoice: a copy, its state unchanged (the PDF as issued) -->
+            <section name="SendSection" condition="!compact &amp;&amp; !isPayableInvoice &amp;&amp; (can.canSend || (can.canCredit &amp;&amp;
+                    ['InvoiceSent', 'InvoicePmtRecvd'].includes(statusId)))"><actions>
+                <set field="sendCopy" from="['InvoiceSent', 'InvoicePmtRecvd'].includes(statusId)"/>
                 <!-- the files that may go with it, each at the version shown; the customer's billing addresses -->
                 <service-call name="mantle.account.InvoiceServices.get#InvoiceDeliveryAttachments" out-map="delivery"
                         in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}" transaction="force-new" ignore-error="true"/>
                 <set field="sendAttachmentOptions" from="Array.from(delivery?.attachmentRows ?? []).map((row) =&gt;
                     ({token:row.invoiceContentId + '~' + row.attachmentVersion, text:(row.description || row.fileName) + ' (' + row.fileName + ')'}))"/>
+                <!-- the customer's billing addresses and those of its contacts (PrtContact) -->
                 <service-call name="mantle.party.ContactServices.get#PartyContactInfoList" out-map="billingContacts"
                         in-map="{partyId:invoice.toPartyId, emailContactMechPurposeId:'EmailBilling', alsoIncludePrimaryPurpose:true}"/>
-                <set field="sendTo" from="Array.from(new Set(Array.from(billingContacts.emailAddressList ?? [])
-                    .map((row) =&gt; row.emailAddress).filter((address) =&gt; address))).join(', ')"/>
+                <set field="sendAddresses" from="Array.from(billingContacts.emailAddressList ?? []).map((row) =&gt; row.emailAddress)"/>
+                <entity-find entity-name="mantle.party.PartyRelationship" list="sendContactRelList">
+                    <date-filter/><econdition field-name="toPartyId" from="invoice.toPartyId"/>
+                    <econdition field-name="relationshipTypeEnumId" value="PrtContact"/></entity-find>
+                <iterate list="sendContactRelList" entry="sendContactRel">
+                    <service-call name="mantle.party.ContactServices.get#PartyContactInfoList" out-map="sendContactInfo"
+                            out-map-add-to-existing="false" in-map="{partyId:sendContactRel.fromPartyId,
+                                emailContactMechPurposeId:'EmailBilling', alsoIncludePrimaryPurpose:true}"/>
+                    <script>sendAddresses.push(...Array.from(sendContactInfo.emailAddressList ?? []).map((row) =&gt; row.emailAddress))</script>
+                </iterate>
+                <set field="sendTo" from="Array.from(new Set(sendAddresses.filter((address) =&gt; address))).join(', ')"/>
+                <!-- the store's own invoice email (its server and sender), when it has one -->
+                <set field="sendTemplateId" from="null"/>
+                <if condition="invoice.productStoreId">
+                    <entity-find entity-name="mantle.product.store.ProductStoreEmail" list="storeEmailList" limit="1">
+                        <date-filter/><econdition field-name="productStoreId" from="invoice.productStoreId"/>
+                        <econdition field-name="emailTypeEnumId" value="PsetInvoiceFinalized"/></entity-find>
+                    <set field="sendTemplateId" from="storeEmailList[0]?.emailTemplateId ?? null"/>
+                </if>
             </actions><widgets>
                 <container-dialog id="SendInvoiceDialog" button-text="Send" shortcut="S" width="800">
                     <form-single name="SendInvoice" transition="sendInvoice">
@@ -302,15 +350,17 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="lastUpdatedStamp" from="invoiceStamp"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="copyOnly" from="String(sendCopy)"><default-field><hidden/></default-field></field>
+                        <field name="emailTemplateId" from="sendTemplateId"><default-field><hidden/></default-field></field>
                         <field name="toAddresses" from="sendTo"><default-field title="To" tooltip="Comma separated; the customer's billing addresses when empty">
                             <text-line size="60"/></default-field></field>
-                        <field name="subject" from="'Invoice ' + invoiceId + ' from ' + organizationName"><default-field><text-line size="60"/></default-field></field>
+                        <field name="subject" from="ec.l10n.localize('Invoice') + ' ' + invoiceId + ' · ' + organizationName"><default-field><text-line size="60"/></default-field></field>
                         <field name="note"><default-field title="Message"><text-area cols="60" rows="4"/></default-field></field>
                         <field name="attachmentTokenList"><default-field title="Files">
                             <drop-down allow-multiple="true" allow-empty="true"><list-options list="sendAttachmentOptions" key="${token}" text="${text}"/></drop-down>
                         </default-field></field>
-                        <field name="submitButton"><default-field title="${isDraft ? 'Finalize and send' : 'Send'}">
-                            <submit confirmation="${isDraft ? 'Finalize and send' : 'Send'} ${invoiceTitle}?"/></default-field></field>
+                        <field name="submitButton"><default-field title="${isDraft ? 'Finalize and send' : (sendCopy ? 'Send a copy' : 'Send')}">
+                            <submit confirmation="${isDraft ? 'Finalize and send' : (sendCopy ? 'Send a copy of' : 'Send')} ${invoiceTitle}?"/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>
@@ -493,8 +543,6 @@ along with this software (see the LICENSE.md file). If not, see
 
             <!-- other -->
             <link url="reverseInvoice" text="Reverse invoice" btn-type="warning" condition="!compact &amp;&amp; toDecimal(invoice.invoiceTotal ?? 0).compare(0) &lt; 0"/>
-            <link url="cancelInvoiceAndPayments" text="Cancel invoice and payments" btn-type="warning"
-                    confirmation="Cancel this invoice and all payments applied to it?" condition="!compact &amp;&amp; !can.canCancel &amp;&amp; statusId != 'InvoiceCancelled'"/>
             <section name="AuditLogSection" condition="!compact"><widgets>
                 <container-dialog id="AuditLogDialog" button-text="Audit log" shortcut="z" width="960">
                     <form-list name="AuditLogList" list="auditLogList" skip-form="true">

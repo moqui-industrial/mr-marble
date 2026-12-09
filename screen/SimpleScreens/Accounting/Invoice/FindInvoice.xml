@@ -114,6 +114,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getOpenVendorInvoicesByFromParty" location="component://mr-marble/template/work/WorkTransitions.xml"/>
     <transition-include name="getProjectParties" location="component://mr-marble/template/work/WorkTransitions.xml"/>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
+    <!-- a supplier's bill in one dialog (import#Bill), the first of the New menu -->
+    <transition-include name="enterBill" location="component://mr-marble/template/account/BillEntry.xml"/>
 
     <transition name="receivableStatement">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Accounting/Invoice/ReceivableStatement" url-type="plain">
@@ -124,6 +126,8 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <actions>
+        <!-- the bill dialog's operation key, one per render (template/account/BillEntry.xml) -->
+        <set field="billOperationKey" from="'bill-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
         <if condition="!invoiceType"><set field="invoiceType" value="Any"/></if>
         <if condition="String(invoiceType).toLowerCase() == 'payable'"><then><set field="toRoleTypeId" value="OrgInternal"/></then>
             <else-if condition="String(invoiceType).toLowerCase() == 'receivable'"><set field="fromRoleTypeId" value="OrgInternal"/></else-if></if>
@@ -170,6 +174,9 @@ along with this software (see the LICENSE.md file). If not, see
                     <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
                 </form-single>
                 <button-menu text="New" icon="sym_o_add">
+                    <container-dialog id="EnterBillDialog" button-text="New bill" width="700">
+                        <form-single name="EnterBill" extends="component://mr-marble/template/account/BillEntry.xml#EnterBill"/>
+                    </container-dialog>
                     <container-dialog id="NewPayableDialog" button-text="New Payable">
                         <form-single name="NewPayableForm" transition="createInvoice">
                             <field name="fromPartyId"><default-field title="From Supplier">
