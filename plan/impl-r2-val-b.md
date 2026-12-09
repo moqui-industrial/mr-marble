@@ -61,6 +61,12 @@ keys, `[` `]`, `g` and the palette codes were tried, and the refusals. Rows that
   `ZmeMarbleErpSetupPermissionData.xml`, with its registry row. MarbleAccess: Setup opens Party, not a gateway, and its
   update is refused; Full's applies.
 
+- **Catalog**, as `marble.setup`: every Catalog screen at both sizes; a category, feature, feature group and product made, the
+  product renamed, given a list price, activated (`a`), put in a category from its tab and from Find Product's selection,
+  associated to another; the search through its find; Money, Work and Sell refused Catalog, Setup refused the stores (Sell's).
+  No Marble defect; Edit Product opens with the cursor in the New price field (the price entry row's `focus-field`), so the
+  record's letter keys act only after Esc or Tab (for the framework: focus-field after the form's own submit).
+
 ## Left
 
 - **BOSS's HTML comments** shown with their tags (§11 Left).
@@ -72,7 +78,6 @@ keys, `[` `]`, `g` and the palette codes were tried, and the refusals. Rows that
 - Milestone id defaults to `<project>-`, saved as is when left.
 - Not ticked: print screens (a PDF), Bulk Checks (no checks in the demo), the comment, milestone, commit, blog, compare,
   agreement, time entry, payment and detail dialogs not opened, Produce Asset's row dialog, the contact dialogs.
-- Catalog (in the Setup menu) was not in this batch.
 
 ## For the framework (not fixed here)
 

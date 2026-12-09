@@ -130,7 +130,10 @@ Pages and Repositories), and the comment, milestone, commit, blog and compare sc
 updated and given a phone, the Organization screen's choice and All organizations, the gateways; Setup is refused a
 bank's files. A bank's lines: Setup reads them and is refused a line (Mantle's bank check). The gateways are now
 Full's, denied to Setup. Not ticked: the contact dialogs (their rows' pieces a line each in the terminal), the
-agreement, time entry and payment dialogs not opened. Catalog, which the Setup menu also holds, is the other batch's. My Account and the
+agreement, time entry and payment dialogs not opened. Catalog (after the coordinator's follow-up), as Setup: a category, a feature, a feature
+group and a product made, the product renamed, priced, activated, put in a category from its tab and from Find Product's
+selection, associated; the search by its find; Money, Work and Sell refused. Stores are Sell's (Setup is refused them).
+Not ticked: the content detail and compare screens (content is uploaded in the browser). My Account and the
 Marble home as Work, Money, Full and an administrator: the account updated, an email added, a task's dialog; the home's
 headings and separators now follow the areas the user may open. Not ticked: the event, message, request, scheduled find,
 task and expense detail screens not opened.
@@ -290,33 +293,33 @@ task and expense detail screens not opened.
 | `SimpleScreens/Asset/PhysicalInventory` | [x] | [ ] |
 | `SimpleScreens/Asset/PhysicalInventory/EditPhysicalInventory` | [x] | [ ] |
 | `SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory` | [x] | [ ] |
-| `SimpleScreens/Catalog` | [x] | [ ] |
-| `SimpleScreens/Catalog/Category` | [x] | [ ] |
-| `SimpleScreens/Catalog/Category/Content` | [x] | [ ] |
+| `SimpleScreens/Catalog` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Category` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Category/Content` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Catalog/Category/Content/ContentCompare` | [x] | [ ] |
 | `SimpleScreens/Catalog/Category/Content/ContentDetail` | [x] | [ ] |
-| `SimpleScreens/Catalog/Category/Content/ContentList` | [x] | [ ] |
-| `SimpleScreens/Catalog/Category/EditCategory` | [x] | [ ] |
-| `SimpleScreens/Catalog/Category/EditProducts` | [x] | [ ] |
-| `SimpleScreens/Catalog/Category/FindCategory` | [x] | [ ] |
-| `SimpleScreens/Catalog/dashboard` | [x] | [ ] |
-| `SimpleScreens/Catalog/Feature` | [x] | [ ] |
-| `SimpleScreens/Catalog/Feature/EditFeature` | [x] | [ ] |
-| `SimpleScreens/Catalog/Feature/FindFeature` | [x] | [ ] |
-| `SimpleScreens/Catalog/FeatureGroup` | [x] | [ ] |
-| `SimpleScreens/Catalog/FeatureGroup/EditFeatureGroup` | [x] | [ ] |
-| `SimpleScreens/Catalog/FeatureGroup/FindFeatureGroup` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/Content` | [x] | [ ] |
+| `SimpleScreens/Catalog/Category/Content/ContentList` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Category/EditCategory` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Category/EditProducts` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Category/FindCategory` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/dashboard` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Feature` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Feature/EditFeature` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Feature/FindFeature` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/FeatureGroup` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/FeatureGroup/EditFeatureGroup` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/FeatureGroup/FindFeatureGroup` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product/Content` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Catalog/Product/Content/ContentCompare` | [x] | [ ] |
 | `SimpleScreens/Catalog/Product/Content/ContentDetail` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/Content/ContentList` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/EditAssocs` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/EditCategories` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/EditPrices` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/EditProduct` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/FindProduct` | [x] | [ ] |
-| `SimpleScreens/Catalog/Search` | [x] | [ ] |
+| `SimpleScreens/Catalog/Product/Content/ContentList` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product/EditAssocs` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product/EditCategories` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product/EditPrices` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product/EditProduct` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product/FindProduct` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Search` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Customer` | [x] | [ ] |
 | `SimpleScreens/Customer/CustomerData` | [x] | [ ] |
 | `SimpleScreens/Customer/EditCustomer` | [x] | [ ] |
