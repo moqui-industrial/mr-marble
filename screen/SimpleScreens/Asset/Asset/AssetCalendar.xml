@@ -16,10 +16,19 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Calendar" default-menu-index="4">
 
     <parameter name="assetId" required="true"/>
+    <parameter name="month"/>
 
     <transition name="createEvent"><service-call name="mantle.work.EventServices.create#Event"/><default-response url="."/></transition>
 
     <transition name="eventDetail"><default-response url="."/></transition><!-- TODO add when implemented -->
+    <!-- the terminal twin of the browser calendar: a month of the events that book this asset (template/work/CalendarMonth.js) -->
+    <transition name="events" method="get" read-only="true">
+        <actions><script><![CDATA[
+            const calendar = ec.resource.script('component://mr-marble/template/work/CalendarMonth.js')
+            ec.web.sendJsonResponse(calendar.read(month, {assetId: assetId}, [calendar.EVENTS]))
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
     <transition name="getCalendarEvents">
         <service-call name="mantle.work.EventServices.get#FullCalendarData" web-send-json-response="eventList"
                 in-map="Object.assign({}, context, {maxRangeDays:400, urlGString:(sri.buildUrl('eventDetail').url + '?workEffortId=${workEffort.workEffortId}')})"/>
@@ -58,6 +67,8 @@ along with this software (see the LICENSE.md file). If not, see
         </container-dialog>
 
         <render-mode>
+            <!-- the asset goes in the source's query: the client asks the transition by the screen's path, without this screen's parameters -->
+            <text type="tui"><![CDATA[${JSON.stringify({t: 'component', name: 'calendar', props: {source: 'events?assetId=' + encodeURIComponent(assetId), events: 'events', month: 'month'}})}]]></text>
             <text type="html,vuet,qvt"><![CDATA[
                 <mr-calendar data-events-url="/rest/s1/mantle/workEfforts/calendar/events" data-event-detail-url="/apps/my/User/Calendar/EventDetail"
                     data-asset-id="${WebUtilities.encodeHtml(assetId)}"></mr-calendar>

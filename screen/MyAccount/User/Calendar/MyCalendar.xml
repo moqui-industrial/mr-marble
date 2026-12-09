@@ -17,29 +17,12 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="month"/>
 
-    <!-- the terminal twin of the browser calendar: a month of this user's events (blue) and task due dates (yellow) for the TUI's calendar component -->
+    <!-- the terminal twin of the browser calendar: a month of this user's events and task due dates for the TUI's calendar
+        component (template/work/CalendarMonth.js), each opening its event or task -->
     <transition name="events" method="get" read-only="true">
         <actions><script><![CDATA[
-            const pad = (n) => String(n).padStart(2, '0')
-            const now = new Date()
-            const monthText = month && /^\d{4}-\d{2}$/.test(String(month)) ? String(month) : `${now.getFullYear()}-${pad(now.getMonth() + 1)}`
-            const year = Number(monthText.slice(0, 4)), monthNum = Number(monthText.slice(5, 7))
-            const lastDay = new Date(year, monthNum, 0).getDate()
-            const partyId = ec.user.userAccount?.partyId
-            const asText = (value) => String(value || '').replace('T', ' ').slice(0, 16)
-            const events = []
-            const read = (service, kind) => {
-                try {
-                    const out = ec.service.sync().name(service).parameters({start: `${monthText}-01`, end: `${monthText}-${pad(lastDay)}`, partyId: partyId}).call()
-                    for (const e of (out?.eventList || [])) {
-                        const start = asText(e.start) || asText(e.end)
-                        events.push({id: kind + '-' + e.id, title: e.title, kind: kind, start: start, end: asText(e.end) || start})
-                    }
-                } catch (err) { ec.logger.warn(`Calendar ${kind} not shown for ${monthText}: ${err.message}`) }
-            }
-            read('mantle.work.EventServices.get#FullCalendarData', 'meeting')
-            read('mantle.work.TaskServices.get#FullCalendarData', 'deadline')
-            ec.web.sendJsonResponse({month: monthText, events: events})
+            const calendar = ec.resource.script('component://mr-marble/template/work/CalendarMonth.js')
+            ec.web.sendJsonResponse(calendar.read(month, {partyId: ec.user.userAccount?.partyId}, [calendar.EVENTS, calendar.TASKS]))
         ]]></script></actions>
         <default-response type="none"/>
     </transition>
