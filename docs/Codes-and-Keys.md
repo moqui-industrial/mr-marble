@@ -64,28 +64,29 @@ Every action of a record screen is a button with its key on it. Press the key wi
 field: a link is followed, a dialog opens, and an action that cannot be taken back asks first, as a click would. A
 capital is the letter with Shift. Inside an open dialog its own keys act. The browser's `?` lists them under "This
 screen"; the terminal shows them on the key line (`h=Hold`), in F1, and first in F10. Plain HTML (`/apps/marble`) gives
-them to the browser as access keys. A status bar's buttons have keys too (Edit Invoice's Approve and Finalize).
+them to the browser as access keys. A status bar's buttons have keys too (Edit Invoice's Approve and Finalize, Edit
+Payment's Validate).
 
 One letter is one action, the same on every record that has it. These letters mean the same everywhere in Marble:
 
 | Key | Action | Its name on a record |
 | --- | --- | --- |
-| `a` | Approve | Approve (order, budget, bill), Authorize (return), Activate (product), Release (BOM, production order) |
-| `u` | Undo the last step | Un-approve (order), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction) |
+| `a` | Approve | Approve (order, budget, bill), Accept (quote, placed as an order), Validate (payment), Authorize (return), Activate (product), Release (BOM, production order) |
+| `u` | Undo the last step | Un-approve (order), Revise (quote, back to a draft), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction) |
 | `U` | Reinstate | Reinstate (a cancelled invoice) |
-| `x` | Cancel or close | Close (order, budget, period), Cancel (invoice, payment, return, shipment, production order, budget draft), Discontinue (product) |
-| `X` | Cancel for good | Cancel with payments (invoice), Void (payment), Obsolete (product) |
-| `h` | Hold | Hold (order, asset, production order) |
-| `r` | Release a hold | Release (order), Release hold (asset), Release credit hold (customer), Resume (production order) |
+| `x` | Cancel or close | Close (order, budget, period), Withdraw (quote), Cancel (invoice, payment, return, shipment, production order, budget draft), Discontinue (product) |
+| `X` | Cancel for good | Cancel with payments (invoice), Cancel with invoices (payment), Decline (quote, the customer's), Obsolete (product) |
+| `h` | Hold | Hold (order, bill, asset, production order) |
+| `r` | Release a hold | Release (order, bill), Release hold (asset), Release credit hold (customer), Resume (production order) |
 | `p` | PDF or print | PDF (order, invoice), Statement PDF, Check PDF, RMA, Pick |
 | `l` | Email | Email (order), Past due email (invoice), Email RMA (return) |
-| `S` | Send | Send (invoice), Sent (order) |
+| `S` | Send | Send (invoice, quote), Sent (order), Deliver (payment) |
 | `i` | Invoice from it | Invoice (order), Draft bill (receipt), Bill project |
 | `d` | Ship | Shipment (order), Ship (shipment) |
 | `w` | Receive | Receive (order), Receive all (receipt), Open receipt (Receive Purchase) |
 | `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview) |
 | `R` | Reverse | Reverse (transaction), Refund (payment), Credit memo (invoice) |
-| `E` | Edit | Edit (asset, facility, BOM, run, task), Correct description (posted transaction) |
+| `E` | Edit | Edit (quote, asset, facility, BOM, run, task), Correct description (posted transaction) |
 | `L` | Add line | Add line (invoice, transaction, budget) |
 | `J` | Adjust | Adjust (invoice), Adjust stock (asset) |
 | `y` | Clone | Clone (order, product, store, task, project) |
@@ -100,19 +101,20 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `q` | Quick items (order) | Quarantine (asset) | | |
 | `t` | | Tracking (shipment) | | Timer |
 | `B` | Buying profile (supplier) | Rates & Labels (pack) | | |
-| `C` | Close remainder (return) | Complete (pack, production order) | | |
+| `C` | Close remainder (return), Close year (period) | Complete (pack, production order) | | |
 | `D` | Find duplicates (party) | Un-ship, Un-deliver (shipment) | | Set due |
 | `F` | Finalize (invoice) | Finish (pick, receipt) | | |
 | `G` | Generate fiscal periods | Start (production order) | | |
 | `H` | | Change holder (asset) | | |
 | `I` | Assign to organization (GL account) | New meter reading (asset) | | Reassign (task) |
-| `M` | | Short pick (shipment) | | Move to project (task) |
+| `K` | Confirm (payment cleared) | | | |
+| `M` | Resend confirmation (order) | Short pick (shipment) | | Move to project (task) |
 | `O` | Decide exception (return) | | | |
-| `P` | Place (order), Post (transaction) | New run (BOM) | | |
+| `P` | Place (order), Propose (quote), Post (transaction) | New run (BOM) | | |
 | `Q` | Revise (budget) | | | To request (task) |
 | `T` | Terms (supplier), Credit limit (customer) | TX entries (asset) | | Make task (request) |
-| `V` | | Validate (BOM), Preview Picklists | | |
-| `W` | | Weigh (pack) | | Clock in (task) |
+| `V` | Void (payment) | Validate (BOM), Preview Picklists | | |
+| `W` | Apply to the original (credit memo) | Weigh (pack) | | Clock in (task) |
 | `Y` | Record payment (invoice) | | | |
 
 The keys a client keeps for itself are never an action's: `c`, `e`, `f`, `g`, `j`, `k`, `n`, `N`, `o`, `s`, `v`, `?`,

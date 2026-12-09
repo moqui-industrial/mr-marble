@@ -19,8 +19,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editCategory"><default-response url="../EditCategory"/></transition>
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
-    <transition name="createCategory"><service-call name="create#mantle.product.category.ProductCategory"/>
-        <default-response url="../EditCategory"/></transition>
+    <!-- a new category through Mantle (store#CatalogMaster: catalog edit, owned by the organization chosen or the active one) -->
+    <transition name="createCategory"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster" out-map="context"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'pseudoId,categoryName,productCategoryTypeEnumId,description,ownerPartyId', {kind:'category'})"/>
+        <default-response url="../EditCategory"/><error-response url="."/></transition>
 
     <widgets>
         <container-dialog id="NewCategoryDialog" button-text="New Category">

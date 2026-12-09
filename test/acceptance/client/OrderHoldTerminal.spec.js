@@ -13,7 +13,12 @@ spec({
 // one command, its answer's screen and whether it answered ok
 function run(line) {
     const answer = apps.command(line)
-    return {ok: !!answer.ok, screen: String(answer.screen || ""), reason: answer.reason || ""}
+    return {
+        ok: !!answer.ok,
+        screen: String(answer.screen || ""),
+        overlay: JSON.stringify(answer.overlay ?? ""),
+        reason: answer.reason || ""
+    }
 }
 
 feature("a Sell user holds a placed sale with a reason, releases it with a comment and approves it in the terminal", {
@@ -25,9 +30,9 @@ feature("a Sell user holds a placed sale with a reason, releases it with a comme
         run("do Release")
         run("set Comment Terminal walk: released")
         const released = run("do Release")
-        // the order has approval warnings (no payment, no address): Approve opens them, Approve Order Anyway approves
+        // the order has approval warnings (no payment, no address): Approve asks with them, Yes approves
         const warnings = run("do Approve")
-        const approved = run("do Approve Order Anyway")
+        const approved = run("do Yes")
         return {opened, dialog, held, released, warnings, approved}
     },
     then({opened, dialog, held, released, warnings, approved}) {
@@ -37,7 +42,7 @@ feature("a Sell user holds a placed sale with a reason, releases it with a comme
         held.ok && held.screen.includes("SO ODW_TUI_HOLD_SO · Held") && held.screen.includes("Holds (1)")
         held.screen.includes("Terminal walk: hold for the customer")
         released.ok && released.screen.includes("SO ODW_TUI_HOLD_SO · Placed") && released.screen.includes("Holds 0")
-        warnings.ok && warnings.screen.includes("Approve Order Anyway")
+        warnings.ok && warnings.overlay.includes("with these warnings")
         approved.ok && approved.screen.includes("SO ODW_TUI_HOLD_SO · Approved")
     }
 })

@@ -18,8 +18,9 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="productCategoryId" required="true"/>
 
     <transition name="editProduct"><default-response url="../../Product/EditProduct"/></transition>
-    <transition name="updateCategory"><service-call name="update#mantle.product.category.ProductCategory"/>
-        <default-response url="."/></transition>
+    <transition name="updateCategory"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,pseudoId,categoryName,productCategoryTypeEnumId,description,ownerPartyId,lastUpdatedStamp', {kind:'category', operation:'update'})"/>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition-include name="storeCategoryMember" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="endCategoryMember" location="component://mr-marble/template/product/ProductTransitions.xml"/>

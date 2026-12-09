@@ -13,7 +13,8 @@ along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
 <!-- A financial account on one page (plan/MR-Upgrade.md §5.4): a header band (id, name, status, owner, balance, available),
-    the status bar (the moves of its status flow, through Mantle's update#FinancialAccount), the documents (Statement PDF p,
+    the status bar (the moves of its status flow, through Mantle's update#FinancialAccount, which checks payment edit in the
+    account's organization; the account's lastUpdatedStamp posted as the stale guard), the documents (Statement PDF p,
     the full history), the account's fields and the status history collapsed. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
@@ -64,7 +65,8 @@ along with this software (see the LICENSE.md file). If not, see
         <container style="m-record-header">
             <label type="h6" text="Financial account ${finAccountId} · ${financialAccount.finAccountName ?? ''} · ${statusItem?.description ?? statusId ?? ''} · ${ownerName} · ${ec.l10n.formatCurrency(financialAccount.actualBalance ?? 0, financialAccount.currencyUomId)} · available ${ec.l10n.formatCurrency(financialAccount.availableBalance ?? 0, financialAccount.currencyUomId)}"/>
             <status-bar id="FinancialAccountStatusBar" status-id="${statusId}" transition="updateStatus"
-                    title="financial account ${finAccountId}" parameter-map="{finAccountId:finAccountId}"/>
+                    title="financial account ${finAccountId}" parameter-map="{finAccountId:finAccountId,
+                        lastUpdatedStamp:financialAccount.lastUpdatedStamp}"/>
         </container>
 
         <!-- ===== the actions: documents ===== -->
@@ -94,6 +96,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- ===== the account's fields ===== -->
         <form-single name="UpdateFinancialAccountForm" transition="updateFinancialAccount" map="financialAccount">
             <field name="finAccountId"><default-field><hidden/></default-field></field>
+            <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
             <field name="finAccountTypeId"><default-field title="Type">
                 <drop-down>
                     <entity-options key="${finAccountTypeId}" text="${description}">

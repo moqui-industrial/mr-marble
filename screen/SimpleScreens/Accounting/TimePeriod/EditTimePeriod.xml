@@ -18,7 +18,8 @@ along with this software (see the LICENSE.md file). If not, see
     their counts (the periods within it, the close history). A fiscal period closes through Mantle's period close
     (CloseServices): the Close dialog loads its checklist (get#Checklist), each row with its status and the records that
     block it, and closes with a reason once nothing blocks (close#Period, FISCAL_CLOSE, an operation key of the dialog's
-    render); Reopen takes a reason (reopen#Period, FISCAL_REOPEN). Both are refused in Mantle without the permission. -->
+    render); Reopen takes a reason (reopen#Period, FISCAL_REOPEN). A fiscal year also has Close year (C), its open periods
+    closed in order in one action (close#Year). Each is refused in Mantle without the permission. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Time Period" default-menu-index="1">
@@ -43,6 +44,29 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.party.TimeServices.create#TimePeriod" in-map="{nextPeriodId:nextPeriodId, fromDate:fromDate}"/>
         <default-response url="."/>
     </transition>
+    <!-- a fiscal year closed in one action (Close year, C): its open periods within it in order, each month before its quarter
+        and the year last, each through close#Period with the same reason (CloseServices.close#Year, FISCAL_CLOSE, an operation
+        key of the render); it stops at the first period refused, reported with its reason, those before it closed -->
+    <transition name="closeYear" begin-transaction="false">
+        <actions>
+            <service-call name="mantle.ledger.CloseServices.close#Year" out-map="yearOut"
+                    in-map="{organizationPartyId:organizationPartyId, timePeriodId:timePeriodId, changeReason:changeReason,
+                        netIncomeGlAccountId:netIncomeGlAccountId || null,
+                        operationKey:(operationKey ? ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
+                            .rowOperationKey('yc:', operationKey, timePeriodId, 'closeYear') : null)}"/>
+            <script><![CDATA[
+                if (!ec.message.hasError()) {
+                    const rows = Array.from(yearOut.results || []).map(row => ({label: `Period ${row.periodName}`, ok: !!row.closed,
+                        message: row.message}))
+                    ec.resource.script('component://mr-marble/template/basic/ListSelection.js').report(rows, 'closed')
+                    if (!rows.length) ec.message.addMessage('Every period of the year is closed already', 'info')
+                    else if (!yearOut.complete) ec.message.addMessage('Stopped there: the periods after it are still open', 'warning')
+                }
+            ]]></script>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
     <!-- reopen a closed fiscal period with a reason; its close run is kept, marked reopened -->
     <transition name="reopenPeriod">
         <service-call name="mantle.ledger.CloseServices.reopen#Period"
@@ -96,6 +120,8 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.ledger.AccountingServices.get#Access" out-map="financeAccess" transaction="force-new" ignore-error="true"/>
         <set field="canClose" from="isFiscal &amp;&amp; !periodClosed &amp;&amp; !!financeAccess?.capabilities?.fiscalClose"/>
         <set field="canReopen" from="isFiscal &amp;&amp; periodClosed &amp;&amp; !!financeAccess?.capabilities?.fiscalReopen"/>
+        <set field="canCloseYear" from="canClose &amp;&amp; timePeriod.timePeriodTypeId == 'FiscalYear'"/>
+        <set field="closeYearKey" from="canCloseYear ? 'close-year-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null) : null"/>
         <set field="periodTitle" from="ec.resource.expand('TimePeriodNameTemplate', '', timePeriod)"/>
         <!-- a period's days as the calendar dates they are (not moved into the user's zone) -->
         <set field="entityLib" from="ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js')"/>
@@ -118,6 +144,22 @@ along with this software (see the LICENSE.md file). If not, see
             <dynamic-dialog id="ClosePeriodDialog" button-text="Close" shortcut="x" transition="ClosePeriod" width="1000"
                     condition="canClose">
                 <parameter name="timePeriodId"/></dynamic-dialog>
+            <container-dialog id="CloseYearDialog" button-text="Close year" shortcut="C" condition="canCloseYear">
+                <label text="Closes the year's open periods in order, each month before its quarter and the year last, each after its own checklist. It stops at the first period that cannot close." type="p"/>
+                <form-single name="CloseYear" transition="closeYear">
+                    <field name="timePeriodId"><default-field><hidden/></default-field></field>
+                    <field name="organizationPartyId" from="timePeriod.partyId"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="closeYearKey"><default-field><hidden/></default-field></field>
+                    <field name="netIncomeGlAccountId">
+                        <default-field title="Net income account" tooltip="Empty for the organization's own">
+                            <drop-down allow-empty="true"><dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"
+                                    parameter-map="{onlyPostingAllowed:'true', organizationPartyId:timePeriod.partyId}"/></drop-down>
+                        </default-field>
+                    </field>
+                    <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Close year"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
             <section name="ReopenSection" condition="canReopen"><widgets>
                 <container-dialog id="ReopenPeriodDialog" button-text="Reopen" shortcut="u" type="danger">
                     <form-single name="ReopenPeriod" transition="reopenPeriod">

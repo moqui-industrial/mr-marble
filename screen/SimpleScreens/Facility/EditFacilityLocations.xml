@@ -18,10 +18,14 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="facilityId" required="true"/>
 
     <transition name="findAsset"><default-response url="//${appRoot}/Asset/FindAsset"/></transition>
-    <transition name="createFacilityLocation"><service-call name="mantle.facility.FacilityServices.create#FacilityLocation"/>
-        <default-response url="."/></transition>
-    <transition name="updateFacilityLocation"><service-call name="update#mantle.facility.FacilityLocation"/>
-        <default-response url="."/></transition>
+    <!-- a location through Mantle (store#FacilityLocation: FACILITY_EDIT in one of the user's facilities; a change at the row's
+        lastUpdatedStamp; only the fields a form gave) -->
+    <transition name="createFacilityLocation"><service-call name="mantle.facility.FacilityServices.store#FacilityLocation"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'facilityId,locationSeqId,locationTypeEnumId,description,areaId,aisleId,sectionId,levelId,positionId', {isNew:true})"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateFacilityLocation"><service-call name="mantle.facility.FacilityServices.store#FacilityLocation"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'facilityId,locationSeqId,locationTypeEnumId,description,areaId,aisleId,sectionId,levelId,positionId,capacity,capacityUomId,sequenceNum,lastUpdatedStamp')"/>
+        <default-response url="."/><error-response url="."/></transition>
 
     <actions>
         <entity-find entity-name="mantle.facility.FacilityLocation" list="locationList">
@@ -52,6 +56,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <form-list name="LocationsForm" list="locationList" transition="updateFacilityLocation" header-dialog="true">
             <field name="facilityId"><header-field><hidden/></header-field><default-field><hidden/></default-field></field>
+            <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
             <field name="inventory"><default-field title=""><link url="findAsset" text="Inventory"
                     link-type="anchor-button" parameter-map="{facilityId:facilityId, locationSeqId:locationSeqId}"/></default-field></field>
             <field name="locationSeqId">

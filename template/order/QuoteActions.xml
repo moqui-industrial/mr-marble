@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A quote's verbs on Order Detail (plan/MR-Upgrade.md §6.2 B, plan/impl-r2-tierb.md): Propose P, Send S, Accept a (the
+    customer's acceptance, which places the quote as an order), Decline X, Withdraw x, Revise u (back to a draft) and Edit E,
+    each shown where Mantle's get#QuoteIssues (quoteCan) or get#Quote (quoteEditable, quoteInfo) says the user may now, each
+    through Order Detail's transition actOnQuote (template/order/OrderScreens.js quoteAct). The keys are those of the order's
+    own Place, Sent, Approve, Close and Un-approve, which a quote never shows; this file keeps them in a scope of their own
+    for the lint. A library, not rendered: Order Detail includes the section QuoteActions. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false">
+    <widgets>
+        <section name="QuoteActions" condition="isQuote"><widgets>
+            <link url="actOnQuote" text="Propose" link-type="hidden-form" btn-type="success" shortcut="P" condition="quoteCan.canPropose"
+                    parameter-map="{quoteAction:'propose', orderRevision:orderHeader.orderRevision}"/>
+            <container-dialog id="SendQuoteDialog" button-text="Send" shortcut="S" condition="quoteCan.canSend">
+                <form-single name="SendQuoteForm" transition="actOnQuote" focus-field="recipientPartyIds">
+                    <field name="orderId"><default-field><hidden/></default-field></field>
+                    <field name="quoteAction" from="'send'"><default-field><hidden/></default-field></field>
+                    <field name="orderRevision" from="orderHeader.orderRevision"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="formKey + '-QS'"><default-field><hidden/></default-field></field>
+                    <field name="recipientPartyIds" from="quoteCan.defaultRecipientPartyIds"><default-field title="To">
+                        <drop-down allow-multiple="true" allow-empty="true"><list-options list="quoteCan.recipientOptions ?? []"
+                                key="${partyId}" text="${name}${emailAddress ? ' (' + emailAddress + ')' : ' (no email)'}"/></drop-down>
+                    </default-field></field>
+                    <field name="note"><default-field title="Message"><text-area cols="60" rows="3"/></default-field></field>
+                    <field name="submitButton"><default-field title="Send quote">
+                        <submit confirmation="Send quote ${orderId} revision ${orderHeader.orderRevision} to the customer?"/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="AcceptQuoteDialog" button-text="Accept" shortcut="a" type="success" condition="quoteCan.canRespond">
+                <form-single name="AcceptQuoteForm" transition="actOnQuote" focus-field="otherPartyOrderId">
+                    <field name="orderId"><default-field><hidden/></default-field></field>
+                    <field name="quoteAction" from="'accept'"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="formKey + '-QA'"><default-field><hidden/></default-field></field>
+                    <field name="otherPartyOrderId" from="quoteInfo?.otherPartyOrderId"><default-field title="Their PO"
+                            tooltip="${quoteCan.poRequired ? 'Required by the organization' : 'The customer purchase order, if any'}"><text-line size="30"/></default-field></field>
+                    <field name="respondedDate"><default-field title="Accepted on" tooltip="Empty: now"><date-time/></default-field></field>
+                    <field name="submitButton"><default-field title="Accept and place the order">
+                        <submit confirmation="Record the customer's acceptance of quote ${orderId} and place it as an order?"/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="DeclineQuoteDialog" button-text="Decline" shortcut="X" type="danger" condition="quoteCan.canRespond">
+                <form-single name="DeclineQuoteForm" transition="actOnQuote" focus-field="reason">
+                    <field name="orderId"><default-field><hidden/></default-field></field>
+                    <field name="quoteAction" from="'decline'"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="formKey + '-QD'"><default-field><hidden/></default-field></field>
+                    <field name="reason"><default-field title="Customer's reason"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Record decline"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="WithdrawQuoteDialog" button-text="Withdraw" shortcut="x" type="warning" condition="quoteCan.canWithdraw">
+                <form-single name="WithdrawQuoteForm" transition="actOnQuote" focus-field="reason">
+                    <field name="orderId"><default-field><hidden/></default-field></field>
+                    <field name="quoteAction" from="'withdraw'"><default-field><hidden/></default-field></field>
+                    <field name="orderRevision" from="orderHeader.orderRevision"><default-field><hidden/></default-field></field>
+                    <field name="reason"><default-field title="Reason"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Withdraw quote"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="ReviseQuoteDialog" button-text="Revise" shortcut="u" condition="quoteCan.canRevise">
+                <form-single name="ReviseQuoteForm" transition="actOnQuote" focus-field="reason">
+                    <field name="orderId"><default-field><hidden/></default-field></field>
+                    <field name="quoteAction" from="'revise'"><default-field><hidden/></default-field></field>
+                    <field name="orderRevision" from="orderHeader.orderRevision"><default-field><hidden/></default-field></field>
+                    <field name="reason"><default-field title="Reason"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Back to draft"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="EditQuoteDialog" button-text="Edit" shortcut="E" condition="quoteEditable">
+                <form-single name="EditQuoteForm" transition="actOnQuote" map="quoteInfo" focus-field="orderName">
+                    <field name="orderId"><default-field><hidden/></default-field></field>
+                    <field name="quoteAction" from="'update'"><default-field><hidden/></default-field></field>
+                    <field name="orderRevision" from="orderHeader.orderRevision"><default-field><hidden/></default-field></field>
+                    <field name="orderName"><default-field title="Name"><text-line size="40"/></default-field></field>
+                    <field name="otherPartyOrderId"><default-field title="Their Ref"><text-line size="30"/></default-field></field>
+                    <field name="validFromDate"><default-field title="Valid From"><date-time/></default-field></field>
+                    <field name="validThruDate"><default-field title="Valid Through"><date-time/></default-field></field>
+                    <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </widgets></section>
+    </widgets>
+</screen>

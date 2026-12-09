@@ -26,31 +26,38 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
+    <!-- The selected checks: their PDFs, their check numbers, or Set Delivered, which delivers each through Mantle's payment
+        lifecycle (preview#PaymentState then change#PaymentState, AccountQueues.paymentStateItems) with its check number as
+        the reference and the reason given, each row in its own transaction with its own result; Mantle refuses a check of a
+        later workflow (one made for an invoice, one already applied) with its reason. An Authorized status is the
+        gateway's, not set here. -->
     <transition name="handleSubmit">
         <actions>
-            <if condition="setDelivered"><then>
-                <service-call name="update#mantle.account.payment.Payment" in-map="Object.assign({}, context, {statusId:'PmntDelivered'})" multi="true"/>
-            </then>
-            <else-if condition="setAuthorized">
-                <service-call name="update#mantle.account.payment.Payment" in-map="Object.assign({}, context, {statusId:'PmntAuthorized'})" multi="true"/>
-            </else-if><else-if condition="setRefNums">
-                <service-call name="mantle.account.PaymentServices.assign#BankAccountCheckNumber" in-map="context" multi="true"/>
-            </else-if><else>
-                <script><![CDATA[
-                    const selectedPaymentIds = [];
-                    for (let i = 0; ; i++) {
-                        const curKey = "paymentId_" + i;
-                        if (context[curKey] != null) {
-                            if ((context._useRowSubmit == "true" || context["_useRowSubmit_" + i] == "true")
-                                    && context["_rowSubmit_" + i] != "true") continue;
-                            selectedPaymentIds.push(context[curKey]);
-                        } else {
-                            break;
-                        }
+            <script><![CDATA[
+                const selectedPaymentIds = [];
+                for (let i = 0; ; i++) {
+                    const curKey = "paymentId_" + i;
+                    if (context[curKey] != null) {
+                        if ((context._useRowSubmit == "true" || context["_useRowSubmit_" + i] == "true")
+                                && context["_rowSubmit_" + i] != "true") continue;
+                        selectedPaymentIds.push(context[curKey]);
+                    } else {
+                        break;
                     }
-                    paymentIds = selectedPaymentIds.join(',');
-                ]]></script>
-            </else></if>
+                }
+                paymentIds = selectedPaymentIds.join(',');
+            ]]></script>
+            <if condition="setDelivered"><then>
+                <script>
+                    const accountQueues = ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
+                    const deliverReason = String(reason || '').trim() || 'Check sent'
+                    const items = accountQueues.paymentStateItems(paymentIds ? paymentIds.split(',') : [], 'deliver',
+                        ['PmntPromised', 'PmntAuthorized'], operationKey, (found) => ({referenceNumber: found.paymentRefNum || null, reason: deliverReason}))
+                    ec.resource.script('component://mr-marble/template/basic/ListSelection.js').run(items, 'delivered')
+                </script>
+            </then><else-if condition="setRefNums">
+                <service-call name="mantle.account.PaymentServices.assign#BankAccountCheckNumber" in-map="context" multi="true"/>
+            </else-if></if>
         </actions>
         <conditional-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Accounting/Payment/PaymentCheck" url-type="plain">
             <condition><expression>checksPdf</expression></condition>
@@ -65,6 +72,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <actions>
         <set field="paymentInstrumentEnumId" from="paymentInstrumentEnumId || 'PiCompanyCheck'"/>
+        <!-- one key per render of the selection's actions: a second submit of Set Delivered answers the first results -->
+        <set field="selectionOperationKey" from="ec.user.randomString(24)"/>
 
         <entity-find entity-name="mantle.party.PartyRole" list="orgPrList">
             <econdition field-name="roleTypeId" value="OrgInternal"/>
@@ -121,16 +130,19 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </action>
                 <action><form-single name="PaymentListActions" transition="handleSubmit" pass-through-parameters="true">
+                    <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
                     <field name="checksPdf"><default-field><submit text="Checks PDF" type="info"/></default-field></field>
                     <field name="detailsPdf"><default-field><submit text="Details PDF" type="info"/></default-field></field>
-                    <field name="setAuthorized"><default-field title="Set Authorized"><submit/></default-field></field>
+                    <field name="reason"><default-field title="Reason" tooltip="Why the checks are delivered; Check sent when empty">
+                        <text-line size="24"/></default-field></field>
                     <field name="setDelivered"><default-field title="Set Delivered"><submit/></default-field></field>
                     <field-layout><field-row-big><field-ref name="checksPdf"/><field-ref name="detailsPdf"/>
-                        <field-ref name="setAuthorized"/><field-ref name="setDelivered"/></field-row-big></field-layout>
+                        <field-ref name="reason"/><field-ref name="setDelivered"/></field-row-big></field-layout>
                 </form-single></action>
             </row-selection>
 
-            <hidden-parameters><parameter name="_useRowSubmit" value="true"/></hidden-parameters>
+            <hidden-parameters><parameter name="_useRowSubmit" value="true"/>
+                <parameter name="operationKey" from="selectionOperationKey"/></hidden-parameters>
 
             <field name="paymentId"><default-field><hidden/></default-field></field>
             <field name="paymentMethodIdSave" from="paymentMethodId"><default-field><hidden/></default-field></field>
@@ -208,7 +220,6 @@ along with this software (see the LICENSE.md file). If not, see
             </field>
             <field name="checksPdf"><default-field title=""><submit text="Checks PDF" type="info"/></default-field></field>
             <field name="detailsPdf"><default-field title=""><submit text="Details PDF" type="info"/></default-field></field>
-            <field name="setAuthorized"><default-field title="Set Authorized"><submit/></default-field></field>
             <field name="setDelivered"><default-field title="Set Delivered"><submit/></default-field></field>
 
             <field name="findButton"><header-field title="Find"><submit/></header-field></field>

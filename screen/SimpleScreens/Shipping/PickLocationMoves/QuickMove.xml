@@ -25,8 +25,11 @@ along with this software (see the LICENSE.md file). If not, see
     -->
     <parameter name="quantity"/>
 
-    <transition name="moveProduct"><service-call name="mantle.product.AssetServices.moveVerify#Product"/>
-        <default-response type="screen-last"/></transition>
+    <!-- the move through Mantle's move#Stock, an asset at a time with the form's operation key (template/shipment/StockMoves.js
+        moveProduct: STOCK_MOVE, the facility scope; a form sent twice answers the first moves) -->
+    <transition name="moveProduct"><actions>
+        <script>ec.resource.script('component://mr-marble/template/shipment/StockMoves.js').moveProduct(context)</script>
+    </actions><default-response type="screen-last"/><error-response type="screen-last"/></transition>
 
     <actions>
         <if condition="locationSeqId">
@@ -51,6 +54,7 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
     <widgets>
         <form-single name="ScanMoveAssetForm" transition="moveProduct" focus-field="scanLocation">
+            <field name="operationKey" from="'quick-move-' + ec.user.randomString(24)"><default-field><hidden/></default-field></field>
             <field name="productId"><default-field title="Product">
                 <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
             <field name="facilityId"><default-field title="Facility">

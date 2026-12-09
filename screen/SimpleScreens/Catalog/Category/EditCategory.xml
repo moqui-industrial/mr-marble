@@ -18,30 +18,41 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="productCategoryId" required="true" from="curProductCategoryId || productCategoryId"/>
 
     <transition name="editFeatureGroup"><default-response url="../../FeatureGroup/EditFeatureGroup"/></transition>
-    <transition name="updateCategory"><service-call name="update#mantle.product.category.ProductCategory"/>
-        <default-response url="."/></transition>
+    <!-- the category's master data and its links through Mantle (store#CatalogMaster: catalog edit over the category's
+        owner, the form's lastUpdatedStamp the stale guard; only the fields a form gave, template/basic/Given.js) -->
+    <transition name="updateCategory"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,pseudoId,categoryName,productCategoryTypeEnumId,description,ownerPartyId,lastUpdatedStamp', {kind:'category', operation:'update'})"/>
+        <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="createProductCategoryFeatGrpAppl"><service-call name="create#mantle.product.feature.ProductCategoryFeatGrpAppl"/>
-        <default-response url="."/></transition>
-    <transition name="updateProductCategoryFeatGrpAppl"><service-call name="update#mantle.product.feature.ProductCategoryFeatGrpAppl"/>
-        <default-response url="."/></transition>
+    <transition name="createProductCategoryFeatGrpAppl"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productFeatureGroupId,fromDate,thruDate,applTypeEnumId', {kind:'categoryFeatureGroup'})"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateProductCategoryFeatGrpAppl"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productFeatureGroupId,fromDate,thruDate,applTypeEnumId', {kind:'categoryFeatureGroup'})"/>
+        <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="createProductCategoryIdent"><service-call name="create#mantle.product.category.ProductCategoryIdent"/>
-        <default-response url="."/></transition>
-    <transition name="updateProductCategoryIdent"><service-call name="update#mantle.product.category.ProductCategoryIdent"/>
-        <default-response url="."/></transition>
-    <transition name="deleteProductCategoryIdent"><service-call name="delete#mantle.product.category.ProductCategoryIdent"/>
-        <default-response url="."/></transition>
+    <transition name="createProductCategoryIdent"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productCategoryIdentId,identTypeEnumId,productStoreId,marketSegmentId,idValue', {kind:'categoryIdent'})"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateProductCategoryIdent"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productCategoryIdentId,identTypeEnumId,productStoreId,marketSegmentId,idValue', {kind:'categoryIdent'})"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="deleteProductCategoryIdent"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productCategoryIdentId', {kind:'categoryIdent', operation:'delete'})"/>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="generateUrlSlugCategoryIdent">
         <service-call name="mantle.product.StoreServices.generate#UrlSlugFromCategoryName"/>
         <default-response url="."/></transition>
 
-    <transition name="createProductCategoryRollup"><service-call name="create#mantle.product.category.ProductCategoryRollup"
-            in-map="Object.assign({}, context, {productCategoryId:childProductCategoryId})"/><default-response url="."/></transition>
-    <transition name="updateProductCategoryRollup"><service-call name="update#mantle.product.category.ProductCategoryRollup"
-            in-map="Object.assign({}, context, {productCategoryId:childProductCategoryId})"/><default-response url="."/></transition>
-    <transition name="deleteProductCategoryRollup"><service-call name="delete#mantle.product.category.ProductCategoryRollup"
-            in-map="Object.assign({}, context, {productCategoryId:childProductCategoryId})"/><default-response url="."/></transition>
+    <transition name="createProductCategoryRollup"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'parentProductCategoryId,fromDate,thruDate,sequenceNum', {kind:'categoryRollup', productCategoryId:childProductCategoryId})"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="updateProductCategoryRollup"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'parentProductCategoryId,fromDate,thruDate,sequenceNum', {kind:'categoryRollup', productCategoryId:childProductCategoryId})"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="deleteProductCategoryRollup"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'parentProductCategoryId,fromDate', {kind:'categoryRollup', productCategoryId:childProductCategoryId, operation:'delete'})"/>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition-include name="getCategoryList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
@@ -64,6 +75,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container-row><row-col md="7">
             <form-single name="EditCategoryForm" map="category" transition="updateCategory">
                 <field name="productCategoryId"><default-field><hidden/></default-field></field>
+                <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
                 <field name="pseudoId"><default-field title="ID"><text-line size="15"/></default-field></field>
                 <field name="categoryName"><default-field title="Name"><text-line size="60"/></default-field></field>
                 <field name="productCategoryTypeEnumId"><default-field title="Type">

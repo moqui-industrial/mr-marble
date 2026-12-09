@@ -34,7 +34,7 @@ separate steps the user confirms each; this skill stops before them.
 ## Place and approve
 - Place is the order page's `do Place` (key `P`), once the user asks for it; when there are warnings the button is
   Place Warnings, which lists what to check first, and Place Order Anyway is the user's choice.
-- Approve (key `a`) follows Place; with approval warnings the button is Approve Warnings and Approve Order Anyway.
+- Approve (key `a`) follows Place; with approval warnings it asks first and lists them, and `do Yes` approves.
   An order with an open hold is approved only after the hold is released (the `hold-release-order` skill).
 
 ## Do not

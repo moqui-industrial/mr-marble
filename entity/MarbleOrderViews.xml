@@ -17,7 +17,8 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Find Order's "delivered not billed" queues (template/order/OrderQueues.js, plan/impl-lists-a.md): an order line with its
         part's status and parties, the quantity issued from it (a sale), received on it (a purchase) and billed for it, each
         summed in a sub-select, as Mantle's OrderItemShipBillSummary has the issued and billed. Each sum is a column of its
-        sub-select, so a condition on a line compares them: the lines delivered beyond their billing, found in the database. -->
+        sub-select, so a condition on a line compares them: the lines delivered beyond their billing, found in the database, and
+        their order parts counted by the queues in one query. -->
     <view-entity entity-name="OrderItemDeliveryBilling" package="marble.order">
         <member-entity entity-alias="OITM" entity-name="mantle.order.OrderItem"/>
         <member-entity entity-alias="OPRT" entity-name="mantle.order.OrderPart" join-from-alias="OITM">
@@ -32,6 +33,8 @@ along with this software (see the LICENSE.md file). If not, see
             <key-map field-name="orderId"/><key-map field-name="orderItemSeqId"/></member-entity>
         <alias name="orderId" entity-alias="OITM"/>
         <alias name="orderItemSeqId" entity-alias="OITM"/>
+        <!-- the order part, the billing queues' count's key (template/order/OrderQueues.js queueCount) -->
+        <alias name="orderPartSeqId" entity-alias="OITM"/>
         <alias name="entryDate" entity-alias="OHDR"/>
         <alias name="partStatusId" entity-alias="OPRT" field="statusId"/>
         <alias name="vendorPartyId" entity-alias="OPRT"/>
