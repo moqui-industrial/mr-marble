@@ -914,9 +914,17 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
 
-                    <link url="createReturnFromOrder" text="Create Return" condition="!orderPartInfo.openReturnList?.length &amp;&amp; !orderHeader.recurCronExpression"
+                    <!-- a supplier return from a purchase part (the legacy create#ReturnFromOrder); a sale part's return is the
+                        order's Return… (NewReturn, Mantle's customer return policy and its ceilings) -->
+                    <link url="createReturnFromOrder" text="Create Return" condition="!orderPartInfo.openReturnList?.length &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; orderPartInfo.isCustomerInternalOrg &amp;&amp; !orderPartInfo.isVendorInternalOrg"
                             confirmation="Really create return for this order part?"
                             parameter-map="{orderId:orderId, orderPartSeqId:orderPart.orderPartSeqId}"/>
+                    <!-- the open returns between the part's parties (find#OrderOpenReturns), which a line's Return adds to, so
+                        the one just created is found from its order -->
+                    <section-iterate name="PartOpenReturns" list="orderPartInfo.openReturnList" entry="openReturn"><widgets>
+                        <link url="editReturn" text="Open return ${openReturn.returnId}" link-type="anchor"
+                                parameter-map="{returnId:openReturn.returnId}"/>
+                    </widgets></section-iterate>
 
                     <container-dialog id="ClosePartDialog" button-text="Close Part" type="warning"
                             condition="['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)">

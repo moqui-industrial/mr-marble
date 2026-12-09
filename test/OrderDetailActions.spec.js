@@ -4,8 +4,8 @@
 // takes its reason and the entry row adds a line at a price with its reason; Find Order's New dialogs make purpose-bound
 // orders (create#SalesOrder, create#Quote, create#PurchaseOrder; with a store and no seller, the store's organization). One
 // html render of Order Detail (RecordPeek renders it in qvt) carries the header band, the keys of the actions, the open
-// hold, the lines' price source and the entry row. The rules themselves (the hold types' permissions, the organization,
-// the price reason, the batch) are Mantle's and tested there.
+// hold, the lines' price source and the entry row, and no legacy Create Return on a sale part. The rules themselves (the
+// hold types' permissions, the organization, the price reason, the batch) are Mantle's and tested there.
 // Run: ./moq test mr-marble --spec OrderDetailActions
 const webroot = "component://webroot/screen/webroot.xml"
 const SELLER = "ORG_ZIZI_RETAIL"
@@ -195,6 +195,8 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
         // round 2 tier B: the confirmation resent (M), the shipments in their box
         page.output.includes('id="ResendConfirmationDialog-button"') && page.output.includes('accesskey="M"')
         page.output.includes("Shipments (1)") && page.output.includes("SPEC_ODA_SHIP")
+        // a sale part's return is Return… (the customer return policy), never the legacy Create Return of a purchase part
+        !page.output.includes("createReturnFromOrder")
         release.errors == "" && released.releaseComment == "ODASPEC ready" && afterRelease == "OrderPlaced"
         cancel.errors.includes("does not move an order to OrderCancelled") && afterCancel == "OrderPlaced"
         approve.errors == "" && approved == "OrderApproved"
