@@ -53,6 +53,7 @@ along with this software (see the LICENSE.md file). If not, see
                     service: 'mantle.request.RequestServices.update#Request',
                     parameters: (request) => ({requestId: request.requestId, statusId: action.statusId})}), action.verb)
             }
+            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindRequest')
             keptParams = selection.kept(keep)
         ]]></script></actions>
         <default-response url="." parameter-map="keptParams"/>
@@ -78,7 +79,7 @@ along with this software (see the LICENSE.md file). If not, see
             queueLinks = listFind.queueLinks([{id: 'MARBLE_REQ_REVIEW', label: 'To review'}, {id: 'MARBLE_REQ_PROGRESS', label: 'In progress'},
                     {id: 'MARBLE_REQ_WAITING', label: 'Waiting'}, {id: 'MARBLE_REQ_OVERDUE', label: 'Overdue'}, {id: 'MARBLE_REQ_DRAFTS', label: 'Drafts'}],
                 formListFindId, (id) => listFind.queueFind('mantle.request.RequestAndParty', id, {keyFields: 'requestId',
-                    more: (p, find) => find.condition(listCondition(p))}).count())
+                    more: (p, find) => find.condition(listCondition(p))}).count(), {cacheName: 'FindRequest'})
             requestListCondition = listCondition({onlyOverdue, quickFilter})
             keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
         ]]></script>
@@ -97,9 +98,8 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col><row-col lg="4" md="5" style="text-right">
             <container id="RequestListTools" style="row">
                 <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
-                    <field name="quickFilter"><default-field title="Request id or name"><text-line size="24"/></default-field></field>
-                    <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
-                    <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                    <!-- Enter finds: no button, so it takes one line -->
+                    <field name="quickFilter"><default-field title="Find" tooltip="Request id or name; Enter finds"><text-line size="24"/></default-field></field>
                 </form-single>
                 <container-dialog id="NewRequestContainer" button-text="New Request">
                     <form-single name="NewRequestForm" transition="createRequest">

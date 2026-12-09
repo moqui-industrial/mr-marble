@@ -18,24 +18,27 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="orderDetail"><default-response url="../OrderDetail"/></transition>
     <transition name="createOrder"><service-call name="mantle.order.OrderServices.create#Order"/>
         <default-response url="../OrderDetail"/></transition>
-    <!-- The selected orders (row-selection, MR-Upgrade §5.3): each part of each order on its own, in a transaction of its own,
-        with a message for each; a part not in a status the action starts from is refused here. The services are the ones
-        Order Detail calls for the same action. The find is kept (keep). -->
+    <!-- The selected order parts (row-selection, MR-Upgrade §5.3, "orderId:orderPartSeqId"): each on its own, in a transaction of
+        its own, with a message for each. A part is found as the user, through the list's own view, so another organization's
+        is not found; one not in a status the action starts from, or (Send) not a purchase order, is refused here. The
+        statuses and the services are Order Detail's for a part. The find is kept (keep), the queue counts are counted again. -->
     <transition name="actOnSelected">
-        <parameter name="selectedOrderIds"/><parameter name="selectedAction"/><parameter name="keep"/>
+        <parameter name="selectedOrderParts"/><parameter name="selectedAction"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const orderQueues = ec.resource.script('component://mr-marble/template/order/OrderQueues.js')
             const orderServices = 'mantle.order.OrderServices.'
             const ACTIONS = {
                 approve: {verb: 'approved', from: ['OrderPlaced', 'OrderProcessing', 'OrderHold'], service: orderServices + 'approve#Order',
                     check: (out) => (out.creditHeld ? 'held for credit' : null)},
-                place: {verb: 'placed', from: ['OrderOpen', 'OrderProposed', 'OrderHold'], service: orderServices + 'place#Order',
+                place: {verb: 'placed', from: ['OrderOpen', 'OrderProposed', 'OrderBeingChanged', 'OrderHold'], service: orderServices + 'place#Order',
                     parameters: {requireInventory: false}},
-                hold: {verb: 'held', from: ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved'],
+                hold: {verb: 'held', from: ['OrderPlaced', 'OrderProcessing', 'OrderApproved'],
                     service: orderServices + 'update#OrderStatus', parameters: {statusId: 'OrderHold'}},
-                send: {verb: 'sent', from: ['OrderApproved'], service: orderServices + 'update#OrderStatus', parameters: {statusId: 'OrderSent'}},
+                send: {verb: 'sent', from: ['OrderApproved'], purchaseOnly: true, service: orderServices + 'update#OrderStatus',
+                    parameters: {statusId: 'OrderSent'}},
                 complete: {verb: 'completed', from: ['OrderApproved', 'OrderSent'], service: orderServices + 'complete#OrderPart'},
-                close: {verb: 'closed', from: ['OrderOpen', 'OrderProposed', 'OrderPlaced', 'OrderProcessing', 'OrderHold', 'OrderApproved', 'OrderSent'],
+                close: {verb: 'closed', from: ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'],
                     service: orderServices + 'cancel#OrderPart'}
             }
             const action = ACTIONS[selectedAction]
@@ -43,21 +46,27 @@ along with this software (see the LICENSE.md file). If not, see
                 ec.message.addError(`No action ${selectedAction} on orders`)
             } else {
                 const items = []
-                for (const orderId of selection.keys(selectedOrderIds)) {
-                    const parts = ec.entity.find('mantle.order.OrderPart').condition('orderId', orderId)
-                        .selectField('orderPartSeqId,statusId').orderBy('orderPartSeqId').list()
-                    if (!parts.length) items.push({label: `Order ${orderId}`, refused: 'no such order'})
-                    for (const part of parts) {
-                        const label = parts.length > 1 ? `Order ${orderId}:${part.orderPartSeqId}` : `Order ${orderId}`
-                        if (!action.from.includes(part.statusId)) {
-                            items.push({label, refused: `it is ${selection.statusText(part.statusId)}`})
-                        } else {
-                            items.push({label, service: action.service, check: action.check,
-                                parameters: Object.assign({orderId, orderPartSeqId: part.orderPartSeqId}, action.parameters || {})})
-                        }
+                for (const key of selection.keys(selectedOrderParts)) {
+                    const cut = key.lastIndexOf(':')
+                    const orderId = cut > 0 ? key.slice(0, cut) : key
+                    const orderPartSeqId = cut > 0 ? key.slice(cut + 1) : null
+                    const label = `Order ${orderId}${orderPartSeqId && orderPartSeqId != '01' ? ':' + orderPartSeqId : ''}`
+                    const part = orderPartSeqId ? ec.entity.find('mantle.order.OrderPartFindView').condition('orderId', orderId)
+                        .condition('orderPartSeqId', orderPartSeqId).selectField('orderId,orderPartSeqId,partStatusId,vendorPartyId,customerPartyId')
+                        .list()[0] : null
+                    if (part == null) {
+                        items.push({label, refused: 'not found'})
+                    } else if (!action.from.includes(part.partStatusId)) {
+                        items.push({label, refused: `it is ${selection.statusText(part.partStatusId)}`})
+                    } else if (action.purchaseOnly && orderQueues.rowKind(part.vendorPartyId, part.customerPartyId).kind != 'PO') {
+                        items.push({label, refused: 'not a purchase order'})
+                    } else {
+                        items.push({label, service: action.service, check: action.check,
+                            parameters: Object.assign({orderId, orderPartSeqId}, action.parameters || {})})
                     }
                 }
                 selection.run(items, action.verb)
+                ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindOrder')
             }
             keptParams = selection.kept(keep)
         ]]></script></actions>
@@ -159,9 +168,8 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col><row-col lg="4" md="5" style="text-right">
             <container id="OrderListTools" style="row">
                 <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
-                    <field name="quickFilter"><default-field title="Order, their ref or party"><text-line size="24"/></default-field></field>
-                    <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
-                    <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                    <!-- Enter finds: no button, so it takes one line -->
+                    <field name="quickFilter"><default-field title="Find" tooltip="Order, their ref or party; Enter finds"><text-line size="24"/></default-field></field>
                 </form-single>
                 <button-menu text="New" icon="sym_o_add">
                     <container-dialog id="CreateSalesOrderDialog" button-text="Sales Order">
@@ -230,7 +238,7 @@ along with this software (see the LICENSE.md file). If not, see
             terminal columns show the first five; the rest in the column picker. A selection is of orders: an action acts on
             each part of each order selected. -->
         <form-list name="OrderList" list="orderList" skip-form="true" header-dialog="true" select-columns="true" saved-finds="true"
-                show-csv-button="true" show-xlsx-button="true" show-all-button="true" row-open-field="orderId" peek-url="../OrderDetail">
+                show-csv-button="true" show-xlsx-button="true" show-all-button="true" row-open-field="orderPart" peek-url="../OrderDetail">
             <entity-find entity-name="mantle.order.OrderPartFindView" list="orderList" use-clone="true">
                 <search-form-inputs default-order-by="-entryDate,orderId,orderPartSeqId"
                         skip-fields="vendorRoleTypeId,customerRoleTypeId,customerClassificationId,itemTypeEnumId">
@@ -265,6 +273,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="rowKind" from="ec.resource.script('component://mr-marble/template/order/OrderQueues.js').rowKind(vendorPartyId, customerPartyId)"/>
                 <set field="orderKind" from="rowKind.kind"/>
                 <set field="tradePartyId" from="rowKind.otherPartyId"/>
+                <!-- the selection's key: a row is an order part -->
+                <set field="orderPartKey" from="orderId + ':' + orderPartSeqId"/>
                 <!-- Customer Classification -->
                 <entity-find entity-name="mantle.party.PartyClassificationAndAppl" list="custPcaaList">
                     <date-filter/><econdition field-name="partyId" from="customerPartyId"/>
@@ -289,7 +299,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <if condition="(totalQtyList?.length > 0)"><set field="quantityTotal" from="totalQtyList[0].quantity"/></if>
                 </if>
             </row-actions>
-            <row-selection id-field="orderId" parameter="selectedOrderIds" list-mode="true">
+            <row-selection id-field="orderPartKey" parameter="selectedOrderParts" list-mode="true">
                 <action><form-single name="ApproveSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'approve'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
@@ -344,9 +354,12 @@ along with this software (see the LICENSE.md file). If not, see
                 <check><option key="true" text="Delivered not billed"/></check>
             </header-field></field>
 
-            <field name="orderId" print-width="12" print-width-type="characters"><header-field title="Order" show-order-by="true"><text-find size="20" hide-options="true"/></header-field>
-                <default-field><link text="${orderId}${orderPartSeqId == '01' ? '' : ':' + orderPartSeqId}" url="orderDetail" link-type="anchor"
-                        condition="orderId"/></default-field></field>
+            <!-- the order id, hidden: the peek's key (the first hidden field); the column shows orderPart -->
+            <field name="orderId"><header-field title="Order"><text-find size="20" hide-options="true"/></header-field>
+                <default-field><hidden/></default-field></field>
+            <field name="orderPart" print-width="12" print-width-type="characters"><default-field title="Order">
+                <link text="${orderId}${orderPartSeqId == '01' ? '' : ':' + orderPartSeqId}" url="orderDetail" link-type="anchor"
+                        parameter-map="{orderId:orderId}" condition="orderId"/></default-field></field>
             <field name="orderKind" print-width="4" print-width-type="characters"><default-field title="Type"><display/></default-field></field>
             <field name="otherPartyOrderId"><header-field title="Their Ref" show-order-by="true"><text-find size="20" hide-options="true"/></header-field>
                 <default-field><display/></default-field></field>
@@ -556,7 +569,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="submitButton"><header-field title="Find"><submit/></header-field></field>
 
             <columns>
-                <column><field-ref name="orderId"/></column>
+                <column><field-ref name="orderPart"/></column>
                 <column><field-ref name="orderKind"/></column>
                 <column><field-ref name="partStatusId"/></column>
                 <column><field-ref name="tradePartyId"/></column>
@@ -567,7 +580,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <column><field-ref name="facilityId"/></column>
             </columns>
             <columns type="mobile">
-                <column><field-ref name="orderId"/></column>
+                <column><field-ref name="orderPart"/></column>
                 <column><field-ref name="partStatusId"/></column>
                 <column><field-ref name="partTotal"/></column>
             </columns>

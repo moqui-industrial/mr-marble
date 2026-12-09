@@ -4,12 +4,31 @@
 // adds what its find fields cannot say. Marble's own entity finds, no service. CC0 plus patent grant.
 
 const cf = ec.entity.conditionFactory
+// how long a user's queue counts are kept (cacheName of queueLinks), and the cache they are kept in
+const COUNT_SECONDS = 60
+const COUNT_CACHE = "marble.list.queue.counts"
+// the most parties the quick filter's name match takes
+const PARTY_CAP = 200
 
 const words = text =>
     String(text ?? "")
         .trim()
         .split(/\s+/)
         .filter(word => word)
+
+// The text for a LIKE that finds it anywhere, its % and _ matching themselves (a backslash escapes them, LIKE's default)
+const likeAnywhere = text => "%" + String(text).replace(/[\\%_]/g, char => "\\" + char) + "%"
+
+// The saved find of the id, or null. A saved find is configuration, read without the user's authorization, as the
+// framework reads it to apply one.
+function savedFind(formListFindId) {
+    return ec.entity
+        .find("moqui.screen.form.FormListFind")
+        .condition("formListFindId", formListFindId)
+        .useCache(true)
+        .disableAuthz()
+        .one()
+}
 
 // The parameters of a saved find, as the find dialog would give them
 function findParameters(formListFindId) {
@@ -18,6 +37,7 @@ function findParameters(formListFindId) {
         .find("moqui.screen.form.FormListFindField")
         .condition("formListFindId", formListFindId)
         .useCache(true)
+        .disableAuthz()
         .list()) {
         if (field.fieldValue == null || field.fieldValue === "") continue
         out[field.fieldName] = field.fieldValue
@@ -27,33 +47,32 @@ function findParameters(formListFindId) {
     return out
 }
 
-// The parties whose name or id has every word of the text, at most 200
+// The parties whose name or id has every word of the text, at most PARTY_CAP (200), found as the user
 function partyIdsMatching(text) {
-    const parts = words(text).map(word => {
-        const like = "%" + word + "%"
-        return cf.makeCondition(
+    const parts = words(text).map(word =>
+        cf.makeCondition(
             ["organizationName", "firstName", "lastName", "pseudoId"].map(field =>
-                cf.makeCondition(field, "like", like, false, true)
+                cf.makeCondition(field, "like", likeAnywhere(word), false, true)
             ),
             "or"
         )
-    })
+    )
     if (!parts.length) return []
     return ec.entity
         .find("mantle.party.PartyDetail")
         .condition(cf.makeCondition(parts, "and"))
         .selectField("partyId")
-        .limit(200)
+        .limit(PARTY_CAP)
         .list()
         .map(row => row.partyId)
 }
 
-// The quick filter's condition, null with no text: the text anywhere in one of idFields (ignoring case), or one of
-// partyFields a party whose name or id has every word of it
+// The quick filter's condition, null with no text: the text anywhere in one of idFields (ignoring case, its % and _ as
+// themselves), or one of partyFields a party whose name or id has every word of it (the first 200 such parties)
 function quickCondition(text, idFields, partyFields) {
     const given = String(text ?? "").trim()
     if (!given) return null
-    const like = "%" + given + "%"
+    const like = likeAnywhere(given)
     const any = (idFields || []).map(field => cf.makeCondition(field, "like", like, false, true))
     const partyIds = partyFields?.length ? partyIdsMatching(given) : []
     if (partyIds.length) for (const field of partyFields) any.push(cf.makeCondition(field, "in", partyIds))
@@ -69,15 +88,38 @@ function queueFind(entityName, formListFindId, {skipFields = "", keyFields, more
     return keyFields ? find.selectField(keyFields).distinct(true) : find
 }
 
+// The key of the user's counts of a list, in the active organization
+const countKey = cacheName => [cacheName, ec.user.userId || "", ec.user.getPreference("ACTIVE_ORGANIZATION") || ""].join("|")
+
 // The queues as links, {id, label, count (null when not counted), active}; queues are {id, label, count: false to not
-// count}, countOf(id) the count of one
-function queueLinks(queues, activeFindId, countOf) {
-    return queues.map(queue => ({
+// count}, countOf(id) the count of one. A queue whose saved find is not in the database (one made before its data was
+// loaded) is left out, never counted as the whole list. With options.cacheName the user's counts are kept for 60 seconds
+// (per user and active organization), so paging, sorting and filtering the list do not count again; the list's own
+// actions forget them (forgetCounts).
+function queueLinks(queues, activeFindId, countOf, options = {}) {
+    const present = queues.filter(queue => savedFind(queue.id) != null)
+    let counts = null
+    const cache = options.cacheName ? ec.cache.getCache(COUNT_CACHE) : null
+    if (cache) {
+        const kept = cache.get(countKey(options.cacheName))
+        if (kept && Date.now() - kept.at < COUNT_SECONDS * 1000) counts = kept.counts
+    }
+    if (counts == null) {
+        counts = {}
+        for (const queue of present) if (queue.count !== false) counts[queue.id] = countOf(queue.id)
+        if (cache) cache.put(countKey(options.cacheName), {at: Date.now(), counts})
+    }
+    return present.map(queue => ({
         id: queue.id,
         label: queue.label,
-        count: queue.count === false ? null : countOf(queue.id),
+        count: queue.count === false ? null : (counts[queue.id] ?? null),
         active: queue.id === activeFindId
     }))
 }
 
-;({words, findParameters, partyIdsMatching, quickCondition, queueFind, queueLinks})
+// Forgets the user's kept counts of the list (after an action on its rows)
+function forgetCounts(cacheName) {
+    ec.cache.getCache(COUNT_CACHE).remove(countKey(cacheName))
+}
+
+;({words, likeAnywhere, savedFind, findParameters, partyIdsMatching, quickCondition, queueFind, queueLinks, forgetCounts})

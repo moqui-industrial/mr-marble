@@ -1,7 +1,8 @@
 // Find Order as a power user's list (MR-Upgrade §5.3, plan/impl-lists-a.md): its queues, saved finds of
 // data/ZmeMarbleListPresetsData.xml with the conditions of template/order/OrderQueues.js, find the right orders; the quick
-// filter finds an order by its id, the other party's reference or a party's name; and an action on the selected orders
-// reports each one's result, refusing one whose status the action does not start from. The queues and the quick filter
+// filter finds an order by its id, the other party's reference or a party's name (an _ in it is itself); and an action on
+// the selected order parts reports each one's result, refusing one whose status the action does not start from and a Send
+// of a sales order, and acting on the selected part of an order alone. The queues and the quick filter
 // run the list's own find (OrderQueues.queueFind and condition) on spec orders; one qvt render shows the queues, the
 // selection and a quick filter; one post of the selected-row action.
 // Run: ./moq test mr-marble --spec FindOrderQueues
@@ -28,7 +29,10 @@ const make = (entity, values) =>
             .call()
     )
 const queues = () => ec.resource.script("component://mr-marble/template/order/OrderQueues.js")
-const status = orderId => sys(() => ec.entity.find("mantle.order.OrderPart").condition("orderId", orderId).one().statusId)
+const status = (orderId, orderPartSeqId = "01") =>
+    sys(() => ec.entity.find("mantle.order.OrderPart").condition({orderId, orderPartSeqId}).one().statusId)
+// an order of two parts, outside the queues' expectations
+const TWO = "SPEC_FOQ_TWO"
 
 // An order of one part and one line: a sale from the seller to the customer, or a purchase from the supplier
 function order(
@@ -99,7 +103,16 @@ spec({
         order(ORDERS.poLate, "OrderApproved", {purchase: true, estimatedDeliveryDate: new Date(Date.now() - DAY)})
         order(ORDERS.poSoon, "OrderApproved", {purchase: true, estimatedDeliveryDate: new Date(Date.now() + 10 * DAY)})
         order(ORDERS.poReceived, "OrderCompleted", {purchase: true})
-        // delivered: two shipped of the sale (none billed), two of the billed sale (both billed), three received of the purchase
+        order(TWO, "OrderPlaced")
+        make("mantle.order.OrderPart", {
+            orderId: TWO,
+            orderPartSeqId: "02",
+            statusId: "OrderPlaced",
+            vendorPartyId: SELLER,
+            customerPartyId: CUSTOMER
+        })
+        // delivered: two shipped of the sale (none billed), one and one of the billed sale (two billed), three received of the
+        // purchase
         const asset = sys(() => ec.entity.find("mantle.product.asset.Asset").limit(1).list()[0])
         make("mantle.product.issuance.AssetIssuance", {
             assetIssuanceId: "SPEC_FOQ_ISS1",
@@ -114,7 +127,15 @@ spec({
             assetId: asset.assetId,
             orderId: ORDERS.billed,
             orderItemSeqId: "01",
-            quantity: 2,
+            quantity: 1,
+            issuedDate: ec.user.nowTimestamp
+        })
+        make("mantle.product.issuance.AssetIssuance", {
+            assetIssuanceId: "SPEC_FOQ_ISS3",
+            assetId: asset.assetId,
+            orderId: ORDERS.billed,
+            orderItemSeqId: "01",
+            quantity: 1,
             issuedDate: ec.user.nowTimestamp
         })
         const invoiceItem = sys(() => ec.entity.find("mantle.account.invoice.InvoiceItem").limit(1).list()[0])
@@ -209,38 +230,56 @@ feature("Find Order shows the queues with counts, the selection and a quick filt
     },
     then({status, errors, output}) {
         status == 200 && errors == ""
-        output.includes("formListFindId=MARBLE_ORD_HELD") &&
-            output.includes("To approve") &&
-            output.includes("PO received not billed")
+        output.includes("formListFindId=MARBLE_ORD_HELD") && output.includes("To approve") && output.includes("PO to bill")
         output.includes(ORDERS.placed) && !output.includes(ORDERS.held)
         output.includes("ApproveSelected") && output.includes("CloseSelected")
+        // a row is selected as its order part; the peek's key is the order
+        output.includes(`'${ORDERS.placed}:01'`) && output.includes("'keyField':'orderId'")
     }
 })
 
-feature("an action on the selected orders reports each one's result", {
+// one selected-row action of Find Order, and the messages it gave
+function act(selectedAction, parts) {
+    const out = ec.screen
+        .makeTest()
+        .rootScreen(webroot)
+        .render(
+            "apps/marble/Order/FindOrder/actOnSelected",
+            {selectedOrderParts: parts.join(","), selectedAction, keep: JSON.stringify({formListFindId: "MARBLE_ORD_APPROVE"})},
+            "post"
+        )
+    const messages = Array.from(ec.message.messages || [])
+    const errors = Array.from(out.errorMessages || []).join(" | ")
+    ec.message.clearAll()
+    return {errors, messages}
+}
+
+feature("an action on the selected order parts reports each one's result, Send only a purchase order's, a part alone", {
     when() {
-        const out = ec.screen
-            .makeTest()
-            .rootScreen(webroot)
-            .render(
-                "apps/marble/Order/FindOrder/actOnSelected",
-                {
-                    selectedOrderIds: [ORDERS.placed, ORDERS.completed].join(","),
-                    selectedAction: "approve",
-                    keep: JSON.stringify({formListFindId: "MARBLE_ORD_APPROVE"})
-                },
-                "post"
-            )
-        const messages = Array.from(ec.message.messages || [])
-        const errors = Array.from(out.errorMessages || []).join(" | ")
-        ec.message.clearAll()
-        return {errors, messages, placed: status(ORDERS.placed), completed: status(ORDERS.completed)}
+        return {
+            approve: act("approve", [ORDERS.placed + ":01", ORDERS.completed + ":01"]),
+            send: act("send", [ORDERS.toShip + ":01", ORDERS.poSoon + ":01"]),
+            hold: act("hold", [TWO + ":01"]),
+            placed: status(ORDERS.placed),
+            completed: status(ORDERS.completed),
+            toShip: status(ORDERS.toShip),
+            poSoon: status(ORDERS.poSoon),
+            twoFirst: status(TWO, "01"),
+            twoSecond: status(TWO, "02")
+        }
     },
-    then({errors, messages, placed, completed}) {
-        errors == ""
-        messages.includes(`Order ${ORDERS.placed} approved`)
-        messages.includes(`Order ${ORDERS.completed} not approved: it is Completed`)
+    then({approve, send, hold, placed, completed, toShip, poSoon, twoFirst, twoSecond}) {
+        approve.errors == "" && send.errors == "" && hold.errors == ""
+        approve.messages.includes(`Order ${ORDERS.placed} approved`)
+        approve.messages.includes(`Order ${ORDERS.completed} not approved: it is Completed`)
         placed == "OrderApproved"
         completed == "OrderCompleted"
+        send.messages.includes(`Order ${ORDERS.toShip} not sent: not a purchase order`)
+        send.messages.includes(`Order ${ORDERS.poSoon} sent`)
+        toShip == "OrderApproved"
+        poSoon == "OrderSent"
+        hold.messages.includes(`Order ${TWO} held`)
+        twoFirst == "OrderHold"
+        twoSecond == "OrderPlaced"
     }
 })

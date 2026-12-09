@@ -29,7 +29,7 @@ along with this software (see the LICENSE.md file). If not, see
             const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
             queueLinks = listFind.queueLinks([{id: 'MARBLE_PROD_GOODS', label: 'Goods'}, {id: 'MARBLE_PROD_SERVICES', label: 'Services'},
                     {id: 'MARBLE_PROD_VIRTUAL', label: 'Virtual'}, {id: 'MARBLE_PROD_KITS', label: 'Kits'}], formListFindId,
-                (id) => listFind.queueFind('mantle.product.ProductFindView', id, {keyFields: 'productId'}).count())
+                (id) => listFind.queueFind('mantle.product.ProductFindView', id, {keyFields: 'productId'}).count(), {cacheName: 'FindProduct'})
             productListCondition = listFind.quickCondition(quickFilter, ['productId', 'pseudoId', 'productName'], [])
         ]]></script>
     </actions>
@@ -47,9 +47,8 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col><row-col lg="4" md="5" style="text-right">
             <container id="ProductListTools" style="row">
                 <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
-                    <field name="quickFilter"><default-field title="Product id or name"><text-line size="24"/></default-field></field>
-                    <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
-                    <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                    <!-- Enter finds: no button, so it takes one line -->
+                    <field name="quickFilter"><default-field title="Find" tooltip="Product id or name; Enter finds"><text-line size="24"/></default-field></field>
                 </form-single>
                 <container-dialog id="NewProductDialog" button-text="New Product">
                     <form-single name="NewProductForm" transition="createProduct">

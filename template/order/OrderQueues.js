@@ -17,7 +17,7 @@ const QUEUES = [
     {id: "MARBLE_PO_APPROVE", label: "PO to approve", count: true},
     {id: "MARBLE_PO_SEND", label: "PO not sent", count: true},
     {id: "MARBLE_PO_LATE", label: "PO late", count: true},
-    {id: "MARBLE_PO_BILL", label: "PO received not billed", count: false}
+    {id: "MARBLE_PO_BILL", label: "PO to bill", count: false}
 ]
 // The statuses after which a line may be delivered and billed
 const DELIVERY_STATUSES = ["OrderApproved", "OrderSent", "OrderCompleted"]
@@ -48,48 +48,52 @@ function rowKind(vendorPartyId, customerPartyId) {
     return {kind: purchase ? "PO" : "SO", otherPartyId: purchase ? vendorPartyId : customerPartyId}
 }
 
-// The orders (of orderType, Sales or Purchase, or any) with a line delivered beyond what is billed
+// The most orders the delivered-not-billed condition names (the queue's own size; an IN list past it is cut)
+const NOT_BILLED_CAP = 5000
+
+// The orders (of orderType, Sales or Purchase, or any) in a status after approval with a line delivered (issued or
+// received) beyond what is billed, found in the database (entity/MarbleOrderViews.xml: each sum is its member's sub-select,
+// so the comparison is a condition on each line), at most NOT_BILLED_CAP of them
 function notBilledOrderIds(orderType) {
     const type = String(orderType ?? "").toLowerCase()
-    let parts = ec.entity
-        .find("mantle.order.OrderPart")
-        .condition("statusId", "in", DELIVERY_STATUSES)
-        .selectField("orderId,vendorPartyId,customerPartyId")
+    const internal = internalOrgIds().length ? internalOrgIds() : ["_NA_"]
+    let find = ec.entity
+        .find("marble.order.OrderItemDeliveryBilling")
+        .condition("partStatusId", "in", DELIVERY_STATUSES)
+        .selectField("orderId")
+        .distinct(true)
+        .limit(NOT_BILLED_CAP)
+    // a purchase: the customer one of ours and the vendor not (rowKind); a sale: any other
+    const purchase = cf.makeCondition(
+        [cf.makeCondition("customerPartyId", "in", internal), cf.makeCondition("vendorPartyId", "not-in", internal, true)],
+        "and"
+    )
+    if (type === "purchase") find = find.condition(purchase)
+    if (type === "sales")
+        find = find.condition(
+            cf.makeCondition(
+                [
+                    cf.makeCondition("vendorPartyId", "in", internal),
+                    cf.makeCondition("customerPartyId", "not-in", internal, true)
+                ],
+                "or"
+            )
+        )
+    const delivered = field =>
+        cf.makeCondition(
+            [
+                cf.makeCondition(
+                    [cf.makeCondition("billedQuantity", "is-null", null), cf.makeCondition(field, "greater", 0)],
+                    "and"
+                ),
+                cf.makeConditionToField(field, "greater", "billedQuantity")
+            ],
+            "or"
+        )
+    return find
+        .condition(cf.makeCondition([delivered("issuedQuantity"), delivered("receivedQuantity")], "or"))
         .list()
-    if (type === "sales" || type === "purchase") {
-        parts = parts.filter(part => (rowKind(part.vendorPartyId, part.customerPartyId).kind === "PO") === (type === "purchase"))
-    }
-    const orderIds = Array.from(new Set(parts.map(part => part.orderId)))
-    if (!orderIds.length) return []
-    const delivered = {}
-    const add = (map, row, quantity) => {
-        const key = row.orderId + ":" + row.orderItemSeqId
-        map[key] = toDecimal(map[key] ?? 0).add(quantity ?? 0)
-    }
-    for (const row of ec.entity
-        .find("mantle.product.issuance.AssetIssuance")
-        .condition("orderId", "in", orderIds)
-        .selectField("orderId,orderItemSeqId,quantity")
-        .list())
-        add(delivered, row, row.quantity)
-    for (const row of ec.entity
-        .find("mantle.product.receipt.AssetReceipt")
-        .condition("orderId", "in", orderIds)
-        .selectField("orderId,orderItemSeqId,quantityAccepted")
-        .list())
-        add(delivered, row, row.quantityAccepted)
-    const billed = {}
-    for (const row of ec.entity
-        .find("mantle.order.OrderItemBilling")
-        .condition("orderId", "in", orderIds)
-        .selectField("orderId,orderItemSeqId,quantity")
-        .list())
-        add(billed, row, row.quantity)
-    const out = new Set()
-    for (const key of Object.keys(delivered)) {
-        if (delivered[key].compare(0) > 0 && delivered[key].compare(billed[key] ?? 0) > 0) out.add(key.split(":")[0])
-    }
-    return Array.from(out)
+        .map(row => row.orderId)
 }
 
 // The list's conditions beyond its find fields (null for none), from the request's or a saved find's parameters
@@ -135,7 +139,7 @@ function queueFind(formListFindId) {
 
 // The queues as links: {id, label, count (null when not counted), active}
 function queueLinks(activeFindId) {
-    return listFind.queueLinks(QUEUES, activeFindId, id => queueFind(id).count())
+    return listFind.queueLinks(QUEUES, activeFindId, id => queueFind(id).count(), {cacheName: "FindOrder"})
 }
 
 ;({QUEUES, internalOrgIds, rowKind, notBilledOrderIds, condition, queueFind, queueLinks})
