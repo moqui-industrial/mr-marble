@@ -1,0 +1,79 @@
+# MR Upgrade round 2, batch `r2valB`: terminal validation of Make, Money, Work and Setup
+
+Dec 9, 2026. Item 6 of the screen pass ([MR-Upgrade.md](MR-Upgrade.md#7-work-plan)) for the areas the browser pass leaves
+to the terminal, on branch `mru/r2valB` of mr-marble and mr-mantle. Every screen was driven in `moqui tui --agent` on the
+demo data as its group's demo user, at 132 × 43 with its dialogs opened and its writes made, and once at 80 × 24; the
+keys, `[` `]`, `g` and the palette codes were tried, and the refusals. Rows that passed are ticked `TUI (Dec 9)` in
+[MIGRATION-STATUS](MIGRATION-STATUS.md) (Money 47, Make 10, Work 33, Setup 27, My Account 18).
+
+## What was checked
+
+- **Money** (`marble.money`). Invoices: header, Add line, row edit, Finalize, Send, Record payment, Cancel and Reinstate,
+  credit memo; a bill entered, received, held (released and approved by `marble.full`: the holder cannot release, the
+  drafter cannot approve), Find Invoice's selected Finalize. Payments: new incoming, Deliver (reference and reason),
+  settlement across two invoices with its review. Journal entry: lines, Review and Post with a reason, Correct
+  description, Reverse; Un-post and Move refused by Mantle (`ACCOUNTING_POSTED_EDIT`). GL account save (refused
+  `ACCOUNT_SHARED`), assignment; periods generated, the Close checklist; budget lines, approval by another user
+  (`SELF_APPROVAL_DENIED` for the maker), Revise, Close; financial account made, status, selection, transactions; Org
+  Settings' tabs and a mapping added; Bank Files. Palette `iv`, `tx`, `gl`; `[` `]` from Find Invoice; `g` lists only
+  Money's areas.
+- **Make** (`marble.make`). A BOM made, a component added, validated, released; a production order from it released,
+  started, its material issued, its output received, completed; a legacy run made, approved, begun, its output produced,
+  a consume refused for a product not to consume; Find Run's selected Hold and Resume (a legacy run refused).
+- **Work** (`marble.work`). Find Task's row add, Assign to me, Move to project, Begin, comment, timer, time entry;
+  request reviewed, taken, made a task, one accepted from the selection; project approved, milestone added; a rate; a
+  wiki page made. Palette `pj`, `tk`, `rq`, `wk`; `[` `]` across Find Task's page ("5 of 25").
+- **Setup** (`marble.setup`). Party header updated, a phone added, the party tabs; Organization's choice and All
+  organizations; the gateways; Bank Files and a bank's Files refused (deny record).
+- **Refusals.** `marble.sell`, `marble.setup`, `marble.make` and `marble.work` are refused the Money screens; Sell,
+  Setup and Make the Work screens; Sell, Make and Work the Party screens.
+- **My Account and the home**, as Work, Money, Full and `john.doe`.
+
+## Fixed
+
+| Where | Defect | Now | Test |
+| --- | --- | --- | --- |
+| Edit GL Account | the Organizations box listed every organization's assignment, another's with a blank name and its balance | only the parties the user may see | LedgerRecords |
+| Org Settings | any organization's mappings read and written by `partyId` (a ZICORP Money user saved BOSS_ACCT_ORG's); two tabs failed to render | refused outside Mantle's finance access (`get#Access`), screens and transitions | LedgerRecords |
+| GL account search | a code typed as shown (`111-100`) found nothing | the mask's separators dropped for the code match | LedgerRecords |
+| Edit Invoice: Add line, Credit memo, Adjust | a line with no item type (the terminal leaves a drop-down with no empty choice empty), which Finalize then failed on | the type is required | MoneyRecords (the Edit Invoice render) |
+| mr-mantle demo data | the demo bank accounts had no currency, so Mantle's lifecycle refused delivering a check (`CURRENCY_MISMATCH`) | USD | the order flows that use them (42 of 42) |
+| New BOM, a BOM's component entry | no unit, and store#Bom / store#BomItem refuse a product with none: no BOM for most demo products | an optional Unit | StockRecords |
+| Find Run | a product produced or consumed on two lines in the terminal | one link of id, name and quantity | StockRecords (Find Run's one tui render) |
+| Manufacturing dashboard | no link to the BOMs | Bills of Materials | none (a link) |
+| `WorkScreens.js` projectList | every project with `isTemplate` not set left out: no project to choose in Find Task, Find Request, Move to project, Edit Related, Edit Request, the rates | the null is not a template | WorkProjects |
+| Edit Request | "Parties ()" | counted before the box | none: its one html render is a refusal |
+| Marble home | a group member saw headings and separators of areas they may not open ("Sales" empty, "Content:", lone " - ") | each shown with its area | MarbleAccess (Full keeps them) |
+
+## Left
+
+- **Bank lines** (MR-Upgrade §11 Left): Money cannot open them, Setup adds lines without a bank permission and cannot
+  reconcile.
+- **BOSS's HTML comments** shown with their tags (§11 Left).
+- Project Summary's tabs leave out Milestones, Wiki Pages and Repositories (their `rootWorkEffortId` has no `from`, and
+  adding one would put the project id in Create Milestone's id field).
+- A payment recorded from an invoice (`forInvoiceId`) cannot be delivered (Mantle's lifecycle, already in §11); a check
+  is delivered only with the organization's bank account on the payment, and Mantle says "Review each chosen payment
+  method" when none is.
+- Milestone id defaults to `<project>-`, saved as is when left.
+- Not ticked: print screens (a PDF), Bulk Checks (no checks in the demo), the comment, milestone, commit, blog, compare,
+  agreement, time entry, payment and detail dialogs not opened, Produce Asset's row dialog, the contact dialogs.
+- Catalog (in the Setup menu) was not in this batch.
+
+## For the framework (not fixed here)
+
+- Agent mode: `key L` and `key Shift+L` do not press an upper-case screen key (`type L` does).
+- A `drop-down` with no empty choice and no value is empty in the terminal (the browser selects the first option).
+- A row editor labels a column's conditional field by its name ("Item Type Enum ID") instead of the column's title.
+- `set` on a row editor's drop-down leaves its list open.
+- A field-row-big whose fields are hidden still draws its title ("Address 1:" in the Phone dialog), and a row's pieces are
+  drawn a line each ("+", "[1]", "-", ...); a row of links in a narrow box runs past its border (a legacy run's status
+  links at 132 columns); a label between two links (" - ") is a line of its own.
+- A server-search drop-down shows its raw value (`MARBLE_DEMO_WORK`) until searched.
+
+## Tests
+
+- mr-marble, the specs touched: LedgerRecords 7/7, MoneyRecords 9/9, StockRecords 9/9, WorkProjects 7/7, MarbleAccess
+  4/4; each new check failed with its fix taken out.
+- mr-mantle: OrderToCashBasicFlow and OrderProcureToPayBasicFlow (with their dependencies) 42/42 after the demo data change.
+- `moqui lint --screens`: no new flagged site (the report diffed against the main checkout's).
