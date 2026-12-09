@@ -50,9 +50,12 @@ seed-initial, `MarbleErpAdmin` retired into `MarbleErpFull`, a demo user per Mar
   ADMIN included, to `MarbleErpAdmin`.
 - Run (release binary, `--nobuild`, this worktree's runtime): `MarbleAccess`, `EditPartySecurity`, `PaymentMethodFiles`,
   `ListPresets`, `FindOrderQueues`, `FindWorkQueues`, `ListAccess`, `ClientAccess`: 31 of 31. The four specs touched take
-  2.86 s of feature time against 2.57 s before. mr-marble's whole server suite: 119 of 121, 13.4 s of 22 s; the two
-  failures are `RecordContent`'s (`login of spec_rc_full failed`), which fail the same in a run of the suite on the
-  branch's base (119 of 121, 11.6 s) and pass alone (2 of 2): an order dependence that was there before.
+  2.86 s of feature time against 2.57 s before. mr-marble's whole server suite: 121 of 121, 13.8 s of 22 s, after the fix below (before it, 119 of 121: see
+  RecordContent).
+- `RecordContent` failed in the whole suite (`login of spec_rc_full failed`) and passed alone, on the branch's base too:
+  `RecordCodes`, which runs first, makes the organizations `SPEC_RC_ORG_A` and `_B` under the same ids, so
+  RecordContent's setup stopped at its first party (duplicate key) and never made its user. Its ids are now
+  `SPEC_RCT_*`.
 - `moqui lint --screens`: no finding in the one screen touched (a comment of `PaymentMethodFiles.xml`).
 - The demo users, after `./moq load` into this runtime: each of the eight signs in with `moqui` on the terminal's login
   (a wrong password is refused) and opens `/apps/marble` at the dashboard (`moqui tui --agent`), and `marble.sell`'s
