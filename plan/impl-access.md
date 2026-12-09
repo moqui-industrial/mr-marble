@@ -54,7 +54,7 @@ it is the palette's results page and was in no group.
 | Menu group | Entries (artifact group) |
 | --- | --- |
 | Sell | Order (`SimpleScreensOrder`, shared with Buy), Customer, Return, ProductStore |
-| Buy | Order, Supplier |
+| Buy | Order, Supplier, Return (the supplier returns it makes; round 2) |
 | Stock | Asset, Facility, Shipment, Shipping; the handheld app (`SimpleHhWh`) |
 | Make | Manufacturing |
 | Money | Accounting |

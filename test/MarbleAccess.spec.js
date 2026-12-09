@@ -9,6 +9,7 @@
 const FULL = "SPEC_MA_FULL",
     LEGACY = "SPEC_MA_LEGACY",
     SELL = "SPEC_MA_SELL",
+    BUY = "SPEC_MA_BUY",
     STOCK = "SPEC_MA_STOCK",
     NONE = "SPEC_MA_NONE"
 // two internal organizations, the Full user an agent of the first, and an order of each
@@ -90,6 +91,7 @@ spec({
             [FULL, "MarbleErpFull"],
             [LEGACY, "MarbleErpAdmin"],
             [SELL, "MarbleErpSell"],
+            [BUY, "MarbleErpBuy"],
             [STOCK, "MarbleErpStock"],
             [NONE, null]
         ]) {
@@ -319,6 +321,23 @@ feature(
         }
     }
 )
+
+// Buy opens the Return screens for the supplier returns it makes from a purchase order (round 2's validation); what it may
+// do to a return is Mantle's (RETURN_AUTHORIZE)
+feature("a MarbleErpBuy user opens orders, suppliers and returns, and is refused Sell's customers", {
+    when() {
+        return asUser(BUY, () => ({
+            order: permitted("Order"),
+            supplier: permitted("Supplier"),
+            returns: permitted("Return"),
+            customer: permitted("Customer")
+        }))
+    },
+    then({order, supplier, returns, customer}) {
+        order && supplier && returns
+        !customer
+    }
+})
 
 feature("a MarbleErpSell user opens Sell's areas and is refused a Money screen", {
     when() {
