@@ -361,6 +361,9 @@ feature("Edit Invoice shows the header band, the status bar's move and the actio
         !output.includes("CancelInvoiceDialog")
         // an issued invoice's linked credit; a bill's hold is not a customer invoice's
         output.includes("NewCreditMemoDialog") && !output.includes("HoldInvoiceDialog")
+        // the credit's and the adjustment's line need a type (posting refuses a line without one)
+        RegExp("<select[^>]*NewCreditMemoForm_itemTypeEnumId[^>]*required").test(output)
+        RegExp("<select[^>]*AdjustInvoice_itemTypeEnumId[^>]*required").test(output)
         output.includes("PDF")
         !output.includes("Re-post Invoice")
         output.includes("Files 0")

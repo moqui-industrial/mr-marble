@@ -109,6 +109,18 @@ Item 6 in the terminal batch's areas (Order, Accounting, Shipment, Catalog, Prod
 Supplier, Party, Wiki, Survey, Gateway, Reports, Quick Search, `marble/`) walked every screen at 132 and 80 columns;
 in Asset, Facility, Shipping, Manufacturing and the work areas only the screens the batches changed were looked at.
 
+**Round 2 terminal validation (Make, Money, Work, Setup).** Dec 9, 2026, in `moqui tui --agent` on the demo data, each
+area as its group's demo user (`marble.money`, `marble.make`, `marble.work`, `marble.setup`): every screen at 132 × 43
+and 80 × 24, its dialogs opened and its writes made on demo records, the keys, `[` `]`, the palette codes and the
+refusals (another group's user refused the screen, Money refused the posted-ledger tools, Setup refused bank files). A
+row that passed is ticked `TUI (Dec 9)`; the browser check of item 5 is still to do. Money: invoices (lines, Finalize,
+Send, Cancel and Reinstate, credit memo, a bill entered, received, held, released and approved by another user),
+payments (new, Deliver, settlement across two invoices), journal entries (lines, review and Post, Correct description,
+Reverse; Un-post and Move refused by Mantle), GL accounts, periods (generate, the close checklist), budgets (lines,
+approval by another user, Revise, Close), financial accounts and Org Settings. Not ticked: the print screens (PDF, a
+browser part), Bulk Checks (no checks in the demo), and the Accounting dashboard's bank lines, which Money cannot open
+([impl-r2-val-b](impl-r2-val-b.md)).
+
 | Screen | Migrated | Validated |
 | --- | :-: | :-: |
 | `BasicHandheld/Warehouse` | [x] | [ ] |
@@ -154,50 +166,50 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `MyAccount/User/Task/TaskDetail` | [x] | [ ] |
 | `MyAccount/User/TimeEntries` | [x] | [ ] |
 | `SimpleScreens` | [x] | [ ] |
-| `SimpleScreens/Accounting` | [x] | [ ] |
-| `SimpleScreens/Accounting/Budget` | [x] | [ ] |
-| `SimpleScreens/Accounting/Budget/BudgetAccountsEntry` | [x] | [ ] |
-| `SimpleScreens/Accounting/Budget/BudgetReport` | [x] | [ ] |
-| `SimpleScreens/Accounting/Budget/EditBudget` | [x] | [ ] |
+| `SimpleScreens/Accounting` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Budget` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Budget/BudgetAccountsEntry` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Budget/BudgetReport` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Budget/EditBudget` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Budget/EditBudgetItems` (its lines are on `EditBudget` since the MR Upgrade, plan/impl-ledger.md) | [x] | [ ] |
-| `SimpleScreens/Accounting/Budget/FindBudget` | [x] | [ ] |
-| `SimpleScreens/Accounting/dashboard` | [x] | [ ] |
+| `SimpleScreens/Accounting/Budget/FindBudget` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/dashboard` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/dashboard/OrgInternalSummary` | [x] | [ ] |
-| `SimpleScreens/Accounting/FinancialAccount` | [x] | [ ] |
-| `SimpleScreens/Accounting/FinancialAccount/EditFinancialAccount` | [x] | [ ] |
+| `SimpleScreens/Accounting/FinancialAccount` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/FinancialAccount/EditFinancialAccount` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/FinancialAccount/FinancialAccountStatement` | [x] | [ ] |
-| `SimpleScreens/Accounting/FinancialAccount/FinancialAccountTrans` | [x] | [ ] |
-| `SimpleScreens/Accounting/FinancialAccount/FindFinancialAccount` | [x] | [ ] |
-| `SimpleScreens/Accounting/FindJournal` | [x] | [ ] |
-| `SimpleScreens/Accounting/GlAccount` | [x] | [ ] |
-| `SimpleScreens/Accounting/GlAccount/EditGlAccount` | [x] | [ ] |
-| `SimpleScreens/Accounting/GlAccount/FindGlAccount` | [x] | [ ] |
-| `SimpleScreens/Accounting/GlAccount/GlAccountTree` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/Aging` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/EditInvoice` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/EditInvoiceItemDetails` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/EditInvoiceItemOrders` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/EditInvoiceItems` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/EditInvoiceItemShipments` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/FindInvoice` | [x] | [ ] |
+| `SimpleScreens/Accounting/FinancialAccount/FinancialAccountTrans` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/FinancialAccount/FindFinancialAccount` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/FindJournal` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/GlAccount` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/GlAccount/EditGlAccount` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/GlAccount/FindGlAccount` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/GlAccount/GlAccountTree` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/Aging` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/EditInvoice` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/EditInvoiceItemDetails` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/EditInvoiceItemOrders` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/EditInvoiceItems` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/EditInvoiceItemShipments` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/FindInvoice` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Invoice/PrintInvoice` | [x] | [ ] |
 | `SimpleScreens/Accounting/Invoice/ReceivableStatement` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/AcctgPreference` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/AssetTypes` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/FinAcctReasons` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/FinAcctTypes` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/GlAccounts` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/InvoiceTypes` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/ItemTypes` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/PaymentInstruments` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/PaymentTypes` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/TypeDefaults` | [x] | [ ] |
-| `SimpleScreens/Accounting/Payment` | [x] | [ ] |
+| `SimpleScreens/Accounting/OrgSettings` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/AcctgPreference` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/AssetTypes` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/FinAcctReasons` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/FinAcctTypes` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/GlAccounts` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/InvoiceTypes` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/ItemTypes` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/PaymentInstruments` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/PaymentTypes` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/TypeDefaults` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Payment` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Payment/BulkPaymentCheck` | [x] | [ ] |
-| `SimpleScreens/Accounting/Payment/EditPayment` | [x] | [ ] |
-| `SimpleScreens/Accounting/Payment/FindPayment` | [x] | [ ] |
+| `SimpleScreens/Accounting/Payment/EditPayment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Payment/FindPayment` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Payment/PaymentCheck` | [x] | [ ] |
 | `SimpleScreens/Accounting/Payment/PaymentDetail` | [x] | [ ] |
 | `SimpleScreens/Accounting/Reports` | [x] | [ ] |
@@ -226,15 +238,15 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/Accounting/Reports/SalesInvoiceAnalysis` | [x] | [ ] |
 | `SimpleScreens/Accounting/Reports/SalesSummary` | [x] | [ ] |
 | `SimpleScreens/Accounting/Reports/ShipmentPackageSummary` | [x] | [ ] |
-| `SimpleScreens/Accounting/TimePeriod` | [x] | [ ] |
-| `SimpleScreens/Accounting/TimePeriod/EditTimePeriod` | [x] | [ ] |
-| `SimpleScreens/Accounting/TimePeriod/FindTimePeriod` | [x] | [ ] |
-| `SimpleScreens/Accounting/TimePeriod/ViewPeriodGlAccounts` | [x] | [ ] |
-| `SimpleScreens/Accounting/Transaction` | [x] | [ ] |
-| `SimpleScreens/Accounting/Transaction/EditTransaction` | [x] | [ ] |
-| `SimpleScreens/Accounting/Transaction/EditTransaction/MoveEntry` | [x] | [ ] |
-| `SimpleScreens/Accounting/Transaction/FindTransaction` | [x] | [ ] |
-| `SimpleScreens/Accounting/Transaction/FindTransactionEntry` | [x] | [ ] |
+| `SimpleScreens/Accounting/TimePeriod` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/TimePeriod/EditTimePeriod` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/TimePeriod/FindTimePeriod` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/TimePeriod/ViewPeriodGlAccounts` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Transaction` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Transaction/EditTransaction` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Transaction/EditTransaction/MoveEntry` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Transaction/FindTransaction` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Transaction/FindTransactionEntry` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/AssetCalendar` | [x] | [ ] |

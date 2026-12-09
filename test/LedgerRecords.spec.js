@@ -61,7 +61,11 @@ spec({
         // of a second organization too, a budget approver and a finance administrator
         ledgerUser = settle().user(f, "LEDGER", [])
         call("create#moqui.security.UserGroupMember", {userId: ledgerUser, userGroupId: "MarbleErpMoney", fromDate: 0})
-        call("create#mantle.party.Party", {partyId: "SPEC_LDG_SECOND", partyTypeEnumId: "PtyOrganization"})
+        call("create#mantle.party.Party", {
+            partyId: "SPEC_LDG_SECOND",
+            partyTypeEnumId: "PtyOrganization",
+            ownerPartyId: "SPEC_LDG_SECOND"
+        })
         call("create#mantle.party.Organization", {partyId: "SPEC_LDG_SECOND", organizationName: "SPEC_LDG second organization"})
         call("create#mantle.party.PartyRole", {partyId: "SPEC_LDG_SECOND", roleTypeId: "OrgInternal"})
         call("create#mantle.party.PartyRelationship", {
@@ -70,6 +74,20 @@ spec({
             relationshipTypeEnumId: "PrtAgent",
             fromDate: 0
         })
+        // an internal organization the user does not work in, and a chart account assigned to it and to the user's second
+        call("create#mantle.party.Party", {
+            partyId: "SPEC_LDG_THIRD",
+            partyTypeEnumId: "PtyOrganization",
+            ownerPartyId: "SPEC_LDG_THIRD"
+        })
+        call("create#mantle.party.Organization", {partyId: "SPEC_LDG_THIRD", organizationName: "SPEC_LDG third organization"})
+        call("create#mantle.party.PartyRole", {partyId: "SPEC_LDG_THIRD", roleTypeId: "OrgInternal"})
+        for (const organizationPartyId of ["SPEC_LDG_SECOND", "SPEC_LDG_THIRD"])
+            call("create#mantle.ledger.account.GlAccountOrganization", {
+                glAccountId: "111100000",
+                organizationPartyId,
+                fromDate: 0
+            })
         approver = settle().user(f, "BAPPROVE", ["ACCOUNTING_VIEW", "BUDGET_APPROVE"])
         adminUser = settle().user(f, "FINADMIN", ["ACCOUNTING_VIEW", "ACCOUNTING_ADMIN"])
 
@@ -340,5 +358,83 @@ feature("Find Journal's batch goes through store#Batch at its revision and posts
         journal.glJournalTypeEnumId == "GLJRNL_MANUAL" && journal.glJournalName == "Spec batch"
         trans.isPosted == "Y"
         journal.isPosted == "Y"
+    }
+})
+
+// as the user with artifact authorization on, so the user's organizations filter what the screens read
+function asUser(username, run) {
+    login(username)
+    const wasDisabled = ec.artifactExecution.authzDisabled()
+    ec.artifactExecution.enableAuthz()
+    try {
+        return run()
+    } finally {
+        ec.message.clearAll()
+        if (wasDisabled) ec.artifactExecution.disableAuthz()
+        login("john.doe")
+    }
+}
+
+feature("Edit GL Account lists only the user's organizations' assignments; Org Settings refuses another organization's", {
+    when() {
+        const page = asUser(ledgerUser, () =>
+            String(
+                ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .renderMode("html")
+                    .render(base + "GlAccount/EditGlAccount", {glAccountId: "111100000"}, "get").output ?? ""
+            )
+        )
+        const store = partyId =>
+            asUser(ledgerUser, () => {
+                const out = ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .render(
+                        base + "OrgSettings/TypeDefaults/storeConfig",
+                        {
+                            partyId,
+                            organizationPartyId: partyId,
+                            glAccountTypeEnumId: "GatCurrentAsset",
+                            glAccountId: "111100000"
+                        },
+                        "post"
+                    )
+                return (
+                    Array.from(out.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
+                )
+            })
+        const typeDefault = organizationPartyId =>
+            one("mantle.ledger.config.GlAccountTypeDefault", {organizationPartyId, glAccountTypeEnumId: "GatCurrentAsset"})
+        const own = store("SPEC_LDG_SECOND"),
+            other = store("SPEC_LDG_THIRD")
+        return {page, own, other, ownRow: typeDefault("SPEC_LDG_SECOND"), otherRow: typeDefault("SPEC_LDG_THIRD")}
+    },
+    then({page, own, other, ownRow, otherRow}) {
+        !page.includes("Error rendering")
+        page.includes("SPEC_LDG second organization")
+        !page.includes("SPEC_LDG third organization")
+        own == ""
+        ownRow?.glAccountId == "111100000"
+        other.includes("not available")
+        otherRow == null
+    }
+})
+
+feature("the GL account search finds an account by its code as shown, with the mask's separators", {
+    when() {
+        const search = term =>
+            render(
+                ledgerUser,
+                "GlAccount/FindGlAccount/getGlAccountListPaginated",
+                {term, organizationPartyId: "SPEC_LDG_SECOND"},
+                "get"
+            )
+        return {masked: search("111-100"), plain: search("111100")}
+    },
+    then({masked, plain}) {
+        masked.output.includes('"111100000"')
+        plain.output.includes('"111100000"')
     }
 })

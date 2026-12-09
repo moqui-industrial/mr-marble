@@ -100,6 +100,10 @@ along with this software (see the LICENSE.md file). If not, see
                     <econditions combine="or">
                         <econdition field-name="glAccountId" operator="like" value="%${term}%" ignore-case="true"/>
                         <econdition field-name="accountCode" operator="like" value="%${term}%" ignore-case="true"/>
+                        <!-- an account code as it is shown, with the mask's separators (111-100), matches the stored code
+                            (111100000) -->
+                        <econdition field-name="accountCode" operator="like" value="%${term.replace(/[^0-9A-Za-z]/g, '')}%"
+                                ignore-case="true" ignore="!/[0-9]/.test(term) || !/[^0-9A-Za-z]/.test(term)"/>
                         <econdition field-name="accountName" operator="like" value="%${term}%" ignore-case="true"/>
                     </econditions>
                     <select-field field-name="glAccountId,accountCode,accountName"/>
