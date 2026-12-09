@@ -86,17 +86,23 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="findPartyId"><header-field title="Party"><drop-down allow-empty="true">
                 <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field></field>
             <field name="partyList"><default-field title="Party">
-                <!-- a label per party, not a container of links: a container node in a list cell draws nothing in the TUI -->
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
                 <section-iterate name="PartyListSection" list="poolPartyList" entry="poolParty"><widgets>
-                    <label type="div" text="${ec.resource.expand('PartyNameTemplate', '', poolParty)}${poolParty.roleDescription ? ' (' + poolParty.roleDescription + ')' : ''}"/>
+                    <link url="editParty" text="PartyNameTemplate" text-map="poolParty"
+                            link-type="anchor" parameter-map="{partyId:poolParty.partyId}"/>
+                    <label text=" (${poolParty.roleDescription})" condition="poolParty.roleDescription"/>
+                    <label text="&lt;br&gt;" encode="false"/>
                 </widgets></section-iterate>
             </default-field></field>
 
             <field name="findProductStoreId"><header-field title="Party"><drop-down allow-empty="true">
                 <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field></field>
             <field name="storeList"><default-field title="Store">
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
                 <section-iterate name="StoreListSection" list="poolStoreList" entry="poolStore"><widgets>
-                    <label type="div" text="${poolStore.storeName || poolStore.productStoreId}"/>
+                    <link url="editProductStore" text="${poolStore.storeName}"
+                            link-type="anchor" parameter-map="{productStoreId:poolStore.productStoreId}"/>
+                    <label text="&lt;br&gt;" encode="false"/>
                 </widgets></section-iterate>
             </default-field></field>
 

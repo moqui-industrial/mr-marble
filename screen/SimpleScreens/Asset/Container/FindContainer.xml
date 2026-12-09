@@ -97,9 +97,12 @@ along with this software (see the LICENSE.md file). If not, see
             </field>
 
             <field name="assetList"><default-field title="Product">
-                <!-- a label per product, not a container of links: a container node in a list cell draws nothing in the TUI -->
+                <!-- no container in a list cell (the terminal draws none); a br label ends each entry in the browser and is left out in the terminal -->
                 <section-iterate name="AssetListSection" list="assetList" entry="assetProduct"><widgets>
-                    <label type="div" text="ATP ${ec.l10n.format(assetProduct.availableToPromiseTotal, null)} QOH ${ec.l10n.format(assetProduct.quantityOnHandTotal, null)} ${ec.resource.expand('ProductNameTemplate', '', assetProduct)}"/>
+                    <label text="ATP ${ec.l10n.format(assetProduct.availableToPromiseTotal, null)} QOH ${ec.l10n.format(assetProduct.quantityOnHandTotal, null)}"/>
+                    <link url="editProduct" text="ProductNameTemplate" text-map="assetProduct"
+                            link-type="anchor" parameter-map="{productId:assetProduct.productId}"/>
+                    <label text="&lt;br&gt;" encode="false"/>
                 </widgets></section-iterate>
             </default-field></field>
 
