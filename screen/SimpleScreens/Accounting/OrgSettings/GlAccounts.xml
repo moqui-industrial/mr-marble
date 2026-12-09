@@ -19,10 +19,26 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="partyId" required="true"/>
 
     <transition name="editGlAccount"><default-response url="../../../Accounting/GlAccount/EditGlAccount"/></transition>
-    <transition name="createGlAccountOrganization"><service-call name="create#mantle.ledger.account.GlAccountOrganization"/>
-        <default-response url="."/></transition>
-    <transition name="deleteGlAccountOrganization"><service-call name="delete#mantle.ledger.account.GlAccountOrganization"/>
-        <default-response url="."/></transition>
+    <!-- the organization's dated assignment of an account, through Mantle's store#Assignment with a reason (GL posting in the
+        organization; an account of another organization's own chart is refused): Add starts one, End ends it today -->
+    <transition name="createGlAccountOrganization">
+        <actions>
+            <!-- an assignment that ended is resumed: its revision posted back, its end cleared -->
+            <entity-find-one entity-name="mantle.ledger.account.GlAccountOrganization" value-field="oldAssignment">
+                <field-map field-name="glAccountId"/><field-map field-name="organizationPartyId"/></entity-find-one>
+            <service-call name="mantle.ledger.AccountServices.store#Assignment"
+                    in-map="{organizationPartyId:organizationPartyId, glAccountId:glAccountId,
+                        fromDate:oldAssignment?.fromDate ?? ec.user.nowTimestamp, thruDate:null, changeReason:changeReason,
+                        lastUpdatedStamp:oldAssignment ? String(Number(oldAssignment.lastUpdatedStamp)) : null}"/>
+        </actions>
+        <default-response url="."/>
+    </transition>
+    <transition name="endGlAccountOrganization">
+        <service-call name="mantle.ledger.AccountServices.store#Assignment"
+                in-map="{organizationPartyId:organizationPartyId, glAccountId:glAccountId, thruDate:ec.user.nowTimestamp,
+                    changeReason:changeReason, lastUpdatedStamp:lastUpdatedStamp}"/>
+        <default-response url="."/>
+    </transition>
 
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
 
@@ -34,6 +50,12 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="partyId"/>
         </entity-find>
 
+        <!-- each assignment's revision, posted back when it is ended -->
+        <entity-find entity-name="mantle.ledger.account.GlAccountOrganization" list="assignmentRows">
+            <econdition field-name="organizationPartyId" from="partyId"/>
+            <select-field field-name="glAccountId,lastUpdatedStamp"/>
+        </entity-find>
+        <set field="assignmentStamps" from="Object.fromEntries(Array.from(assignmentRows).map((row) =&gt; [row.glAccountId, Number(row.lastUpdatedStamp)]))"/>
         <service-call name="mantle.ledger.LedgerServices.find#PartyAcctgPreference" in-map="context" out-map="context"/>
 
         <set field="glAccountCodeMask" from="partyAcctgPreference?.glAccountCodeMask || ec.user.getPreference('GlAccountCodeMask')"/>
@@ -50,6 +72,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"
                             parameter-map="{organizationPartyId:'', partyId:''}"/>
                 </drop-down></default-field></field>
+                <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
                 <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
             </form-single>
         </container-dialog>
@@ -84,13 +107,21 @@ along with this software (see the LICENSE.md file). If not, see
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>
+            <field name="thruDate"><default-field title="Ended"><display format="yyyy-MM-dd"/></default-field></field>
             <field name="postedBalance"><default-field><display currency-unit-field="partyAcctgPreference?.baseCurrencyUomId"/></default-field></field>
             <field name="submitButton">
                 <header-field title="Find"><submit/></header-field>
                 <default-field>
-                    <link url="deleteGlAccountOrganization" text=" " icon="fa fa-trash"
-                            confirmation="Delete? Will be automatically added if any transactions are posted to it."
-                            parameter-map="{partyId:partyId, organizationPartyId:organizationPartyId, glAccountId:glAccountId}"/>
+                    <container-dialog id="EndAssignment_${glAccountId}" button-text="End" condition="!thruDate">
+                        <form-single name="EndAssignment" transition="endGlAccountOrganization">
+                            <field name="partyId"><default-field><hidden/></default-field></field>
+                            <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                            <field name="glAccountId"><default-field><hidden/></default-field></field>
+                            <field name="lastUpdatedStamp" from="String(Number(assignmentStamps[glAccountId] ?? 0))"><default-field><hidden/></default-field></field>
+                            <field name="changeReason" from="''"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                            <field name="submitButton"><default-field title="End the assignment today"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
                 </default-field>
             </field>
         </form-list>

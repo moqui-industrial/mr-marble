@@ -16,8 +16,54 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-include="false">
 
     <transition name="editProduct"><default-response url="../EditProduct"/></transition>
-    <transition name="createProduct"><service-call name="create#mantle.product.Product"/>
-        <default-response url="../EditProduct"/></transition>
+    <!-- a new product through Mantle's store#Product: a draft of the organization, which Edit Product activates (a) once the
+        catalog checks pass -->
+    <transition name="createProduct">
+        <service-call name="mantle.product.CatalogRecordServices.store#Product" out-map="created"
+                in-map="{productName:productName, productTypeEnumId:productTypeEnumId, ownerPartyId:ownerPartyId, createOnly:true}"/>
+        <default-response url="../EditProduct"><parameter name="productId" from="created.productId"/></default-response>
+        <error-response url="."/>
+    </transition>
+
+    <!-- The selected products (row-selection, MR-Upgrade §5.3, §6.6 B). Prices: Mantle's preview#PriceChanges pins each
+        product's effective price rows in the scope (sales or supplier, a type, a currency) with the new amount (a fixed
+        price, a percent or an amount), and the review opens on Price Change, where Apply replaces each row with its
+        successor on the date, each on its own. Category and feature: CatalogRecordServices.ensure#CatalogAssignment for
+        each product, each in a transaction of its own with its result. -->
+    <transition name="previewPriceChanges">
+        <parameter name="selectedProductIds"/>
+        <actions>
+            <set field="changeKind" from="['fixed', 'percent', 'amount'].includes(changeKind) ? changeKind : 'percent'"/>
+            <!-- a second submit of the same review opens the first -->
+            <entity-find-one entity-name="mantle.product.ProductCatalogOperation" value-field="reviewed">
+                <field-map field-name="operationKey"/></entity-find-one>
+            <if condition="reviewed != null &amp;&amp; reviewed.submittedByUserId == ec.user.userId">
+                <set field="previewed" from="{operationKey:operationKey}"/><return/></if>
+            <service-call name="mantle.product.PriceServices.preview#PriceChanges" out-map="previewed"
+                    in-map="{productIds:ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keys(selectedProductIds),
+                        direction:direction || 'sales', organizationPartyId:activeOrgId || null, priceTypeEnumId:priceTypeEnumId || null,
+                        priceUomId:priceUomId || null, fixedPrice:(changeKind == 'fixed' ? changeValue : null),
+                        percentChange:(changeKind == 'percent' ? changeValue : null), amountChange:(changeKind == 'amount' ? changeValue : null),
+                        effectiveDate:effectiveDate, changeReason:changeReason, operationKey:operationKey}"/>
+        </actions>
+        <default-response url="../PriceChange"><parameter name="operationKey" from="previewed.operationKey"/></default-response>
+        <error-response url="."/>
+    </transition>
+    <transition name="assignSelected">
+        <parameter name="selectedProductIds"/><parameter name="keep"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const kind = assignKind === 'feature' ? 'feature' : 'category'
+            const items = selection.keys(selectedProductIds).map((productId) => ({label: `Product ${productId}`,
+                service: 'mantle.product.CatalogRecordServices.ensure#CatalogAssignment',
+                parameters: kind === 'feature' ? {kind, productId, productFeatureId, applTypeEnumId: applTypeEnumId || 'PfatStandard'}
+                    : {kind, productId, productCategoryId}}))
+            selection.run(items, kind === 'feature' ? 'given the feature' : 'added to the category')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
 
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getFeatureList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
@@ -30,8 +76,14 @@ along with this software (see the LICENSE.md file). If not, see
             queueLinks = listFind.queueLinks([{id: 'MARBLE_PROD_GOODS', label: 'Goods'}, {id: 'MARBLE_PROD_SERVICES', label: 'Services'},
                     {id: 'MARBLE_PROD_VIRTUAL', label: 'Virtual'}, {id: 'MARBLE_PROD_KITS', label: 'Kits'}], formListFindId,
                 (id) => listFind.queueFind('mantle.product.ProductFindView', id, {keyFields: 'productId'}).count(), {cacheName: 'FindProduct'})
-            productListCondition = listFind.quickCondition(quickFilter, ['productId', 'pseudoId', 'productName'], [])
+            const productFind = ec.resource.script('component://mr-marble/template/product/ProductFind.js')
+            productListCondition = productFind.productCondition({quickFilter, lifecycle, supplierItemCode, identifierExact})
+            supplierCodeShown = productFind.mayReadSupplierPrices()
+            // one key per list render for a price change's review: a second submit of the same review answers the first
+            priceOperationKey = 'pc-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)
+            nextDayText = ec.l10n.format(Number(ec.user.nowTimestamp) + 86400000, 'yyyy-MM-dd') + ' 00:00'
         ]]></script>
+        <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
     </actions>
     <widgets>
         <!-- one line: the queues, then the quick filter and New (MR-Upgrade §5.3) -->
@@ -58,8 +110,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                                 <set field="enumTypeId" value="ProductType"/></widget-template-include>
                         </default-field></field>
-                        <field name="ownerPartyId"><default-field title="Owned By Org"><drop-down>
-                            <option key="_NA_" text="N/A"/>
+                        <field name="ownerPartyId" from="activeOrgId || null"><default-field title="Owned By Org"><drop-down>
                             <entity-options key="${partyId}" text="PartyNameTemplate">
                                 <entity-find entity-name="mantle.party.PartyDetailAndRole">
                                     <econdition field-name="roleTypeId" value="OrgInternal"/>
@@ -67,6 +118,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     <order-by field-name="organizationName"/>
                                 </entity-find>
                             </entity-options>
+                            <option key="_NA_" text="N/A"/>
                         </drop-down></default-field></field>
                         <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
                     </form-single>
@@ -83,9 +135,66 @@ along with this software (see the LICENSE.md file). If not, see
                 <date-filter from-field-name="categoryFromDate" thru-field-name="categoryThruDate" ignore="!productCategoryId"/>
                 <date-filter from-field-name="featureFromDate" thru-field-name="featureThruDate" ignore="!productFeatureId"/>
                 <econdition-object field="productListCondition"/>
-                <select-field field-name="productId"/>
+                <select-field field-name="productId,salesDiscontinuationDate"/>
             </entity-find>
+            <row-selection id-field="productId" parameter="selectedProductIds" list-mode="true">
+                <!-- the review is the confirmation: nothing changes until Apply on Price Change -->
+                <action>
+                    <dialog button-text="Change prices" title="Change the prices of the selected products"/>
+                    <form-single name="ChangePricesSelected" transition="previewPriceChanges">
+                        <field name="operationKey" from="priceOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="direction"><default-field title="Prices"><drop-down no-current-selected-key="sales">
+                            <option key="sales" text="Sales prices"/><option key="purchase" text="Supplier prices"/></drop-down></default-field></field>
+                        <field name="changeKind"><default-field title="Change"><drop-down no-current-selected-key="percent">
+                            <option key="percent" text="By percent"/><option key="amount" text="By amount"/>
+                            <option key="fixed" text="To a fixed price"/></drop-down></default-field></field>
+                        <field name="changeValue"><default-field title="Value" tooltip="10 is 10% or 10.00; a negative value lowers"><text-line size="10"/></default-field></field>
+                        <field name="priceTypeEnumId"><default-field title="Price type" tooltip="Every type when empty">
+                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                <set field="enumTypeId" value="ProductPriceType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                        </default-field></field>
+                        <field name="priceUomId"><default-field title="Currency" tooltip="Every currency when empty"><drop-down allow-empty="true">
+                            <entity-options key="${uomId}" text="${uomId}">
+                                <entity-find entity-name="moqui.basic.Uom">
+                                    <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/><order-by field-name="uomId"/></entity-find>
+                            </entity-options></drop-down></default-field></field>
+                        <field name="effectiveDate" from="nextDayText"><default-field title="From"><date-time/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Review changes"><submit/></default-field></field>
+                    </form-single>
+                </action>
+                <action>
+                    <dialog button-text="Add to category" title="Add the selected products to a category"/>
+                    <form-single name="CategorySelected" transition="assignSelected">
+                        <field name="assignKind" from="'category'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="productCategoryId" from="null"><default-field title="Category">
+                            <drop-down><dynamic-options transition="getCategoryList" server-search="true" min-length="0"/></drop-down>
+                        </default-field></field>
+                        <field name="submitButton"><default-field title="Add to category"><submit/></default-field></field>
+                    </form-single>
+                </action>
+                <action>
+                    <dialog button-text="Add feature" title="Give the selected products a feature"/>
+                    <form-single name="FeatureSelected" transition="assignSelected">
+                        <field name="assignKind" from="'feature'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="productFeatureId" from="null"><default-field title="Feature">
+                            <drop-down><dynamic-options transition="getFeatureList" server-search="true" min-length="0"/></drop-down>
+                        </default-field></field>
+                        <field name="applTypeEnumId"><default-field title="Appl. Type"><drop-down no-current-selected-key="PfatStandard">
+                            <entity-options key="${enumId}" text="${description}"><entity-find entity-name="moqui.basic.Enumeration">
+                                <econdition field-name="enumTypeId" value="ProductFeatureApplType"/>
+                                <order-by field-name="description"/>
+                            </entity-find></entity-options></drop-down>
+                        </default-field></field>
+                        <field name="submitButton"><default-field title="Add feature"><submit/></default-field></field>
+                    </form-single>
+                </action>
+            </row-selection>
             <row-actions>
+                <!-- no status reads Active, or Discontinued after the sales discontinuation date, as Mantle reads it -->
+                <set field="lifecycleText" from="ec.resource.script('component://mr-marble/template/product/ProductFind.js').statusText(statusId, salesDiscontinuationDate)"/>
                 <entity-find entity-name="mantle.product.ProductIdentification" list="prodIdentList">
                     <econdition field-name="productId"/><order-by field-name="productIdTypeEnumId"/></entity-find>
                 <entity-find entity-name="mantle.product.ProductAssoc" list="prodAssocFromList">
@@ -174,6 +283,14 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="productFeatureId"><header-field title="Feature">
                 <drop-down allow-multiple="true"><dynamic-options transition="getFeatureList" server-search="true" min-length="0"/></drop-down>
             </header-field></field>
+            <field name="statusId"><default-field title="Status">
+                <display text="${lifecycleText}" also-hidden="false"/></default-field></field>
+            <field name="lifecycle"><header-field title="Lifecycle"><drop-down allow-empty="true">
+                <option key="PrdDraft" text="Draft"/><option key="PrdActive" text="Active"/>
+                <option key="PrdDiscontinued" text="Discontinued"/><option key="PrdObsolete" text="Obsolete"/></drop-down></header-field></field>
+            <field name="identifierExact"><header-field title="Exact identifier" tooltip="The id, pseudo id, or a product or other identifier's value, as typed">
+                <text-line size="20"/></header-field></field>
+            <field name="supplierItemCode" hide="!supplierCodeShown"><header-field title="Supplier item code"><text-line size="20"/></header-field></field>
             <field name="productCategoryId"><header-field title="Category">
                 <drop-down allow-multiple="true"><dynamic-options transition="getCategoryList" server-search="true" min-length="0"/></drop-down>
             </header-field></field>
@@ -183,6 +300,7 @@ along with this software (see the LICENSE.md file). If not, see
             <columns>
                 <column><field-ref name="pseudoId"/></column>
                 <column><field-ref name="productName"/></column>
+                <column><field-ref name="statusId"/></column>
                 <column><field-ref name="productTypeEnumId"/></column>
                 <column><field-ref name="productClassEnumId"/></column>
                 <column><field-ref name="ownerPartyId"/></column>

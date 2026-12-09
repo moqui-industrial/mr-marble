@@ -12,6 +12,12 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- A store (plan/MR-Upgrade.md §5.4, §6.1): the header band and its actions (y Clone, z Audit), then the store's fields saved
+    through Mantle with the page's lastUpdatedStamp and a reason: the store's own through StoreAdminServices.store#Store
+    (COMMERCE_STORE_EDIT; a policy change needs the reason), its reservation settings, when changed, through
+    WarehousePolicyServices.update#StoreReservation (STOCK_POLICY_MANAGE), and its shipping label and integration settings,
+    which no Mantle service owns, directly. Shipping options, payment and shipping gateways and the search documents go
+    through StoreAdminServices; a removal takes its reason. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Product Store" default-menu-index="1">
 
@@ -21,16 +27,53 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editShippingGateway"><default-response url="//${appRoot}/Gateway/EditShippingGateway"/></transition>
     <transition name="editPaymentGateway"><default-response url="//${appRoot}/Gateway/EditPaymentGateway"/></transition>
 
-    <transition name="updateStore"><service-call name="update#mantle.product.store.ProductStore"/>
-        <default-response url="."/></transition>
+    <transition name="updateStore">
+        <actions>
+            <entity-find-one entity-name="mantle.product.store.ProductStore" value-field="storeBefore"/>
+            <service-call name="mantle.product.StoreAdminServices.store#Store"
+                    in-map="{productStoreId:productStoreId, expectedLastUpdatedStamp:expectedLastUpdatedStamp, storeName:storeName,
+                        organizationPartyId:organizationPartyId, defaultCurrencyUomId:defaultCurrencyUomId, defaultLocale:defaultLocale,
+                        defaultSalesChannelEnumId:defaultSalesChannelEnumId, autoApproveDelay:autoApproveDelay,
+                        taxGatewayConfigId:taxGatewayConfigId, requireCustomerRole:requireCustomerRole,
+                        defaultDisablePromotions:defaultDisablePromotions, defaultDisableShippingCalc:defaultDisableShippingCalc,
+                        defaultDisableTaxCalc:defaultDisableTaxCalc, storeDomain:storeDomain, changeReason:changeReason}"/>
+            <!-- the fields that changed, a Y/N field's empty read as N -->
+            <script><![CDATA[
+                const text = (value, yesNo) => value == null || value === '' ? (yesNo ? 'N' : '') : String(value)
+                const changed = (names, yesNo = []) => names.some((name) =>
+                    context.get(name) != null && text(context.get(name), yesNo.includes(name)) !== text(storeBefore?.[name], yesNo.includes(name)))
+                reservationChanged = changed(['inventoryFacilityId', 'reservationAutoEnumId', 'requireInventory'], ['requireInventory'])
+                otherChanged = changed(['markupOrderShipLabels', 'markupShipmentShipLabels', 'shipmentAnyCarrierMethod', 'insurancePackageThreshold',
+                    'profileUrlPath', 'wikiSpaceId', 'systemMessageRemoteId'], ['markupOrderShipLabels', 'markupShipmentShipLabels', 'shipmentAnyCarrierMethod'])
+            ]]></script>
+            <if condition="reservationChanged">
+                <service-call name="mantle.facility.WarehousePolicyServices.update#StoreReservation"
+                        in-map="{productStoreId:productStoreId, inventoryFacilityId:inventoryFacilityId || null,
+                            reservationAutoEnumId:reservationAutoEnumId || null, requireInventory:requireInventory || null,
+                            changeReason:changeReason}"/></if>
+            <!-- plain configuration with no Mantle service: labels, insurance, the profile path, the wiki space, the remote -->
+            <if condition="otherChanged">
+                <service-call name="update#mantle.product.store.ProductStore"
+                        in-map="{productStoreId:productStoreId, markupOrderShipLabels:markupOrderShipLabels,
+                            markupShipmentShipLabels:markupShipmentShipLabels, shipmentAnyCarrierMethod:shipmentAnyCarrierMethod,
+                            insurancePackageThreshold:insurancePackageThreshold, profileUrlPath:profileUrlPath, wikiSpaceId:wikiSpaceId,
+                            systemMessageRemoteId:systemMessageRemoteId}"/></if>
+        </actions>
+        <default-response url="."/><error-response url="."/></transition>
     <transition name="cloneProductStore"><service-call name="mantle.product.StoreServices.clone#ProductStore"/>
         <default-response url="."/></transition>
 
-    <transition name="createShippingOption"><service-call name="mantle.product.StoreServices.create#StoreShippingOption"/>
-        <default-response url="."/></transition>
-    <transition name="updateShippingOption"><service-call name="update#mantle.product.store.ProductStoreShipOption" multi="true" in-map="context"/>
-        <default-response url="."/></transition>
-    <transition name="deleteShippingOption"><service-call name="delete#mantle.product.store.ProductStoreShipOption"/>
+    <!-- a shipping option through Mantle (the carrier's method, a whole order, markups within bounds); Remove takes a reason -->
+    <transition name="storeShippingOption">
+        <actions>
+            <if condition="carrierAndShipmentMethod">
+                <set field="carrierPartyId" from="carrierAndShipmentMethod.split(':')[0]"/>
+                <set field="shipmentMethodEnumId" from="carrierAndShipmentMethod.split(':')[1]"/></if>
+            <service-call name="mantle.product.StoreAdminServices.store#ShippingOption"
+                    in-map="{productStoreId:productStoreId, carrierPartyId:carrierPartyId, shipmentMethodEnumId:shipmentMethodEnumId,
+                        sequenceNum:sequenceNum, markupPercent:markupPercent, markupAmount:markupAmount, remove:(remove == 'true'),
+                        changeReason:changeReason}"/>
+        </actions>
         <default-response url="."/></transition>
 
     <!-- a store binds only a gateway its organizations configure (Mantle store#StoreShippingGateway, SEC-BAP-101) -->
@@ -38,19 +81,22 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/><error-response url="."/></transition>
     <transition name="updateShippingGateway"><service-call name="mantle.shipment.carrier.CarrierSetupServices.store#StoreShippingGateway"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="deleteShippingGateway"><service-call name="delete#mantle.product.store.ProductStoreShippingGateway"/>
+    <transition name="removeShippingGateway">
+        <service-call name="mantle.product.StoreAdminServices.store#StoreShippingGateway"
+                in-map="{productStoreId:productStoreId, carrierPartyId:carrierPartyId, remove:true, changeReason:changeReason}"/>
         <default-response url="."/></transition>
 
-    <transition name="createPaymentGateway"><service-call name="create#mantle.product.store.ProductStorePaymentGateway"/>
-        <default-response url="."/></transition>
-    <transition name="deletePaymentGateway"><service-call name="delete#mantle.product.store.ProductStorePaymentGateway"/>
+    <!-- one of the organization's enabled gateways for an instrument; a change or a removal takes a reason -->
+    <transition name="storePaymentGateway">
+        <service-call name="mantle.product.StoreAdminServices.store#StorePaymentGateway"
+                in-map="{productStoreId:productStoreId, paymentInstrumentEnumId:paymentInstrumentEnumId,
+                    paymentGatewayConfigId:paymentGatewayConfigId, remove:(remove == 'true'), changeReason:changeReason}"/>
         <default-response url="."/></transition>
 
-    <transition name="createStoreDataDocument"><service-call name="create#mantle.product.store.ProductStoreDataDocument"/>
-        <default-response url="."/></transition>
-    <transition name="updateStoreDataDocument"><service-call name="update#mantle.product.store.ProductStoreDataDocument"/>
-        <default-response url="."/></transition>
-    <transition name="deleteStoreDataDocument"><service-call name="delete#mantle.product.store.ProductStoreDataDocument"/>
+    <!-- the store's search document of a type (a search-indexed document over the type's records); none removes it -->
+    <transition name="storeStoreDataDocument">
+        <service-call name="mantle.product.StoreAdminServices.store#StoreContentBinding"
+                in-map="{productStoreId:productStoreId, typeEnumId:typeEnumId, dataDocumentId:dataDocumentId || null}"/>
         <default-response url="."/></transition>
 
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
@@ -63,10 +109,19 @@ along with this software (see the LICENSE.md file). If not, see
         <iterate list="ec.l10n.getAvailableLocales()" entry="lcl">
             <script>if (lcl.locale) localeStringList.push(lcl)</script></iterate>
         <order-map-list list="localeStringList"><order-by field-name="name"/></order-map-list>
+        <set field="storeStamp" from="String(Number(store.lastUpdatedStamp))"/>
+        <set field="canStorePolicy" from="ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js').has('STOCK_POLICY_MANAGE')"/>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="storeOrgDetail">
+            <field-map field-name="partyId" from="store.organizationPartyId"/></entity-find-one>
+        <set field="storeOrgName" from="storeOrgDetail ? ec.resource.expand('PartyNameTemplate', '', storeOrgDetail) : (store.organizationPartyId || '')"/>
     </actions>
     <widgets>
-        <container-row><row-col lg="5">
-            <container-dialog id="CloneProductStoreDialog" button-text="Clone Store">
+        <context record-entity="mantle.product.store.ProductStore" record-id="${productStoreId}" title="Store ${store.storeName || productStoreId}"/>
+        <!-- the header band: kind, id, name, organization, currency -->
+        <label text="Store ${productStoreId} · ${store.storeName || ''}${storeOrgName ? ' · ' + storeOrgName : ''}${store.defaultCurrencyUomId ? ' · ' + store.defaultCurrencyUomId : ''}"
+                type="h5" style="m-record-band"/>
+        <container id="StoreActions" style="m-action-row">
+            <container-dialog id="CloneProductStoreDialog" button-text="Clone" shortcut="y">
                 <form-single name="CloneProductStoreForm" transition="cloneProductStore">
                     <field name="baseProductStoreId" from="productStoreId"><default-field><hidden/></default-field></field>
                     <field name="productStoreId"><default-field title="New ID"><text-line size="10"/></default-field></field>
@@ -88,9 +143,29 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="submitButton"><default-field title="Clone"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
+            <container-dialog id="StoreAuditLogDialog" button-text="Audit log" shortcut="z" width="960">
+                <form-list name="StoreAuditLogList" list="storeAuditLogList" skip-form="true">
+                    <entity-find entity-name="moqui.entity.EntityAuditLog" list="storeAuditLogList" limit="200">
+                        <econdition field-name="changedEntityName" value="mantle.product.store.ProductStore"/>
+                        <econdition field-name="pkPrimaryValue" from="productStoreId"/>
+                        <order-by field-name="-changedDate"/>
+                    </entity-find>
+                    <field name="changedDate"><default-field title="Date"><display/></default-field></field>
+                    <field name="changedByUserId"><default-field title="User">
+                        <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
+                    <field name="changedFieldName"><default-field title="Field">
+                        <display/></default-field></field>
+                    <field name="oldValueText"><default-field title="From"><display/></default-field></field>
+                    <field name="newValueText"><default-field title="To"><display/></default-field></field>
+                    <field name="changeReason"><default-field title="Reason"><display/></default-field></field>
+                </form-list>
+            </container-dialog>
+        </container>
 
+        <container-row><row-col lg="5">
             <form-single name="EditStoreForm" map="store" transition="updateStore">
-                <field name="productStoreId"><default-field title="Product Store ID"><display/></default-field></field>
+                <field name="productStoreId"><default-field><hidden/></default-field></field>
+                <field name="expectedLastUpdatedStamp" from="storeStamp"><default-field><hidden/></default-field></field>
                 <field name="storeName"><default-field title="Name"><text-line size="50"/></default-field></field>
                 <field name="organizationPartyId"><default-field title="Organization">
                     <drop-down allow-empty="true">
@@ -101,9 +176,11 @@ along with this software (see the LICENSE.md file). If not, see
                         </entity-find></entity-options>
                     </drop-down>
                 </default-field></field>
-                <field name="inventoryFacilityId"><default-field title="Facility">
+                <!-- the reservation settings are Warehouse's (STOCK_POLICY_MANAGE): read-only without it -->
+                <field name="inventoryFacilityId"><conditional-field title="Facility" condition="canStorePolicy">
                     <drop-down allow-empty="true"><dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down>
-                </default-field></field>
+                </conditional-field>
+                    <default-field title="Facility"><display-entity entity-name="mantle.facility.Facility" text="${facilityName ?? ''} [${facilityId}]" also-hidden="false"/></default-field></field>
                 <!-- these are not yet fully supported so best not included in the screen:
                 <field name="reservationOrderEnumId"><default-field title="Reservation Order">
                     <drop-down allow-empty="true"><entity-options key="${enumId}" text="EnumerationNameTemplate">
@@ -114,16 +191,18 @@ along with this software (see the LICENSE.md file). If not, see
                     </entity-options></drop-down>
                 </default-field></field>
                 -->
-                <field name="reservationAutoEnumId"><default-field title="Auto Reservation">
+                <field name="reservationAutoEnumId"><conditional-field title="Auto Reservation" condition="canStorePolicy">
                     <drop-down allow-empty="true"><entity-options key="${enumId}" text="EnumerationNameTemplate">
                         <entity-find entity-name="moqui.basic.Enumeration">
                             <econdition field-name="enumTypeId" value="AssetReservationAuto"/>
                             <order-by field-name="enumId"/>
                         </entity-find>
                     </entity-options></drop-down>
-                </default-field></field>
-                <field name="requireInventory"><default-field title="Require Inventory">
-                    <radio no-current-selected-key="N"><option key="Y"/><option key="N"/></radio></default-field></field>
+                </conditional-field>
+                    <default-field title="Auto Reservation"><display-entity entity-name="moqui.basic.Enumeration" also-hidden="false"/></default-field></field>
+                <field name="requireInventory"><conditional-field title="Require Inventory" condition="canStorePolicy">
+                    <radio no-current-selected-key="N"><option key="Y"/><option key="N"/></radio></conditional-field>
+                    <default-field title="Require Inventory"><display also-hidden="false"/></default-field></field>
                 <field name="defaultDisablePromotions"><default-field>
                     <radio no-current-selected-key="N"><option key="Y"/><option key="N"/></radio></default-field></field>
                 <field name="defaultDisableShippingCalc"><default-field>
@@ -191,7 +270,9 @@ along with this software (see the LICENSE.md file). If not, see
                     </entity-options>
                 </drop-down></default-field></field>
 
-                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                <field name="changeReason" from="null"><default-field title="Reason" tooltip="Needed for a change of the organization, currency, approval, tax or order defaults, and of the reservation settings">
+                    <text-line size="40"/></default-field></field>
+                <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
             </form-single>
 
         </row-col><row-col lg="7">
@@ -200,7 +281,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <widgets>
                     <container-box><box-header title="Shipping Options"/><box-toolbar>
                         <container-dialog id="NewShippingOptionDialog" button-text="Add Shipping Option">
-                            <form-single name="NewShippingOptionForm" transition="createShippingOption">
+                            <form-single name="NewShippingOptionForm" transition="storeShippingOption">
                                 <field name="productStoreId"><default-field title="Product Store">
                                     <hidden/>
                                 </default-field></field>
@@ -217,7 +298,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </container-dialog>
                     </box-toolbar>
                     <box-body>
-                        <form-list name="ShipOptionsForm" list="shipOptionsList" multi="true" transition="updateShippingOption">
+                        <form-list name="ShipOptionsForm" list="shipOptionsList" transition="storeShippingOption">
                             <entity-find entity-name="mantle.product.store.ProductStoreShipOptionDetail" list="shipOptionsList">
                                 <econdition field-name="productStoreId"/>
                                 <select-field field-name="carrierPseudoId,shipmentMethodDescription"/>
@@ -234,12 +315,20 @@ along with this software (see the LICENSE.md file). If not, see
                                 <text-line size="4" format="0.0"/></default-field></field>
                             <field name="markupAmount"><default-field title="Markup Amt" tooltip="Label cost markup as a fixed amount">
                                 <text-line size="4" format="0.00"/></default-field></field>
-                            <field name="deleteButton" align="right"><default-field title="">
-                                <link url="deleteShippingOption" icon="fa fa-trash"
-                                      parameter-map="{productStoreId:productStoreId, carrierPartyId:carrierPartyId, shipmentMethodEnumId:shipmentMethodEnumId}"
-                                      confirmation="Are you sure you want to remove this Shipping Option?"/>
-                            </default-field></field>
                             <field name="submitButton" align="right"><default-field title="Update"><submit/></default-field></field>
+                            <field name="removeButton" align="right"><default-field title="">
+                                <container-dialog id="RemoveShipOption_${carrierPartyId}_${shipmentMethodEnumId}" button-text="Remove" type="danger">
+                                    <form-single name="RemoveShipOption_${carrierPartyId}_${shipmentMethodEnumId}" transition="storeShippingOption"
+                                            map="{productStoreId:productStoreId, carrierPartyId:carrierPartyId, shipmentMethodEnumId:shipmentMethodEnumId}">
+                                        <field name="productStoreId"><default-field><hidden/></default-field></field>
+                                        <field name="carrierPartyId"><default-field><hidden/></default-field></field>
+                                        <field name="shipmentMethodEnumId"><default-field><hidden/></default-field></field>
+                                        <field name="remove" from="'true'"><default-field><hidden/></default-field></field>
+                                        <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                                        <field name="submitButton"><default-field title="Remove shipping option"><submit type="danger"/></default-field></field>
+                                    </form-single>
+                                </container-dialog>
+                            </default-field></field>
                         </form-list>
                     </box-body></container-box>
                 </widgets>
@@ -330,9 +419,15 @@ along with this software (see the LICENSE.md file). If not, see
                                 </default-field></field>
                                 <field name="submitButton"><default-field title=""><submit text="Update"/></default-field></field>
                                 <field name="deleteButton" align="right"><default-field title="">
-                                    <link url="deleteShippingGateway" icon="fa fa-trash"
-                                          parameter-map="{productStoreId:productStoreId, carrierPartyId:carrierPartyId}"
-                                          confirmation="Are you sure you want to remove this Shipping Gateway?"/>
+                                    <container-dialog id="RemoveShippingGateway_${carrierPartyId}" button-text="Remove" type="danger">
+                                        <form-single name="RemoveShippingGateway_${carrierPartyId}" transition="removeShippingGateway"
+                                                map="{productStoreId:productStoreId, carrierPartyId:carrierPartyId}">
+                                            <field name="productStoreId"><default-field><hidden/></default-field></field>
+                                            <field name="carrierPartyId"><default-field><hidden/></default-field></field>
+                                            <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                                            <field name="submitButton"><default-field title="Remove shipping gateway"><submit type="danger"/></default-field></field>
+                                        </form-single>
+                                    </container-dialog>
                                 </default-field></field>
 
                                 <columns>
@@ -358,7 +453,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <container-box>
                         <box-header title="Payment Gateways"/>
                         <box-toolbar><container-dialog id="NewPaymentGatewayDialog" button-text="Add Payment Gateway">
-                            <form-single name="NewPaymentGatewayForm" transition="createPaymentGateway">
+                            <form-single name="NewPaymentGatewayForm" transition="storePaymentGateway">
                                 <field name="productStoreId"><default-field><hidden/></default-field></field>
                                 <field name="paymentInstrumentEnumId"><default-field title="Instrument">
                                     <drop-down><entity-options key="${enumId}" text="${enumId}: ${description || ''}">
@@ -388,9 +483,16 @@ along with this software (see the LICENSE.md file). If not, see
                                     <default-field><link url="editPaymentGateway" entity-name="mantle.account.method.PaymentGatewayConfig" text="${description}" link-type="anchor"/></default-field>
                                 </field>
                                 <field name="deleteButton" align="right"><default-field title="">
-                                    <link url="deletePaymentGateway" icon="fa fa-trash"
-                                          parameter-map="{productStoreId:productStoreId, paymentInstrumentEnumId:paymentInstrumentEnumId, paymentGatewayConfigId:paymentGatewayConfigId}"
-                                          confirmation="Are you sure you want to remove this Payment Gateway?"/>
+                                    <container-dialog id="RemovePaymentGateway_${paymentInstrumentEnumId}" button-text="Remove" type="danger">
+                                        <form-single name="RemovePaymentGateway_${paymentInstrumentEnumId}" transition="storePaymentGateway"
+                                                map="{productStoreId:productStoreId, paymentInstrumentEnumId:paymentInstrumentEnumId}">
+                                            <field name="productStoreId"><default-field><hidden/></default-field></field>
+                                            <field name="paymentInstrumentEnumId"><default-field><hidden/></default-field></field>
+                                            <field name="remove" from="'true'"><default-field><hidden/></default-field></field>
+                                            <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                                            <field name="submitButton"><default-field title="Remove payment gateway"><submit type="danger"/></default-field></field>
+                                        </form-single>
+                                    </container-dialog>
                                 </default-field></field>
                             </form-list>
                         </box-body>
@@ -412,7 +514,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <container-box>
                         <box-header title="Store Data Documents"/>
                         <box-toolbar><container-dialog id="NewStoreDataDocumentDialog" button-text="Add Store Data Document">
-                            <form-single name="NewStoreDataDocumentForm" transition="createStoreDataDocument">
+                            <form-single name="NewStoreDataDocumentForm" transition="storeStoreDataDocument">
                                 <field name="productStoreId"><default-field><hidden/></default-field></field>
                                 <field name="typeEnumId"><default-field title="Store Data Document Type">
                                     <drop-down><list-options list="storeDataDocumentTypeList.filter(it => !storeDataDocumentList.some(doc => doc.typeEnumId == it.enumId))" key="${enumId}" text="${enumId}: ${description || ''}"/></drop-down>
@@ -424,7 +526,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog></box-toolbar>
                         <box-body>
-                            <form-list name="StoreDataDocumentForm" list="storeDataDocumentList" transition="updateStoreDataDocument">
+                            <form-list name="StoreDataDocumentForm" list="storeDataDocumentList" transition="storeStoreDataDocument">
                                 <field name="productStoreId"><default-field><hidden/></default-field></field>
                                 <field name="typeEnumId"><default-field title="Store Data Document Type"><display-entity
                                         entity-name="moqui.basic.Enumeration"/></default-field></field>
@@ -433,8 +535,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 </default-field></field>
                                 <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
                                 <field name="deleteButton" align="right"><default-field title="">
-                                    <link url="deleteStoreDataDocument" icon="fa fa-trash"
-                                          confirmation="Are you sure you want to remove this Store Data Document?"/>
+                                    <link url="storeStoreDataDocument" text="Remove" parameter-map="{productStoreId:productStoreId, typeEnumId:typeEnumId, dataDocumentId:''}"/>
                                 </default-field></field>
                             </form-list>
                         </box-body>

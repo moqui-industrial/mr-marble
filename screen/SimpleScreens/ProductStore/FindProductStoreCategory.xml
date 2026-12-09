@@ -18,11 +18,19 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="productStoreId" required="true"/>
     <transition name="editCategory"><default-response url="//${appRoot}/Catalog/Category/EditCategory"/></transition>
 
-    <transition name="createStoreCategory"><service-call name="create#mantle.product.store.ProductStoreCategory"/>
+    <!-- a store's category role from a date through Mantle's store#StoreCategory (a category of the store's organization; a
+        one-category role ends another category's open row; COMMERCE_MERCHANDISE), ending the row it replaces; End ends it -->
+    <transition name="createStoreCategory"><service-call name="mantle.product.StoreMerchandisingServices.store#StoreCategory"
+            in-map="{productStoreId:productStoreId, productCategoryId:productCategoryId, storeCategoryTypeEnumId:storeCategoryTypeEnumId,
+                fromDate:fromDate, thruDate:thruDate, sequenceNum:sequenceNum}"/>
         <default-response url="."/></transition>
-    <transition name="updateStoreCategory"><service-call name="update#mantle.product.store.ProductStoreCategory"/>
+    <transition name="updateStoreCategory"><service-call name="mantle.product.StoreMerchandisingServices.store#StoreCategory"
+            in-map="{productStoreId:productStoreId, productCategoryId:productCategoryId, storeCategoryTypeEnumId:storeCategoryTypeEnumId,
+                fromDate:fromDate, thruDate:thruDate, sequenceNum:sequenceNum}"/>
         <default-response url="."/></transition>
-    <transition name="deleteStoreCategory"><service-call name="delete#mantle.product.store.ProductStoreCategory"/>
+    <transition name="endStoreCategory"><service-call name="mantle.product.StoreMerchandisingServices.store#StoreCategory"
+            in-map="{productStoreId:productStoreId, productCategoryId:productCategoryId, storeCategoryTypeEnumId:storeCategoryTypeEnumId,
+                fromDate:fromDate, end:true}"/>
         <default-response url="."/></transition>
 
     <transition-include name="getCategoryList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
@@ -73,10 +81,9 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="submitButton" align="right"><default-field title="Update"><submit/></default-field></field>
             <field name="deleteButton" align="right"><default-field title="">
-                <link url="deleteStoreCategory" icon="fa fa-trash"
+                <link url="endStoreCategory" text="End" condition="!thruDate"
                       parameter-map="{productStoreId:productStoreId, productCategoryId:productCategoryId,
-                      storeCategoryTypeEnumId:storeCategoryTypeEnumId, fromDate:fromDate}"
-                      confirmation="Are you sure you want to remove this Store Category?"/>
+                      storeCategoryTypeEnumId:storeCategoryTypeEnumId, fromDate:fromDate}"/>
             </default-field></field>
         </form-list>
 

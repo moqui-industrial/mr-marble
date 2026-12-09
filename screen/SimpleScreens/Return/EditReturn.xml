@@ -12,20 +12,98 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- A return on one page (plan/MR-Upgrade.md §5.4, §6.4): a header band (kind, id, status, parties, entry, expiry, quantities)
+    with the policy's outcome and what needs attention, the status bar, the actions in one row by group with their keys
+    (status: Authorize a, Decide exception E, Cancel x, Close remainder C; documents: RMA p, Email RMA l; make: Settle S; other:
+    Audit z), the header fields, the lines edited in the row, and the side boxes collapsed to a line with their counts.
+    A customer return goes through Mantle's ReturnPolicyServices (request through submit#CustomerReturn, authorize#Return at
+    the return's revision with the expiry and the stored RMA, decide#ReturnException, cancel#CustomerReturn,
+    close#ReturnRemainder, send#ReturnAuthorization) and is settled through preview#ReturnSettlement, shown in the Settle
+    dialog, then settle#Return with the preview's version; a supplier return through authorize#SupplierReturn. The header
+    fields go through update#ReturnHeader with the page's lastUpdatedStamp. Writes that post carry an operation key of the
+    render and the action. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Return" default-menu-index="1">
 
     <parameter name="returnId" required="true"/>
     <parameter name="peek"/>
+    <!-- Settle's preview of a credit without receipt (the dialog opens again on it) -->
+    <parameter name="settleReceiptless"/>
 
-    <transition name="updateReturn"><service-call name="update#mantle.order.return.ReturnHeader"/>
+    <transition name="updateReturn"><service-call name="mantle.order.ReturnServices.update#ReturnHeader" in-map="context"/>
         <default-response url="."/></transition>
-    <transition name="requestReturn"><service-call name="mantle.order.ReturnServices.request#Return"/>
+    <!-- the status bar's move: a customer return is requested through submit#CustomerReturn, which evaluates its policy -->
+    <transition name="changeReturnStatus"><actions>
+        <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="statusReturnHeader"/>
+        <if condition="statusId != 'ReturnRequested'"><return error="true" message="Return ${returnId}: choose Authorize or Cancel"/></if>
+        <if condition="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(statusReturnHeader)"><then>
+            <service-call name="mantle.order.ReturnPolicyServices.submit#CustomerReturn" out-map="submitted"
+                    in-map="{returnId:returnId, operationKey:ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                        .operationKey('rq:', operationKey, returnId, 'request')}"/>
+            <message>Return ${returnId}: ${submitted.outcomeText}</message>
+        </then><else>
+            <service-call name="mantle.order.ReturnServices.request#Return" in-map="{returnId:returnId}"/>
+        </else></if>
+    </actions><default-response url="."/></transition>
+    <transition name="authorizeReturn"><actions>
+        <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="authorizeReturnHeader"/>
+        <if condition="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(authorizeReturnHeader)"><then>
+            <service-call name="mantle.order.ReturnPolicyServices.authorize#Return" out-map="authorized"
+                    in-map="{returnId:returnId, sourceRevision:sourceRevision || null, immediate:immediate == 'Y', reason:reason || null,
+                        operationKey:ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                            .operationKey('ra:', operationKey, returnId, 'authorize')}"/>
+            <message type="success">${authorized.result.resultCode == 'AUTHORIZED' ? 'Return ' + returnId + ' is authorized until ' +
+                authorized.result.expireText : 'Return ' + returnId + ' was already authorized'}</message>
+        </then><else>
+            <service-call name="mantle.order.ReturnServices.authorize#SupplierReturn" out-map="authorized"
+                    in-map="{returnId:returnId, supplierRmaId:supplierRmaId || null}"/>
+            <message type="success">Return ${returnId}: ${authorized.result.resultCode == 'RMA_RECORDED' ? 'the supplier RMA is recorded' : 'authorized'}</message>
+        </else></if>
+    </actions><default-response url="."/></transition>
+    <transition name="decideException">
+        <service-call name="mantle.order.ReturnPolicyServices.decide#ReturnException"
+                in-map="{returnId:returnId, sourceRevision:sourceRevision, decision:decision, reason:reason || null}"/>
         <default-response url="."/></transition>
-    <transition name="approveReturn"><service-call name="mantle.order.ReturnServices.approve#Return"/>
+    <transition name="cancelReturn"><actions>
+        <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="cancelReturnHeader"/>
+        <if condition="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(cancelReturnHeader)"><then>
+            <service-call name="mantle.order.ReturnPolicyServices.cancel#CustomerReturn" in-map="{returnId:returnId, reason:reason || null}"/>
+        </then><else>
+            <service-call name="mantle.order.ReturnServices.cancel#Return" in-map="{returnId:returnId}"/>
+        </else></if>
+    </actions><default-response url="."/></transition>
+    <transition name="closeRemainder">
+        <service-call name="mantle.order.ReturnPolicyServices.close#ReturnRemainder" in-map="{returnId:returnId, reason:reason}"/>
         <default-response url="."/></transition>
-    <transition name="cancelReturn"><service-call name="mantle.order.ReturnServices.cancel#Return"/>
-        <default-response url="."/></transition>
+    <transition name="sendRma"><actions>
+        <service-call name="mantle.order.ReturnPolicyServices.send#ReturnAuthorization" out-map="sent"
+                in-map="{returnId:returnId, toAddress:toAddress, emailAccountId:emailAccountId || null, note:note || null,
+                    operationKey:ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                        .operationKey('rl:', operationKey, returnId, 'send')}"/>
+        <message type="success">Sent the authorization to ${sent.recipient} (${sent.status})</message>
+    </actions><default-response url="."/></transition>
+    <!-- the RMA as the customer reads it (Mantle's print; html, printed from the browser) -->
+    <transition name="printRma" read-only="true"><actions>
+        <service-call name="mantle.order.ReturnPolicyServices.get#ReturnAuthorizationPrint" in-map="{returnId:returnId}" out-map="rma"/>
+        <script>ec.web.sendTextResponse(rma.printHtml, "text/html", null)</script>
+    </actions><default-response type="none"/></transition>
+    <transition name="settleReturn"><actions>
+        <service-call name="mantle.order.ReturnServices.settle#Return" out-map="settled"
+                in-map="{returnId:returnId, previewVersion:previewVersion, receiptless:receiptless == 'true', reason:reason || null,
+                    operationKey:ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                        .operationKey('rs:', operationKey, returnId, 'settle' + (receiptless == 'true' ? '-receiptless' : ''))}"/>
+        <message type="${settled.resultCode == 'SETTLED' ? 'success' : 'warning'}">${settled.resultCode == 'REFUND_PENDING' ? 'Return ' +
+            returnId + ' settled; its refund waits for the gateway' : settled.resultCode == 'REFUND_DECLINED' ? 'Return ' + returnId +
+            ' settled; a refund was declined' : 'Return ' + returnId + ' settled'}</message>
+    </actions><default-response url="."/></transition>
+
+    <!-- the lines, edited on this page (EditReturnItems.xml's section ReturnItemsSection) -->
+    <transition-include name="updateReturnItem" location="component://mr-marble/screen/SimpleScreens/Return/EditReturnItems.xml"/>
+    <transition-include name="deleteReturnItem" location="component://mr-marble/screen/SimpleScreens/Return/EditReturnItems.xml"/>
+    <transition-include name="processReturnItemResponses" location="component://mr-marble/screen/SimpleScreens/Return/EditReturnItems.xml"/>
+    <transition-include name="receiveReturnWithoutShipment" location="component://mr-marble/screen/SimpleScreens/Return/EditReturnItems.xml"/>
+    <transition-include name="createReturnShipment" location="component://mr-marble/screen/SimpleScreens/Return/EditReturnItems.xml"/>
+    <transition-include name="salesOrderDetail" location="component://mr-marble/screen/SimpleScreens/Return/EditReturnItems.xml"/>
 
     <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
@@ -39,130 +117,342 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
         <set field="compact" from="peek === 'true'"/>
-        <set field="statusChangeTransition" value="updateReturn"/>
         <service-call name="mantle.order.ReturnServices.get#ReturnDisplayInfo" in-map="context" out-map="context"/>
+        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true"/>
+        <set field="customerReturn" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(returnHeader)"/>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="customerDetail">
+            <field-map field-name="partyId" from="returnHeader.customerPartyId"/></entity-find-one>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="vendorDetail">
+            <field-map field-name="partyId" from="returnHeader.vendorPartyId"/></entity-find-one>
+        <set field="customerName" from="customerDetail ? ec.resource.expand('PartyNameTemplate', '', customerDetail) : returnHeader.customerPartyId"/>
+        <set field="vendorName" from="vendorDetail ? ec.resource.expand('PartyNameTemplate', '', vendorDetail) : returnHeader.vendorPartyId"/>
+        <!-- one key per render: a second submit of the same form answers the first result -->
+        <set field="returnOperationKey" from="'return-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
+        <set field="returnStamp" from="String(Number(returnHeader.lastUpdatedStamp))"/>
+
+        <!-- a customer return's policy state: its row (expiry, quantities), the policy's outcome, its revision and its effects -->
+        <if condition="customerReturn">
+            <service-call name="mantle.order.ReturnPolicyServices.get#ReturnState" in-map="{returnId:returnId}" out-map="returnState"
+                    transaction="force-new" ignore-error="true"/>
+        </if>
+        <set field="returnRow" from="returnState?.returnRow ?? {}"/>
+        <set field="evaluation" from="returnState?.evaluation ?? null"/>
+        <set field="sourceRevision" from="returnState?.sourceRevision ?? null"/>
+        <set field="effects" from="Array.from(returnState?.effects ?? [])"/>
+        <set field="decisionList" from="Array.from(returnState?.decisions ?? [])"/>
+
+        <!-- what settle#Return would do now: shown in the Settle dialog, whose Settle posts its version -->
+        <if condition="!compact &amp;&amp; ['ReturnApproved', 'ReturnShipped', 'ReturnReceived', 'ReturnManResp'].includes(statusId)">
+            <service-call name="mantle.order.ReturnServices.preview#ReturnSettlement" out-map="settlement" transaction="force-new"
+                    ignore-error="true" in-map="{returnId:returnId, receiptless:settleReceiptless == 'true',
+                        reason:(settleReceiptless == 'true' ? 'Credit without receipt' : null)}"/>
+        </if>
+        <set field="settleShown" from="!!settlement?.previewVersion &amp;&amp; !['RETURN_SETTLEMENT_OFF', 'NOTHING_TO_SETTLE'].includes(settlement.reasonCode)"/>
+        <set field="settleLineList" from="Array.from(settlement?.lineRows ?? [])"/>
+
+        <!-- what the user may do here; Mantle checks each again -->
+        <set field="isOpen" from="['ReturnCreated', 'ReturnRequested'].includes(statusId)"/>
+        <set field="canAuthorize" from="isOpen &amp;&amp; returnItemList.length &gt; 0 &amp;&amp; ec.user.hasPermission('RETURN_AUTHORIZE')"/>
+        <set field="canDecideException" from="customerReturn &amp;&amp; isOpen &amp;&amp; evaluation?.outcome == 'ExceptionRequired'
+            &amp;&amp; ec.user.hasPermission('RETURN_EXCEPTION_APPROVE')"/>
+        <set field="canCancel" from="['ReturnCreated', 'ReturnRequested', 'ReturnApproved'].includes(statusId) &amp;&amp; !effects.length"/>
+        <set field="canCloseRemainder" from="customerReturn &amp;&amp; ['ReturnApproved', 'ReturnShipped'].includes(statusId)
+            &amp;&amp; ec.user.hasPermission('RETURN_AUTHORIZE')"/>
+        <set field="rmaAuthorized" from="customerReturn &amp;&amp; ['ReturnApproved', 'ReturnShipped', 'ReturnReceived', 'ReturnManResp',
+            'ReturnCompleted'].includes(statusId)"/>
+        <set field="statusMoves" from="statusId == 'ReturnCreated' ? ['ReturnRequested'] : []"/>
+        <set field="returnKind" from="customerReturn ? 'Customer return' : (isVendorOrgInternal ? 'Return' : 'Supplier return')"/>
     </actions>
     <widgets>
-        <context record-entity="mantle.order.return.ReturnHeader" record-id="${returnId}" title="Return ${returnId}"/>
-        <container-row><row-col lg="6">
+        <context record-entity="mantle.order.return.ReturnHeader" record-id="${returnId}" title="Return ${returnId} · ${customerReturn ? customerName : vendorName}"/>
+
+        <!-- ===== the header band: kind, id, status, parties, entry, expiry and quantities; what needs attention; the status bar ===== -->
+        <container style="m-record-header">
+            <label type="h6" text="${returnKind} ${returnId} · ${statusItem?.description || statusId} · ${customerName} → ${vendorName} · entered ${ec.l10n.format(returnHeader.entryDate, 'yyyy-MM-dd')}${returnRow.expireText ? ' · valid until ' + returnRow.expireText : ''}${returnRow.quantitiesText ? ' · ' + returnRow.quantitiesText : ''}"/>
+            <label text="${evaluation.outcomeText}${evaluation.policyName ? ' · policy ' + evaluation.policyName : ''}${evaluation.feeText ? ' · ' + evaluation.feeText : ''}"
+                    style="${evaluation.outcome == 'Eligible' ? 'text-caption' : 'text-warning'}" condition="evaluation &amp;&amp; isOpen"/>
+            <label text="The authorization expired on ${returnRow.expireText}: the goods have not all come back" style="text-warning" condition="returnRow.expired"/>
+            <label text="Settlement pending: ${settlement?.reasonText || 'what was received is not yet credited, refunded or replaced'}"
+                    style="text-warning" condition="returnRow.settlementPending &amp;&amp; settleShown"/>
+            <status-bar id="ReturnStatusBar" status-id="${statusId}" status-flow-id="Default" transition="changeReturnStatus"
+                    stages="${['ReturnCreated', 'ReturnRequested', 'ReturnApproved', 'ReturnReceived', 'ReturnCompleted']}"
+                    allowed-status-ids="${statusMoves}" confirm="false" title="return ${returnId}"
+                    parameter-map="{returnId:returnId, operationKey:returnOperationKey}"/>
+        </container>
+
+        <!-- ===== the actions, in one row by group: status, documents, make, other ===== -->
+        <container style="row items-center q-gutter-xs m-record-actions">
+            <!-- status -->
+            <section name="AuthorizeSection" condition="canAuthorize"><widgets>
+                <container-dialog id="AuthorizeReturnDialog" button-text="Authorize" shortcut="a" type="primary">
+                    <label type="p" text="Valid until ${evaluation?.expireText}. ${evaluation?.feeText ?? ''}. Nothing is credited until the goods are received and the return is settled."
+                            condition="customerReturn &amp;&amp; evaluation"/>
+                    <form-single name="AuthorizeReturn" transition="authorizeReturn">
+                        <field name="returnId"><default-field><hidden/></default-field></field>
+                        <field name="sourceRevision"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="returnOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="reason">
+                            <conditional-field condition="customerReturn" title="Reason" tooltip="Required when no return policy covers it (manual review)">
+                                <text-line size="50"/></conditional-field>
+                            <default-field><ignored/></default-field></field>
+                        <field name="immediate">
+                            <conditional-field condition="customerReturn" title=""><check><option key="Y" text="Credit or replace now, where the policy and your finance rights allow"/></check></conditional-field>
+                            <default-field><ignored/></default-field></field>
+                        <field name="supplierRmaId" from="returnHeader.supplierRmaId">
+                            <conditional-field condition="!customerReturn" title="Supplier RMA"><text-line size="30"/></conditional-field>
+                            <default-field><ignored/></default-field></field>
+                        <field name="submitButton"><default-field title="Authorize return ${returnId}"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <section name="DecideExceptionSection" condition="canDecideException"><widgets>
+                <container-dialog id="DecideExceptionDialog" button-text="Decide exception" shortcut="E">
+                    <label type="p" text="Needs a manager's exception: ${evaluation.exceptionText}${returnState?.exceptionApproved ? ' · approved at this revision' : ''}."/>
+                    <form-single name="DecideException" transition="decideException">
+                        <field name="returnId"><default-field><hidden/></default-field></field>
+                        <field name="sourceRevision"><default-field><hidden/></default-field></field>
+                        <field name="decision" from="'approve'"><default-field title="">
+                            <radio><option key="approve" text="Approve"/><option key="refuse" text="Refuse"/></radio></default-field></field>
+                        <field name="reason"><default-field title="Reason" tooltip="Required to refuse"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Decide"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <section name="CancelSection" condition="canCancel"><widgets>
+                <container-dialog id="CancelReturnDialog" button-text="Cancel" shortcut="x" type="danger">
+                    <form-single name="CancelReturn" transition="cancelReturn">
+                        <field name="returnId"><default-field><hidden/></default-field></field>
+                        <field name="reason"><default-field title="Reason" tooltip="Required once the return is authorized"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Cancel return ${returnId}">
+                            <submit confirmation="Cancel return ${returnId}? Nothing has been received or credited; its return shipment is cancelled too."/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <section name="CloseRemainderSection" condition="canCloseRemainder"><widgets>
+                <container-dialog id="CloseRemainderDialog" button-text="Close remainder" shortcut="C">
+                    <label type="p" text="Each waiting item then authorizes only what was received; an item with nothing received is cancelled."/>
+                    <form-single name="CloseRemainder" transition="closeRemainder">
+                        <field name="returnId"><default-field><hidden/></default-field></field>
+                        <field name="reason"><default-field title="Why the rest will not come back" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Close the remainder"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+
+            <!-- documents: the RMA as stored at authorization, printed and mailed -->
+            <link url="printRma" text="RMA" shortcut="p" link-type="anchor-button" target-window="_blank" condition="rmaAuthorized"/>
+            <section name="SendRmaSection" condition="!compact &amp;&amp; rmaAuthorized"><actions>
+                <set field="rmaRecipientOptions" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').recipientOptions(returnHeader.customerPartyId)"/>
+                <set field="rmaSenderOptions" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').senderOptions()"/>
+            </actions><widgets>
+                <container-dialog id="SendRmaDialog" button-text="Email RMA" shortcut="l">
+                    <label type="p" text="No address of the customer or its contacts to send to, or no mail account you send from."
+                            style="text-warning" condition="!rmaRecipientOptions.length || !rmaSenderOptions.length"/>
+                    <form-single name="SendRma" transition="sendRma">
+                        <field name="returnId"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="returnOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="toAddress" from="rmaRecipientOptions[0]?.value"><default-field title="To">
+                            <drop-down><list-options list="rmaRecipientOptions" key="${value}" text="${label}"/></drop-down></default-field></field>
+                        <field name="emailAccountId" from="rmaSenderOptions[0]?.value"><default-field title="From">
+                            <drop-down><list-options list="rmaSenderOptions" key="${value}" text="${label}"/></drop-down></default-field></field>
+                        <field name="note"><default-field title="Message"><text-area cols="60" rows="3"/></default-field></field>
+                        <field name="submitButton"><default-field title="Send">
+                            <submit confirmation="Send the authorization of return ${returnId}?"/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+
+            <!-- make: the settlement, previewed in its dialog -->
+            <section name="SettleSection" condition="settleShown"><widgets>
+                <container-dialog id="SettleReturnDialog" button-text="Settle" shortcut="S" width="900">
+                    <label type="strong" text="${settlement.supplierReturn ? 'Supplier credit' : 'Credit'} ${ec.l10n.formatCurrency(settlement.creditTotal ?? 0, settlement.currencyUomId)} · refund ${ec.l10n.formatCurrency(settlement.refundTotal ?? 0, settlement.currencyUomId)} · replace ${ec.l10n.format(settlement.replaceQuantity ?? 0, '#,##0.###')}${settleReceiptless == 'true' ? ' · without receipt' : ''}"/>
+                    <label type="p" text="${settlement.reasonText}" style="text-warning" condition="settlement.reasonText"/>
+                    <form-list name="SettleLines" list="settleLineList" skip-form="true" paginate="false">
+                        <field name="returnItemSeqId"><default-field title="#"><display/></default-field></field>
+                        <field name="productName"><default-field title="Product"><display/></default-field></field>
+                        <field name="responseName"><default-field title="Remedy"><display/></default-field></field>
+                        <field name="quantity" align="right"><default-field title="Qty"><display format="#,##0.###"/></default-field></field>
+                        <field name="amount" align="right"><default-field title="Amount">
+                            <display currency-unit-field="settlement.currencyUomId"/></default-field></field>
+                    </form-list>
+                    <link url="." text="${settleReceiptless == 'true' ? 'Preview what was received' : 'Preview a credit without receipt'}"
+                            link-type="anchor" condition="customerReturn &amp;&amp; ec.user.hasPermission('RETURN_CREDIT_APPROVE')"
+                            parameter-map="{returnId:returnId, settleReceiptless:(settleReceiptless == 'true' ? '' : 'true'), _openDialog:'SettleReturnDialog'}"/>
+                    <form-single name="SettleReturn" transition="settleReturn">
+                        <field name="returnId"><default-field><hidden/></default-field></field>
+                        <field name="previewVersion" from="settlement.previewVersion"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="returnOperationKey"><default-field><hidden/></default-field></field>
+                        <field name="receiptless" from="settleReceiptless == 'true' ? 'true' : 'false'"><default-field><hidden/></default-field></field>
+                        <field name="reason">
+                            <conditional-field condition="settleReceiptless == 'true'" title="Reason" required="true"><text-line size="50"/></conditional-field>
+                            <default-field><ignored/></default-field></field>
+                        <field name="submitButton">
+                            <conditional-field condition="settlement.canSettle" title="Settle as previewed">
+                                <submit confirmation="Credit, refund or replace return ${returnId} as previewed?"/></conditional-field>
+                            <default-field><ignored/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+
+            <!-- other -->
+            <section name="AuditLogSection" condition="!compact"><widgets>
+                <container-dialog id="AuditLogDialog" button-text="Audit log" shortcut="z" width="960">
+                    <form-list name="AuditLogList" list="auditLogList" skip-form="true">
+                        <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
+                            <econdition field-name="changedEntityName" operator="in"
+                                    from="['mantle.order.return.ReturnHeader', 'mantle.order.return.ReturnItem']"/>
+                            <econdition field-name="changedFieldName" operator="not-equals" value="statusId"/>
+                            <econdition field-name="pkPrimaryValue" from="returnId"/>
+                            <select-field field-name="changedEntityName"/>
+                            <order-by field-name="-changedDate,pkSecondaryValue"/>
+                        </entity-find>
+
+                        <field name="changedDate"><default-field title="Date"><display/></default-field></field>
+                        <field name="changedByUserId"><default-field title="User">
+                            <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
+                        <field name="pkSecondaryValue"><default-field title="Item"><display/></default-field></field>
+                        <field name="changedFieldName"><default-field title="Field">
+                            <display text="${StringUtilities.camelCaseToPretty(changedFieldName)}"/></default-field></field>
+                        <field name="oldValueText"><default-field title="From">
+                            <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, oldValueText)}"/></default-field></field>
+                        <field name="newValueText"><default-field title="To">
+                            <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, newValueText)}"/></default-field></field>
+                    </form-list>
+                </container-dialog>
+            </widgets></section>
+        </container>
+        <!-- the records this return came from and made -->
+        <container style="row items-center q-gutter-sm">
             <section-iterate name="SalesOrderLinks" list="salesOrderIdSet" entry="orderId"><widgets>
-                <link url="orderDetail" text="${ec.l10n.localize('Order')} #${orderId}" link-type="anchor-button"/>
+                <link url="orderDetail" text="${ec.l10n.localize('Order')} ${orderId}" link-type="anchor"/>
+            </widgets></section-iterate>
+            <section-iterate name="PurchaseOrderLinks" list="purchaseOrderIdSet" entry="orderId"><widgets>
+                <link url="orderDetail" text="${ec.l10n.localize('Order')} ${orderId}" link-type="anchor"/>
             </widgets></section-iterate>
             <section-iterate name="ReplacementOrderLinks" list="replacementOrderIdSet" entry="orderId"><widgets>
-                <link url="orderDetail" text="Replacement Order #${orderId}" link-type="anchor-button"/>
+                <link url="orderDetail" text="Replacement order ${orderId}" link-type="anchor"/>
             </widgets></section-iterate>
             <section-iterate name="ReceivingShipmentLinks" list="receivingShipmentIdSet" entry="shipmentId"><widgets>
-                <link url="shipmentDetail" text="Return Shipment #${shipmentId}" link-type="anchor-button"/>
+                <link url="shipmentDetail" text="Return shipment ${shipmentId}" link-type="anchor"/>
             </widgets></section-iterate>
-
+            <section-iterate name="ShippingShipmentLinks" list="shippingShipmentIdSet" entry="shipmentId"><widgets>
+                <link url="shipmentDetail" text="Shipment ${shipmentId}" link-type="anchor"/>
+            </widgets></section-iterate>
             <section-iterate name="RefundPaymentLinks" list="refundPaymentIdSet" entry="paymentId"><widgets>
-                <link url="editPayment" text="Refund Payment #${paymentId}" link-type="anchor-button"/>
+                <link url="editPayment" text="Refund ${paymentId}" link-type="anchor"/>
             </widgets></section-iterate>
             <section-iterate name="CreditMemoLinks" list="creditMemoIdSet" entry="invoiceId"><widgets>
-                <link url="editInvoice" text="Credit Memo Invoice #${invoiceId}" link-type="anchor-button"/>
+                <link url="editInvoice" text="Credit memo ${invoiceId}" link-type="anchor"/>
             </widgets></section-iterate>
+        </container>
 
-            <container-dialog id="AuditLogDialog" button-text="Audit Log" width="960">
-                <form-list name="AuditLogList" list="auditLogList" skip-form="true">
-                    <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
-                        <econdition field-name="changedEntityName" operator="in"
-                                from="['mantle.order.return.ReturnHeader', 'mantle.order.return.ReturnItem']"/>
-                        <econdition field-name="changedFieldName" operator="not-equals" value="statusId"/>
-                        <econdition field-name="pkPrimaryValue" from="returnId"/>
-                        <select-field field-name="changedEntityName"/>
-                        <order-by field-name="-changedDate,pkSecondaryValue"/>
-                    </entity-find>
+        <!-- ===== the header fields ===== -->
+        <form-single name="UpdateReturn" transition="updateReturn" map="returnHeader">
+            <field name="returnId"><default-field><hidden/></default-field></field>
+            <field name="lastUpdatedStamp" from="returnStamp"><default-field><hidden/></default-field></field>
+            <field name="entryDate"><default-field title="Entered"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
 
-                    <field name="changedDate"><default-field title="Date"><display/></default-field></field>
+            <field name="vendorPartyId"><default-field title="Vendor">
+                <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"
+                      link-type="anchor" parameter-map="{partyId:vendorPartyId}"/></default-field></field>
+            <field name="customerPartyId"><default-field title="Customer">
+                <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"
+                      link-type="anchor" parameter-map="{partyId:customerPartyId}"/></default-field></field>
+
+            <field name="facilityId">
+                <conditional-field title="Warehouse" condition="returnChangeable">
+                    <drop-down><entity-options key="${facilityId}" text="FacilityNameTemplate">
+                        <entity-find entity-name="mantle.facility.Facility"><econdition field-name="ownerPartyId" from="orgPartyId"/>
+                            <order-by field-name="pseudoId"/></entity-find></entity-options></drop-down>
+                </conditional-field>
+                <default-field title="Warehouse">
+                    <link url="editFacility" entity-name="mantle.facility.Facility" text="FacilityNameTemplate" link-type="anchor"/>
+                </default-field>
+            </field>
+
+            <field name="finAccountId">
+                <conditional-field condition="returnChangeable &amp;&amp; isVendorOrgInternal" title="Credit Account">
+                    <drop-down allow-empty="true"><entity-options text="FinancialAccountNameTemplate">
+                        <entity-find entity-name="mantle.account.financial.FinancialAccount">
+                            <econdition field-name="ownerPartyId" from="customerPartyId"/>
+                            <order-by field-name="finAccountName"/></entity-find>
+                    </entity-options></drop-down>
+                </conditional-field>
+                <conditional-field condition="isVendorOrgInternal &amp;&amp; returnHeader.finAccountId" title="Credit Account">
+                    <link link-type="anchor" url="editFinancialAccount"
+                          text="FinancialAccountNameTemplate" entity-name="mantle.account.financial.FinancialAccount"/>
+                </conditional-field>
+                <default-field><ignored/></default-field>
+            </field>
+            <field name="postalContactMechId">
+                <conditional-field title="Address" condition="returnChangeable"><drop-down allow-empty="true">
+                    <list-options list="postalAddressList" key="${contactMechId}" text="PostalAddressSimpleTemplate"/>
+                </drop-down></conditional-field>
+                <default-field title="Address">
+                    <display-entity entity-name="mantle.party.contact.PartyContactMechPostalAddress" text="PostalAddressSimpleTemplate"/>
+                </default-field>
+            </field>
+            <field name="telecomContactMechId">
+                <conditional-field title="Phone" condition="returnChangeable"><drop-down allow-empty="true">
+                    <list-options list="telecomNumberList" key="${contactMechId}" text="TelecomNumberSimpleTemplate"/>
+                </drop-down></conditional-field>
+                <default-field title="Phone">
+                    <display-entity entity-name="mantle.party.contact.PartyContactMechTelecomNumber" text="TelecomNumberSimpleTemplate"/>
+                </default-field>
+            </field>
+            <field name="shipmentMethodEnumId">
+                <conditional-field title="Shipment Method" condition="returnChangeable"><drop-down allow-empty="true">
+                    <entity-options><entity-find entity-name="moqui.basic.Enumeration">
+                        <econdition field-name="enumTypeId" value="ShipmentMethod"/>
+                        <order-by field-name="description"/></entity-find>
+                    </entity-options>
+                </drop-down></conditional-field>
+                <default-field title="Shipment Method"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
+            </field>
+            <field name="customerReference">
+                <conditional-field title="Their Reference" condition="returnChangeable &amp;&amp; customerReturn"><text-line size="30"/></conditional-field>
+                <default-field title="Their Reference"><display/></default-field>
+            </field>
+            <field name="supplierRmaId"><default-field title="Supplier RMA"><display/></default-field></field>
+
+            <field name="submitButton"><conditional-field title="Update" condition="returnChangeable">
+                <submit/></conditional-field><default-field><ignored/></default-field></field>
+
+            <field-layout>
+                <field-row><field-ref name="customerPartyId"/><field-ref name="vendorPartyId"/><field-ref name="entryDate"/></field-row>
+                <field-row><field-ref name="facilityId"/><field-ref name="shipmentMethodEnumId"/><field-ref name="customerReference"/></field-row>
+                <field-row><field-ref name="postalContactMechId"/><field-ref name="telecomContactMechId"/><field-ref name="finAccountId"/></field-row>
+                <fields-not-referenced/>
+            </field-layout>
+        </form-single>
+
+        <!-- ===== the lines, edited in the row ===== -->
+        <section-include name="ReturnItemsSection" location="component://mr-marble/screen/SimpleScreens/Return/EditReturnItems.xml"/>
+
+        <!-- ===== the side boxes, each collapsed to its title line with a count ===== -->
+        <section name="DecisionsBox" condition="!compact &amp;&amp; decisionList.length"><widgets>
+            <container-box initial="closed"><box-header title="Decisions ${decisionList.length}"/><box-body-nopad>
+                <form-list name="DecisionList" list="decisionList" skip-form="true" paginate="false">
+                    <field name="decisionText"><default-field title="Decision"><display/></default-field></field>
+                    <field name="dateText"><default-field title="When"><display/></default-field></field>
+                    <field name="byName"><default-field title="By"><display/></default-field></field>
+                    <field name="reason"><default-field title="Why">
+                        <display text="${[reason, exceptionText].filter(Boolean).join(' · ')}"/></default-field></field>
+                </form-list>
+            </box-body-nopad></container-box>
+        </widgets></section>
+        <section name="StatusHistoryBox" condition="!compact"><widgets>
+            <container-box initial="closed"><box-header title="Status history ${statusHistoryList?.length ?? 0}"/><box-body-nopad>
+                <form-list name="ReturnStatusHistory" list="statusHistoryList" skip-form="true" paginate="false">
+                    <field name="changedDate"><default-field title="Date"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
                     <field name="changedByUserId"><default-field title="User">
                         <display-entity text="UsernameTemplate" entity-name="mantle.party.PersonWithUserAccount" key-field-name="userId"/></default-field></field>
-                    <field name="pkSecondaryValue"><default-field title="Item"><display/></default-field></field>
-                    <field name="changedFieldName"><default-field title="Field">
-                        <display text="${StringUtilities.camelCaseToPretty(changedFieldName)}"/></default-field></field>
                     <field name="oldValueText"><default-field title="From">
-                        <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, oldValueText)}"/></default-field></field>
+                        <display-entity entity-name="moqui.basic.StatusItem" key-field-name="statusId"/></default-field></field>
                     <field name="newValueText"><default-field title="To">
-                        <display text="${ec.entity.formatFieldString(changedEntityName, changedFieldName, newValueText)}"/></default-field></field>
+                        <display-entity entity-name="moqui.basic.StatusItem" key-field-name="statusId"/></default-field></field>
                 </form-list>
-            </container-dialog>
-
-            <form-single name="UpdateReturn" transition="updateReturn" map="returnHeader">
-                <field name="returnId"><default-field><display/></default-field></field>
-                <field name="entryDate"><default-field><display/></default-field></field>
-
-                <field name="vendorPartyId"><default-field title="Vendor">
-                    <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"
-                          link-type="anchor" parameter-map="{partyId:vendorPartyId}"/></default-field></field>
-                <field name="customerPartyId"><default-field title="Customer">
-                    <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"
-                          link-type="anchor" parameter-map="{partyId:customerPartyId}"/></default-field></field>
-
-                <field name="facilityId">
-                    <conditional-field title="Warehouse" condition="returnChangeable">
-                        <drop-down><entity-options key="${facilityId}" text="FacilityNameTemplate">
-                            <entity-find entity-name="mantle.facility.Facility"><econdition field-name="ownerPartyId" from="orgPartyId"/>
-                                <order-by field-name="pseudoId"/></entity-find></entity-options></drop-down>
-                        <link url="editFacility" entity-name="mantle.facility.Facility" text="FacilityNameTemplate" link-type="anchor"/>
-                    </conditional-field>
-                    <default-field title="Warehouse">
-                        <link url="editFacility" entity-name="mantle.facility.Facility" text="FacilityNameTemplate" link-type="anchor"/>
-                    </default-field>
-                </field>
-
-                <field name="finAccountId">
-                    <conditional-field condition="returnChangeable &amp;&amp; isVendorOrgInternal" title="Credit Account">
-                        <drop-down allow-empty="true"><entity-options text="FinancialAccountNameTemplate">
-                            <entity-find entity-name="mantle.account.financial.FinancialAccount">
-                                <econdition field-name="ownerPartyId" from="customerPartyId"/>
-                                <order-by field-name="finAccountName"/></entity-find>
-                        </entity-options></drop-down>
-                        <link condition="finAccountId" text="Edit Account" link-type="anchor" url="editFinancialAccount"/>
-                    </conditional-field>
-                    <conditional-field condition="isVendorOrgInternal" title="Credit Account">
-                        <link condition="finAccountId" link-type="anchor" url="editFinancialAccount"
-                              text="FinancialAccountNameTemplate" entity-name="mantle.account.financial.FinancialAccount"/>
-                    </conditional-field>
-                    <default-field><ignored/></default-field>
-                </field>
-                <field name="postalContactMechId">
-                    <conditional-field title="Shipping Address" condition="returnChangeable"><drop-down allow-empty="true">
-                        <list-options list="postalAddressList" key="${contactMechId}" text="PostalAddressSimpleTemplate"/>
-                    </drop-down></conditional-field>
-                    <default-field title="Shipping Address">
-                        <display-entity entity-name="mantle.party.contact.PartyContactMechPostalAddress" text="PostalAddressSimpleTemplate"/>
-                    </default-field>
-                </field>
-                <field name="telecomContactMechId">
-                    <conditional-field title="Shipping Phone" condition="returnChangeable"><drop-down allow-empty="true">
-                        <list-options list="telecomNumberList" key="${contactMechId}" text="TelecomNumberSimpleTemplate"/>
-                    </drop-down></conditional-field>
-                    <default-field title="Shipping Phone">
-                        <display-entity entity-name="mantle.party.contact.PartyContactMechTelecomNumber" text="TelecomNumberSimpleTemplate"/>
-                    </default-field>
-                </field>
-
-                <field name="shipmentMethodEnumId">
-                    <conditional-field title="Shipment Method" condition="returnChangeable"><drop-down allow-empty="true">
-                        <entity-options><entity-find entity-name="moqui.basic.Enumeration">
-                            <econdition field-name="enumTypeId" value="ShipmentMethod"/>
-                            <order-by field-name="description"/></entity-find>
-                        </entity-options>
-                    </drop-down></conditional-field>
-                    <default-field title="Shipment Method"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
-                </field>
-
-                <field name="submitButton"><conditional-field title="Update" condition="returnChangeable">
-                    <submit/></conditional-field></field>
-            </form-single>
-        </row-col><row-col lg="6">
-            <link url="requestReturn" condition="returnHeader.statusId == 'ReturnCreated'" text="Set Requested"/>
-            <link url="approveReturn" condition="['ReturnCreated', 'ReturnRequested'].includes(returnHeader.statusId)" text="Approve"
-                    confirmation="Approve this return?"/>
-            <link url="cancelReturn" condition="['ReturnCreated', 'ReturnRequested', 'ReturnApproved'].includes(returnHeader.statusId)" text="Cancel"
-                    confirmation="Are you sure you want to cancel this return?"/>
-            <section name="StatusHistoryBox" condition="!compact"><widgets>
-                <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
-            </widgets></section>
-        </row-col></container-row>
+            </box-body-nopad></container-box>
+        </widgets></section>
     </widgets>
 </screen>

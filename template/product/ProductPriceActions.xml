@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A price row's actions (component://mr-marble/template/product/ProductPrices.xml, whose lists include the section
+    PriceRowActions): change from a date, correct while no order used it, end; each with its reason and the row's stamp. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false">
+    <widgets>
+        <!-- a price row's actions, each with its reason: change from a date, correct while unused, end. The row's id keys the
+            dialogs; the row's stamp goes back so a row changed since is refused. -->
+        <section name="PriceRowActions"><widgets>
+            <container-dialog id="ChangePrice_${productPriceId}" button-text="Change" title="Change the price from a date" width="600">
+                <form-single name="ChangePrice_${productPriceId}" transition="replacePrice"
+                        map="{productPriceId:productPriceId, productId:productId, expectedLastUpdatedStamp:stamp, price:String(price), effectiveDate:nextDayText}">
+                    <field name="productPriceId"><default-field><hidden/></default-field></field>
+                    <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="expectedLastUpdatedStamp"><default-field><hidden/></default-field></field>
+                    <field name="price"><default-field title="New price"><text-line size="10"/></default-field></field>
+                    <field name="effectiveDate"><default-field title="From" tooltip="Now or later; this row ends then"><date-time/></default-field></field>
+                    <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                    <field name="submitButton"><default-field title="Change price"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <section name="CorrectPriceSection" condition="!orderUseCount"><widgets>
+                <container-dialog id="CorrectPrice_${productPriceId}" button-text="Correct" title="Correct the price (no order used it)" width="600">
+                    <form-single name="CorrectPrice_${productPriceId}" transition="storePrice"
+                            map="{productPriceId:productPriceId, productId:productId, expectedLastUpdatedStamp:stamp, price:String(price),
+                                minQuantity:String(minQuantity ?? 0), otherPartyItemId:otherPartyItemId, otherPartyItemName:otherPartyItemName,
+                                standardLeadTimeDays:standardLeadTimeDays, quantityIncrement:quantityIncrement, quantityIncluded:quantityIncluded}">
+                        <field name="productPriceId"><default-field><hidden/></default-field></field>
+                        <field name="productId"><default-field><hidden/></default-field></field>
+                        <field name="expectedLastUpdatedStamp"><default-field><hidden/></default-field></field>
+                        <field name="price"><default-field title="Price"><text-line size="10"/></default-field></field>
+                        <field name="minQuantity"><default-field title="Min qty"><text-line size="6"/></default-field></field>
+                        <field name="otherPartyItemId"><conditional-field title="Supplier item code" condition="supplierRow"><text-line size="20"/></conditional-field>
+                            <default-field><ignored/></default-field></field>
+                        <field name="otherPartyItemName"><conditional-field title="Supplier item name" condition="supplierRow"><text-line size="40"/></conditional-field>
+                            <default-field><ignored/></default-field></field>
+                        <field name="standardLeadTimeDays"><conditional-field title="Lead time (days)" condition="supplierRow"><text-line size="6"/></conditional-field>
+                            <default-field><ignored/></default-field></field>
+                        <field name="quantityIncrement"><conditional-field title="Order increment" condition="supplierRow"><text-line size="6"/></conditional-field>
+                            <default-field><ignored/></default-field></field>
+                        <field name="quantityIncluded"><conditional-field title="Pack quantity" condition="supplierRow"><text-line size="6"/></conditional-field>
+                            <default-field><ignored/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Save correction"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <container-dialog id="EndPrice_${productPriceId}" button-text="End" title="End the price" width="600" type="danger">
+                <form-single name="EndPrice_${productPriceId}" transition="expirePrice"
+                        map="{productPriceId:productPriceId, productId:productId, expectedLastUpdatedStamp:stamp}">
+                    <field name="productPriceId"><default-field><hidden/></default-field></field>
+                    <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="expectedLastUpdatedStamp"><default-field><hidden/></default-field></field>
+                    <field name="thruDate"><default-field title="End" tooltip="Now when empty"><date-time/></default-field></field>
+                    <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                    <field name="submitButton"><default-field title="End price"><submit type="danger"/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </widgets></section>
+    </widgets>
+</screen>

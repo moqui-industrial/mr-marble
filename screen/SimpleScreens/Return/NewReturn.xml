@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A customer return from a sale (plan/MR-Upgrade.md §6.4 A): each product line of the order with what was shipped, invoiced
+    and is on other returns not cancelled (drafts included), what is left, and the quantity, reason and remedy asked
+    (Mantle's evaluate#ReturnPolicy); Request is submit#CustomerReturn with the lines asked for, which refuses more than is
+    left, keeps the policy it was evaluated against and requests the return, then Edit Return opens it. Order Detail's
+    Return and Find Return's New menu open it with the order. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="New Return" default-menu-include="false">
+
+    <parameter name="orderId" required="true"/>
+    <parameter name="orderPartSeqId"/>
+
+    <transition name="submitReturn"><actions>
+        <!-- the multi form's rows (orderItemSeqId_N, returnQuantity_N, ...): the lines with a quantity -->
+        <script><![CDATA[
+            const params = ec.web.parameters
+            const given = value => value != null && String(value).trim() !== ''
+            lineList = []
+            for (const key of Object.keys(params).filter(key => /^orderItemSeqId_\d+$/.test(key))) {
+                const suffix = key.slice(key.lastIndexOf('_'))
+                const quantity = params['returnQuantity' + suffix]
+                if (!given(quantity) || Number(quantity) === 0) continue
+                lineList.push({orderItemSeqId: String(params[key]), quantity: String(quantity).trim(),
+                    returnReasonEnumId: given(params['returnReasonEnumId' + suffix]) ? String(params['returnReasonEnumId' + suffix]) : null,
+                    returnResponseEnumId: given(params['returnResponseEnumId' + suffix]) ? String(params['returnResponseEnumId' + suffix]) : null})
+            }
+        ]]></script>
+        <service-call name="mantle.order.ReturnPolicyServices.submit#CustomerReturn" out-map="submitted"
+                in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId || null, lineList:lineList,
+                    operationKey:ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                        .operationKey('rq:', operationKey, orderId, 'new')}"/>
+        <set field="returnId" from="submitted.returnId"/>
+        <message type="success">Return ${returnId}: ${submitted.outcomeText}</message>
+    </actions>
+        <default-response url="../EditReturn"><parameter name="returnId"/></default-response>
+        <error-response url="."/>
+    </transition>
+    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+
+    <actions>
+        <service-call name="mantle.order.ReturnPolicyServices.evaluate#ReturnPolicy" out-map="evaluated" transaction="force-new"
+                ignore-error="true" in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId || null}"/>
+        <set field="lineRows" from="Array.from(evaluated?.lineRows ?? []).map((row) =&gt; Object.assign({}, row,
+            {returnReasonEnumId:'RrsnDefective', returnResponseEnumId:row.suggestedResponseEnumId || 'RrspCredit'}))"/>
+        <if condition="evaluated?.customerPartyId">
+            <entity-find-one entity-name="mantle.party.PartyDetail" value-field="customerDetail">
+                <field-map field-name="partyId" from="evaluated.customerPartyId"/></entity-find-one></if>
+        <!-- one key per render: a second submit of the same form answers the first result -->
+        <set field="returnOperationKey" from="'return-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
+    </actions>
+    <widgets>
+        <label type="h6" text="Return from order ${orderId}${customerDetail ? ' · ' + ec.resource.expand('PartyNameTemplate', '', customerDetail) : ''}${evaluated?.outcomeText ? ' · ' + evaluated.outcomeText : ''}"/>
+        <label text="${evaluated.policyName ? 'Policy ' + evaluated.policyName + ' · ' : ''}authorization valid until ${evaluated.expireText} · ${evaluated.feeText} · ${evaluated.approvalText}"
+                style="text-caption" condition="evaluated?.expireText"/>
+        <label text="Order ${orderId} is not a sale of your organizations, or not available to you" style="text-warning"
+                condition="!evaluated?.organizationPartyId"/>
+        <link url="orderDetail" text="Order ${orderId}" link-type="anchor"/>
+        <section name="ReturnLinesSection" condition="lineRows.length"><widgets>
+            <form-list name="ReturnLines" list="lineRows" transition="submitReturn" multi="true" paginate="false">
+                <hidden-parameters parameter-map="{orderId:orderId, orderPartSeqId:orderPartSeqId ?? '', operationKey:returnOperationKey}"/>
+                <field name="orderItemSeqId" print-width="4" print-width-type="characters"><default-field title="#"><display also-hidden="true"/></default-field></field>
+                <field name="productText" print-width="30" print-width-type="percent"><default-field title="Product"><display/></default-field></field>
+                <field name="orderedQuantity" align="right"><default-field title="Ordered"><display/></default-field></field>
+                <field name="shippedQuantity" align="right"><default-field title="Shipped"><display/></default-field></field>
+                <field name="invoicedQuantity" align="right"><default-field title="Invoiced"><display/></default-field></field>
+                <field name="returnedQuantity" align="right"><default-field title="On returns"><display/></default-field></field>
+                <field name="eligibleQuantity" align="right"><default-field title="Left"><display/></default-field></field>
+                <field name="returnQuantity"><default-field title="Returning"><text-line size="6"/></default-field></field>
+                <field name="returnReasonEnumId"><default-field title="Reason">
+                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                        <set field="enumTypeId" value="ReturnReason"/><set field="style" value=" "/></widget-template-include>
+                </default-field></field>
+                <field name="returnResponseEnumId"><default-field title="Remedy">
+                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                        <set field="enumTypeId" value="ReturnResponse"/><set field="style" value=" "/></widget-template-include>
+                </default-field></field>
+                <field name="windowEndText"><default-field title="Window ends"><display/></default-field></field>
+                <field name="submitButton"><default-field title="Request the return"><submit/></default-field></field>
+                <columns type="mobile">
+                    <column><field-ref name="productText"/><field-ref name="eligibleQuantity"/></column>
+                    <column><field-ref name="returnQuantity"/><field-ref name="returnReasonEnumId"/></column>
+                </columns>
+            </form-list>
+        </widgets></section>
+    </widgets>
+</screen>

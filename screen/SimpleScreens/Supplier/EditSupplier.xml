@@ -12,11 +12,20 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- A supplier on one page (plan/MR-Upgrade.md §5.4, §6.5 B): a header band (ID, name, roles) with the organization's buying
+    profile of it (approval status, currency, Incoterm, payment term, buyer) and what needs attention (a purchase block in
+    effect, an approval pending or refused), the actions in one row with their keys (Buying profile B, Terms T, Find duplicates
+    D), the party's sections (Edit Party's), and the side boxes collapsed to a line with their counts. The profile is written
+    through Mantle's store#SupplierProfile (the buying fields with SUPPLIER_PROFILE_EDIT, an approval decision with
+    PURCHASE_APPROVE, the terms with SUPPLIER_TERMS_EDIT, each with its reason) and the buyer through store#SupplierBuyer. The
+    supplier's prices are the Prices tab (SupplierPrices.xml). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Supplier" default-menu-index="1">
 
     <parameter name="partyId" required="true"/>
     <parameter name="peek"/>
+    <!-- the organization whose buying profile of the supplier is shown (one of the user's) -->
+    <parameter name="organizationPartyId"/>
     <!-- a person who is only an applicant the user does not recruit is not available here, by Mantle's rule inside the
         user's organizations (template/party/RecordScope.js, SEC-DAT-98), on every render and transition -->
     <always-actions>
@@ -25,10 +34,28 @@ along with this software (see the LICENSE.md file). If not, see
     </always-actions>
 
     <transition name="findOrder"><default-response url="../../Order/FindOrder"/></transition>
+    <!-- the buying profile (Purchasing's fields) and the buyer, in one dialog: the profile when it differs, the buyer when it
+        changes; and the terms (Accounting's fields) -->
+    <transition name="storeBuyingProfile"><actions>
+        <service-call name="mantle.party.SupplierServices.store#SupplierProfile" out-map="storedProfile"
+                in-map="{organizationPartyId:organizationPartyId, supplierPartyId:partyId, approvalStatusId:approvalStatusId,
+                    currencyUomId:currencyUomId, incotermEnumId:incotermEnumId, purchaseBlockFromDate:purchaseBlockFromDate || null,
+                    purchaseBlockThruDate:purchaseBlockThruDate || null, purchaseBlockReason:purchaseBlockReason,
+                    changeReason:changeReason}"/>
+        <if condition="(buyerPartyId || '') != (currentBuyerPartyId || '')">
+            <service-call name="mantle.party.SupplierServices.store#SupplierBuyer"
+                    in-map="{organizationPartyId:organizationPartyId, supplierPartyId:partyId, buyerPartyId:buyerPartyId || null}"/>
+        </if>
+    </actions><default-response url="."/></transition>
+    <transition name="storeSupplierTerms">
+        <service-call name="mantle.party.SupplierServices.store#SupplierProfile"
+                in-map="{organizationPartyId:organizationPartyId, supplierPartyId:partyId, settlementTermId:settlementTermId,
+                    selfBillingIndicator:selfBillingIndicator || 'N', changeReason:changeReason}"/>
+        <default-response url="."/></transition>
     <transition name="updateParty"><service-call name="mantle.party.PartyServices.update#PartyDetail"/>
         <default-response url="."/></transition>
 
-    <transition name="createPartyRole"><service-call name="create#mantle.party.PartyRole"/>
+    <transition name="createPartyRole"><service-call name="mantle.party.PartyServices.ensure#PartyRole" in-map="{partyId:partyId, roleTypeId:roleTypeId}"/>
         <default-response url="."/></transition>
     <transition name="deletePartyRole"><service-call name="delete#mantle.party.PartyRole"/>
         <default-response url="."/></transition>
@@ -85,12 +112,149 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find-one entity-name="mantle.party.PartyRole" value-field="supplierRole">
             <field-map field-name="partyId"/><field-map field-name="roleTypeId" value="Supplier"/></entity-find-one>
         <if condition="supplierRole == null"><return error="true" message="Party ${partyId} is not a Supplier"/></if>
+        <entity-find entity-name="mantle.party.PartyRole" list="partyRoleList"><econdition field-name="partyId"/></entity-find>
+        <entity-find entity-name="mantle.party.RoleType" list="partyRoleTypeList" cache="true">
+            <econdition field-name="roleTypeId" operator="in" from="partyRoleList.map(it => it.roleTypeId)"/></entity-find>
+        <set field="partyRolesText" from="partyRoleTypeList.map(it => it.description).sort().join(', ')"/>
+
+        <!-- the organization's buying profile of the supplier in effect now, and its buyer -->
+        <set field="organizationOptions" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizations().options"/>
+        <set field="organizationPartyId" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizationFor(partyId, organizationPartyId, 'supplier')"/>
+        <entity-find entity-name="mantle.party.supplier.SupplierProfile" list="profileList">
+            <date-filter/>
+            <econdition field-name="organizationPartyId"/>
+            <econdition field-name="supplierPartyId" from="partyId"/>
+            <order-by field-name="-fromDate"/>
+        </entity-find>
+        <set field="profile" from="profileList[0] ?? null"/>
+        <entity-find entity-name="mantle.party.PartyFromAndRelationship" list="buyerRelList">
+            <date-filter/>
+            <econdition field-name="relationshipTypeEnumId" value="PrtSupplier"/>
+            <econdition field-name="fromRoleTypeId" value="Buyer"/>
+            <econdition field-name="toPartyId" from="partyId"/>
+        </entity-find>
+        <!-- the organization's buyer: one of its people, as Mantle's store#SupplierBuyer reads it (another organization's buyer
+            of a shared supplier is not this one's) -->
+        <entity-find entity-name="mantle.party.PartyRelationship" list="organizationPeopleList">
+            <date-filter/>
+            <econdition field-name="toPartyId" from="organizationPartyId"/>
+            <econdition field-name="relationshipTypeEnumId" operator="in" value="PrtAgent,PrtEmployee,PrtMember"/>
+            <select-field field-name="fromPartyId"/>
+        </entity-find>
+        <set field="organizationPeople" from="organizationPeopleList.map((row) =&gt; row.fromPartyId)"/>
+        <set field="currentBuyer" from="Array.from(buyerRelList).find((row) =&gt; organizationPeople.includes(row.fromPartyId)) ?? null"/>
+        <set field="currentBuyerPartyId" from="currentBuyer?.fromPartyId ?? null"/>
+        <set field="approvalText" from="profile?.approvalStatusId ? (ec.entity.find('moqui.basic.StatusItem')
+            .condition('statusId', profile.approvalStatusId).useCache(true).one()?.description ?? profile.approvalStatusId) : 'no approval required'"/>
+        <set field="incotermText" from="profile?.incotermEnumId ? (ec.entity.find('moqui.basic.Enumeration')
+            .condition('enumId', profile.incotermEnumId).useCache(true).one()?.description ?? profile.incotermEnumId) : ''"/>
+        <set field="termText" from="profile?.settlementTermId ? (ec.entity.find('mantle.account.invoice.SettlementTerm')
+            .condition('settlementTermId', profile.settlementTermId).useCache(true).one()?.description ?? profile.settlementTermId) : ''"/>
+        <set field="nowMillis" from="Number(ec.user.nowTimestamp)"/>
+        <set field="blocked" from="!!profile?.purchaseBlockFromDate &amp;&amp; Number(profile.purchaseBlockFromDate) &lt;= nowMillis
+            &amp;&amp; (!profile.purchaseBlockThruDate || Number(profile.purchaseBlockThruDate) &gt; nowMillis)"/>
+        <set field="blockScheduled" from="!!profile?.purchaseBlockFromDate &amp;&amp; Number(profile.purchaseBlockFromDate) &gt; nowMillis"/>
+        <set field="profileText" from="[approvalText, profile?.currencyUomId, incotermText, termText ? 'pays ' + termText : '',
+            currentBuyer ? 'buyer ' + ec.resource.expand('PartyNameOnlyTemplate', '', currentBuyer) : ''].filter((text) =&gt; text).join(' · ')"/>
+        <set field="profileValue" from="{organizationPartyId:organizationPartyId, approvalStatusId:profile?.approvalStatusId,
+            currencyUomId:profile?.currencyUomId, incotermEnumId:profile?.incotermEnumId, purchaseBlockFromDate:profile?.purchaseBlockFromDate,
+            purchaseBlockThruDate:profile?.purchaseBlockThruDate, purchaseBlockReason:profile?.purchaseBlockReason,
+            buyerPartyId:currentBuyerPartyId, currentBuyerPartyId:currentBuyerPartyId}"/>
+        <set field="termsValue" from="{organizationPartyId:organizationPartyId, settlementTermId:profile?.settlementTermId,
+            selfBillingIndicator:profile?.selfBillingIndicator ?? 'N'}"/>
     </actions>
     <widgets>
         <context record-entity="mantle.party.Party" record-id="${partyId}" title="${ec.resource.expand('PartyNameTemplate', '', party)}"/>
-        <container-row><row-col lg="6">
+
+        <!-- ===== the header band: ID, name, roles, the buying profile; what needs attention ===== -->
+        <container style="m-record-header">
+            <label type="h6" text="Supplier ${party.pseudoId ?? partyId} · ${ec.resource.expand('PartyNameOnlyTemplate', '', party)}${partyRolesText ? ' · ' + partyRolesText : ''}${party.disabled == 'Y' ? ' · hidden' : ''}"/>
+            <label text="Buying for ${organizationOptions.find((option) =&gt; option.partyId == organizationPartyId)?.name ?? organizationPartyId}: ${profileText}"
+                    condition="organizationPartyId"/>
+            <label text="Purchasing is blocked since ${ec.l10n.format(profile.purchaseBlockFromDate, 'yyyy-MM-dd')}${profile.purchaseBlockThruDate ? ' until ' + ec.l10n.format(profile.purchaseBlockThruDate, 'yyyy-MM-dd') : ''}: ${profile.purchaseBlockReason}"
+                    style="text-warning" condition="blocked"/>
+            <label text="Purchasing will be blocked from ${ec.l10n.format(profile.purchaseBlockFromDate, 'yyyy-MM-dd')}: ${profile.purchaseBlockReason}"
+                    style="text-warning" condition="blockScheduled"/>
+            <label text="Supplier approval: ${approvalText}" style="text-warning" condition="['SupaPending', 'SupaRejected', 'SupaSuspended'].includes(profile?.approvalStatusId)"/>
+        </container>
+
+        <!-- ===== the actions in one row: the records, the buying profile, other ===== -->
+        <container style="row items-center q-gutter-xs m-record-actions">
             <link url="findOrder" text="Orders" parameter-map="{vendorPartyId:partyId}"/>
-            <dynamic-dialog id="FindDuplicatesDialog" button-text="Find Duplicates" transition="FindDuplicates" width="960"/>
+            <section name="BuyingProfileSection" condition="!compact &amp;&amp; organizationPartyId &amp;&amp; ec.user.hasPermission('SUPPLIER_PROFILE_EDIT')"><widgets>
+                <container-dialog id="BuyingProfileDialog" button-text="Buying profile" shortcut="B" width="800">
+                    <form-single name="BuyingProfile" transition="storeBuyingProfile" map="profileValue">
+                        <field name="partyId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="currentBuyerPartyId"><default-field><hidden/></default-field></field>
+                        <field name="approvalStatusId"><default-field title="Approval" tooltip="Approved or Rejected is a purchase approver's decision">
+                            <drop-down allow-empty="true"><entity-options key="${statusId}" text="${description}">
+                                <entity-find entity-name="moqui.basic.StatusItem" cache="true">
+                                    <econdition field-name="statusTypeId" value="SupplierApproval"/><order-by field-name="sequenceNum"/></entity-find>
+                            </entity-options></drop-down></default-field></field>
+                        <field name="currencyUomId"><default-field title="Currency">
+                            <drop-down allow-empty="true"><entity-options key="${uomId}" text="${description} (${abbreviation ?? uomId})">
+                                <entity-find entity-name="moqui.basic.Uom" cache="true">
+                                    <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/><order-by field-name="description"/></entity-find>
+                            </entity-options></drop-down></default-field></field>
+                        <field name="incotermEnumId"><default-field title="Incoterm">
+                            <drop-down allow-empty="true"><entity-options key="${enumId}" text="${description}">
+                                <entity-find entity-name="moqui.basic.Enumeration" cache="true">
+                                    <econdition field-name="parentEnumId" value="TtInco"/><order-by field-name="description"/></entity-find>
+                            </entity-options></drop-down></default-field></field>
+                        <field name="buyerPartyId"><default-field title="Buyer">
+                            <drop-down allow-empty="true"><entity-options key="${fromPartyId}" text="PartyNameOnlyTemplate">
+                                <entity-find entity-name="mantle.party.PartyFromAndRelationship">
+                                    <date-filter/>
+                                    <econdition field-name="toPartyId" from="organizationPartyId"/>
+                                    <econdition field-name="relationshipTypeEnumId" operator="in" value="PrtAgent,PrtEmployee,PrtMember"/>
+                                    <econdition field-name="partyTypeEnumId" value="PtyPerson"/>
+                                    <order-by field-name="firstName,lastName"/>
+                                </entity-find>
+                            </entity-options></drop-down></default-field></field>
+                        <field name="purchaseBlockFromDate"><default-field title="Purchase block from"><date-time/></default-field></field>
+                        <field name="purchaseBlockThruDate"><default-field title="Until"><date-time/></default-field></field>
+                        <field name="purchaseBlockReason"><default-field title="Block reason"><text-line size="50"/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason for the change" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Save buying profile"><submit/></default-field></field>
+                        <field-layout>
+                            <field-row><field-ref name="approvalStatusId"/><field-ref name="buyerPartyId"/></field-row>
+                            <field-row><field-ref name="currencyUomId"/><field-ref name="incotermEnumId"/></field-row>
+                            <field-row><field-ref name="purchaseBlockFromDate"/><field-ref name="purchaseBlockThruDate"/></field-row>
+                            <fields-not-referenced/>
+                        </field-layout>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <section name="SupplierTermsSection" condition="!compact &amp;&amp; organizationPartyId &amp;&amp; ec.user.hasPermission('SUPPLIER_TERMS_EDIT')"><widgets>
+                <container-dialog id="SupplierTermsDialog" button-text="Terms" shortcut="T">
+                    <form-single name="SupplierTerms" transition="storeSupplierTerms" map="termsValue">
+                        <field name="partyId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="settlementTermId"><default-field title="Payment term of its bills">
+                            <drop-down allow-empty="true"><entity-options key="${settlementTermId}" text="${description}">
+                                <entity-find entity-name="mantle.account.invoice.SettlementTerm" cache="true">
+                                    <order-by field-name="description"/></entity-find>
+                            </entity-options></drop-down></default-field></field>
+                        <field name="selfBillingIndicator"><default-field title="Self-billing">
+                            <drop-down><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
+                        <field name="changeReason"><default-field title="Reason for the change" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Save terms"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <dynamic-dialog id="FindDuplicatesDialog" button-text="Find Duplicates" shortcut="D" transition="FindDuplicates" width="960"/>
+            <section name="OrganizationChoiceSection" condition="!compact &amp;&amp; organizationOptions.length &gt; 1"><widgets>
+                <form-single name="BuyingOrganization" transition=".">
+                    <field name="partyId"><default-field><hidden/></default-field></field>
+                    <field name="organizationPartyId"><default-field title="For">
+                        <drop-down submit-on-select="true"><list-options list="organizationOptions" key="${partyId}" text="${name}"/></drop-down>
+                    </default-field></field>
+                </form-single>
+            </widgets></section>
+        </container>
+
+        <container-row><row-col lg="6">
             <section-include name="HasDuplicatesSection" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
 
             <section-include name="EditPartySection" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>

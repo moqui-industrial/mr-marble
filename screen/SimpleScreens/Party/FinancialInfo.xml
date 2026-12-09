@@ -16,6 +16,8 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Financial Info" default-menu-index="21">
 
     <parameter name="partyId" required="true"/>
+    <!-- the organization whose receivables and payables with the party are aged (one of the user's) -->
+    <parameter name="organizationPartyId"/>
 
     <transition name="findOrder"><default-response url="//${appRoot}/Order/FindOrder"/></transition>
     <transition name="findShipment"><default-response url="//${appRoot}/Shipment/FindShipment"/></transition>
@@ -132,8 +134,61 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="statusId" operator="in" value="PmntDelivered,PmntConfirmed"/>
             <select-field field-name="amountUomId,paymentCount,amountTotal,unappliedTotal"/>
         </entity-find>
+
+        <!-- by currency, the open receivable with its aging by due date and the open payable with what is held and overdue, with
+            one of the user's organizations: Mantle's finance reads, for a finance reader (plan/MR-Upgrade.md §6.5 B) -->
+        <set field="organizationOptions" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizations().options"/>
+        <set field="agingSide" from="vendorOrderPartCount &amp;&amp; !customerOrderPartCount ? 'supplier' : 'customer'"/>
+        <set field="organizationPartyId" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizationFor(partyId, organizationPartyId, agingSide)"/>
+        <entity-find entity-name="mantle.party.PartyRole" list="agingRoleList">
+            <econdition field-name="partyId"/><econdition field-name="roleTypeId" operator="in" value="Customer,Supplier"/></entity-find>
+        <set field="agingRoles" from="agingRoleList.map((row) =&gt; row.roleTypeId)"/>
+        <if condition="organizationPartyId &amp;&amp; (agingRoles.includes('Customer') || toInvoiceCount)">
+            <service-call name="mantle.account.CustomerFinanceServices.get#CustomerFinance" out-map="customerFinance" transaction="force-new"
+                    ignore-error="true" in-map="{organizationPartyId:organizationPartyId, customerPartyId:partyId}"/>
+        </if>
+        <if condition="organizationPartyId &amp;&amp; (agingRoles.includes('Supplier') || fromInvoiceCount)">
+            <service-call name="mantle.party.SupplierServices.get#SupplierFinance" out-map="supplierFinance" transaction="force-new"
+                    ignore-error="true" in-map="{organizationPartyId:organizationPartyId, supplierPartyId:partyId}"/>
+        </if>
+        <set field="receivableAgingList" from="Array.from(customerFinance?.summaryRows ?? [])"/>
+        <set field="payableAgingList" from="Array.from(supplierFinance?.summaryRows ?? [])"/>
     </actions>
     <widgets>
+        <section name="AgingSection" condition="receivableAgingList.length || payableAgingList.length || organizationOptions.length &gt; 1"><widgets>
+            <form-single name="AgingOrganization" transition=".">
+                <field name="partyId"><default-field><hidden/></default-field></field>
+                <field name="organizationPartyId"><default-field title="Aging with">
+                    <drop-down submit-on-select="true"><list-options list="organizationOptions" key="${partyId}" text="${name}"/></drop-down>
+                </default-field></field>
+            </form-single>
+            <section name="ReceivableAgingSection" condition="receivableAgingList.length"><widgets>
+                <label text="Receivable aging by currency" type="strong"/>
+                <form-list name="ReceivableAging" list="receivableAgingList" skip-form="true" paginate="false">
+                    <field name="currencyUomId"><default-field title="Currency"><display/></default-field></field>
+                    <field name="openReceivable" align="right"><default-field title="Open"><display currency-unit-field="currencyUomId"/></default-field></field>
+                    <field name="current" align="right"><default-field title="Current"><display currency-unit-field="currencyUomId"/></default-field></field>
+                    <field name="days1To30" align="right"><default-field title="1-30"><display currency-unit-field="currencyUomId"/></default-field></field>
+                    <field name="days31To60" align="right"><default-field title="31-60"><display currency-unit-field="currencyUomId"/></default-field></field>
+                    <field name="days61To90" align="right"><default-field title="61-90"><display currency-unit-field="currencyUomId"/></default-field></field>
+                    <field name="over90" align="right"><default-field title="Over 90"><display currency-unit-field="currencyUomId"/></default-field></field>
+                    <field name="unappliedTotal" align="right"><default-field title="Unapplied"><display currency-unit-field="currencyUomId"/></default-field></field>
+                    <field name="balanceDue" align="right"><default-field title="Balance due"><display currency-unit-field="currencyUomId"/></default-field></field>
+                    <field name="billedThisYear" align="right"><default-field title="Billed this year"><display currency-unit-field="currencyUomId"/></default-field></field>
+                </form-list>
+            </widgets></section>
+            <section name="PayableAgingSection" condition="payableAgingList.length"><widgets>
+                <label text="Payables by currency" type="strong"/>
+                <form-list name="PayableAging" list="payableAgingList" skip-form="true" paginate="false">
+                    <field name="currencyUomId"><default-field title="Currency"><display/></default-field></field>
+                    <field name="openPayable" align="right"><default-field title="Open"><display currency-unit-field="currencyUomId"/></default-field></field>
+                    <field name="inReview" align="right"><default-field title="In review"><display currency-unit-field="currencyUomId"/></default-field></field>
+                    <field name="heldTotal" align="right"><default-field title="Held"><display currency-unit-field="currencyUomId"/></default-field></field>
+                    <field name="overdue" align="right"><default-field title="Overdue"><display currency-unit-field="currencyUomId"/></default-field></field>
+                </form-list>
+            </widgets></section>
+        </widgets></section>
+
         <link url="findRequest" text="Requests (${requestCount})" parameter-map="{partyId:partyId}" condition="requestCount"/>
         <link url="findOrder" text="Sales Orders (${customerOrderPartCount})" parameter-map="{customerPartyId:partyId}" condition="customerOrderPartCount"/>
         <link url="findShipment" text="Shipments To (${toShipmentCount})" parameter-map="{toPartyId:partyId}" condition="toShipmentCount"/>

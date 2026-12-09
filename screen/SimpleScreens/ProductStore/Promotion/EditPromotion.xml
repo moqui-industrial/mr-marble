@@ -21,16 +21,36 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editPromotion"><default-response url="."/></transition>
     <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
 
-    <transition name="updatePromotion"><service-call name="update#mantle.product.store.ProductStorePromotion"/>
+    <!-- the promotion, its rule's parameters and its products through Mantle's StorePromotionServices (the store's scope,
+        typed parameters, products of the store's organization); the promotion with the page's revision and a reason for a
+        change of its dates or limits -->
+    <transition name="updatePromotion"><service-call name="mantle.product.StorePromotionServices.store#Promotion"
+            in-map="{storePromotionId:storePromotionId, itemDescription:itemDescription, sequenceNum:sequenceNum, fromDate:fromDate,
+                thruDate:thruDate, requireCode:requireCode, useLimitPerOrder:useLimitPerOrder, useLimitPerCustomer:useLimitPerCustomer,
+                useLimitPerPromotion:useLimitPerPromotion, freeGroundShipping:freeGroundShipping, changeReason:changeReason,
+                expectedLastUpdatedStamp:expectedLastUpdatedStamp}"/>
         <default-response url="."/></transition>
-    <transition name="storePromoParameters"><service-call name="store#mantle.product.store.ProductStorePromoParameter" multi="true"/>
+    <transition name="storePromoParameters">
+        <actions>
+            <!-- the list's rows as one map of name to value; an empty value removes the parameter -->
+            <script><![CDATA[
+                promoParameters = {}
+                for (let row = 0; context.get('parameterName_' + row) != null; row++)
+                    promoParameters[context.get('parameterName_' + row)] = context.get('parameterValue_' + row) ?? ''
+            ]]></script>
+            <service-call name="mantle.product.StorePromotionServices.store#PromotionParameters"
+                    in-map="{storePromotionId:storePromotionId, parameters:promoParameters}"/>
+        </actions>
         <default-response url="."/></transition>
-    <transition name="deletePromoParam"><service-call name="delete#mantle.product.store.ProductStorePromoParameter"/>
+    <transition name="deletePromoParam"><service-call name="mantle.product.StorePromotionServices.store#PromotionParameters"
+            in-map="{storePromotionId:storePromotionId, parameters:{[parameterName]:''}}"/>
         <default-response url="."/></transition>
 
-    <transition name="createPromoProduct"><service-call name="create#mantle.product.store.ProductStorePromoProduct"/>
+    <transition name="createPromoProduct"><service-call name="mantle.product.StorePromotionServices.store#PromotionProducts"
+            in-map="{storePromotionId:storePromotionId, productId:productId, excludeProduct:excludeProduct}"/>
         <default-response url="."/></transition>
-    <transition name="deletePromoProduct"><service-call name="delete#mantle.product.store.ProductStorePromoProduct"/>
+    <transition name="deletePromoProduct"><service-call name="mantle.product.StorePromotionServices.store#PromotionProducts"
+            in-map="{storePromotionId:storePromotionId, productId:productId, remove:true}"/>
         <default-response url="."/></transition>
 
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
@@ -68,6 +88,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="freeGroundShipping"><default-field title="Free Ground Ship">
                     <radio no-current-selected-key="N"><option key="Y"/><option key="N"/></radio></default-field></field>
 
+                <field name="expectedLastUpdatedStamp" from="String(Number(storePromotion.lastUpdatedStamp))"><default-field><hidden/></default-field></field>
+                <field name="changeReason" from="null"><default-field title="Reason" tooltip="Needed for a change of the dates or the limits">
+                    <text-line size="40"/></default-field></field>
                 <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
             </form-single>
         </row-col><row-col md="6">
@@ -111,8 +134,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </field>
                             <field name="deleteButton" align="right"><default-field title="">
                                 <link url="deletePromoParam" icon="fa fa-trash"
-                                      parameter-map="{storePromotionId:storePromotionId, parameterName:parameterName}"
-                                      confirmation="Are you sure you want to remove this Promo Param?"/>
+                                      parameter-map="{storePromotionId:storePromotionId, parameterName:parameterName}"/>
                             </default-field></field>
                             <field name="submitButton" align="right"><default-field title="Update"><submit/></default-field></field>
                         </form-list>
@@ -153,8 +175,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="excludeProduct"><default-field title="Exclude"><display/></default-field></field>
 
                     <field name="delete"><default-field title=""><link url="deletePromoProduct" text=""
-                            icon="fa fa-trash" confirmation="Remove product from promotion?"
-                            parameter-map="{productId:productId}"/>
+                            icon="fa fa-trash" parameter-map="{productId:productId}"/>
                     </default-field></field>
                 </form-list>
             </box-body></container-box>

@@ -18,11 +18,18 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="productStoreId" required="true"/>
 
-    <transition name="createStoreSetting"><service-call name="create#mantle.product.store.ProductStoreSetting"/>
+    <!-- a store setting of a type staff may set through Mantle (its value checked by type; location and URL template types are
+        refused, SETTING_NOT_EDITABLE), from a date ending the row it replaces; End ends the row in effect -->
+    <transition name="createStoreSetting"><service-call name="mantle.product.StoreAdminServices.store#StoreSetting"
+            in-map="{productStoreId:productStoreId, settingTypeEnumId:settingTypeEnumId, settingValue:settingValue, fromDate:fromDate,
+                thruDate:thruDate}"/>
         <default-response url="."/></transition>
-    <transition name="updateStoreSetting"><service-call name="update#mantle.product.store.ProductStoreSetting"/>
+    <transition name="updateStoreSetting"><service-call name="mantle.product.StoreAdminServices.store#StoreSetting"
+            in-map="{productStoreId:productStoreId, settingTypeEnumId:settingTypeEnumId, settingValue:settingValue, fromDate:fromDate,
+                thruDate:thruDate}"/>
         <default-response url="."/></transition>
-    <transition name="deleteStoreSetting"><service-call name="delete#mantle.product.store.ProductStoreSetting"/>
+    <transition name="endStoreSetting"><service-call name="mantle.product.StoreAdminServices.store#StoreSetting"
+            in-map="{productStoreId:productStoreId, settingTypeEnumId:settingTypeEnumId, fromDate:fromDate, end:true}"/>
         <default-response url="."/></transition>
     <transition-include name="getEnumRelatedByTypeList" location="component://webroot/template/screen/BasicTransitions.xml"/>
 
@@ -108,9 +115,8 @@ along with this software (see the LICENSE.md file). If not, see
             </field>
             <field name="submitButton" align="right"><header-field title="Find"><submit/></header-field><default-field title="Update"><submit/></default-field></field>
             <field name="deleteButton" align="right"><default-field title="">
-                <link url="deleteStoreSetting" icon="fa fa-trash"
-                      parameter-map="{productStoreId:productStoreId, settingTypeEnumId:settingTypeEnumId, fromDate:fromDate}"
-                      confirmation="Are you sure you want to remove this Setting?"/>
+                <link url="endStoreSetting" text="End" condition="!thruDate"
+                      parameter-map="{productStoreId:productStoreId, settingTypeEnumId:settingTypeEnumId, fromDate:fromDate}"/>
             </default-field></field>
         </form-list>
     </widgets>

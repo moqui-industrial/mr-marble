@@ -103,7 +103,8 @@ feature("each preset names a list of its screen, only that list's fields, and is
     }
 })
 
-feature("an action on the selected returns reports each one's result", {
+// a customer return is authorized through Mantle's authorize#Return (Edit Return's), which refuses one with no lines
+feature("an action on the selected returns reports each one's result, a customer return's through Mantle's authorize#Return", {
     when() {
         const out = act("apps/marble/Return/FindReturn/actOnSelected", {
             selectedReturnIds: "SPEC_LP_RTN_NEW,SPEC_LP_RTN_DONE",
@@ -117,9 +118,12 @@ feature("an action on the selected returns reports each one's result", {
     },
     then({errors, messages, approved, done}) {
         errors == ""
-        messages.includes("Return SPEC_LP_RTN_NEW approved")
+        messages.some(
+            message =>
+                String(message).startsWith("Return SPEC_LP_RTN_NEW not approved") && String(message).includes("RETURN_EMPTY")
+        )
         messages.includes("Return SPEC_LP_RTN_DONE not approved: it is Completed")
-        approved == "ReturnApproved"
+        approved == "ReturnCreated"
         done == "ReturnCompleted"
     }
 })
