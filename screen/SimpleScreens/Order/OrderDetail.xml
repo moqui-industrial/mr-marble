@@ -65,8 +65,9 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="uncomplete"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approve(context)</script>
     </actions><default-response url="."/></transition>
-    <transition name="sendOrder"><actions>
-        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('send', context)</script>
+    <!-- the status bar's moves: Place, Approve and Send by the status moved to (OrderScreens.changeStatus), the same verbs -->
+    <transition name="changeOrderStatus"><parameter name="statusId"/><parameter name="orderRevision"/><parameter name="operationKey"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').changeStatus(context)</script>
     </actions><default-response url="."/></transition>
     <!-- a hold names one of the types the user may place (OrderScreens.holdTypes) and its reason, through apply#OrderBatchItem
         (the organization, then hold#Order's permission of the type); the reason is its own confirmation -->
@@ -327,6 +328,13 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="mayPlace" from="!isQuote &amp;&amp; (['OrderOpen', 'OrderProposed', 'OrderBeingChanged'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayApprove" from="canApprove &amp;&amp; !isQuote &amp;&amp; !approveBlocked &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayHold" from="holdTypeOptions.length &gt; 0 &amp;&amp; (['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId) || (orderStatusId == 'OrderSent' &amp;&amp; orderBand.purchase))"/>
+        <!-- the status bar's moves, each with its key: Place P (without place warnings, else the Place Warnings dialog), Approve a,
+            Send S; Un-approve u moves to Placed too, so it stays a button of its own. Its confirmation names the order and the
+            approval warnings and the rules approving decides. -->
+        <set field="orderStatusMoves" from="[mayPlace &amp;&amp; !placeWarnings?.length ? 'OrderPlaced' : null, mayApprove ? 'OrderApproved' : null,
+                orderStatusId == 'OrderApproved' &amp;&amp; firstPartInfo?.isCustomerInternalOrg ? 'OrderSent' : null].filter(Boolean)"/>
+        <set field="orderStatusTitle" from="'order ' + orderId + (mayApprove &amp;&amp; approveWarnings?.length ? ' with these warnings: ' + Array.from(approveWarnings).join(' · ') : '')
+                + (mayApprove &amp;&amp; approveDecides.length ? '. Approving decides: ' + approveDecides.join(' · ') : '')"/>
         <!-- D2: a sales order placed or later changes by a proposal where the direct edit is closed (approved, picked, billed) -->
         <!-- a line is closed to the direct edit once any of it is shipped or billed (Mantle's update#OrderItem keeps a shipped
             quantity; a billed line is the invoice's) -->
@@ -374,26 +382,22 @@ along with this software (see the LICENSE.md file). If not, see
                 <label text="Valid ${quoteInfo?.validFromText ?? ''} to ${quoteInfo?.validThruText ?? ''}${quoteInfo?.expired ? ' (expired)' : ''}${quoteCan.standingIssueId ? ' · sent as issue ' + quoteCan.standingIssueId : ''}"
                         condition="isQuote &amp;&amp; quoteInfo" type="span" style="${quoteInfo?.expired ? 'text-negative' : ''}"/>
             </container>
-            <!-- the stages; the status actions are the keyed buttons below (a status-bar's buttons take no key) -->
-            <status-bar id="OrderStatusBar" status-id="${orderHeader.statusId}" read-only="true"
-                    stages="${orderBand.purchase ? ['OrderOpen', 'OrderPlaced', 'OrderApproved', 'OrderSent', 'OrderCompleted'] : ['OrderOpen', 'OrderPlaced', 'OrderApproved', 'OrderCompleted']}"/>
+            <!-- the stages, and the moves Place, Approve and Send with their keys (orderStatusMoves); the other status actions
+                are the keyed buttons below -->
+            <status-bar id="OrderStatusBar" status-id="${orderHeader.statusId}"
+                    stages="${orderBand.purchase ? ['OrderOpen', 'OrderPlaced', 'OrderApproved', 'OrderSent', 'OrderCompleted'] : ['OrderOpen', 'OrderPlaced', 'OrderApproved', 'OrderCompleted']}"
+                    transition="changeOrderStatus" allowed-status-ids="${orderStatusMoves}" title="${orderStatusTitle}"
+                    shortcuts="OrderPlaced:P, OrderApproved:a, OrderSent:S"
+                    parameter-map="{orderId:orderId, orderRevision:orderHeader.orderRevision, operationKey:formKey}"/>
 
             <container id="OrderActions" style="m-record-actions">
                 <!-- status -->
-                <link url="placeOrder" text="Place" link-type="hidden-form" btn-type="success" shortcut="P"
-                        parameter-map="{orderRevision:orderHeader.orderRevision}" condition="mayPlace &amp;&amp; !placeWarnings?.length"/>
                 <container-dialog id="PlaceOrderDialog" button-text="Place Warnings" condition="mayPlace &amp;&amp; placeWarnings?.length" type="success">
                     <section-iterate name="PlaceWarningsSection" list="placeWarnings" entry="placeWarning"><widgets>
                         <label text="${placeWarning}" type="p"/></widgets></section-iterate>
                     <link url="placeOrder" text="Place Order Anyway" link-type="hidden-form" parameter-map="{orderRevision:orderHeader.orderRevision}"/>
                 </container-dialog>
-                <!-- Approve has its key with or without approval warnings: with them, its confirmation lists them -->
-                <link url="approveOrder" text="Approve" link-type="hidden-form" btn-type="${approveWarnings?.length ? 'warning' : 'success'}" shortcut="a"
-                        parameter-map="{orderRevision:orderHeader.orderRevision, operationKey:formKey}" condition="mayApprove"
-                        confirmation="${approveWarnings?.length || approveDecides.length ? 'Approve order ' + orderId + (approveWarnings?.length ? ' with these warnings? ' + Array.from(approveWarnings).join(' · ') : '?') + (approveDecides.length ? ' Approving decides: ' + approveDecides.join(' · ') : '') : ''}"/>
                 <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="orderStatusId == 'OrderApproved'"/>
-                <link url="sendOrder" text="Sent" link-type="hidden-form" shortcut="S"
-                        condition="orderStatusId == 'OrderApproved' &amp;&amp; firstPartInfo.isCustomerInternalOrg"/>
                 <!-- Hold with its type and reason (hold#Order), of the order or one part -->
                 <container-dialog id="HoldOrderDialog" button-text="Hold" shortcut="h" condition="mayHold">
                     <form-single name="HoldOrderForm" transition="holdOrder" focus-field="holdComment">
