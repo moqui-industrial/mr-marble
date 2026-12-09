@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Adjust stock (MR-Upgrade §6.1, §6.8 A): the preview of an adjustment of one exact stock bucket is its confirmation. The
+    physical inventory dialogs (Physical Quantity, Physical Difference, Find Summary's Physical Diff) open this screen with
+    the bucket (product, facility, location, lot, owner, pool, status; an empty location or lot is the bucket with none), the
+    mode (count: what is there; delta: the change), the date, the reason and comments.
+    mantle.shipment.WarehouseTaskServices.preview#StockAdjustment shows before, change and after, the assets it reaches and,
+    with ACCOUNTING_VIEW, the value; Post sends its fingerprint to adjust#Stock, which refuses the posting if the stock moved
+    since the preview (PREVIEW_CHANGED: this screen previews again) and needs STOCK_ADJUST, a variance reason and an open
+    fiscal period. A count that matches posts nothing (NO_CHANGE). -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false" default-menu-title="Adjust Stock">
+
+    <parameter name="productId" required="true"/>
+    <parameter name="facilityId" required="true"/>
+    <parameter name="locationSeqId"/>
+    <parameter name="lotId"/>
+    <parameter name="ownerPartyId"/>
+    <parameter name="assetPoolId"/>
+    <parameter name="statusId"/>
+    <parameter name="mode"/>
+    <parameter name="quantity"/>
+    <parameter name="physicalInventoryDate"/>
+    <parameter name="varianceReasonEnumId"/>
+    <parameter name="comments"/>
+
+    <transition name="postAdjustment">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.adjust#Stock" out-map="adjusted"
+                    in-map="{operationKey:operationKey, previewFingerprint:previewFingerprint, productId:productId,
+                        facilityId:facilityId, locationSeqId:locationSeqId || null, lotId:lotId || null,
+                        ownerPartyId:ownerPartyId || null, assetPoolId:assetPoolId || null, statusId:statusId || null,
+                        mode:mode || 'count', quantity:quantity, physicalInventoryDate:physicalInventoryDate || null,
+                        varianceReasonEnumId:varianceReasonEnumId || null, comments:comments || null}"/>
+            <message type="success">${adjusted.result.resultCode == 'NO_CHANGE' ? 'The count matches; nothing posted'
+                    : 'Adjusted ' + adjusted.result.productId + ' from ' + adjusted.result.quantityBefore + ' to '
+                        + adjusted.result.quantityAfter}</message>
+        </actions>
+        <default-response url="..">
+            <parameter name="productId"/><parameter name="facilityId"/></default-response>
+        <error-response url="."/>
+    </transition>
+    <transition name="findSummary"><default-response url=".."/></transition>
+
+    <actions>
+        <set field="mode" from="mode == 'delta' ? 'delta' : 'count'"/>
+        <entity-find-one entity-name="mantle.facility.Facility" value-field="facility"/>
+        <set field="ownerPartyId" from="ownerPartyId || facility?.ownerPartyId"/>
+        <set field="preview" from="null"/>
+        <set field="previewError" from="''"/>
+        <if condition="quantity != null &amp;&amp; quantity !== ''">
+            <script><![CDATA[
+                ec.message.pushErrors()
+                try {
+                    preview = ec.service.sync().name('mantle.shipment.WarehouseTaskServices.preview#StockAdjustment')
+                        .parameters({productId, facilityId, locationSeqId: locationSeqId || null, lotId: lotId || null,
+                            ownerPartyId: ownerPartyId || null, assetPoolId: assetPoolId || null, statusId: statusId || null,
+                            mode, quantity, physicalInventoryDate: physicalInventoryDate || null}).call()?.preview || null
+                    if (ec.message.hasError()) previewError = ec.message.getErrorsString()
+                } catch (error) {
+                    previewError = String(error.message || error)
+                } finally {
+                    ec.message.clearErrors()
+                    ec.message.popErrors()
+                }
+            ]]></script>
+        </if>
+        <set field="assetRows" from="Array.from(preview?.assets || [])"/>
+        <set field="adjustValue" from="{productId:productId, facilityId:facilityId, locationSeqId:locationSeqId, lotId:lotId,
+                ownerPartyId:ownerPartyId, assetPoolId:assetPoolId, statusId:statusId, mode:mode, quantity:quantity,
+                physicalInventoryDate:physicalInventoryDate, varianceReasonEnumId:varianceReasonEnumId, comments:comments,
+                previewFingerprint:preview?.previewFingerprint, operationKey:'adjust-' + ec.user.randomString(24)}"/>
+        <set field="reasonList" from="Array.from(ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId',
+                'InventoryVarianceReason').orderBy('sequenceNum,description').useCache(true).list())
+                .filter(row =&gt; row.enumCode != 'scrap')"/>
+    </actions>
+    <widgets>
+        <label text="Adjust ${productId} at ${facility?.facilityName || facilityId} · location ${locationSeqId || 'none'} · lot ${lotId || 'none'}${statusId ? ' · ' + statusId : ''}"
+                type="h5" style="m-record-band"/>
+        <label text="${previewError}" type="p" style="text-danger" condition="previewError"/>
+        <section name="PreviewSection" condition="preview"><widgets>
+            <label text="${mode == 'count' ? 'Counted' : 'Change'} ${quantity}: on hand ${preview.quantityBefore}, change ${preview.quantityChange}, after ${preview.quantityAfter}${preview.valueIncluded &amp;&amp; preview.valueAvailable ? ' · value ' + preview.valueChange + ' ' + (preview.costUomId || '') : ''}"
+                    type="strong"/>
+            <form-list name="PreviewAssets" list="assetRows" skip-form="true">
+                <field name="assetId"><default-field title="Asset"><display/></default-field></field>
+                <field name="lotId"><default-field title="Lot"><display/></default-field></field>
+                <field name="locationSeqId"><default-field title="Location"><display/></default-field></field>
+                <field name="statusId"><default-field title="Status"><display/></default-field></field>
+                <field name="quantityOnHand"><default-field title="On hand"><display format="#,##0.##"/></default-field></field>
+            </form-list>
+            <form-single name="PostAdjustment" transition="postAdjustment" map="adjustValue" focus-field="varianceReasonEnumId">
+                <field name="operationKey"><default-field><hidden/></default-field></field>
+                <field name="previewFingerprint"><default-field><hidden/></default-field></field>
+                <field name="productId"><default-field><hidden/></default-field></field>
+                <field name="facilityId"><default-field><hidden/></default-field></field>
+                <field name="locationSeqId"><default-field><hidden/></default-field></field>
+                <field name="lotId"><default-field><hidden/></default-field></field>
+                <field name="ownerPartyId"><default-field><hidden/></default-field></field>
+                <field name="assetPoolId"><default-field><hidden/></default-field></field>
+                <field name="statusId"><default-field><hidden/></default-field></field>
+                <field name="mode"><default-field><hidden/></default-field></field>
+                <field name="quantity"><default-field><hidden/></default-field></field>
+                <field name="physicalInventoryDate"><default-field><hidden/></default-field></field>
+                <field name="varianceReasonEnumId"><default-field title="Variance reason"><drop-down allow-empty="true">
+                    <list-options list="reasonList" key="${enumId}" text="${description}"/></drop-down></default-field></field>
+                <field name="comments"><default-field title="Comments"><text-line size="50"/></default-field></field>
+                <field name="submitButton"><default-field title="Post adjustment"><submit/></default-field></field>
+            </form-single>
+        </widgets></section>
+        <link url="findSummary" text="Back to the summary" parameter-map="{productId:productId, facilityId:facilityId}"/>
+    </widgets>
+</screen>
