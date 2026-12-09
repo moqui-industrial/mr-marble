@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A bank's payment files (NACHA, positive pay), shared by Party › Payment Method › Files and Accounting › Payments › Bank
+    Files (MR-Upgrade §11, the Money group's path): a screen that includes them first runs, in its always-actions, every
+    request (the screen's, each transition's and the list's own, actions/FileList), PaymentMethodFiles.js requireRead(paymentMethodId), Mantle's check#BankAccess for the payment method (an internal
+    organization's bank account, an organization the user works in, bank or accounting read authority), and finds the file
+    types (allMethodFileTypeList). A file's own actions (send, cancel, download) need a payment run approver's authority
+    (PaymentMethodFiles.js fileOf: check#BankAccess runApprove) and only a file of the payment method. Setup is denied both
+    screens (MarbleBankFiles, data/ZmeMarbleErpSetupPermissionData.xml). -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
+    <transition name="findPayment"><default-response url="//${appRoot}/Accounting/Payment/FindPayment"/></transition>
+    <transition name="generateNachaFile"><service-call name="mantle.ext.account.NachaServices.generate#NachaFile"/>
+        <default-response url="."/></transition>
+    <transition name="generatePosPayFile"><service-call name="mantle.ext.account.PositivePayServices.generate#PositivePayFile"/>
+        <default-response url="."/></transition>
+    <transition name="sendSystemMessage"><parameter name="paymentMethodFileId" required="true"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js').fileOf(paymentMethodId, paymentMethodFileId)</script>
+        <service-call name="mantle.account.PaymentMethodServices.produce#PaymentMethodFileSystemMessage"
+                in-map="{paymentMethodFileId:paymentMethodFileId}"/>
+    </actions><default-response url="."/></transition>
+    <transition name="cancelFile"><parameter name="paymentMethodFileId" required="true"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js').fileOf(paymentMethodId, paymentMethodFileId)</script>
+        <service-call name="mantle.account.PaymentMethodServices.cancel#PaymentMethodFile" in-map="{paymentMethodFileId:paymentMethodFileId}"/>
+    </actions><default-response url="."/></transition>
+    <transition name="downloadFileText" read-only="true">
+        <parameter name="paymentMethodFileId" required="true"/>
+        <actions>
+            <set field="paymentMethodFile" from="ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js').fileOf(paymentMethodId, paymentMethodFileId)"/>
+            <if condition="paymentMethodFile"><script>ec.web.sendTextResponse(paymentMethodFile.fileText, "text/plain", `PaymentFile${paymentMethodFileId}.txt`)</script></if>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+
+    <widgets>
+        <section name="PaymentMethodFilesSection"><actions>
+            <entity-find-one entity-name="mantle.account.method.BankAccount" value-field="bankAccount"/>
+        </actions><widgets>
+            <section name="GenerateNachaSection" condition="bankAccount?.nachaImmedDest"><widgets>
+                <container-dialog id="GenerateNachaFileDialog" button-text="Generate NACHA File">
+                    <form-single name="GenerateNachaFile" transition="generateNachaFile">
+                        <field name="paymentMethodId"><default-field><hidden/></default-field></field>
+                        <field name="fromDate"><default-field><date-time/></default-field></field>
+                        <field name="thruDate"><default-field><date-time/></default-field></field>
+                        <field name="fileDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
+                        <field name="effectiveEntryDate"><default-field tooltip="Transaction settle/post date. Defaults to next week day after File Date.">
+                            <date-time type="date"/></default-field></field>
+                        <field name="nachaEntryDescription" from="bankAccount.nachaEntryDescription">
+                            <default-field title="NACHA Entry Description"><text-line size="10" maxlength="10"/></default-field></field>
+                        <!-- better not to have these here, more error prone, just set on BankAccount record:
+                        <field name="fedNachaInfo"><default-field>
+                            <label text="Sending direct to &lt;strong&gt;Federal Reserve&lt;/strong&gt;? Set &lt;strong&gt;Add New Line&lt;/strong&gt; to No, and &lt;strong&gt;Add Offset Record&lt;/strong&gt; to Yes." encode="false"/>
+                        </default-field></field>
+                        <field name="addNewLine"><default-field tooltip="Add a new line (line feed) character after each 94 character record">
+                            <radio no-current-selected-key="${'N'.equals(bankAccount.nachaAddNewLine) ? 'false' : 'true'}">
+                                <option key="false" text="No"/><option key="true" text="Yes"/></radio>
+                        </default-field></field>
+                        <field name="addOffsetRecord"><default-field tooltip="Add offset record to create a balanced NACHA file">
+                            <radio no-current-selected-key="${'Y'.equals(bankAccount.nachaAddOffsetRecord) ? 'true' : 'false'}">
+                                <option key="false" text="No"/><option key="true" text="Yes"/></radio>
+                        </default-field></field>
+                        -->
+                        <field name="submitButton"><default-field title="Generate"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <section name="GeneratePosPaySection" condition="bankAccount?.posPayFormatEnumId"><widgets>
+                <container-dialog id="GeneratePosPayFileDialog" button-text="Generate Pos. Pay File">
+                    <form-single name="GeneratePosPayFile" transition="generatePosPayFile">
+                        <field name="paymentMethodId"><default-field><hidden/></default-field></field>
+                        <field name="fromDate"><default-field><date-time/></default-field></field>
+                        <field name="thruDate"><default-field><date-time/></default-field></field>
+                        <field name="fileDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
+                        <field name="submitButton"><default-field title="Generate"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+
+            <form-list name="FileList" list="fileList" skip-form="true" header-dialog="true" saved-finds="true">
+                <entity-find entity-name="mantle.account.method.PaymentMethodFile" list="fileList">
+                    <search-form-inputs default-order-by="-fileDate"/><econdition field-name="paymentMethodId"/></entity-find>
+
+                <row-actions>
+                    <set field="methodFileType" from="allMethodFileTypeList.find(it => it.fileTypeEnumId == fileTypeEnumId)"/>
+                    <set field="canSendSystemMessage" from="methodFileType?.systemMessageTypeId &amp;&amp; methodFileType?.systemMessageRemoteId"/>
+                    <if condition="canSendSystemMessage">
+                        <entity-find entity-name="moqui.service.message.SystemMessage" list="existingMessageList">
+                            <econdition field-name="paymentMethodFileId"/>
+                            <econdition field-name="systemMessageTypeId" from="methodFileType.systemMessageTypeId"/>
+                            <econdition field-name="systemMessageRemoteId" from="methodFileType.systemMessageRemoteId"/>
+                            <!-- showing status so include all: <econdition field-name="statusId" operator="not-in" value="SmsgRejected,SmsgCancelled"/> -->
+                            <select-field field-name="systemMessageId,statusId"/>
+                        </entity-find>
+                        <if condition="existingMessageList.length &gt; 0"><set field="canSendSystemMessage" from="false"/></if>
+                    </if>
+                </row-actions>
+
+                <hidden-parameters><parameter name="paymentMethodId"/></hidden-parameters>
+
+                <field name="paymentMethodFileId">
+                    <header-field show-order-by="true" title="File ID"><text-find size="20" hide-options="true" default-operator="begins"/></header-field>
+                    <default-field><display/></default-field>
+                </field>
+                <field name="fileTypeEnumId"><header-field show-order-by="true" title="File Type"/>
+                    <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                <field name="fileDate"><header-field show-order-by="true"><date-period allow-empty="true"/></header-field>
+                    <default-field><display/></default-field></field>
+                <field name="entryCount"><header-field show-order-by="true"/>
+                    <default-field><display/></default-field></field>
+                <field name="debitAmountTotal"><header-field show-order-by="true"><range-find size="10"/></header-field>
+                    <default-field><display format="#,##0.00"/></default-field></field>
+                <field name="creditAmountTotal"><header-field show-order-by="true"><range-find size="10"/></header-field>
+                    <default-field><display format="#,##0.00"/></default-field></field>
+                <field name="paymentsButton"><default-field title="">
+                    <link url="findPayment" text="Payments" parameter-map="{paymentMethodFileId:paymentMethodFileId}"/>
+                </default-field></field>
+                <field name="isCancelled">
+                    <conditional-field condition="isCancelled != 'Y'">
+                        <link url="cancelFile" text="Cancel" parameter-map="{paymentMethodFileId:paymentMethodFileId, partyId:partyId}"
+                                confirmation="Remove all payments from this file and cancel?" btn-type="danger"/>
+                    </conditional-field>
+                    <default-field title=""><display text="Cancelled"/></default-field>
+                </field>
+                <field name="messages">
+                    <conditional-field condition="canSendSystemMessage &amp;&amp; isCancelled != 'Y'">
+                        <link url="sendSystemMessage" text="Send to Bank" parameter-map="{paymentMethodFileId:paymentMethodFileId}"/>
+                    </conditional-field>
+                    <conditional-field condition="(existingMessageList?.length > 0)">
+                        <label text="${existingMessageList.map(it => it.systemMessageId + ' ' + it.statusId?.substring(4)).join(', ')}"/>
+                    </conditional-field>
+                </field>
+                <field name="downloadButton"><header-field title="Find"><submit/></header-field>
+                    <default-field title=""><link url="downloadFileText" text="Download File ${paymentMethodFileId}"/></default-field></field>
+            </form-list>
+        </widgets></section>
+    </widgets>
+</screen>

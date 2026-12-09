@@ -6,10 +6,13 @@
 // passes the screen's authorization and is refused by the bank check, the download and the cancel alike; the bank's own Full
 // user downloads the file but not another payment method's file named with it (BANK_FILE_UNAVAILABLE); a user of the
 // bank's organization with accounting read and no payment run approval opens the list and is refused the download; the
-// list's own request (actions/FileList) answers another organization's Full user no row. Artifact authorization is on.
+// list's own request (actions/FileList) answers another organization's Full user no row. The Money group's path, Accounting ›
+// Payments › Bank Files (the same checks, template/account/PaymentMethodFiles.xml): a Money user of the bank's organization
+// finds the bank account, opens its files and downloads one, and Setup is refused there too. Artifact authorization is on.
 // Run: ./moq test mr-marble --spec PaymentMethodFiles
 const webroot = "component://webroot/screen/webroot.xml"
 const PATH = "apps/marble/Party/PaymentMethod/PaymentMethodFiles"
+const MONEY_PATH = "apps/marble/Accounting/Payment/BankFiles"
 const ORG_A = "SPEC_PMF_ORG_A",
     ORG_B = "SPEC_PMF_ORG_B",
     BANK = "SPEC_PMF_BANK",
@@ -21,6 +24,7 @@ const ORG_A = "SPEC_PMF_ORG_A",
 const USERS = {
     SPEC_PMF_SETUP: ["MarbleErpSetup", ORG_A],
     SPEC_PMF_MONEY_B: ["MarbleErpMoney", ORG_B],
+    SPEC_PMF_MONEY_A: ["MarbleErpMoney", ORG_A],
     SPEC_PMF_FULL_B: ["MarbleErpFull", ORG_B],
     SPEC_PMF_FULL_A: ["MarbleErpFull", ORG_A],
     // accounting read and the app (a spec group with ACCOUNTING_VIEW alone and the app root's ALWAYS, as Full has it), no
@@ -162,5 +166,26 @@ feature("a file of another payment method, a reader without payment run approval
         !readerDownload.output.includes(SECRET) && readerDownload.errors != ""
         !listOther.output.includes(FILE) && listOther.errors != ""
         listOwn.output.includes(FILE)
+    }
+})
+
+feature("the Money group's path under Accounting: a Money user of the bank's organization downloads, Setup is refused", {
+    when() {
+        return {
+            moneyChoice: asUser("SPEC_PMF_MONEY_A", MONEY_PATH, {}),
+            moneyScreen: asUser("SPEC_PMF_MONEY_A", MONEY_PATH, {paymentMethodId: BANK}),
+            moneyDownload: asUser("SPEC_PMF_MONEY_A", MONEY_PATH + "/downloadFileText", {paymentMethodId: BANK, paymentMethodFileId: FILE}),
+            otherMoney: asUser("SPEC_PMF_MONEY_B", MONEY_PATH + "/downloadFileText", {paymentMethodId: BANK, paymentMethodFileId: FILE}),
+            setupScreen: asUser("SPEC_PMF_SETUP", MONEY_PATH, {paymentMethodId: BANK}),
+            setupDownload: asUser("SPEC_PMF_SETUP", MONEY_PATH + "/downloadFileText", {paymentMethodId: BANK, paymentMethodFileId: FILE})
+        }
+    },
+    then({moneyChoice, moneyScreen, moneyDownload, otherMoney, setupScreen, setupDownload}) {
+        moneyChoice.errors == "" && moneyChoice.output.includes("Spec operating account")
+        moneyScreen.errors == "" && moneyScreen.output.includes(FILE)
+        moneyDownload.errors == "" && moneyDownload.output.includes(SECRET)
+        !otherMoney.output.includes(SECRET) && otherMoney.errors != ""
+        !setupScreen.output.includes(FILE) && setupScreen.errors.includes("not authorized")
+        !setupDownload.output.includes(SECRET) && setupDownload.errors.includes("not authorized")
     }
 })
