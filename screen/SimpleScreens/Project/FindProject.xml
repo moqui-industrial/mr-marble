@@ -22,43 +22,77 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editProject"><default-response url="../EditProject"/></transition>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
+    <actions>
+        <!-- the queues (saved finds) with their counts on the first render, and the quick filter (MR-Upgrade §5.3) -->
+        <script><![CDATA[
+            const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            queueLinks = listFind.queueLinks(
+                [{id: 'MARBLE_PRJ_ACTIVE', label: 'Active'}, {id: 'MARBLE_PRJ_HELD', label: 'On hold'}], formListFindId,
+                (id) => listFind.queueFind('mantle.work.effort.WorkEffort', id, {keyFields: 'workEffortId',
+                    more: (p, find) => find.condition('workEffortTypeEnumId', 'WetProject')}).count(), {cacheName: 'FindProject'})
+            projectListCondition = listFind.quickCondition(quickFilter, ['workEffortId', 'workEffortName'], [])
+        ]]></script>
+    </actions>
     <widgets>
-        <container-dialog id="NewProjectContainer" button-text="New Project">
-            <form-single name="NewProject" transition="createProject">
-                <field name="workEffortId"><default-field title="ID"><text-line size="8" maxlength="8"/></default-field></field>
-                <field name="workEffortName"><default-field title="Project Name"><text-line/></default-field></field>
-                <field name="clientPartyId"><default-field title="Client">
-                    <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="0"
-                            parameter-map="{roleTypeId:'Customer,CustomerBillTo,OrgInternal'}"/></drop-down>
-                </default-field></field>
-                <field name="vendorPartyId"><default-field title="Vendor">
-                    <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="0"
-                            parameter-map="{roleTypeId:'Vendor,VendorBillFrom,OrgInternal'}"/></drop-down>
-                </default-field></field>
-                <field name="purposeEnumId"><default-field title="Purpose">
-                    <drop-down allow-empty="true">
-                        <entity-options key="${enumId}" text="${description}"><entity-find entity-name="moqui.basic.Enumeration">
-                            <econdition field-name="enumTypeId" value="WorkEffortPurpose"/>
-                            <econdition field-name="parentEnumId" value="WetProject"/>
-                            <order-by field-name="description"/>
-                        </entity-find></entity-options>
-                    </drop-down>
-                </default-field></field>
-                <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
-            </form-single>
-        </container-dialog>
+        <!-- one line: the queues, then the quick filter and New (MR-Upgrade §5.3) -->
+        <container-row id="ProjectListHead"><row-col lg="8" md="7">
+            <container id="ProjectQueues" style="row">
+                <section-iterate name="ProjectQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+        </row-col><row-col lg="4" md="5" style="text-right">
+            <container id="ProjectListTools" style="row">
+                <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
+                    <field name="quickFilter"><default-field title="Project id or name"><text-line size="20"/></default-field></field>
+                    <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+                <container-dialog id="NewProjectContainer" button-text="New Project">
+                    <form-single name="NewProject" transition="createProject">
+                        <field name="workEffortId"><default-field title="ID"><text-line size="8" maxlength="8"/></default-field></field>
+                        <field name="workEffortName"><default-field title="Project Name"><text-line/></default-field></field>
+                        <field name="clientPartyId"><default-field title="Client">
+                            <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="0"
+                                    parameter-map="{roleTypeId:'Customer,CustomerBillTo,OrgInternal'}"/></drop-down>
+                        </default-field></field>
+                        <field name="vendorPartyId"><default-field title="Vendor">
+                            <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="0"
+                                    parameter-map="{roleTypeId:'Vendor,VendorBillFrom,OrgInternal'}"/></drop-down>
+                        </default-field></field>
+                        <field name="purposeEnumId"><default-field title="Purpose">
+                            <drop-down allow-empty="true">
+                                <entity-options key="${enumId}" text="${description}"><entity-find entity-name="moqui.basic.Enumeration">
+                                    <econdition field-name="enumTypeId" value="WorkEffortPurpose"/>
+                                    <econdition field-name="parentEnumId" value="WetProject"/>
+                                    <order-by field-name="description"/>
+                                </entity-find></entity-options>
+                            </drop-down>
+                        </default-field></field>
+                        <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </container>
+        </row-col></container-row>
 
-        <form-list name="ListProjects" list="projectList" skip-form="true" header-dialog="true" saved-finds="true">
+        <!-- One line a row (MR-Upgrade §5.3); no selection: a project's status is changed on Edit Project by a direct
+            WorkEffort update (§6.12 C brings hold and close) -->
+        <form-list name="ListProjects" list="projectList" skip-form="true" header-dialog="true" saved-finds="true" select-columns="true"
+                row-open-field="workEffortId">
             <entity-find entity-name="mantle.work.effort.WorkEffort" list="projectList">
                 <search-form-inputs default-order-by="workEffortId"/>
                 <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
+                <econdition-object field="projectListCondition"/>
             </entity-find>
 
-            <field name="workEffortId">
+            <field name="workEffortId" print-width="12" print-width-type="characters">
                 <header-field title="Project" show-order-by="case-insensitive"><text-find/></header-field>
-                <default-field><link url="projectSummary" text="${workEffortId}"/></default-field>
+                <default-field><link url="projectSummary" text="${workEffortId}" link-type="anchor"/></default-field>
             </field>
-            <field name="workEffortName">
+            <field name="workEffortName" print-width="30" print-width-type="percent">
                 <header-field title="Name" show-order-by="case-insensitive"><text-find/></header-field>
                 <default-field><display also-hidden="false"/></default-field>
             </field>
@@ -66,10 +100,11 @@ along with this software (see the LICENSE.md file). If not, see
                 <header-field show-order-by="true"><range-find/></header-field>
                 <default-field><display/></default-field>
             </field>
-            <field name="statusId">
+            <field name="statusId" print-width="12" print-width-type="percent">
                 <header-field title="Status" show-order-by="true">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                        <set field="statusTypeId" value="WorkEffort"/><set field="allowEmpty" value="true"/></widget-template-include>
+                        <set field="statusTypeId" value="WorkEffort"/><set field="allowEmpty" value="true"/>
+                        <set field="allowMultiple" value="true"/></widget-template-include>
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.StatusItem" also-hidden="false"/></default-field>
             </field>
@@ -85,15 +120,31 @@ along with this software (see the LICENSE.md file). If not, see
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>
-            <field name="estimatedCompletionDate">
+            <field name="estimatedCompletionDate" print-width="10" print-width-type="characters">
                 <header-field title="Due Date" show-order-by="true"><date-period/></header-field>
                 <default-field><display format="yyyy-MM-dd"/></default-field>
             </field>
-            <field name="estimatedWorkTime"><header-field title="Estimated Hours" show-order-by="true"><range-find/></header-field>
+            <field name="estimatedWorkTime" align="right" show-total="sum"><header-field title="Estimated Hours" show-order-by="true"><range-find/></header-field>
                 <default-field><display format="0.00"/></default-field></field>
-            <field name="actualWorkTime"><header-field title="Actual Hours" show-order-by="true"><range-find/></header-field>
+            <field name="actualWorkTime" align="right" show-total="sum"><header-field title="Actual Hours" show-order-by="true"><range-find/></header-field>
                 <default-field><display format="0.00"/></default-field></field>
             <field name="searchButton"><header-field title="Find Project"><submit/></header-field></field>
+
+            <columns>
+                <column><field-ref name="workEffortId"/></column>
+                <column><field-ref name="workEffortName"/></column>
+                <column><field-ref name="statusId"/></column>
+                <column><field-ref name="estimatedCompletionDate"/></column>
+                <column><field-ref name="priority"/></column>
+                <column><field-ref name="purposeEnumId"/></column>
+                <column><field-ref name="estimatedWorkTime"/></column>
+                <column><field-ref name="actualWorkTime"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="workEffortId"/></column>
+                <column><field-ref name="workEffortName"/></column>
+                <column><field-ref name="statusId"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

@@ -35,7 +35,23 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="getTimePeriodList" location="component://mr-marble/template/party/PartyTransitions.xml"/>
 
+    <actions>
+        <!-- the queues (saved finds) with their counts (template/basic/ListFind.js) -->
+        <script><![CDATA[
+            const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            queueLinks = listFind.queueLinks([{id: 'MARBLE_TP_OPEN', label: 'Open'}, {id: 'MARBLE_TP_CLOSED', label: 'Closed'}], formListFindId,
+                (id) => listFind.queueFind('mantle.party.time.TimePeriod', id).count(), {cacheName: 'FindTimePeriod'})
+        ]]></script>
+    </actions>
     <widgets>
+        <container id="TimePeriodQueues" style="row">
+            <section-iterate name="TimePeriodQueueLinks" list="queueLinks" entry="queue"><widgets>
+                <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                        btn-type="primary" condition="queue.active"/>
+                <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                        btn-type="default" condition="!queue.active"/>
+            </widgets></section-iterate>
+        </container>
         <container-dialog id="CreatePeriodDialog" button-text="Create First Period">
             <label text="Only create the first period in a series using this form. Use the Create Next Period buttons to create subsequent periods." type="p"/>
             <label text="Create parent periods (years, quarters, etc) then create child periods from parent period screen. " type="p"/>
@@ -61,8 +77,9 @@ along with this software (see the LICENSE.md file). If not, see
             </form-single>
         </container-dialog>
 
+        <!-- one field a column (MR-Upgrade §5.3); Enter opens the period -->
         <form-list name="TimePeriodList" list="timePeriodList" skip-form="true" header-dialog="true" select-columns="true"
-                   saved-finds="true" show-csv-button="true">
+                   saved-finds="true" show-csv-button="true" row-open-field="periodName">
             <entity-find entity-name="mantle.party.time.TimePeriod" list="timePeriodList">
                 <search-form-inputs default-order-by="-fromDate"/>
                 <select-field field-name="timePeriodId,timePeriodTypeId"/>
@@ -73,7 +90,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="nextTimePeriod" from="nextTimePeriodList?.length ? nextTimePeriodList[0] : null"/>
             </row-actions>
 
-            <field name="partyId">
+            <field name="partyId" print-width="22" print-width-type="percent">
                 <header-field title="Organization">
                     <drop-down allow-empty="true">
                         <entity-options key="${partyId}" text="PartyNameTemplate">
@@ -87,9 +104,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display-entity entity-name="mantle.party.PartyDetail" also-hidden="false" key-field-name="partyId"
                         text="PartyNameTemplate"/></default-field>
             </field>
-            <field name="periodName"><header-field show-order-by="true"/>
+            <field name="periodName" print-width="18" print-width-type="percent"><header-field show-order-by="true"/>
                 <default-field><link url="editTimePeriod" text="${periodName}" link-type="anchor"/></default-field></field>
-            <field name="timePeriodTypeId">
+            <field name="timePeriodTypeId" print-width="14" print-width-type="percent">
                 <header-field title="Type" show-order-by="true"><drop-down allow-multiple="true">
                     <entity-options key="${timePeriodTypeId}" text="${description}">
                         <entity-find entity-name="mantle.party.time.TimePeriodType">
@@ -100,11 +117,11 @@ along with this software (see the LICENSE.md file). If not, see
             </field>
             <field name="periodNum"><header-field show-order-by="true"/>
                 <default-field><display format="####"/></default-field></field>
-            <field name="fromDate"><header-field show-order-by="true"/>
-                <default-field><display/></default-field></field>
-            <field name="thruDate"><header-field show-order-by="true"><date-find type="date"/></header-field>
-                <default-field><display/></default-field></field>
-            <field name="isClosed">
+            <field name="fromDate" print-width="10" print-width-type="characters"><header-field show-order-by="true"/>
+                <default-field><display format="yyyy-MM-dd"/></default-field></field>
+            <field name="thruDate" print-width="10" print-width-type="characters"><header-field show-order-by="true"><date-find type="date"/></header-field>
+                <default-field><display format="yyyy-MM-dd"/></default-field></field>
+            <field name="isClosed" print-width="6" print-width-type="characters">
                 <header-field title="Closed"><drop-down allow-empty="true"><option key="Y"/><option key="N"/></drop-down></header-field>
                 <default-field><display/></default-field>
             </field>
@@ -146,14 +163,24 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="viewPeriodGlAccounts" text="Accounts" condition="timePeriodTypeId?.startsWith('Fiscal')"/></default-field></field>
             <field name="searchButton"><header-field title="Find"><submit/></header-field></field>
 
-            <form-list-column><field-ref name="partyId"/><field-ref name="periodName"/></form-list-column>
-            <form-list-column><field-ref name="timePeriodTypeId"/><field-ref name="periodNum"/></form-list-column>
-            <form-list-column><field-ref name="fromDate"/><field-ref name="thruDate"/></form-list-column>
-            <form-list-column><field-ref name="isClosed"/></form-list-column>
-            <form-list-column><field-ref name="parentPeriodId"/></form-list-column>
-            <form-list-column><field-ref name="previousPeriodId"/></form-list-column>
-            <form-list-column><field-ref name="nextPeriod"/></form-list-column>
-            <form-list-column><field-ref name="accounts"/></form-list-column>
+            <columns>
+                <column><field-ref name="periodName"/></column>
+                <column><field-ref name="timePeriodTypeId"/></column>
+                <column><field-ref name="fromDate"/></column>
+                <column><field-ref name="thruDate"/></column>
+                <column><field-ref name="isClosed"/></column>
+                <column><field-ref name="partyId"/></column>
+                <column><field-ref name="periodNum"/></column>
+                <column><field-ref name="parentPeriodId"/></column>
+                <column><field-ref name="previousPeriodId"/></column>
+                <column><field-ref name="nextPeriod"/></column>
+                <column><field-ref name="accounts"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="periodName"/></column>
+                <column><field-ref name="fromDate"/></column>
+                <column><field-ref name="isClosed"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

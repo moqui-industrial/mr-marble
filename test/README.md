@@ -35,6 +35,7 @@ The acceptance suite (`acceptance/`) holds the screen sweeps:
   pages. Tests restore the user's active-organization preference.
 - `GitScreens`: the git screens of projects and tasks, My Account's Git Access and the tools repository detail (needs
   the `git` feature).
+- `MoneyWalkData`: the organization, Money users and records of the money walks below (also the client suite's fixture).
 
 The regression suite (`test/`):
 
@@ -74,6 +75,9 @@ The regression suite (`test/`):
 - `ListAccess`: as a `MarbleErpSell` and `MarbleErpWork` user with authorization on, Find Order's selection approves the
   user's organization's order and answers another organization's not found; Find Request's answers a hidden HR case not
   found; a queue's count leaves the other organization's order out.
+- `MoneyRecords`: Edit Invoice's status change posts the page's `lastUpdatedStamp` (a stale one refused), the bill
+  dialog is `import#Bill` (a repeated supplier reference refused) and a bill's Approve `approve#Payable`, Edit Payment's
+  settlement previews and applies one payment across two invoices with a write-off; one html render of Edit Invoice.
 - `ScreenReport`: lists every screen with whether a sweep, a targeted spec or the browser smoke reaches it, and its
   companion files; ignored unless `mrss_screen_report` names the file. The checklist in `../plan/MIGRATION-STATUS.md` is
   ticked by hand.
@@ -101,6 +105,9 @@ existing`) and pass `--server <url>`; `--param user=` and `--param password=` ov
 - `BrowserSmoke` (the regression suite's one walk): customer, order, invoice, payment and My Account pages; the
   organization chip and screen (select Ziziwork Retail, then clear it); PrintOrder 55400 with its SVG barcode and a PDF. It changes
   the demo user's active organization, so use disposable data.
+- `MoneyBillWalk`, `MoneySettlementWalk` (in `acceptance/client/`): the lead tasks "enter and approve a bill" and "apply a
+  payment across invoices", each in the browser and in the terminal at 132 x 43 (`agent-apps` over the server's SSH
+  listener, which the suite turns on), as the Money users of `acceptance/MoneyWalkData`.
 - `FindScreens` (in `acceptance/client/`): a row for every `Find*.xml` with a list, Find Options and no required
   parameter (or the one `--param screen=` names), checking the page, the list and overflow. It is a layout smoke, not a
   check of rows.

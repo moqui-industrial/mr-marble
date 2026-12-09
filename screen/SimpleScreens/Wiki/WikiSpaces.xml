@@ -59,17 +59,19 @@ along with this software (see the LICENSE.md file). If not, see
             </form-single>
         </container-dialog>
 
-        <form-list name="WikiSpaceList" list="spaceList" skip-form="true" header-dialog="true">
+        <!-- One line a row (MR-Upgrade §5.3): one field a column; the rest in the column picker -->
+        <form-list name="WikiSpaceList" list="spaceList" skip-form="true" header-dialog="true" select-columns="true"
+                saved-finds="true" row-open-field="wikiSpaceId">
             <entity-find entity-name="moqui.resource.wiki.WikiSpace" list="spaceList">
                 <search-form-inputs default-order-by="wikiSpaceId"/></entity-find>
             <field name="viewSpaceLink"><default-field title="">
                 <link text="View Pages" url="../wiki/${wikiSpaceId}"/></default-field></field>
             <field name="blogPostsLink"><default-field title="">
                 <link text="Blog Posts" url="../WikiBlogs?wikiSpaceId=${wikiSpaceId}"/></default-field></field>
-            <field name="wikiSpaceId"><header-field show-order-by="case-insensitive" title="Space ID"><text-find size="15" hide-options="true"/></header-field>
+            <field name="wikiSpaceId" print-width="12" print-width-type="characters"><header-field show-order-by="case-insensitive" title="Space ID"><text-find size="15" hide-options="true"/></header-field>
                 <default-field><link url="editSpace" text="${wikiSpaceId}" link-type="anchor"/></default-field></field>
-            <field name="description"><header-field show-order-by="case-insensitive"><text-find hide-options="true"/></header-field>
-                <default-field><link url="editSpace" text="${wikiSpaceId}: ${description}" link-type="anchor"/></default-field></field>
+            <field name="description" print-width="30" print-width-type="percent"><header-field show-order-by="case-insensitive"><text-find hide-options="true"/></header-field>
+                <default-field><display/></default-field></field>
             <field name="rootPageLocation"><header-field show-order-by="case-insensitive" title="Root Page Location"><text-find/></header-field>
                 <default-field><display also-hidden="false"/></default-field></field>
             <field name="publicPageUrl"><header-field show-order-by="case-insensitive" title="Public Page"><text-find/></header-field>
@@ -83,14 +85,21 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="allowAnyHtml"><default-field title="Any HTML"><display also-hidden="false"/></default-field></field>
             <field name="findButton"><header-field title="Find"><submit/></header-field></field>
 
-            <form-list-column><field-ref name="viewSpaceLink"/></form-list-column>
-            <form-list-column><field-ref name="blogPostsLink"/></form-list-column>
-            <form-list-column><field-ref name="wikiSpaceId"/></form-list-column>
-            <form-list-column><field-ref name="description"/><field-ref name="rootPageLocation"/></form-list-column>
-            <form-list-column><field-ref name="publicPageUrl"/><field-ref name="publicAttachmentUrl"/></form-list-column>
-            <form-list-column><field-ref name="publicBlogUrl"/></form-list-column>
-            <form-list-column><field-ref name="restrictView"/><field-ref name="restrictUpdate"/></form-list-column>
-            <form-list-column><field-ref name="allowAnyHtml"/></form-list-column>
+            <columns>
+                <column><field-ref name="wikiSpaceId"/></column>
+                <column><field-ref name="description"/></column>
+                <column><field-ref name="restrictView"/></column>
+                <column><field-ref name="restrictUpdate"/></column>
+                <column><field-ref name="viewSpaceLink"/></column>
+                <column><field-ref name="blogPostsLink"/></column>
+                <column><field-ref name="rootPageLocation"/></column>
+                <column><field-ref name="publicPageUrl"/></column>
+            </columns>
+            <columns type="mobile">
+                <column><field-ref name="wikiSpaceId"/></column>
+                <column><field-ref name="description"/></column>
+                <column><field-ref name="viewSpaceLink"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

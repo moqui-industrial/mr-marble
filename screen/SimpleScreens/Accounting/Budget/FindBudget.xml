@@ -22,6 +22,14 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="getOrgFiscalPeriods" location="component://mr-marble/template/party/PartyTransitions.xml"/>
 
+    <actions>
+        <!-- the queues (saved finds) with their counts (template/basic/ListFind.js) -->
+        <script><![CDATA[
+            const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            queueLinks = listFind.queueLinks([{id: 'MARBLE_BDG_DRAFT', label: 'Draft'}, {id: 'MARBLE_BDG_APPROVED', label: 'Approved'}],
+                formListFindId, (id) => listFind.queueFind('mantle.other.budget.BudgetAndTimePeriod', id, {keyFields: 'budgetId'}).count(), {cacheName: 'FindBudget'})
+        ]]></script>
+    </actions>
     <widgets>
         <container-box><box-header title="Budgets"/><box-toolbar>
             <container-dialog id="NewBudgetDialog" button-text="New Budget">
@@ -54,13 +62,31 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
         </box-toolbar><box-body-nopad>
-            <form-list name="BudgetList" list="budgetList" skip-form="true" header-dialog="true">
+            <container id="BudgetQueues" style="row">
+                <section-iterate name="BudgetQueueLinks" list="queueLinks" entry="queue"><widgets>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="primary" condition="queue.active"/>
+                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                            btn-type="default" condition="!queue.active"/>
+                </widgets></section-iterate>
+            </container>
+            <!-- one field a column (MR-Upgrade §5.3); Enter opens the budget -->
+            <form-list name="BudgetList" list="budgetList" skip-form="true" header-dialog="true" select-columns="true" saved-finds="true"
+                    row-open-field="budgetId">
                 <entity-find entity-name="mantle.other.budget.BudgetAndTimePeriod" list="budgetList">
                     <search-form-inputs default-order-by="-thruDate"/></entity-find>
 
-                <field name="budgetId"><header-field title="Budget" show-order-by="true"><text-line size="6"/></header-field>
+                <field name="budgetId" print-width="12" print-width-type="characters"><header-field title="Budget" show-order-by="true"><text-line size="6"/></header-field>
                     <default-field><link url="editBudget" text="${budgetId}" link-type="anchor"/></default-field></field>
-                <field name="description"><header-field show-order-by="true"><text-find/></header-field>
+                <field name="statusId" print-width="12" print-width-type="percent">
+                    <header-field title="Status" show-order-by="true">
+                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
+                            <set field="statusTypeId" value="Budget"/><set field="allowEmpty" value="true"/>
+                            <set field="allowMultiple" value="true"/></widget-template-include>
+                    </header-field>
+                    <default-field><display-entity entity-name="moqui.basic.StatusItem"/></default-field>
+                </field>
+                <field name="description" print-width="30" print-width-type="percent"><header-field show-order-by="true"><text-find/></header-field>
                     <default-field><link url="editBudget" text="${description}" link-type="anchor"/></default-field></field>
                 <field name="budgetTypeEnumId">
                     <header-field title="Type" show-order-by="true">
@@ -81,13 +107,29 @@ along with this software (see the LICENSE.md file). If not, see
                     </header-field>
                     <default-field><link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"/></default-field>
                 </field>
-                <field name="periodName"><default-field><display/></default-field></field>
+                <field name="periodName" print-width="12" print-width-type="characters"><default-field title="Period"><display/></default-field></field>
 
                 <field name="fromDate"><header-field show-order-by="true"><date-period/></header-field>
-                    <default-field><display/></default-field></field>
+                    <default-field><display format="yyyy-MM-dd"/></default-field></field>
                 <field name="thruDate"><header-field show-order-by="true"><date-period/></header-field>
-                    <default-field><display/></default-field></field>
+                    <default-field><display format="yyyy-MM-dd"/></default-field></field>
                 <field name="findButton"><header-field title="Find"><submit/></header-field></field>
+
+                <columns>
+                    <column><field-ref name="budgetId"/></column>
+                    <column><field-ref name="statusId"/></column>
+                    <column><field-ref name="description"/></column>
+                    <column><field-ref name="periodName"/></column>
+                    <column><field-ref name="budgetTypeEnumId"/></column>
+                    <column><field-ref name="partyId"/></column>
+                    <column><field-ref name="fromDate"/></column>
+                    <column><field-ref name="thruDate"/></column>
+                </columns>
+                <columns type="mobile">
+                    <column><field-ref name="budgetId"/></column>
+                    <column><field-ref name="statusId"/></column>
+                    <column><field-ref name="periodName"/></column>
+                </columns>
             </form-list>
         </box-body-nopad></container-box>
     </widgets>
