@@ -773,11 +773,16 @@ the project billing services, and the generic order batch (new). Added in Mantle
   Detail's bar stays read only beside its keyed buttons; the pages that say "a review is waiting" could drop the text now
   that both clients open the dialog; a box remembers only with an `id`, which most of the record screens' side boxes do
   not have. `m-record-band` and `m-action-row` have no CSS.
-- **Orders.** Tier B: the approval rules, quotes, resending the confirmation, shipments on the order; tier C:
-  recurring orders. The two billing queues are not counted.
+- **Orders.** Tier C: recurring orders. Of tier B ([impl-r2-tierb](impl-r2-tierb.md)): `SALES_CONFIGURE`, which the
+  Approval Rules screen needs, is in no Marble group yet (`ADMIN` only); a quote's Send needs the seller's commercial
+  revisions on (its Settings); quote templates, requests for quote and a quote's own address are not ported (its part's
+  generic shipping box stays); a quote is not rendered by a regression spec (Order Detail's html and qvt renders are the
+  held order's and the peek's).
 - **Invoices and payments.** Mantle's payment lifecycle takes a trade payment's own moves only: Edit Payment and Bulk
   Checks offer or report Mantle's refusal for a payment made for an invoice or already applied (its settlement's), a
-  refund or a gateway payment. My Account's expense invoice description is a direct write. Tier B: bill hold and release, credit memo application, the invoice batch.
+  refund or a gateway payment. My Account's expense invoice description is a direct write. Of tier B
+  ([impl-r2-tierb](impl-r2-tierb.md)): the invoice batch sends to each customer's billing addresses with no message of the
+  run's own, and a bill's hold release is never asked for (`request#HoldRelease`).
 - **Ledger.** Org Settings' posting mappings (tier C), financial account edits and status, GL journals and Find
   Transaction's selected Post (`post#AcctgTrans`) are direct or legacy. `noReconcile#`/`unreconcile#PaymentMethodTrans`
   check nothing in Mantle (the screen checks `check#BankAccess`). A year is closed month by month (no bulk close).

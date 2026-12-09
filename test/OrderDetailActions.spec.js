@@ -78,6 +78,30 @@ spec({
         make("mantle.party.PartyRole", {partyId: CUSTOMER, roleTypeId: "Customer"})
         order(ORDER, "OrderPlaced")
         order(DRAFT, "OrderOpen")
+        // placed, so its confirmation may be resent; one shipment of its line (round 2 tier B, the Shipments box)
+        sys(() =>
+            ec.service
+                .sync()
+                .name("update#mantle.order.OrderHeader")
+                .parameters({orderId: ORDER, placedDate: ec.user.nowTimestamp})
+                .call()
+        )
+        make("mantle.shipment.Shipment", {
+            shipmentId: "SPEC_ODA_SHIP",
+            shipmentTypeEnumId: "ShpTpSales",
+            statusId: "ShipInput",
+            fromPartyId: SELLER,
+            toPartyId: CUSTOMER
+        })
+        make("mantle.shipment.ShipmentItem", {shipmentId: "SPEC_ODA_SHIP", productId: products()[0].productId, quantity: 2})
+        make("mantle.shipment.ShipmentItemSource", {
+            shipmentItemSourceId: "SPEC_ODA_SHIP",
+            shipmentId: "SPEC_ODA_SHIP",
+            productId: products()[0].productId,
+            orderId: ORDER,
+            orderItemSeqId: "01",
+            quantity: 2
+        })
     }
 })
 
@@ -147,6 +171,9 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
             page.output.includes('id="HoldOrderDialog-button"') &&
             page.output.includes('id="ReleaseHoldDialog-button"')
         page.output.includes("Price From") && page.output.includes("ODASPEC line")
+        // round 2 tier B: the confirmation resent (M), the shipments in their box
+        page.output.includes('id="ResendConfirmationDialog-button"') && page.output.includes('accesskey="M"')
+        page.output.includes("Shipments (1)") && page.output.includes("SPEC_ODA_SHIP")
         release.errors == "" && released.releaseComment == "ODASPEC ready" && afterRelease == "OrderPlaced"
         approve.errors == "" && approved == "OrderApproved"
     }

@@ -14,7 +14,8 @@ along with this software (see the LICENSE.md file). If not, see
 -->
 <!-- An invoice or bill on one page (plan/MR-Upgrade.md §5.4): a header band (kind, id, status, parties, total, paid and
     unpaid), the status bar, the actions in one row by group with their keys (status: Cancel x, Cancel with payments X, Resume u, Reinstate U, Send S;
-    documents: PDF p, Past due email l; make: Credit memo m, Adjust J, Record payment P, Apply A, New bill b; other:
+    documents: PDF p, Past due email l; make: Credit memo R, Adjust J, Record payment Y, Apply A, Apply to the original W, New bill b;
+    a bill's Hold h and Release r; other:
     Audit z), the header fields, the lines edited in the row, and the side boxes collapsed to a line with their counts.
     Status changes go through Mantle's change#InvoiceState with the invoice's lastUpdatedStamp and an operation key, so
     a stale page, a closed period, a missing approval or a self-approval is refused there; Approve and Finalize state
@@ -124,7 +125,35 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="enterBill" location="component://mr-marble/template/account/BillEntry.xml"/>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
-    <transition name="createCreditMemo"><service-call name="mantle.account.InvoiceServices.create#InvoiceCreditMemo"/>
+    <!-- a credit for an issued invoice, linked to it and capped at its total (create#InvoiceCreditMemo linkToOriginal: the side's
+        edit permission in the organization, a draft on the original's side, an operation key of the render); the new credit
+        opens -->
+    <transition name="createCreditMemo"><actions>
+        <service-call name="mantle.account.InvoiceServices.create#InvoiceCreditMemo" out-map="credited"
+                in-map="{originalInvoiceId:originalInvoiceId, organizationPartyId:organizationPartyId, linkToOriginal:true,
+                    allocateToLines:(allocateToLines == 'Y'), invoiceDate:(invoiceDate || null), amount:amount, description:description,
+                    itemTypeEnumId:(itemTypeEnumId || null), overrideGlAccountId:(overrideGlAccountId || null), operationKey:operationKey}"/>
+    </actions><default-response url="."><parameter name="invoiceId" from="credited?.invoiceId || originalInvoiceId"/></default-response>
+        <error-response url="."><parameter name="invoiceId" from="originalInvoiceId"/></error-response></transition>
+    <!-- a linked credit applied to the invoice it credits (apply#InvoiceCredit: both issued, the same parties and currency, the
+        amount within both balances, the period open, the side's edit permission; an operation key of the render) -->
+    <transition name="applyCredit"><parameter name="amount"/><parameter name="changeReason"/><parameter name="operationKey"/><actions>
+        <service-call name="mantle.account.InvoiceServices.apply#InvoiceCredit" out-map="creditApplied"
+                in-map="{invoiceId:invoiceId, toInvoiceId:toInvoiceId, organizationPartyId:organizationPartyId,
+                    amount:(amount || null), operationKey:operationKey, changeReason:(changeReason || null)}"/>
+        <if condition="!ec.message.hasError()"><message>Applied ${ec.l10n.formatCurrency(creditApplied.amountApplied, null)} of credit ${invoiceId} to invoice ${toInvoiceId}</message></if>
+    </actions><default-response url="."/></transition>
+    <!-- a bill's hold with its reason, comment and review date (hold#Invoice, INVOICE_HOLD), released by another user with a
+        comment (release#InvoiceHold, INVOICE_HOLD_RELEASE; the payments left unapplied while held apply once the last is
+        released); the reason is the confirmation -->
+    <transition name="holdInvoice"><parameter name="holdReasonEnumId"/><parameter name="holdComment"/><parameter name="reviewDate"/>
+        <service-call name="mantle.account.InvoiceServices.hold#Invoice"
+                in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, holdReasonEnumId:holdReasonEnumId,
+                    holdComment:holdComment, reviewDate:(reviewDate || null)}"/>
+        <default-response url="."/></transition>
+    <transition name="releaseInvoiceHold"><parameter name="invoiceHoldId"/><parameter name="releaseComment"/>
+        <service-call name="mantle.account.InvoiceServices.release#InvoiceHold"
+                in-map="{invoiceHoldId:invoiceHoldId, organizationPartyId:organizationPartyId, releaseComment:releaseComment}"/>
         <default-response url="."/></transition>
 
     <transition name="recordPayment"><service-call name="mantle.account.PaymentServices.create#InvoicePayment"/>
@@ -212,6 +241,28 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="canPostedEdit" from="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
         <set field="isDraft" from="['InvoiceInProcess', 'InvoiceIncoming', 'InvoiceReceived'].includes(statusId)"/>
         <set field="isCreditMemo" from="invoice.invoiceTypeEnumId == 'InvoiceCreditMemo'"/>
+        <!-- round 2 tier B (plan/impl-r2-tierb.md): a bill's holds and what the user may do with them (get#InvoiceHolds); a
+            linked credit's original and the most it applies to it -->
+        <if condition="isPayableInvoice">
+            <service-call name="mantle.account.InvoiceServices.get#InvoiceHolds" out-map="holdsOut" transaction="force-new" ignore-error="true"
+                    in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}"/>
+            <script>ec.message.clearErrors()</script>
+        </if>
+        <set field="openInvoiceHolds" from="Array.from(holdsOut?.holdRows ?? []).filter(row =&gt; row.isOpen)"/>
+        <set field="releasableInvoiceHolds" from="openInvoiceHolds.filter(row =&gt; row.canRelease)"/>
+        <set field="canHoldInvoice" from="!!holdsOut?.payableCapabilities?.canHold"/>
+        <set field="invoiceHoldReasons" from="ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId', 'InvoiceHoldReason').orderBy('sequenceNum').useCache(true).list()"/>
+        <!-- what a new linked credit may still take: the total less the credits not cancelled (Mantle's cap, CREDIT_EXCEEDS_INVOICE) -->
+        <entity-find entity-name="mantle.account.invoice.Invoice" list="linkedCredits">
+            <econdition field-name="creditForInvoiceId" from="invoiceId"/>
+            <econdition field-name="statusId" operator="not-equals" value="InvoiceCancelled"/>
+            <select-field field-name="invoiceId,invoiceTotal"/></entity-find>
+        <set field="creditableAmount" from="Array.from(linkedCredits).reduce((left, row) =&gt; left.subtract(toDecimal(row.invoiceTotal ?? 0)), toDecimal(invoice.invoiceTotal ?? invoiceTotal ?? 0))"/>
+        <set field="creditOriginal" from="invoice.creditForInvoiceId ? ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId', invoice.creditForInvoiceId).one() : null"/>
+        <set field="creditOriginalUnpaid" from="creditOriginal ? toDecimal(ec.service.sync().name('mantle.account.InvoiceServices.get#InvoiceTotal').parameters({invoiceId:creditOriginal.invoiceId}).call()?.unpaidTotal ?? 0) : toDecimal(0)"/>
+        <set field="mayApplyCredit" from="isCreditMemo &amp;&amp; creditOriginal != null &amp;&amp; !isDraft &amp;&amp; statusId != 'InvoiceCancelled'
+            &amp;&amp; toDecimal(unpaidTotal ?? 0).compare(0) &gt; 0 &amp;&amp; creditOriginalUnpaid.compare(0) &gt; 0 &amp;&amp; !!can.canCredit"/>
+        <set field="creditApplyAmount" from="mayApplyCredit ? (toDecimal(unpaidTotal).compare(creditOriginalUnpaid) &lt; 0 ? toDecimal(unpaidTotal) : creditOriginalUnpaid) : null"/>
 
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="organizationParty">
             <field-map field-name="partyId" from="organizationPartyId"/></entity-find-one>
@@ -262,7 +313,16 @@ along with this software (see the LICENSE.md file). If not, see
                     parameter-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:invoiceStamp,
                         operationKey:invoiceOperationKey, approvalRequired:String(!!can.approvalRequired)}"/>
             <label text="${can.approveRefusal}" style="text-warning" condition="isDraft &amp;&amp; can.approvalRequired &amp;&amp; can.approveRefusal"/>
+            <label text="Credit for invoice ${invoice.creditForInvoiceId}" type="span" condition="invoice.creditForInvoiceId"/>
         </container>
+        <!-- a bill's open holds, which a user must not miss (kept in a peek): no approval and no payment applied while one is open -->
+        <section name="InvoiceHoldsSection" condition="openInvoiceHolds.length"><widgets>
+            <container-box id="InvoiceHoldsBox" type="danger"><box-header title="Holds (${openInvoiceHolds.length})"/><box-body>
+                <section-iterate name="InvoiceHoldIterate" list="openInvoiceHolds" entry="openHold"><widgets>
+                    <label text="${openHold.reasonText}${openHold.holdComment ? ' · ' + openHold.holdComment : ''} · ${openHold.placedByName} ${openHold.placedDateText}${openHold.reviewDateText ? ' · review ' + openHold.reviewDateText : ''}${openHold.releaseRequestedByName ? ' · release asked by ' + openHold.releaseRequestedByName : ''}" type="div"/>
+                </widgets></section-iterate>
+            </box-body></container-box>
+        </widgets></section>
 
         <!-- ===== the actions, in one row by group: status, documents, make, other ===== -->
         <container style="row items-center q-gutter-xs m-record-actions">
@@ -319,6 +379,33 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="action" from="'reinstate'"><default-field><hidden/></default-field></field>
                         <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
                         <field name="submitButton"><default-field title="Back to draft"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <!-- a bill's hold with its reason (h) and the release of one placed by another user, with a comment (r) -->
+            <section name="HoldInvoiceSection" condition="canHoldInvoice"><widgets>
+                <container-dialog id="HoldInvoiceDialog" button-text="Hold" shortcut="h">
+                    <form-single name="HoldInvoiceForm" transition="holdInvoice" focus-field="holdComment">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="holdReasonEnumId"><default-field title="Reason"><drop-down allow-empty="false">
+                            <list-options list="invoiceHoldReasons" key="${enumId}" text="${description}"/></drop-down></default-field></field>
+                        <field name="holdComment"><default-field title="Comment" required="true"><text-line size="50"/></default-field></field>
+                        <field name="reviewDate"><default-field title="Review on"><date-time type="date"/></default-field></field>
+                        <field name="submitButton"><default-field title="Hold bill"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <section name="ReleaseInvoiceHoldSection" condition="releasableInvoiceHolds.length"><widgets>
+                <container-dialog id="ReleaseInvoiceHoldDialog" button-text="Release" shortcut="r">
+                    <form-single name="ReleaseInvoiceHoldForm" transition="releaseInvoiceHold" focus-field="releaseComment">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="invoiceHoldId" from="releasableInvoiceHolds[0]?.invoiceHoldId"><default-field title="Hold"><drop-down allow-empty="false">
+                            <list-options list="releasableInvoiceHolds" key="${invoiceHoldId}" text="${reasonText}${holdComment ? ': ' + holdComment : ''} (${placedByName})"/>
+                        </drop-down></default-field></field>
+                        <field name="releaseComment"><default-field title="Comment" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Release"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>
@@ -439,13 +526,18 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <!-- make -->
-            <section name="CreditMemoSection" condition="!compact &amp;&amp; !toDecimal(unpaidTotal ?? 0).isZero()"><widgets>
+            <!-- a credit linked to this issued invoice, capped at its total (§6.10 B) -->
+            <section name="CreditMemoSection" condition="!compact &amp;&amp; !isCreditMemo &amp;&amp; can.canCredit &amp;&amp; creditableAmount.compare(0) &gt; 0"><widgets>
                 <container-dialog id="NewCreditMemoDialog" button-text="Credit memo" shortcut="R">
-                    <form-single name="NewCreditMemoForm" transition="createCreditMemo">
+                    <form-single name="NewCreditMemoForm" transition="createCreditMemo" focus-field="amount">
                         <field name="originalInvoiceId" from="invoiceId"><default-field><display/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="invoiceOperationKey + '-cm'"><default-field><hidden/></default-field></field>
+                        <field name="allocateToLines"><default-field title=""><check><option key="Y" text="Split over the lines (each on its account)"/></check></default-field></field>
                         <field name="invoiceDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
                         <field name="description"><default-field><text-line size="50"/></default-field></field>
-                        <field name="amount" from="unpaidTotal"><default-field><text-line size="8" format="#,##0.00"/></default-field></field>
+                        <field name="amount" from="creditableAmount"><default-field title="Amount" tooltip="At most what the earlier credits leave of the total">
+                            <text-line size="8" format="#,##0.00"/></default-field></field>
                         <field name="itemTypeEnumId"><default-field title="Item Type">
                             <drop-down><entity-options key="${enumId}" text="${description}">
                                 <entity-find entity-name="moqui.basic.EnumAndGroup">
@@ -461,6 +553,21 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="overrideGlAccountId"><default-field title="Override GL Account"><drop-down allow-empty="true">
                             <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></default-field></field>
                         <field name="submitButton"><default-field title="Record Credit Memo"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <!-- this credit applied to the invoice it credits, the smaller of both balances unless less is entered -->
+            <section name="ApplyCreditSection" condition="!compact &amp;&amp; mayApplyCredit"><widgets>
+                <container-dialog id="ApplyCreditDialog" button-text="Apply to ${invoice.creditForInvoiceId}" shortcut="W">
+                    <form-single name="ApplyCreditForm" transition="applyCredit" focus-field="amount">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="toInvoiceId" from="invoice.creditForInvoiceId"><default-field title="To invoice"><display/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="invoiceOperationKey + '-ac'"><default-field><hidden/></default-field></field>
+                        <field name="amount" from="creditApplyAmount"><default-field title="Amount"><text-line size="10" format="#,##0.00"/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Apply credit">
+                            <submit confirmation="Apply credit ${invoiceId} to invoice ${invoice.creditForInvoiceId}?"/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>

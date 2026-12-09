@@ -32,13 +32,17 @@ along with this software (see the LICENSE.md file). If not, see
           and the user may approve (the invoice's capabilities, get#InvoiceFinanceDetail), else refused with the reason;
         - Send for Approval, an incoming bill: request#PayableApproval (notifies the approvers);
         - Approve, an incoming or received bill: approve#Payable (clears the approval notices);
-        - Cancel, a draft (a posted one is corrected by a credit), with its reason.
+        - Cancel, a draft (a posted one is corrected by a credit), with its reason;
+        - Hold, a bill not cancelled or paid: hold#Invoice with its reason and comment (INVOICE_HOLD in the organization);
+        - Send and Print, customer invoices: one process#InvoiceBatch for each organization of the selection (RECEIVABLE_EDIT,
+          each invoice on its own, each its result), Send finalizing a draft and mailing its PDF to the customer's billing
+          addresses, Print making each one's PDF, listed after the list to download (get#InvoiceBatchResult).
         Each is given the invoice's lastUpdatedStamp as read here, so the guard is against a change during the action, not
         since the list was shown; finalize and approve post the invoice's total as it is then. Those two take an operation
         key made from the list's render key (operationKey), the invoice and the action (AccountQueues.rowOperationKey). -->
     <transition name="actOnSelected">
         <parameter name="selectedInvoiceIds"/><parameter name="selectedAction"/><parameter name="keep"/>
-        <parameter name="operationKey"/><parameter name="changeReason"/>
+        <parameter name="operationKey"/><parameter name="changeReason"/><parameter name="holdReasonEnumId"/><parameter name="holdComment"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
             const accountQueues = ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
@@ -48,13 +52,21 @@ along with this software (see the LICENSE.md file). If not, see
                 sendForApproval: {verb: 'sent for approval', side: 'payable', from: ['InvoiceIncoming'], service: invoiceServices + 'request#PayableApproval'},
                 approve: {verb: 'approved', side: 'payable', from: ['InvoiceIncoming', 'InvoiceReceived'], service: invoiceServices + 'approve#Payable', keyed: true},
                 cancel: {verb: 'cancelled', from: ['InvoiceInProcess', 'InvoiceIncoming', 'InvoiceReceived'],
-                    service: invoiceServices + 'change#InvoiceState', parameters: {action: 'cancel', changeReason: changeReason}}
+                    service: invoiceServices + 'change#InvoiceState', parameters: {action: 'cancel', changeReason: changeReason}},
+                hold: {verb: 'held', side: 'payable', from: ['InvoiceIncoming', 'InvoiceReceived', 'InvoiceApproved'],
+                    service: invoiceServices + 'hold#Invoice', parameters: {holdReasonEnumId, holdComment}},
+                // the invoice batch: one process#InvoiceBatch for each organization (below)
+                send: {verb: 'sent', side: 'receivable', from: ['InvoiceInProcess', 'InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked'], batch: true},
+                print: {verb: 'printed', side: 'receivable', from: ['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoicePmtRecvd'], batch: true}
             }
+            printedBatches = []
             const action = ACTIONS[selectedAction]
             if (action == null) {
                 ec.message.addError(`No action ${selectedAction} on invoices`)
             } else if (selectedAction === 'cancel' && !String(changeReason ?? '').trim()) {
                 ec.message.addError('Give a reason to cancel the invoices')
+            } else if (selectedAction === 'hold' && (!holdReasonEnumId || !String(holdComment ?? '').trim())) {
+                ec.message.addError('Give the hold reason and a comment')
             } else {
                 // finalize, or approve where the organization requires approval: from the invoice's capabilities
                 const finalizeAs = (invoiceId, organizationPartyId) => {
@@ -100,15 +112,67 @@ along with this software (see the LICENSE.md file). If not, see
                     if (action.keyed) parameters.operationKey = accountQueues.rowOperationKey('mi:', operationKey, invoiceId, parameters.action || selectedAction)
                     items.push({label, service: action.service, parameters})
                 }
-                selection.run(items, action.verb)
+                if (!action.batch) {
+                    selection.run(items, action.verb)
+                } else {
+                    // the batch: the refused rows as they are, the others one call of process#InvoiceBatch an organization, each
+                    // in a transaction of its own (an organization refused leaves the others' batches),
+                    // each with the lastUpdatedStamp read here (in ms, as Edit Invoice posts it) and a key of the render, the
+                    // organization and the action, so a second submit answers the first result
+                    const rows = items.filter(item => item.refused).map(item => ({label: item.label, ok: false, message: item.refused}))
+                    const byOrganization = {}
+                    for (const item of items.filter(item => !item.refused))
+                        (byOrganization[item.parameters.organizationPartyId] ??= []).push(item.parameters)
+                    for (const [organizationPartyId, list] of Object.entries(byOrganization)) {
+                        const batchKey = accountQueues.rowOperationKey('mb:', operationKey, organizationPartyId, selectedAction)
+                        ec.message.pushErrors()
+                        let out = null
+                        try {
+                            out = ec.service.sync().name(invoiceServices + 'process#InvoiceBatch').parameters({organizationPartyId,
+                                invoiceIdList: list.map(one => one.invoiceId), action: selectedAction, operationKey: batchKey,
+                                sourceVersions: Object.fromEntries(list.map(one => [one.invoiceId, String(Number(one.lastUpdatedStamp))]))})
+                                .requireNewTransaction(true).call()
+                            if (ec.message.hasError()) throw new Error(ec.message.errors.join(' '))
+                        } catch (err) {
+                            for (const one of list) rows.push({label: `Invoice ${one.invoiceId}`, ok: false, message: String(err?.message ?? err)})
+                            out = null
+                        } finally {
+                            ec.message.clearErrors()
+                            ec.message.popErrors()
+                        }
+                        if (out == null) continue
+                        for (const row of Array.from(out.results ?? [])) {
+                            const failed = Array.from(row.result?.recipientResults ?? []).filter(one => one.status == 'failed')
+                            rows.push({label: `Invoice ${row.invoiceId}`, ok: !!row.success,
+                                message: row.success ? '' : String(row.errorMessage || failed.map(one => one.recipient + ': ' + one.errorMessage).join('; ') || row.reasonCode || '')
+                                    .replace(/^(Error: )?([A-Z_]+: )/, '')})
+                        }
+                        if (selectedAction === 'print' && out.successCount) printedBatches.push({organizationPartyId, operationKey: batchKey})
+                    }
+                    selection.report(rows, action.verb)
+                }
             }
             ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindInvoice')
             keptParams = selection.kept(keep)
+            if (printedBatches.length) keptParams.printedBatches = JSON.stringify(printedBatches)
         ]]></script></actions>
         <default-response url="." parameter-map="keptParams"/>
         <error-response url="."/>
     </transition>
 
+    <!-- a PDF the user's print batch made: the batch's kept result (get#InvoiceBatchResult, the user's own batch of the
+        organization, RECEIVABLE_EDIT) names it; nothing else is sent -->
+    <transition name="printedInvoice" read-only="true">
+        <parameter name="organizationPartyId" required="true"/><parameter name="batchKey" required="true"/><parameter name="invoiceId" required="true"/>
+        <actions>
+            <service-call name="mantle.account.InvoiceServices.get#InvoiceBatchResult" out-map="printed"
+                    in-map="{organizationPartyId:organizationPartyId, operationKey:batchKey}"/>
+            <set field="printedLocation" from="Array.from(printed?.results ?? []).find(row =&gt; row.invoiceId == invoiceId &amp;&amp; row.success)?.result?.contentLocation"/>
+            <if condition="!printedLocation"><return error="true" message="The PDF of invoice ${invoiceId} is not in this print batch"/></if>
+            <script>ec.web.sendResourceResponse(printedLocation)</script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
     <transition-include name="getProjectList" location="component://mr-marble/template/work/WorkTransitions.xml"/>
     <transition-include name="getOpenClientInvoicesByProject" location="component://mr-marble/template/work/WorkTransitions.xml"/>
     <transition-include name="getOpenVendorInvoicesByFromParty" location="component://mr-marble/template/work/WorkTransitions.xml"/>
@@ -153,6 +217,17 @@ along with this software (see the LICENSE.md file). If not, see
             invoiceListCondition = accountQueues.invoiceCondition({onlyUnpaid, onlyOverdue, dueSoon, onlyHeld, quickFilter})
             selectionOperationKey = ec.user.randomString(24)
         </script>
+        <!-- the PDFs of the user's last print batch, one a line to download (printedBatches, from actOnSelected) -->
+        <set field="printedRows" from="[]"/>
+        <iterate list="(() =&gt; { try { return Array.from(JSON.parse(printedBatches || '[]')) } catch (err) { return [] } })()" entry="printedBatch">
+            <service-call name="mantle.account.InvoiceServices.get#InvoiceBatchResult" out-map="printedOut" out-map-add-to-existing="false"
+                    in-map="{organizationPartyId:printedBatch.organizationPartyId, operationKey:printedBatch.operationKey}"
+                    transaction="force-new" ignore-error="true"/>
+            <script>ec.message.clearErrors()
+                for (const row of Array.from(printedOut?.results ?? []).filter(row =&gt; row.success))
+                    printedRows.push({invoiceId: row.invoiceId, organizationPartyId: printedBatch.organizationPartyId, batchKey: printedBatch.operationKey})</script>
+        </iterate>
+        <set field="holdReasons" from="ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId', 'InvoiceHoldReason').orderBy('sequenceNum').useCache(true).list()"/>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
     </actions>
     <widgets>
@@ -344,6 +419,15 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- One line a row (MR-Upgrade §5.3): one field a column, by importance (id, side, status, party, amounts, dates) so 80
             terminal columns show the first five; the rest in the column picker. -->
+        <!-- the invoice batch's PDFs (Print on the selection) -->
+        <section name="PrintedInvoicesSection" condition="printedRows.length"><widgets>
+            <container-box id="PrintedInvoicesBox"><box-header title="Printed (${printedRows.length})"/><box-body>
+                <section-iterate name="PrintedInvoiceLinks" list="printedRows" entry="printedRow"><widgets>
+                    <link url="printedInvoice" text="Invoice ${printedRow.invoiceId} PDF" link-type="anchor-button" target-window="_blank"
+                            parameter-map="{organizationPartyId:printedRow.organizationPartyId, batchKey:printedRow.batchKey, invoiceId:printedRow.invoiceId}"/>
+                </widgets></section-iterate>
+            </box-body></container-box>
+        </widgets></section>
         <form-list name="InvoiceList" list="invoiceList" skip-form="true" header-dialog="true" select-columns="true"
                    saved-finds="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true"
                    row-open-field="invoiceId" peek-url="../EditInvoice">
@@ -402,6 +486,31 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Approve"><submit/></default-field></field>
                 </form-single></action>
+                <!-- the invoice batch (§6.10 B): customer invoices sent (finalized first when a draft) or printed, each its result -->
+                <action><form-single name="SendSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'send'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Send"><submit confirmation="Send the selected customer invoices to their billing addresses?"/></default-field></field>
+                </form-single></action>
+                <action><form-single name="PrintSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'print'"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Print"><submit/></default-field></field>
+                </form-single></action>
+                <!-- the reason is the confirmation -->
+                <action>
+                    <dialog button-text="Hold" title="Hold the Selected Bills"/>
+                    <form-single name="HoldSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'hold'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="holdReasonEnumId"><default-field title="Reason"><drop-down allow-empty="false">
+                            <list-options list="holdReasons" key="${enumId}" text="${description}"/></drop-down></default-field></field>
+                        <field name="holdComment"><default-field title="Comment" required="true"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Hold Bills"><submit/></default-field></field>
+                    </form-single>
+                </action>
                 <!-- the reason is the confirmation -->
                 <action>
                     <dialog button-text="Cancel" title="Cancel the Selected Invoices"/>

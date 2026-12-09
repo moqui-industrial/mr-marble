@@ -1,7 +1,8 @@
 // The order screens' own logic (MR-Upgrade §5.4, §6.1, §6.2, §6.3, D10; plan/impl-orders.md): Order Detail's header band and the
 // kind of an order (SO, PO, a quote), the hold types a user may place, the purpose-bound creates of Find Order's and quick
 // create's dialogs (create#SalesOrder, create#Quote, create#PurchaseOrder), the entry row's line, the source of a line's
-// price and an operation key for a form. The rules are Mantle's: each write here is a Mantle service that checks its own
+// price and an operation key for a form; round 2's tier B (plan/impl-r2-tierb.md): a quote's lines and verbs, why an order or a
+// quote waits for an approval, and an order's shipments. The rules are Mantle's: each write here is a Mantle service that checks its own
 // permission and the order's organization. CC0 plus patent grant.
 
 const SALES_PURPOSE = "OrpSalesOrder"
@@ -27,7 +28,8 @@ function kindOf(orderHeader, part) {
     const customerInternal = isInternal(part?.customerPartyId)
     const sales = vendorInternal && !customerInternal
     const purchase = customerInternal && !vendorInternal && !!part?.vendorPartyId
-    const quote = purpose === QUOTE_PURPOSE
+    // a quote until it is placed: an accepted quote is a sales order (Mantle's find#Quotes never lists one once placed)
+    const quote = purpose === QUOTE_PURPOSE && !orderHeader?.placedDate
     return {
         kind: quote ? "Quote" : sales ? "SO" : purchase ? "PO" : "Order",
         purpose,
@@ -206,6 +208,19 @@ function partFields(orderId, orderPartSeqId, p) {
 // (requirePriceReason). Answers the new line's id, or null after an error.
 function addLine(p, kind, orderPart) {
     const orderId = text(p.orderId)
+    // a quote's line through store#QuoteLine at the revision the page read (the seller's price unless one is entered, with
+    // its reason)
+    if (kind?.quote) {
+        const stored = service("mantle.order.SalesQuoteServices.store#QuoteLine", {
+            orderId,
+            orderRevision: text(p.orderRevision),
+            productId: text(p.productId),
+            quantity: blank(p.quantity) ? null : p.quantity,
+            unitAmount: blank(p.unitAmount) ? null : p.unitAmount,
+            overrideReason: blank(p.unitAmount) ? null : text(p.priceOverrideReason)
+        })
+        return failed() ? null : stored.orderItemSeqId
+    }
     if (kind?.purchase && orderPart?.statusId === "OrderOpen") {
         const stored = service("mantle.order.PurchaseServices.store#PurchaseOrderItem", {
             orderId,
@@ -262,9 +277,9 @@ function orderOf(orderId) {
 // approval the credit check turned into a hold, and a supplier's warning, are warnings.
 function act(operation, p) {
     const orderId = text(p.orderId)
+    const found = orderOf(orderId)
+    if (!found || refuseQuote(found)) return null
     if (operation === "hold") {
-        const found = orderOf(orderId)
-        if (!found) return null
         if (!holdTypes(found.kind).some(option => option.key === text(p.holdTypeEnumId))) {
             ec.message.addError("Choose a hold type you may place")
             return null
@@ -324,18 +339,310 @@ function release(p) {
         releaseComment: comment
     })
 }
-// Clone: a direct sales order as a new draft of the user's (clone#SalesOrder), a purchase order as a new draft for the same
-// supplier (clone#PurchaseOrder), any other through clone#Order; answers the new order's id
+// Clone: a direct sales order as a new draft of the user's (clone#SalesOrder), a quote as a new draft quote (clone#Quote), a
+// purchase order as a new draft for the same supplier (clone#PurchaseOrder), any other through clone#Order; answers the new
+// order's id
 function clone(p) {
     const found = orderOf(p.orderId)
     if (!found) return null
     const {order, kind} = found
     const out = kind.salesPurpose
         ? service("mantle.order.SalesOrderServices.clone#SalesOrder", {orderId: order.orderId})
-        : kind.purchase && kind.noPurpose
-          ? service("mantle.order.PurchaseServices.clone#PurchaseOrder", {orderId: order.orderId})
-          : service("mantle.order.OrderServices.clone#Order", {baseOrderId: order.orderId})
+        : kind.quote
+          ? service("mantle.order.SalesQuoteIssueServices.clone#Quote", {orderId: order.orderId})
+          : kind.purchase && kind.noPurpose
+            ? service("mantle.order.PurchaseServices.clone#PurchaseOrder", {orderId: order.orderId})
+            : service("mantle.order.OrderServices.clone#Order", {baseOrderId: order.orderId})
     return failed() ? null : out.orderId
+}
+
+// ===== a quote is its own verbs' (round 2 tier B, plan/impl-r2-tierb.md) =====
+// The one guard of Order Detail's generic transitions (place, close, the old quote statuses, the part's and header's edits, lines
+// added outside the entry row): a quote not yet placed is refused with the quote's verbs named, as Mantle's own generic verbs
+// refuse it (SalesQuoteGuard.js). Answers true when refused.
+function refuseQuote(found) {
+    if (!found?.kind?.quote) return false
+    ec.message.addError(
+        "Order " + found.order.orderId + " is a quote: use its own actions (Propose, Send, Accept, Withdraw, Revise, Edit)"
+    )
+    return true
+}
+// A generic order service of Order Detail's for any order but a quote, with the request's parameters
+function generic(serviceName, p) {
+    const found = orderOf(p.orderId)
+    if (!found || refuseQuote(found)) return null
+    return service(serviceName, Object.assign({}, p))
+}
+
+// ===== the lines by the order's kind (round 2 tier B, plan/impl-r2-tierb.md) =====
+// A quote's lines are SalesQuoteServices' (store#QuoteLine, delete#QuoteLine: SALES_QUOTE_EDIT, the seller's scope, a draft, the
+// revision), every other order's the generic services with the price reason. Each answers null after an error.
+
+// A line changed in its row: a quote's through store#QuoteLine (an entered price only when it differs from the line's, with its
+// reason), any other's through update#OrderItem (the price reason required, the revision the page read)
+function updateLine(p) {
+    const found = orderOf(p.orderId)
+    if (!found) return null
+    if (!found.kind.quote)
+        return service(
+            "mantle.order.OrderServices.update#OrderItem",
+            Object.assign({}, p, {requirePriceReason: true, priceSource: null})
+        )
+    const item = ec.entity
+        .find("mantle.order.OrderItem")
+        .condition({orderId: found.order.orderId, orderItemSeqId: text(p.orderItemSeqId)})
+        .one()
+    if (!item) {
+        ec.message.addError("Line " + (p.orderItemSeqId || "") + " is not on quote " + found.order.orderId)
+        return null
+    }
+    const priceChanged = !blank(p.unitAmount) && toDecimal(p.unitAmount).compare(toDecimal(item.unitAmount ?? 0)) !== 0
+    const out = service("mantle.order.SalesQuoteServices.store#QuoteLine", {
+        orderId: found.order.orderId,
+        orderRevision: text(p.expectedOrderRevision),
+        orderItemSeqId: item.orderItemSeqId,
+        productId: text(p.productId) || item.productId,
+        quantity: blank(p.quantity) ? null : p.quantity,
+        unitAmount: priceChanged ? p.unitAmount : null,
+        overrideReason: priceChanged ? text(p.priceOverrideReason) : null,
+        itemDescription: p.itemDescription ?? item.itemDescription
+    })
+    return failed() ? null : out
+}
+// Back to the calculated price: a quote's line through store#QuoteLine, any other's through update#OrderItem
+function calcLine(p) {
+    const found = orderOf(p.orderId)
+    if (!found) return null
+    return found.kind.quote
+        ? service("mantle.order.SalesQuoteServices.store#QuoteLine", {
+              orderId: found.order.orderId,
+              orderRevision: text(p.expectedOrderRevision),
+              orderItemSeqId: text(p.orderItemSeqId),
+              useCalculatedPrice: "Y"
+          })
+        : service("mantle.order.OrderServices.update#OrderItem", {
+              orderId: found.order.orderId,
+              orderItemSeqId: text(p.orderItemSeqId),
+              useCalculatedPrice: true,
+              requireInventory: false,
+              expectedOrderRevision: text(p.expectedOrderRevision)
+          })
+}
+// A line deleted: a quote's through delete#QuoteLine at the revision the page read, any other's through delete#OrderItem
+function deleteLine(p) {
+    const found = orderOf(p.orderId)
+    if (!found) return null
+    return found.kind.quote
+        ? service("mantle.order.SalesQuoteServices.delete#QuoteLine", {
+              orderId: found.order.orderId,
+              orderRevision: text(p.expectedOrderRevision),
+              orderItemSeqId: text(p.orderItemSeqId)
+          })
+        : service("mantle.order.OrderServices.delete#OrderItem", {
+              orderId: found.order.orderId,
+              orderItemSeqId: text(p.orderItemSeqId)
+          })
+}
+
+// ===== a quote's verbs (MR-Upgrade §6.2 B; SalesQuoteServices, SalesQuoteIssueServices, SalesApprovalServices) =====
+// Each at the revision the page read (orderRevision), each checked in Mantle (SALES_QUOTE_EDIT, SALES_QUOTE_SEND, SALES_APPROVE,
+// the seller's scope, the status and the revision). Answers the service's result, or null after an error; Accept answers the
+// order it placed. A reason is the confirmation of Withdraw, Revise and Decline.
+const QUOTE_VERBS = {
+    update: {
+        service: "mantle.order.SalesQuoteServices.update#Quote",
+        fields: ["orderName", "validFromDate", "validThruDate", "otherPartyOrderId"]
+    },
+    propose: {service: "mantle.order.SalesQuoteServices.propose#Quote", fields: []},
+    requestApproval: {service: "mantle.order.SalesApprovalServices.request#QuoteApproval", fields: ["note"]},
+    decide: {
+        service: "mantle.order.SalesApprovalServices.decide#Quote",
+        fields: ["salesApprovalPolicyId", "decision", "reason", "operationKey"]
+    },
+    send: {service: "mantle.order.SalesQuoteIssueServices.send#Quote", fields: ["note", "operationKey"]},
+    withdraw: {service: "mantle.order.SalesQuoteIssueServices.withdraw#Quote", fields: ["reason"]},
+    revise: {service: "mantle.order.SalesQuoteIssueServices.revise#Quote", fields: ["reason"]},
+    accept: {
+        service: "mantle.order.SalesQuoteIssueServices.respond#Quote",
+        fields: ["otherPartyOrderId", "contactPartyId", "respondedDate", "operationKey"],
+        revisionless: true
+    },
+    decline: {
+        service: "mantle.order.SalesQuoteIssueServices.respond#Quote",
+        fields: ["reason", "contactPartyId", "respondedDate", "operationKey"],
+        revisionless: true
+    }
+}
+function quoteAct(action, p) {
+    const verb = QUOTE_VERBS[action]
+    if (!verb) {
+        ec.message.addError("No action " + action + " on a quote")
+        return null
+    }
+    const found = orderOf(p.orderId)
+    if (!found) return null
+    if (!found.kind.quote) {
+        ec.message.addError("Order " + found.order.orderId + " is not a quote")
+        return null
+    }
+    const parameters = {orderId: found.order.orderId}
+    if (!verb.revisionless) parameters.orderRevision = text(p.orderRevision)
+    for (const field of verb.fields) parameters[field] = blank(p[field]) ? null : p[field]
+    if (action === "accept" || action === "decline") parameters.responseType = action
+    if (action === "send") {
+        parameters.sendMode = "organization"
+        const recipients = p.recipientPartyIds
+        parameters.recipientPartyIds = blank(recipients)
+            ? []
+            : typeof recipients === "string"
+              ? recipients
+                    .split(",")
+                    .map(id => id.trim())
+                    .filter(Boolean)
+              : Array.from(recipients).map(String)
+    }
+    const out = service(verb.service, parameters)
+    if (failed()) return null
+    if (action === "accept")
+        ec.message.addMessage("Quote " + found.order.orderId + " accepted: the order is " + (out.outcome || out.statusId || ""))
+    if (action === "send" && out.failedCount)
+        ec.message.addMessage(out.failedCount + " of the recipients could not be sent to", "warning")
+    return out
+}
+
+// ===== the order's approval and its shipments (§6.2 B) =====
+// Why an order or a quote waits: each approval rule it meets at its revision, with its approver and state, and whether the
+// user may decide it (Mantle's get#Quote approval for a quote, get#SalesOrder's for a sales order placed or held); null when
+// nothing waits or the user may not read it in Sales. Read only; Approve decides a sales order's rules, a quote's are decided
+// here (decide#Quote).
+// Whether a seller of the order has a sales order rule in effect: without one nothing waits for a rule, and the order's Sales
+// read (get#SalesOrder, its lines, history and payments) is not made
+function orderRulesInEffect(orderId) {
+    const sellers = Array.from(
+        ec.entity.find("mantle.order.OrderPart").condition("orderId", orderId).selectField("vendorPartyId").disableAuthz().list()
+    )
+        .map(part => part.vendorPartyId)
+        .filter(Boolean)
+    if (!sellers.length) return false
+    return (
+        ec.entity
+            .find("mantle.sales.policy.SalesApprovalPolicy")
+            .condition("organizationPartyId", "in", Array.from(new Set(sellers)))
+            .condition("purposeEnumId", "SapOrder")
+            .conditionDate("fromDate", "thruDate", ec.user.nowTimestamp)
+            .disableAuthz()
+            .count() > 0
+    )
+}
+function approvalOf(orderId, kind, statusId) {
+    let approval = null
+    let quote = null
+    ec.message.pushErrors()
+    try {
+        if (kind?.quote) {
+            const found = ec.service.sync().name("mantle.order.SalesQuoteServices.get#Quote").parameters({orderId}).call()
+            approval = found?.approval || null
+            quote = found?.quoteFound ? found.quote : null
+        } else if (
+            kind?.sales &&
+            ["OrderPlaced", "OrderProcessing", "OrderHold"].includes(statusId) &&
+            orderRulesInEffect(orderId)
+        ) {
+            approval = ec.service
+                .sync()
+                .name("mantle.order.SalesOrderServices.get#SalesOrder")
+                .parameters({orderId})
+                .call()?.approval
+        }
+    } catch (error) {
+        approval = null
+    } finally {
+        ec.message.clearErrors()
+        ec.message.popErrors()
+    }
+    if (!approval) return quote ? {quote, rows: [], open: 0} : null
+    const rows = Array.from(approval.requirements || []).map(row => ({
+        salesApprovalPolicyId: row.salesApprovalPolicyId || (kind?.quote ? "default" : null),
+        ruleText: row.ruleText || "",
+        inputsText: row.inputsText || "",
+        approverText: row.approverText || "",
+        state: row.state,
+        stateText: row.stateText || row.state,
+        decidedText: [row.decidedByName, row.decidedText, row.reason].filter(Boolean).join(" · "),
+        canDecide: !!row.canDecide,
+        decideRefusal: row.decideRefusal || ""
+    }))
+    return {
+        quote,
+        gateOn: !!approval.gateOn,
+        canRequest: !!approval.canRequest,
+        rows,
+        open: rows.filter(row => row.state !== "approved").length
+    }
+}
+// What the user may do with a quote now, as Mantle says it (get#QuoteIssues: canPropose, canSend, canRespond, canWithdraw,
+// canRevise, the recipients, the standing issue), or {} for an order that is not a quote or one the user does not see in Sales
+function quoteCanOf(orderId, kind) {
+    if (!kind?.quote) return {}
+    let out = null
+    ec.message.pushErrors()
+    try {
+        out = ec.service.sync().name("mantle.order.SalesQuoteIssueServices.get#QuoteIssues").parameters({orderId}).call()
+    } catch (error) {
+        out = null
+    } finally {
+        ec.message.clearErrors()
+        ec.message.popErrors()
+    }
+    return out?.quoteFound ? out : {}
+}
+// What Approve does with the approval rules (approvalOf's), as Mantle decides it: an order of a Sales purpose (a direct sales
+// order, an accepted quote) is approved through approve#SalesOrder, which decides each open rule and refuses one the user may not
+// decide; any other through approve#Order, which refuses open rules only where its seller's approval setting is on (the gate).
+// {blocked: Approve is not offered, decides: the rules Approve decides, named in its confirmation}
+function approveState(approval, kind) {
+    const open = Array.from(approval?.rows || []).filter(row => row.state !== "approved")
+    if (!open.length || kind?.quote) return {blocked: false, decides: []}
+    if (kind?.noPurpose) return {blocked: !!approval.gateOn, decides: []}
+    return {blocked: open.some(row => !row.canDecide), decides: open.map(row => row.ruleText)}
+}
+// The shipments of an order (Marble's own find): each with its status, the parts it carries, its tracking numbers and its dates
+function shipmentsOf(orderId) {
+    const items = ec.entity
+        .find("mantle.shipment.ShipmentItemSource")
+        .condition("orderId", orderId)
+        .selectField("shipmentId,orderItemSeqId")
+        .list()
+    const ids = Array.from(new Set(Array.from(items).map(row => row.shipmentId))).filter(Boolean)
+    if (!ids.length) return []
+    return Array.from(
+        ec.entity.find("mantle.shipment.Shipment").condition("shipmentId", "in", ids).orderBy("-shipmentId").list()
+    ).map(shipment => {
+        const status = shipment.statusId
+            ? ec.entity.find("moqui.basic.StatusItem").condition("statusId", shipment.statusId).useCache(true).one()
+            : null
+        const type = shipment.shipmentTypeEnumId
+            ? ec.entity.find("moqui.basic.Enumeration").condition("enumId", shipment.shipmentTypeEnumId).useCache(true).one()
+            : null
+        const tracking = Array.from(
+            ec.entity
+                .find("mantle.shipment.ShipmentPackageRouteSeg")
+                .condition("shipmentId", shipment.shipmentId)
+                .selectField("trackingCode")
+                .list()
+        )
+            .map(row => row.trackingCode)
+            .filter(Boolean)
+        return {
+            shipmentId: shipment.shipmentId,
+            typeText: type?.description || shipment.shipmentTypeEnumId || "",
+            statusText: status?.description || shipment.statusId || "",
+            lineCount: Array.from(items).filter(row => row.shipmentId === shipment.shipmentId).length,
+            trackingText: Array.from(new Set(tracking)).join(", "),
+            shipDate: shipment.shipAfterDate || shipment.estimatedShipDate || null,
+            arrivalDate: shipment.estimatedArrivalDate || null
+        }
+    })
 }
 
 ;({
@@ -352,8 +659,18 @@ function clone(p) {
     purchaseOrder,
     addLine,
     act,
+    refuseQuote,
+    generic,
+    approveState,
+    quoteCanOf,
     place,
     approve,
     release,
-    clone
+    clone,
+    updateLine,
+    calcLine,
+    deleteLine,
+    quoteAct,
+    approvalOf,
+    shipmentsOf
 })
