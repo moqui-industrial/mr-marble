@@ -82,8 +82,10 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="updateContent"><service-call name="mantle.account.PaymentServices.update#PaymentContent"/>
         <default-response url="."/></transition>
-    <transition name="downloadContent" read-only="true"><parameter name="paymentContentId"/>
-        <actions><entity-find-one entity-name="mantle.account.payment.PaymentContent" value-field="paymentContent"/>
+    <transition name="downloadContent" read-only="true">
+        <parameter name="paymentId" required="true"/><parameter name="paymentContentId" required="true"/>
+        <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
+        <actions><set field="paymentContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('payment', 'mantle.account.payment.PaymentContent', 'paymentId', paymentId, {paymentContentId:paymentContentId})"/>
             <script>ec.web.sendResourceResponse(paymentContent.contentLocation)</script></actions>
         <default-response type="none"/>
     </transition>

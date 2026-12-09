@@ -54,6 +54,8 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="intlInvoiceLabel"/>
         <actions>
             <if condition="!shipmentId || !shipmentPackageSeqId || !shipmentRouteSegmentSeqId"><script>ec.web.sendError(404, 'ID not specified', null)</script><return/></if>
+            <!-- only a label of a shipment the user sees (template/basic/RecordContent.js) -->
+            <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('shipment', shipmentId)</script>
             <entity-find-one entity-name="mantle.shipment.ShipmentPackageRouteSeg" value-field="sprs"/>
             <if condition="retLabel == 'true'"><then>
                 <if condition="intlInvoiceLabel == 'true'"><then>

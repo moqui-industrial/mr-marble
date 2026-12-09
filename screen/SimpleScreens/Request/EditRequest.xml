@@ -73,9 +73,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateContent"><service-call name="mantle.request.RequestServices.update#RequestContent"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
-        <parameter name="requestContentId"/>
-        <actions><entity-find-one entity-name="mantle.request.RequestContent" value-field="requestContent"/>
-            <script>ec.web.sendResourceResponse(requestContent?.contentLocation)</script></actions>
+        <parameter name="requestId" required="true"/><parameter name="requestContentId" required="true"/>
+        <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
+        <actions><set field="requestContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('request', 'mantle.request.RequestContent', 'requestId', requestId, {requestContentId:requestContentId})"/>
+            <script>ec.web.sendResourceResponse(requestContent.contentLocation)</script></actions>
         <default-response type="none"/>
     </transition>
 

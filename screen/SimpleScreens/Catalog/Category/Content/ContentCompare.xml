@@ -15,13 +15,15 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         standalone="true" default-menu-include="false">
 
+    <parameter name="productCategoryId" required="true"/>
     <parameter name="productCategoryContentId" required="true"/>
     <parameter name="versionNameLhs"/>
     <parameter name="versionNameRhs"/>
 
     <actions>
         <set field="versionNameRhs" from="versionNameRhs || versionNameLhs"/>
-        <entity-find-one entity-name="mantle.product.category.ProductCategoryContent" value-field="productCategoryContent"/>
+        <!-- the record's own content, for a user who sees the record (template/basic/RecordContent.js) -->
+        <set field="productCategoryContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('category', 'mantle.product.category.ProductCategoryContent', 'productCategoryId', productCategoryId, {productCategoryContentId:productCategoryContentId})"/>
         <!-- a file of the record's own content folder only is read (Content.js owned, SEC-BAP-138) -->
         <set field="contentLib" from="ec.resource.script('component://mr-mantle/service/mantle/product/Content.js')"/>
         <set field="resourceRef" from="productCategoryContent != null &amp;&amp; contentLib.owned(productCategoryContent, contentLib.config({recordKind:'category'}))

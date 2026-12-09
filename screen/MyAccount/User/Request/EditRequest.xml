@@ -57,7 +57,9 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <entity-find entity-name="mantle.request.RequestContent" list="requestContentList">
                 <econdition field-name="requestContentId"/><econdition field-name="requestId"/></entity-find>
-            <if condition="!requestContentList.length"><return error="true" message="Content ${requestContentId} is not content of request ${requestId}"/></if>
+            <!-- compared again: a find whose conditions hold the whole primary key may answer the row by its key alone -->
+            <if condition="!requestContentList.length || requestContentList[0].requestId != requestId">
+                <script>throw new Error(`CONTENT_UNAVAILABLE: Content ${requestContentId} is not content of request ${requestId}`)</script></if>
             <script>ec.web.sendResourceResponse(requestContentList[0].contentLocation)</script>
         </actions>
         <default-response type="none"/>

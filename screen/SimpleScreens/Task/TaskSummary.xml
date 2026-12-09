@@ -144,9 +144,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateContent"><service-call name="mantle.work.WorkEffortServices.update#WorkEffortContent"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
-        <parameter name="workEffortContentId"/>
-        <actions><entity-find-one entity-name="mantle.work.effort.WorkEffortContent" value-field="workEffortContent"/>
-            <script>ec.web.sendResourceResponse(workEffortContent?.contentLocation)</script></actions>
+        <parameter name="workEffortId" required="true"/><parameter name="workEffortContentId" required="true"/>
+        <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
+        <actions><set field="workEffortContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('task', 'mantle.work.effort.WorkEffortContent', 'workEffortId', workEffortId, {workEffortContentId:workEffortContentId})"/>
+            <script>ec.web.sendResourceResponse(workEffortContent.contentLocation)</script></actions>
         <default-response type="none"/>
     </transition>
 
