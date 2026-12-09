@@ -16,7 +16,9 @@ along with this software (see the LICENSE.md file). If not, see
     packages from each provider that serves it (WarehouseTaskServices.get#ShipmentRates: the gateways, else the local rules;
     a provider that fails is named and the others shown), each with Buy, which buys the packages' labels for that carrier and
     method through request#PackageLabels (each package's request recorded before it is sent, so a timeout is asked about
-    before any second label is bought). One operation key a render. -->
+    before any second label is bought), then the return labels when the order's store asks for them (PsstGetReturnLabels),
+    and prints them as Pack Completed did: to the user's default network printer and locally through QZ on the pack
+    screen's next render. One operation key a render. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" standalone="true">
 
@@ -24,19 +26,34 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="buyLabels" begin-transaction="false">
         <actions>
-            <service-call name="mantle.shipment.WarehouseTaskServices.request#PackageLabels" out-map="labeled"
-                    in-map="{operationKey:operationKey, shipmentId:shipmentId, carrierPartyId:carrierPartyId || null,
-                        shipmentMethodEnumId:shipmentMethodEnumId || null, shippingGatewayConfigId:shippingGatewayConfigId || null,
-                        returnLabels:returnLabels == 'Y' ? 'Y' : null}"/>
             <script><![CDATA[
-                for (const row of Array.from(labeled?.result?.packages || [])) {
-                    const label = `Package ${row.shipmentPackageSeqId}`
-                    if (row.state === 'done' || row.state === 'skipped') ec.message.addMessage(`${label}: label ${row.trackingCode || ''}`.trim(), 'success')
-                    else if (row.state === 'unknown' || row.state === 'pending')
-                        ec.message.addMessage(`${label}: no answer yet (${row.reasonCode || row.state}); asked again before any new label is bought`, 'warning')
-                    else ec.message.addMessage(`${label}: ${row.reasonCode || ''} ${row.message || ''}`.trim(), 'warning')
+                // the labels, then the return labels when the store asks for them, each its own request#PackageLabels
+                const report = (labeled, kind) => {
+                    let done = 0
+                    for (const row of Array.from(labeled?.result?.packages || [])) {
+                        const label = `Package ${row.shipmentPackageSeqId}${kind}`
+                        if (row.state === 'done' || row.state === 'skipped') { done++; ec.message.addMessage(`${label}: label ${row.trackingCode || ''}`.trim(), 'success') }
+                        else if (row.state === 'unknown' || row.state === 'pending')
+                            ec.message.addMessage(`${label}: no answer yet (${row.reasonCode || row.state}); asked again before any new label is bought`, 'warning')
+                        else ec.message.addMessage(`${label}: ${row.reasonCode || ''} ${row.message || ''}`.trim(), 'warning')
+                    }
+                    return done
                 }
+                const buy = (returns) => ec.service.sync().name('mantle.shipment.WarehouseTaskServices.request#PackageLabels')
+                    .parameters({operationKey: operationKey + (returns ? ':return' : ''), shipmentId, carrierPartyId: carrierPartyId || null,
+                        shipmentMethodEnumId: shipmentMethodEnumId || null, shippingGatewayConfigId: shippingGatewayConfigId || null,
+                        returnLabels: returns ? 'Y' : null}).call()
+                labeledCount = report(buy(false), '')
+                if (!ec.message.hasError() && returnLabels == 'Y') report(buy(true), ' (return)')
             ]]></script>
+            <!-- print as Pack Completed did: to the default network printer, and locally (QZ) on the pack screen's next render -->
+            <if condition="labeledCount &amp;&amp; !ec.message.hasError()">
+                <if condition="networkPrinterId">
+                    <service-call name="mantle.shipment.ShipmentServices.print#ShipmentLabels" ignore-error="true" transaction="force-new"
+                            in-map="{shipmentId:shipmentId, networkPrinterId:networkPrinterId, returnLabels:returnLabels == 'Y'}"/>
+                </if>
+                <script>ec.web.sessionAttributes['qzPackShipment' + shipmentId] = 'true'</script>
+            </if>
         </actions>
         <default-response url=".."/><error-response url=".."/>
     </transition>
@@ -47,8 +64,17 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="rateRows" from="Array.from(rates?.rateRows || [])"/>
         <set field="providerErrors" from="Array.from(rates?.providerErrors || [])"/>
         <set field="labelKey" from="'label-' + ec.user.randomString(24)"/>
+        <!-- the store's return labels default and the user's default printer, as Pack Completed had them -->
+        <entity-find entity-name="mantle.product.store.ProductStoreSettingLookup" list="retLabelSettings" distinct="true">
+            <date-filter/><econdition field-name="shipmentId"/>
+            <econdition field-name="settingTypeEnumId" value="PsstGetReturnLabels"/>
+            <select-field field-name="settingValue"/>
+        </entity-find>
+        <set field="defaultGetReturnLabels" from="retLabelSettings.some(row =&gt; row.settingValue == 'true') ? 'Y' : null"/>
+        <set field="defaultNetworkPrinterId" from="ec.user.getPreference('Shipment.networkPrinterId.default')"/>
     </actions>
     <widgets>
+        <label text="Buy prints the labels to your default network printer${defaultNetworkPrinterId ? '' : ' (none set)'} and on this screen (QZ print)${defaultGetReturnLabels ? ', with return labels as the store asks' : ''}." type="p"/>
         <label text="${rates?.packageCount ?? 0} package(s), ${rates?.weighedCount ?? 0} weighed, ${rates?.totalWeight ?? 0} in all" type="p"/>
         <section-iterate name="ProviderErrors" list="providerErrors" entry="providerError"><widgets>
             <label text="${providerError.provider}: ${providerError.reasonCode} ${providerError.message || ''}" type="p" style="text-warning"/>
@@ -62,7 +88,8 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="chosen"><default-field title=""><display text="${chosen ? 'chosen' : ''}"/></default-field></field>
             <field name="buy"><default-field title="">
                 <link url="buyLabels" text="Buy" condition="canLabel" parameter-map="{shipmentId:shipmentId, operationKey:labelKey + ':' + (shippingGatewayConfigId || '') + ':' + (carrierPartyId || '') + ':' + (shipmentMethodEnumId || ''),
-                    carrierPartyId:carrierPartyId, shipmentMethodEnumId:shipmentMethodEnumId, shippingGatewayConfigId:shippingGatewayConfigId}"/>
+                    carrierPartyId:carrierPartyId, shipmentMethodEnumId:shipmentMethodEnumId, shippingGatewayConfigId:shippingGatewayConfigId,
+                    returnLabels:defaultGetReturnLabels, networkPrinterId:defaultNetworkPrinterId}"/>
             </default-field></field>
         </form-list>
         <label text="No rates: record the tracking code by hand (Tracking)." condition="!rateRows.length" type="p"/>

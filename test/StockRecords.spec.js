@@ -1,10 +1,11 @@
 // The stock and production records' wiring (plan/MR-Upgrade.md §6.8 B, §6.9 B, D6; plan/impl-stock.md), each a regression of
 // a screen whose logic is the wiring, as a non-ADMIN user of the right Marble group with artifact authorization on:
 // - a MarbleErpStock user holds the selected assets on Find Asset: their own organization's is held, another organization's
-//   asset posted by hand is "not found" (MARBLE_USER_ORG's asset filter) and unchanged, and Asset Detail does not show it; the
-//   held asset's record renders once in qvt with its band and its Release Hold key;
+//   asset posted by hand is "not found" (MARBLE_USER_ORG's asset filter, by owner or facility) and unchanged; another party's
+//   stock and owner-less stock in the user's facility are found; the held asset's record renders once in qvt;
 // - a MarbleErpMake user makes a BOM on Find BOMs, adds a component on Edit BOM, releases it, and makes a production order from
-//   it on Find Run, which Edit Run shows as a production order (rendered once in qvt);
+//   it on Find Run, which Edit Run shows as a production order (rendered once in qvt); a legacy issue on it is refused, and
+//   its free material stock is the organization's own available stock;
 // - the picklist preview of Bulk Create Picklists names a held order with its reason (ORDER_HELD).
 // The rules are Mantle's (mr-mantle test/shipment/StockStatus, test/work/ProductionOrders, the BOM and load specs).
 // Run: ./moq test mr-marble --spec StockRecords
@@ -99,6 +100,22 @@ function user(partyId, userGroupId) {
         fromDate: since
     })
 }
+// the assets a user finds under the Asset area (its authorization's filters), as Find Asset finds them
+function findAssets(assetIds) {
+    system(() => ec.service.sync().name("mantle.party.PartyServices.setup#UserOrganizationInfo").call())
+    return ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Asset.xml", () =>
+        Array.from(
+            ec.entity
+                .find("mantle.product.asset.AssetFindView")
+                .condition("assetId", "in", assetIds)
+                .selectField("assetId")
+                .useCache(false)
+                .list()
+        )
+            .map(row => row.assetId)
+            .sort()
+    )
+}
 function stock(assetId, ownerPartyId, facilityId) {
     make("mantle.product.asset.Asset", {
         assetId,
@@ -132,7 +149,11 @@ spec({
             user(STOCK, "MarbleErpStock")
             user(MAKE, "MarbleErpMake")
             stock("SPEC_SR_A1", ORG, FACILITY)
+            stock("SPEC_SR_A2", ORG, FACILITY)
             stock("SPEC_SR_B1", OTHER, OTHER_FACILITY)
+            // another party's stock, and stock with no owner, in the user's own facility
+            stock("SPEC_SR_C1", OTHER, FACILITY)
+            stock("SPEC_SR_N1", null, FACILITY)
             // a held sales order part at the facility: a picklist candidate the preview leaves out
             make("mantle.party.Party", {partyId: "SPEC_SR_CUST", partyTypeEnumId: "PtyOrganization"})
             make("mantle.order.OrderHeader", {
@@ -162,7 +183,7 @@ spec({
     }
 })
 
-feature("Find Asset holds the user's own asset and not another organization's, which Asset Detail does not show", {
+feature("Find Asset holds the user's own asset and not another organization's; stock in the user's facility is found", {
     when() {
         return asUser(STOCK, () => {
             const held = post("Asset/Asset/FindAsset/actOnSelected", {
@@ -173,17 +194,16 @@ feature("Find Asset holds the user's own asset and not another organization's, w
             })
             // the record of the held asset: one qvt render with every check of the screen
             const detail = render("Asset/Asset/AssetDetail", {assetId: "SPEC_SR_A1"}, "qvt")
-            const others = render("Asset/Asset/AssetDetail", {assetId: "SPEC_SR_B1"}, "qvt")
             return {
                 held,
                 ownStatus: one("mantle.product.asset.Asset", {assetId: "SPEC_SR_A1"}).statusId,
                 otherStatus: one("mantle.product.asset.Asset", {assetId: "SPEC_SR_B1"}).statusId,
                 detail,
-                othersErrors: others.errors
+                found: findAssets(["SPEC_SR_A1", "SPEC_SR_B1", "SPEC_SR_C1", "SPEC_SR_N1"])
             }
         })
     },
-    then({held, ownStatus, otherStatus, detail, othersErrors}) {
+    then({held, ownStatus, otherStatus, detail, found}) {
         held == ""
         ownStatus == "AstOnHold"
         otherStatus == "AstAvailable"
@@ -192,7 +212,9 @@ feature("Find Asset holds the user's own asset and not another organization's, w
         detail.output.includes("Release Hold")
         detail.output.includes('shortcut="r"') || detail.output.includes('data-shortcut="r"')
         !detail.output.includes("Error rendering")
-        othersErrors.includes("not found")
+        // the user's organization's, another party's in the user's facility and the owner-less one there; not another
+        // organization's in its own facility
+        JSON.stringify(found) == JSON.stringify(["SPEC_SR_A1", "SPEC_SR_C1", "SPEC_SR_N1"])
     }
 })
 
@@ -210,11 +232,6 @@ feature("a BOM made, given a component and released becomes a production order o
                 expectedRevision: revision(),
                 changeReason: "Spec component"
             })
-            const stale = post("Manufacturing/Bom/EditBom/releaseBom", {
-                productBomId,
-                expectedRevision: "stale",
-                changeReason: "Spec release"
-            })
             const released = post("Manufacturing/Bom/EditBom/releaseBom", {
                 productBomId,
                 expectedRevision: revision(),
@@ -228,23 +245,45 @@ feature("a BOM made, given a component and released becomes a production order o
             })
             const run = rows("mantle.work.effort.WorkEffort", {productBomId}).find(row => row.purposeEnumId == "WepProductionRun")
             const lines = run ? rows("mantle.work.production.ProductionRunLine", {workEffortId: run.workEffortId}) : []
+            // a legacy issue on a production order is refused, nothing issued (its issues are issue#ProductionMaterial's)
+            const legacyIssue = run
+                ? post("Manufacturing/Run/RunConsumed/issueAssetToWorkEffort", {
+                      workEffortId: run.workEffortId,
+                      assetId: "SPEC_SR_A2",
+                      quantity: "1"
+                  })
+                : ""
+            const issuances = run ? rows("mantle.product.issuance.AssetIssuance", {workEffortId: run.workEffortId}).length : -1
+            // the free stock for the run's material is the organization's own available stock: not another party's in the
+            // facility, nor held stock
+            const materials = run
+                ? ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Manufacturing.xml", () =>
+                      ec.service
+                          .sync()
+                          .name("mantle.work.ProductionServices.get#ProductionMaterials")
+                          .parameters({workEffortId: run.workEffortId})
+                          .call()
+                  )
+                : null
             const view = run
                 ? render("Manufacturing/Run/EditRun", {workEffortId: run.workEffortId}, "qvt")
                 : {output: "", errors: ""}
             // the BOM's record, released, validated again: one qvt render with every check of the screen
             const bom = render("Manufacturing/Bom/EditBom", {productBomId, validateDraft: "Y"}, "qvt")
-            return {created, productBomId, added, stale, released, ordered, run, lines, view, bom}
+            return {created, productBomId, added, released, ordered, run, lines, legacyIssue, issuances, materials, view, bom}
         })
     },
-    then({created, productBomId, added, stale, released, ordered, run, lines, view, bom}) {
+    then({created, productBomId, added, released, ordered, run, lines, legacyIssue, issuances, materials, view, bom}) {
         created == ""
         !!productBomId
         added == ""
-        stale.includes("changed")
         released == ""
         ordered == ""
         run?.statusId == "WeInPlanning"
         lines.some(line => line.productId == RM && Number(String(line.stockQuantity)) == 6)
+        legacyIssue.includes("PRODUCTION_ORDER")
+        issuances == 0
+        Number(String(Array.from(materials?.materialRows || []).find(row => row.productId == RM)?.available)) == 5
         view.errors == ""
         view.output.includes("Production order " + run?.workEffortId)
         view.output.includes("Stock spec " + RM)

@@ -27,7 +27,8 @@ along with this software (see the LICENSE.md file). If not, see
         - the cost and owner correction re-posts the asset's ledger history: shown and run only with ACCOUNTING_POSTED_EDIT, the
           posted-ledger tools' permission (D12);
         - a fixed asset's depreciation settings have no Mantle service yet (fixed assets are Accounting's, §3 Out of scope):
-          Mantle's update#Asset with those fields only, after the asset is found as the user (its organization's filter).
+          Mantle's update#Asset with those fields only, with ACCOUNTING_POSTED_EDIT, after the asset is found as the user (its
+          organization's filter) at the stamp the form read; the cost correction's new owner is one of the user's organizations.
         The asset is read as the user (MARBLE_USER_ORG's asset filter): another organization's asset is not found. -->
 
     <transition name="changeStatus">
@@ -49,9 +50,15 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <transition name="updateDepreciation">
         <actions>
-            <!-- found as the user first: a write by key is not filtered -->
+            <!-- the book of a fixed asset: the posted-ledger permission, as the cost correction; found as the user first (a
+                write by key is not filtered), at the stamp the form read -->
+            <if condition="!ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')">
+                <return error="true" message="PERMISSION_DENIED: A fixed asset's depreciation settings need the posted-ledger permission"/></if>
             <entity-find-one entity-name="mantle.product.asset.Asset" value-field="visibleAsset"/>
             <if condition="visibleAsset == null"><return error="true" message="RECORD_UNAVAILABLE: Asset ${assetId} is not available"/></if>
+            <if condition="expectedLastUpdatedStamp &amp;&amp; ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js').ms(visibleAsset.lastUpdatedStamp)
+                    != ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js').ms(expectedLastUpdatedStamp)">
+                <return error="true" message="RECORD_CHANGED: Asset ${assetId} was changed by someone else; open it again"/></if>
             <if condition="['AstTpInventory', 'AstTpSupplies'].includes(visibleAsset.assetTypeEnumId)">
                 <return error="true" message="NOT_FIXED_ASSET: Asset ${assetId} is stock, not a fixed asset"/></if>
             <service-call name="mantle.product.AssetServices.update#Asset"
@@ -66,6 +73,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <return error="true" message="PERMISSION_DENIED: Correcting an asset's cost re-posts its ledger history and needs the posted-ledger permission"/></if>
             <entity-find-one entity-name="mantle.product.asset.Asset" value-field="visibleAsset"/>
             <if condition="visibleAsset == null"><return error="true" message="RECORD_UNAVAILABLE: Asset ${assetId} is not available"/></if>
+            <!-- a new owner is one of the user's organizations -->
+            <if condition="ownerPartyId &amp;&amp; ownerPartyId != visibleAsset.ownerPartyId &amp;&amp; !Array.from(ec.user.context.userOrgIds || []).includes(ownerPartyId)">
+                <return error="true" message="OWNER_UNAVAILABLE: Organization ${ownerPartyId} is not one of yours"/></if>
             <service-call name="mantle.product.AssetServices.update#AssetAcquireCost"
                     in-map="{assetId:assetId, acquireCost:acquireCost, ownerPartyId:ownerPartyId || null}"/>
         </actions>
@@ -85,7 +95,6 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="findTransactionEntry"><default-response url="//${appRoot}/Accounting/Transaction/FindTransactionEntry"/></transition>
     <transition name="editTransaction"><default-response url="//${appRoot}/Accounting/Transaction/EditTransaction"/></transition>
 
-    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <actions>
         <service-call name="mantle.product.AssetServices.get#AssetDisplayInfo" in-map="context" out-map="context"/>
@@ -172,9 +181,10 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </widgets></section>
             </container-dialog>
-            <container-dialog id="DepreciationDialog" button-text="Depreciation" condition="!isStock">
+            <container-dialog id="DepreciationDialog" button-text="Depreciation" condition="!isStock &amp;&amp; canPostedEdit">
                 <form-single name="EditDepreciation" map="asset" transition="updateDepreciation">
                     <field name="assetId"><default-field><hidden/></default-field></field>
+                    <field name="expectedLastUpdatedStamp" from="expectedLastUpdatedStamp"><default-field><hidden/></default-field></field>
                     <field name="depreciationTypeEnumId"><default-field title="Depreciation Type">
                         <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                             <set field="enumTypeId" value="DepreciationType"/><set field="allowEmpty" value="true"/></widget-template-include>
@@ -189,9 +199,13 @@ along with this software (see the LICENSE.md file). If not, see
                 <form-single name="UpdateAssetAcquireCost" transition="updateAssetAcquireCost" map="asset">
                     <field name="assetId"><default-field><hidden/></default-field></field>
                     <field name="acquireCost"><default-field><text-line size="10" format="#,##0.00##"/></default-field></field>
-                    <field name="ownerPartyId"><default-field title="Owner Party">
-                        <drop-down><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
-                    </default-field></field>
+                    <field name="ownerPartyId"><default-field title="Owner"><drop-down>
+                        <entity-options key="${partyId}" text="PartyNameTemplate">
+                            <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                <econdition field-name="partyId" operator="in" from="ec.user.context.userOrgIds || []"/>
+                                <order-by field-name="organizationName"/></entity-find></entity-options>
+                    </drop-down></default-field></field>
                     <field name="submitButton"><default-field title="Correct"><submit confirmation="Re-post this asset's ledger history?"/></default-field></field>
                 </form-single>
             </container-dialog>

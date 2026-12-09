@@ -46,6 +46,28 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="//${appRoot}/Manufacturing/Run/EditRun" parameter-map="{workEffortId:workEffortId}"/>
         <error-response url="."/>
     </transition>
+    <!-- the released BOMs of a product, for New Run's BOM choice (find#Boms: the method organization's) -->
+    <transition name="getReleasedBoms">
+        <parameter name="productId"/>
+        <actions>
+            <script><![CDATA[
+                let options = []
+                if (productId) {
+                    ec.message.pushErrors()
+                    try {
+                        const found = ec.service.sync().name('mantle.product.BomServices.find#Boms').parameters({productId}).call()
+                        options = Array.from(found?.bomRows || []).filter(row => row.lastReleaseDate)
+                            .map(row => ({value: row.productBomId, label: row.productBomId + ' · ' + row.methodCode + (row.bomName ? ' · ' + row.bomName : '')}))
+                    } finally {
+                        ec.message.clearErrors()
+                        ec.message.popErrors()
+                    }
+                }
+                ec.web.sendJsonResponse(options)
+            ]]></script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
     <transition name="transitionRun">
         <actions>
             <service-call name="mantle.work.ProductionServices.transition#ProductionOrder" out-map="moved"

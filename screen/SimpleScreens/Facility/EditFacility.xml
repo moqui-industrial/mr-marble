@@ -27,12 +27,12 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <service-call name="mantle.facility.FacilityServices.store#Facility"
                     in-map="{facilityId:facilityId, facilityName:facilityName, facilityTypeEnumId:facilityTypeEnumId,
-                        parentFacilityId:parentFacilityId || null, clearParent:!parentFacilityId, ownerPartyId:ownerPartyId,
+                        parentFacilityId:parentFacilityId || null, clearParent:clearParent == 'Y', ownerPartyId:ownerPartyId,
                         openedDate:openedDate || null, closedDate:closedDate || null, description:description,
                         defaultDaysToShip:defaultDaysToShip || null, changeReason:changeReason || null}"/>
             <script><![CDATA[
-                const core = ['facilityName', 'facilityTypeEnumId', 'parentFacilityId', 'ownerPartyId', 'openedDate', 'closedDate',
-                    'description', 'defaultDaysToShip', 'changeReason']
+                const core = ['facilityName', 'facilityTypeEnumId', 'parentFacilityId', 'clearParent', 'ownerPartyId', 'openedDate',
+                    'closedDate', 'description', 'defaultDaysToShip', 'changeReason']
                 contactFields = Object.fromEntries(Object.keys(ec.web?.requestParameters || {}).filter(name => !core.includes(name))
                     .map(name => [name, context[name]]))
                 contactFields.facilityId = facilityId
@@ -160,7 +160,8 @@ along with this software (see the LICENSE.md file). If not, see
 
                     <field name="description"><default-field><text-area cols="60" rows="4"/></default-field></field>
 
-                    <field name="changeReason"><default-field title="Reason" tooltip="Required when the owner changes"><text-line size="40"/></default-field></field>
+                    <field name="clearParent"><default-field title=""><check><option key="Y" text="Remove the parent facility"/></check></default-field></field>
+                <field name="changeReason"><default-field title="Reason" tooltip="Required when the owner changes"><text-line size="40"/></default-field></field>
                     <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
 
                     <field-layout>

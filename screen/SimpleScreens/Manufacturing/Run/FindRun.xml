@@ -21,6 +21,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="../EditRun"/></transition>
     <!-- New Run from a released BOM: template/work/ProductionOrder.xml -->
     <transition-include name="createProductionOrder" location="component://mr-marble/template/work/ProductionOrder.xml"/>
+    <transition-include name="getReleasedBoms" location="component://mr-marble/template/work/ProductionOrder.xml"/>
     <transition name="runDetail"><default-response url="../EditRun"/></transition>
 
     <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
@@ -67,7 +68,9 @@ along with this software (see the LICENSE.md file). If not, see
                                 <dynamic-options transition="getFacilityList" server-search="true" min-length="0"
                                         parameter-map="{facilityTypeEnumId:'FcTpLine,FcTpPlant,FcTpWarehouse', parentFacilityId:parentFacilityId}"/></drop-down>
                             </default-field></field>
-                            <field name="productBomId"><default-field title="BOM" tooltip="The product's main released BOM when empty"><text-line size="20"/></default-field></field>
+                            <field name="productBomId"><default-field title="BOM" tooltip="The product's main released BOM when empty">
+                                <drop-down allow-empty="true"><dynamic-options transition="getReleasedBoms" server-search="false">
+                                    <depends-on field="productId"/></dynamic-options></drop-down></default-field></field>
                             <field name="estimatedStartDate"><default-field title="Start"><date-time/></default-field></field>
                             <field name="estimatedCompletionDate"><default-field title="Due"><date-time/></default-field></field>
                             <field name="workEffortName"><default-field title="Name"><text-line size="40"/></default-field></field>

@@ -37,7 +37,12 @@ along with this software (see the LICENSE.md file). If not, see
                     workEffortName:workEffortName, estimatedStartDate:estimatedStartDate || null,
                     estimatedCompletionDate:estimatedCompletionDate || null}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateRun"><service-call name="update#mantle.work.effort.WorkEffort"/><default-response url="."/></transition>
+    <transition name="updateRun"><actions>
+            <!-- a production order (made from a released BOM) changes only through Mantle's production services, on Edit Run -->
+            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
+            <if condition="guardRun?.productBomId"><return error="true"
+                    message="PRODUCTION_ORDER: Run ${workEffortId} is a production order; issue, return and receive on its Production Run page"/></if>
+            <service-call name="update#mantle.work.effort.WorkEffort" in-map="context" out-map="context"/></actions><default-response url="."/></transition>
     <transition name="cloneWorkEffort"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"/>
         <default-response url="."/></transition>
 

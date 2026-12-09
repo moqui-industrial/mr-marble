@@ -20,7 +20,12 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="productId"/>
 
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
-    <transition name="issueAnyAssetToWorkEffort"><service-call name="mantle.product.AssetServices.issue#AnyAssetToWorkEffort"/>
+    <transition name="issueAnyAssetToWorkEffort"><actions>
+            <!-- a production order (made from a released BOM) changes only through Mantle's production services, on Edit Run -->
+            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
+            <if condition="guardRun?.productBomId"><return error="true"
+                    message="PRODUCTION_ORDER: Run ${workEffortId} is a production order; issue, return and receive on its Production Run page"/></if>
+            <service-call name="mantle.product.AssetServices.issue#AnyAssetToWorkEffort" in-map="context" out-map="context"/></actions>
         <default-response url=".."/></transition>
 
     <widgets>

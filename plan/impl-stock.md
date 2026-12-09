@@ -6,12 +6,13 @@ and the new BOM screen. Branch `mru/stock` in mr-marble and mr-mantle.
 
 ## What was built
 
-**Assets by organization.** `MARBLE_USER_ORG` gains Marble's own asset filter (`MARBLE_USER_ORG_AST`, an asset by its
-owner; Mantle filters no asset). Every view that joins Asset either aliases its owner (the asset views) or joins it as an
-optional member without the owner (return, party, container, lot views), which `allowMissingAlias` drops, so no view breaks
-as the Facility filter would have. Stock another party owns in the user's own warehouse is not listed (Mantle's stock
-services still reach it by the facility). `MarbleAccess` keeps the filter apart from `MANTLE_USER_ORG`'s terms. Find Asset's
-queues are counted again.
+**Assets by organization.** `MARBLE_USER_ORG` gains Marble's own asset filter (`MARBLE_USER_ORG_AST`; Mantle filters no
+asset): its owner is one of the user's organizations, or its facility is one of theirs, as Mantle's `StockScope.js`
+`assetAllowed` reads it, so another party's stock and owner-less stock in the user's own warehouse are seen. The facilities
+are a new `filterFacilityIds` of Mantle's `setup#UserOrganizationInfo` (the organizations' facilities and the owner-less ones
+below them). Every view that joins Asset either aliases both fields (the asset views) or joins it as an optional member
+without them (return, party, container, lot views), which `allowMissingAlias` drops, so no view breaks as the Facility filter
+would have. `MarbleAccess` keeps the filter apart from `MANTLE_USER_ORG`'s terms. Find Asset's queues are counted again.
 
 **Stock status (Mantle).** `WarehouseTaskServices.change#StockStatus`: hold available stock, release a hold, quarantine
 available or held stock, by its status flow, the reason on the audited status (required to hold or quarantine), STOCK_ADJUST,
@@ -88,17 +89,32 @@ collapsed; a legacy run keeps its forms and tabs, its band naming that its issue
   the first row's text on every row.
 - `m-record-band`, `m-action-row` still have no CSS.
 
+## After review
+
+- A production order is refused by the legacy run transitions (Run Products, Assets Consumed, Assets Produced, Consume and
+  Produce dialogs, and Edit Run's `updateRun`: PRODUCTION_ORDER), whose tabs are left out of its menu: Mantle's legacy issue
+  would post to COGS and skip the run's lines, lifecycle and revision.
+- The asset filter takes the facility (above). Depreciation settings need ACCOUNTING_POSTED_EDIT and post the stamp; the cost
+  correction's new owner is one of the user's organizations.
+- Buy in Rates & Labels buys the return labels when the order's store asks (PsstGetReturnLabels) and prints to the user's
+  default network printer and locally through QZ, as Pack Completed did.
+- New Run's BOM is a choice of the product's released BOMs; Bulk Create Picklists carries the preview's pick-location option
+  into the create; Edit Facility removes the parent only when asked; `change#StockStatus` leaves the reservations to Mantle's
+  SECA.
+
 ## Tests
 
 - mr-mantle `test/shipment/StockStatus.spec.js` (new): hold with a reason and release, a retry, a key conflict, a stale
   stamp, HELD_STOCK, PERMISSION_DENIED for a mover, another organization's asset, the batch. 3 of 3, 0.46 s.
-  `test/product/WarehouseTraceability.spec.js`: a feature for `update#Container`. 12 of 12.
+  `test/product/WarehouseTraceability.spec.js`: a feature for `update#Container` (another organization's refused, a field
+  left out kept). `test/party/UserOrganizationFacilities.spec.js` (new): `filterFacilityIds`. 16 of 16.
 - mr-marble `test/StockRecords.spec.js` (new, regression, as MarbleErpStock and MarbleErpMake with authz on): Find Asset's
-  hold of an own and another organization's asset, Asset Detail rendered once in qvt; a BOM made, a component added, a stale
-  release refused, released, made into a production order shown by Edit Run, Edit BOM rendered once in qvt; the picklist
-  preview's ORDER_HELD. 3 of 3, about 1 s.
-- With MarbleAccess, ListAccess, FindWorkQueues, ReceivePurchase, RecordCodes: 24 of 24 (mr-marble feature time 4.7 s of 5
-  under the machine's load).
+  hold of an own and another organization's asset, another party's and owner-less stock in the user's facility found,
+  Asset Detail rendered once in qvt; a BOM made, a component added, released, made into a production order shown by Edit
+  Run, a legacy issue on it refused with nothing issued, its free material stock the organization's own, Edit BOM rendered
+  once in qvt; the picklist preview's ORDER_HELD. 3 of 3, about 0.9 s.
+- With MarbleAccess, ListAccess, FindWorkQueues, ReceivePurchase after the merge of master: 22 of 22 (mr-marble feature
+  time 3.6 s of 5).
 - `moqui lint --screens`: no new flagged site, XSD warning or shortcut warning against master.
 - Looked at: `moqui tui --snapshot` at 132×43 and 80×24 of Asset Detail, Find Asset, Meter Readings, Assignments, Edit
   Facility, Find BOMs, Edit BOM, Find Run, Edit Run (legacy), Pick Location Moves, Pack Shipment, Shipment Packages, Picklist
