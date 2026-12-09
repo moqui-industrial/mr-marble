@@ -5,7 +5,7 @@
 // screen does not offer it for, and refuses another organization's record posted by hand as not found (as a
 // MarbleErpMoney or MarbleErpStock user of one organization, authorization on); a finalize of an invoice with a long id
 // passes its operation key; another organization's shipment is in no queue count. One qvt render of Find Invoice and one
-// of Find Shipment.
+// of Find Shipment, and one html render of Find Task.
 // Run: ./moq test mr-marble --spec FindWorkQueues
 const webroot = "component://webroot/screen/webroot.xml"
 // the invoices are of john.doe's organization, the shipments of the spec's, whose agent the Stock user is
@@ -433,3 +433,20 @@ feature(
         }
     }
 )
+
+// Find Task's list ends with a totals row (show-total), which runs no row-actions, so the Assigned cell has no list of its
+// own there (it failed with "cannot read property 'map' of null"). One html render of Find Task, on the demo tasks.
+feature("Find Task renders its list and its totals row", {
+    when() {
+        const out = sys(() =>
+            ec.screen.makeTest().rootScreen(webroot).renderMode("html").render("apps/marble/Task/FindTask", {}, null)
+        )
+        const errors = Array.from(out.errorMessages || []).join(" | ")
+        return {status: out.status, errors, output: String(out.output || "")}
+    },
+    then({status, errors, output}) {
+        status == 200
+        errors == ""
+        !output.includes("Exception in render") && !output.includes("Error rendering")
+    }
+})
