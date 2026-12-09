@@ -51,6 +51,9 @@ spec({
             if (ec.entity.find("mantle.order.OrderHeader").condition("orderId", ORDER).count() === 0) {
                 ec.service.sync().name("create#mantle.order.OrderHeader").parameters({ orderId: ORDER, statusId: "OrderOpen",
                     currencyUomId: "USD", entryDate: ec.user.nowTimestamp }).call()
+                // a part: an order is seen through its parts (the Marble filters are on OrderPart; template/basic/RecordContent.js)
+                ec.service.sync().name("create#mantle.order.OrderPart").parameters({ orderId: ORDER, orderPartSeqId: "01",
+                    statusId: "OrderOpen" }).call()
                 ec.service.sync().name("create#mantle.order.OrderEmailMessage").parameters({ orderId: ORDER, emailMessageId: OWN }).call()
             }
         })

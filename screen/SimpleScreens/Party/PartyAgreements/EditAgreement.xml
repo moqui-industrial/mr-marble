@@ -35,9 +35,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateContent"><service-call name="mantle.party.AgreementServices.update#AgreementContent"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
-        <parameter name="agreementContentId"/>
-        <actions><entity-find-one entity-name="mantle.party.agreement.AgreementContent" value-field="agreementContent"/>
-            <script>ec.web.sendResourceResponse(agreementContent?.contentLocation)</script></actions>
+        <parameter name="agreementId" required="true"/><parameter name="agreementContentId" required="true"/>
+        <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
+        <actions><set field="agreementContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('agreement', 'mantle.party.agreement.AgreementContent', 'agreementId', agreementId, {agreementContentId:agreementContentId})"/>
+            <script>ec.web.sendResourceResponse(agreementContent.contentLocation)</script></actions>
         <default-response type="none"/>
     </transition>
 

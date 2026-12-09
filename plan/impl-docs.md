@@ -87,6 +87,66 @@ Quick Search's grant in `MarbleErpApp` moved from `ZmeMarbleErpSetupData.xml` (s
 Dec 5) from `SimpleScreensSetupData.xml` to the new seed file `SimpleScreensDocumentData.xml`, so a database made before
 gets both on its next seed load (docs/Upgrading.md).
 
+## Record content downloads (a fix, branch `mru/content`)
+
+A reviewer found that the record screens' `downloadContent` transitions streamed the file of a content row found by its
+own id alone (`entity-find-one`), with no check that it belonged to the record on screen; the parent screens' refusal in
+`always-actions` does not stop a transition's own actions, a request that left the parent id out skipped it, and no
+entity filter covers the content entities. Now `template/basic/RecordContent.js`:
+
+- `content(kind, entity, parentField, parentId, childKeys)`: the parent id is required (also a required transition
+  parameter, so a request without it is a 400); the parent is found as the user, with the Marble filters (invoice,
+  payment, order part, shipment, party, agreement, product, category, asset) and Mantle's rule where the filters have
+  none: a task only a `WetTask` (WorkEffort has no organization filter and its content is also runs', projects' and
+  maintenance's), by `get#TaskAccess` and `RecordScope.taskHidden`; a request and a party by `RecordScope`; a payment
+  method of an internal organization (a bank account's documents) only when the owner is one of the user's organizations
+  (`filterOrgIds`; the ADMIN group, every one), another party's by the party rule; an asset maintenance by its asset.
+  Then the content row by the parent's id and its own, each field compared again (a find whose conditions hold the whole
+  primary key answers by the key alone: the first spec run served another party's file that way), a timestamp key by its
+  milliseconds. Every refusal throws (`RECORD_UNAVAILABLE`, `CONTENT_UNAVAILABLE`).
+- `requireParent(kind, id)` for the mail and label transitions, which were scoped by the parent's id but did not check
+  the parent itself; `wikiBlog(id)`, a blog's image only for a user who may view its page (`get#WikiPageAccess`).
+- An order is seen through its parts (the filters are on `OrderPart`), so an order with no part is refused to everyone,
+  ADMIN too; no screen makes one (Mantle's order services always make a part). `PartyEmailBody`'s fixture order had none
+  and now has one.
+
+Changed: `downloadContent` of Task Summary, Edit Request, Edit Party, Edit Payment Method, Edit Agreement, Edit Payment,
+Edit Invoice, Order Detail, Shipment Detail, Edit Asset Maintenance and the product and category Content List and Content
+Detail; the Content Detail and Content Compare screens' own reads (they show a content's text); `EmailMessage` and
+`sendEmailMessage` of Edit Invoice, Order Detail, Shipment Detail and Party Emails; `getShipmentLabel`
+(`template/shipment/ShipmentTransitions.xml`); Edit Wiki Blog's `downloadSmallImage`; My Account's request download
+(`requestId` now required, the request compared again; it already threw for a request not the user's).
+
+Checked and left: Payment Method Files (the earlier fix); the wiki attachment (`get#WikiPageAttachment` asks
+`get#WikiPageAccess`); the RMA print (`get#ReturnAuthorizationPrint`: `RETURN_POLICY_EDIT` and the return's
+organization); the `*.pdf` transitions, which render print screens that read their record under the screen's filters;
+the `sendTextResponse`/`sendJsonResponse` transitions of `template/`, which answer choice lists and computed values
+(prices, weights, GL accounts), not stored content.
+
+Tests: `test/RecordContent.spec.js` (new, as a MarbleErpFull user of one organization: on Edit Party and Edit Invoice
+another record's content with the user's own parent refused `CONTENT_UNAVAILABLE`, another organization's record refused
+`RECORD_UNAVAILABLE`, no parent id a 400, the own record's content served; through Task Summary a work effort that is no
+task refused; another organization's bank account document refused and the own one served). With PartyEmailBody,
+WorkProjects, MyAccountRecords and the specs of the changed screens (EditPartySecurity, PartyReturnRecords,
+MyAccountUpdate, MoneyRecords, OrderDetailActions, ReceivePurchase, ProductContentLocation, CatalogPrices, StockRecords,
+RecordPeek, FindOrderQueues, ListAccess, WikiPage): all passed. `lint --screens`: exit 0, no key that never acts.
+
+**For the security map** (mr-boss `docs/security/Attack-Surface-Apps-BOSS.md`, Marble ERP section, after "Payment method
+files"; to be forwarded):
+
+> **Record files and mail.** A Marble record screen's file download (`downloadContent` of Task Summary, Edit Request,
+> Edit Party, Edit Payment Method, Edit Agreement, Edit Payment, Edit Invoice, Order Detail, Shipment Detail, Edit Asset
+> Maintenance and the catalog's content screens, and the Content Detail and Compare reads), its mail (`EmailMessage`,
+> `sendEmailMessage` of Edit Invoice, Order Detail, Shipment Detail and Party Emails), a shipment's label
+> (`getShipmentLabel`) and a wiki blog's image go through `mr-marble/template/basic/RecordContent.js`: the parent's id is
+> a required parameter; the parent is found as the user (the `MARBLE_USER_ORG` filters), or by Mantle's rule where no
+> filter covers it (a task, only a `WetTask`, by `get#TaskAccess` and the hidden rule; a request and a party by
+> `RecordScope`; an internal organization's payment method only for a user of that organization, another party's by the
+> party rule; a maintenance by its asset; a blog by `get#WikiPageAccess`); the content row is found by the parent's id
+> and its own, each field compared again, since a find holding the whole primary key answers by the key alone; each
+> refusal throws, as an `always-actions` refusal does not stop an explicit transition's actions and a request without
+> the parent's id skipped it. The content entities are in no filter set. mr-marble `test/RecordContent.spec.js`.
+
 ## Tests
 
 - `moqui lint --screens`: the shortcut check reports 0 keys that never act.

@@ -165,9 +165,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateContent"><service-call name="mantle.party.PartyServices.update#PartyContent"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
-        <parameter name="partyContentId"/>
-        <actions><entity-find-one entity-name="mantle.party.PartyContent" value-field="partyContent"/>
-            <script>ec.web.sendResourceResponse(partyContent?.contentLocation)</script></actions>
+        <parameter name="partyId" required="true"/><parameter name="partyContentId" required="true"/>
+        <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
+        <actions><set field="partyContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('party', 'mantle.party.PartyContent', 'partyId', partyId, {partyContentId:partyContentId})"/>
+            <script>ec.web.sendResourceResponse(partyContent.contentLocation)</script></actions>
         <default-response type="none"/>
     </transition>
 

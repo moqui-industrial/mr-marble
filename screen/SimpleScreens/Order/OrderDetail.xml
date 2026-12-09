@@ -101,7 +101,9 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <!-- sends again only a message of this order, as its list finds them, never any message by its id
         (plans/archive/Security-Review-Medium.md SEC-MAIL-64) -->
-    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><actions>
+    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><parameter name="orderId" required="true"/><actions>
+        <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
+        <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('order', orderId)</script>
         <set field="recordEmailMessage" from="null"/>
         <if condition="emailMessageId &amp;&amp; orderId">
             <entity-find-one entity-name="mantle.order.OrderEmailMessage" value-field="recordEmailMessage">
@@ -133,8 +135,10 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="updateContent"><service-call name="mantle.order.OrderServices.update#OrderContent"/>
         <default-response url="."/></transition>
-    <transition name="downloadContent" read-only="true"><parameter name="orderContentId"/>
-        <actions><entity-find-one entity-name="mantle.order.OrderContent" value-field="orderContent"/>
+    <transition name="downloadContent" read-only="true">
+        <parameter name="orderId" required="true"/><parameter name="orderContentId" required="true"/>
+        <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
+        <actions><set field="orderContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('order', 'mantle.order.OrderContent', 'orderId', orderId, {orderContentId:orderContentId})"/>
             <script>ec.web.sendResourceResponse(orderContent.contentLocation)</script></actions>
         <default-response type="none"/>
     </transition>
@@ -218,7 +222,9 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- One message of this order's, as its list finds them, never any message by its id (any message's body, a
         password reset's included, was readable). Its HTML is mail, not cleaned, so it is sent sandboxed: no script, no
         origin of the application's (plans/archive/Security-Review.md SEC-MAIL-63, as Party > Emails). -->
-    <transition name="EmailMessage" read-only="true"><parameter name="emailMessageId"/><actions>
+    <transition name="EmailMessage" read-only="true"><parameter name="emailMessageId"/><parameter name="orderId" required="true"/><actions>
+        <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
+        <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('order', orderId)</script>
         <set field="recordEmailMessage" from="null"/>
         <if condition="emailMessageId &amp;&amp; orderId">
             <entity-find-one entity-name="mantle.order.OrderEmailMessage" value-field="recordEmailMessage">

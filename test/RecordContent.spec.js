@@ -1,0 +1,135 @@
+// A record's file downloads (the downloadContent transitions; template/basic/RecordContent.js): the content is found by the
+// parent's id and its own together, and the parent as the user. On Edit Party and Edit Invoice, as a MarbleErpFull user of
+// one organization with artifact authorization on: another record's content named with the user's own record is refused
+// (CONTENT_UNAVAILABLE), another organization's record with its own content is refused (RECORD_UNAVAILABLE), a request with no
+// parent id is refused (400, a required parameter), and the user's own record's content downloads. The file of a work
+// effort that is no task (an event here; a production run or a project the same) is refused through Task Summary, and
+// another organization's bank account documents are refused while the user's own organization's download.
+// Run: ./moq test mr-marble --spec RecordContent
+const webroot = "component://webroot/screen/webroot.xml"
+const ORG_A = "SPEC_RC_ORG_A",
+    ORG_B = "SPEC_RC_ORG_B",
+    USER = "SPEC_RC_FULL"
+// a file every runtime has, whose text the download answers
+const LOCATION = "component://mr-marble/LICENSE.md"
+
+function system(run) {
+    const wasDisabled = ec.artifactExecution.disableAuthz()
+    try {
+        return run()
+    } finally {
+        if (!wasDisabled) ec.artifactExecution.enableAuthz()
+    }
+}
+const make = (entity, values) => system(() => ec.service.sync().name("create#" + entity).parameters(values).call())
+function download(path, parameters) {
+    login(USER.toLowerCase())
+    const wasDisabled = ec.artifactExecution.authzDisabled()
+    ec.artifactExecution.enableAuthz()
+    try {
+        system(() => ec.service.sync().name("mantle.party.PartyServices.setup#UserOrganizationInfo").call())
+        const result = ec.screen.makeTest().rootScreen(webroot).render("apps/marble/" + path, parameters, null)
+        const errors = Array.from(result.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
+        return {errors, output: String(result.output || "")}
+    } finally {
+        ec.message.clearErrors()
+        if (wasDisabled) ec.artifactExecution.disableAuthz()
+        login("john.doe")
+    }
+}
+const served = result => result.output.includes("CC0")
+
+spec({
+    setupSpec() {
+        login("john.doe")
+        for (const org of [ORG_A, ORG_B]) {
+            make("mantle.party.Party", {partyId: org, partyTypeEnumId: "PtyOrganization"})
+            make("mantle.party.Organization", {partyId: org, organizationName: "Spec " + org})
+            make("mantle.party.PartyRole", {partyId: org, roleTypeId: "OrgInternal"})
+            // a customer of each organization, with a file
+            make("mantle.party.Party", {partyId: org + "_CUST", partyTypeEnumId: "PtyOrganization", ownerPartyId: org})
+            make("mantle.party.Organization", {partyId: org + "_CUST", organizationName: "Spec customer of " + org})
+            make("mantle.party.PartyContent", {partyContentId: org + "_PC", partyId: org + "_CUST", contentLocation: LOCATION})
+            // an invoice of each organization, with a file
+            make("mantle.account.invoice.Invoice", {
+                invoiceId: org + "_INV",
+                invoiceTypeEnumId: "InvoiceSales",
+                fromPartyId: org,
+                toPartyId: org + "_CUST",
+                statusId: "InvoiceInProcess",
+                currencyUomId: "USD",
+                invoiceDate: ec.user.nowTimestamp
+            })
+            make("mantle.account.invoice.InvoiceContent", {invoiceContentId: org + "_IC", invoiceId: org + "_INV", contentLocation: LOCATION})
+            // a bank account of each organization, with a document
+            make("mantle.account.method.PaymentMethod", {paymentMethodId: org + "_BANK", paymentMethodTypeEnumId: "PmtBankAccount", ownerPartyId: org})
+            make("mantle.account.method.PaymentMethodContent", {
+                paymentMethodContentId: org + "_PMC",
+                paymentMethodId: org + "_BANK",
+                contentLocation: LOCATION
+            })
+        }
+        // an event (a work effort that is no task, as a production run or a project is not) with a file
+        make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_RC_RUN", workEffortTypeEnumId: "WetEvent", workEffortName: "Spec event"})
+        make("mantle.work.effort.WorkEffortContent", {workEffortContentId: "SPEC_RC_RUN_C", workEffortId: "SPEC_RC_RUN", contentLocation: LOCATION})
+        make("mantle.party.Party", {partyId: USER, partyTypeEnumId: "PtyPerson"})
+        make("mantle.party.Person", {partyId: USER, firstName: "Spec", lastName: "Full"})
+        make("moqui.security.UserAccount", {
+            userId: USER,
+            username: USER.toLowerCase(),
+            partyId: USER,
+            currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+            passwordHashType: "SHA"
+        })
+        make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpFull", userId: USER, fromDate: 0})
+        make("mantle.party.PartyRelationship", {
+            fromPartyId: USER,
+            toPartyId: ORG_A,
+            relationshipTypeEnumId: "PrtAgent",
+            toRoleTypeId: "OrgInternal",
+            fromDate: 0
+        })
+    }
+})
+
+feature("a party's and an invoice's files: only the content of a record the user sees, named with that record", {
+    when() {
+        const party = "Party/EditParty/downloadContent",
+            invoice = "Accounting/Invoice/EditInvoice/downloadContent"
+        return {
+            partyOwn: download(party, {partyId: ORG_A + "_CUST", partyContentId: ORG_A + "_PC"}),
+            partyOtherContent: download(party, {partyId: ORG_A + "_CUST", partyContentId: ORG_B + "_PC"}),
+            partyOtherRecord: download(party, {partyId: ORG_B + "_CUST", partyContentId: ORG_B + "_PC"}),
+            partyNoParent: download(party, {partyContentId: ORG_B + "_PC"}),
+            invoiceOwn: download(invoice, {invoiceId: ORG_A + "_INV", invoiceContentId: ORG_A + "_IC"}),
+            invoiceOtherContent: download(invoice, {invoiceId: ORG_A + "_INV", invoiceContentId: ORG_B + "_IC"}),
+            invoiceOtherRecord: download(invoice, {invoiceId: ORG_B + "_INV", invoiceContentId: ORG_B + "_IC"})
+        }
+    },
+    then(r) {
+        served(r.partyOwn) && r.partyOwn.errors == ""
+        !served(r.partyOtherContent) && r.partyOtherContent.errors.includes("CONTENT_UNAVAILABLE")
+        !served(r.partyOtherRecord) && r.partyOtherRecord.errors.includes("RECORD_UNAVAILABLE")
+        // the parent id is a required parameter: the transition answers 400 before its actions
+        !served(r.partyNoParent) && r.partyNoParent.output.includes("Missing required parameter partyId")
+        served(r.invoiceOwn) && r.invoiceOwn.errors == ""
+        !served(r.invoiceOtherContent) && r.invoiceOtherContent.errors.includes("CONTENT_UNAVAILABLE")
+        !served(r.invoiceOtherRecord) && r.invoiceOtherRecord.errors.includes("RECORD_UNAVAILABLE")
+    }
+})
+
+feature("a task's files are a task's only; a bank account's documents are its own organization's", {
+    when() {
+        const bank = "Party/PaymentMethod/EditPaymentMethod/downloadContent"
+        return {
+            runAsTask: download("Task/TaskSummary/downloadContent", {workEffortId: "SPEC_RC_RUN", workEffortContentId: "SPEC_RC_RUN_C"}),
+            bankOwn: download(bank, {paymentMethodId: ORG_A + "_BANK", paymentMethodContentId: ORG_A + "_PMC"}),
+            bankOther: download(bank, {paymentMethodId: ORG_B + "_BANK", paymentMethodContentId: ORG_B + "_PMC"})
+        }
+    },
+    then(r) {
+        !served(r.runAsTask) && r.runAsTask.errors.includes("RECORD_UNAVAILABLE")
+        served(r.bankOwn) && r.bankOwn.errors == ""
+        !served(r.bankOther) && r.bankOther.errors.includes("RECORD_UNAVAILABLE")
+    }
+})
