@@ -86,7 +86,7 @@ One letter is one action, the same on every record that has it. These letters me
 | `w` | Receive | Receive (order), Receive all (receipt), Open receipt (Receive Purchase) |
 | `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview) |
 | `R` | Reverse | Reverse (transaction), Refund (payment), Credit memo (invoice) |
-| `E` | Edit | Edit (quote, asset, facility, BOM, run, task), Correct description (posted transaction) |
+| `E` | Edit | Edit (quote, asset, facility, BOM, run, task, shipment header), Correct description (posted transaction) |
 | `L` | Add line | Add line (invoice, transaction, budget) |
 | `J` | Adjust | Adjust (invoice), Adjust stock (asset) |
 | `y` | Clone | Clone (order, product, store, task, project) |
@@ -99,7 +99,7 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `b` | New bill | Pack (the Pack screen) | New supplier price | |
 | `m` | Propose change (order) | Move (asset) | | Assign to me |
 | `q` | Quick items (order) | Quarantine (asset) | | |
-| `t` | | Tracking (shipment) | | Timer |
+| `t` | Return label (return) | Tracking (shipment) | | Timer |
 | `B` | Buying profile (supplier) | Rates & Labels (pack) | | |
 | `C` | Close remainder (return), Close year (period) | Complete (pack, production order) | | |
 | `D` | Find duplicates (party) | Un-ship, Un-deliver (shipment) | | Set due |
