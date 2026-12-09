@@ -25,8 +25,9 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-include="false">
 
     <!-- The entry's rows (multi form-list SettleEntry): an item row's amount allocates it against the anchor, the
-        adjustment row is a discount or write-off on an invoice; the versions are those the rows were shown with, so a
-        record changed since is refused (STALE_PREVIEW). -->
+        adjustment row is a discount or write-off on an invoice and takes the day the settlement is booked (bookDate,
+        today when empty); the versions are those the rows were shown with, so a record changed since is refused
+        (STALE_PREVIEW). -->
     <transition name="previewSettlement">
         <parameter name="settleAnchorKey"/><parameter name="settleAnchorVersion"/><parameter name="settleAnchorRole"/>
         <parameter name="settleOrganizationPartyId"/><parameter name="settlePartyId"/><parameter name="settleDirection"/>
@@ -48,6 +49,11 @@ along with this software (see the LICENSE.md file). If not, see
                     if (posted["rowKind_" + index] === "item") settleVersions[posted["itemKey_" + index]] = posted["itemVersion_" + index] || null
                 settleAllocations = []
                 settleAdjustments = []
+                // the day the settlement is booked, on the last (adjustment) row; today when none is given
+                settleBookDate = null
+                for (const index of indexes)
+                    if (posted["rowKind_" + index] === "adjust" && String(posted["bookDate_" + index] ?? "").trim())
+                        settleBookDate = String(posted["bookDate_" + index]).trim().slice(0, 10)
                 for (const index of indexes) {
                     const amount = text(posted["amount_" + index])
                     if (!amount) continue
@@ -65,7 +71,7 @@ along with this software (see the LICENSE.md file). If not, see
             ]]></script>
             <service-call name="mantle.account.PaymentServices.preview#Settlement" out-map="settleReviewed"
                     in-map="{organizationPartyId:settleOrganizationPartyId, partyId:settlePartyId, direction:settleDirection,
-                        currencyUomId:settleCurrencyUomId, effectiveDate:ec.user.nowTimestamp, allocations:settleAllocations,
+                        currencyUomId:settleCurrencyUomId, effectiveDate:settleBookDate || ec.user.nowTimestamp, allocations:settleAllocations,
                         adjustments:settleAdjustments, sourceVersions:settleVersions}"/>
         </actions>
         <default-response url=".">
@@ -157,7 +163,7 @@ along with this software (see the LICENSE.md file). If not, see
                         }
                     if (settleAnchorRole === "target" && settleAnchorKey.startsWith("invoice:"))
                         settleAdjustTargets.push({invoiceId: settleAnchorKey.slice(8), text: "Invoice " + settleAnchorKey.slice(8)})
-                    settleRowList.push({rowKind: "adjust"})
+                    settleRowList.push({rowKind: "adjust", bookDate: ec.l10n.format(ec.user.nowTimestamp, "yyyy-MM-dd")})
                 ]]></script>
             </else></if>
         </actions><widgets>
@@ -203,7 +209,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <link url="." text="Change" parameter-map="{settlePreviewId:'', _openDialog:'SettleDialog'}"/>
                     </widgets></section>
                     <section name="SettleEntrySection" condition="!settleReviewing"><widgets>
-                        <label text="Open ${ec.l10n.formatCurrency(settleAnchorRemaining, settleCurrencyUomId)}: enter an amount on each line to apply, and a discount or write-off on the last line" type="p"/>
+                        <label text="Open ${ec.l10n.formatCurrency(settleAnchorRemaining, settleCurrencyUomId)}: enter an amount on each line to apply, and a discount or write-off and the day to book it on the last line" type="p"/>
                         <form-list name="SettleEntry" list="settleRowList" transition="previewSettlement" multi="true" paginate="false">
                             <hidden-parameters>
                                 <parameter name="settleAnchorKey"/><parameter name="settleAnchorVersion"/>
@@ -248,6 +254,12 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="dateText">
                                 <conditional-field condition="rowKind == 'adjust'" title="Date"><display text=""/></conditional-field>
                                 <default-field title="Date"><display text="${dateText}${dueDateText ? ', due ' + dueDateText : ''}" also-hidden="false"/></default-field>
+                            </field>
+                            <!-- the settlement's effective date (Mantle's preview#Settlement refuses a closed period or a day
+                                before a record), on the last row; today by default -->
+                            <field name="bookDate">
+                                <conditional-field condition="rowKind == 'adjust'" title="Book on"><date-time type="date"/></conditional-field>
+                                <default-field title="Book on"><display text=""/></default-field>
                             </field>
                             <field name="submitButton"><default-field title="Review"><submit/></default-field></field>
                         </form-list>

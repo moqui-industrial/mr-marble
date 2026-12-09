@@ -135,11 +135,81 @@ function ourParty(fromPartyId, toPartyId) {
     return internal.length === 1 ? internal[0] : null
 }
 
+// The items of ListSelection.run for a payment lifecycle action on selected payments (Mantle's preview#PaymentState then
+// change#PaymentState): each payment reviewed in its own transaction at its current version, a refusal of the review
+// reported for its row, else a call of the confirmation with the review's fingerprint and an operation key of the render,
+// the payment and the action. from: the statuses the action starts from (others refused here); extra(payment): the
+// action's own parameters (referenceNumber, reason).
+function paymentStateItems(paymentIds, action, from, renderKey, extra = () => ({})) {
+    const selection = ec.resource.script("component://mr-marble/template/basic/ListSelection.js")
+    const review = parameters => {
+        ec.message.pushErrors()
+        try {
+            const out = ec.service
+                .sync()
+                .name("mantle.account.PaymentServices.preview#PaymentState")
+                .parameters(parameters)
+                .requireNewTransaction(true)
+                .call()
+            if (ec.message.hasError()) return {refused: ec.message.errors.join(" ")}
+            return {previewId: out?.previewId, inputFingerprint: out?.inputFingerprint}
+        } catch (err) {
+            return {refused: String(err?.message ?? err)}
+        } finally {
+            ec.message.clearErrors()
+            ec.message.popErrors()
+        }
+    }
+    const items = []
+    for (const paymentId of paymentIds) {
+        const label = `Payment ${paymentId}`
+        const found = ec.entity
+            .find("mantle.account.payment.Payment")
+            .condition("paymentId", paymentId)
+            .selectField("paymentId,statusId,fromPartyId,toPartyId,paymentRefNum,lastUpdatedStamp")
+            .one()
+        if (found == null) {
+            items.push({label, refused: "not found"})
+            continue
+        }
+        if (!from.includes(found.statusId)) {
+            items.push({label, refused: `it is ${selection.statusText(found.statusId)}`})
+            continue
+        }
+        const reviewed = review(
+            Object.assign(
+                {
+                    organizationPartyId: ourParty(found.fromPartyId, found.toPartyId),
+                    paymentId,
+                    sourceVersion: String(Number(found.lastUpdatedStamp)),
+                    action
+                },
+                extra(found)
+            )
+        )
+        if (reviewed.refused) {
+            items.push({label, refused: reviewed.refused})
+            continue
+        }
+        items.push({
+            label,
+            service: "mantle.account.PaymentServices.change#PaymentState",
+            parameters: {
+                previewId: reviewed.previewId,
+                inputFingerprint: reviewed.inputFingerprint,
+                operationKey: rowOperationKey("mp:", renderKey, paymentId, action)
+            }
+        })
+    }
+    return items
+}
+
 ;({
     invoice,
     payment,
     ourParty,
     rowOperationKey,
+    paymentStateItems,
     invoiceLinks: activeId => queueLinks(invoice, activeId),
     invoiceCondition,
     invoiceFind: id => queueFind(invoice, id),

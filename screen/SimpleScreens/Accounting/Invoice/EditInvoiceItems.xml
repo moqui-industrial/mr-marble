@@ -27,7 +27,11 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="updateInvoiceItem"><service-call name="mantle.account.InvoiceServices.update#InvoiceItem"/>
         <default-response url="."/></transition>
-    <transition name="updateInvoiceItemClosed"><service-call name="mantle.account.InvoiceServices.update#InvoiceItemClosed"/>
+    <!-- an issued invoice's line (description, the other party's product, date), with the organization the user works for,
+        as the other line writes post it (Mantle checks the side's edit permission there) -->
+    <transition name="updateInvoiceItemClosed"><parameter name="invoiceId"/><parameter name="invoiceItemSeqId"/>
+        <parameter name="organizationPartyId"/>
+        <service-call name="mantle.account.InvoiceServices.update#InvoiceItemClosed"/>
         <default-response url="."/></transition>
     <transition name="deleteInvoiceItem"><service-call name="mantle.account.InvoiceServices.delete#InvoiceItem"/>
         <default-response url="."/></transition>
@@ -40,6 +44,10 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <service-call name="mantle.account.InvoiceServices.get#InvoiceBasicInfo" out-map="context"
                 in-map="{invoiceId:invoiceId, activeOrgId:activeOrgId}"/>
+        <!-- the lines are edited only where Mantle allows a draft's edit (its side's permission, no posting) -->
+        <service-call name="mantle.account.InvoiceServices.get#InvoiceCapabilities" out-map="invoiceAccess"
+                in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}" transaction="force-new" ignore-error="true"/>
+        <set field="invoiceEditable" from="!!invoiceAccess?.capabilities?.canDraftEdit"/>
     </actions>
     <widgets>
         <context record-entity="mantle.account.invoice.Invoice" record-id="${invoiceId}" title="Invoice ${invoiceId}"/>
@@ -88,6 +96,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="AddInvoiceItemDialog" button-text="Add line" shortcut="L" width="700">
                     <form-single name="CreateInvoiceItem" transition="createInvoiceItem">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="itemTypeEnumId"><default-field title="Type">
                             <drop-down><list-options list="itemTypeEnumList" key="${enumId}" text="${description}"/></drop-down>
                         </default-field></field>
@@ -117,7 +126,10 @@ along with this software (see the LICENSE.md file). If not, see
 
             <form-list name="EditInvoiceItems" list="invoiceItemList" transition="updateInvoiceItem" multi="true" header-dialog="true"
                     select-columns="true">
-                <hidden-parameters><parameter name="invoiceId"/></hidden-parameters>
+                <hidden-parameters><parameter name="invoiceId"/><parameter name="organizationPartyId"/></hidden-parameters>
+                <!-- the line's version as shown: Mantle's update#InvoiceItem refuses a line changed since (STALE_REVISION) -->
+                <field name="lastUpdatedStamp" from="lastUpdatedStamp == null ? null : String(Number(lastUpdatedStamp))">
+                    <default-field><hidden/></default-field></field>
 
                 <field name="invoiceItemSeqId"><default-field title="Item"><display style="${parentItemSeqId ? 'text-info' : 'text-strong'}"/></default-field></field>
                 <field name="parentItemSeqId" align="center">
@@ -185,7 +197,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                 <field name="deleteButton"><default-field title="">
                     <link url="deleteInvoiceItem" text="Delete" condition="invoiceEditable" confirmation="Delete this item?"
-                            parameter-map="{invoiceId:invoiceId, invoiceItemSeqId:invoiceItemSeqId}"/>
+                            parameter-map="{invoiceId:invoiceId, invoiceItemSeqId:invoiceItemSeqId, organizationPartyId:organizationPartyId}"/>
                 </default-field></field>
 
                 <field name="submitButton"><default-field title="Update"><submit/></default-field></field>

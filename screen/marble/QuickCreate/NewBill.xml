@@ -12,21 +12,23 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
-<!-- Quick create's bill (payable invoice): Find Invoice's New Payable form, from the party on screen; opens the new invoice. -->
+<!-- Quick create's bill (payable invoice): the bill entry of Find Invoice's and Edit Invoice's New bill (BillEntry.xml's
+    EnterBill, Mantle's import#Bill: the supplier's reference checked for a repeat, one line for the amount, the file), from
+    the party on screen as the supplier, with an operation key for this render; opens the new bill. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="New bill" default-menu-include="false">
     <parameter name="recordEntity"/>
     <parameter name="recordId"/>
-    <!-- the write of the find screen's own createInvoice, which answers with the new record here: a change to one is a change to both -->
-    <transition name="createInvoice"><service-call name="mantle.account.InvoiceServices.create#Invoice"/>
-        <default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
+    <transition-include name="enterBill" location="component://mr-marble/template/account/BillEntry.xml"/>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <actions>
-        <!-- the party of the record on screen (a customer, supplier or party screen's context) -->
+        <!-- the party of the record on screen (a supplier or party screen's context) -->
         <set field="recordPartyId" from="/^mantle\.party\.Party(Detail)?$/.test(recordEntity || '') ? recordId : null"/>
-        <set field="fromPartyId" from="fromPartyId || recordPartyId"/>
+        <set field="supplierPartyId" from="supplierPartyId || recordPartyId"/>
+        <!-- one key per form render: a second submit of the same form answers the first bill -->
+        <set field="billOperationKey" from="'bill-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
     </actions>
     <widgets>
-        <form-single name="NewPayableForm" transition="createInvoice" extends="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#NewPayableForm"/>
+        <form-single name="EnterBill" extends="component://mr-marble/template/account/BillEntry.xml#EnterBill"/>
     </widgets>
 </screen>

@@ -773,14 +773,11 @@ the project billing services, and the generic order batch (new). Added in Mantle
   Detail's bar stays read only beside its keyed buttons; the pages that say "a review is waiting" could drop the text now
   that both clients open the dialog; a box remembers only with an `id`, which most of the record screens' side boxes do
   not have. `m-record-band` and `m-action-row` have no CSS.
-- **Orders.** Notes and order part parties are direct writes (no Mantle service). Approve has a key only without
-  approval warnings. Tier B: the approval rules, quotes, resending the confirmation, shipments on the order; tier C:
+- **Orders.** Tier B: the approval rules, quotes, resending the confirmation, shipments on the order; tier C:
   recurring orders. The two billing queues are not counted.
-- **Invoices and payments.** Payment status through `update#Payment`, not `preview#`/`change#PaymentState`; the
-  invoice header and lines through `update#Invoice`/`update#InvoiceItem` (no stale guard); Edit Payment's
-  `cancel#PaymentAndInvoices` is the legacy service. Intercompany bills need a Mantle action. The quick-create New bill
-  still makes a draft, not `import#Bill`. A settlement is dated today. Tier B: bill hold and release, credit memo
-  application, the invoice batch.
+- **Invoices and payments.** Mantle's payment lifecycle takes a trade payment's own moves only: Edit Payment and Bulk
+  Checks offer or report Mantle's refusal for a payment made for an invoice or already applied (its settlement's), a
+  refund or a gateway payment. My Account's expense invoice description is a direct write. Tier B: bill hold and release, credit memo application, the invoice batch.
 - **Ledger.** Org Settings' posting mappings (tier C), financial account edits and status, GL journals and Find
   Transaction's selected Post (`post#AcctgTrans`) are direct or legacy. `noReconcile#`/`unreconcile#PaymentMethodTrans`
   check nothing in Mantle (the screen checks `check#BankAccess`). A year is closed month by month (no bulk close).
@@ -833,9 +830,13 @@ built) but the three marked **Changed (Dec 9)**.
 - **Orders.** **Confirmed (Dec 9).** `hold#Order`, not `hold#SalesOrder` (every order, purchase orders included, by
   the type's permission); the status bar is read only and the statuses are keyed buttons; the price reason is a
   caller's parameter, not a rule for every caller.
-- **Money.** **Confirmed (Dec 9).** Uncancel is Reinstate (`change#InvoiceState` `reinstate`, with a reason); cancel
-  with payments is a new guarded action; a payment's status stays on `update#Payment`; a selection's stale guard is
-  read when it runs; Draft bill is offered to all and refused by Mantle without `PAYABLE_EDIT`.
+- **Money.** **Confirmed (Dec 9):** Uncancel is Reinstate (`change#InvoiceState` `reinstate`, with a reason); cancel
+  with payments is a new guarded action; a selection's stale guard is read when it runs; Draft bill is offered to all
+  and refused by Mantle without `PAYABLE_EDIT`. **Changed (Dec 9):** a payment's status goes through Mantle's lifecycle
+  (`preview#`/`change#PaymentState`) and its cancel with invoices through `cancel#PaymentWithInvoices`, and Bulk
+  Checks' Set Authorized is gone (an Authorized status is the gateway's); an intercompany bill is approved from its
+  seller's Finalized or Sent, never received, the buyer's approval in its own fields (`payableApprovedByUserId`, date,
+  self-approved) ([impl-r2-money](impl-r2-money.md)).
 - **Lists.** **Confirmed (Dec 9):** queue counts are kept 60 s per user. **Changed (Dec 9):** the queues, seeded saved finds, are seed-initial
   rather than seed, so an administrator's edit of one survives a later seed load; a database made before loads the
   files by hand ([Upgrading](../docs/Upgrading.md), [impl-r2-decide](impl-r2-decide.md)).

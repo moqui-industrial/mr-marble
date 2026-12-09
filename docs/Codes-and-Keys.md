@@ -64,22 +64,23 @@ Every action of a record screen is a button with its key on it. Press the key wi
 field: a link is followed, a dialog opens, and an action that cannot be taken back asks first, as a click would. A
 capital is the letter with Shift. Inside an open dialog its own keys act. The browser's `?` lists them under "This
 screen"; the terminal shows them on the key line (`h=Hold`), in F1, and first in F10. Plain HTML (`/apps/marble`) gives
-them to the browser as access keys. A status bar's buttons have keys too (Edit Invoice's Approve and Finalize).
+them to the browser as access keys. A status bar's buttons have keys too (Edit Invoice's Approve and Finalize, Edit
+Payment's Validate).
 
 One letter is one action, the same on every record that has it. These letters mean the same everywhere in Marble:
 
 | Key | Action | Its name on a record |
 | --- | --- | --- |
-| `a` | Approve | Approve (order, budget, bill), Authorize (return), Activate (product), Release (BOM, production order) |
+| `a` | Approve | Approve (order, budget, bill), Validate (payment), Authorize (return), Activate (product), Release (BOM, production order) |
 | `u` | Undo the last step | Un-approve (order), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction) |
 | `U` | Reinstate | Reinstate (a cancelled invoice) |
 | `x` | Cancel or close | Close (order, budget, period), Cancel (invoice, payment, return, shipment, production order, budget draft), Discontinue (product) |
-| `X` | Cancel for good | Cancel with payments (invoice), Void (payment), Obsolete (product) |
+| `X` | Cancel for good | Cancel with payments (invoice), Cancel with invoices (payment), Obsolete (product) |
 | `h` | Hold | Hold (order, asset, production order) |
 | `r` | Release a hold | Release (order), Release hold (asset), Release credit hold (customer), Resume (production order) |
 | `p` | PDF or print | PDF (order, invoice), Statement PDF, Check PDF, RMA, Pick |
 | `l` | Email | Email (order), Past due email (invoice), Email RMA (return) |
-| `S` | Send | Send (invoice), Sent (order) |
+| `S` | Send | Send (invoice), Sent (order), Deliver (payment) |
 | `i` | Invoice from it | Invoice (order), Draft bill (receipt), Bill project |
 | `d` | Ship | Shipment (order), Ship (shipment) |
 | `w` | Receive | Receive (order), Receive all (receipt), Open receipt (Receive Purchase) |
@@ -106,12 +107,13 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `G` | Generate fiscal periods | Start (production order) | | |
 | `H` | | Change holder (asset) | | |
 | `I` | Assign to organization (GL account) | New meter reading (asset) | | Reassign (task) |
+| `K` | Confirm (payment cleared) | | | |
 | `M` | | Short pick (shipment) | | Move to project (task) |
 | `O` | Decide exception (return) | | | |
 | `P` | Place (order), Post (transaction) | New run (BOM) | | |
 | `Q` | Revise (budget) | | | To request (task) |
 | `T` | Terms (supplier), Credit limit (customer) | TX entries (asset) | | Make task (request) |
-| `V` | | Validate (BOM), Preview Picklists | | |
+| `V` | Void (payment) | Validate (BOM), Preview Picklists | | |
 | `W` | | Weigh (pack) | | Clock in (task) |
 | `Y` | Record payment (invoice) | | | |
 

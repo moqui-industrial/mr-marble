@@ -12,6 +12,8 @@ const CUSTOMER = "SPEC_ODA_CUST"
 const SUPPLIER = "ZiddlemanInc"
 const ORDER = "SPEC_ODA_SO"
 const DRAFT = "SPEC_ODA_DRAFT"
+// the key of a note as the html render's Delete Note link posts it (the hold feature's render, read by the notes feature)
+let renderedNoteDate = null
 
 function sys(run) {
     const wasDisabled = ec.artifactExecution.disableAuthz()
@@ -91,6 +93,8 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
         })
         const reason = one("mantle.order.OrderHoldReason", {orderId: ORDER})
         const held = one("mantle.order.OrderHeader", {orderId: ORDER}).statusId
+        // a note of the user's, so the render has its Edit Note and Delete Note
+        post(base + "createNote", {orderId: ORDER, noteText: "ODASPEC note"})
         // the record's html render while held: band, keys, the open hold, the lines' price source, the entry row (not while placed)
         const render = ec.screen
             .makeTest()
@@ -103,6 +107,10 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
             output: String(render.output || "")
         }
         ec.message.clearAll()
+        // the noteDate input of the Delete Note link's form
+        const deleteForm = (/<form\b[^>]*action="[^"]*\/deleteNote"[^>]*>([\s\S]*?)<\/form>/.exec(page.output) || [])[1] || ""
+        const noteInput = (/<input\b[^>]*name="noteDate"[^>]*>/.exec(deleteForm) || [])[0] || ""
+        renderedNoteDate = (/\bvalue="([^"]*)"/.exec(noteInput) || [])[1] || null
         const release = post(base + "releaseHold", {
             orderId: ORDER,
             orderHoldReasonId: reason?.orderHoldReasonId,
@@ -223,6 +231,36 @@ feature("Find Order's New dialogs make a sales order, a quote and a purchase ord
         quote.out.errors == "" && quote.purpose == "OrpSalesQuote"
         purchase.out.errors == "" && purchase.status == "OrderOpen" && purchase.part.customerPartyId == SELLER
         purchase.part.vendorPartyId == SUPPLIER
+    }
+})
+
+// The notes box and a part's parties write through Mantle's services (create#, update#, delete#OrderNote, add# and
+// remove#OrderPartParty; MR-Upgrade §11, round 2), whose rules (the organization, the edit permission, the author) are
+// tested in Mantle (OrderNotes)
+feature("a note is added, changed and deleted, and a part's party added and removed, through Mantle's order services", {
+    when() {
+        const base = "apps/marble/Order/OrderDetail/"
+        // the note the hold feature added, by the key its rendered Delete Note link posts
+        const note = one("mantle.order.OrderNote", {orderId: ORDER})
+        const noteDate = renderedNoteDate
+        const empty = post(base + "createNote", {orderId: ORDER, noteText: " "})
+        const changed = post(base + "updateNote", {orderId: ORDER, noteDate, noteText: "ODASPEC note changed"})
+        const afterChange = one("mantle.order.OrderNote", {orderId: ORDER})?.noteText
+        const deleted = post(base + "deleteNote", {orderId: ORDER, noteDate})
+        const key = {orderId: DRAFT, orderPartSeqId: "01", partyId: SUPPLIER, roleTypeId: "CustomerShipFrom"}
+        const partyAdded = post(base + "createOrderPartParty", key)
+        const partyRow = one("mantle.order.OrderPartParty", key)
+        const partyRemoved = post(base + "deleteOrderPartParty", key)
+        return {noteDate, note, empty, changed, afterChange, deleted, partyAdded, partyRow, partyRemoved}
+    },
+    then({noteDate, note, empty, changed, afterChange, deleted, partyAdded, partyRow, partyRemoved}) {
+        noteDate != null && note.noteText == "ODASPEC note" && note.userId == ec.user.userId
+        empty.errors.includes("NOTE_REQUIRED")
+        changed.errors == "" && afterChange == "ODASPEC note changed"
+        deleted.errors == "" && one("mantle.order.OrderNote", {orderId: ORDER}) == null
+        partyAdded.errors == "" && partyRow != null
+        partyRemoved.errors == "" &&
+            one("mantle.order.OrderPartParty", {orderId: DRAFT, orderPartSeqId: "01", partyId: SUPPLIER}) == null
     }
 })
 
