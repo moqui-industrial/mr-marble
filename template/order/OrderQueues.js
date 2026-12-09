@@ -48,21 +48,24 @@ function rowKind(vendorPartyId, customerPartyId) {
     return {kind: purchase ? "PO" : "SO", otherPartyId: purchase ? vendorPartyId : customerPartyId}
 }
 
-// The most orders the delivered-not-billed condition names (the queue's own size; an IN list past it is cut)
+// The most orders the delivered-not-billed condition names (the queue's own size; past it the newest are kept and the
+// screen says so)
 const NOT_BILLED_CAP = 5000
 
 // The orders (of orderType, Sales or Purchase, or any) in a status after approval with a line delivered (issued or
 // received) beyond what is billed, found in the database (entity/MarbleOrderViews.xml: each sum is its member's sub-select,
-// so the comparison is a condition on each line), at most NOT_BILLED_CAP of them
+// so the comparison is a condition on each line), the newest NOT_BILLED_CAP of them by entry date, with a warning when
+// there are more
 function notBilledOrderIds(orderType) {
     const type = String(orderType ?? "").toLowerCase()
     const internal = internalOrgIds().length ? internalOrgIds() : ["_NA_"]
     let find = ec.entity
         .find("marble.order.OrderItemDeliveryBilling")
         .condition("partStatusId", "in", DELIVERY_STATUSES)
-        .selectField("orderId")
+        .selectField("orderId,entryDate")
         .distinct(true)
-        .limit(NOT_BILLED_CAP)
+        .orderBy("-entryDate,-orderId")
+        .limit(NOT_BILLED_CAP + 1)
     // a purchase: the customer one of ours and the vendor not (rowKind); a sale: any other
     const purchase = cf.makeCondition(
         [cf.makeCondition("customerPartyId", "in", internal), cf.makeCondition("vendorPartyId", "not-in", internal, true)],
@@ -90,10 +93,18 @@ function notBilledOrderIds(orderType) {
             ],
             "or"
         )
-    return find
+    const ids = find
         .condition(cf.makeCondition([delivered("issuedQuantity"), delivered("receivedQuantity")], "or"))
         .list()
         .map(row => row.orderId)
+    if (ids.length > NOT_BILLED_CAP) {
+        ec.message.addMessage(
+            `More than ${NOT_BILLED_CAP} orders are delivered and not billed; the newest ${NOT_BILLED_CAP} by entry date are listed`,
+            "warning"
+        )
+        ids.length = NOT_BILLED_CAP
+    }
+    return ids
 }
 
 // The list's conditions beyond its find fields (null for none), from the request's or a saved find's parameters

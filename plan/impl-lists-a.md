@@ -179,10 +179,13 @@ Not changed: Find Promotion (an editable multi-row list), Catalog Search, and th
   phase 3.
 - Delivered not billed is found in the database: `entity/MarbleOrderViews.xml` `marble.order.OrderItemDeliveryBilling`,
   a line with its part and the issued, received and billed quantities, each a sub-select sum (as Mantle's
-  `OrderItemShipBillSummary`), so a condition on the line compares them; the orders found (at most 5000) are the list's
-  `orderId in` condition. It was every order part after approval read into the script, with three IN lists of their ids.
+  `OrderItemShipBillSummary`), so a condition on the line compares them; the orders found are the list's `orderId in`
+  condition, the newest 5000 by entry date when there are more, with a warning on the page saying so. It was every order part after approval read into the script, with three IN lists of their ids.
 - The queue counts are kept for the user (and active organization) for 60 seconds, so paging, sorting and filtering
-  the list do not count again, and each list's selection action forgets them. On the demo data (the spec fixture), a qvt
+  the list do not count again, and each list's selection action forgets them. So a count may be up to 60 seconds old
+  after a change made elsewhere (Order Detail, Edit Return, Edit Request, another user, a job); clicking a queue always
+  shows a fresh list. The record screens' status transitions do not forget the counts: they are the phase 3 record
+  pass's (and another worker's), and a count kept a minute is the trade for not counting on every page. On the demo data (the spec fixture), a qvt
   render of Find Order took 40 ms counting (seven counts of `OrderPartFindView`, about 10 ms) and 30 ms with the counts
   kept; one grouped count would not cover the late and channel conditions.
 - A shared helper's change is backward compatible: `ListFind.queueLinks` takes an optional fourth argument
@@ -192,7 +195,10 @@ Not changed: Find Promotion (an editable multi-row list), Catalog Search, and th
 - Each queue is a saved find listed for ADMIN, `MarbleErpFull`, `MarbleErpAdmin` and the menu group of its screen
   (Sell, Buy, Work, Setup), and opened by its id for anyone who may open the screen. Seed, as the shell's
   `ZmeMarbleErpShellSeedData.xml`, so a database made before gets them on its next seed load (its groups, seed-initial,
-  loaded once as `impl-access.md` says); until then a list shows no queue rather than a count of the whole table.
+  loaded once as `impl-access.md` says); until then a list shows no queue rather than a count of the whole table. Being
+  seed, they are the app's definitions: every seed load writes them again, so an administrator's edit of a `MARBLE_*`
+  saved find (its fields, order or groups) is undone by the next seed load. A queue is changed in the data file; a
+  user's or an administrator's own queue is a saved find of another id.
 - The selection-row actions are buttons, not dialogs, as §5.1 wants every action visible; in the terminal they are the
   list's forms after the list, a line each (six on Find Order and Find Request), until F3 gives the browser list keys and
   the terminal keeps F10. The header above the list (queues, the quick filter, New) is four lines at 80 columns and two
@@ -201,8 +207,8 @@ Not changed: Find Promotion (an editable multi-row list), Catalog Search, and th
 
 ## Left
 
-- The two billing queues of Find Order have no count, and name at most 5000 orders; the view's query is to be measured
-  on a large database.
+- The two billing queues of Find Order have no count, and list the newest 5000 orders with a warning past that; the
+  view's query is to be measured on a large database.
 - Hold with a reason, Release and the purpose-bound sales and purchase verbs are phase 3 (§6.2, §6.3); the selection's
   transitions name their services in one table each, so that change is a line an action.
 - No narrower column set under 1280 px (see above).
