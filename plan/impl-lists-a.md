@@ -192,12 +192,12 @@ Not changed: Find Promotion (an editable multi-row list), Catalog Search, and th
   (`{cacheName}`) and leaves out a queue whose saved find is missing; `forgetCounts`, `likeAnywhere` and `savedFind` are
   new; the saved finds are read without the user's authorization (configuration, as the framework reads them); the
   quick filter escapes `%` and `_`. `ListSelection` is unchanged since the first review.
-- Each queue is a saved find listed for ADMIN, `MarbleErpFull`, `MarbleErpAdmin` and the menu group of its screen
-  (Sell, Buy, Work, Setup), and opened by its id for anyone who may open the screen. Seed, as the shell's
-  `ZmeMarbleErpShellSeedData.xml`, so a database made before gets them on its next seed load (its groups, seed-initial,
-  loaded once as `impl-access.md` says); until then a list shows no queue rather than a count of the whole table. Being
-  seed, they are the app's definitions: every seed load writes them again, so an administrator's edit of a `MARBLE_*`
-  saved find (its fields, order or groups) is undone by the next seed load. A queue is changed in the data file; a
+- Each queue is a saved find listed for ADMIN, `MarbleErpFull`, `MarbleErpAdmin` and the menu group of its screen (Sell,
+  Buy, Work, Setup), and opened by its id for anyone who may open the screen. Built as seed, so that every seed load wrote them
+  again; changed Dec 9, 2026 (the user's call, [impl-r2-decide](impl-r2-decide.md)) to seed-initial, as the groups are:
+  an administrator's edit of a `MARBLE_*` saved find (its fields, order or groups) is kept by a later seed load, and a
+  database made before them, or before a queue was added or changed in the file, gets it by loading the file by hand
+  ([Upgrading](../docs/Upgrading.md)); until then a list shows no queue rather than a count of the whole table. A
   user's or an administrator's own queue is a saved find of another id.
 - The selection-row actions are buttons, not dialogs, as §5.1 wants every action visible; in the terminal they are the
   list's forms after the list, a line each (six on Find Order and Find Request), until F3 gives the browser list keys and

@@ -27,7 +27,8 @@ Every list: one field a column (stacked columns split; a cell of several linked 
 one in the picker), `select-columns`, `row-open-field`, `print-width` on the first columns, a three-column mobile set,
 `show-total="sum"` on amounts, one New `button-menu` where there was more than one create (Find Invoice's seven), the
 reports and other links in a menu of their own. Queues are the saved finds of `data/ZmeMarbleListPresetsWorkData.xml`
-(seed, so a database made before gets them; ADMIN, the full groups and the menu group's), counted through
+(seed-initial since Dec 9, 2026, as [impl-lists-a](impl-lists-a.md) says: an administrator's edit of one is kept, and a
+database made before loads the file; ADMIN, the full group and the menu group's), counted through
 `ListFind.queueLinks` with each list's `cacheName`, forgotten by its selection action. The conditions the find fields
 cannot say are find-dialog checks turned into one condition by each area's module (`template/account/AccountQueues.js`,
 `template/shipment/ShipmentQueues.js`, `template/work/WorkQueues.js`) or the screen's script, used by the list and the
