@@ -16,16 +16,20 @@ along with this software (see the LICENSE.md file). If not, see
     After ZmeMarbleErpSetupData.xml (the group type, MarbleErpAll and MarbleErpApp) and SimpleScreensSetupData.xml (the
     SimpleScreens<Area> artifact groups, SimpleHhWh and MY_ACCOUNT).
 
-    - MarbleErpFull: everything Marble's screens need, as MarbleErpAdmin's AUTHZT_ALWAYS on the whole app with the active
-      organization filter, and every Mantle permission of the seven groups below plus the ones given only with full access:
+    - MarbleErpFull: everything Marble's screens need, AUTHZT_ALWAYS on the whole app as MarbleErpAdmin, and every Mantle
+      permission of the seven groups below plus the ones given only with full access:
       the posted-ledger tools (ACCOUNTING_POSTED_EDIT, D12, never with Money), force posting to a closed period
       (GL_POST_CLOSED), reopening a period (FISCAL_REOPEN) and a payment method's whole numbers (CARD_NUMBER_EDIT,
       PAYMENT_NUMBER_VIEW). What Mantle keeps for ADMIN alone stays so: the *_ALL_ORGANIZATIONS scopes (a member works in
       their own organizations, SEC-BOS-02) and turning on accounting self approval (SEC-BOS-06).
     - One group per menu group, in the order of the flow: Sell, Buy, Stock, Make, Money, Work, Setup. Each opens the app
-      root (MarbleErpApp), its own areas (the SimpleScreens<Area> artifact groups) and My Account, with the user's and the
-      active organization's filters, and holds the Mantle permissions the services behind its screens check. A screen of
+      root (MarbleErpApp), its own areas (the SimpleScreens<Area> artifact groups) and My Account, and holds the Mantle permissions the services behind its screens check. A screen of
       another group's area is refused. A person may be in several.
+
+    Every group's authz carries three filter sets, as the IronStone users' groups do: the user's organizations
+    (MARBLE_USER_ORG, below), the active one within them (MANTLE_ACTIVE_ORG, which applies only while one is chosen) and no
+    other user's personal contacts (MANTLE_PRIVATE_CONTACT). Unlike ADMIN and MarbleErpAdmin, a member with no active
+    organization sees only the organizations they work for.
 
     Each group is a registered capability bundle (Admin's access screens assign it and grant from it; the registry
     describes, the UserGroupPermission and ArtifactAuthz rows grant). MarbleErpFull is given only by a holder of
@@ -33,6 +37,33 @@ along with this software (see the LICENSE.md file). If not, see
     compact density with the drawer closed, in the browser and the terminal (D7): a member's own preference wins, and it
     is the user's in every app. -->
 <entity-facade-xml type="seed-initial">
+    <!-- The user's organizations for Marble's records: MANTLE_ACTIVE_ORG's filters on the organizations the user works for
+        (filterOrgIds, set by marble.xml's setup#UserOrganizationInfo; none for a user with none). Unlike MANTLE_USER_ORG it
+        leaves out a filter of an entity a view joins without aliasing the field (allowMissingAlias, as MANTLE_ACTIVE_ORG):
+        MANTLE_USER_ORG's Product filter fails closed on Find Order's OrderPartFindView, which joins Product for its items -->
+    <moqui.security.EntityFilterSet entityFilterSetId="MARBLE_USER_ORG" description="Marble ERP: the user's organizations" allowMissingAlias="Y">
+        <filters entityFilterId="MARBLE_USER_ORG_1" entityName="mantle.account.invoice.Invoice" joinOr="Y"
+                filterMap="({fromPartyId: (filterOrgIds || []), toPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_2" entityName="mantle.account.payment.Payment" joinOr="Y"
+                filterMap="({fromPartyId: (filterOrgIds || []), toPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_3" entityName="mantle.order.OrderPart" joinOr="Y"
+                filterMap="({vendorPartyId: (filterOrgIds || []), customerPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_3R" entityName="mantle.order.return.ReturnHeader" joinOr="Y"
+                filterMap="({vendorPartyId: (filterOrgIds || []), customerPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_4" entityName="mantle.shipment.Shipment" joinOr="Y"
+                filterMap="({fromPartyId: (filterOrgIds || []), toPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_5" entityName="mantle.account.financial.FinancialAccount"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_6" entityName="mantle.ledger.transaction.AcctgTrans"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_7" entityName="mantle.party.time.TimePeriod"
+                filterMap="({_join: 'or', _list: [{partyId: (filterOrgIds || []), _comp: 'in'}, {timePeriodTypeId: 'Sales%', _comp: 'like'}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_9" entityName="mantle.party.Party" joinOr="Y"
+                filterMap="({ownerPartyId: ['_NA_'].concat(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_F" entityName="mantle.facility.Facility"
+                filterMap="({ownerPartyId: (filterOrgIds || [])})"/>
+    </moqui.security.EntityFilterSet>
+
     <!-- MarbleErpFull -->
     <userGroups userGroupId="MarbleErpFull" description="Marble ERP: full access" groupTypeEnumId="UgtMarbleErp">
         <permissions userPermissionId="ORDER_APPROVE" fromDate="0"/>
@@ -142,9 +173,9 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="CARD_NUMBER_EDIT" fromDate="0"/>
         <permissions userPermissionId="PAYMENT_NUMBER_VIEW" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpFull_All" artifactGroupId="MarbleErpAll" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpFull_HhWh" artifactGroupId="SimpleHhWh" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpFull_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -182,7 +213,7 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="SUPPLIER_PROFILE_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="SUPPLIER_SCORECARD_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="SUPPLIER_PRICE_VIEW" capabilityKindEnumId="CpkSensitive"/>
-        <permissions userPermissionId="PAYABLE_IMPORT" capabilityKindEnumId="CpkExport"/>
+        <permissions userPermissionId="PAYABLE_IMPORT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="FACILITY_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="STOCK_RECEIVE" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="STOCK_MOVE" capabilityKindEnumId="CpkEdit"/>
@@ -258,8 +289,8 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="FISCAL_REOPEN" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="CARD_NUMBER_EDIT" capabilityKindEnumId="CpkSensitive"/>
         <permissions userPermissionId="PAYMENT_NUMBER_VIEW" capabilityKindEnumId="CpkSensitive"/>
-        <artifacts artifactGroupId="MarbleErpAll" description="Marble ERP: every screen" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleHhWh" description="Handheld warehouse" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_ACTIVE_ORG"/>
+        <artifacts artifactGroupId="MarbleErpAll" description="Marble ERP: every screen" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleHhWh" description="Handheld warehouse" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
     </moqui.security.CapabilityBundle>
 
@@ -289,15 +320,15 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="COMMERCE_STORE_EDIT" fromDate="0"/>
         <permissions userPermissionId="COMMERCE_PROMOTION_EDIT" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpSell_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSell_Order" artifactGroupId="SimpleScreensOrder" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSell_Customer" artifactGroupId="SimpleScreensCustomer" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSell_Return" artifactGroupId="SimpleScreensReturn" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSell_ProductStore" artifactGroupId="SimpleScreensProductStore" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSell_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -328,11 +359,11 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="COMMERCE_VIEW" capabilityKindEnumId="CpkView"/>
         <permissions userPermissionId="COMMERCE_STORE_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="COMMERCE_PROMOTION_EDIT" capabilityKindEnumId="CpkEdit"/>
-        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensOrder" description="Order screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensCustomer" description="Customer screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensReturn" description="Return screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensProductStore" description="ProductStore screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensOrder" description="Order screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensCustomer" description="Customer screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensReturn" description="Return screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensProductStore" description="ProductStore screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
     </moqui.security.CapabilityBundle>
 
@@ -351,11 +382,11 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="PRICE_VIEW" fromDate="0"/>
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpBuy_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpBuy_Order" artifactGroupId="SimpleScreensOrder" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpBuy_Supplier" artifactGroupId="SimpleScreensSupplier" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpBuy_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -371,13 +402,13 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="SUPPLIER_PROFILE_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="SUPPLIER_SCORECARD_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="SUPPLIER_PRICE_VIEW" capabilityKindEnumId="CpkSensitive"/>
-        <permissions userPermissionId="PAYABLE_IMPORT" capabilityKindEnumId="CpkExport"/>
+        <permissions userPermissionId="PAYABLE_IMPORT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="RETURN_AUTHORIZE" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="PRICE_VIEW" capabilityKindEnumId="CpkView"/>
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
-        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensOrder" description="Order screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensSupplier" description="Supplier screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensOrder" description="Order screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensSupplier" description="Supplier screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
     </moqui.security.CapabilityBundle>
 
@@ -404,17 +435,17 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="MAINTENANCE_RESOURCE_EDIT" fromDate="0"/>
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpStock_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpStock_Asset" artifactGroupId="SimpleScreensAsset" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpStock_Facility" artifactGroupId="SimpleScreensFacility" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpStock_Shipment" artifactGroupId="SimpleScreensShipment" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpStock_Shipping" artifactGroupId="SimpleScreensShipping" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpStock_HhWh" artifactGroupId="SimpleHhWh" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpStock_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -442,12 +473,12 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="MAINTENANCE_RESOURCE_VIEW" capabilityKindEnumId="CpkView"/>
         <permissions userPermissionId="MAINTENANCE_RESOURCE_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
-        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensAsset" description="Asset screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensFacility" description="Facility screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensShipment" description="Shipment screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensShipping" description="Shipping screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleHhWh" description="Handheld warehouse" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensAsset" description="Asset screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensFacility" description="Facility screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensShipment" description="Shipment screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensShipping" description="Shipping screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleHhWh" description="Handheld warehouse" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
     </moqui.security.CapabilityBundle>
 
@@ -468,9 +499,9 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
         <permissions userPermissionId="PRODUCT_COST_VIEW" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpMake_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpMake_Manufacturing" artifactGroupId="SimpleScreensManufacturing" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpMake_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -492,8 +523,8 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="QUALITY_INSPECT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
         <permissions userPermissionId="PRODUCT_COST_VIEW" capabilityKindEnumId="CpkSensitive"/>
-        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensManufacturing" description="Manufacturing screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensManufacturing" description="Manufacturing screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
     </moqui.security.CapabilityBundle>
 
@@ -530,9 +561,9 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="SALES_REPORT_VIEW" fromDate="0"/>
         <permissions userPermissionId="COMMERCE_VIEW" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpMoney_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpMoney_Accounting" artifactGroupId="SimpleScreensAccounting" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpMoney_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -547,7 +578,7 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="RECEIVABLE_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="PAYABLE_VIEW" capabilityKindEnumId="CpkView"/>
         <permissions userPermissionId="PAYABLE_EDIT" capabilityKindEnumId="CpkEdit"/>
-        <permissions userPermissionId="PAYABLE_IMPORT" capabilityKindEnumId="CpkExport"/>
+        <permissions userPermissionId="PAYABLE_IMPORT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="PAYMENT_VIEW" capabilityKindEnumId="CpkView"/>
         <permissions userPermissionId="PAYMENT_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="PAYMENT_RUN_APPROVE" capabilityKindEnumId="CpkEdit"/>
@@ -570,8 +601,8 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="PRODUCTION_COST_POST" capabilityKindEnumId="CpkSensitive"/>
         <permissions userPermissionId="SALES_REPORT_VIEW" capabilityKindEnumId="CpkView"/>
         <permissions userPermissionId="COMMERCE_VIEW" capabilityKindEnumId="CpkView"/>
-        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensAccounting" description="Accounting screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensAccounting" description="Accounting screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
     </moqui.security.CapabilityBundle>
 
@@ -586,19 +617,19 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="PAYROLL_EDIT" fromDate="0"/>
         <permissions userPermissionId="RECEIVABLE_EDIT" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpWork_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_Project" artifactGroupId="SimpleScreensProject" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_Task" artifactGroupId="SimpleScreensTask" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_Request" artifactGroupId="SimpleScreensRequest" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_HumanRes" artifactGroupId="SimpleScreensHumanRes" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_Wiki" artifactGroupId="SimpleScreensWiki" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_Survey" artifactGroupId="SimpleScreensSurvey" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -614,13 +645,13 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="PAYROLL_VIEW" capabilityKindEnumId="CpkSensitive"/>
         <permissions userPermissionId="PAYROLL_EDIT" capabilityKindEnumId="CpkSensitive"/>
         <permissions userPermissionId="RECEIVABLE_EDIT" capabilityKindEnumId="CpkEdit"/>
-        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensProject" description="Project screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensTask" description="Task screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensRequest" description="Request screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensHumanRes" description="HumanRes screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensWiki" description="Wiki screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensSurvey" description="Survey screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensProject" description="Project screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensTask" description="Task screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensRequest" description="Request screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensHumanRes" description="HumanRes screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensWiki" description="Wiki screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensSurvey" description="Survey screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
     </moqui.security.CapabilityBundle>
 
@@ -640,13 +671,13 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="CONTACT_ADMIN" fromDate="0"/>
         <permissions userPermissionId="PARTY_LOCATION_EDIT" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpSetup_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSetup_Catalog" artifactGroupId="SimpleScreensCatalog" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSetup_Party" artifactGroupId="SimpleScreensParty" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSetup_Gateway" artifactGroupId="SimpleScreensGateway" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MANTLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSetup_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -667,10 +698,10 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="SALES_ACCOUNT_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="CONTACT_ADMIN" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="PARTY_LOCATION_EDIT" capabilityKindEnumId="CpkEdit"/>
-        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensCatalog" description="Catalog screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensParty" description="Party screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
-        <artifacts artifactGroupId="SimpleScreensGateway" description="Gateway screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MANTLE_USER_ORG,MANTLE_ACTIVE_ORG"/>
+        <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensCatalog" description="Catalog screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensParty" description="Party screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensGateway" description="Gateway screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
     </moqui.security.CapabilityBundle>
 </entity-facade-xml>

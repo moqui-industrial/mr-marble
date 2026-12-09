@@ -17,14 +17,28 @@ outright, since a non-ADMIN member gets no bypass.
 
 ## Groups
 
-`data/ZmeMarbleErpSetupGroupsData.xml` (seed-initial, after `ZmeMarbleErpSetupData.xml`). Every group is type
+`data/ZmeMarbleErpSetupGroupsData.xml` (seed-initial, after `ZmeMarbleErpSetupData.xml`). Seed-initial, as BOSS's groups,
+so an administrator's later changes to them are not undone by a seed load; a database made before it needs it loaded by
+hand (`moqui load location=runtime/components/addon/mr-marble/data/ZmeMarbleErpSetupGroupsData.xml`, or a load of the seed-initial
+type). Every group is type
 `UgtMarbleErp`, a registered capability bundle (`appName` Marble, its `CapabilityBundlePermission` rows equal to its grants,
 its artifact bindings as `CapabilityBundleArtifact`), and has the D7 preferences.
 
-| Group | Opens | Filters |
-| --- | --- | --- |
-| `MarbleErpFull` | `MarbleErpAll` (the whole app, `AUTHZT_ALWAYS`), `SimpleHhWh` (always), `MY_ACCOUNT` | `MANTLE_ACTIVE_ORG`, as `MarbleErpAdmin` |
-| The seven below | `MarbleErpApp` (root, dashboard, Quick Search, lookups, custom reports), their own `SimpleScreens<Area>` groups, `MY_ACCOUNT`; `AUTHZT_ALLOW` | `MANTLE_USER_ORG` and `MANTLE_ACTIVE_ORG` |
+| Group | Opens |
+| --- | --- |
+| `MarbleErpFull` | `MarbleErpAll` (the whole app, `AUTHZT_ALWAYS`), `SimpleHhWh` (always), `MY_ACCOUNT` |
+| The seven below | `MarbleErpApp` (root, dashboard, Quick Search, lookups, custom reports), their own `SimpleScreens<Area>` groups, `MY_ACCOUNT`; `AUTHZT_ALLOW` |
+
+**Organization scope.** Every group's authz (My Account's aside) carries three filter sets, as the IronStone users' groups
+do: `MARBLE_USER_ORG`, `MANTLE_ACTIVE_ORG` and `MANTLE_PRIVATE_CONTACT`. `MANTLE_ACTIVE_ORG` alone (ADMIN's and
+`MarbleErpAdmin`'s) applies only while an active organization is chosen (`applyCond="activeOrgId"`), so a member with none
+would see every organization's records. `MANTLE_USER_ORG` cannot be used: it fails closed on a view that joins an entity it
+filters without aliasing the field (allowMissingAlias N), and Find Order's `OrderPartFindView` joins Product (for its items)
+without Product's `ownerPartyId`, so the find answered nothing. `MARBLE_USER_ORG` (defined in the groups file) is
+`MANTLE_ACTIVE_ORG`'s filters (invoice, payment, order part, return, shipment, financial account, transaction, time period,
+party) and Facility's, on `filterOrgIds` (the organizations the user works for, set by `marble.xml`'s
+`setup#UserOrganizationInfo`; empty for a user with none), with allowMissingAlias Y as `MANTLE_ACTIVE_ORG` has. A member
+with no active organization sees only their own organizations' records; the active one narrows that.
 
 `MarbleErpFull` is delegable only by a holder of `ADMIN_IDENTITY_GLOBAL` (as `MarbleErpAdmin`), the seven by any access
 administrator. Quick Search (`SimpleScreens/QuickSearch.xml`) was added to `MarbleErpApp` in `ZmeMarbleErpSetupData.xml`:
@@ -94,7 +108,9 @@ does not change under them). `MarbleErpFull` is the group to give; retiring `Mar
 
 Each of the eight groups has `UserGroupPreference` rows `SHELL_DENSITY` `compact`, `QUASAR_LEFT_OPEN` `false` and
 `TUI_DRAWER_OPEN` `false` (the keys of `docs/ui/Qvt-Client.md` Preferences and `docs/ui/TUI.md`; the terminal reads
-`true`/`false`). A member's own preference wins, and the value is the user's in every app (open question 5).
+`true`/`false`). A member's own preference wins. Like the density, the two drawer preferences are the user's in every app,
+BOSS's included, not Marble's alone (MR-Upgrade open question 5; the app-level fallback named there covers the density
+only).
 
 ## The posted-ledger tools (D12)
 
@@ -105,44 +121,61 @@ load (as `PAYMENT_NUMBER_VIEW` did), or ADMIN would lose the tools. Granted to `
 to `MarbleErpMoney`; no BOSS group holds it.
 
 The check is `PostingGuard.js` `requirePostedEdit(operation)`, called first in `LedgerServices.unpost#AcctgTrans`,
-`update#AcctgTransPosted`, `move#AcctgTransEntry`, `delete#AcctgTrans`, `post#AcctgTrans` with `forcePost` (which still
+`update#AcctgTransPosted`, `move#AcctgTransEntry`, `post#AcctgTrans` with `forcePost` (which still
 needs `GL_POST_CLOSED` for a closed period), `InvoiceAutoPostServices.repost#Invoice`, `repost#AllInvoices` and
 `PaymentAutoPostServices.repost#PaymentAndApplications`. It refuses with `PERMISSION_DENIED: <operation> needs posted ledger
 edit authority (ACCOUNTING_POSTED_EDIT)`.
 
-It applies when a person asks for the tool: when no other service frame is under the tool's own on the artifact stack (a
-screen transition, a REST call, a script). Mantle's own services call `unpost#` and `delete#AcctgTrans` as part of their
-work (`repost#InvoiceAdjustment` from an invoice item's SECA, the asset re-posts, `MaintenanceMaterials.js`,
-`JournalServices`, `post#ReverseAcctgTrans` with `deleteIfNotPosted`), and an AR clerk or a maintenance user must not need
-the permission for those. A parameter flag would be posted from a screen's context; the stack is not. BOSS calls none of
-the tools (its screens, services and specs were grepped), and Mantle's REST resources for `delete#AcctgTrans` and
-`move#AcctgTransEntry` are now checked too.
+It applies when a person asks for the tool, or a service of an app or an agent that wraps it: only a Mantle service
+(`mantle.*`) beneath the tool's own frame on the artifact stack makes the call Mantle's own work. Mantle's own services
+un-post as part of their work (`repost#InvoiceAdjustment` from an invoice item's SECA, the asset re-posts,
+`MaintenanceMaterials.js`), and an AR clerk or a maintenance user must not need the permission for those. A parameter flag
+would be posted from a screen's context; the stack is not. BOSS calls none of the tools (its screens, services and specs
+were grepped), and Mantle's REST resource for `move#AcctgTransEntry` is now checked too.
 
-`delete#AcctgTrans` already refuses a posted transaction; guarding it means a Money user no longer deletes a draft
-transaction from Edit Transaction. That follows D12's list; a narrower rule (only a transaction of a source document, or one
-once posted) is possible if that turns out to be too strict.
+`delete#AcctgTrans` is not guarded (the orchestrator's decision after review): it already refuses a posted transaction, so
+deleting a draft, or one a holder un-posted, is not a posted-ledger tool. The permission's description still names it, for
+the screens that offer Delete after an un-post.
 
 ## Left for the screen pass
 
 - `Accounting/Transaction/EditTransaction.xml` shows Force Post on `GL_POST_CLOSED` alone, and Un-post, Delete, Move and the
   posted edit to anyone who may open it; `EditInvoice` and `EditPayment` show Re-post to all. The services refuse; the
   buttons should be hidden without `ACCOUNTING_POSTED_EDIT`.
+- Branches that answer only for a member of `ADMIN`, which Full therefore still cannot pass; the Work wave gives each a
+  permission: `ProjectServices.xml:467` (`allProjects`, every project in the visible-project find),
+  `TimesheetServices.xml:1400` and `:1477` (another person's timer, start and stop), and on Marble's screens
+  `Party/EditParty.xml:913` (editing another user's party note) and `Request/EditRequest.xml:174` and `:262` (editing
+  another user's comment and note).
+- Sell holds both the edit and the approve permissions of orders (`SALES_ORDER_EDIT` with `SALES_ORDER_APPROVE` and
+  `ORDER_APPROVE`), as Buy does for purchase orders, relying on Mantle's maker-checker. Mantle enforces it only where an
+  approval rule is on: a seller's SalesPolicy with `orderApprovalRequired` (`SalesApprovals.js`, `SELF_APPROVAL`: another
+  approver decides an order you own, entered or placed) and a buying organization's purchase approval gate
+  (`PurchaseApprovals.js`, `PurchaseOrders.js`). With neither, the default, `approve#Order` with `ORDER_APPROVE` has no
+  maker-checker, so a Sell member may approve an order they entered, as ADMIN and `MarbleErpAdmin` may today. An
+  organization that wants the separation turns its approval policy on.
 - No change to `screen/marble.xml` or `data/SimpleScreensSetupData.xml`: the groups grant on the existing artifact groups.
   The menu groups of phase 1 can follow the mapping above.
 
 ## Tests
 
-- mr-marble `test/MarbleAccess.spec.js` (regression, authz on): a Full user not in ADMIN holds every Full permission
-  (ADMIN's `ACCOUNTING_POSTED_EDIT`, `INVOICE_APPROVE`, `ORDER_APPROVE` among them) and renders the dashboard, which a user in
-  no Marble group is refused; a Sell user is permitted Order and Customer, not Accounting, and is refused Find Invoice; each
-  group's bundle equals its grants, no group holds what Full does not, `ACCOUNTING_POSTED_EDIT` is Full's and Admin's
-  alone, and each group has the three preferences. 3 features, 0.4 s.
-- mr-mantle `test/ledger/PostedLedgerEdit.spec.js`: each of the eight tool calls refused without the permission, nothing
-  changed; a holder edits a posted transaction; a non-holder's `post#ReverseAcctgTrans` with `deleteIfNotPosted` deletes
-  the draft (the nested delete is Mantle's). 2 features, 0.4 s.
+- mr-marble `test/MarbleAccess.spec.js` (regression, authz on): a Full user not in ADMIN holds every permission ADMIN is
+  granted but for the ones left out on purpose (the spec's `LEFT_OUT`, the list above: ADMIN-alone, instance
+  administration, domains with no Marble screen) and renders the dashboard, which a user in no Marble group is refused by
+  name; a Full user with no active organization finds their organization's order in Find Order and not another's; a Sell
+  user is permitted Order and Customer, not Accounting, and is refused Find Invoice; each group's bundle equals its grants
+  and its artifact bindings equal its ArtifactAuthz rows (`MarbleErpAdmin`'s too), no group holds what Full does not,
+  `ACCOUNTING_POSTED_EDIT` is Full's and Admin's alone, and each group has the three preferences. 4 features, 1.1 s.
+- mr-mantle `test/ledger/PostedLedgerEdit.spec.js`: the seven tool calls refused without the permission, nothing changed;
+  through the REST resource (`gl/trans/{id}/entry/{seq}/move`) a non-holder is refused with `PERMISSION_DENIED` and a
+  holder moves the entry; a holder edits a posted transaction, a non-holder deletes a draft, and a non-holder's
+  `repost#InvoiceAdjustment` un-posts, deletes and posts the adjustment again (the nested un-post is Mantle's). 3 features,
+  0.5 s.
 - mr-mantle `test/ledger/AccountingBookDates.spec.js`: its approver fixture group is granted `ACCOUNTING_POSTED_EDIT`, as
   it is `ACCOUNTING_GL_POST`, for the un-post, posted edit and delete it exercises (it failed on the un-post without it).
-- Run (release binary, Dec 9): `./moq test mr-mantle mr-marble`, 3025 features, 3025 passed, 438 specs in 852 s; feature
+- Run (release binary, Dec 9, before the review's fixes): `./moq test mr-mantle mr-marble`, 3025 features, 3025 passed, 438 specs in 852 s; feature
   time mr-mantle 711.8 s of 745, mr-marble 4.5 s of 5. Before it, the ledger specs with `InvoicePaymentMisc` (255
   features) and mr-marble's `ClientAccess`, `RecordScreenScope`, `AcctgPreferenceSelfApproval` and `EditPartySecurity`
   with `MarbleAccess` (14 features), all passed.
+- After the review's fixes: mr-marble `MarbleAccess` with `EditPartySecurity` (the `MarbleErpAdmin` registry rows), 10 of
+  10; mr-mantle `PostedLedgerEdit` with `AccountingBookDates`, 11 of 11.
