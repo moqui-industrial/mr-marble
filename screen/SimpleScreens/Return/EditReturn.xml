@@ -16,6 +16,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Return" default-menu-index="1">
 
     <parameter name="returnId" required="true"/>
+    <parameter name="peek"/>
 
     <transition name="updateReturn"><service-call name="update#mantle.order.return.ReturnHeader"/>
         <default-response url="."/></transition>
@@ -36,10 +37,13 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editInvoice"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
 
     <actions>
+        <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
+        <set field="compact" from="peek === 'true'"/>
         <set field="statusChangeTransition" value="updateReturn"/>
         <service-call name="mantle.order.ReturnServices.get#ReturnDisplayInfo" in-map="context" out-map="context"/>
     </actions>
     <widgets>
+        <context record-entity="mantle.order.return.ReturnHeader" record-id="${returnId}" title="Return ${returnId}"/>
         <container-row><row-col lg="6">
             <section-iterate name="SalesOrderLinks" list="salesOrderIdSet" entry="orderId"><widgets>
                 <link url="orderDetail" text="${ec.l10n.localize('Order')} #${orderId}" link-type="anchor-button"/>
@@ -156,7 +160,9 @@ along with this software (see the LICENSE.md file). If not, see
                     confirmation="Approve this return?"/>
             <link url="cancelReturn" condition="['ReturnCreated', 'ReturnRequested', 'ReturnApproved'].includes(returnHeader.statusId)" text="Cancel"
                     confirmation="Are you sure you want to cancel this return?"/>
-            <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+            <section name="StatusHistoryBox" condition="!compact"><widgets>
+                <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
+            </widgets></section>
         </row-col></container-row>
     </widgets>
 </screen>

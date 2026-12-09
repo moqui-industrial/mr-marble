@@ -16,6 +16,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Task Summary" default-menu-index="0">
 
     <parameter name="workEffortId" required="true"/>
+    <parameter name="peek"/>
 
     <transition name="taskSummary"><default-response url="."/></transition>
     <transition name="projectSummary"><default-response url="../../Project/ProjectSummary"/></transition>
@@ -135,6 +136,8 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <actions>
+        <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
+        <set field="compact" from="peek === 'true'"/>
         <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="task"/>
         <entity-find-related-one value-field="task" relationship-name="Root#mantle.work.effort.WorkEffort" to-value-field="project"/>
         <entity-find-related-one value-field="task" relationship-name="Parent#mantle.work.effort.WorkEffort" to-value-field="parentTask"/>
@@ -210,6 +213,7 @@ along with this software (see the LICENSE.md file). If not, see
             <order-by field-name="refName"/></entity-find>
     </actions>
     <widgets>
+        <context record-entity="mantle.work.effort.WorkEffort" record-id="${workEffortId}" title="Task ${workEffortId}${task?.workEffortName ? ': ' + task.workEffortName : ''}"/>
         <container-row><row-col md="3">
             <container-box><box-header title="Task ${workEffortId}"/><box-toolbar>
                 <section name="ClockInSection" condition="openTimeEntry == null"><widgets>
@@ -359,21 +363,23 @@ along with this software (see the LICENSE.md file). If not, see
 
         </row-col><row-col md="3">
 
-            <container-box><box-header title="Status History"/><box-body>
-                <section-iterate name="StatusHistoryList" list="statusHistoryList" entry="statusHistory">
-                    <actions>
-                        <entity-find-one entity-name="moqui.security.UserAccount" value-field="userAccount">
-                            <field-map field-name="userId" from="statusHistory?.changedByUserId"/></entity-find-one>
-                        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="oldStatusItem" cache="true">
-                            <field-map field-name="statusId" from="statusHistory?.oldValueText"/></entity-find-one>
-                        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true">
-                            <field-map field-name="statusId" from="statusHistory?.newValueText"/></entity-find-one>
-                    </actions>
-                    <widgets>
-                        <label text="${oldStatusItem ? oldStatusItem.description + ' to ' : ''}${statusItem?.description}${(userAccount?.username ? ' by ' + userAccount.username : '')} at ${ec.l10n.format(statusHistory.changedDate, 'yyyy-MM-dd HH:mm')}" type="div"/>
-                    </widgets>
-                </section-iterate>
-            </box-body></container-box>
+            <section name="StatusHistoryBox" condition="!compact"><widgets>
+                <container-box><box-header title="Status History"/><box-body>
+                    <section-iterate name="StatusHistoryList" list="statusHistoryList" entry="statusHistory">
+                        <actions>
+                            <entity-find-one entity-name="moqui.security.UserAccount" value-field="userAccount">
+                                <field-map field-name="userId" from="statusHistory?.changedByUserId"/></entity-find-one>
+                            <entity-find-one entity-name="moqui.basic.StatusItem" value-field="oldStatusItem" cache="true">
+                                <field-map field-name="statusId" from="statusHistory?.oldValueText"/></entity-find-one>
+                            <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true">
+                                <field-map field-name="statusId" from="statusHistory?.newValueText"/></entity-find-one>
+                        </actions>
+                        <widgets>
+                            <label text="${oldStatusItem ? oldStatusItem.description + ' to ' : ''}${statusItem?.description}${(userAccount?.username ? ' by ' + userAccount.username : '')} at ${ec.l10n.format(statusHistory.changedDate, 'yyyy-MM-dd HH:mm')}" type="div"/>
+                        </widgets>
+                    </section-iterate>
+                </box-body></container-box>
+            </widgets></section>
 
             <container-box><box-header title="Child Tasks"/><box-toolbar>
                 <section name="NewChildTaskSection">
@@ -418,130 +424,132 @@ along with this software (see the LICENSE.md file). If not, see
             </box-body></container-box>
 
 
-            <container-box><box-header title="Related"/><box-body>
-                <section-iterate name="TaskRelatedToList" list="relatedToList" entry="relatedTo">
-                    <actions>
-                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="assocType" cache="true">
-                            <field-map field-name="enumId" from="relatedTo.workEffortAssocTypeEnumId"/></entity-find-one>
-                    </actions>
-                    <widgets>
-                        <container style="shaded-area">
-                            <label text="This ${assocType.description}" type="div"/>
-                            <link text="${relatedTo.toWorkEffortId} - ${relatedTo.workEffortName}" url="taskSummary" link-type="anchor">
-                                <parameter name="workEffortId" from="relatedTo.toWorkEffortId"/></link>
+            <section name="RelatedBoxes" condition="!compact"><widgets>
+                <container-box><box-header title="Related"/><box-body>
+                    <section-iterate name="TaskRelatedToList" list="relatedToList" entry="relatedTo">
+                        <actions>
+                            <entity-find-one entity-name="moqui.basic.Enumeration" value-field="assocType" cache="true">
+                                <field-map field-name="enumId" from="relatedTo.workEffortAssocTypeEnumId"/></entity-find-one>
+                        </actions>
+                        <widgets>
+                            <container style="shaded-area">
+                                <label text="This ${assocType.description}" type="div"/>
+                                <link text="${relatedTo.toWorkEffortId} - ${relatedTo.workEffortName}" url="taskSummary" link-type="anchor">
+                                    <parameter name="workEffortId" from="relatedTo.toWorkEffortId"/></link>
+                            </container>
+                        </widgets>
+                    </section-iterate>
+                    <section-iterate name="TaskRelatedFromList" list="relatedFromList" entry="relatedFrom">
+                        <actions>
+                            <entity-find-one entity-name="moqui.basic.Enumeration" value-field="assocType" cache="true">
+                                <field-map field-name="enumId" from="relatedFrom.workEffortAssocTypeEnumId"/></entity-find-one>
+                        </actions>
+                        <widgets>
+                            <container style="shaded-area">
+                                <link text="${relatedFrom.fromWorkEffortId} - ${relatedFrom.workEffortName}" url="taskSummary" link-type="anchor">
+                                    <parameter name="workEffortId" from="relatedFrom.fromWorkEffortId"/></link>
+                                <label text="${assocType.description} This" type="div"/>
+                            </container>
+                        </widgets>
+                    </section-iterate>
+                </box-body></container-box>
+
+                <container-box><box-header title="Requests"/><box-body>
+                    <section-iterate name="TaskRequestList" list="werdList" entry="werd">
+                        <actions>
+                            <entity-find-one entity-name="moqui.basic.Enumeration" value-field="requestType" cache="true">
+                                <field-map field-name="enumId" from="werd.requestTypeEnumId"/></entity-find-one>
+                            <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true">
+                                <field-map field-name="statusId" from="werd.statusId"/></entity-find-one>
+                        </actions>
+                        <widgets>
+                            <container style="">
+                                <link text="${werd.requestId} - ${werd.requestName}" url="editRequest" link-type="anchor">
+                                    <parameter name="requestId" from="werd.requestId"/></link>
+                                <label text="${requestType.description} - ${statusItem.description}" type="div"/>
+                            </container>
+                        </widgets>
+                    </section-iterate>
+                </box-body></container-box>
+
+                <container-box><box-header title="Wiki Pages"/><box-body>
+                    <section-iterate name="TaskWikiPageList" list="wpaweList" entry="wpawe">
+                        <widgets><container>
+                            <!-- NOTE: cannot use sparse paths along with extra path elements for screens like wiki.xml that allow extra paths, limit of current sparse path resolution approach -->
+                            <link text="${wpawe.wikiSpaceId}" url="/apps/${appRoot}/Wiki/wiki/${wpawe.wikiSpaceId}" link-type="anchor"/>
+                            <link text="/${wpawe.pagePath}" url="/apps/${appRoot}/Wiki/wiki/${wpawe.wikiSpaceId}/${wpawe.pagePath||''}" link-type="anchor"/>
+                        </container></widgets>
+                    </section-iterate>
+                </box-body></container-box>
+
+                <container-box><box-header title="Commits"/><box-body>
+                    <section-iterate name="TaskGitCommitList" list="gitCommitList" entry="gitCommit">
+                        <widgets><container>
+                            <link text="${gitCommit.commitId.substring(0, 10)}" url="gitCommit" link-type="anchor">
+                                <parameter name="repositoryId" from="gitCommit.repositoryId"/>
+                                <parameter name="commitId" from="gitCommit.commitId"/></link>
+                            <label text=" ${gitCommit.summary ?? ''}"/>
+                            <label text="${gitCommit.authorName ?? ''} ${gitCommit.commitDate ? ec.l10n.format(gitCommit.commitDate, 'yyyy-MM-dd HH:mm') : ''} in ${gitCommit.repositoryId}" type="div"/>
+                        </container></widgets>
+                    </section-iterate>
+                </box-body></container-box>
+
+                <container-box><box-header title="Branches and Tags"/><box-body>
+                    <section-iterate name="TaskGitRefList" list="gitRefList" entry="gitRef">
+                        <widgets><container>
+                            <label text="${gitRef.refType == 'tag' ? 'tag' : 'branch'} ${gitRef.refName.replace('refs/heads/', '').replace('refs/tags/', '')}"/>
+                            <link text=" ${gitRef.objectId?.substring(0, 10) ?? ''}" url="gitCommit" link-type="anchor" condition="gitRef.objectId">
+                                <parameter name="repositoryId" from="gitRef.repositoryId"/>
+                                <parameter name="commitId" from="gitRef.objectId"/></link>
+                            <label text="in ${gitRef.repositoryId}" type="div"/>
+                        </container></widgets>
+                    </section-iterate>
+                </box-body></container-box>
+
+                <container-box><box-header title="Content"/><box-toolbar>
+                    <container-dialog id="NewContentDialog" button-text="Add Content">
+                        <form-single name="NewContentForm" transition="createContent">
+                            <field name="workEffortId"><default-field><hidden/></default-field></field>
+                            <field name="contentTypeEnumId"><default-field title="Content Type">
+                                <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                    <set field="enumTypeId" value="WorkEffortContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                            </default-field></field>
+                            <field name="contentFile"><default-field><file/></default-field></field>
+                            <field name="description"><default-field><text-line size="60"/></default-field></field>
+                            <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </box-toolbar><box-body>
+                    <section-iterate name="ContentIterateSection" list="contentList" entry="content"><actions>
+                        <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
+                            <field-map field-name="userId" from="content.userId"/></entity-find-one>
+                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="contentTypeEnum">
+                            <field-map field-name="enumId" from="content.contentTypeEnumId"/></entity-find-one>
+                    </actions><widgets>
+                        <container>
+                            <container><label text="${contentTypeEnum?.description||'No Type'}" type="strong"/></container>
+                            <link url="downloadContent" condition="content.contentLocation"
+                                  parameter-map="{workEffortContentId:content.workEffortContentId}"
+                                  text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
+                            <container-dialog id="UpdateContentContainer" button-text="Edit Content">
+                                <form-single name="UpdateContentForm" transition="updateContent" map="content">
+                                    <field name="workEffortContentId"><default-field><hidden/></default-field></field>
+                                    <field name="workEffortId"><default-field><hidden/></default-field></field>
+                                    <field name="contentTypeEnumId"><default-field title="Content Type">
+                                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                            <set field="enumTypeId" value="WorkEffortContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                                    </default-field></field>
+                                    <field name="contentFile"><default-field><file/></default-field></field>
+                                    <field name="description"><default-field><text-line size="60"/></default-field></field>
+                                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                                </form-single>
+                            </container-dialog>
+                            <container><label condition="paua" text="By ${ec.resource.expand('UsernameTemplate','',Object.assign({}, paua, {userId:content.userId}))} at ${ec.l10n.format(content.contentDate, 'yyyy-MM-dd HH:mm')}"/></container>
+                            <label text="${content.description || 'No Description'}" type="p"/>
                         </container>
-                    </widgets>
-                </section-iterate>
-                <section-iterate name="TaskRelatedFromList" list="relatedFromList" entry="relatedFrom">
-                    <actions>
-                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="assocType" cache="true">
-                            <field-map field-name="enumId" from="relatedFrom.workEffortAssocTypeEnumId"/></entity-find-one>
-                    </actions>
-                    <widgets>
-                        <container style="shaded-area">
-                            <link text="${relatedFrom.fromWorkEffortId} - ${relatedFrom.workEffortName}" url="taskSummary" link-type="anchor">
-                                <parameter name="workEffortId" from="relatedFrom.fromWorkEffortId"/></link>
-                            <label text="${assocType.description} This" type="div"/>
-                        </container>
-                    </widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-            <container-box><box-header title="Requests"/><box-body>
-                <section-iterate name="TaskRequestList" list="werdList" entry="werd">
-                    <actions>
-                        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="requestType" cache="true">
-                            <field-map field-name="enumId" from="werd.requestTypeEnumId"/></entity-find-one>
-                        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true">
-                            <field-map field-name="statusId" from="werd.statusId"/></entity-find-one>
-                    </actions>
-                    <widgets>
-                        <container style="">
-                            <link text="${werd.requestId} - ${werd.requestName}" url="editRequest" link-type="anchor">
-                                <parameter name="requestId" from="werd.requestId"/></link>
-                            <label text="${requestType.description} - ${statusItem.description}" type="div"/>
-                        </container>
-                    </widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-            <container-box><box-header title="Wiki Pages"/><box-body>
-                <section-iterate name="TaskWikiPageList" list="wpaweList" entry="wpawe">
-                    <widgets><container>
-                        <!-- NOTE: cannot use sparse paths along with extra path elements for screens like wiki.xml that allow extra paths, limit of current sparse path resolution approach -->
-                        <link text="${wpawe.wikiSpaceId}" url="/apps/${appRoot}/Wiki/wiki/${wpawe.wikiSpaceId}" link-type="anchor"/>
-                        <link text="/${wpawe.pagePath}" url="/apps/${appRoot}/Wiki/wiki/${wpawe.wikiSpaceId}/${wpawe.pagePath||''}" link-type="anchor"/>
-                    </container></widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-            <container-box><box-header title="Commits"/><box-body>
-                <section-iterate name="TaskGitCommitList" list="gitCommitList" entry="gitCommit">
-                    <widgets><container>
-                        <link text="${gitCommit.commitId.substring(0, 10)}" url="gitCommit" link-type="anchor">
-                            <parameter name="repositoryId" from="gitCommit.repositoryId"/>
-                            <parameter name="commitId" from="gitCommit.commitId"/></link>
-                        <label text=" ${gitCommit.summary ?? ''}"/>
-                        <label text="${gitCommit.authorName ?? ''} ${gitCommit.commitDate ? ec.l10n.format(gitCommit.commitDate, 'yyyy-MM-dd HH:mm') : ''} in ${gitCommit.repositoryId}" type="div"/>
-                    </container></widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-            <container-box><box-header title="Branches and Tags"/><box-body>
-                <section-iterate name="TaskGitRefList" list="gitRefList" entry="gitRef">
-                    <widgets><container>
-                        <label text="${gitRef.refType == 'tag' ? 'tag' : 'branch'} ${gitRef.refName.replace('refs/heads/', '').replace('refs/tags/', '')}"/>
-                        <link text=" ${gitRef.objectId?.substring(0, 10) ?? ''}" url="gitCommit" link-type="anchor" condition="gitRef.objectId">
-                            <parameter name="repositoryId" from="gitRef.repositoryId"/>
-                            <parameter name="commitId" from="gitRef.objectId"/></link>
-                        <label text="in ${gitRef.repositoryId}" type="div"/>
-                    </container></widgets>
-                </section-iterate>
-            </box-body></container-box>
-
-            <container-box><box-header title="Content"/><box-toolbar>
-                <container-dialog id="NewContentDialog" button-text="Add Content">
-                    <form-single name="NewContentForm" transition="createContent">
-                        <field name="workEffortId"><default-field><hidden/></default-field></field>
-                        <field name="contentTypeEnumId"><default-field title="Content Type">
-                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                                <set field="enumTypeId" value="WorkEffortContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
-                        </default-field></field>
-                        <field name="contentFile"><default-field><file/></default-field></field>
-                        <field name="description"><default-field><text-line size="60"/></default-field></field>
-                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
-            </box-toolbar><box-body>
-                <section-iterate name="ContentIterateSection" list="contentList" entry="content"><actions>
-                    <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
-                        <field-map field-name="userId" from="content.userId"/></entity-find-one>
-                    <entity-find-one entity-name="moqui.basic.Enumeration" value-field="contentTypeEnum">
-                        <field-map field-name="enumId" from="content.contentTypeEnumId"/></entity-find-one>
-                </actions><widgets>
-                    <container>
-                        <container><label text="${contentTypeEnum?.description||'No Type'}" type="strong"/></container>
-                        <link url="downloadContent" condition="content.contentLocation"
-                              parameter-map="{workEffortContentId:content.workEffortContentId}"
-                              text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
-                        <container-dialog id="UpdateContentContainer" button-text="Edit Content">
-                            <form-single name="UpdateContentForm" transition="updateContent" map="content">
-                                <field name="workEffortContentId"><default-field><hidden/></default-field></field>
-                                <field name="workEffortId"><default-field><hidden/></default-field></field>
-                                <field name="contentTypeEnumId"><default-field title="Content Type">
-                                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                                        <set field="enumTypeId" value="WorkEffortContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
-                                </default-field></field>
-                                <field name="contentFile"><default-field><file/></default-field></field>
-                                <field name="description"><default-field><text-line size="60"/></default-field></field>
-                                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                            </form-single>
-                        </container-dialog>
-                        <container><label condition="paua" text="By ${ec.resource.expand('UsernameTemplate','',Object.assign({}, paua, {userId:content.userId}))} at ${ec.l10n.format(content.contentDate, 'yyyy-MM-dd HH:mm')}"/></container>
-                        <label text="${content.description || 'No Description'}" type="p"/>
-                    </container>
-                </widgets></section-iterate>
-            </box-body></container-box>
+                    </widgets></section-iterate>
+                </box-body></container-box>
+            </widgets></section>
 
         </row-col></container-row>
     </widgets>
