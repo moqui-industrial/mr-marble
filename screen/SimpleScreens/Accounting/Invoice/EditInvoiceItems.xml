@@ -13,7 +13,10 @@ along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
-        default-menu-title="Items" default-menu-index="2">
+        default-menu-title="Items" default-menu-index="2" default-menu-include="false">
+
+    <!-- The lines of an invoice, edited in the row. Edit Invoice shows them on its own page (section InvoiceItemsSection,
+        with these transitions taken by transition-include), so this screen is no longer a tab; it stays for a link. -->
 
     <parameter name="invoiceId" required="true"/>
 
@@ -37,165 +40,169 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <service-call name="mantle.account.InvoiceServices.get#InvoiceBasicInfo" out-map="context"
                 in-map="{invoiceId:invoiceId, activeOrgId:activeOrgId}"/>
-
-        <!-- get invoice items -->
-        <entity-find entity-name="mantle.account.invoice.InvoiceItem" list="invoiceItemList">
-            <search-form-inputs/>
-            <econdition field-name="invoiceId"/>
-            <!-- in spite of search-form-inputs use for filtering always order by invoiceItemSeqId -->
-            <order-by field-name="invoiceItemSeqId"/>
-        </entity-find>
-
-        <set field="topItemList" from="invoiceItemList.filter(it => it.parentItemSeqId == null)"/>
-        <!-- put items with parentItemSeqId in the list after their parent -->
-        <script><![CDATA[
-            itemWithChildrenSet = [];
-            invoiceItemList = Array.from(invoiceItemList);
-            const reverseList = Array.from(invoiceItemList).reverse();
-            for (const invoiceItem of reverseList) {
-                if (invoiceItem.parentItemSeqId) {
-                    itemWithChildrenSet.push(invoiceItem.parentItemSeqId);
-                    const index = invoiceItemList.findIndex(it => it.invoiceItemSeqId == invoiceItem.invoiceItemSeqId);
-                    const moved = invoiceItemList.splice(index, 1)[0];
-                    const parentIndex = invoiceItemList.findIndex(it => it.invoiceItemSeqId == invoiceItem.parentItemSeqId);
-                    invoiceItemList.splice(parentIndex + 1, 0, moved);
-                }
-            }
-        ]]></script>
-
-        <if condition="invoice.invoiceTypeEnumId == 'InvoiceSales' || invoice.invoiceTypeEnumId == 'InvoiceReturn'"><then>
-            <entity-find entity-name="moqui.basic.EnumAndGroup" list="itemTypeEnumList">
-                <econdition field-name="enumGroupEnumId" from="isPayableInvoice ? 'EngItemsPurchase' : 'EngItemsSales'"/><order-by field-name="description"/></entity-find>
-        </then><else-if condition="invoice.invoiceTypeEnumId == 'InvoicePayroll'">
-            <entity-find entity-name="moqui.basic.EnumAndParent" list="itemTypeEnumList">
-                <econdition field-name="parentEnumId" operator="in" value="ItemPayrollIncome,ItemPayrollDeduct,ItemPayrollTaxes,ItemPayrollExpense"/>
-                <order-by field-name="description"/></entity-find>
-        </else-if><else>
-            <entity-find entity-name="moqui.basic.Enumeration" list="itemTypeEnumList">
-                <econdition field-name="enumTypeId" value="ItemType"/><order-by field-name="description"/></entity-find>
-        </else></if>
-
-        <set field="glAccountCodeMask" from="ec.user.getPreference('GlAccountCodeMask')"/>
-        <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
     </actions>
     <widgets>
         <context record-entity="mantle.account.invoice.Invoice" record-id="${invoiceId}" title="Invoice ${invoiceId}"/>
-        <section name="AddInvoiceItemSection" condition="invoiceEditable"><widgets><container>
-            <container-dialog id="AddInvoiceItemDialog" button-text="Add Invoice Item" width="700">
-                <form-single name="CreateInvoiceItem" transition="createInvoiceItem">
-                    <field name="invoiceId"><default-field><hidden/></default-field></field>
-                    <field name="itemTypeEnumId"><default-field title="Type">
-                        <drop-down><list-options list="itemTypeEnumList" key="${enumId}" text="${description}"/></drop-down>
-                    </default-field></field>
+        <!-- needs invoice, invoiceEditable, organizationPartyId and isFromPartyOrgInternal (get#InvoiceBasicInfo) -->
+        <section name="InvoiceItemsSection"><actions>
+            <entity-find entity-name="mantle.account.invoice.InvoiceItem" list="invoiceItemList">
+                <search-form-inputs/>
+                <econdition field-name="invoiceId"/>
+                <!-- in spite of search-form-inputs use for filtering always order by invoiceItemSeqId -->
+                <order-by field-name="invoiceItemSeqId"/>
+            </entity-find>
 
-                    <field name="description"><default-field><text-line size="50"/></default-field></field>
-                    <field name="quantity"><default-field><text-line size="4" default-value="1"/></default-field></field>
-                    <field name="amount"><default-field><text-line size="8"/></default-field></field>
-                    <field name="itemDate"><default-field><date-time/></default-field></field>
+            <set field="topItemList" from="invoiceItemList.filter(it => it.parentItemSeqId == null)"/>
+            <!-- put items with parentItemSeqId in the list after their parent -->
+            <script><![CDATA[
+                itemWithChildrenSet = [];
+                invoiceItemList = Array.from(invoiceItemList);
+                const reverseList = Array.from(invoiceItemList).reverse();
+                for (const invoiceItem of reverseList) {
+                    if (invoiceItem.parentItemSeqId) {
+                        itemWithChildrenSet.push(invoiceItem.parentItemSeqId);
+                        const index = invoiceItemList.findIndex(it => it.invoiceItemSeqId == invoiceItem.invoiceItemSeqId);
+                        const moved = invoiceItemList.splice(index, 1)[0];
+                        const parentIndex = invoiceItemList.findIndex(it => it.invoiceItemSeqId == invoiceItem.parentItemSeqId);
+                        invoiceItemList.splice(parentIndex + 1, 0, moved);
+                    }
+                }
+            ]]></script>
 
-                    <field name="productId"><default-field title="Product"><drop-down allow-empty="true">
-                        <dynamic-options transition="getProductList" server-search="true" min-length="0"/>
-                    </drop-down></default-field></field>
-                    <field name="otherPartyProductId"><default-field><text-line size="25"/></default-field></field>
+            <if condition="invoice.invoiceTypeEnumId == 'InvoiceSales' || invoice.invoiceTypeEnumId == 'InvoiceReturn'"><then>
+                <entity-find entity-name="moqui.basic.EnumAndGroup" list="itemTypeEnumList">
+                    <econdition field-name="enumGroupEnumId" from="isPayableInvoice ? 'EngItemsPurchase' : 'EngItemsSales'"/><order-by field-name="description"/></entity-find>
+            </then><else-if condition="invoice.invoiceTypeEnumId == 'InvoicePayroll'">
+                <entity-find entity-name="moqui.basic.EnumAndParent" list="itemTypeEnumList">
+                    <econdition field-name="parentEnumId" operator="in" value="ItemPayrollIncome,ItemPayrollDeduct,ItemPayrollTaxes,ItemPayrollExpense"/>
+                    <order-by field-name="description"/></entity-find>
+            </else-if><else>
+                <entity-find entity-name="moqui.basic.Enumeration" list="itemTypeEnumList">
+                    <econdition field-name="enumTypeId" value="ItemType"/><order-by field-name="description"/></entity-find>
+            </else></if>
 
-                    <field name="typeGlAccount"><default-field title="Default GL Account">
-                        <display dynamic-transition="getItemTypeGlAccount" also-hidden="false" depends-optional="true"
-                                parameter-map="{organizationPartyId:organizationPartyId, direction:(isFromPartyOrgInternal ? 'O' : 'I')}">
-                            <depends-on field="itemTypeEnumId"/><depends-on field="productId"/></display>
-                    </default-field></field>
-                    <field name="overrideGlAccountId"><default-field title="Override GL Account"><drop-down allow-empty="true">
-                        <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></default-field></field>
+            <set field="glAccountCodeMask" from="ec.user.getPreference('GlAccountCodeMask')"/>
+            <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
+        </actions><widgets>
+            <section name="AddInvoiceItemSection" condition="invoiceEditable"><widgets><container>
+                <container-dialog id="AddInvoiceItemDialog" button-text="Add line" shortcut="L" width="700">
+                    <form-single name="CreateInvoiceItem" transition="createInvoiceItem">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="itemTypeEnumId"><default-field title="Type">
+                            <drop-down><list-options list="itemTypeEnumList" key="${enumId}" text="${description}"/></drop-down>
+                        </default-field></field>
 
-                    <field name="submitButton"><default-field title="Create Invoice Item"><submit/></default-field></field>
-                </form-single>
-            </container-dialog>
-        </container></widgets></section>
+                        <field name="description"><default-field><text-line size="50"/></default-field></field>
+                        <field name="quantity"><default-field><text-line size="4" default-value="1"/></default-field></field>
+                        <field name="amount"><default-field><text-line size="8"/></default-field></field>
+                        <field name="itemDate"><default-field><date-time/></default-field></field>
 
-        <label text="Invoice Total: ${ec.l10n.formatCurrency(invoice.invoiceTotal, invoice.currencyUomId)}, Unpaid: ${ec.l10n.formatCurrency(invoice.unpaidTotal, invoice.currencyUomId)}"/>
-        <form-list name="EditInvoiceItems" list="invoiceItemList" transition="updateInvoiceItem" multi="true" header-dialog="true">
-            <hidden-parameters><parameter name="invoiceId"/></hidden-parameters>
+                        <field name="productId"><default-field title="Product"><drop-down allow-empty="true">
+                            <dynamic-options transition="getProductList" server-search="true" min-length="0"/>
+                        </drop-down></default-field></field>
+                        <field name="otherPartyProductId"><default-field><text-line size="25"/></default-field></field>
 
-            <field name="invoiceItemSeqId"><default-field title="Item"><display style="${parentItemSeqId ? 'text-info' : 'text-strong'}"/></default-field></field>
-            <field name="parentItemSeqId" align="center">
-                <conditional-field condition="itemWithChildrenSet.includes(invoiceItemSeqId)">
-                    <display text=" "/></conditional-field>
-                <conditional-field condition="invoiceEditable"><drop-down allow-empty="true">
-                    <list-options list="topItemList" key="${invoiceItemSeqId}" text="${invoiceItemSeqId}"/>
-                </drop-down></conditional-field>
-                <default-field title="Parent"><display/></default-field>
-            </field>
+                        <field name="typeGlAccount"><default-field title="Default GL Account">
+                            <display dynamic-transition="getItemTypeGlAccount" also-hidden="false" depends-optional="true"
+                                    parameter-map="{organizationPartyId:organizationPartyId, direction:(isFromPartyOrgInternal ? 'O' : 'I')}">
+                                <depends-on field="itemTypeEnumId"/><depends-on field="productId"/></display>
+                        </default-field></field>
+                        <field name="overrideGlAccountId"><default-field title="Override GL Account"><drop-down allow-empty="true">
+                            <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></default-field></field>
 
-            <field name="description">
-                <header-field><text-find/></header-field>
-                <default-field><text-line size="60"/></default-field>
-            </field>
-            <field name="productId">
-                <header-field><drop-down allow-empty="true">
-                    <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></header-field>
-                <conditional-field condition="invoiceEditable"><drop-down allow-empty="true">
-                    <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></conditional-field>
-                <default-field title="Product"><display text=" "/><!-- need display to not hide but get hidden field for typeGlAccount display.@dynamic-transition -->
-                    <link url="editProduct" text="ProductNameTemplate" entity-name="mantle.product.Product" link-type="anchor" condition="productId"/>
-                </default-field>
-            </field>
-            <field name="otherPartyProductId">
-                <header-field><text-find/></header-field>
-                <default-field><text-line size="25"/></default-field>
-            </field>
-            <field name="assetId">
-                <conditional-field condition="invoiceEditable"><drop-down allow-empty="true">
-                    <dynamic-options transition="getAssetList" server-search="true" min-length="0">
-                        <depends-on field="productId"/></dynamic-options>
-                </drop-down></conditional-field>
-                <default-field title="Asset"><link url="assetDetail" text="AssetNameTemplate" entity-name="mantle.product.asset.Asset"
-                        link-type="anchor" condition="assetId"/></default-field>
-            </field>
+                        <field name="submitButton"><default-field title="Create Invoice Item"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </container></widgets></section>
 
-            <field name="itemTypeEnumId">
-                <header-field><drop-down allow-empty="true">
-                    <list-options list="itemTypeEnumList" key="${enumId}" text="${description}"/></drop-down></header-field>
-                <conditional-field condition="invoiceEditable || isAdjustment == 'Y'">
-                    <drop-down><list-options list="itemTypeEnumList" key="${enumId}" text="${description}"/></drop-down></conditional-field>
-                <default-field title="Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
-            </field>
-            <field name="typeGlAccount"><default-field title="Default GL Account">
-                <display dynamic-transition="getItemTypeGlAccount" also-hidden="false" depends-optional="true"
-                        parameter-map="{organizationPartyId:organizationPartyId, direction:(isFromPartyOrgInternal ? 'O' : 'I')}">
-                    <depends-on field="itemTypeEnumId"/><depends-on field="productId"/></display>
-            </default-field></field>
-            <field name="overrideGlAccountId">
-                <conditional-field condition="invoiceEditable || isAdjustment == 'Y'" tooltip="Use % (percent) as a wildcard"><drop-down allow-empty="true">
-                    <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></conditional-field>
-                <default-field title="Override GL Account"><display-entity entity-name="mantle.ledger.account.GlAccount"
-                        text="GlAccountNameTemplate"/></default-field>
-            </field>
+            <form-list name="EditInvoiceItems" list="invoiceItemList" transition="updateInvoiceItem" multi="true" header-dialog="true"
+                    select-columns="true">
+                <hidden-parameters><parameter name="invoiceId"/></hidden-parameters>
 
-            <field name="quantity"><conditional-field condition="invoiceEditable || isAdjustment == 'Y'"><text-line size="4"/></conditional-field>
-                <default-field><display/></default-field></field>
-            <field name="amount"><conditional-field condition="invoiceEditable || isAdjustment == 'Y'"><text-line size="8"/></conditional-field>
-                <default-field><display format="#,##0.00##"/></default-field></field>
-            <field name="itemDate"><default-field><date-time/></default-field></field>
+                <field name="invoiceItemSeqId"><default-field title="Item"><display style="${parentItemSeqId ? 'text-info' : 'text-strong'}"/></default-field></field>
+                <field name="parentItemSeqId" align="center">
+                    <conditional-field condition="itemWithChildrenSet.includes(invoiceItemSeqId)">
+                        <display text=" "/></conditional-field>
+                    <conditional-field condition="invoiceEditable"><drop-down allow-empty="true">
+                        <list-options list="topItemList" key="${invoiceItemSeqId}" text="${invoiceItemSeqId}"/>
+                    </drop-down></conditional-field>
+                    <default-field title="Parent"><display/></default-field>
+                </field>
 
-            <!-- NOTE: CurrencyRoundingMarker scale here may vary by currency, make configurable -->
-            <field name="total" from="toDecimal(quantity ?? 1).multiply(amount ?? 0).setScale(2, 'HALF_UP')" align="right">
-                <default-field><display format="#,##0.00##" style="${parentItemSeqId ? 'text-info' : 'text-strong'}"/></default-field></field>
-            <field name="isAdjustment"><default-field title="Is Adjust"><display/></default-field></field>
+                <field name="description">
+                    <header-field><text-find/></header-field>
+                    <default-field><text-line size="40"/></default-field>
+                </field>
+                <field name="productId">
+                    <header-field><drop-down allow-empty="true"><dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></header-field>
+                    <conditional-field condition="invoiceEditable"><drop-down allow-empty="true">
+                        <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></conditional-field>
+                    <default-field title="Product"><display text=" "/><!-- need display to not hide but get hidden field for typeGlAccount display.@dynamic-transition -->
+                        <link url="editProduct" text="ProductNameTemplate" entity-name="mantle.product.Product" link-type="anchor" condition="productId"/>
+                    </default-field>
+                </field>
+                <field name="otherPartyProductId">
+                    <header-field><text-find/></header-field>
+                    <default-field><text-line size="25"/></default-field>
+                </field>
+                <field name="assetId">
+                    <conditional-field condition="invoiceEditable"><drop-down allow-empty="true">
+                        <dynamic-options transition="getAssetList" server-search="true" min-length="0">
+                            <depends-on field="productId"/></dynamic-options>
+                    </drop-down></conditional-field>
+                    <default-field title="Asset"><link url="assetDetail" text="AssetNameTemplate" entity-name="mantle.product.asset.Asset"
+                            link-type="anchor" condition="assetId"/></default-field>
+                </field>
 
-            <field name="deleteButton"><default-field title="">
-                <link url="deleteInvoiceItem" text="Delete" condition="invoiceEditable" confirmation="Delete this item?"
-                        parameter-map="{invoiceId:invoiceId, invoiceItemSeqId:invoiceItemSeqId}"/>
-            </default-field></field>
+                <field name="itemTypeEnumId">
+                    <header-field><drop-down allow-empty="true"><list-options list="itemTypeEnumList" key="${enumId}" text="${description}"/></drop-down></header-field>
+                    <conditional-field condition="invoiceEditable || isAdjustment == 'Y'">
+                        <drop-down><list-options list="itemTypeEnumList" key="${enumId}" text="${description}"/></drop-down></conditional-field>
+                    <default-field title="Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
+                </field>
+                <field name="typeGlAccount"><default-field title="Default GL Account">
+                    <display dynamic-transition="getItemTypeGlAccount" also-hidden="false" depends-optional="true"
+                            parameter-map="{organizationPartyId:organizationPartyId, direction:(isFromPartyOrgInternal ? 'O' : 'I')}">
+                        <depends-on field="itemTypeEnumId"/><depends-on field="productId"/></display>
+                </default-field></field>
+                <field name="overrideGlAccountId">
+                    <conditional-field condition="invoiceEditable || isAdjustment == 'Y'" tooltip="Use % (percent) as a wildcard"><drop-down allow-empty="true">
+                        <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></conditional-field>
+                    <default-field title="Override GL Account"><display-entity entity-name="mantle.ledger.account.GlAccount"
+                            text="GlAccountNameTemplate"/></default-field>
+                </field>
 
-            <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-            <field name="findButton"><header-field title="Find"><submit/></header-field></field>
+                <field name="quantity" align="right"><conditional-field condition="invoiceEditable || isAdjustment == 'Y'"><text-line size="4"/></conditional-field>
+                    <default-field><display/></default-field></field>
+                <field name="amount" align="right"><conditional-field condition="invoiceEditable || isAdjustment == 'Y'"><text-line size="8"/></conditional-field>
+                    <default-field><display format="#,##0.00##"/></default-field></field>
+                <field name="itemDate"><default-field><date-time/></default-field></field>
 
-            <form-list-column><field-ref name="invoiceItemSeqId"/><field-ref name="parentItemSeqId"/></form-list-column>
-            <form-list-column><field-ref name="description"/><field-ref name="productId"/><field-ref name="otherPartyProductId"/>
-                <field-ref name="assetId"/></form-list-column>
-            <form-list-column><field-ref name="itemTypeEnumId"/><field-ref name="typeGlAccount"/><field-ref name="overrideGlAccountId"/></form-list-column>
-            <form-list-column><field-ref name="quantity"/><field-ref name="amount"/><field-ref name="itemDate"/></form-list-column>
-            <form-list-column><field-ref name="total"/><field-ref name="isAdjustment"/></form-list-column>
-            <form-list-column><field-ref name="deleteButton"/></form-list-column>
-        </form-list>
+                <!-- NOTE: CurrencyRoundingMarker scale here may vary by currency, make configurable -->
+                <field name="total" from="toDecimal(quantity ?? 1).multiply(amount ?? 0).setScale(2, 'HALF_UP')" align="right">
+                    <default-field><display format="#,##0.00##" style="${parentItemSeqId ? 'text-info' : 'text-strong'}"/></default-field></field>
+                <field name="isAdjustment"><default-field title="Is Adjust"><display/></default-field></field>
+
+                <field name="deleteButton"><default-field title="">
+                    <link url="deleteInvoiceItem" text="Delete" condition="invoiceEditable" confirmation="Delete this item?"
+                            parameter-map="{invoiceId:invoiceId, invoiceItemSeqId:invoiceItemSeqId}"/>
+                </default-field></field>
+
+                <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                <field name="findButton"><header-field title="Find"><submit/></header-field></field>
+
+                <!-- one line an item (plan/MR-Upgrade.md §5.4); the parent, other party's product, asset, default account, date and
+                    adjustment flag are in the column picker -->
+                <form-list-column><field-ref name="invoiceItemSeqId"/></form-list-column>
+                <form-list-column><field-ref name="description"/></form-list-column>
+                <form-list-column><field-ref name="productId"/></form-list-column>
+                <form-list-column><field-ref name="itemTypeEnumId"/></form-list-column>
+                <form-list-column><field-ref name="overrideGlAccountId"/></form-list-column>
+                <form-list-column><field-ref name="quantity"/></form-list-column>
+                <form-list-column><field-ref name="amount"/></form-list-column>
+                <form-list-column><field-ref name="total"/></form-list-column>
+                <form-list-column><field-ref name="deleteButton"/></form-list-column>
+            </form-list>
+        </widgets></section>
     </widgets>
 </screen>
