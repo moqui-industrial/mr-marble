@@ -23,8 +23,9 @@ const USERS = {
     SPEC_PMF_MONEY_B: ["MarbleErpMoney", ORG_B],
     SPEC_PMF_FULL_B: ["MarbleErpFull", ORG_B],
     SPEC_PMF_FULL_A: ["MarbleErpFull", ORG_A],
-    // accounting read (a spec group with ACCOUNTING_VIEW alone) and the app through MarbleErpAdmin, no PAYMENT_RUN_APPROVE
-    SPEC_PMF_READ: [["MarbleErpAdmin", "SPEC_PMF_READ"], ORG_A]
+    // accounting read and the app (a spec group with ACCOUNTING_VIEW alone and the app root's ALWAYS, as Full has it), no
+    // PAYMENT_RUN_APPROVE
+    SPEC_PMF_READ: ["SPEC_PMF_READ", ORG_A]
 }
 
 function system(run) {
@@ -89,8 +90,14 @@ spec({
         })
         make("moqui.security.UserGroup", {userGroupId: "SPEC_PMF_READ", description: "Spec: accounting read"})
         make("moqui.security.UserGroupPermission", {userGroupId: "SPEC_PMF_READ", userPermissionId: "ACCOUNTING_VIEW", fromDate: 0})
-        for (const [userId, [groups, org]] of Object.entries(USERS)) {
-            const userGroupId = [].concat(groups)[0]
+        make("moqui.security.ArtifactAuthz", {
+            artifactAuthzId: "SPEC_PMF_READ_ALL",
+            userGroupId: "SPEC_PMF_READ",
+            artifactGroupId: "MarbleErpAll",
+            authzTypeEnumId: "AUTHZT_ALWAYS",
+            authzActionEnumId: "AUTHZA_ALL"
+        })
+        for (const [userId, [userGroupId, org]] of Object.entries(USERS)) {
             make("mantle.party.Party", {partyId: userId, partyTypeEnumId: "PtyPerson"})
             make("mantle.party.Person", {partyId: userId, firstName: "Spec", lastName: userGroupId})
             make("moqui.security.UserAccount", {
@@ -100,7 +107,7 @@ spec({
                 currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
                 passwordHashType: "SHA"
             })
-            for (const groupId of [].concat(groups)) make("moqui.security.UserGroupMember", {userGroupId: groupId, userId, fromDate: 0})
+            make("moqui.security.UserGroupMember", {userGroupId, userId, fromDate: 0})
             make("mantle.party.PartyRelationship", {
                 fromPartyId: userId,
                 toPartyId: org,

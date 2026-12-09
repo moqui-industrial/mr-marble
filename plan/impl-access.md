@@ -109,6 +109,40 @@ describe it (`CapabilityBundlePermission`, `CapabilityBundleArtifact`), all in t
 `ZmeMarbleErpSetupPermissionData.xml` so a database made before gets them. It is not made an alias of Full (the framework
 has no group inheritance, so an alias would be a second copy of 106 rows) and gets no D7 preferences (its members' display
 does not change under them). `MarbleErpFull` is the group to give; retiring `MarbleErpAdmin` is left to the user.
+The user retired it on Dec 9, 2026: below.
+
+## MarbleErpAdmin retired (Dec 9, 2026)
+
+The user's call: fold `MarbleErpAdmin` into `MarbleErpFull`, and move its members if MR Moqui has a sanctioned way to.
+
+**No upgrade hook.** A grep of mr-moqui `crates/`, `docs/Run-Deploy.md` and `docs/dev/Practices-App-Dev.md` finds no
+step that runs data or a service once on an upgrade: the data types are `seed`, `seed-initial`, `install`, `demo` and a
+component's own (Run-Deploy's table), none of them an upgrade type; a seed load writes rows again on every load and
+deletes none; no ServiceJob is run once by version, and no component version is checked against the database. A move
+written as seed data would add the members to Full on every seed load, and could not end their `MarbleErpAdmin`
+rows (the loader does not delete), and a service run on start is not a mechanism the framework has. So the members are
+not moved.
+
+**Kept as a deprecated group.** `MarbleErpAdmin` moves to `ZmeMarbleErpSetupGroupsData.xml`, below Full, with
+grants exactly Full's in the same files: Full's 109 permissions there and its three in the seed file
+`ZmeMarbleErpSetupPermissionData.xml` (`PROJECT_VIEW_ALL`, `PROJECT_MANAGE`, `RECORD_NOTE_ADMIN`), Full's authz
+(`MarbleErpAll` and `SimpleHhWh` always, `MY_ACCOUNT` allow, the three filter sets on each) and its preferences. Its
+authz keep their old ids (`MARBLE_ERP_MERP_ADMIN`, `MarbleAdminMyAccount`), so a load of the groups file brings an
+older database's rows in step rather than adding beside them. Its description says to use `MarbleErpFull`; its bundle
+is `disabled`, so `store#Membership` refuses a new member (`UNREGISTERED_BUNDLE`), ADMIN included, while ending a
+membership still works; it has no group type, so Marble's Add to Group and new-account lists do not offer it; its
+registry rows (`CapabilityBundlePermission`, `CapabilityBundleArtifact`) are dropped from the data, as a disabled bundle
+describes nothing. The six grants it gained after its members' databases were made stay in the seed file, so a seed
+load alone keeps their tools. Nothing new names it: the queues list Full and no longer it, and the specs that used it
+use Full or a spec group.
+
+Two differences from the old group, both Full's on purpose: its app authz now carries `MARBLE_USER_ORG` and
+`MANTLE_PRIVATE_CONTACT` (it had `MANTLE_ACTIVE_ORG` alone, so a member with no active organization saw every
+organization's records; SEC-BOS-02's rule that a member works in their own organizations); and My Account is `ALLOW`,
+not `ALWAYS` (no group denies My Account, so the two answer the same). Nothing `MarbleErpAdmin` had and Full lacked
+was left to fold: its four permissions and its later six were Full's already, and it had no preferences. An older
+database's members are narrowed to their organizations only once the groups file is loaded by hand
+([Upgrading](../docs/Upgrading.md)).
 
 ## Compact by default (D7)
 
@@ -172,7 +206,7 @@ the screens that offer Delete after an un-post.
   through Find Order's own view (`OrderPartFindView`, the field selected as the screen selects it) and, under Asset, a
   Stock user finds an asset at a third party's facility with no origin facility through `AssetFindView`; a Sell
   user is permitted Order and Customer, not Accounting, and is refused Find Invoice; each group's bundle equals its grants
-  and its artifact bindings equal its ArtifactAuthz rows (`MarbleErpAdmin`'s too), no group holds what Full does not,
+  and its artifact bindings equal its ArtifactAuthz rows (`MarbleErpAdmin`'s too, until it was retired), no group holds what Full does not,
   `ACCOUNTING_POSTED_EDIT` is Full's and Admin's alone, `MARBLE_USER_ORG` matches `MANTLE_USER_ORG` but for its two
   exclusions, and each group has the three preferences. 4 features, 0.9 s (the organization feature 0.13 s, by entity finds
   under the screen with `runAsUser` in place of a Find Order render).

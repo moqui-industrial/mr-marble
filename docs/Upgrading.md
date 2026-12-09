@@ -1,15 +1,16 @@
 # Upgrading a database
 
 A database loaded before the MR Upgrade of Marble ([plan/MR-Upgrade.md](../plan/MR-Upgrade.md)) needs three things that
-no ordinary load does for it. A new database needs none of them.
+no ordinary load does for it, and its `MarbleErpAdmin` members a look. A new database needs none of them.
 
 ## A seed load
 
 With the server stopped, load the seed type: `./moq load seed` in a checkout, `moqui load types=seed` on an installed
 server. It brings, from mr-marble: the grants of the record codes, quick create, the Organization screen and Quick
-Search, the palette's results page (`data/ZmeMarbleErpShellSeedData.xml`); `MarbleErpAdmin`'s added permissions, Full's
-and Work's `PROJECT_VIEW_ALL` and `PROJECT_MANAGE`, Full's `RECORD_NOTE_ADMIN`, Setup's refusal of a bank's payment
-files and their registry rows (`data/ZmeMarbleErpSetupPermissionData.xml`); and the screens' help, whose rows now
+Search, the palette's results page (`data/ZmeMarbleErpShellSeedData.xml`); the permissions the deprecated
+`MarbleErpAdmin` gained, Full's, Work's and `MarbleErpAdmin`'s `PROJECT_VIEW_ALL` and `PROJECT_MANAGE`, Full's and
+`MarbleErpAdmin`'s `RECORD_NOTE_ADMIN`, Setup's refusal of a bank's payment files and their registry rows
+(`data/ZmeMarbleErpSetupPermissionData.xml`); and the screens' help, whose rows now
 name Mantle's reference notes in mr-mantle `docs/screen/` (`data/SimpleScreensDocumentData.xml`: each row of an older
 database, which names a `component://mr-marble/document/...` file that is gone, is rewritten by its key). From mr-mantle
 it brings the permissions the moved writes check (`ACCOUNTING_POSTED_EDIT`, `SHIPMENT_UNSHIP`, `PROJECT_VIEW_ALL`,
@@ -33,6 +34,17 @@ The first writes the groups' rows as the file has them again: their permissions 
 `COMMERCE_MERCHANDISE`, `SALES_TEAM_VIEW`), their filter sets (`MARBLE_USER_ORG` with its asset filter) and their
 compact-density preferences; the other two the queues, their fields and the groups they are listed for. Redo an
 administrator's own changes to those groups and queues afterwards. Without them a Marble area user has no queues.
+
+## MarbleErpAdmin, retired
+
+`MarbleErpAdmin`, the group of the older Marble, is deprecated: give `MarbleErpFull`. MR Moqui has no step that runs
+once on an upgrade, so the group is kept for the accounts already in it, with grants exactly Full's, and its bundle is
+disabled, so Admin's access screens give it to no one new. The load of `ZmeMarbleErpSetupGroupsData.xml` above brings
+it in step with Full: it gains Full's permissions, the handheld app and the compact preferences, and its access to the
+app is narrowed to the organizations each member works for (`MARBLE_USER_ORG`), as Full's is, where it was every
+organization while none was chosen. A member who works for no organization sees no records afterwards: relate them to
+their organizations first. To move the members to Full, add each to `MarbleErpFull` and end their `MarbleErpAdmin`
+membership (Edit Party's groups or Admin's access screens end one; they refuse a new one).
 
 ## Retired header parts
 
