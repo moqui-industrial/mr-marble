@@ -227,8 +227,9 @@ feature("Find Order's New dialogs make a sales order, a quote and a purchase ord
 })
 
 // A line's Details dialog (EditItem) lists its reservations: the cells read the row (existingRes, assetLot), not a
-// section-iterate's entry, which threw before (MR Upgrade phase 4, plan/impl-terminal.md).
-feature("a line's details list its reservations", {
+// section-iterate's entry, which threw before; and a change in its History with no user has a blank By, not "[]" (MR
+// Upgrade phase 4, plan/impl-terminal.md).
+feature("a line's details list its reservations, and a change with no user has no By", {
     when() {
         const orderId = "SPEC_ODA_RES"
         make("mantle.product.Product", {
@@ -281,6 +282,16 @@ feature("a line's details list its reservations", {
             quantityNotAvailable: 0,
             quantityNotIssued: 2
         })
+        // a quantity change loaded with the data: no user
+        make("moqui.entity.EntityAuditLog", {
+            auditHistorySeqId: "SPEC_ODA_AUDIT",
+            changedEntityName: "mantle.order.OrderItem",
+            changedFieldName: "quantity",
+            pkPrimaryValue: orderId,
+            pkSecondaryValue: "01",
+            newValueText: "2",
+            changedDate: ec.user.nowTimestamp
+        })
         const out = ec.screen
             .makeTest()
             .rootScreen(webroot)
@@ -293,5 +304,6 @@ feature("a line's details list its reservations", {
     then({errors, output}) {
         errors == ""
         output.includes("SPEC_ODA_ASSET") && !output.includes("Error rendering")
+        output.includes("History") && !output.includes("[]")
     }
 })
