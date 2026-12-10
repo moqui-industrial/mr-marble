@@ -305,10 +305,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="submitButton"><default-field title="Clock In"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
-            <!-- other -->
-            <link url="projectSummary" text="Project" link-type="anchor" condition="project != null"
-                    parameter-map="{workEffortId:project?.workEffortId, rootWorkEffortId:project?.workEffortId}"/>
-            <link url="taskSummary" text="Parent" link-type="anchor" condition="parentTask != null" parameter-map="{workEffortId:parentTask?.workEffortId}"/>
+            <!-- other (the project and the parent task are links in the fields below, not in the action row) -->
             <link url="editTask" text="Edit" shortcut="E" condition="canUpdate"/>
             <link url="cloneTask" text="Clone" link-type="hidden-form" shortcut="y" condition="canUpdate"/>
             <container-dialog id="ConvertRequestDialog" button-text="To request" shortcut="Q" condition="canUpdate">
@@ -325,12 +322,16 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- the fields as text (F1 draws them as label and value under compact) -->
         <form-single name="TaskInfo" map="task">
-            <field name="rootWorkEffortId"><default-field title="Project">
-                <display text="${project ? project.workEffortId + ' ' + (project.workEffortName ?? '') : ''}"/></default-field></field>
+            <field name="rootWorkEffortId"><conditional-field title="Project" condition="project != null">
+                    <link url="projectSummary" text="${project.workEffortId} ${project.workEffortName ?? ''}" link-type="anchor"
+                            parameter-map="{workEffortId:project.workEffortId, rootWorkEffortId:project.workEffortId}"/></conditional-field>
+                <default-field title="Project"><display text=" "/></default-field></field>
             <field name="milestoneId" from="milestone?.workEffortId"><default-field title="Milestone">
                 <display text="${milestone ? milestone.workEffortId + ' ' + (milestone.workEffortName ?? '') : ''}"/></default-field></field>
-            <field name="parentWorkEffortId"><default-field title="Parent">
-                <display text="${parentTask ? parentTask.workEffortId + ' ' + (parentTask.workEffortName ?? '') : ''}"/></default-field></field>
+            <field name="parentWorkEffortId"><conditional-field title="Parent" condition="parentTask != null">
+                    <link url="taskSummary" text="${parentTask.workEffortId} ${parentTask.workEffortName ?? ''}" link-type="anchor"
+                            parameter-map="{workEffortId:parentTask.workEffortId}"/></conditional-field>
+                <default-field title="Parent"><display text=" "/></default-field></field>
             <field name="purposeText" from="purposeEnum?.description ?? ''"><default-field title="Purpose"><display/></default-field></field>
             <field name="priority"><default-field title="Priority"><display/></default-field></field>
             <field name="estimatedCompletionDate"><default-field title="Due"><display format="yyyy-MM-dd"/></default-field></field>
@@ -384,6 +385,8 @@ along with this software (see the LICENSE.md file). If not, see
         </box-toolbar><box-body>
             <section-iterate name="CommentList" list="commEventDetailList" entry="commEventDetail"><actions>
                 <set field="uniqueExtension" from="commEventDetail_index"/>
+                <!-- a BOSS comment's HTML cleaned to the safe set (WorkScreens.commentHtml), else null for plain text -->
+                <set field="commentBodyHtml" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').commentHtml(commEventDetail)"/>
                 <entity-find-one entity-name="mantle.party.Person" value-field="fromPerson" cache="true">
                     <field-map field-name="partyId" from="commEventDetail.fromPartyId"/>
                 </entity-find-one>
@@ -404,7 +407,8 @@ along with this software (see the LICENSE.md file). If not, see
                                 communicationEventId:commEventDetail.communicationEventId}"
                             confirmation="Delete comment ${commEventDetail.subject}?"/>
 
-                    <label text="${commEventDetail.body}" type="pre"/>
+                    <label text="${commentBodyHtml}" type="div" encode="false" condition="commentBodyHtml != null"/>
+                    <label text="${commEventDetail.body}" type="pre" condition="commentBodyHtml == null"/>
 
                     <section name="ChildNestedComments">
                         <condition><expression>childCeList</expression></condition>

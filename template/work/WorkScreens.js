@@ -159,4 +159,31 @@ function formKey(prefix = "MW") {
     return (prefix + "-" + user + "-" + Date.now().toString(36) + Math.floor(Math.random() * 1679616).toString(36)).slice(0, 36)
 }
 
-;({visible, projectList, projectCondition, taskCondition, access, requireUpdate, statusFlow, band, day, thisWeek, formKey})
+// A comment's body as HTML to show (the task, request and wiki comment lists): BOSS writes its comments as HTML (contentType
+// text/html, or HTML tags and no type, as its Chatter reads them), so such a body is cleaned to the framework's safe set
+// (StringUtilities.cleanHtml, an allow-html="safe" parameter's cleaning: no script, style, event attribute or unsafe URL) with
+// its opening braces as character references, so the qvt client's Vue never reads one as an interpolation; null for the plain
+// text a Marble comment is, which the screens show as text
+const HTML_TAGS = /<\/?(p|br|div|span|strong|em|b|i|u|ul|ol|li|a|blockquote|table|h[1-6]|pre|code)\b/i
+function commentHtml(commEvent) {
+    const body = commEvent?.body
+    if (body == null || String(body).trim() === "") return null
+    const type = String(commEvent.contentType || "")
+    if (!/html/i.test(type) && (type || !HTML_TAGS.test(String(body)))) return null
+    return String(StringUtilities.cleanHtml(String(body)) || "").replace(/\{/g, "&#123;")
+}
+
+;({
+    visible,
+    projectList,
+    projectCondition,
+    taskCondition,
+    access,
+    requireUpdate,
+    statusFlow,
+    band,
+    day,
+    thisWeek,
+    formKey,
+    commentHtml
+})

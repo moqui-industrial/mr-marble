@@ -14,6 +14,9 @@ const COMPONENT_FILE = "component://mr-marble/test/README.md"
 const COMPONENT_TEXT = "repository root with a current build"
 // a comment is text in the qvt template, not a Vue expression or HTML
 const COMMENT = "Spec comment {{ 6 * 7 }} with <b>tags</b>"
+// a comment BOSS wrote as HTML (contentType text/html) is shown as HTML cleaned to the safe set (WorkScreens.commentHtml): its
+// paragraph and emphasis kept, its script and event attribute removed, its {{ }} never a Vue expression
+const HTML_COMMENT = "<p onclick=\"alert('spec onclick')\">Spec html comment <em>kept</em> {{ 6 * 7 }}</p><script>alert('spec html')</script>"
 
 function sys(run) {
     const wasDisabled = ec.artifactExecution.disableAuthz()
@@ -50,6 +53,11 @@ spec({
                     contentType: "text/plain", subject: "Spec comment", body: COMMENT}).create()
                 ec.entity.makeValue("mantle.party.communication.WikiPageCommunicationEvent")
                     .setAll({wikiPageId: page.wikiPageId, communicationEventId: "SPEC_WIKI_COMMENT"}).create()
+                ec.entity.makeValue("mantle.party.communication.CommunicationEvent").setAll({communicationEventId: "SPEC_WIKI_HTML",
+                    communicationEventTypeId: "Comment", statusId: "CeSent", fromPartyId: "EX_JOHN_DOE", entryDate: ec.user.nowTimestamp,
+                    contentType: "text/html", subject: "Spec html", body: HTML_COMMENT}).create()
+                ec.entity.makeValue("mantle.party.communication.WikiPageCommunicationEvent")
+                    .setAll({wikiPageId: page.wikiPageId, communicationEventId: "SPEC_WIKI_HTML"}).create()
             }
         })
     }
@@ -76,6 +84,11 @@ feature("the wiki screen shows a page through render#WikiPage, its HTML cleaned 
         output.includes("&lt;b&gt;tags&lt;/b&gt;")
         !output.includes("<b>tags</b>")
         !output.includes(COMMENT.replace("<b>tags</b>", "&lt;b&gt;tags&lt;/b&gt;"))
+        // a BOSS comment's HTML cleaned: its markup kept, no script or event attribute, no tag shown as text, its brace a reference
+        /<p>Spec html comment <em>kept<\/em> &#123;&#123; 6 \* 7 \}\}<\/p>/.test(output)
+        !output.includes("spec onclick")
+        !output.includes("alert('spec html')")
+        !output.includes("&lt;p")
         // the public link: Mantle's fill (PublicUrlPattern.js), no value for a name the page has not
         output.includes("https://help.example.com/Page1?c=&amp;u=${ec.user.username}") || output.includes("https://help.example.com/Page1?c=&u=${ec.user.username}")
     }
@@ -102,9 +115,9 @@ feature("a markdown page reaches the terminal as a markdown node with its id and
             for (const child of Array.from(node.c || [])) walk(child)
         }
         walk(json)
-        return {status, errors, nodes}
+        return {status, errors, nodes, text: JSON.stringify(json)}
     },
-    then({status, errors, nodes}) {
+    then({status, errors, nodes, text}) {
         status == 200
         errors == ""
         nodes.length == 1
@@ -112,5 +125,9 @@ feature("a markdown page reaches the terminal as a markdown node with its id and
         // the page's own text, its script element cleaned out
         nodes[0].text == PAGE_TEXT.replace("<script>alert('spec script')</script>", "")
         !nodes[0].text.includes("<script")
+        // a BOSS comment's HTML is its text in the terminal
+        text.includes("Spec html comment kept")
+        !text.includes("<p>Spec html")
+        !text.includes("alert('spec html')")
     }
 })
