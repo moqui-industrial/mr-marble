@@ -798,11 +798,7 @@ the project billing services, and the generic order batch (new). Added in Mantle
   Receive Entire Shipment of a return or a transfer takes no lot or serial (a tracked line is received in its dialog);
   Edit Container's Pick & Move and a load's equipment statuses keep the legacy services; Pack Shipment's packages keep a
   return label each beside the whole shipment's.
-- **Returns and parties.** Buy now opens the Return screens for the supplier returns it makes
-  ([impl-r2-val-a](impl-r2-val-a.md)), but Mantle tells the sides apart by organization, not permission: `RETURN_AUTHORIZE`
-  is both a supplier return's and a customer return's (`ReturnPolicies.js` authorize, close remainder), so a Buy user
-  may act on its organization's customer returns too. A side of its own (a supplier-return permission, or a sales one
-  for the customer side) is Mantle's to decide. Return exceptions are only decided here; Find Return's Approve without a policy is refused;
+- **Returns and parties.** Return exceptions are only decided here; Find Return's Approve without a policy is refused;
   agreements and duplicates side by side (C). `store#PartySetting` checks the value only, though its removal is
   `CONTACT_ADMIN`'s: BOSS Insights stores an organization's analytics settings through it for holders of
   `INSIGHTS_SETTINGS_EDIT`, who need not hold a party permission, so a person check by party permission would refuse
@@ -868,6 +864,12 @@ built) but the three marked **Changed (Dec 9)**.
 - **Catalog.** **Confirmed (Dec 9).** A rental's meters and maintenance are read-only (Mantle keeps them for
   equipment).
 - **Returns.** **Confirmed (Dec 9).** An authorized customer return's lines are read-only.
+  - **Changed (Dec 9, round 2): a supplier return has its own permission.** `RETURN_AUTHORIZE` was both sides'; a buyer
+    who authorized supplier returns could authorize and close customer returns. Mantle now checks
+    `SUPPLIER_RETURN_AUTHORIZE` for a supplier return and `RETURN_AUTHORIZE` for a customer return alone. Buy holds the
+    first and opens the Return screens for its supplier returns; Edit Return offers a return's actions to its side's user
+    only. BOSS's Purchasing buyer and administrator moved to it; Customer Service keeps `RETURN_AUTHORIZE`
+    ([impl-r2-val-a](impl-r2-val-a.md), [Upgrading](../docs/Upgrading.md)).
 - **Ledger.** **Confirmed (Dec 9).** A reason field is the confirmation of Post, Reverse, Close and Reopen; an
   approved budget changes only by Revise.
 - **Keys.** **Confirmed (Dec 9).** One scheme: twenty letters fixed for every record, the rest one action within a

@@ -44,7 +44,7 @@ Methods (direct, §11); Facility Calendar; Vendor, which Marble does not mount.
 | Mantle `cancel#Shipment` | a person's call needs a warehouse permission and the shipment's facility (a drop shipment has none: Mantle's services cancel it), `SHIPMENT_PACK` or `SHIPMENT_SHIP` once packed, `SHIPMENT_UNSHIP` once shipped (ShipmentRecords.js `requirePersonCancel`); Marble keeps only the hiding of a shipped one's Cancel | mr-mantle CancelShipmentGuard |
 | Mantle `create#ReturnFromOrder` | a person's call needs its side's return permission (customer: `SUPPORT_CASE_EDIT` or `RETURN_AUTHORIZE`; supplier: `RETURN_AUTHORIZE`) in the order's organization, or, for a customer return, `STOCK_RECEIVE` in a receiving facility of the user's organizations that the part shipped from or its vendor owns (BOSS Warehouse's New Return); the order's customer may return its own order, not another's (ReturnHeaders.js `requirePersonFromOrder`) | mr-mantle ReturnFromOrderGuard |
 | Asset pools | Find and Edit Asset Pool through `store#AssetPool`, `store#AssetPoolParty`, `store#AssetPoolStore` with a reason; members ended, not deleted; an Add is `addOnly` (Mantle's, new): a party or store already in the pool is refused by name (MEMBER_EXISTS), never changed | mr-mantle WarehouseOperationPolicy, StockRecords (Add, again, Remove) |
-| Buy and returns | MarbleErpBuy holds the Return screens (authz and bundle) | MarbleAccess |
+| Buy and returns | MarbleErpBuy holds the Return screens (authz and bundle) and, by the user's call, `SUPPLIER_RETURN_AUTHORIZE` in place of `RETURN_AUTHORIZE` (Mantle's new supplier-side permission; BOSS's Purchasing buyer and administrator moved too); Edit Return offers a return's actions to its side's user only | MarbleAccess, PartyReturnRecords; mr-mantle PurchaseReturns, ReturnPolicies, ReturnFromOrderGuard |
 | Small | the new PO's organizations and warehouses the user's; Supplier RMA on a supplier return only; the weigh message's unit `lb`; a held asset "none available" | StockRecords, PartyReturnRecords |
 
 Mantle's callers beneath pass both guards; BOSS's Warehouse, Customer Service and Purchasing specs pass (271 features),
@@ -52,8 +52,6 @@ and so do Mantle's return, shipment and pool specs (155). A held asset's ATP fie
 
 ## Left
 
-- **Returns by side**: `RETURN_AUTHORIZE` is both sides' permission in Mantle, so a Buy user may act on its
-  organization's customer returns (§11 Left).
 - **Small**: an unknown asset pool id opens an empty form; status words are Mantle's StatusItem descriptions (a PO
   "Placed by Customer", kept by decision).
 - **Framework** (for mr-moqui): the agent's `set` on a radio is refused and `do` sends it back to `set` (keys work);

@@ -68,6 +68,23 @@ Round 2 moved the last direct writes of the ledger, parties, catalog, work and s
 - Posting a transaction from Find Transaction needs `ACCOUNTING_GL_POST` in its organization; a financial account's
   create and edit need payment edit there; a bank line's Not reconciled and Unreconcile need `BANK_RECONCILE`.
 
+## Supplier returns: SUPPLIER_RETURN_AUTHORIZE (Dec 9, 2026)
+
+`RETURN_AUTHORIZE` was both a customer return's and a supplier return's authorization. It is now a customer return's
+alone; a supplier return (`authorize#SupplierReturn`, a person's Create Return from a purchase order, a supplier return's
+header and its lines past Requested) takes `SUPPLIER_RETURN_AUTHORIZE`. The seed load above brings the permission and
+`ADMIN`'s grant (mr-mantle `data/10-seed/Accounting.xml`). The groups that authorize supplier returns are seed-initial and
+get it only by loading their files, after which they hold both, since a load adds rows and removes none:
+
+- Marble: loading `ZmeMarbleErpSetupGroupsData.xml` gives `MarbleErpBuy` `SUPPLIER_RETURN_AUTHORIZE`, and `MarbleErpFull`
+  and `MarbleErpAdmin` both. Then end Buy's `RETURN_AUTHORIZE` (its `UserGroupPermission` row and its bundle's
+  `CapabilityBundlePermission` row), or Buy still authorizes customer returns.
+- BOSS: loading `BossSetupData04WarehouseAndManufacturing.xml` and `BossSetupData08CapabilityRegistry.xml` gives
+  `BOSS_PURCHASING_BUYER` and `BOSS_PURCHASING_ADMIN` the permission; end their `RETURN_AUTHORIZE` rows the same way.
+  Customer Service's return authorizer and administrator keep `RETURN_AUTHORIZE`.
+- Any other group that authorizes supplier returns needs `SUPPLIER_RETURN_AUTHORIZE` given by hand; one that holds
+  `RETURN_AUTHORIZE` only for them should lose it.
+
 ## Retired header parts
 
 The Quick Search box and the organization chooser in the header are gone (the palette and the Organization screen
