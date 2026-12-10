@@ -64,9 +64,16 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.order.ReturnPolicyServices.decide#ReturnException"
                 in-map="{returnId:returnId, sourceRevision:sourceRevision, decision:decision, reason:reason || null}"/>
         <default-response url="."/></transition>
+    <!-- a return is cancelled by a user of its side (as the screen's sideActor reads it; Mantle checks again): a customer
+        return's through cancel#CustomerReturn, a supplier return's through cancel#Return -->
     <transition name="cancelReturn"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="cancelReturnHeader"/>
-        <if condition="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(cancelReturnHeader)"><then>
+        <set field="cancelCustomerReturn" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(cancelReturnHeader)"/>
+        <if condition="!(cancelCustomerReturn ? (ec.user.hasPermission('RETURN_AUTHORIZE') || ec.user.hasPermission('SUPPORT_CASE_EDIT'))
+                : ec.user.hasPermission('SUPPLIER_RETURN_AUTHORIZE'))">
+            <return error="true" message="PERMISSION_DENIED: ${cancelCustomerReturn ? 'RETURN_AUTHORIZE or SUPPORT_CASE_EDIT' : 'SUPPLIER_RETURN_AUTHORIZE'} is required to cancel return ${returnId}"/>
+        </if>
+        <if condition="cancelCustomerReturn"><then>
             <service-call name="mantle.order.ReturnPolicyServices.cancel#CustomerReturn" in-map="{returnId:returnId, reason:reason || null}"/>
         </then><else>
             <service-call name="mantle.order.ReturnServices.cancel#Return" in-map="{returnId:returnId}"/>
