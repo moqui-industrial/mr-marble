@@ -59,44 +59,61 @@ function band(orderHeader, firstPartInfo, statusText) {
     return Object.assign(kind, {text: parts.filter(Boolean).join(" · ")})
 }
 
-// What the user may do with an order by its direction, so Order Detail offers only the actions Mantle takes from them
-// (OrderBatch.js requireEdit, approve#Order): a sales part's edit is SALES_ORDER_EDIT and its approval SALES_ORDER_APPROVE or
-// ORDER_APPROVE; a purchase part's PURCHASE_ORDER_EDIT and PURCHASE_ORDER_APPROVE; a part between two internal organizations, or
-// neither, either side's. {edit, approve, act: edit or approve}; with no part, nothing.
-const SIDE_PERMISSIONS = {
-    sales: {edit: ["SALES_ORDER_EDIT"], approve: ["SALES_ORDER_APPROVE", "ORDER_APPROVE"]},
-    purchase: {edit: ["PURCHASE_ORDER_EDIT"], approve: ["PURCHASE_ORDER_APPROVE"]},
-    other: {
-        edit: ["SALES_ORDER_EDIT", "PURCHASE_ORDER_EDIT"],
-        approve: ["ORDER_APPROVE", "SALES_ORDER_APPROVE", "PURCHASE_ORDER_APPROVE"]
-    }
+// What the user may do with an order by its direction, so Order Detail offers only the actions Mantle takes from them: the edit
+// of a sales part is SALES_ORDER_EDIT, of a purchase part PURCHASE_ORDER_EDIT, of a part between two internal organizations, or
+// neither, either (OrderBatch.js requireEdit); the approval is Mantle's own reading of the part's direction and its organization's
+// approval setting (PurchaseOrders.js approvePermissions: ORDER_APPROVE approves a purchase part while its buyer's gate is off, as
+// approve#Order takes it). {edit, approve, act: edit or approve}; with no part, nothing.
+const purchaseOrders = () => ec.resource.script("component://mr-mantle/service/mantle/order/PurchaseOrders.js")
+const EDIT_PERMISSIONS = {
+    sales: ["SALES_ORDER_EDIT"],
+    purchase: ["PURCHASE_ORDER_EDIT"],
+    other: ["SALES_ORDER_EDIT", "PURCHASE_ORDER_EDIT"]
 }
+const holdsAny = list => list.some(permission => ec.user.hasPermission(permission))
 function partAccess(part) {
     const vendorInternal = isInternal(part?.vendorPartyId)
     const customerInternal = isInternal(part?.customerPartyId)
     const side = vendorInternal && !customerInternal ? "sales" : customerInternal && !vendorInternal ? "purchase" : "other"
-    const holds = list => list.some(permission => ec.user.hasPermission(permission))
-    const edit = holds(SIDE_PERMISSIONS[side].edit)
-    const approve = holds(SIDE_PERMISSIONS[side].approve)
+    const edit = holdsAny(EDIT_PERMISSIONS[side])
+    const approve = !!part && holdsAny(Array.from(purchaseOrders().approvePermissions(part)))
     return {side, edit, approve, act: edit || approve}
 }
-// The order's: what the user may do on every part, and each part's own by its seq id
-function orderAccess(parts) {
+// The order's: what the user may do on every part, and each part's own by its seq id. An order with no part yet is edited (Add
+// Part) by the edit permission of its purpose's side: a sales purpose's SALES_ORDER_EDIT, any other's either side's.
+function orderAccess(parts, orderHeader) {
     const list = Array.from(parts || [])
         .map(part => part?.orderPart ?? part)
         .filter(Boolean)
     const byPart = {}
     for (const part of list) byPart[part.orderPartSeqId] = partAccess(part)
-    const all = key => list.length > 0 && list.every(part => byPart[part.orderPartSeqId][key])
+    if (!list.length) {
+        const sales = String(orderHeader?.orderPurposeEnumId || "").startsWith("OrpSales")
+        const edit = holdsAny(EDIT_PERMISSIONS[sales ? "sales" : "other"])
+        return {edit, approve: false, act: edit, byPart}
+    }
+    const all = key => list.every(part => byPart[part.orderPartSeqId][key])
     return {edit: all("edit"), approve: all("approve"), act: all("act"), byPart}
 }
 
-// The hold types a user may place on the order (hold#Order checks them again): Manual for an order approver, Change for an
-// order change operator, Purchase on a purchase order for its buyer or approver. Credit and Payment holds are their owners'.
-function holdTypes(kind) {
+// Whether the user places a Manual hold: on an order, as hold#Order decides it (PurchaseOrders.js manualHoldAllowed:
+// ORDER_APPROVE, or the approver of each part's side); with none (a list's selection, kind.any), any approver, Mantle checking
+// each order
+function manualHolder(kind, orderId) {
+    if (ec.user.hasPermission("ORDER_APPROVE")) return true
+    if (orderId) return !!purchaseOrders().manualHoldAllowed(String(orderId), null)
+    if (kind?.any) return holdsAny(["SALES_ORDER_APPROVE", "PURCHASE_ORDER_APPROVE"])
+    if (kind?.purchase) return ec.user.hasPermission("PURCHASE_ORDER_APPROVE")
+    if (kind?.sales) return ec.user.hasPermission("SALES_ORDER_APPROVE")
+    return holdsAny(["SALES_ORDER_APPROVE", "PURCHASE_ORDER_APPROVE"])
+}
+// The hold types a user may place on the order (hold#Order checks them again): Manual for the order's approver (manualHolder),
+// Change for an order change operator, Purchase on a purchase order for its buyer or approver. Credit and Payment holds are their
+// owners'.
+function holdTypes(kind, orderId) {
     const has = permission => ec.user.hasPermission(permission)
     const out = []
-    if (has("ORDER_APPROVE")) out.push({key: "OhtManual", text: ec.l10n.localize("Manual")})
+    if (manualHolder(kind, orderId)) out.push({key: "OhtManual", text: ec.l10n.localize("Manual")})
     if (
         has("ORDER_CHANGE_HOLD_RELEASE") ||
         has("SALES_ORDER_CHANGE") ||
@@ -110,7 +127,8 @@ function holdTypes(kind) {
 }
 
 // The open hold reasons of an order, each with its type, part, comment, who placed it and when, and whether the user releases
-// it here (a Credit hold through release#CreditHold with CREDIT_HOLD_RELEASE; the others with the permission their type names)
+// it here (a Credit hold through release#CreditHold with CREDIT_HOLD_RELEASE; the others with the permission their type names, a
+// Manual one also by the approver of its part's side, as release#OrderHold takes it)
 function openHolds(orderId) {
     const reasons = ec.entity
         .find("mantle.order.OrderHoldReason")
@@ -134,7 +152,10 @@ function openHolds(orderId) {
             placedText:
                 (placedBy?.username || reason.placedByUserId || "") +
                 (reason.placedDate ? " " + ec.l10n.format(reason.placedDate, "yyyy-MM-dd HH:mm") : ""),
-            canRelease: !!type?.enumCode && ec.user.hasPermission(type.enumCode)
+            canRelease:
+                (!!type?.enumCode && ec.user.hasPermission(type.enumCode)) ||
+                (reason.holdTypeEnumId === "OhtManual" &&
+                    !!purchaseOrders().manualHoldAllowed(reason.orderId, reason.orderPartSeqId || null))
         }
     })
 }
@@ -320,7 +341,7 @@ function act(operation, p) {
     const found = orderOf(orderId)
     if (!found || refuseQuote(found)) return null
     if (operation === "hold") {
-        if (!holdTypes(found.kind).some(option => option.key === text(p.holdTypeEnumId))) {
+        if (!holdTypes(found.kind, found.order.orderId).some(option => option.key === text(p.holdTypeEnumId))) {
             ec.message.addError("Choose a hold type you may place")
             return null
         }

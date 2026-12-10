@@ -45,8 +45,10 @@ along with this software (see the LICENSE.md file). If not, see
 
         <entity-find entity-name="mantle.order.OrderPart" list="orderPartList">
             <econdition field-name="orderId"/><order-by field-name="orderPartSeqId"/></entity-find>
-        <!-- the line's edits only for a holder of the edit permission of the order's direction (OrderScreens.partAccess) -->
-        <set field="mayEditLine" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').partAccess(orderPart).edit"/>
+        <!-- the line's edits only for a holder of the edit permission of the order's direction (OrderScreens.partAccess), a quote's
+            for a holder of SALES_QUOTE_EDIT (store#QuoteLine checks the rest) -->
+        <set field="itemKind" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').kindOf(orderHeader, orderPart)"/>
+        <set field="mayEditLine" from="itemKind.quote ? ec.user.hasPermission('SALES_QUOTE_EDIT') : ec.resource.script('component://mr-marble/template/order/OrderScreens.js').partAccess(orderPart).edit"/>
     </actions>
     <widgets>
         <form-single name="EditOrderItem" transition="updateItem" map="orderItem">

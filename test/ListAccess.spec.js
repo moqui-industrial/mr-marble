@@ -2,9 +2,10 @@
 // MarbleErpSell and MarbleErpWork member of one organization approves its order from Find Order's selection, and another
 // organization's order posted by hand answers not found and is unchanged; a request hidden from the user (an HR case,
 // SEC-DAT-98) answers not found on Find Request; a queue's count as the user leaves the other organization's order out; and
-// the Sell user is offered no change of the organization's purchase order on Order Detail (OrderScreens.orderAccess, which its
-// action rows, part actions, lines and status bar read), while an administrator is, and Find Order shows Sell its sales
-// orders and no purchase order queue (Order Detail is rendered once a mode elsewhere: OrderDetailActions, RecordPeek).
+// a side's user (Sell, Buy) is offered no change of the other side's order on Order Detail (OrderScreens.orderAccess, which its
+// action rows, part actions, lines and status bar read), while an administrator is, and a user of ORDER_APPROVE alone may
+// approve a purchase order as Mantle lets them (its buyer's gate off); Find Order shows Sell its sales orders and no purchase
+// order queue (Order Detail is rendered once a mode elsewhere: OrderDetailActions, RecordPeek).
 // Run: ./moq test mr-marble --spec ListAccess
 const webroot = "component://webroot/screen/webroot.xml"
 // the Order area, under which the list finds (its authorization and entity filters)
@@ -17,6 +18,9 @@ const HR_CASE = "SPEC_LA_HR_CASE"
 const ORDERS = [ORG_A + "_SO", ORG_B + "_SO"]
 const SUPPLIER = "SPEC_LA_SUPP"
 const PURCHASE = ORG_A + "_PO"
+// a Buy user, and a user of ORDER_APPROVE alone (no Marble group), both agents of ORG_A
+const BUYER = "SPEC_LA_BUY"
+const ORDER_APPROVER = "SPEC_LA_OAPPR"
 
 function sys(run) {
     const wasDisabled = ec.artifactExecution.disableAuthz()
@@ -36,8 +40,8 @@ const make = (entity, values) =>
     )
 const statusOf = (entity, conditions) => sys(() => ec.entity.find(entity).condition(conditions).useCache(false).one().statusId)
 // run as the user with artifact authorization on
-function asUser(run) {
-    login(USER.toLowerCase())
+function asUser(run, userId = USER) {
+    login(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -68,6 +72,23 @@ spec({
         })
         for (const userGroupId of ["MarbleErpSell", "MarbleErpWork"])
             make("moqui.security.UserGroupMember", {userGroupId, userId: USER, fromDate: 0})
+        make("moqui.security.UserGroup", {userGroupId: ORDER_APPROVER, description: "Spec lists order approver"})
+        make("moqui.security.UserGroupPermission", {userGroupId: ORDER_APPROVER, userPermissionId: "ORDER_APPROVE", fromDate: 0})
+        for (const [userId, userGroupId] of [
+            [BUYER, "MarbleErpBuy"],
+            [ORDER_APPROVER, ORDER_APPROVER]
+        ]) {
+            make("mantle.party.Party", {partyId: userId, partyTypeEnumId: "PtyPerson"})
+            make("mantle.party.Person", {partyId: userId, firstName: "Spec", lastName: userId})
+            make("moqui.security.UserAccount", {
+                userId,
+                username: userId.toLowerCase(),
+                partyId: userId,
+                currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+                passwordHashType: "SHA"
+            })
+            make("moqui.security.UserGroupMember", {userGroupId, userId, fromDate: 0})
+        }
         make("mantle.party.Party", {partyId: CUSTOMER, partyTypeEnumId: "PtyOrganization"})
         make("mantle.party.Organization", {partyId: CUSTOMER, organizationName: "Spec lists customer"})
         for (const org of [ORG_A, ORG_B]) {
@@ -181,32 +202,59 @@ feature("a queue's count as the user leaves another organization's order out", {
     }
 })
 
-feature("Sell is offered no change of a purchase order and finds sales orders; an administrator may change it", {
-    when() {
-        const screens = () => ec.resource.script("component://mr-marble/template/order/OrderScreens.js")
-        const parts = orderId =>
-            sys(() => Array.from(ec.entity.find("mantle.order.OrderPart").condition("orderId", orderId).list()))
-        const asTheUser = asUser(() => {
-            sys(() => ec.service.sync().name("mantle.party.PartyServices.setup#UserOrganizationInfo").call())
-            const queues = ec.resource.script("component://mr-marble/template/order/OrderQueues.js")
-            // as the order screens run them, under the Order area's authorization
-            return ec.artifactExecution.runAsUser(orderArea, () => ({
-                purchase: screens().orderAccess(parts(PURCHASE)),
-                sale: screens().orderAccess(parts(ORDERS[0])),
-                defaultType: queues.defaultType(),
-                queueIds: queues.queueLinks(null).map(queue => queue.id)
-            }))
-        })
-        return Object.assign(asTheUser, {
-            admin: sys(() => screens().orderAccess(parts(PURCHASE)))
-        })
-    },
-    then({purchase, sale, defaultType, queueIds, admin}) {
-        !purchase.act && !purchase.edit && !purchase.approve
-        sale.edit && sale.approve
-        admin.edit && admin.approve
-        defaultType == "Sales"
-        queueIds.includes("MARBLE_ORD_APPROVE") && queueIds.includes("MARBLE_QUOTE_DRAFTS")
-        !queueIds.some(id => id.startsWith("MARBLE_PO_"))
+feature(
+    "each side is offered no change of the other's orders; ORDER_APPROVE approves a purchase order with the gate off; Sell finds sales orders",
+    {
+        when() {
+            const screens = () => ec.resource.script("component://mr-marble/template/order/OrderScreens.js")
+            const parts = orderId =>
+                sys(() => Array.from(ec.entity.find("mantle.order.OrderPart").condition("orderId", orderId).list()))
+            // what a user is offered (the permissions are the user's, the reads the system's)
+            const accessAs = (userId, orderId) => {
+                login(userId.toLowerCase())
+                try {
+                    return sys(() => screens().orderAccess(parts(orderId)))
+                } finally {
+                    login("john.doe")
+                }
+            }
+            const asTheUser = asUser(() => {
+                sys(() => ec.service.sync().name("mantle.party.PartyServices.setup#UserOrganizationInfo").call())
+                const queues = ec.resource.script("component://mr-marble/template/order/OrderQueues.js")
+                // as the order screens run them, under the Order area's authorization
+                return ec.artifactExecution.runAsUser(orderArea, () => ({
+                    defaultType: queues.defaultType(),
+                    queueIds: queues.queueLinks(null).map(queue => queue.id)
+                }))
+            })
+            // Mantle's own answer for the ORDER_APPROVE user (approve#Order's direction check, the buyer's gate off)
+            login(ORDER_APPROVER.toLowerCase())
+            const mantleRefusal = sys(() =>
+                ec.resource.script("component://mr-mantle/service/mantle/order/PurchaseOrders.js").approveRefusal(PURCHASE, null)
+            )
+            login("john.doe")
+            return Object.assign(asTheUser, {
+                sellOnPurchase: accessAs(USER, PURCHASE),
+                sellOnSale: accessAs(USER, ORDERS[0]),
+                buyOnSale: accessAs(BUYER, ORDERS[0]),
+                buyOnPurchase: accessAs(BUYER, PURCHASE),
+                approverOnPurchase: accessAs(ORDER_APPROVER, PURCHASE),
+                mantleRefusal,
+                admin: sys(() => screens().orderAccess(parts(PURCHASE)))
+            })
+        },
+        then(r) {
+            !r.sellOnPurchase.act && !r.sellOnPurchase.edit && !r.sellOnPurchase.approve
+            r.sellOnSale.edit && r.sellOnSale.approve
+            !r.buyOnSale.act && !r.buyOnSale.edit && !r.buyOnSale.approve
+            r.buyOnPurchase.edit && r.buyOnPurchase.approve
+            // as Mantle: ORDER_APPROVE approves a purchase order while its buyer's approval gate is off (Mantle's default)
+            r.approverOnPurchase.approve && !r.approverOnPurchase.edit
+            r.mantleRefusal == null
+            r.admin.edit && r.admin.approve
+            r.defaultType == "Sales"
+            r.queueIds.includes("MARBLE_ORD_APPROVE") && r.queueIds.includes("MARBLE_QUOTE_DRAFTS")
+            !r.queueIds.some(id => id.startsWith("MARBLE_PO_"))
+        }
     }
-})
+)

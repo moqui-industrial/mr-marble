@@ -305,18 +305,19 @@ along with this software (see the LICENSE.md file). If not, see
             key for one render of the forms that post one (approve#SalesOrder, save and apply of a change) -->
         <set field="orderBand" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').band(orderHeader, firstPartInfo, statusItem?.description)"/>
         <set field="openHoldList" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').openHolds(orderId)"/>
-        <set field="holdTypeOptions" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').holdTypes(orderBand)"/>
+        <set field="holdTypeOptions" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').holdTypes(orderBand, orderId)"/>
         <set field="formKey" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').formKey('MOD')"/>
         <set field="orderStatusId" from="orderHeader.statusId"/>
         <!-- the actions by the order's direction (OrderScreens.orderAccess): a user without the edit or approve permission of
             its side (Sell on a purchase order) reads it with no change actions; the edit permission opens the edits (the part's
             and the lines'), the approve permission the approvals -->
-        <set field="orderAccess" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').orderAccess(orderPartList)"/>
+        <set field="orderAccess" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').orderAccess(orderPartList, orderHeader)"/>
         <set field="mayEdit" from="orderAccess.edit"/>
         <set field="mayAct" from="orderAccess.act"/>
         <set field="canApprove" from="orderAccess.approve"/>
         <set field="orderEditable" from="orderEditable &amp;&amp; mayEdit"/>
-        <script>for (const info of orderPartInfoList) if (!orderAccess.byPart[info.orderPart.orderPartSeqId]?.edit) info.partEditable = false</script>
+        <!-- a quote's lines are keyed on its own edit (SALES_QUOTE_EDIT through get#Quote, quoteEditable), not on SALES_ORDER_EDIT -->
+        <script>if (!orderBand.quote) for (const info of orderPartInfoList) if (!orderAccess.byPart[info.orderPart.orderPartSeqId]?.edit) info.partEditable = false</script>
         <set field="releasableHoldList" from="mayAct ? openHoldList.filter(hold => hold.canRelease) : []"/>
         <!-- round 2 tier B (plan/impl-r2-tierb.md): a quote's state and the verbs Mantle allows the user now (get#QuoteIssues);
             why an order or a quote waits, each approval rule with its approver and state (OrderScreens.approvalOf); the order's
@@ -539,11 +540,13 @@ along with this software (see the LICENSE.md file). If not, see
                     <link url="shipOrderPart" text="Shipment${makePartText}" link-type="hidden-form" shortcut="d"
                             parameter-map="{orderPartSeqId:makePartSeqId}"
                             condition="makePartAct &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0 &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; ['OrderApproved', 'OrderSent'].includes(orderStatusId)"/>
+                    <!-- Receive and Return… by the permission Mantle asks of each (ensure#PurchaseReceipt: STOCK_RECEIVE or
+                        PURCHASE_ORDER_EDIT; submit#CustomerReturn: SUPPORT_CASE_EDIT or RETURN_AUTHORIZE) -->
                     <link url="receivePurchase" text="Receive${makePartText}" shortcut="w"
                             parameter-map="{orderId:orderId, orderPartSeqId:makePartSeqId}"
-                            condition="makePartAct &amp;&amp; makePartInfo.isCustomerInternalOrg &amp;&amp; !makePartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent'].includes(makePartInfo.orderPart.statusId) &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0"/>
+                            condition="(ec.user.hasPermission('STOCK_RECEIVE') || ec.user.hasPermission('PURCHASE_ORDER_EDIT')) &amp;&amp; makePartInfo.isCustomerInternalOrg &amp;&amp; !makePartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent'].includes(makePartInfo.orderPart.statusId) &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0"/>
                     <link url="newReturn" text="Return${makePartText}…" parameter-map="{orderId:orderId, orderPartSeqId:makePartSeqId}"
-                            condition="makePartAct &amp;&amp; makePartInfo.isVendorInternalOrg &amp;&amp; !makePartInfo.isCustomerInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(makePartInfo.orderPart.statusId)"/>
+                            condition="(ec.user.hasPermission('SUPPORT_CASE_EDIT') || ec.user.hasPermission('RETURN_AUTHORIZE')) &amp;&amp; makePartInfo.isVendorInternalOrg &amp;&amp; !makePartInfo.isCustomerInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(makePartInfo.orderPart.statusId)"/>
                 </widgets></section-iterate>
 
                 <!-- other -->
@@ -555,11 +558,16 @@ along with this software (see the LICENSE.md file). If not, see
                         condition="mayEdit &amp;&amp; !isQuote &amp;&amp; ['OrderOpen', 'OrderProposed', 'OrderBeingChanged', 'OrderPlaced'].includes(orderHeader.statusId)">
                     <form-single name="AddPartForm" transition="createOrderPart">
                         <field name="orderId"><default-field><hidden/></default-field></field>
-                        <field name="vendorPartyId" from="firstPartInfo.orderPart.vendorPartyId">
+                        <!-- the first part's parties; an order with no part yet names them -->
+                        <field name="vendorPartyId" from="firstPartInfo?.orderPart?.vendorPartyId">
+                            <conditional-field title="Vendor" condition="!firstPartInfo"><drop-down allow-empty="true">
+                                <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></conditional-field>
                             <default-field><hidden/></default-field></field>
-                        <field name="customerPartyId" from="firstPartInfo.orderPart.customerPartyId">
+                        <field name="customerPartyId" from="firstPartInfo?.orderPart?.customerPartyId">
+                            <conditional-field title="Customer" condition="!firstPartInfo"><drop-down allow-empty="true">
+                                <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></conditional-field>
                             <default-field><hidden/></default-field></field>
-                        <field name="facilityId" from="firstPartInfo.orderPart.facilityId"><default-field title="Facility">
+                        <field name="facilityId" from="firstPartInfo?.orderPart?.facilityId"><default-field title="Facility">
                             <drop-down><dynamic-options transition="getFacilityList" server-search="true" min-length="0"
                                     parameter-map="{facilityTypeEnumId:'FcTpWarehouse'}"/></drop-down>
                         </default-field></field>
@@ -705,7 +713,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section>
                 <section name="CustomerNotesSection"><actions>
                     <entity-find entity-name="mantle.party.PartyNote" list="customerNoteList">
-                        <econdition field-name="partyId" from="firstPartInfo.orderPart.customerPartyId"/>
+                        <econdition field-name="partyId" from="firstPartInfo?.orderPart?.customerPartyId"/>
                         <order-by field-name="-noteDate"/>
                     </entity-find>
                 </actions><widgets>
@@ -928,7 +936,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <!-- a supplier return from a purchase part (the legacy create#ReturnFromOrder, which takes an approved, sent
                         or completed part); a sale part's return is the order's Return… (NewReturn, Mantle's customer return
                         policy and its ceilings) -->
-                    <link url="createReturnFromOrder" text="Create Return" condition="!orderPartInfo.openReturnList?.length &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; orderPartInfo.isCustomerInternalOrg &amp;&amp; !orderPartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(orderPartInfo.orderPart.statusId)"
+                    <link url="createReturnFromOrder" text="Create Return" condition="ec.user.hasPermission('SUPPLIER_RETURN_AUTHORIZE') &amp;&amp; !orderPartInfo.openReturnList?.length &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; orderPartInfo.isCustomerInternalOrg &amp;&amp; !orderPartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(orderPartInfo.orderPart.statusId)"
                             confirmation="Really create return for this order part?"
                             parameter-map="{orderId:orderId, orderPartSeqId:orderPart.orderPartSeqId}"/>
                     <!-- the open returns between the part's parties (find#OrderOpenReturns), which a line's Return adds to, so
@@ -1504,7 +1512,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <entity-find entity-name="mantle.product.store.PartyPromoCodeDetail" list="partyPromoCodeDetailList">
                         <date-filter valid-date="orderHeader.placedDate"/>
                         <date-filter from-field-name="promoFromDate" thru-field-name="promoThruDate" valid-date="orderHeader.placedDate"/>
-                        <econdition field-name="partyId" from="firstPart.customerPartyId"/>
+                        <econdition field-name="partyId" from="firstPart?.customerPartyId"/>
                         <econdition field-name="productStoreId" from="orderHeader.productStoreId" ignore-if-empty="true"/>
                     </entity-find>
                 </actions><widgets>
