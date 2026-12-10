@@ -61,9 +61,9 @@ function band(orderHeader, firstPartInfo, statusText) {
 
 // What the user may do with an order by its direction, so Order Detail offers only the actions Mantle takes from them: the edit
 // of a sales part is SALES_ORDER_EDIT, of a purchase part PURCHASE_ORDER_EDIT, of a part between two internal organizations, or
-// neither, either (OrderBatch.js requireEdit); the approval is Mantle's own reading of the part's direction and its organization's
-// approval setting (PurchaseOrders.js approvePermissions: ORDER_APPROVE approves a purchase part while its buyer's gate is off, as
-// approve#Order takes it). {edit, approve, act: edit or approve}; with no part, nothing.
+// neither, either (OrderBatch.js requireEdit); the approval is Mantle's own answer for the part (PurchaseOrders.js mayApprovePart:
+// its side and its organization's approval setting, SALES_ORDER_APPROVE in a sales scope that covers the seller, ORDER_APPROVE on
+// a purchase part while its buyer's gate is off, as approve#Order takes them). {edit, approve, act: edit or approve}.
 const purchaseOrders = () => ec.resource.script("component://mr-mantle/service/mantle/order/PurchaseOrders.js")
 const EDIT_PERMISSIONS = {
     sales: ["SALES_ORDER_EDIT"],
@@ -76,7 +76,7 @@ function partAccess(part) {
     const customerInternal = isInternal(part?.customerPartyId)
     const side = vendorInternal && !customerInternal ? "sales" : customerInternal && !vendorInternal ? "purchase" : "other"
     const edit = holdsAny(EDIT_PERMISSIONS[side])
-    const approve = !!part && holdsAny(Array.from(purchaseOrders().approvePermissions(part)))
+    const approve = !!part && !!purchaseOrders().mayApprovePart(part)
     return {side, edit, approve, act: edit || approve}
 }
 // The order's: what the user may do on every part, and each part's own by its seq id. An order with no part yet is edited (Add
