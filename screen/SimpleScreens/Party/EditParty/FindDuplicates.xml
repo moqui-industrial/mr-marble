@@ -16,7 +16,8 @@ along with this software (see the LICENSE.md file). If not, see
     find#PartyDuplicates matches, one row a party, with Compare (FindDuplicates/Compare), Merge where check#PartyMerge allows it
     and its refusal otherwise, and Not a duplicate with a comment; then the pairs marked not duplicates, each with Undo. Who may
     mark or undo is Mantle's rule (mark# and unmark#PartyNotDuplicate, check#PartyMerge notDuplicateAllowed); the rows come from
-    template/party/PartyDuplicates.js. -->
+    template/party/PartyDuplicates.js. The render only reads (find#PartyDuplicateMatches); Check again (refreshDuplicateFlags) sets
+    the duplicate flags of the party and its matches again (find#PartyDuplicates), as Mantle's nightly job does. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" standalone="true">
 
@@ -30,15 +31,20 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="unmarkNotDuplicate">
         <service-call name="mantle.party.DuplicateServices.unmark#PartyNotDuplicate" in-map="{partyId:partyId, otherPartyId:otherPartyId}"/>
         <default-response url=".."/><error-response url=".."/></transition>
+    <transition name="refreshDuplicateFlags">
+        <service-call name="mantle.party.DuplicateServices.find#PartyDuplicates" in-map="{partyId:partyId}"/>
+        <default-response url=".."/><error-response url=".."/></transition>
 
     <actions>
         <set field="toPartyId" from="partyId"/>
-        <service-call name="mantle.party.DuplicateServices.find#PartyDuplicates" in-map="{partyId:partyId}" out-map="dupOut"/>
+        <service-call name="mantle.party.DuplicateServices.find#PartyDuplicateMatches" in-map="{partyId:partyId}" out-map="dupOut"/>
         <set field="duplicates" from="ec.resource.script('component://mr-marble/template/party/PartyDuplicates.js')"/>
         <set field="dupRowList" from="duplicates.duplicateRows(partyId, dupOut.matchingInfoByPartyId)"/>
         <set field="notDupRowList" from="duplicates.notDuplicateRows(partyId)"/>
     </actions>
     <widgets>
+        <container><link url="refreshDuplicateFlags" text="Check again" parameter-map="{partyId:partyId}"
+                tooltip="Check this party for duplicates again and update its Duplicates found flag"/></container>
         <label text="No likely duplicates of this party." type="p" condition="!dupRowList.length"/>
         <section name="DuplicatesSection" condition="dupRowList.length"><widgets>
             <form-list name="DupPartyList" list="dupRowList" skip-form="true" paginate="false">

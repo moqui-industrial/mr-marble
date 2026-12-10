@@ -1,5 +1,5 @@
 // Find Duplicates on Marble's Party, Customer and Supplier screens (screen/SimpleScreens/Party/EditParty/FindDuplicates.xml and its
-// Compare; plan/MR-Upgrade.md §6.5 C): the parties Mantle's find#PartyDuplicates matched, one row a party with what matched, Merge
+// Compare; plan/MR-Upgrade.md §6.5 C): the parties Mantle's find#PartyDuplicateMatches matched (read only), one row a party with what matched, Merge
 // where check#PartyMerge allows it and its refusal otherwise; the pairs marked not duplicates (get#PartyNotDuplicates); and two
 // parties side by side. Who may mark a pair or undo it is Mantle's rule (check#PartyMerge notDuplicateAllowed; mark# and
 // unmark#PartyNotDuplicate refuse anyone else). A party Marble keeps from the user (RecordScope.js) is left out, and

@@ -161,3 +161,31 @@ feature("Undo: refused without the contact admin permission; a contact admin's m
         dups.includes(PB)
     }
 })
+
+// the render is read only: Find Duplicates lists the twin and leaves the party's duplicate flags as they were; Check again
+// (refreshDuplicateFlags, Mantle's find#PartyDuplicates) sets them again
+feature("Find Duplicates renders without writing the duplicate flags; Check again sets them", {
+    when() {
+        const OLD = "2020-01-01 00:00:00"
+        sys(() => ec.service.sync().name("update#mantle.party.Party").parameters({partyId: PA, hasDuplicates: "N", lastDupCheckDate: OLD}).call())
+        const flags = () => {
+            const party = sys(() => ec.entity.find("mantle.party.Party").condition("partyId", PA).useCache(false).one())
+            return {has: party.hasDuplicates, date: String(party.lastDupCheckDate)}
+        }
+        const before = flags()
+        const page = as(PLAIN, () => render("Party/EditParty/FindDuplicates", {partyId: PA}))
+        const rendered = flags()
+        const refresh = as(PLAIN, () => post("Party/EditParty/FindDuplicates/refreshDuplicateFlags", {partyId: PA}))
+        return {before, page, rendered, refresh, refreshed: flags()}
+    },
+    then({before, page, rendered, refresh, refreshed}) {
+        page.errors == ""
+        page.output.includes(PB)
+        page.output.includes("refreshDuplicateFlags")
+        rendered.has == "N"
+        rendered.date == before.date
+        refresh.errors == ""
+        refreshed.has == "Y"
+        refreshed.date != before.date
+    }
+})
