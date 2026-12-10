@@ -50,34 +50,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <field-map field-name="partyId" from="paymentMethod?.ownerPartyId"/></entity-find-one>
         </then><else>
             <!-- the bank accounts of internal organizations the user may read the bank lines of (check#BankAccess read) -->
-            <script><![CDATA[
-                bankAccountList = []
-                const methods = ec.entity.find('mantle.account.method.PaymentMethod').condition('paymentMethodTypeEnumId', 'PmtBankAccount')
-                    .conditionDate('fromDate', 'thruDate', ec.user.nowTimestamp).orderBy('ownerPartyId,description').list()
-                const internal = new Set(Array.from(ec.entity.find('mantle.party.PartyRole').condition('roleTypeId', 'OrgInternal')
-                    .selectField('partyId').useCache(true).list()).map(row => row.partyId))
-                for (const method of Array.from(methods)) {
-                    if (!method.ownerPartyId || !internal.has(method.ownerPartyId)) continue
-                    ec.message.pushErrors()
-                    let allowed = false
-                    try {
-                        ec.service.sync().name('mantle.account.ReconciliationServices.check#BankAccess')
-                            .parameters({paymentMethodId: method.paymentMethodId, need: 'read'}).call()
-                        allowed = !ec.message.hasError()
-                    } catch (err) {
-                        allowed = false
-                    } finally {
-                        ec.message.clearErrors()
-                        ec.message.popErrors()
-                    }
-                    if (!allowed) continue
-                    const owner = ec.entity.find('mantle.party.PartyDetail').condition('partyId', method.ownerPartyId).useCache(true).one()
-                    const fileCount = ec.entity.find('mantle.account.method.PaymentMethodFile')
-                        .condition('paymentMethodId', method.paymentMethodId).count()
-                    bankAccountList.push({paymentMethodId: method.paymentMethodId, description: method.description || method.paymentMethodId,
-                        ownerText: owner ? ec.resource.expand('PartyNameTemplate', '', owner) : method.ownerPartyId, fileCount})
-                }
-            ]]></script>
+            <set field="bankAccountList" from="ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js')
+                .bankAccountChoices('mantle.account.method.PaymentMethodFile')"/>
         </else></if>
     </actions>
     <widgets>
@@ -87,7 +61,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="paymentMethodId"><default-field title="Bank account">
                     <link url="." text="${description}" link-type="anchor" parameter-map="{paymentMethodId:paymentMethodId}"/></default-field></field>
                 <field name="ownerText"><default-field title="Organization"><display/></default-field></field>
-                <field name="fileCount" align="right"><default-field title="Files"><display/></default-field></field>
+                <field name="count" align="right"><default-field title="Files"><display/></default-field></field>
             </form-list>
         </widgets></section>
         <section name="BankFilesOfAccount" condition="paymentMethodId"><widgets>

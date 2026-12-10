@@ -36,4 +36,54 @@ function fileOf(paymentMethodId, paymentMethodFileId) {
     return file
 }
 
-;({requireRead, fileOf})
+// The bank accounts of internal organizations the user may read the bank lines of (check#BankAccess read), for Bank Files'
+// and Bank Lines' choice of an account: each with its organization's name and its count of the entity given (its files,
+// its lines).
+function bankAccountChoices(countEntity) {
+    const choices = []
+    const methods = ec.entity
+        .find("mantle.account.method.PaymentMethod")
+        .condition("paymentMethodTypeEnumId", "PmtBankAccount")
+        .conditionDate("fromDate", "thruDate", ec.user.nowTimestamp)
+        .orderBy("ownerPartyId,description")
+        .list()
+    const internal = new Set(
+        Array.from(
+            ec.entity
+                .find("mantle.party.PartyRole")
+                .condition("roleTypeId", "OrgInternal")
+                .selectField("partyId")
+                .useCache(true)
+                .list()
+        ).map(row => row.partyId)
+    )
+    for (const method of Array.from(methods)) {
+        if (!method.ownerPartyId || !internal.has(method.ownerPartyId)) continue
+        ec.message.pushErrors()
+        let allowed = false
+        try {
+            ec.service
+                .sync()
+                .name("mantle.account.ReconciliationServices.check#BankAccess")
+                .parameters({paymentMethodId: method.paymentMethodId, need: "read"})
+                .call()
+            allowed = !ec.message.hasError()
+        } catch (err) {
+            allowed = false
+        } finally {
+            ec.message.clearErrors()
+            ec.message.popErrors()
+        }
+        if (!allowed) continue
+        const owner = ec.entity.find("mantle.party.PartyDetail").condition("partyId", method.ownerPartyId).useCache(true).one()
+        choices.push({
+            paymentMethodId: method.paymentMethodId,
+            description: method.description || method.paymentMethodId,
+            ownerText: owner ? ec.resource.expand("PartyNameTemplate", "", owner) : method.ownerPartyId,
+            count: ec.entity.find(countEntity).condition("paymentMethodId", method.paymentMethodId).count()
+        })
+    }
+    return choices
+}
+
+;({requireRead, fileOf, bankAccountChoices})

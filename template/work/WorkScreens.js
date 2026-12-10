@@ -30,7 +30,8 @@ function projectList(vis) {
     let find = ec.entity
         .find("mantle.work.effort.WorkEffort")
         .condition("workEffortTypeEnumId", "WetProject")
-        .condition("isTemplate", "not-equals", "Y")
+        // a project that is not a template: isTemplate is "N" or not set (a not-equals alone leaves out the null)
+        .condition(cf.makeCondition("isTemplate", "not-equals", "Y", true))
         .selectField("workEffortId,workEffortName,statusId")
         .orderBy("workEffortId")
     if (seen.ids != null) find = find.condition("workEffortId", "in", seen.ids.length ? seen.ids : ["_NA_"])
