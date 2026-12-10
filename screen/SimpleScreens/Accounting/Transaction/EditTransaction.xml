@@ -409,34 +409,35 @@ along with this software (see the LICENSE.md file). If not, see
                         </entity-options>
                     </drop-down>
                 </conditional-field>
-                <default-field title="Journal"><display text="${glJournal?.glJournalName ?? ''}" also-hidden="false"/></default-field>
+                <conditional-field title="Journal" condition="glJournalId"><display text="${glJournal?.glJournalName ?? glJournalId}" also-hidden="false"/></conditional-field>
             </field>
             <field name="otherPartyId">
                 <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="Other party">
                     <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true"/></drop-down>
                 </conditional-field>
-                <default-field title="Other party"><display text="${otherName}" also-hidden="false"/></default-field>
+                <conditional-field title="Other party" condition="otherPartyId"><display text="${otherName}" also-hidden="false"/></conditional-field>
             </field>
             <field name="description">
                 <conditional-field condition="!transPosted &amp;&amp; canGlPost"><text-line size="60"/></conditional-field>
-                <default-field><display also-hidden="false"/></default-field>
+                <conditional-field title="Description" condition="description"><display also-hidden="false"/></conditional-field>
             </field>
-            <field name="postedDate"><default-field title="Posted"><display also-hidden="false"/></default-field></field>
-            <field name="invoiceId"><default-field title="Invoice">
-                <link url="editInvoice" text="${invoiceId ?? ''}" link-type="anchor" parameter-map="{invoiceId:acctgTrans.invoiceId}" condition="invoiceId"/></default-field></field>
-            <field name="paymentId"><default-field title="Payment">
-                <link url="editPayment" text="${paymentId ?? ''}" link-type="anchor" parameter-map="{paymentId:acctgTrans.paymentId}" condition="paymentId"/></default-field></field>
-            <field name="shipmentId"><default-field title="Shipment">
-                <link url="shipmentDetail" text="${shipmentId ?? ''}" link-type="anchor" parameter-map="{shipmentId:acctgTrans.shipmentId}" condition="shipmentId"/></default-field></field>
-            <field name="assetId"><default-field title="Asset">
-                <link url="assetDetail" text="${assetId ?? ''}" link-type="anchor" parameter-map="{assetId:acctgTrans.assetId}" condition="assetId"/></default-field></field>
-            <field name="voucherRef"><default-field title="Voucher"><display also-hidden="false"/></default-field></field>
-            <field name="reverseOfAcctgTransId"><default-field title="Reverse of">
-                <link url="editTransaction" text="${reverseOfAcctgTransId ?? ''}" link-type="anchor"
-                        parameter-map="{acctgTransId:acctgTrans.reverseOfAcctgTransId}" condition="reverseOfAcctgTransId"/></default-field></field>
-            <field name="reversedByAcctgTransId"><default-field title="Reversed by">
-                <link url="editTransaction" text="${reversedByAcctgTransId ?? ''}" link-type="anchor"
-                        parameter-map="{acctgTransId:acctgTrans.reversedByAcctgTransId}" condition="reversedByAcctgTransId"/></default-field></field>
+            <!-- a reference with no value is left out (§5.4: the header takes the lines it needs, and no label stands alone) -->
+            <field name="postedDate"><conditional-field title="Posted" condition="postedDate"><display also-hidden="false"/></conditional-field></field>
+            <field name="invoiceId"><conditional-field title="Invoice" condition="invoiceId">
+                <link url="editInvoice" text="${invoiceId}" link-type="anchor" parameter-map="{invoiceId:acctgTrans.invoiceId}"/></conditional-field></field>
+            <field name="paymentId"><conditional-field title="Payment" condition="paymentId">
+                <link url="editPayment" text="${paymentId}" link-type="anchor" parameter-map="{paymentId:acctgTrans.paymentId}"/></conditional-field></field>
+            <field name="shipmentId"><conditional-field title="Shipment" condition="shipmentId">
+                <link url="shipmentDetail" text="${shipmentId}" link-type="anchor" parameter-map="{shipmentId:acctgTrans.shipmentId}"/></conditional-field></field>
+            <field name="assetId"><conditional-field title="Asset" condition="assetId">
+                <link url="assetDetail" text="${assetId}" link-type="anchor" parameter-map="{assetId:acctgTrans.assetId}"/></conditional-field></field>
+            <field name="voucherRef"><conditional-field title="Voucher" condition="voucherRef"><display also-hidden="false"/></conditional-field></field>
+            <field name="reverseOfAcctgTransId"><conditional-field title="Reverse of" condition="reverseOfAcctgTransId">
+                <link url="editTransaction" text="${reverseOfAcctgTransId}" link-type="anchor"
+                        parameter-map="{acctgTransId:acctgTrans.reverseOfAcctgTransId}"/></conditional-field></field>
+            <field name="reversedByAcctgTransId"><conditional-field title="Reversed by" condition="reversedByAcctgTransId">
+                <link url="editTransaction" text="${reversedByAcctgTransId}" link-type="anchor"
+                        parameter-map="{acctgTransId:acctgTrans.reversedByAcctgTransId}"/></conditional-field></field>
             <field name="submitButton">
                 <conditional-field condition="!transPosted &amp;&amp; canGlPost" title="Save"><submit/></conditional-field>
                 <default-field><ignored/></default-field>

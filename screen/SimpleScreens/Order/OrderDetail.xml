@@ -305,11 +305,20 @@ along with this software (see the LICENSE.md file). If not, see
             key for one render of the forms that post one (approve#SalesOrder, save and apply of a change) -->
         <set field="orderBand" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').band(orderHeader, firstPartInfo, statusItem?.description)"/>
         <set field="openHoldList" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').openHolds(orderId)"/>
-        <set field="releasableHoldList" from="openHoldList.filter(hold => hold.canRelease)"/>
-        <set field="holdTypeOptions" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').holdTypes(orderBand)"/>
+        <set field="holdTypeOptions" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').holdTypes(orderBand, orderId)"/>
         <set field="formKey" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').formKey('MOD')"/>
         <set field="orderStatusId" from="orderHeader.statusId"/>
-        <set field="canApprove" from="ec.user.hasPermission('ORDER_APPROVE') || ec.user.hasPermission('SALES_ORDER_APPROVE') || ec.user.hasPermission('PURCHASE_ORDER_APPROVE')"/>
+        <!-- the actions by the order's direction (OrderScreens.orderAccess): a user without the edit or approve permission of
+            its side (Sell on a purchase order) reads it with no change actions; the edit permission opens the edits (the part's
+            and the lines'), the approve permission the approvals -->
+        <set field="orderAccess" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').orderAccess(orderPartList, orderHeader)"/>
+        <set field="mayEdit" from="orderAccess.edit"/>
+        <set field="mayAct" from="orderAccess.act"/>
+        <set field="canApprove" from="orderAccess.approve"/>
+        <set field="orderEditable" from="orderEditable &amp;&amp; mayEdit"/>
+        <!-- a quote's lines are keyed on its own edit (SALES_QUOTE_EDIT through get#Quote, quoteEditable), not on SALES_ORDER_EDIT -->
+        <script>if (!orderBand.quote) for (const info of orderPartInfoList) if (!orderAccess.byPart[info.orderPart.orderPartSeqId]?.edit) info.partEditable = false</script>
+        <set field="releasableHoldList" from="mayAct ? openHoldList.filter(hold => hold.canRelease) : []"/>
         <!-- round 2 tier B (plan/impl-r2-tierb.md): a quote's state and the verbs Mantle allows the user now (get#QuoteIssues);
             why an order or a quote waits, each approval rule with its approver and state (OrderScreens.approvalOf); the order's
             shipments. A quote is placed only by its acceptance, and a sales order whose open rule the user may not decide is not
@@ -325,16 +334,16 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="approveBlocked" from="approveState.blocked"/>
         <set field="approveDecides" from="approveState.decides"/>
         <set field="orderShipments" from="compact ? [] : ec.resource.script('component://mr-marble/template/order/OrderScreens.js').shipmentsOf(orderId)"/>
-        <set field="mayPlace" from="!isQuote &amp;&amp; (['OrderOpen', 'OrderProposed', 'OrderBeingChanged'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
+        <set field="mayPlace" from="mayEdit &amp;&amp; !isQuote &amp;&amp; (['OrderOpen', 'OrderProposed', 'OrderBeingChanged'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayApprove" from="canApprove &amp;&amp; !isQuote &amp;&amp; !approveBlocked &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
-        <set field="mayHold" from="holdTypeOptions.length &gt; 0 &amp;&amp; (['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId) || (orderStatusId == 'OrderSent' &amp;&amp; orderBand.purchase))"/>
+        <set field="mayHold" from="mayAct &amp;&amp; holdTypeOptions.length &gt; 0 &amp;&amp; (['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId) || (orderStatusId == 'OrderSent' &amp;&amp; orderBand.purchase))"/>
         <!-- the status bar's moves, each with its key: Place P (without place warnings, else the Place Warnings dialog), Approve a,
             Send S (a purchase order, never a quote); Un-approve u moves to Placed too, so it stays a button of its own. A bar
             has one confirmation and one title for its moves, and an order offers one move at a time (Place and Approve both
             only on a hold with none open), so they are the move's (§5.1): Send asks; Approve asks only with approval warnings
             or rules it decides, and names them; Place does not ask (Place Warnings is its guard). -->
         <set field="orderStatusMoves" from="[mayPlace &amp;&amp; !placeWarnings?.length ? 'OrderPlaced' : null, mayApprove ? 'OrderApproved' : null,
-                !isQuote &amp;&amp; orderStatusId == 'OrderApproved' &amp;&amp; firstPartInfo?.isCustomerInternalOrg ? 'OrderSent' : null].filter(Boolean)"/>
+                mayEdit &amp;&amp; !isQuote &amp;&amp; orderStatusId == 'OrderApproved' &amp;&amp; firstPartInfo?.isCustomerInternalOrg ? 'OrderSent' : null].filter(Boolean)"/>
         <set field="approveAsks" from="mayApprove &amp;&amp; !!(approveWarnings?.length || approveDecides.length)"/>
         <set field="orderStatusConfirm" from="orderStatusMoves.includes('OrderSent') || approveAsks"/>
         <set field="orderStatusTitle" from="'order ' + orderId + (approveAsks &amp;&amp; approveWarnings?.length ? ' with these warnings: ' + Array.from(approveWarnings).join(' · ') : '')
@@ -345,7 +354,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="lineLocked" from="Array.from(orderItemList || []).some(item => productItemTypes.includes(item.itemTypeEnumId)
                 &amp;&amp; (toDecimal(quantityNotShippedByItem?.[item.orderItemSeqId] ?? 0).compare(toDecimal(item.quantity ?? 0)) &lt; 0
                     || toDecimal(quantityNotBilledByItem?.[item.orderItemSeqId] ?? 0).compare(toDecimal(item.quantity ?? 0)) &lt; 0))"/>
-        <set field="mayProposeChange" from="orderBand.sales &amp;&amp; ['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId)
+        <set field="mayProposeChange" from="mayAct &amp;&amp; orderBand.sales &amp;&amp; ['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId)
                 &amp;&amp; (!orderEditable || lineLocked)
                 &amp;&amp; (ec.user.hasPermission('ORDER_CHANGE_REQUEST') || ec.user.hasPermission('SALES_ORDER_CHANGE'))"/>
         <entity-find entity-name="mantle.request.Request" list="orderChangeList">
@@ -401,7 +410,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <label text="${placeWarning}" type="p"/></widgets></section-iterate>
                     <link url="placeOrder" text="Place Order Anyway" link-type="hidden-form" parameter-map="{orderRevision:orderHeader.orderRevision}"/>
                 </container-dialog>
-                <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="orderStatusId == 'OrderApproved'"/>
+                <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="mayEdit &amp;&amp; orderStatusId == 'OrderApproved'"/>
                 <!-- Hold with its type and reason (hold#Order), of the order or one part -->
                 <container-dialog id="HoldOrderDialog" button-text="Hold" shortcut="h" condition="mayHold">
                     <form-single name="HoldOrderForm" transition="holdOrder" focus-field="holdComment">
@@ -429,12 +438,12 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <container-dialog id="CloseOrderDialog" button-text="Close" type="warning" shortcut="x"
-                        condition="!isQuote &amp;&amp; ['OrderOpen', 'OrderProposed', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderHeader.statusId)">
+                        condition="mayEdit &amp;&amp; !isQuote &amp;&amp; ['OrderOpen', 'OrderProposed', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderHeader.statusId)">
                     <!-- list of OrderPart with Facility, OrderItems with Item #, Quantity, Quantity Shipped, Quantity to Cancel -->
                     <section-iterate name="CloseOrderPartList" list="orderPartInfoList" entry="orderPartInfo"><actions>
                         <set field="partProductItems" from="orderPartInfo.partNoParentOrderItemList?.filter(it => productItemTypes.includes(it.itemTypeEnumId))"/>
                     </actions><widgets>
-                        <label text="Order Part ${orderPartInfo.orderPart.orderPartSeqId} Facility ${ec.resource.expand('FacilityNameTemplate', null, orderPartInfo.facility)}" type="h4"/>
+                        <label text="${ec.l10n.localize('Order Part')} ${orderPartInfo.orderPart.orderPartSeqId}${orderPartInfo.facility ? ' · ' + ec.l10n.localize('Facility') + ' ' + ec.resource.expand('FacilityNameTemplate', '', orderPartInfo.facility) : ''}" type="h4"/>
                         <form-list name="CloseOrderPartItems" list="partProductItems" skip-form="true">
                             <row-actions>
                                 <set field="itemQuantityNotShipped" from="toDecimal(quantityNotShippedByItem[orderItemSeqId] ?? 0)"/>
@@ -455,11 +464,11 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
                 <!-- the legacy quote statuses of an order made without a purpose; a quote's own verbs are below -->
                 <link url="requestOrder" text="Quote Requested" link-type="hidden-form" confirmation="Set order as quote requested by customer?"
-                        condition="!isQuote &amp;&amp; orderBand.noPurpose &amp;&amp; orderHeader.statusId == 'OrderOpen'"/>
+                        condition="mayEdit &amp;&amp; !isQuote &amp;&amp; orderBand.noPurpose &amp;&amp; orderHeader.statusId == 'OrderOpen'"/>
                 <link url="proposeOrder" text="Propose Quote" link-type="hidden-form" confirmation="Propose quote to customer?"
-                        condition="!isQuote &amp;&amp; orderBand.noPurpose &amp;&amp; ['OrderOpen', 'OrderRequested'].includes(orderHeader.statusId)"/>
+                        condition="mayEdit &amp;&amp; !isQuote &amp;&amp; orderBand.noPurpose &amp;&amp; ['OrderOpen', 'OrderRequested'].includes(orderHeader.statusId)"/>
                 <link url="rejectOrder" text="Reject Quote Request" link-type="hidden-form" confirmation="Reject quote request and reject order?"
-                        condition="!isQuote &amp;&amp; orderBand.noPurpose &amp;&amp; orderHeader.statusId == 'OrderRequested'"/>
+                        condition="mayEdit &amp;&amp; !isQuote &amp;&amp; orderBand.noPurpose &amp;&amp; orderHeader.statusId == 'OrderRequested'"/>
                 <!-- a quote (§6.2 B): Propose P, Send S, Accept a (placed as an order), Decline X, Withdraw x, Revise u, Edit E;
                     each offered where Mantle's get#QuoteIssues says the user may now -->
                 <!-- in its own file, as its keys are the same letters as the order's verbs it stands in for (moqui lint
@@ -472,7 +481,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- documents -->
                 <link url="PrintOrder.pdf" text="PDF" shortcut="p"/>
                 <container-dialog id="SendPlacedEmailDialog" button-text="Email" shortcut="l"
-                        condition="!isQuote &amp;&amp; orderHeader.statusId != 'OrderBeingChanged'">
+                        condition="mayAct &amp;&amp; !isQuote &amp;&amp; orderHeader.statusId != 'OrderBeingChanged'">
                     <form-single name="SendPlacedEmailForm" transition="sendOrderStoreEmail">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="forceByType"><default-field><hidden default-value="true"/></default-field></field>
@@ -483,7 +492,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
                 <!-- the confirmation as it was placed, sent again (resend#OrderConfirmation) to the customer or its contacts -->
                 <container-dialog id="ResendConfirmationDialog" button-text="Resend confirmation" shortcut="M"
-                        condition="!isQuote &amp;&amp; orderBand.sales &amp;&amp; orderHeader.placedDate">
+                        condition="mayAct &amp;&amp; !isQuote &amp;&amp; orderBand.sales &amp;&amp; orderHeader.placedDate">
                     <form-single name="ResendConfirmationForm" transition="resendConfirmation" focus-field="toAddress">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="formKey + '-RC'"><default-field><hidden/></default-field></field>
@@ -523,18 +532,21 @@ along with this software (see the LICENSE.md file). If not, see
                 <section-iterate name="MakeActions" list="orderPartInfoList" entry="makePartInfo"><actions>
                     <set field="makePartSeqId" from="makePartInfo.orderPart.orderPartSeqId"/>
                     <set field="makePartText" from="orderPartInfoList.length &gt; 1 ? ' ' + makePartSeqId : ''"/>
+                    <set field="makePartAct" from="!!orderAccess.byPart[makePartSeqId]?.act"/>
                 </actions><widgets>
                     <link url="invoiceOrderPart" text="Invoice${makePartText}" link-type="hidden-form" shortcut="i"
                             parameter-map="{orderPartSeqId:makePartSeqId}"
-                            condition="!isQuote &amp;&amp; !toDecimal(quantityNotBilledByPart[makePartSeqId] ?? 0).isZero() &amp;&amp; !orderHeader.recurCronExpression"/>
+                            condition="makePartAct &amp;&amp; !isQuote &amp;&amp; !toDecimal(quantityNotBilledByPart[makePartSeqId] ?? 0).isZero() &amp;&amp; !orderHeader.recurCronExpression"/>
                     <link url="shipOrderPart" text="Shipment${makePartText}" link-type="hidden-form" shortcut="d"
                             parameter-map="{orderPartSeqId:makePartSeqId}"
-                            condition="toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0 &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; ['OrderApproved', 'OrderSent'].includes(orderStatusId)"/>
+                            condition="makePartAct &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0 &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; ['OrderApproved', 'OrderSent'].includes(orderStatusId)"/>
+                    <!-- Receive and Return… by the permission Mantle asks of each (ensure#PurchaseReceipt: STOCK_RECEIVE or
+                        PURCHASE_ORDER_EDIT; submit#CustomerReturn: SUPPORT_CASE_EDIT or RETURN_AUTHORIZE) -->
                     <link url="receivePurchase" text="Receive${makePartText}" shortcut="w"
                             parameter-map="{orderId:orderId, orderPartSeqId:makePartSeqId}"
-                            condition="makePartInfo.isCustomerInternalOrg &amp;&amp; !makePartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent'].includes(makePartInfo.orderPart.statusId) &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0"/>
+                            condition="(ec.user.hasPermission('STOCK_RECEIVE') || ec.user.hasPermission('PURCHASE_ORDER_EDIT')) &amp;&amp; makePartInfo.isCustomerInternalOrg &amp;&amp; !makePartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent'].includes(makePartInfo.orderPart.statusId) &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0"/>
                     <link url="newReturn" text="Return${makePartText}…" parameter-map="{orderId:orderId, orderPartSeqId:makePartSeqId}"
-                            condition="makePartInfo.isVendorInternalOrg &amp;&amp; !makePartInfo.isCustomerInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(makePartInfo.orderPart.statusId)"/>
+                            condition="(ec.user.hasPermission('SUPPORT_CASE_EDIT') || ec.user.hasPermission('RETURN_AUTHORIZE')) &amp;&amp; makePartInfo.isVendorInternalOrg &amp;&amp; !makePartInfo.isCustomerInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(makePartInfo.orderPart.statusId)"/>
                 </widgets></section-iterate>
 
                 <!-- other -->
@@ -543,14 +555,19 @@ along with this software (see the LICENSE.md file). If not, see
                 <dynamic-dialog id="QuickItemsDialog" button-text="Quick items" transition="QuickItems" width="1100" shortcut="q"
                         condition="orderEditable &amp;&amp; !isQuote" parameter-map="{orderId:orderId, orderPartSeqId:quickPartSeqId || firstPartInfo?.orderPart?.orderPartSeqId, productCategoryId:productCategoryId}"/>
                 <container-dialog id="AddPartDialog" button-text="Add Part"
-                        condition="!isQuote &amp;&amp; ['OrderOpen', 'OrderProposed', 'OrderBeingChanged', 'OrderPlaced'].includes(orderHeader.statusId)">
+                        condition="mayEdit &amp;&amp; !isQuote &amp;&amp; ['OrderOpen', 'OrderProposed', 'OrderBeingChanged', 'OrderPlaced'].includes(orderHeader.statusId)">
                     <form-single name="AddPartForm" transition="createOrderPart">
                         <field name="orderId"><default-field><hidden/></default-field></field>
-                        <field name="vendorPartyId" from="firstPartInfo.orderPart.vendorPartyId">
+                        <!-- the first part's parties; an order with no part yet names them -->
+                        <field name="vendorPartyId" from="firstPartInfo?.orderPart?.vendorPartyId">
+                            <conditional-field title="Vendor" condition="!firstPartInfo"><drop-down allow-empty="true">
+                                <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></conditional-field>
                             <default-field><hidden/></default-field></field>
-                        <field name="customerPartyId" from="firstPartInfo.orderPart.customerPartyId">
+                        <field name="customerPartyId" from="firstPartInfo?.orderPart?.customerPartyId">
+                            <conditional-field title="Customer" condition="!firstPartInfo"><drop-down allow-empty="true">
+                                <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></conditional-field>
                             <default-field><hidden/></default-field></field>
-                        <field name="facilityId" from="firstPartInfo.orderPart.facilityId"><default-field title="Facility">
+                        <field name="facilityId" from="firstPartInfo?.orderPart?.facilityId"><default-field title="Facility">
                             <drop-down><dynamic-options transition="getFacilityList" server-search="true" min-length="0"
                                     parameter-map="{facilityTypeEnumId:'FcTpWarehouse'}"/></drop-down>
                         </default-field></field>
@@ -558,8 +575,8 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-                <link url="cloneOrder" text="Clone" shortcut="y" parameter-map="{baseOrderId:orderId}"/>
-                <container-dialog id="RecurDialog" button-text="Recurring" condition="!isQuote" type="${orderHeader.recurCronExpression ? (orderHeader.statusId == 'OrderApproved' ? 'success' : 'warning') : 'primary'}">
+                <link url="cloneOrder" text="Clone" shortcut="y" parameter-map="{baseOrderId:orderId}" condition="mayEdit"/>
+                <container-dialog id="RecurDialog" button-text="Recurring" condition="mayEdit &amp;&amp; !isQuote" type="${orderHeader.recurCronExpression ? (orderHeader.statusId == 'OrderApproved' ? 'success' : 'warning') : 'primary'}">
                     <label text="Order is not in Approved status" type="p" style="text-warning" condition="orderHeader.statusId != 'OrderApproved'"/>
                     <label text="Recurring orders in the Approved status will be automatically cloned according to the schedule and the clone will be automatically Placed. If there are no Approve Warnings the cloned order will be automatically Approved. If Auto Invoice is set to Y then if Approved will also create an Invoice for the Order." type="p"/>
                     <form-single name="RecurOptions" map="orderHeader" transition="updateOrderRecur">
@@ -696,7 +713,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section>
                 <section name="CustomerNotesSection"><actions>
                     <entity-find entity-name="mantle.party.PartyNote" list="customerNoteList">
-                        <econdition field-name="partyId" from="firstPartInfo.orderPart.customerPartyId"/>
+                        <econdition field-name="partyId" from="firstPartInfo?.orderPart?.customerPartyId"/>
                         <order-by field-name="-noteDate"/>
                     </entity-find>
                 </actions><widgets>
@@ -723,6 +740,8 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="contactInfo" from="orderPartInfo.facilityContactInfo"/>
             <set field="orderPart" from="orderPartInfo.orderPart"/>
             <set field="orderPartSeqId" from="orderPart.orderPartSeqId"/>
+            <!-- the part's actions by its direction (OrderScreens.orderAccess) -->
+            <set field="partMayEdit" from="!!orderAccess.byPart[orderPartSeqId]?.edit"/>
             <set field="customerPartyId" from="orderPart.customerPartyId"/>
             <set field="customerShipToPartyId" from="orderPartInfo.customerShipToDetail?.partyId"/>
             <set field="customerBillToPartyId" from="orderPartInfo.customerBillToDetail?.partyId"/>
@@ -814,7 +833,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </widgets></section-iterate>
 
                     <!-- a quote's part is the quote's: edited by Edit (update#Quote), its parties set by Mantle, closed by Withdraw -->
-                    <section name="PartActionsSection" condition="!isQuote"><widgets>
+                    <section name="PartActionsSection" condition="!isQuote &amp;&amp; partMayEdit"><widgets>
                     <section name="EditPartSection" condition="orderPartInfo.partEditable"><widgets>
                         <container-dialog id="EditPartDialog" button-text="Edit Part ${orderPart.orderPartSeqId}" width="960">
                             <form-single name="EditPartForm" transition="updateOrderPart" map="orderPart">
@@ -917,7 +936,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <!-- a supplier return from a purchase part (the legacy create#ReturnFromOrder, which takes an approved, sent
                         or completed part); a sale part's return is the order's Return… (NewReturn, Mantle's customer return
                         policy and its ceilings) -->
-                    <link url="createReturnFromOrder" text="Create Return" condition="!orderPartInfo.openReturnList?.length &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; orderPartInfo.isCustomerInternalOrg &amp;&amp; !orderPartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(orderPartInfo.orderPart.statusId)"
+                    <link url="createReturnFromOrder" text="Create Return" condition="ec.user.hasPermission('SUPPLIER_RETURN_AUTHORIZE') &amp;&amp; !orderPartInfo.openReturnList?.length &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; orderPartInfo.isCustomerInternalOrg &amp;&amp; !orderPartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(orderPartInfo.orderPart.statusId)"
                             confirmation="Really create return for this order part?"
                             parameter-map="{orderId:orderId, orderPartSeqId:orderPart.orderPartSeqId}"/>
                     <!-- the open returns between the part's parties (find#OrderOpenReturns), which a line's Return adds to, so
@@ -933,7 +952,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <section name="ClosePartInfo"><actions>
                             <set field="partProductItems" from="orderPartInfo.partNoParentOrderItemList?.filter(it => productItemTypes.includes(it.itemTypeEnumId))"/>
                         </actions><widgets>
-                            <label text="Order Part ${orderPartInfo.orderPart.orderPartSeqId} Facility ${ec.resource.expand('FacilityNameTemplate', null, orderPartInfo.facility)}" type="h4"/>
+                            <label text="${ec.l10n.localize('Order Part')} ${orderPartInfo.orderPart.orderPartSeqId}${orderPartInfo.facility ? ' · ' + ec.l10n.localize('Facility') + ' ' + ec.resource.expand('FacilityNameTemplate', '', orderPartInfo.facility) : ''}" type="h4"/>
                             <form-list name="CloseOrderPartItems" list="partProductItems" skip-form="true">
                                 <row-actions>
                                     <set field="itemQuantityNotShipped" from="toDecimal(quantityNotShippedByItem[orderItemSeqId] ?? 0)"/>
@@ -960,14 +979,14 @@ along with this software (see the LICENSE.md file). If not, see
                     <!-- the part's own status actions -->
                     <container id="PartStatusActions">
                         <link url="placeOrder" text="Place Part" link-type="hidden-form"
-                                condition="orderHeader.statusId == 'OrderPlaced' &amp;&amp; ['OrderOpen', 'OrderHold'].includes(orderPartInfo.orderPart.statusId) &amp;&amp; !openHoldList.some(hold => !hold.orderPartSeqId || hold.orderPartSeqId == orderPartInfo.orderPart.orderPartSeqId)"
+                                condition="partMayEdit &amp;&amp; orderHeader.statusId == 'OrderPlaced' &amp;&amp; ['OrderOpen', 'OrderHold'].includes(orderPartInfo.orderPart.statusId) &amp;&amp; !openHoldList.some(hold => !hold.orderPartSeqId || hold.orderPartSeqId == orderPartInfo.orderPart.orderPartSeqId)"
                                 parameter-map="{orderId:orderId, orderPartSeqId:orderPartInfo.orderPart.orderPartSeqId}"/>
                         <link url="approveOrder" text="Approve Part" link-type="hidden-form"
                                 condition="orderHeader.statusId == 'OrderApproved' &amp;&amp; ['OrderPlaced', 'OrderProcessing', 'OrderHold'].includes(orderPartInfo.orderPart.statusId) &amp;&amp; canApprove"
                                 parameter-map="{orderId:orderId, orderPartSeqId:orderPartInfo.orderPart.orderPartSeqId}"/>
                         <link url="completeOrderPart" text="Complete Part" link-type="hidden-form"
                                 parameter-map="{orderId:orderId, orderPartSeqId:orderPart.orderPartSeqId}"
-                                condition="['OrderApproved', 'OrderSent'].includes(orderPartInfo.orderPart.statusId)"
+                                condition="partMayEdit &amp;&amp; ['OrderApproved', 'OrderSent'].includes(orderPartInfo.orderPart.statusId)"
                                 confirmation="Force complete order part? This normally happens automatically and only when all items are shipped."/>
                     </container>
                     <!-- the part's fields as label and value (F1 under compact) -->
@@ -1087,7 +1106,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 </form-single>
                             </container-dialog>
                             <dynamic-dialog id="AddCreditCardDialog" button-text="New Credit Card"
-                                    transition="UpdatePaymentMethodInfo" width="800"
+                                    transition="UpdatePaymentMethodInfo" width="800" condition="orderPartInfo.partEditable"
                                     parameter-map="{partyId:customerPartyId, paymentMethodTypeEnumId:'PmtCreditCard', orderId:orderId}"/>
                         </box-toolbar><box-body>
                             <label text="OrderDetailPartPaymentIncomplete"
@@ -1367,23 +1386,21 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="itemTypeEnumId" print-width="9" print-width-type="characters"><default-field title="Type">
                     <display-entity entity-name="moqui.basic.Enumeration" text="${description}${isPromo == 'Y' ? ' (Promotion)' : ''}"/>
                 </default-field></field>
+                <!-- the row edits what changes on a line (§5.4: quantity and price, with their reasons); the product and the
+                    description are text here, changed in the row's Details, so the inputs keep their width at 1280 px -->
                 <field name="productId" print-width="22" print-width-type="percent">
-                    <conditional-field title="Product" condition="isProductItemType &amp;&amp; orderPartInfo.partEditable">
-                        <drop-down><dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down>
-                    </conditional-field>
                     <default-field title="Product">
                         <link url="editProduct" text="ProductNameTemplate" entity-name="mantle.product.Product" link-type="anchor" condition="productId"/>
                     </default-field>
                 </field>
                 <field name="itemDescription" print-width="16" print-width-type="percent">
-                    <conditional-field condition="itemEditable" title="Description"><text-line size="30"/></conditional-field>
-                    <default-field title="Description"><display text="${itemDescription ?? ''}${promoCodeText ? ' (' + promoCodeText + ')' : ''}"/></default-field></field>
+                    <default-field title="Description"><display text="${itemDescription ?? ''}${promoCodeText ? ' (' + promoCodeText + ')' : ''}" also-hidden="false"/></default-field></field>
                 <field name="quantity" align="right" print-width="6" print-width-type="characters">
-                    <conditional-field condition="itemEditable" title="Qty"><text-line size="5"/></conditional-field>
+                    <conditional-field condition="itemEditable" title="Qty"><text-line size="7"/></conditional-field>
                     <default-field title="Qty"><display format="#,##0.###"/></default-field>
                 </field>
                 <field name="unitAmount" align="right" print-width="11" print-width-type="characters">
-                    <conditional-field condition="itemEditable" title="Price"><text-line size="8" format="#,##0.00#"/></conditional-field>
+                    <conditional-field condition="itemEditable" title="Price"><text-line size="11" format="#,##0.00#"/></conditional-field>
                     <default-field title="Price"><display currency-unit-field="orderHeader.currencyUomId"/></default-field>
                 </field>
                 <field name="itemTotal" from="orderItemTotalOut.itemTotal" align="right" print-width="10" print-width-type="characters"><default-field title="Amount">
@@ -1398,7 +1415,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </field>
                 <field name="priceOverrideReason" from="null" print-width="12" print-width-type="characters">
                     <conditional-field title="Price Reason" condition="itemEditable" tooltip="Why an entered price replaces the calculated one">
-                        <text-line size="14"/></conditional-field>
+                        <text-line size="16"/></conditional-field>
                     <default-field title="Price Reason"><display text=" "/></default-field>
                 </field>
                 <field name="reservedQuantity" align="right" print-width="8" print-width-type="characters"><default-field title="Reserved">
@@ -1420,17 +1437,17 @@ along with this software (see the LICENSE.md file). If not, see
                     <dynamic-dialog id="ItemDetailDialog_${orderItemSeqId}" button-text="Details" transition="EditItem" width="960"
                             parameter-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
                     <dynamic-dialog id="ItemReserveDialog_${orderItemSeqId}" button-text="Reserve" transition="ItemReserve" width="960"
-                            condition="isShippable &amp;&amp; orderPartInfo.isVendorInternalOrg &amp;&amp; (orderPartInfo.partEditable || orderPartInfo.orderPart.statusId == 'OrderApproved')"
+                            condition="partMayEdit &amp;&amp; isShippable &amp;&amp; orderPartInfo.isVendorInternalOrg &amp;&amp; (orderPartInfo.partEditable || orderPartInfo.orderPart.statusId == 'OrderApproved')"
                             parameter-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
                     <link url="removeOrderItemReservations" text="Unreserve" link-type="hidden-form"
-                            condition="reservedQuantity != null &amp;&amp; !toDecimal(reservedQuantity).isZero()"
+                            condition="partMayEdit &amp;&amp; reservedQuantity != null &amp;&amp; !toDecimal(reservedQuantity).isZero()"
                             confirmation="Remove inventory reservations for item ${orderItemSeqId}?"/>
                     <dynamic-dialog id="ReturnItemCtr_${orderItemSeqId}" button-text="Return" transition="ReturnItem"
-                            condition="orderPartInfo.openReturnList?.length &amp;&amp; toDecimal(returnableOut.returnableQuantity ?? 0).compare(0) &gt; 0"
+                            condition="partMayEdit &amp;&amp; orderPartInfo.openReturnList?.length &amp;&amp; toDecimal(returnableOut.returnableQuantity ?? 0).compare(0) &gt; 0"
                             parameter-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
                     <link url="cancelOrderItem" text="Close" btn-type="warning" link-type="hidden-form"
                             confirmation="Really close item? Quantity will be reduced to quantity shipped and remaining quantity (${ec.l10n.format(itemQuantityNotShipped, null)}) will be cancelled."
-                            condition="isProductItemType &amp;&amp; !toDecimal(itemQuantityNotShipped ?? 0).isZero() &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)"
+                            condition="partMayEdit &amp;&amp; isProductItemType &amp;&amp; !toDecimal(itemQuantityNotShipped ?? 0).isZero() &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)"
                             parameter-map="{orderItem:null}"/>
                     <link url="deleteItem" text="" btn-type="danger" icon="fa fa-trash" link-type="hidden-form"
                             condition="orderPartInfo.partEditable &amp;&amp; itemCanDelete &amp;&amp; (!isQuote || quoteEditable)" confirmation="Delete item ${orderItemSeqId}?"
@@ -1495,12 +1512,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <entity-find entity-name="mantle.product.store.PartyPromoCodeDetail" list="partyPromoCodeDetailList">
                         <date-filter valid-date="orderHeader.placedDate"/>
                         <date-filter from-field-name="promoFromDate" thru-field-name="promoThruDate" valid-date="orderHeader.placedDate"/>
-                        <econdition field-name="partyId" from="firstPart.customerPartyId"/>
+                        <econdition field-name="partyId" from="firstPart?.customerPartyId"/>
                         <econdition field-name="productStoreId" from="orderHeader.productStoreId" ignore-if-empty="true"/>
                     </entity-find>
                 </actions><widgets>
                     <container-box id="OrderPromoCodesBox" initial="closed"><box-header title="Promo Codes (${orderPromoCodeDetailList?.length ?? 0})"/><box-toolbar>
-                        <container-dialog id="AddPromoCodeDialog" button-text="Add Promo Code">
+                        <container-dialog id="AddPromoCodeDialog" button-text="Add Promo Code" condition="mayEdit">
                             <form-single name="AddPromoCode" transition="addOrderPromoCode">
                                 <field name="orderId"><default-field><hidden/></default-field></field>
                                 <field name="promoCode"><default-field title="Any Promo Code"><text-line size="8"/></default-field></field>
@@ -1529,7 +1546,8 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="thruDate"><default-field title="Code Expires"><display/></default-field></field>
                             <field name="promoThruDate"><default-field title="Promo Expires"><display/></default-field></field>
                             <field name="promoThruDate"><default-field title="Promo Expires"><display/></default-field></field>
-                            <field name="removeButton"><default-field title=""><submit icon="fa fa-trash"/></default-field></field>
+                            <field name="removeButton"><conditional-field title="" condition="mayEdit"><submit icon="fa fa-trash"/></conditional-field>
+                                <default-field title=""><display text=" "/></default-field></field>
                         </form-list>
                     </box-body-nopad></container-box>
                 </widgets></section>

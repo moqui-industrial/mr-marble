@@ -817,14 +817,18 @@ the project billing services, and the generic order batch (new). Added in Mantle
   home's bank account links there; Mantle's `create#`/`update#PaymentMethodTrans` and the OFX and BAI uploads and imports
   need bank reconciliation in the bank's organization for a person's call, so Setup reads the lines and changes none
   ([impl-r2-val-b](impl-r2-val-b.md)).
-- **Comments of BOSS's in Marble.** A task's, request's and wiki page's comment BOSS writes is HTML; Marble shows its body
-  as text, the tags included, in both clients (seven `label type="pre"` of the comment screens).
 
 ### Decided on the way
 
 Each note gives the reason. The user answered on Dec 9, 2026: every decision below is **Confirmed (Dec 9)** (kept as
 built) but the three marked **Changed (Dec 9)**.
 
+- **Order approval by side (Dec 10, round 2's browser batch, [impl-r2-browser](impl-r2-browser.md)).** The user's call:
+  Sell holds `SALES_ORDER_APPROVE` and Buy `PURCHASE_ORDER_APPROVE`, neither `ORDER_APPROVE`. Mantle's `approve#Order` takes
+  `SALES_ORDER_APPROVE` on an ungated sales part only in a sales scope that covers its seller (as `approve#SalesOrder`), and
+  the Manual hold likewise; `ORDER_APPROVE` is unchanged. Parts are sorted for approval as for edit (an internal seller with no
+  customer yet is a sales part), and a part between two internal organizations, or neither, now takes any of the three
+  approve permissions, where before it took only `ORDER_APPROVE`.
 - **Density.** **Confirmed (Dec 9):** compact everywhere, a group preference that applies to the user in every app
   ([9.5](#9-open-questions)).
 - **Access.** **Confirmed (Dec 9)**, but for the two changes under it. `MarbleErpFull` holds the 47 permissions an

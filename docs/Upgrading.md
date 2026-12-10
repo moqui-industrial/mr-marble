@@ -92,6 +92,24 @@ since a load adds rows and removes none:
 - Any other group that authorizes supplier returns needs `SUPPLIER_RETURN_AUTHORIZE` given by hand; one that holds
   `RETURN_AUTHORIZE` only for them should lose it.
 
+## Order approval by side: SALES_ORDER_APPROVE and PURCHASE_ORDER_APPROVE (Dec 10, 2026)
+
+`ORDER_APPROVE` approves an order of either side (Mantle's `approve#Order` takes it for a sales part, and for a purchase part
+while its buyer's approval gate is off, the default), so a Sell user could approve purchase orders and a Buy user sales
+orders. Mantle now takes the side's own permission as well: `SALES_ORDER_APPROVE` approves a sales part and places and
+releases its Manual hold, `PURCHASE_ORDER_APPROVE` a purchase part's, and either a part between internal organizations;
+`ORDER_APPROVE` keeps every one. Marble's `MarbleErpSell` holds `SALES_ORDER_APPROVE` and `MarbleErpBuy`
+`PURCHASE_ORDER_APPROVE`, and neither `ORDER_APPROVE`; `MarbleErpFull` and `MarbleErpAdmin` keep all three. A load of
+`ZmeMarbleErpSetupGroupsData.xml` adds rows and removes none, so on a database loaded before, end the two groups'
+`ORDER_APPROVE` by hand:
+
+- give `moqui.security.UserGroupPermission` `userGroupId=MarbleErpSell`, `userPermissionId=ORDER_APPROVE`, `fromDate=0` a
+  `thruDate` of now, and the same row of `userGroupId=MarbleErpBuy`;
+- delete the bundle rows, which have no dates: `moqui.security.CapabilityBundlePermission` `userGroupId=MarbleErpSell`,
+  `userPermissionId=ORDER_APPROVE`, and the same of `userGroupId=MarbleErpBuy`.
+
+Until then each still approves the other side's orders where Mantle takes `ORDER_APPROVE`, and Marble offers it.
+
 ## Retired header parts
 
 The Quick Search box and the organization chooser in the header are gone (the palette and the Organization screen

@@ -215,6 +215,8 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-toolbar><box-body>
                     <section-iterate name="CommentList" list="commEventDetailList" entry="commEventDetail"><actions>
                         <set field="uniqueExtension" from="commEventDetail_index"/>
+                        <!-- a BOSS comment's HTML cleaned to the safe set (WorkScreens.commentHtml), else null for plain text -->
+                        <set field="commentBodyHtml" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').commentHtml(commEventDetail)"/>
                         <entity-find-one entity-name="mantle.party.Person" value-field="fromPerson" cache="true">
                             <field-map field-name="partyId" from="commEventDetail.fromPartyId"/>
                         </entity-find-one>
@@ -238,7 +240,8 @@ along with this software (see the LICENSE.md file). If not, see
                                     condition="commEventDetail.fromPartyId == ec.user.userAccount.partyId || ec.user.hasPermission('RECORD_NOTE_ADMIN')"
                                     confirmation="Delete comment ${commEventDetail.subject}?"/>
 
-                            <label text="${commEventDetail.body}" type="pre"/>
+                            <label text="${commentBodyHtml}" type="div" encode="false" condition="commentBodyHtml != null"/>
+                            <label text="${commEventDetail.body}" type="pre" condition="commentBodyHtml == null"/>
 
                             <section name="ChildNestedComments">
                                 <condition><expression>childCeList?.length</expression></condition>
