@@ -1,7 +1,7 @@
 # MR Upgrade round 2, batch `r2adopt`: Marble adopts the round 2 framework features
 
 Dec 9, 2026. [MR-Upgrade.md](MR-Upgrade.md) §11 Left's Framework bullet, on branch `mru/r2adopt` of mr-marble, over what
-mr-moqui's round 2 framework batch built (`plans/MR-Upgrade-Framework.md`, Round 2). No other repository changed.
+mr-moqui's round 2 framework batch built (`plans/archive/MR-Upgrade-Framework.md`, Round 2). No other repository changed.
 
 ## Built
 

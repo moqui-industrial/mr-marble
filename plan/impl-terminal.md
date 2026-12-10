@@ -156,7 +156,7 @@ and its row, Edit Lots).
 | Timer (Task Summary `t`, My Account Time `t`) | a link: `t` starts, `t` again stops, the cursor stays on it |
 | BOM line entry (Edit BOM's entry row) | `focus-field="productId"` is declared; not walked: the demo data has no BOM (StockRecords makes one) |
 
-The framework's focus-after-submit fix (fw4, `plans/MR-Upgrade-Framework.md` "Fixes from the record passes") was not yet
+The framework's focus-after-submit fix (fw4, `plans/archive/MR-Upgrade-Framework.md` "Fixes from the record passes") was not yet
 merged in the main checkout, so this is master's behaviour.
 
 ### Left
