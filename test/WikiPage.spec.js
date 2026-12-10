@@ -16,7 +16,7 @@ const COMPONENT_TEXT = "repository root with a current build"
 const COMMENT = "Spec comment {{ 6 * 7 }} with <b>tags</b>"
 // a comment BOSS wrote as HTML (contentType text/html) is shown as HTML cleaned to the safe set (WorkScreens.commentHtml): its
 // paragraph and emphasis kept, its script and event attribute removed, its {{ }} never a Vue expression
-const HTML_COMMENT = "<p onclick=\"alert('spec onclick')\">Spec html comment <em>kept</em> {{ 6 * 7 }}</p><script>alert('spec html')</script>"
+const HTML_COMMENT = "<p onclick=\"alert('spec onclick')\">Spec html comment <em>kept</em> {{ 6 * 7 }}</p><img src=\"https://example.com/spec-remote.png\"><script>alert('spec html')</script>"
 
 function sys(run) {
     const wasDisabled = ec.artifactExecution.disableAuthz()
@@ -87,6 +87,8 @@ feature("the wiki screen shows a page through render#WikiPage, its HTML cleaned 
         // a BOSS comment's HTML cleaned: its markup kept, no script or event attribute, no tag shown as text, its brace a reference
         /<p>Spec html comment <em>kept<\/em> &#123;&#123; 6 \* 7 \}\}<\/p>/.test(output)
         !output.includes("spec onclick")
+        // a remote image is dropped (cleanChatHtml)
+        !output.includes("spec-remote.png")
         !output.includes("alert('spec html')")
         !output.includes("&lt;p")
         // the public link: Mantle's fill (PublicUrlPattern.js), no value for a name the page has not
