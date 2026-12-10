@@ -68,6 +68,24 @@ function shipmentCondition(parameters) {
             )
         )
     if (p.arrivingSoon === "true") parts.push(cf.makeCondition("estimatedArrivalDate", "less", new Date(Number(now) + 7 * DAY)))
+    // the default find's window (recentOnly): estimated to ship, or entered, within the last year or later; one with neither
+    // date (made by a service or loaded) is kept, as its age is not known
+    if (p.recentOnly === "true") {
+        const yearAgo = new Date(Number(now) - 365 * DAY)
+        parts.push(
+            cf.makeCondition(
+                [
+                    cf.makeCondition("estimatedShipDate", "greater-equals", yearAgo),
+                    cf.makeCondition("entryDate", "greater-equals", yearAgo),
+                    cf.makeCondition(
+                        [cf.makeCondition("estimatedShipDate", "is-null", null), cf.makeCondition("entryDate", "is-null", null)],
+                        "and"
+                    )
+                ],
+                "or"
+            )
+        )
+    }
     parts.push(
         listFind.quickCondition(
             p.quickFilter,

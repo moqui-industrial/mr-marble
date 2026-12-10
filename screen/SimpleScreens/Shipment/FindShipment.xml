@@ -95,7 +95,9 @@ along with this software (see the LICENSE.md file). If not, see
         <script>
             const shipmentQueues = ec.resource.script('component://mr-marble/template/shipment/ShipmentQueues.js')
             queueLinks = shipmentQueues.shipmentLinks(formListFindId)
-            shipmentListCondition = shipmentQueues.shipmentCondition({onlyOverdue, arrivingSoon, quickFilter})
+            // the default find (no quick filter, saved find or chosen status) is the open shipments of the last year and later
+            const recentOnly = !quickFilter &amp;&amp; !formListFindId &amp;&amp; !statusId ? 'true' : null
+            shipmentListCondition = shipmentQueues.shipmentCondition({onlyOverdue, arrivingSoon, quickFilter, recentOnly})
         </script>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
     </actions>
@@ -177,8 +179,9 @@ along with this software (see the LICENSE.md file). If not, see
         <form-list name="ShipmentList" list="shipmentList" skip-form="true" header-dialog="true" select-columns="true"
                 saved-finds="true" show-csv-button="true" row-open-field="shipmentId" peek-url="../ShipmentDetail">
             <entity-find entity-name="mantle.shipment.ShipmentFindView" list="shipmentList" distinct="true" use-clone="true">
-                <!-- the open shipments, of any entry date (a shipment made by a service or loaded has none), as the queues count
-                    them: not yet shipped; the quick filter finds in every status -->
+                <!-- the open shipments (not yet shipped) estimated to ship or entered in the last year or later, or with neither
+                    date (a shipment made by a service or loaded), the window in shipmentCondition's recentOnly; the quick filter
+                    finds in every status and date -->
                 <search-form-inputs default-order-by="-entryDate,shipmentId">
                     <default-parameters statusId="${quickFilter ? '' : 'ShipInput,ShipScheduled,ShipPicked,ShipPacked'}" statusId_op="in"/></search-form-inputs>
                 <date-filter from-field-name="customerClassFromDate" thru-field-name="customerClassThruDate" ignore="!customerClassificationId"/>
