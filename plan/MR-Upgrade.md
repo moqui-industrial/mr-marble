@@ -871,6 +871,12 @@ built) but the three marked **Changed (Dec 9)**.
 - **Catalog.** **Confirmed (Dec 9).** A rental's meters and maintenance are read-only (Mantle keeps them for
   equipment).
 - **Returns.** **Confirmed (Dec 9).** An authorized customer return's lines are read-only.
+  - **Changed (Dec 9, round 2): a supplier return has its own permission.** `RETURN_AUTHORIZE` was both sides'; a buyer
+    who authorized supplier returns could authorize and close customer returns. Mantle now checks
+    `SUPPLIER_RETURN_AUTHORIZE` for a supplier return and `RETURN_AUTHORIZE` for a customer return alone. Buy holds the
+    first and opens the Return screens for its supplier returns; Edit Return offers a return's actions to its side's user
+    only. BOSS's Purchasing buyer and administrator moved to it; Customer Service keeps `RETURN_AUTHORIZE`
+    ([impl-r2-val-a](impl-r2-val-a.md), [Upgrading](../docs/Upgrading.md)).
 - **Ledger.** **Confirmed (Dec 9).** A reason field is the confirmation of Post, Reverse, Close and Reopen; an
   approved budget changes only by Revise.
 - **Keys.** **Confirmed (Dec 9).** One scheme: twenty letters fixed for every record, the rest one action within a

@@ -141,6 +141,7 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="ORDER_CHANGE_HOLD_RELEASE" fromDate="0"/>
         <permissions userPermissionId="CUSTOMER_CREDIT_VIEW" fromDate="0"/>
         <permissions userPermissionId="RETURN_AUTHORIZE" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_RETURN_AUTHORIZE" fromDate="0"/>
         <permissions userPermissionId="RETURN_EXCEPTION_APPROVE" fromDate="0"/>
         <permissions userPermissionId="PRICE_VIEW" fromDate="0"/>
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
@@ -261,6 +262,7 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="ORDER_CHANGE_HOLD_RELEASE" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="CUSTOMER_CREDIT_VIEW" capabilityKindEnumId="CpkSensitive"/>
         <permissions userPermissionId="RETURN_AUTHORIZE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SUPPLIER_RETURN_AUTHORIZE" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="RETURN_EXCEPTION_APPROVE" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="PRICE_VIEW" capabilityKindEnumId="CpkView"/>
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
@@ -383,6 +385,7 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="ORDER_CHANGE_HOLD_RELEASE" fromDate="0"/>
         <permissions userPermissionId="CUSTOMER_CREDIT_VIEW" fromDate="0"/>
         <permissions userPermissionId="RETURN_AUTHORIZE" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_RETURN_AUTHORIZE" fromDate="0"/>
         <permissions userPermissionId="RETURN_EXCEPTION_APPROVE" fromDate="0"/>
         <permissions userPermissionId="PRICE_VIEW" fromDate="0"/>
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
@@ -567,7 +570,7 @@ along with this software (see the LICENSE.md file). If not, see
     </moqui.security.CapabilityBundle>
 
     <!-- Buy -->
-    <userGroups userGroupId="MarbleErpBuy" description="Marble ERP: buy (purchase orders, suppliers)" groupTypeEnumId="UgtMarbleErp">
+    <userGroups userGroupId="MarbleErpBuy" description="Marble ERP: buy (purchase orders, suppliers, supplier returns)" groupTypeEnumId="UgtMarbleErp">
         <permissions userPermissionId="ORDER_APPROVE" fromDate="0"/>
         <permissions userPermissionId="PURCHASE_ORDER_EDIT" fromDate="0"/>
         <permissions userPermissionId="PURCHASE_ORDER_APPROVE" fromDate="0"/>
@@ -577,7 +580,7 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="SUPPLIER_SCORECARD_EDIT" fromDate="0"/>
         <permissions userPermissionId="SUPPLIER_PRICE_VIEW" fromDate="0"/>
         <permissions userPermissionId="PAYABLE_IMPORT" fromDate="0"/>
-        <permissions userPermissionId="RETURN_AUTHORIZE" fromDate="0"/>
+        <permissions userPermissionId="SUPPLIER_RETURN_AUTHORIZE" fromDate="0"/>
         <permissions userPermissionId="PRICE_VIEW" fromDate="0"/>
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpBuy_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
@@ -585,6 +588,10 @@ along with this software (see the LICENSE.md file). If not, see
         <authz artifactAuthzId="MarbleErpBuy_Order" artifactGroupId="SimpleScreensOrder" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpBuy_Supplier" artifactGroupId="SimpleScreensSupplier" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <!-- the Return screens, for the supplier returns Buy makes from a purchase order; what it may do to a return is
+            Mantle's, by the return's side -->
+        <authz artifactAuthzId="MarbleErpBuy_Return" artifactGroupId="SimpleScreensReturn" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpBuy_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
@@ -602,12 +609,13 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="SUPPLIER_SCORECARD_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="SUPPLIER_PRICE_VIEW" capabilityKindEnumId="CpkSensitive"/>
         <permissions userPermissionId="PAYABLE_IMPORT" capabilityKindEnumId="CpkEdit"/>
-        <permissions userPermissionId="RETURN_AUTHORIZE" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="SUPPLIER_RETURN_AUTHORIZE" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="PRICE_VIEW" capabilityKindEnumId="CpkView"/>
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
         <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
         <artifacts artifactGroupId="SimpleScreensOrder" description="Order screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
         <artifacts artifactGroupId="SimpleScreensSupplier" description="Supplier screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+        <artifacts artifactGroupId="SimpleScreensReturn" description="Return screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
     </moqui.security.CapabilityBundle>
 

@@ -9,6 +9,7 @@
 const FULL = "SPEC_MA_FULL",
     LEGACY = "SPEC_MA_LEGACY",
     SELL = "SPEC_MA_SELL",
+    BUY = "SPEC_MA_BUY",
     STOCK = "SPEC_MA_STOCK",
     SETUP = "SPEC_MA_SETUP",
     NONE = "SPEC_MA_NONE"
@@ -91,6 +92,7 @@ spec({
             [FULL, "MarbleErpFull"],
             [LEGACY, "MarbleErpAdmin"],
             [SELL, "MarbleErpSell"],
+            [BUY, "MarbleErpBuy"],
             [STOCK, "MarbleErpStock"],
             [SETUP, "MarbleErpSetup"],
             [NONE, null]
@@ -370,6 +372,23 @@ feature("the payment gateways' services are Full's: a Setup user opens Party, no
         !gateway
         setupUpdate.includes("not authorized")
         afterSetup == "mantle.account.PaymentTestServices.alwaysApprove#PaymentAuthorization"
+    }
+})
+
+// Buy opens the Return screens for the supplier returns it makes from a purchase order (round 2's validation); what it may
+// do to a return is Mantle's, by its side (SUPPLIER_RETURN_AUTHORIZE for a supplier return)
+feature("a MarbleErpBuy user opens orders, suppliers and returns, and is refused Sell's customers", {
+    when() {
+        return asUser(BUY, () => ({
+            order: permitted("Order"),
+            supplier: permitted("Supplier"),
+            returns: permitted("Return"),
+            customer: permitted("Customer")
+        }))
+    },
+    then({order, supplier, returns, customer}) {
+        order && supplier && returns
+        !customer
     }
 })
 

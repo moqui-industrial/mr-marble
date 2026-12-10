@@ -33,8 +33,10 @@ along with this software (see the LICENSE.md file). If not, see
                     in-map="{operationKey:(packageAction || 'update') + ':' + operationKey, shipmentId:shipmentId,
                         action:packageAction || 'update', shipmentPackageSeqId:shipmentPackageSeqId,
                         shipmentBoxTypeId:shipmentBoxTypeId || null, weight:weight || null, weightUomId:weightUomId || null}"/>
+            <!-- the weight's unit by its description (lb), not its id (WT_lb) -->
+            <set field="packageWeightUom" from="edited.result.weightUomId ? ec.entity.find('moqui.basic.Uom').condition('uomId', edited.result.weightUomId).useCache(true).one() : null"/>
             <message type="success">Package ${shipmentPackageSeqId}${edited.result.weight ? ': ' + edited.result.weight + ' ' +
-                    (edited.result.weightUomId || '') : ''}</message>
+                    (packageWeightUom?.abbreviation || packageWeightUom?.description || edited.result.weightUomId || '') : ''}</message>
             <iterate list="edited.result.warnings || []" entry="warning"><message type="warning">${warning.message || warning}</message></iterate>
         </actions>
         <default-response url="."/><error-response url="."/>

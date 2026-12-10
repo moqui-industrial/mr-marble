@@ -111,7 +111,10 @@ along with this software (see the LICENSE.md file). If not, see
             const parts = [(isStock ? 'Stock ' : 'Equipment ') + assetId, statusItem?.description || asset.statusId,
                 product ? ec.resource.expand('ProductNameTemplate', '', product) : (asset.assetName || ''),
                 [facilityText, locationText].filter(Boolean).join(' / ')]
-            if (isStock || asset.hasQuantity == 'Y') parts.push(`${quantity(asset.quantityOnHandTotal)} on hand, ${quantity(asset.availableToPromiseTotal)} available ${unitText}`)
+            // a held or quarantined asset's ATP field keeps its on-hand quantity once its reservations move off (Mantle's
+            // reservation finds take available stock only), so it is not available to anyone: say so, not its ATP
+            const availableText = asset.statusId == 'AstAvailable' ? `${quantity(asset.availableToPromiseTotal)} available` : 'none available'
+            if (isStock || asset.hasQuantity == 'Y') parts.push(`${quantity(asset.quantityOnHandTotal)} on hand, ${availableText} ${unitText}`)
             if (owner) parts.push(ec.resource.expand('PartyNameTemplate', '', owner))
             bandText = parts.filter(Boolean).join(' · ')
         ]]></script>

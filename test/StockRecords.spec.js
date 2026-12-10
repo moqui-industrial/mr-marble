@@ -6,7 +6,9 @@
 // - a MarbleErpMake user makes a BOM on Find BOMs, adds a component on Edit BOM, releases it, and makes a production order from
 //   it on Find Run, which Edit Run shows as a production order (rendered once in qvt); a legacy issue on it is refused, and
 //   its free material stock is the organization's own available stock;
-// - the picklist preview of Bulk Create Picklists names a held order with its reason (ORDER_HELD).
+// - the picklist preview of Bulk Create Picklists names a held order with its reason (ORDER_HELD);
+// - Shipment Packages draws a package's details as a display form (label and value on a line), rendered once in tui;
+// - an asset pool and its store are written through Mantle's pool services, a store already in the pool refused by name.
 // The rules are Mantle's (mr-mantle test/shipment/StockStatus, test/work/ProductionOrders, the BOM and load specs).
 // Run: ./moq test mr-marble --spec StockRecords
 const webroot = "component://webroot/screen/webroot.xml"
@@ -211,6 +213,8 @@ feature("Find Asset holds the user's own asset and not another organization's; s
         otherStatus == "AstAvailable"
         detail.errors == ""
         detail.output.includes("Stock SPEC_SR_A1")
+        // held stock is none available, whatever its ATP field keeps (round 2's validation)
+        detail.output.includes("5 on hand, none available")
         detail.output.includes("Release Hold")
         detail.output.includes('shortcut="r"') || detail.output.includes('data-shortcut="r"')
         !detail.output.includes("Error rendering")
@@ -568,10 +572,40 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
                 destPostalContactMechId: "SPEC_SR_ADDR"
             })
             make("mantle.shipment.ShipmentItem", {shipmentId: "SPEC_SR_OUT", productId: FIN, quantity: 3})
+            make("mantle.shipment.ShipmentPackage", {shipmentId: "SPEC_SR_OUT", shipmentPackageSeqId: "01"})
+            make("mantle.shipment.ShipmentPackageRouteSeg", {
+                shipmentId: "SPEC_SR_OUT",
+                shipmentPackageSeqId: "01",
+                shipmentRouteSegmentSeqId: "01",
+                trackingCode: "SPECTRACK1"
+            })
         })
-        return asUser(STOCK, () => render("Shipment/ShipmentDetail", {shipmentId: "SPEC_SR_OUT"}, "tui"))
+        return asUser(STOCK, () => {
+            // the package weighed on Pack Shipment: its message names the unit (lb), not its id (WT_lb)
+            ec.screen.makeTest().rootScreen(webroot).render(
+                "apps/marble/Shipping/PackShipment/PackSummary/editPackage",
+                {
+                    shipmentId: "SPEC_SR_OUT",
+                    shipmentPackageSeqId: "01",
+                    packageAction: "update",
+                    operationKey: "spec-sr-weigh",
+                    weight: "3",
+                    weightUomId: "WT_lb"
+                },
+                "post"
+            )
+            const weighed = Array.from(ec.message.messages || []).join(" | ")
+            ec.message.clearAll()
+            return Object.assign(render("Shipment/ShipmentDetail", {shipmentId: "SPEC_SR_OUT"}, "tui"), {
+                weighed,
+                packages: render("Shipment/ShipmentPackages", {shipmentId: "SPEC_SR_OUT"}, "tui")
+            })
+        })
     },
-    then({output, errors}) {
+    then({output, errors, weighed, packages}) {
+        weighed.includes("Package 01: 3 lb")
+        // the Packages tab's package details: label and value on a line, three a row (round 2's validation)
+        packages.errors == "" && packages.output.includes("PackageInfo") && packages.output.includes("SPECTRACK1")
         errors == ""
         output.includes("Lines 1")
         output.includes("Stock spec " + FIN)
@@ -581,6 +615,45 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
         output.includes("Edit")
         !output.includes("Shipment Items")
         !output.includes("Error rendering")
+    }
+})
+
+// Asset pools through Mantle's store#AssetPool and store#AssetPoolStore (STOCK_POLICY_MANAGE, a reason; round 2's
+// validation): Find Asset Pool's Create makes the pool, Edit Asset Pool adds a store, the same store again is refused by
+// name (an Add is addOnly: MEMBER_EXISTS), and Remove ends the membership
+feature("a pool is created and given a store through Mantle; the store again is refused by name; Remove ends it", {
+    when() {
+        make("mantle.product.store.ProductStore", {
+            productStoreId: "SPEC_SR_STORE",
+            storeName: "Spec store",
+            organizationPartyId: ORG
+        })
+        return asUser(STOCK, () => {
+            const created = post("Asset/AssetPool/FindAssetPool/createAssetPool", {
+                pseudoId: "SPEC-SR-POOL",
+                description: "Spec pool",
+                ownerPartyId: ORG,
+                changeReason: "spec"
+            })
+            const pool = one("mantle.product.asset.AssetPool", {pseudoId: "SPEC-SR-POOL"})
+            const store = {assetPoolId: pool?.assetPoolId, productStoreId: "SPEC_SR_STORE", changeReason: "spec"}
+            const added = post("Asset/AssetPool/EditAssetPool/createAssetPoolStore", store)
+            const again = post("Asset/AssetPool/EditAssetPool/createAssetPoolStore", store)
+            const stores = rows("mantle.product.asset.AssetPoolStore", {assetPoolId: pool?.assetPoolId})
+            // Remove ends the membership with its reason (endNow), the row kept for the history
+            const removed = post(
+                "Asset/AssetPool/EditAssetPool/deleteAssetPoolStore",
+                Object.assign({}, store, {changeReason: "closed"})
+            )
+            const ended = rows("mantle.product.asset.AssetPoolStore", {assetPoolId: pool?.assetPoolId})
+            return {created, pool, added, again, stores, removed, ended}
+        })
+    },
+    then({created, pool, added, again, stores, removed, ended}) {
+        created == "" && pool.ownerPartyId == ORG
+        added == "" && stores.length == 1
+        again.includes("MEMBER_EXISTS")
+        removed == "" && ended.length == 1 && ended[0].thruDate != null
     }
 })
 
