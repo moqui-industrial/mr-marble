@@ -15,6 +15,20 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Dashboard" default-menu-index="1" menu-image="fa fa-dashboard" menu-image-type="icon">
 
+    <!-- the areas the user may open: a link to another is left out by its authorization, so a heading or a separator beside
+        it is shown only with what it heads or separates (a group member's home has no "Sales" with nothing under it, and
+        no lone " - ", which the terminal draws on a line of its own). The home's own grant is inheritable for every group,
+        so an area is asked of the user's own grants (its artifact group), and the whole app is open to the groups granted
+        all of it (MarbleErpAll: full access, its deprecated twin, and ADMIN). -->
+    <actions>
+        <script>
+            const wholeApp = ['ADMIN', 'MarbleErpFull', 'MarbleErpAdmin'].some((group) => ec.user.isInGroup(group))
+            const screenOpen = (location) => wholeApp || ec.artifactExecution.isPermittedOwn(location, 'AT_XML_SCREEN', 'view')
+            homeCan = Object.fromEntries(['Order', 'Request', 'HumanRes', 'Party', 'Catalog', 'Asset', 'Wiki', 'SimpleReport']
+                .map((area) => [area, screenOpen('component://mr-marble/screen/SimpleScreens/' + area + '.xml')]))
+            homeCan.QuickViewReport = screenOpen('component://mr-marble/screen/SimpleScreens/SimpleReport/QuickViewReport.xml')
+        </script>
+    </actions>
     <widgets>
         <container-row><row-col md="6" style="text-center">
             <form-single name="SearchOptions" transition="../QuickSearch" extends="component://mr-marble/screen/SimpleScreens/Search.xml#SearchOptions"
@@ -52,7 +66,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </entity-find-count>
             </actions><widgets>
                 <container style="big-row text-center q-my-md">
-                    <container style="big-row no-wrap" type="span">
+                    <section name="SalesCounts" condition="homeCan.Order"><widgets><container style="big-row no-wrap" type="span">
                         <container style="big-row-item q-my-auto q-ml-md q-mr-sm"><label text="Sales" type="h4"/></container>
                         <container style="big-row-item q-my-auto"><link url="../Order/FindOrder" parameter-map="{orderType:'Sales', statusId:'OrderPlaced,OrderProcessing', statusId_op:'in'}"
                                 text="Placed" badge="${orderPlacedCount}" btn-type="default"/></container>
@@ -60,42 +74,24 @@ along with this software (see the LICENSE.md file). If not, see
                                 text="Approved" badge="${orderApprovedCount}" btn-type="default"/></container>
                         <container style="big-row-item q-my-auto"><link url="../Order/FindOrder" parameter-map="{orderType:'Sales', statusId:'OrderHold'}"
                                 text="Held" badge="${orderHeldCount}" btn-type="default"/></container>
-                    </container>
-                    <container style="big-row no-wrap" type="span">
+                    </container></widgets></section>
+                    <section name="RequestCounts" condition="homeCan.Request"><widgets><container style="big-row no-wrap" type="span">
                         <container style="big-row-item q-my-auto q-ml-md q-mr-sm"><label text="Requests" type="h4"/></container>
                         <container style="big-row-item q-my-auto"><link url="../Request" parameter-map="{statusId:'ReqSubmitted', roleTypeId:'Customer'}"
                                 text="Submitted" badge="${requestSubmittedCount}" btn-type="default"/></container>
                         <container style="big-row-item q-my-auto"><link url="../Request" parameter-map="{statusId:'ReqReviewed,ReqInProgress', statusId_op:'in', roleTypeId:'Customer'}"
                                 text="In Progress" badge="${requestInProgressCount}" btn-type="default"/></container>
-                    </container>
+                    </container></widgets></section>
                 </container>
             </widgets></section>
         </row-col></container-row>
 
-        <!-- the user's own saved finds of Marble's lists, each opening its list with the find (plan/MR-Upgrade.md §5.2 Home);
-            the framework keeps no pins, counts of a saved find or a server-side list of the records last opened, so those are
-            left to it (plan/impl-shell.md) -->
-        <section name="SavedFindsSection"><actions>
-            <entity-find entity-name="moqui.screen.form.FormListFindUserView" list="ownFindList" limit="12">
-                <econdition field-name="userId" from="ec.user.userId"/>
-                <econdition field-name="formLocation" operator="like" value="component://mr-marble/screen/SimpleScreens/%"/>
-                <select-field field-name="formListFindId,description,formLocation"/>
-                <order-by field-name="^description"/>
-            </entity-find>
-            <!-- Order/FindOrder from component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList -->
-            <set field="savedFindList" from="ownFindList.map(find => ({formListFindId: find.formListFindId, description: find.description,
-                    screenPath: String(find.formLocation).replace('component://mr-marble/screen/SimpleScreens/', '').replace(/\.xml\.form_list\$.*$/, '')}))"/>
-        </actions><widgets>
-            <section name="SavedFindsList" condition="savedFindList.length"><widgets>
-                <container id="SavedFinds" style="q-my-sm">
-                    <label text="My finds" type="strong"/>
-                    <section-iterate name="SavedFindLinks" list="savedFindList" entry="savedFind"><widgets>
-                        <link url="../${savedFind.screenPath}" text="${savedFind.description}" link-type="anchor-button" btn-type="default"
-                                parameter-map="{formListFindId: savedFind.formListFindId}"/>
-                    </widgets></section-iterate>
-                </container>
-            </widgets></section>
-        </widgets></section>
+        <!-- above the flow map (plan/MR-Upgrade.md §5.2 Home): the user's saved finds of Marble's lists, each with the count of
+            rows it gives as the user, and the records the user last opened in Marble (in the browser or the terminal), each
+            listed only while its screen still shows it to the user (the framework's home widgets, docs/ui/Qvt-Client.md) -->
+        <saved-find-pins id="SavedFinds" screen-root="component://mr-marble/screen/marble.xml" link-base=".."
+                under="component://mr-marble/screen/SimpleScreens/" title="My finds"/>
+        <recent-records id="RecentRecords" app="marble" screen-root="component://mr-marble/screen/marble.xml" link-base=".." title="Recent"/>
 
         <label text="&amp;nbsp;" type="p" encode="false"/>
 
@@ -199,7 +195,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container style="diagram-sequence-item">
                 <container>
                     <link text="HR" url="../HumanRes" link-type="anchor"/>
-                    <label text=" - "/>
+                    <label text=" - " condition="homeCan.HumanRes &amp;&amp; homeCan.Party"/>
                     <link text="Employees" url="../Party/FindParty" link-type="anchor" parameter-map="{roleTypeId:'Employee'}"/>
                 </container>
             </container>
@@ -213,7 +209,7 @@ along with this software (see the LICENSE.md file). If not, see
             <label text="&amp;nbsp;" encode="false" type="div"/>
             <container style="diagram-sequence-item">
                 <link text="Products" url="../Catalog/Product" link-type="anchor" style="text-strong"/>
-                <label text=" - "/>
+                <label text=" - " condition="homeCan.Catalog"/>
                 <link text="Catalog" url="../Catalog" link-type="anchor"/>
             </container>
 
@@ -221,7 +217,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container style="diagram-sequence-item">
                 <container>
                     <link text="Assets" url="../Asset" link-type="anchor" style="text-strong"/>
-                    <label text=" - "/>
+                    <label text=" - " condition="homeCan.Asset"/>
                     <link text="Inventory" url="../Asset/Asset/FindSummary" link-type="anchor" parameter-map="{assetTypeEnumId:'AstTpInventory'}"/>
                 </container>
                 <container><link text="Manufacturing" url="../Manufacturing" link-type="anchor"/></container>
@@ -244,9 +240,9 @@ along with this software (see the LICENSE.md file). If not, see
             </container>
             <container style="diagram-sequence-item">
                 <container>
-                    <label text="${ec.l10n.localize('Content')}: "/>
+                    <label text="${ec.l10n.localize('Content')}: " condition="homeCan.Wiki"/>
                     <link text="Wiki" url="../Wiki/WikiSpaces" link-type="anchor"/>
-                    <label text=" - "/>
+                    <label text=" - " condition="homeCan.Wiki"/>
                     <link text="Blogs" url="../Wiki/WikiBlogs" link-type="anchor"/>
                 </container>
                 <link text="Surveys" url="../Survey" link-type="anchor"/>
@@ -260,7 +256,7 @@ along with this software (see the LICENSE.md file). If not, see
             </container>
             <container style="text-center">
                 <link url="../QuickViewReport" text="Custom Reports" link-type="anchor"/>
-                <label text=" - "/>
+                <label text=" - " condition="homeCan.QuickViewReport &amp;&amp; homeCan.SimpleReport"/>
                 <link url="../SimpleReport" text="Report Builder" link-type="anchor"/>
             </container>
 

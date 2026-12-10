@@ -68,6 +68,48 @@ Round 2 moved the last direct writes of the ledger, parties, catalog, work and s
 - Posting a transaction from Find Transaction needs `ACCOUNTING_GL_POST` in its organization; a financial account's
   create and edit need payment edit there; a bank line's Not reconciled and Unreconcile need `BANK_RECONCILE`.
 
+## Supplier returns: SUPPLIER_RETURN_AUTHORIZE (Dec 9, 2026)
+
+`RETURN_AUTHORIZE` was both a customer return's and a supplier return's authorization. It is now a customer return's
+alone; a supplier return (`authorize#SupplierReturn`, a person's Create Return from a purchase order, a supplier return's
+header and its lines past Requested, a person's `request#`, `approve#` and `cancel#Return` of one) takes
+`SUPPLIER_RETURN_AUTHORIZE`; a person's `cancel#Return` of a customer return is refused (`cancel#CustomerReturn` cancels
+it). The seed load above brings the permission and `ADMIN`'s grant (mr-mantle `data/10-seed/Accounting.xml`). The groups
+that authorize supplier returns are seed-initial and get it only by loading their files, after which they hold both,
+since a load adds rows and removes none:
+
+- Marble: loading `ZmeMarbleErpSetupGroupsData.xml` gives `MarbleErpBuy` `SUPPLIER_RETURN_AUTHORIZE`, and `MarbleErpFull`
+  and `MarbleErpAdmin` both. Then take `RETURN_AUTHORIZE` from Buy, or Buy still authorizes customer returns:
+  - end the grant: give `moqui.security.UserGroupPermission` `userGroupId=MarbleErpBuy`,
+    `userPermissionId=RETURN_AUTHORIZE`, `fromDate=0` a `thruDate` of now;
+  - delete its bundle row, which has no dates: `moqui.security.CapabilityBundlePermission` `userGroupId=MarbleErpBuy`,
+    `userPermissionId=RETURN_AUTHORIZE`.
+- BOSS: loading `BossSetupData04WarehouseAndManufacturing.xml` and `BossSetupData08CapabilityRegistry.xml` gives
+  `BOSS_PURCHASING_BUYER` and `BOSS_PURCHASING_ADMIN` the permission. Then, for each of the two groups, end its
+  `UserGroupPermission` row with `userPermissionId=RETURN_AUTHORIZE` and `fromDate=0` (a `thruDate` of now) and delete its
+  `CapabilityBundlePermission` row with `userPermissionId=RETURN_AUTHORIZE`. Customer Service's return authorizer and
+  administrator keep `RETURN_AUTHORIZE`.
+- Any other group that authorizes supplier returns needs `SUPPLIER_RETURN_AUTHORIZE` given by hand; one that holds
+  `RETURN_AUTHORIZE` only for them should lose it.
+
+## Order approval by side: SALES_ORDER_APPROVE and PURCHASE_ORDER_APPROVE (Dec 10, 2026)
+
+`ORDER_APPROVE` approves an order of either side (Mantle's `approve#Order` takes it for a sales part, and for a purchase part
+while its buyer's approval gate is off, the default), so a Sell user could approve purchase orders and a Buy user sales
+orders. Mantle now takes the side's own permission as well: `SALES_ORDER_APPROVE` approves a sales part and places and
+releases its Manual hold, `PURCHASE_ORDER_APPROVE` a purchase part's, and either a part between internal organizations;
+`ORDER_APPROVE` keeps every one. Marble's `MarbleErpSell` holds `SALES_ORDER_APPROVE` and `MarbleErpBuy`
+`PURCHASE_ORDER_APPROVE`, and neither `ORDER_APPROVE`; `MarbleErpFull` and `MarbleErpAdmin` keep all three. A load of
+`ZmeMarbleErpSetupGroupsData.xml` adds rows and removes none, so on a database loaded before, end the two groups'
+`ORDER_APPROVE` by hand:
+
+- give `moqui.security.UserGroupPermission` `userGroupId=MarbleErpSell`, `userPermissionId=ORDER_APPROVE`, `fromDate=0` a
+  `thruDate` of now, and the same row of `userGroupId=MarbleErpBuy`;
+- delete the bundle rows, which have no dates: `moqui.security.CapabilityBundlePermission` `userGroupId=MarbleErpSell`,
+  `userPermissionId=ORDER_APPROVE`, and the same of `userGroupId=MarbleErpBuy`.
+
+Until then each still approves the other side's orders where Mantle takes `ORDER_APPROVE`, and Marble offers it.
+
 ## Retired header parts
 
 The Quick Search box and the organization chooser in the header are gone (the palette and the Organization screen

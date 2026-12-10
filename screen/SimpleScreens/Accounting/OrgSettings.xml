@@ -17,6 +17,19 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="partyId" required="true"/>
 
+    <!-- only an organization the user works in (Mantle's finance access, every internal one for ACCOUNTING_ALL_ORGANIZATIONS):
+        the tabs below read and write the organization's mappings by partyId, several of them directly (tier C), so another
+        organization's are refused here, for the screens and their transitions alike -->
+    <always-actions>
+        <service-call name="mantle.ledger.AccountingServices.get#Access" out-map="settingsAccess" transaction="force-new" ignore-error="true"/>
+        <if condition="!Array.from(settingsAccess?.organizationPartyIds ?? []).includes(partyId)">
+            <return error="true" message="The accounting settings of ${partyId} are not available: not an organization you work in"/></if>
+        <!-- the tabs' transitions store the mappings by organizationPartyId: it is the screen's organization, never another -->
+        <if condition="organizationPartyId &amp;&amp; organizationPartyId != partyId">
+            <return error="true" message="The accounting settings of ${organizationPartyId} are not available here: these are ${partyId}'s"/></if>
+        <set field="organizationPartyId" from="partyId"/>
+    </always-actions>
+
     <subscreens default-item="AcctgPreference"/>
     <actions>
         <entity-find-one entity-name="mantle.party.PartyRole" value-field="partyRole">

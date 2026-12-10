@@ -25,9 +25,13 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
     <transition name="pickLine">
         <actions>
-            <service-call name="mantle.product.ProductServices.find#ProductByIdValue" out-map="scanned"
-                    in-map="{idValue:scanProduct, shipmentId:shipmentId}"/>
-            <set field="scannedProductId" from="scanned.productId || scanProduct"/>
+            <!-- a row's line knows its product: a scan there is optional, and only a scan is looked up -->
+            <set field="scannedProductId" from="null"/>
+            <if condition="scanProduct">
+                <service-call name="mantle.product.ProductServices.find#ProductByIdValue" out-map="scanned"
+                        in-map="{idValue:scanProduct, shipmentId:shipmentId}"/>
+                <set field="scannedProductId" from="scanned.productId || scanProduct"/>
+            </if>
             <entity-find entity-name="mantle.shipment.ShipmentItemSource" list="pickSources">
                 <econdition field-name="shipmentId"/>
                 <econdition field-name="statusId" operator="not-equals" value="SisCancelled" or-null="true"/>
@@ -42,7 +46,7 @@ along with this software (see the LICENSE.md file). If not, see
             </then><else>
                 <!-- the entry row: the first line of the scanned product with something left to pick -->
                 <if condition="!scanProduct">
-                    <return error="true" message="PRODUCT_REQUIRED: Scan the product to pick"/></if>
+                    <return error="true" message="Scan the product to pick"/></if>
                 <set field="productSources" from="pickSources.filter(row =&gt; row.productId == scannedProductId)"/>
                 <if condition="!productSources.length">
                     <return error="true" message="PRODUCT_MISMATCH: ${scannedProductId} is not on shipment ${shipmentId}"/>
@@ -151,7 +155,8 @@ along with this software (see the LICENSE.md file). If not, see
             </container-dialog>
         </widgets></section>
 
-        <!-- the lines to pick, each with its own pick, then the scan row: Enter picks and answers with the cursor on the product -->
+        <!-- the lines to pick, each with its own pick (its product is the line's; a scan there only checks it), then the scan row,
+            which picks the line of whatever product is scanned: Enter picks and answers with the cursor on the product -->
         <section name="PickLinesSection" condition="pickOpen"><widgets>
             <form-list name="PickLines" list="pickLineList" transition="pickLine">
                 <field name="shipmentId"><default-field><hidden/></default-field></field>
@@ -164,9 +169,11 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="shortQty"><default-field title="Short"><display format="#,##0.##"/></default-field></field>
                 <field name="left"><default-field title="Left">
                     <display format="#,##0.##" style="${left &gt; 0 ? 'text-warning' : 'text-success'}"/></default-field></field>
-                <field name="scanProduct"><conditional-field condition="left &gt; 0" title="Scan product"><text-line size="12"/></conditional-field>
-                    <default-field title="Scan product"><display text=" "/></default-field></field>
-                <field name="quantity"><conditional-field condition="left &gt; 0" title="Quantity"><text-line size="5"/></conditional-field>
+                <field name="scanProduct"><conditional-field condition="left &gt; 0" title="Check scan" tooltip="Optional: a scan must be this line's product">
+                    <text-line size="12"/></conditional-field>
+                    <default-field title="Check scan"><display text=" "/></default-field></field>
+                <field name="quantity"><conditional-field condition="left &gt; 0" title="Quantity" tooltip="Empty: what is left on the line">
+                    <text-line size="5"/></conditional-field>
                     <default-field title="Quantity"><display text=" "/></default-field></field>
                 <field name="scanLocation"><conditional-field condition="left &gt; 0" title="From location"><text-line size="10"/></conditional-field>
                     <default-field title="From location"><display text=" "/></default-field></field>
@@ -176,7 +183,8 @@ along with this software (see the LICENSE.md file). If not, see
             <form-single name="PickScanForm" transition="pickLine" focus-field="scanProduct">
                 <field name="shipmentId"><default-field><hidden/></default-field></field>
                 <field name="operationKey" from="pickKey"><default-field><hidden/></default-field></field>
-                <field name="scanProduct" from="null"><default-field title="Product"><text-line size="16"/></default-field></field>
+                <field name="scanProduct" from="null"><default-field title="Scan any line" tooltip="Picks the line of the product scanned">
+                    <text-line size="16"/></default-field></field>
                 <field name="quantity" from="null"><default-field title="Quantity" tooltip="Empty: what is left on the line">
                     <text-line size="5"/></default-field></field>
                 <field name="scanLocation" from="null"><default-field title="From location"><text-line size="12"/></default-field></field>

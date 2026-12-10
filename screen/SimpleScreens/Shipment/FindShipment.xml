@@ -50,6 +50,7 @@ along with this software (see the LICENSE.md file). If not, see
                     from: (dir) => (dir === 'Out' ? ['ShipPacked', 'ShipShipped'] : null), kind: 'an outgoing shipment'},
                 receive: {verb: 'received', service: shipmentServices + 'receive#EntireShipment',
                     from: (dir) => (dir === 'In' ? ['ShipScheduled', 'ShipPacked', 'ShipShipped'] : null), kind: 'an incoming shipment'},
+                // Mantle's cancel#Shipment refuses a shipped one without SHIPMENT_UNSHIP, by name in the row's result
                 cancel: {verb: 'cancelled', service: shipmentServices + 'cancel#Shipment', from: () => NOT_DONE}
             }
             const action = ACTIONS[selectedAction]
@@ -94,14 +95,16 @@ along with this software (see the LICENSE.md file). If not, see
         <script>
             const shipmentQueues = ec.resource.script('component://mr-marble/template/shipment/ShipmentQueues.js')
             queueLinks = shipmentQueues.shipmentLinks(formListFindId)
-            shipmentListCondition = shipmentQueues.shipmentCondition({onlyOverdue, arrivingSoon, quickFilter})
+            // the default find (no quick filter, saved find or chosen status) is the open shipments of the last year and later
+            const recentOnly = !quickFilter &amp;&amp; !formListFindId &amp;&amp; !statusId ? 'true' : null
+            shipmentListCondition = shipmentQueues.shipmentCondition({onlyOverdue, arrivingSoon, quickFilter, recentOnly})
         </script>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
     </actions>
     <widgets>
         <!-- one line: the queues, then the quick filter, New and tracking (MR-Upgrade §5.3) -->
         <container-row id="ShipmentListHead"><row-col lg="8" md="7">
-            <container id="ShipmentQueues" style="row">
+            <container id="ShipmentQueues" style="row items-center">
                 <section-iterate name="ShipmentQueueLinks" list="queueLinks" entry="queue"><widgets>
                     <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
                             btn-type="primary" condition="queue.active"/>
@@ -110,9 +113,10 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section-iterate>
             </container>
         </row-col><row-col lg="4" md="5" style="text-right">
-            <container id="ShipmentListTools" style="row">
+            <!-- one line, the buttons their own height beside the quick filter, which takes the rest of the line -->
+            <container id="ShipmentListTools" style="row items-center no-wrap q-gutter-x-sm">
                 <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
-                    <field name="quickFilter"><default-field title="Shipment, order, tracking or party"><text-line size="24"/></default-field></field>
+                    <field name="quickFilter"><default-field title="Id, order or party" tooltip="Shipment, order, tracking or party"><text-line size="24"/></default-field></field>
                     <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
                     <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
                 </form-single>
@@ -175,10 +179,11 @@ along with this software (see the LICENSE.md file). If not, see
         <form-list name="ShipmentList" list="shipmentList" skip-form="true" header-dialog="true" select-columns="true"
                 saved-finds="true" show-csv-button="true" row-open-field="shipmentId" peek-url="../ShipmentDetail">
             <entity-find entity-name="mantle.shipment.ShipmentFindView" list="shipmentList" distinct="true" use-clone="true">
-                <!-- the quick filter finds in every status and date -->
+                <!-- the open shipments (not yet shipped) estimated to ship or entered in the last year or later, or with neither
+                    date (a shipment made by a service or loaded), the window in shipmentCondition's recentOnly; the quick filter
+                    finds in every status and date -->
                 <search-form-inputs default-order-by="-entryDate,shipmentId">
-                    <default-parameters statusId="${quickFilter ? '' : 'ShipInput,ShipScheduled,ShipPicked'}" statusId_op="in"
-                            entryDate_poffset="${quickFilter ? '' : '-3'}" entryDate_period="${quickFilter ? '' : '30d'}"/></search-form-inputs>
+                    <default-parameters statusId="${quickFilter ? '' : 'ShipInput,ShipScheduled,ShipPicked,ShipPacked'}" statusId_op="in"/></search-form-inputs>
                 <date-filter from-field-name="customerClassFromDate" thru-field-name="customerClassThruDate" ignore="!customerClassificationId"/>
                 <econdition field-name="shipmentTypeEnumId" operator="in" from="shipmentTypeSet" ignore="!shipmentTypeSet"/>
                 <econdition field-name="productId" operator="in" from="findProductId" ignore-if-empty="true"/>
@@ -270,7 +275,8 @@ along with this software (see the LICENSE.md file). If not, see
                         <set field="enumTypeId" value="ShipmentType"/><set field="allowEmpty" value="true"/>
                         <set field="showNot" value="true"/></widget-template-include>
                 </header-field>
-                <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
+                <!-- one line a row (§5.3): the kind's word ("Sales", "Purchase Return"), not "Sales Shipment" -->
+                <default-field><display-entity entity-name="moqui.basic.Enumeration" text="${(description ?? '').replace(/ Shipment$/, '')}"/></default-field>
             </field>
 
             <field name="priority" align="center"><header-field show-order-by="true"><range-find size="4"/></header-field><default-field>
@@ -311,14 +317,15 @@ along with this software (see the LICENSE.md file). If not, see
                 <header-field title="Origin Facility">
                     <drop-down allow-empty="true"><dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down>
                 </header-field>
-                <default-field><link url="editFacility" entity-name="mantle.facility.Facility" text="FacilityNameTemplate"
+                <!-- the facility's id, which is short, so a row is one line (§5.3) -->
+                <default-field><link url="editFacility" entity-name="mantle.facility.Facility" text="${pseudoId || facilityId || ''}"
                         link-type="anchor" parameter-map="{facilityId:originFacilityId}"/></default-field>
             </field>
             <field name="destinationFacilityId">
                 <header-field title="Dest. Facility">
                     <drop-down allow-empty="true"><dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down>
                 </header-field>
-                <default-field><link url="editFacility" entity-name="mantle.facility.Facility" text="FacilityNameTemplate"
+                <default-field><link url="editFacility" entity-name="mantle.facility.Facility" text="${pseudoId || facilityId || ''}"
                         link-type="anchor" parameter-map="{facilityId:destinationFacilityId}"/></default-field>
             </field>
             <field name="productStoreId">

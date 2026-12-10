@@ -305,10 +305,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="submitButton"><default-field title="Clock In"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
-            <!-- other -->
-            <link url="projectSummary" text="Project" link-type="anchor" condition="project != null"
-                    parameter-map="{workEffortId:project?.workEffortId, rootWorkEffortId:project?.workEffortId}"/>
-            <link url="taskSummary" text="Parent" link-type="anchor" condition="parentTask != null" parameter-map="{workEffortId:parentTask?.workEffortId}"/>
+            <!-- other (the project and the parent task are links in the fields below, not in the action row) -->
             <link url="editTask" text="Edit" shortcut="E" condition="canUpdate"/>
             <link url="cloneTask" text="Clone" link-type="hidden-form" shortcut="y" condition="canUpdate"/>
             <container-dialog id="ConvertRequestDialog" button-text="To request" shortcut="Q" condition="canUpdate">
@@ -325,12 +322,16 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- the fields as text (F1 draws them as label and value under compact) -->
         <form-single name="TaskInfo" map="task">
-            <field name="rootWorkEffortId"><default-field title="Project">
-                <display text="${project ? project.workEffortId + ' ' + (project.workEffortName ?? '') : ''}"/></default-field></field>
+            <field name="rootWorkEffortId"><conditional-field title="Project" condition="project != null">
+                    <link url="projectSummary" text="${project.workEffortId} ${project.workEffortName ?? ''}" link-type="anchor"
+                            parameter-map="{workEffortId:project.workEffortId, rootWorkEffortId:project.workEffortId}"/></conditional-field>
+                <default-field title="Project"><display text=" "/></default-field></field>
             <field name="milestoneId" from="milestone?.workEffortId"><default-field title="Milestone">
                 <display text="${milestone ? milestone.workEffortId + ' ' + (milestone.workEffortName ?? '') : ''}"/></default-field></field>
-            <field name="parentWorkEffortId"><default-field title="Parent">
-                <display text="${parentTask ? parentTask.workEffortId + ' ' + (parentTask.workEffortName ?? '') : ''}"/></default-field></field>
+            <field name="parentWorkEffortId"><conditional-field title="Parent" condition="parentTask != null">
+                    <link url="taskSummary" text="${parentTask.workEffortId} ${parentTask.workEffortName ?? ''}" link-type="anchor"
+                            parameter-map="{workEffortId:parentTask.workEffortId}"/></conditional-field>
+                <default-field title="Parent"><display text=" "/></default-field></field>
             <field name="purposeText" from="purposeEnum?.description ?? ''"><default-field title="Purpose"><display/></default-field></field>
             <field name="priority"><default-field title="Priority"><display/></default-field></field>
             <field name="estimatedCompletionDate"><default-field title="Due"><display format="yyyy-MM-dd"/></default-field></field>
@@ -372,7 +373,7 @@ along with this software (see the LICENSE.md file). If not, see
         </fail-widgets></section>
 
         <!-- the comments stay in a peek (plan/impl-context.md) -->
-        <container-box><box-header title="Comments (${commEventDetailList.length})"/><box-toolbar>
+        <container-box id="TaskComments"><box-header title="Comments (${commEventDetailList.length})"/><box-toolbar>
             <container-dialog id="AddCommentDialog" button-text="Add Comment">
                 <form-single name="AddCommentForm" transition="addComment">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
@@ -384,6 +385,8 @@ along with this software (see the LICENSE.md file). If not, see
         </box-toolbar><box-body>
             <section-iterate name="CommentList" list="commEventDetailList" entry="commEventDetail"><actions>
                 <set field="uniqueExtension" from="commEventDetail_index"/>
+                <!-- a BOSS comment's HTML cleaned to the safe set (WorkScreens.commentHtml), else null for plain text -->
+                <set field="commentBodyHtml" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').commentHtml(commEventDetail)"/>
                 <entity-find-one entity-name="mantle.party.Person" value-field="fromPerson" cache="true">
                     <field-map field-name="partyId" from="commEventDetail.fromPartyId"/>
                 </entity-find-one>
@@ -404,7 +407,8 @@ along with this software (see the LICENSE.md file). If not, see
                                 communicationEventId:commEventDetail.communicationEventId}"
                             confirmation="Delete comment ${commEventDetail.subject}?"/>
 
-                    <label text="${commEventDetail.body}" type="pre"/>
+                    <label text="${commentBodyHtml}" type="div" encode="false" condition="commentBodyHtml != null"/>
+                    <label text="${commEventDetail.body}" type="pre" condition="commentBodyHtml == null"/>
 
                     <section name="ChildNestedComments">
                         <condition><expression>childCeList</expression></condition>
@@ -420,7 +424,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container type="hr"/>
             <label text="${boxSummary}" type="p"/>
             <container-row><row-col lg="6">
-                <container-box initial="closed"><box-header title="Assignments (${weapdList.length})"/><box-body>
+                <container-box id="TaskAssignments" initial="closed"><box-header title="Assignments (${weapdList.length})"/><box-body>
                     <section-iterate name="TaskAssignList" list="weapdList" entry="weapd">
                         <actions>
                             <entity-find-one entity-name="mantle.party.RoleType" value-field="roleType" cache="true">
@@ -438,7 +442,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Time Entries (${timeEntryList.length})"/><box-body>
+                <container-box id="TaskTimeEntries" initial="closed"><box-header title="Time Entries (${timeEntryList.length})"/><box-body>
                     <section-iterate name="TimeEntryList" list="timeEntryList" entry="timeEntry">
                         <actions>
                             <entity-find-one entity-name="mantle.party.PersonAndUserAccount" value-field="paua">
@@ -451,7 +455,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Status History (${statusHistoryList.length})"/><box-body>
+                <container-box id="TaskStatusHistory" initial="closed"><box-header title="Status History (${statusHistoryList.length})"/><box-body>
                     <section-iterate name="StatusHistoryList" list="statusHistoryList" entry="statusHistory">
                         <actions>
                             <entity-find-one entity-name="moqui.security.UserAccount" value-field="userAccount">
@@ -467,7 +471,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Child Tasks (${childTaskList.length})"/><box-toolbar>
+                <container-box id="TaskChildTasks" initial="closed"><box-header title="Child Tasks (${childTaskList.length})"/><box-toolbar>
                     <section name="NewChildTaskSection" condition="canUpdate">
                         <actions>
                             <set field="rootWorkEffortId" from="task.rootWorkEffortId"/>
@@ -502,7 +506,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
             </row-col><row-col lg="6">
-                <container-box initial="closed"><box-header title="Related (${relatedToList.length + relatedFromList.length})"/><box-body>
+                <container-box id="TaskRelated" initial="closed"><box-header title="Related (${relatedToList.length + relatedFromList.length})"/><box-body>
                     <section-iterate name="TaskRelatedToList" list="relatedToList" entry="relatedTo">
                         <actions>
                             <entity-find-one entity-name="moqui.basic.Enumeration" value-field="assocType" cache="true">
@@ -531,7 +535,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Requests (${werdList.length})"/><box-body>
+                <container-box id="TaskRequests" initial="closed"><box-header title="Requests (${werdList.length})"/><box-body>
                     <section-iterate name="TaskRequestList" list="werdList" entry="werd">
                         <actions>
                             <entity-find-one entity-name="moqui.basic.Enumeration" value-field="requestType" cache="true">
@@ -549,7 +553,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Wiki Pages (${wpaweList.length})"/><box-body>
+                <container-box id="TaskWikiPages" initial="closed"><box-header title="Wiki Pages (${wpaweList.length})"/><box-body>
                     <section-iterate name="TaskWikiPageList" list="wpaweList" entry="wpawe">
                         <widgets><container>
                             <!-- NOTE: cannot use sparse paths along with extra path elements for screens like wiki.xml that allow extra paths, limit of current sparse path resolution approach -->
@@ -559,7 +563,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Commits (${gitCommitList.length})"/><box-body>
+                <container-box id="TaskCommits" initial="closed"><box-header title="Commits (${gitCommitList.length})"/><box-body>
                     <section-iterate name="TaskGitCommitList" list="gitCommitList" entry="gitCommit">
                         <widgets><container>
                             <link text="${gitCommit.commitId.substring(0, 10)}" url="gitCommit" link-type="anchor">
@@ -571,7 +575,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Branches and Tags (${gitRefList.length})"/><box-body>
+                <container-box id="TaskRefs" initial="closed"><box-header title="Branches and Tags (${gitRefList.length})"/><box-body>
                     <section-iterate name="TaskGitRefList" list="gitRefList" entry="gitRef">
                         <widgets><container>
                             <label text="${gitRef.refType == 'tag' ? 'tag' : 'branch'} ${gitRef.refName.replace('refs/heads/', '').replace('refs/tags/', '')}"/>
@@ -583,7 +587,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </section-iterate>
                 </box-body></container-box>
 
-                <container-box initial="closed"><box-header title="Content (${contentList.length})"/><box-toolbar>
+                <container-box id="TaskContent" initial="closed"><box-header title="Content (${contentList.length})"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="workEffortId"><default-field><hidden/></default-field></field>

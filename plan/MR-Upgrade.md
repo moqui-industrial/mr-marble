@@ -762,17 +762,21 @@ the project billing services, and the generic order batch (new). Added in Mantle
 
 ### Left
 
-- **Validation.** No screen is ticked Validated: item 5 of the screen pass (every form in the browser as a non-ADMIN
-  group member) was done only for the lead tasks and a few screens per area ([MIGRATION-STATUS](MIGRATION-STATUS.md),
-  The screen pass by area). mr-marble's budget was raised to the final run's measure (22 s server, 14 s client, with
-  the user's agreement) in a run where every component was 1.5 to 2 times over its own; a quieter run may lower it.
-- **Framework.** Left in mr-moqui: a form-list's `focus-field`; no column set by window width; the terminal draws no
-  shell indicator (the organization chip) and its quick create has no record to
-  prefill from; home has no pin or count of a saved find and no server list of recent records. What fw4 built is for
-  Marble to use where it has not yet: Edit Invoice's Approve `a` and Finalize `F` are its status bar's keys, but Order
-  Detail's bar stays read only beside its keyed buttons; the pages that say "a review is waiting" could drop the text now
-  that both clients open the dialog; a box remembers only with an `id`, which most of the record screens' side boxes do
-  not have. `m-record-band` and `m-action-row` have no CSS.
+- **Validation.** Round 2 (Dec 9-10, by the user's decision): every screen in the terminal as its group's non-ADMIN demo
+  user, and the lead screens in the browser too ([MIGRATION-STATUS](MIGRATION-STATUS.md), The screen pass by area). Left:
+  the rows the passes did not tick (print screens, whose PDF is the browser's; dialogs the demo data reaches no record
+  for; the screens named in [impl-r2-val-a](impl-r2-val-a.md) and [impl-r2-val-b](impl-r2-val-b.md)), and the browser
+  check of the screens other than the lead ones. Find Payment's and Find Return's headers keep the older layout.
+- **Framework.** Left in mr-moqui: no column set by window width; the palette's Recent is still the tab's history; under
+  Caps Lock the terminal's screen keys of small letters do not act (mr-moqui `plans/MR-Upgrade-Framework.md`, Round 2).
+  Round 2's framework batch built the rest, and Marble uses it ([impl-r2-adopt](impl-r2-adopt.md)): Order Detail's status
+  bar moves and keys Place `P`, Approve `a` and Send `S`; the "a review is waiting" texts are gone; the record screens'
+  side boxes have ids, so a box opens as the user left it; the order header is three columns of label and value; the home
+  has the framework's pins with counts and recent records. The screens the other batch held have their ids too ([impl-r2-stock](impl-r2-stock.md)), but for
+  boxes repeated in a section-iterate. The browser check's framework fixes (content-versioned assets, focus without
+  scrolling and only for the submitted form, compact fields and one-line list cells) are in mr-moqui's plan, Round 2
+  browser check. No entry row is a form-list (Order Detail's and the receipt's are forms after their lists), so none takes a list's
+  `focus-field`.
 - **Orders.** Tier C: recurring orders. Of tier B ([impl-r2-tierb](impl-r2-tierb.md)): `SALES_CONFIGURE`, which the
   Approval Rules screen needs, is Full's alone (not Sell's); a quote's Send needs the seller's commercial
   revisions on (its Settings); quote templates, requests for quote and a quote's own address are not ported (its part's
@@ -786,11 +790,16 @@ the project billing services, and the generic order batch (new). Added in Mantle
 - **Ledger.** Org Settings' posting mappings (tier C) write their config entities directly. A person's
   `post#AcctgTrans` (Find Transaction's selected Post) is checked in Mantle by the stack, not by a reviewed preview:
   only Edit Transaction's Post goes through `preview#`/`post#Entry` ([impl-r2-writes](impl-r2-writes.md)).
-- **Stock and shipping.** An outgoing shipment's lines are still item boxes; Shipment Detail is long at 80 × 24. No
-  selection on Physical Inventory, Find Run or Find Picklist. Legacy runs keep their direct writes (D6); production
-  equipment and parties are not ported; return labels are per package. Receive Entire Shipment of a return or a
-  transfer takes no lot or serial (a tracked line is received in its dialog); Edit Container's Pick & Move and a
-  load's equipment statuses keep the legacy services.
+- **Stock and shipping.** Legacy runs keep their direct notes (D6), their header and status go through
+  `update#LegacyRun`, and Mantle's work order lifecycle refuses them (`LEGACY_RUN`); their equipment and people go
+  through Mantle in their facility's organization ([impl-r2-stock](impl-r2-stock.md)). Find Run's selection acts on
+  production orders only. An outgoing shipment's line packs a quantity in the row (`pack#ShipmentProduct`); it and the
+  Items tab's packing services (`pack#ShipmentItemSource`, `pack#ShipmentAssemblyComponent`,
+  `unpack#ShipmentItemIssuance`, `add#ItemToPackage`) now need `SHIPMENT_PACK` and the shipment's facility for a
+  person's call; its sources, reservations and issuances stay on the Items tab, and a transfer keeps the item boxes.
+  Receive Entire Shipment of a return or a transfer takes no lot or serial (a tracked line is received in its dialog);
+  Edit Container's Pick & Move and a load's equipment statuses keep the legacy services; Pack Shipment's packages keep a
+  return label each beside the whole shipment's.
 - **Returns and parties.** Return exceptions are only decided here; Find Return's Approve without a policy is refused;
   agreements and duplicates side by side (C). `store#PartySetting` checks the value only, though its removal is
   `CONTACT_ADMIN`'s: BOSS Insights stores an organization's analytics settings through it for holders of
@@ -798,17 +807,30 @@ the project billing services, and the generic order batch (new). Added in Mantle
   them, and one by setting type would put Insights' permission in Mantle.
 - **Catalog.** The category tree's guarded move (C); the other direct writes of [impl-catalog](impl-catalog.md)'s
   list (identifications', unit dimensions', meters' and maintenance deletes, other association types, store fields).
-- **Work.** No cross-project unbilled queue; Request Resolve and Convert, rates' which-rate, task labels and repeat (C).
+- **Work.** Request Resolve and Convert, rates' which-rate, task labels and repeat (C). Find Project's Unbilled and To
+  bill queues count projects (one query); each listed project's hours are read for it, the entries are on its Time
+  Entries ([impl-r2-stock](impl-r2-stock.md)).
   (Marble's TUI worklist is empty: the calendars and Project Summary's bars have terminal texts, [impl-terminal](impl-terminal.md).)
-- **Money group and bank files.** A bank's payment files (Party › Payment Method › Files) are guarded and denied to
-  Setup, but a Money member cannot open them either (the Party screens above them read the payment method without a
-  grant of Money's); they are Full's. A Money path to them, under Accounting, is left.
+- **Money group and bank files.** Done: Accounting › Payments › Bank Files is Money's path to a bank's payment files,
+  with the checks of Party › Payment Method › Files (one template), and Setup is denied both
+  ([impl-r2-stock](impl-r2-stock.md)).
+- **Bank lines.** Done after the round 2 terminal validation: Accounting › Payments › Bank Lines is Money's path to a bank's
+  lines (one template with Party › Payment Method › Transactions, behind `check#BankAccess` read), and the Accounting
+  home's bank account links there; Mantle's `create#`/`update#PaymentMethodTrans` and the OFX and BAI uploads and imports
+  need bank reconciliation in the bank's organization for a person's call, so Setup reads the lines and changes none
+  ([impl-r2-val-b](impl-r2-val-b.md)).
 
 ### Decided on the way
 
 Each note gives the reason. The user answered on Dec 9, 2026: every decision below is **Confirmed (Dec 9)** (kept as
 built) but the three marked **Changed (Dec 9)**.
 
+- **Order approval by side (Dec 10, round 2's browser batch, [impl-r2-browser](impl-r2-browser.md)).** The user's call:
+  Sell holds `SALES_ORDER_APPROVE` and Buy `PURCHASE_ORDER_APPROVE`, neither `ORDER_APPROVE`. Mantle's `approve#Order` takes
+  `SALES_ORDER_APPROVE` on an ungated sales part only in a sales scope that covers its seller (as `approve#SalesOrder`), and
+  the Manual hold likewise; `ORDER_APPROVE` is unchanged. Parts are sorted for approval as for edit (an internal seller with no
+  customer yet is a sales part), and a part between two internal organizations, or neither, now takes any of the three
+  approve permissions, where before it took only `ORDER_APPROVE`.
 - **Density.** **Confirmed (Dec 9):** compact everywhere, a group preference that applies to the user in every app
   ([9.5](#9-open-questions)).
 - **Access.** **Confirmed (Dec 9)**, but for the two changes under it. `MarbleErpFull` holds the 47 permissions an
@@ -836,6 +858,10 @@ built) but the three marked **Changed (Dec 9)**.
 - **Orders.** **Confirmed (Dec 9).** `hold#Order`, not `hold#SalesOrder` (every order, purchase orders included, by
   the type's permission); the status bar is read only and the statuses are keyed buttons; the price reason is a
   caller's parameter, not a rule for every caller.
+  - **Changed (Dec 9, round 2): the status bar moves Place, Approve and Send** with their keys (`P`, `a`, `S`), in place of
+    the keyed buttons, since a bar's buttons now take keys (fw4) and the bar is where a record's stages are; Un-approve
+    (also a move to Placed, and a bar keys one move per status) and the dialogs stay buttons. The questions follow §5.1:
+    Send asks, Approve only with approval warnings or rules it decides, Place never ([impl-r2-adopt](impl-r2-adopt.md)).
 - **Money.** **Confirmed (Dec 9):** Uncancel is Reinstate (`change#InvoiceState` `reinstate`, with a reason); cancel
   with payments is a new guarded action; a selection's stale guard is read when it runs; Draft bill is offered to all
   and refused by Mantle without `PAYABLE_EDIT`. **Changed (Dec 9):** a payment's status goes through Mantle's lifecycle
@@ -851,6 +877,12 @@ built) but the three marked **Changed (Dec 9)**.
 - **Catalog.** **Confirmed (Dec 9).** A rental's meters and maintenance are read-only (Mantle keeps them for
   equipment).
 - **Returns.** **Confirmed (Dec 9).** An authorized customer return's lines are read-only.
+  - **Changed (Dec 9, round 2): a supplier return has its own permission.** `RETURN_AUTHORIZE` was both sides'; a buyer
+    who authorized supplier returns could authorize and close customer returns. Mantle now checks
+    `SUPPLIER_RETURN_AUTHORIZE` for a supplier return and `RETURN_AUTHORIZE` for a customer return alone. Buy holds the
+    first and opens the Return screens for its supplier returns; Edit Return offers a return's actions to its side's user
+    only. BOSS's Purchasing buyer and administrator moved to it; Customer Service keeps `RETURN_AUTHORIZE`
+    ([impl-r2-val-a](impl-r2-val-a.md), [Upgrading](../docs/Upgrading.md)).
 - **Ledger.** **Confirmed (Dec 9).** A reason field is the confirmation of Post, Reverse, Close and Reopen; an
   approved budget changes only by Revise.
 - **Keys.** **Confirmed (Dec 9).** One scheme: twenty letters fixed for every record, the rest one action within a

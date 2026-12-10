@@ -54,15 +54,31 @@ along with this software (see the LICENSE.md file). If not, see
     <moqui.security.UserGroupPermission userGroupId="MarbleErpFull" userPermissionId="SALES_CONFIGURE" fromDate="0"/>
     <moqui.security.UserGroupPermission userGroupId="MarbleErpAdmin" userPermissionId="SALES_CONFIGURE" fromDate="0"/>
     <moqui.security.CapabilityBundlePermission userGroupId="MarbleErpFull" userPermissionId="SALES_CONFIGURE" capabilityKindEnumId="CpkEdit"/>
-    <!-- A bank's payment files (Party › Payment Method › Files) hold the payees' account numbers: Setup, which has Party, is
-        denied the screen; Full (and ADMIN) keep it through the app root's ALWAYS. The screen itself checks the
-        bank account's organization and the user's bank authority (check#BankAccess, payment run approval for a file's
-        download, send and cancel). Seed, so a database made before gets the refusal; with its registry row. -->
+    <!-- A bank's payment files (Party › Payment Method › Files, and Accounting › Payments › Bank Files) hold the payees' account
+        numbers: Setup, which has Party, is denied both screens; Full (and ADMIN) keep them through the app root's ALWAYS, and
+        Money reaches the Accounting one through its Accounting grant (MarbleErpMoney_Accounting), as the Party screens above
+        the other read the payment method with no grant of Money's. The screens themselves check the bank account's
+        organization and the user's bank authority (check#BankAccess, payment run approval for a file's download, send and
+        cancel). Seed, so a database made before gets the refusal; with its registry row. -->
     <moqui.security.ArtifactGroup artifactGroupId="MarbleBankFiles" description="Marble ERP: a bank account's payment files"/>
     <moqui.security.ArtifactGroupMember artifactGroupId="MarbleBankFiles" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"
             artifactName="component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/PaymentMethodFiles.xml"/>
+    <moqui.security.ArtifactGroupMember artifactGroupId="MarbleBankFiles" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"
+            artifactName="component://mr-marble/screen/SimpleScreens/Accounting/Payment/BankFiles.xml"/>
     <moqui.security.ArtifactAuthz artifactAuthzId="MarbleErpSetup_BankFiles" userGroupId="MarbleErpSetup" artifactGroupId="MarbleBankFiles"
             authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
     <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpSetup" artifactGroupId="MarbleBankFiles" description="Not a bank account's payment files"
+            authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
+    <!-- The payment and shipping gateways (Gateways, out of the menu) name the services the system calls to authorize, capture
+        and refund a payment and to rate and label a shipment, for every organization: global configuration, Full's (and
+        ADMIN's) through the app root's ALWAYS, not Setup's: Setup's grant and bundle no longer name the Gateway screens, and
+        this denial takes them from a database seeded before, for the screens and their transitions (a gateway's create takes
+        its service names too). Seed, with its registry row (round 2 terminal validation, plan/impl-r2-val-b.md). -->
+    <moqui.security.ArtifactGroup artifactGroupId="MarbleGatewayConfig" description="Marble ERP: payment and shipping gateway configuration"/>
+    <moqui.security.ArtifactGroupMember artifactGroupId="MarbleGatewayConfig" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"
+            artifactName="component://mr-marble/screen/SimpleScreens/Gateway.xml"/>
+    <moqui.security.ArtifactAuthz artifactAuthzId="MarbleErpSetup_Gateways" userGroupId="MarbleErpSetup" artifactGroupId="MarbleGatewayConfig"
+            authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpSetup" artifactGroupId="MarbleGatewayConfig" description="Not the payment and shipping gateways"
             authzTypeEnumId="AUTHZT_DENY" authzActionEnumId="AUTHZA_ALL"/>
 </entity-facade-xml>

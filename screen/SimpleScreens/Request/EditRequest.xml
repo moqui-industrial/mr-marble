@@ -106,6 +106,9 @@ along with this software (see the LICENSE.md file). If not, see
                 request?.responseRequiredDate ? ec.l10n.localize('due') + ' ' + ec.l10n.format(request.responseRequiredDate, 'yyyy-MM-dd') : null].filter(Boolean).join(' · ')
         ]]></script>
         <set field="requestProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectList()"/>
+        <!-- the Parties box's count, before its list (found inside the box) is read -->
+        <entity-find-count entity-name="mantle.request.RequestParty" count-field="requestPartyCount">
+            <date-filter/><econdition field-name="requestId"/></entity-find-count>
     </actions>
     <widgets>
         <context record-entity="mantle.request.Request" record-id="${requestId}" title="Request ${requestId}${request?.requestName ? ': ' + request.requestName : ''}"/>
@@ -200,7 +203,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.request.RequestCommEventDetail" list="commEventDetailList">
                     <econdition field-name="requestId"/><order-by field-name="entryDate"/></entity-find>
             </actions><widgets>
-                <container-box><box-header title="Comments"/><box-toolbar>
+                <container-box id="CommentsBox"><box-header title="Comments"/><box-toolbar>
                     <container-dialog id="AddCommentDialog" button-text="Add Comment">
                         <form-single name="AddCommentForm" transition="addComment">
                             <field name="requestId"><default-field><hidden/></default-field></field>
@@ -212,6 +215,8 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-toolbar><box-body>
                     <section-iterate name="CommentList" list="commEventDetailList" entry="commEventDetail"><actions>
                         <set field="uniqueExtension" from="commEventDetail_index"/>
+                        <!-- a BOSS comment's HTML cleaned to the safe set (WorkScreens.commentHtml), else null for plain text -->
+                        <set field="commentBodyHtml" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').commentHtml(commEventDetail)"/>
                         <entity-find-one entity-name="mantle.party.Person" value-field="fromPerson" cache="true">
                             <field-map field-name="partyId" from="commEventDetail.fromPartyId"/>
                         </entity-find-one>
@@ -235,7 +240,8 @@ along with this software (see the LICENSE.md file). If not, see
                                     condition="commEventDetail.fromPartyId == ec.user.userAccount.partyId || ec.user.hasPermission('RECORD_NOTE_ADMIN')"
                                     confirmation="Delete comment ${commEventDetail.subject}?"/>
 
-                            <label text="${commEventDetail.body}" type="pre"/>
+                            <label text="${commentBodyHtml}" type="div" encode="false" condition="commentBodyHtml != null"/>
+                            <label text="${commEventDetail.body}" type="pre" condition="commentBodyHtml == null"/>
 
                             <section name="ChildNestedComments">
                                 <condition><expression>childCeList?.length</expression></condition>
@@ -249,7 +255,7 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col><row-col md="5">
             <section-include name="StatusHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
 
-            <container-box initial="closed"><box-header title="Parties (${rpapList?.length ?? ''})"/><box-toolbar>
+            <container-box id="PartiesBox" initial="closed"><box-header title="Parties (${requestPartyCount})"/><box-toolbar>
                 <container-dialog id="AddPartyDialog" button-text="Add Party">
                     <form-single name="AddPartyForm" transition="addParty">
                         <field name="requestId"><default-field><hidden/></default-field></field>
@@ -298,7 +304,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.request.RequestNote" list="requestNoteList">
                     <econdition field-name="requestId"/><order-by field-name="-noteDate"/></entity-find>
             </actions><widgets>
-                <container-box initial="closed"><box-header title="Notes (${requestNoteList.length})"/><box-toolbar>
+                <container-box id="NotesBox" initial="closed"><box-header title="Notes (${requestNoteList.length})"/><box-toolbar>
                     <container-dialog id="NewNoteDialog" button-text="Add Note">
                         <form-single name="NewNoteForm" transition="createNote">
                             <field name="requestId"><default-field><hidden/></default-field></field>
@@ -335,7 +341,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.request.RequestContent" list="contentList">
                     <econdition field-name="requestId"/><order-by field-name="-contentDate"/></entity-find>
             </actions><widgets>
-                <container-box initial="closed"><box-header title="Content (${contentList.length})"/><box-toolbar>
+                <container-box id="ContentBox" initial="closed"><box-header title="Content (${contentList.length})"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="requestId"><default-field><hidden/></default-field></field>
@@ -384,7 +390,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.request.RequestWorkEffortDetail" list="requestWeDetailList">
                     <econdition field-name="requestId"/><order-by field-name="priority,workEffortId"/></entity-find>
             </actions><widgets>
-                <container-box initial="closed"><box-header title="Tasks (${requestWeDetailList.length})"/><box-body-nopad>
+                <container-box id="TasksBox" initial="closed"><box-header title="Tasks (${requestWeDetailList.length})"/><box-body-nopad>
                     <form-list name="RequestTaskList" list="requestWeDetailList" skip-form="true">
                         <field name="priority"><default-field title="Pri"><display/></default-field></field>
                         <field name="workEffortId"><default-field title="Task">

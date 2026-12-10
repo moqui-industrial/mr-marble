@@ -64,9 +64,16 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.order.ReturnPolicyServices.decide#ReturnException"
                 in-map="{returnId:returnId, sourceRevision:sourceRevision, decision:decision, reason:reason || null}"/>
         <default-response url="."/></transition>
+    <!-- a return is cancelled by a user of its side (as the screen's sideActor reads it; Mantle checks again): a customer
+        return's through cancel#CustomerReturn, a supplier return's through cancel#Return -->
     <transition name="cancelReturn"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="cancelReturnHeader"/>
-        <if condition="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(cancelReturnHeader)"><then>
+        <set field="cancelCustomerReturn" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(cancelReturnHeader)"/>
+        <if condition="!(cancelCustomerReturn ? (ec.user.hasPermission('RETURN_AUTHORIZE') || ec.user.hasPermission('SUPPORT_CASE_EDIT'))
+                : ec.user.hasPermission('SUPPLIER_RETURN_AUTHORIZE'))">
+            <return error="true" message="PERMISSION_DENIED: ${cancelCustomerReturn ? 'RETURN_AUTHORIZE or SUPPORT_CASE_EDIT' : 'SUPPLIER_RETURN_AUTHORIZE'} is required to cancel return ${returnId}"/>
+        </if>
+        <if condition="cancelCustomerReturn"><then>
             <service-call name="mantle.order.ReturnPolicyServices.cancel#CustomerReturn" in-map="{returnId:returnId, reason:reason || null}"/>
         </then><else>
             <service-call name="mantle.order.ReturnServices.cancel#Return" in-map="{returnId:returnId}"/>
@@ -82,6 +89,20 @@ along with this software (see the LICENSE.md file). If not, see
                         .operationKey('rl:', operationKey, returnId, 'send')}"/>
         <message type="success">Sent the authorization to ${sent.recipient} (${sent.status})</message>
     </actions><default-response url="."/></transition>
+    <!-- the return label of the whole return (Mantle's request#ReturnLabel: one package on the return's open shipment, its label
+        bought through the shipping gateway, recorded before it is sent so a timeout buys no second one; SHIPMENT_SHIP or
+        RETURN_AUTHORIZE, an approved customer return of the user's organizations) -->
+    <transition name="requestReturnLabel" begin-transaction="false"><actions>
+        <service-call name="mantle.shipment.WarehouseTaskServices.request#ReturnLabel" out-map="labeled"
+                in-map="{returnId:returnId, weight:weight || null, weightUomId:weight ? (weightUomId || null) : null,
+                    operationKey:ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                        .operationKey('rlb:', operationKey, returnId, 'label')}"/>
+        <message type="${['LABEL_REQUESTED', 'LABEL_EXISTS'].includes(labeled.result.resultCode) ? 'success' : 'warning'}">${labeled.result.resultCode == 'LABEL_REQUESTED' ? 'Return label for return ' + returnId + (labeled.result.trackingCode ? ', tracking ' + labeled.result.trackingCode : '')
+            : labeled.result.resultCode == 'LABEL_EXISTS' ? 'Return ' + returnId + ' has a label already'
+            : labeled.result.resultCode == 'LABEL_PENDING' ? 'The carrier has not answered; asked again before any new label is bought'
+            : labeled.result.resultCode == 'LABEL_NOT_CONFIGURED' ? 'No shipping gateway buys labels for this return; its package waits for the carrier'
+            : (labeled.result.reasonCode || 'LABEL_FAILED') + ': ' + (labeled.result.message || 'the carrier refused the label')}</message>
+    </actions><default-response url="."/><error-response url="."/></transition>
     <!-- the RMA as the customer reads it (Mantle's print; html, printed from the browser) -->
     <transition name="printRma" read-only="true"><actions>
         <service-call name="mantle.order.ReturnPolicyServices.get#ReturnAuthorizationPrint" in-map="{returnId:returnId}" out-map="rma"/>
@@ -150,17 +171,22 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="settleShown" from="!!settlement?.previewVersion &amp;&amp; !['RETURN_SETTLEMENT_OFF', 'NOTHING_TO_SETTLE'].includes(settlement.reasonCode)"/>
         <set field="settleLineList" from="Array.from(settlement?.lineRows ?? [])"/>
 
-        <!-- what the user may do here; Mantle checks each again -->
+        <!-- what the user may do here; Mantle checks each again. A return's actions are its side's: a customer return's for
+            a holder of RETURN_AUTHORIZE or SUPPORT_CASE_EDIT, a supplier return's for a holder of SUPPLIER_RETURN_AUTHORIZE
+            (Buy opens customer returns but acts on none of them) -->
+        <set field="sideAuthorize" from="customerReturn ? 'RETURN_AUTHORIZE' : 'SUPPLIER_RETURN_AUTHORIZE'"/>
+        <set field="sideActor" from="ec.user.hasPermission(sideAuthorize) || (customerReturn &amp;&amp; ec.user.hasPermission('SUPPORT_CASE_EDIT'))"/>
         <set field="isOpen" from="['ReturnCreated', 'ReturnRequested'].includes(statusId)"/>
-        <set field="canAuthorize" from="isOpen &amp;&amp; returnItemList.length &gt; 0 &amp;&amp; ec.user.hasPermission('RETURN_AUTHORIZE')"/>
+        <set field="canAuthorize" from="isOpen &amp;&amp; returnItemList.length &gt; 0 &amp;&amp; ec.user.hasPermission(sideAuthorize)"/>
         <set field="canDecideException" from="customerReturn &amp;&amp; isOpen &amp;&amp; evaluation?.outcome == 'ExceptionRequired'
             &amp;&amp; ec.user.hasPermission('RETURN_EXCEPTION_APPROVE')"/>
-        <set field="canCancel" from="['ReturnCreated', 'ReturnRequested', 'ReturnApproved'].includes(statusId) &amp;&amp; !effects.length"/>
+        <set field="canCancel" from="sideActor &amp;&amp; ['ReturnCreated', 'ReturnRequested', 'ReturnApproved'].includes(statusId) &amp;&amp; !effects.length"/>
         <set field="canCloseRemainder" from="customerReturn &amp;&amp; ['ReturnApproved', 'ReturnShipped'].includes(statusId)
             &amp;&amp; ec.user.hasPermission('RETURN_AUTHORIZE')"/>
-        <set field="rmaAuthorized" from="customerReturn &amp;&amp; ['ReturnApproved', 'ReturnShipped', 'ReturnReceived', 'ReturnManResp',
+        <set field="rmaAuthorized" from="customerReturn &amp;&amp; sideActor &amp;&amp; ['ReturnApproved', 'ReturnShipped', 'ReturnReceived', 'ReturnManResp',
             'ReturnCompleted'].includes(statusId)"/>
-        <set field="statusMoves" from="statusId == 'ReturnCreated' ? ['ReturnRequested'] : []"/>
+        <set field="statusMoves" from="sideActor &amp;&amp; statusId == 'ReturnCreated' ? ['ReturnRequested'] : []"/>
+        <set field="settleShown" from="settleShown &amp;&amp; sideActor"/>
         <set field="returnKind" from="customerReturn ? 'Customer return' : (isVendorOrgInternal ? 'Return' : 'Supplier return')"/>
     </actions>
     <widgets>
@@ -261,6 +287,24 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
             </widgets></section>
+
+            <!-- the return label: one for the whole return, on its return shipment (Mantle's request#ReturnLabel) -->
+            <container-dialog id="ReturnLabelDialog" button-text="Return label" shortcut="t"
+                    condition="customerReturn &amp;&amp; ['ReturnApproved', 'ReturnShipped'].includes(statusId) &amp;&amp;
+                        (ec.user.hasPermission('SHIPMENT_SHIP') || sideActor)">
+                <label type="p" text="One package for the whole return, on its return shipment; its label is bought from the return's carrier."/>
+                <form-single name="ReturnLabel" transition="requestReturnLabel">
+                    <field name="returnId"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="returnOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="weight"><default-field title="Weight" tooltip="The package's weight, when known"><text-line size="8"/></default-field></field>
+                    <field name="weightUomId"><default-field title="Unit"><drop-down no-current-selected-key="WT_lb">
+                        <entity-options key="${uomId}" text="${description} (${abbreviation})">
+                            <entity-find entity-name="moqui.basic.Uom">
+                                <econdition field-name="uomTypeEnumId" value="UT_WEIGHT_MEASURE"/><order-by field-name="description"/></entity-find>
+                        </entity-options></drop-down></default-field></field>
+                    <field name="submitButton"><default-field title="Request label"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
 
             <!-- make: the settlement, previewed in its dialog -->
             <section name="SettleSection" condition="settleShown"><widgets>
@@ -413,9 +457,11 @@ along with this software (see the LICENSE.md file). If not, see
                 <conditional-field title="Their Reference" condition="returnChangeable &amp;&amp; customerReturn"><text-line size="30"/></conditional-field>
                 <default-field title="Their Reference"><display/></default-field>
             </field>
-            <field name="supplierRmaId"><default-field title="Supplier RMA"><display/></default-field></field>
+            <!-- a supplier's RMA number: a supplier return's alone -->
+            <field name="supplierRmaId"><conditional-field title="Supplier RMA" condition="!customerReturn"><display/></conditional-field>
+                <default-field><ignored/></default-field></field>
 
-            <field name="submitButton"><conditional-field title="Update" condition="returnChangeable">
+            <field name="submitButton"><conditional-field title="Update" condition="returnChangeable &amp;&amp; sideActor">
                 <submit/></conditional-field><default-field><ignored/></default-field></field>
 
             <field-layout>
@@ -431,7 +477,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- ===== the side boxes, each collapsed to its title line with a count ===== -->
         <section name="DecisionsBox" condition="!compact &amp;&amp; decisionList.length"><widgets>
-            <container-box initial="closed"><box-header title="Decisions ${decisionList.length}"/><box-body-nopad>
+            <container-box id="ReturnDecisions" initial="closed"><box-header title="Decisions ${decisionList.length}"/><box-body-nopad>
                 <form-list name="DecisionList" list="decisionList" skip-form="true" paginate="false">
                     <field name="decisionText"><default-field title="Decision"><display/></default-field></field>
                     <field name="dateText"><default-field title="When"><display/></default-field></field>
@@ -442,7 +488,7 @@ along with this software (see the LICENSE.md file). If not, see
             </box-body-nopad></container-box>
         </widgets></section>
         <section name="StatusHistoryBox" condition="!compact"><widgets>
-            <container-box initial="closed"><box-header title="Status history ${statusHistoryList?.length ?? 0}"/><box-body-nopad>
+            <container-box id="ReturnStatusHistory" initial="closed"><box-header title="Status history ${statusHistoryList?.length ?? 0}"/><box-body-nopad>
                 <form-list name="ReturnStatusHistory" list="statusHistoryList" skip-form="true" paginate="false">
                     <field name="changedDate"><default-field title="Date"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
                     <field name="changedByUserId"><default-field title="User">

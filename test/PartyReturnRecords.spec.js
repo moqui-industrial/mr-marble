@@ -102,6 +102,8 @@ spec({
             ownerPartyId: f.org
         })
         user("returns", ["RETURN_AUTHORIZE"])
+        // Marble's Buy: a supplier return's authorizer (SUPPLIER_RETURN_AUTHORIZE), refused a customer return's actions
+        user("supplierReturns", ["SUPPLIER_RETURN_AUTHORIZE", "PURCHASE_ORDER_EDIT"])
         user("credit", ["CREDIT_HOLD_RELEASE", "CUSTOMER_CREDIT_VIEW"])
         user("buyer", ["SUPPLIER_PROFILE_EDIT"])
         user("sales", ["SALES_ACCOUNT_EDIT", "SALES_VIEW"])
@@ -155,17 +157,35 @@ feature("a return from a sale over what is left of a line is refused; within it 
             returnResponseEnumId: "RrspCredit",
             isProductItemType: "false"
         })
+        // Buy's permission is refused a customer return's authorization (Mantle's, by side)
+        const buyerAuthorize = returnId
+            ? render(users.supplierReturns, "Return/EditReturn/authorizeReturn", {returnId, reason: "spec"})
+            : {errors: "none"}
+        // and its Cancel, which Edit Return's transition refuses itself
+        const buyerCancel = returnId
+            ? render(users.supplierReturns, "Return/EditReturn/cancelReturn", {returnId, reason: "spec"})
+            : {errors: "none"}
+        // the customer return's record: no supplier's RMA field (a supplier return's alone; round 2's validation)
+        const record = returnId
+            ? render(users.returns, "Return/EditReturn", {returnId}, null, "html")
+            : {output: "", errors: "none"}
         return {
             over,
             overItems,
             within,
             items,
             added,
+            record,
+            buyerAuthorize,
+            buyerCancel,
             itemsAfter: rows("mantle.order.return.ReturnItem", {orderId: sale.orderId}).length,
             header: returnId ? one("mantle.order.return.ReturnHeader", {returnId}) : null
         }
     },
-    then({over, overItems, within, items, added, itemsAfter, header}) {
+    then({over, overItems, within, items, added, record, buyerAuthorize, buyerCancel, itemsAfter, header}) {
+        buyerAuthorize.errors.includes("PERMISSION_DENIED")
+        buyerCancel.errors.includes("is required to cancel return") && header.statusId == "ReturnRequested"
+        record.output.includes(header.returnId) && !record.output.includes("Supplier RMA")
         added.errors.includes("QUANTITY_EXCEEDS_ELIGIBLE")
         itemsAfter == 1
         over.errors.includes("QUANTITY_EXCEEDS_ELIGIBLE")

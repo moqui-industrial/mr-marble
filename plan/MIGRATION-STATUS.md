@@ -109,6 +109,55 @@ Item 6 in the terminal batch's areas (Order, Accounting, Shipment, Catalog, Prod
 Supplier, Party, Wiki, Survey, Gateway, Reports, Quick Search, `marble/`) walked every screen at 132 and 80 columns;
 in Asset, Facility, Shipping, Manufacturing and the work areas only the screens the batches changed were looked at.
 
+**Round 2 terminal validation (Make, Money, Work, Setup).** Dec 9, 2026, in `moqui tui --agent` on the demo data, each
+area as its group's demo user (`marble.money`, `marble.make`, `marble.work`, `marble.setup`): every screen at 132 × 43
+and 80 × 24, its dialogs opened and its writes made on demo records, the keys, `[` `]`, the palette codes and the
+refusals (another group's user refused the screen, Money refused the posted-ledger tools, Setup refused bank files). A
+row that passed is ticked `TUI (Dec 9)`; the browser check of item 5 is still to do. Money: invoices (lines, Finalize,
+Send, Cancel and Reinstate, credit memo, a bill entered, received, held, released and approved by another user),
+payments (new, Deliver, settlement across two invoices), journal entries (lines, review and Post, Correct description,
+Reverse; Un-post and Move refused by Mantle), GL accounts, periods (generate, the close checklist), budgets (lines,
+approval by another user, Revise, Close), financial accounts and Org Settings. Not ticked: the print screens (PDF, a
+browser part) and Bulk Checks (no checks in the demo); a bank's lines, which Money could not open, are now Accounting ›
+Payments › Bank Lines, a line added and reconciled as Money ([impl-r2-val-b](impl-r2-val-b.md)). Make: a BOM made, given a component, validated and released, a production order
+from it released, started, its material issued, its output received and completed; a legacy run made, approved,
+begun, its output produced; Find Run's selection (a legacy run refused). The BOM screens have no rows in the table;
+Run Pick Document (a PDF) and Produce Asset's row dialog are not ticked. Work: a task added in Find Task's row, assigned,
+moved to a project, begun, commented, timed and its time entered; a request reviewed, taken, made a task, and one
+accepted from the selection; a project approved, a milestone added; a rate added; a wiki page created. Not ticked: Task
+Summary and Edit Request (a comment BOSS wrote shows its HTML tags), Project Summary (its tabs leave out Milestones, Wiki
+Pages and Repositories), and the comment, milestone, commit, blog and compare screens not opened. Setup: a party
+updated and given a phone, the Organization screen's choice and All organizations, the gateways; Setup is refused a
+bank's files. A bank's lines: Setup reads them and is refused a line (Mantle's bank check). The gateways are now
+Full's, denied to Setup, and their rows were walked again as `marble.full`. Not ticked: the contact dialogs (their rows' pieces a line each in the terminal), the
+agreement, time entry and payment dialogs not opened. Catalog (after the coordinator's follow-up), as Setup: a category, a feature, a feature
+group and a product made, the product renamed, priced, activated, put in a category from its tab and from Find Product's
+selection, associated; the search by its find; Money, Work and Sell refused. Stores are Sell's (Setup is refused them).
+Not ticked: the content detail and compare screens (content is uploaded in the browser). My Account and the
+Marble home as Work, Money, Full and an administrator: the account updated, an email added, a task's dialog; the home's
+headings and separators now follow the areas the user may open. Not ticked: the event, message, request, scheduled find,
+task and expense detail screens not opened.
+
+#### Round 2 browser check of the lead screens
+
+Dec 10, 2026, by the user's decision the lead screens alone were checked in the browser: the qvt client (`/qapps/marble`)
+at 1440 × 900 in compact density, as the non-ADMIN demo users (`marble.sell`, `marble.money`, `marble.stock`,
+`marble.setup`, `marble.work`, `marble.full`), the screens' main actions taken on demo records (a hold released, an order
+approved by its key with its warnings confirmed, a purchase order refused to Sell, a pick, an asset hold released). The
+defects it found were fixed and the screens checked again (mr-moqui `plans/MR-Upgrade-Framework.md`, Round 2 browser
+check; [impl-r2-browser](impl-r2-browser.md)); a row so checked reads **Browser + TUI (Dec 10)**, Task Summary **Browser
+(Dec 10)** (its terminal row waited on the comments' HTML, since fixed). Left: Find Payment's and Find Return's headers
+keep the older layout (the New button in a tall box).
+
+#### Round 2 terminal validation (Sell, Buy, Stock)
+
+A row's Validated column reads **TUI (Dec 9)** when its screen had every form, dialog, row and selection action and
+transition exercised in the terminal (`moqui tui --agent`, 132 × 43 and 80 × 24) on the demo data as a non-ADMIN member of
+its area's group (`marble.sell`, `marble.buy`, `marble.stock`), with another group's user refused it. By the user's
+decision the browser check is made only on the lead screens. Rows of these areas left `[ ]` were not fully exercised: the
+print screens (a PDF, the browser's), dialogs that need a record the demo data has none of, and the screens with direct
+writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
+
 | Screen | Migrated | Validated |
 | --- | :-: | :-: |
 | `BasicHandheld/Warehouse` | [x] | [ ] |
@@ -122,82 +171,84 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `email/InvoicesPastDue` | [ ] | [ ] |
 | `email/OrderPlaced` | [ ] | [ ] |
 | `email/ShipmentShipped` | [ ] | [ ] |
-| `MyAccount` | [x] | [ ] |
-| `MyAccount/Expense` | [x] | [ ] |
+| `MyAccount` | [x] | TUI (Dec 9) |
+| `MyAccount/Expense` | [x] | TUI (Dec 9) |
 | `MyAccount/Expense/EditExpenseInvoice` | [x] | [ ] |
 | `MyAccount/Expense/EditExpenseInvoiceItems` | [x] | [ ] |
-| `MyAccount/Expense/FindExpenseInvoice` | [x] | [ ] |
-| `MyAccount/User` | [x] | [ ] |
-| `MyAccount/User/Account` | [x] | [ ] |
-| `MyAccount/User/Calendar` | [x] | [ ] |
+| `MyAccount/Expense/FindExpenseInvoice` | [x] | TUI (Dec 9) |
+| `MyAccount/User` | [x] | TUI (Dec 9) |
+| `MyAccount/User/Account` | [x] | TUI (Dec 9) |
+| `MyAccount/User/Calendar` | [x] | TUI (Dec 9) |
 | `MyAccount/User/Calendar/EventDetail` | [x] | [ ] |
-| `MyAccount/User/Calendar/MyCalendar` | [x] | [ ] |
-| `MyAccount/User/ContactInfo` | [x] | [ ] |
+| `MyAccount/User/Calendar/MyCalendar` | [x] | TUI (Dec 9) |
+| `MyAccount/User/ContactInfo` | [x] | TUI (Dec 9) |
 | `MyAccount/User/ContactInfo/UpdateContactInfo` | [x] | [ ] |
-| `MyAccount/User/GitAccess` | [x] | [ ] |
-| `MyAccount/User/Messages` | [x] | [ ] |
+| `MyAccount/User/GitAccess` | [x] | TUI (Dec 9) |
+| `MyAccount/User/Messages` | [x] | TUI (Dec 9) |
 | `MyAccount/User/Messages/EditMessage` | [x] | [ ] |
-| `MyAccount/User/Messages/FindMessage` | [x] | [ ] |
+| `MyAccount/User/Messages/FindMessage` | [x] | TUI (Dec 9) |
 | `MyAccount/User/Messages/MessageThread` | [x] | [ ] |
 | `MyAccount/User/Messages/MessageThread/SingleMessage` | [x] | [ ] |
-| `MyAccount/User/Notifications` | [x] | [ ] |
-| `MyAccount/User/Request` | [x] | [ ] |
+| `MyAccount/User/Notifications` | [x] | TUI (Dec 9) |
+| `MyAccount/User/Request` | [x] | TUI (Dec 9) |
 | `MyAccount/User/Request/EditRequest` | [x] | [ ] |
 | `MyAccount/User/Request/EditRequest/RequestCommentNested` | [x] | [ ] |
 | `MyAccount/User/Request/EditRequest/RequestCommentReply` | [x] | [ ] |
 | `MyAccount/User/Request/EditRequest/RequestCommentUpdate` | [x] | [ ] |
-| `MyAccount/User/Request/MyRequests` | [x] | [ ] |
-| `MyAccount/User/ScheduledFinds` | [x] | [ ] |
+| `MyAccount/User/Request/MyRequests` | [x] | TUI (Dec 9) |
+| `MyAccount/User/ScheduledFinds` | [x] | TUI (Dec 9) |
 | `MyAccount/User/ScheduledFinds/EditScheduledFind` | [x] | [ ] |
-| `MyAccount/User/Task` | [x] | [ ] |
-| `MyAccount/User/Task/MyTasks` | [x] | [ ] |
+| `MyAccount/User/Task` | [x] | TUI (Dec 9) |
+| `MyAccount/User/Task/MyTasks` | [x] | TUI (Dec 9) |
 | `MyAccount/User/Task/TaskDetail` | [x] | [ ] |
-| `MyAccount/User/TimeEntries` | [x] | [ ] |
+| `MyAccount/User/TimeEntries` | [x] | TUI (Dec 9) |
 | `SimpleScreens` | [x] | [ ] |
-| `SimpleScreens/Accounting` | [x] | [ ] |
-| `SimpleScreens/Accounting/Budget` | [x] | [ ] |
-| `SimpleScreens/Accounting/Budget/BudgetAccountsEntry` | [x] | [ ] |
-| `SimpleScreens/Accounting/Budget/BudgetReport` | [x] | [ ] |
-| `SimpleScreens/Accounting/Budget/EditBudget` | [x] | [ ] |
+| `SimpleScreens/Accounting` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Budget` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Budget/BudgetAccountsEntry` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Budget/BudgetReport` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Budget/EditBudget` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Budget/EditBudgetItems` (its lines are on `EditBudget` since the MR Upgrade, plan/impl-ledger.md) | [x] | [ ] |
-| `SimpleScreens/Accounting/Budget/FindBudget` | [x] | [ ] |
-| `SimpleScreens/Accounting/dashboard` | [x] | [ ] |
-| `SimpleScreens/Accounting/dashboard/OrgInternalSummary` | [x] | [ ] |
-| `SimpleScreens/Accounting/FinancialAccount` | [x] | [ ] |
-| `SimpleScreens/Accounting/FinancialAccount/EditFinancialAccount` | [x] | [ ] |
+| `SimpleScreens/Accounting/Budget/FindBudget` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/dashboard` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/dashboard/OrgInternalSummary` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/FinancialAccount` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/FinancialAccount/EditFinancialAccount` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/FinancialAccount/FinancialAccountStatement` | [x] | [ ] |
-| `SimpleScreens/Accounting/FinancialAccount/FinancialAccountTrans` | [x] | [ ] |
-| `SimpleScreens/Accounting/FinancialAccount/FindFinancialAccount` | [x] | [ ] |
-| `SimpleScreens/Accounting/FindJournal` | [x] | [ ] |
-| `SimpleScreens/Accounting/GlAccount` | [x] | [ ] |
-| `SimpleScreens/Accounting/GlAccount/EditGlAccount` | [x] | [ ] |
-| `SimpleScreens/Accounting/GlAccount/FindGlAccount` | [x] | [ ] |
-| `SimpleScreens/Accounting/GlAccount/GlAccountTree` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/Aging` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/EditInvoice` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/EditInvoiceItemDetails` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/EditInvoiceItemOrders` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/EditInvoiceItems` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/EditInvoiceItemShipments` | [x] | [ ] |
-| `SimpleScreens/Accounting/Invoice/FindInvoice` | [x] | [ ] |
+| `SimpleScreens/Accounting/FinancialAccount/FinancialAccountTrans` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/FinancialAccount/FindFinancialAccount` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/FindJournal` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/GlAccount` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/GlAccount/EditGlAccount` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/GlAccount/FindGlAccount` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/GlAccount/GlAccountTree` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/Aging` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/EditInvoice` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Accounting/Invoice/EditInvoiceItemDetails` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/EditInvoiceItemOrders` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/EditInvoiceItems` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/EditInvoiceItemShipments` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/FindInvoice` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Accounting/Invoice/PrintInvoice` | [x] | [ ] |
 | `SimpleScreens/Accounting/Invoice/ReceivableStatement` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/AcctgPreference` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/AssetTypes` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/FinAcctReasons` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/FinAcctTypes` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/GlAccounts` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/InvoiceTypes` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/ItemTypes` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/PaymentInstruments` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/PaymentTypes` | [x] | [ ] |
-| `SimpleScreens/Accounting/OrgSettings/TypeDefaults` | [x] | [ ] |
-| `SimpleScreens/Accounting/Payment` | [x] | [ ] |
+| `SimpleScreens/Accounting/OrgSettings` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/AcctgPreference` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/AssetTypes` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/FinAcctReasons` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/FinAcctTypes` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/GlAccounts` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/InvoiceTypes` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/ItemTypes` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/PaymentInstruments` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/PaymentTypes` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/TypeDefaults` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Payment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Payment/BankFiles` (added in round 2, plan/impl-r2-stock.md) | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Payment/BankLines` (added in round 2, plan/impl-r2-val-b.md) | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Payment/BulkPaymentCheck` | [x] | [ ] |
-| `SimpleScreens/Accounting/Payment/EditPayment` | [x] | [ ] |
-| `SimpleScreens/Accounting/Payment/FindPayment` | [x] | [ ] |
+| `SimpleScreens/Accounting/Payment/EditPayment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Payment/FindPayment` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Accounting/Payment/PaymentCheck` | [x] | [ ] |
 | `SimpleScreens/Accounting/Payment/PaymentDetail` | [x] | [ ] |
 | `SimpleScreens/Accounting/Reports` | [x] | [ ] |
@@ -226,19 +277,19 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/Accounting/Reports/SalesInvoiceAnalysis` | [x] | [ ] |
 | `SimpleScreens/Accounting/Reports/SalesSummary` | [x] | [ ] |
 | `SimpleScreens/Accounting/Reports/ShipmentPackageSummary` | [x] | [ ] |
-| `SimpleScreens/Accounting/TimePeriod` | [x] | [ ] |
-| `SimpleScreens/Accounting/TimePeriod/EditTimePeriod` | [x] | [ ] |
-| `SimpleScreens/Accounting/TimePeriod/FindTimePeriod` | [x] | [ ] |
-| `SimpleScreens/Accounting/TimePeriod/ViewPeriodGlAccounts` | [x] | [ ] |
-| `SimpleScreens/Accounting/Transaction` | [x] | [ ] |
-| `SimpleScreens/Accounting/Transaction/EditTransaction` | [x] | [ ] |
-| `SimpleScreens/Accounting/Transaction/EditTransaction/MoveEntry` | [x] | [ ] |
-| `SimpleScreens/Accounting/Transaction/FindTransaction` | [x] | [ ] |
-| `SimpleScreens/Accounting/Transaction/FindTransactionEntry` | [x] | [ ] |
-| `SimpleScreens/Asset` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset` | [x] | [ ] |
+| `SimpleScreens/Accounting/TimePeriod` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/TimePeriod/EditTimePeriod` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/TimePeriod/FindTimePeriod` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/TimePeriod/ViewPeriodGlAccounts` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Transaction` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Transaction/EditTransaction` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Accounting/Transaction/EditTransaction/MoveEntry` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Transaction/FindTransaction` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Accounting/Transaction/FindTransactionEntry` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Asset` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Asset/AssetCalendar` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/AssetDetail` | [x] | [ ] |
+| `SimpleScreens/Asset/Asset/AssetDetail` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Asset/Asset/AssetMaintenance` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/AssetMaintenance/EditAssetMaintenance` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/AssetMaintenance/FindAssetMaintenance` | [x] | [ ] |
@@ -246,196 +297,196 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/Asset/Asset/AssetParties` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/AssetRegistrations` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/DetailHistory` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/FindAsset` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/FindSummary` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/FindSummary/PhysicalChange` | [x] | [ ] |
+| `SimpleScreens/Asset/Asset/FindAsset` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Asset/Asset/FindSummary` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Asset/FindSummary/PhysicalChange` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Asset/FindSummary/PhysicalQuantity` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/MoveAsset` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/SelectAsset` | [x] | [ ] |
-| `SimpleScreens/Asset/AssetPool` | [x] | [ ] |
-| `SimpleScreens/Asset/AssetPool/EditAssetPool` | [x] | [ ] |
-| `SimpleScreens/Asset/AssetPool/FindAssetPool` | [x] | [ ] |
-| `SimpleScreens/Asset/Container` | [x] | [ ] |
-| `SimpleScreens/Asset/Container/EditContainer` | [x] | [ ] |
-| `SimpleScreens/Asset/Container/FindContainer` | [x] | [ ] |
+| `SimpleScreens/Asset/Asset/MoveAsset` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Asset/SelectAsset` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/AssetPool` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/AssetPool/EditAssetPool` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/AssetPool/FindAssetPool` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Container` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Container/EditContainer` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Container/FindContainer` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Container/MoveContainer` | [x] | [ ] |
-| `SimpleScreens/Asset/dashboard` | [x] | [ ] |
+| `SimpleScreens/Asset/dashboard` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/EditLots` | [x] | [ ] |
-| `SimpleScreens/Asset/PhysicalInventory` | [x] | [ ] |
-| `SimpleScreens/Asset/PhysicalInventory/EditPhysicalInventory` | [x] | [ ] |
-| `SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory` | [x] | [ ] |
-| `SimpleScreens/Catalog` | [x] | [ ] |
-| `SimpleScreens/Catalog/Category` | [x] | [ ] |
-| `SimpleScreens/Catalog/Category/Content` | [x] | [ ] |
+| `SimpleScreens/Asset/PhysicalInventory` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/PhysicalInventory/EditPhysicalInventory` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Category` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Category/Content` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Catalog/Category/Content/ContentCompare` | [x] | [ ] |
 | `SimpleScreens/Catalog/Category/Content/ContentDetail` | [x] | [ ] |
-| `SimpleScreens/Catalog/Category/Content/ContentList` | [x] | [ ] |
-| `SimpleScreens/Catalog/Category/EditCategory` | [x] | [ ] |
-| `SimpleScreens/Catalog/Category/EditProducts` | [x] | [ ] |
-| `SimpleScreens/Catalog/Category/FindCategory` | [x] | [ ] |
-| `SimpleScreens/Catalog/dashboard` | [x] | [ ] |
-| `SimpleScreens/Catalog/Feature` | [x] | [ ] |
-| `SimpleScreens/Catalog/Feature/EditFeature` | [x] | [ ] |
-| `SimpleScreens/Catalog/Feature/FindFeature` | [x] | [ ] |
-| `SimpleScreens/Catalog/FeatureGroup` | [x] | [ ] |
-| `SimpleScreens/Catalog/FeatureGroup/EditFeatureGroup` | [x] | [ ] |
-| `SimpleScreens/Catalog/FeatureGroup/FindFeatureGroup` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/Content` | [x] | [ ] |
+| `SimpleScreens/Catalog/Category/Content/ContentList` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Category/EditCategory` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Category/EditProducts` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Category/FindCategory` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/dashboard` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Feature` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Feature/EditFeature` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Feature/FindFeature` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/FeatureGroup` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/FeatureGroup/EditFeatureGroup` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/FeatureGroup/FindFeatureGroup` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product/Content` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Catalog/Product/Content/ContentCompare` | [x] | [ ] |
 | `SimpleScreens/Catalog/Product/Content/ContentDetail` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/Content/ContentList` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/EditAssocs` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/EditCategories` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/EditPrices` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/EditProduct` | [x] | [ ] |
-| `SimpleScreens/Catalog/Product/FindProduct` | [x] | [ ] |
-| `SimpleScreens/Catalog/Search` | [x] | [ ] |
-| `SimpleScreens/Customer` | [x] | [ ] |
-| `SimpleScreens/Customer/CustomerData` | [x] | [ ] |
-| `SimpleScreens/Customer/EditCustomer` | [x] | [ ] |
-| `SimpleScreens/Customer/FindCustomer` | [x] | [ ] |
-| `SimpleScreens/Facility` | [x] | [ ] |
+| `SimpleScreens/Catalog/Product/Content/ContentList` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product/EditAssocs` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product/EditCategories` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product/EditPrices` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product/EditProduct` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Catalog/Product/FindProduct` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Catalog/Search` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Customer` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Customer/CustomerData` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Customer/EditCustomer` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Customer/FindCustomer` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Facility` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Facility/BoxTypes` | [x] | [ ] |
 | `SimpleScreens/Facility/CarrierShipMethods` | [x] | [ ] |
-| `SimpleScreens/Facility/EditFacility` | [x] | [ ] |
-| `SimpleScreens/Facility/EditFacilityLocations` | [x] | [ ] |
-| `SimpleScreens/Facility/EditFacilityProducts` | [x] | [ ] |
+| `SimpleScreens/Facility/EditFacility` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Facility/EditFacilityLocations` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Facility/EditFacilityProducts` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Facility/FacilityCalendar` | [x] | [ ] |
-| `SimpleScreens/Facility/FindFacility` | [x] | [ ] |
+| `SimpleScreens/Facility/FindFacility` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Facility/PrintBoxTypes` | [x] | [ ] |
-| `SimpleScreens/Gateway` | [x] | [ ] |
-| `SimpleScreens/Gateway/Payment` | [x] | [ ] |
-| `SimpleScreens/Gateway/Payment/EditPaymentGateway` | [x] | [ ] |
-| `SimpleScreens/Gateway/Payment/FindPaymentGateway` | [x] | [ ] |
-| `SimpleScreens/Gateway/Shipping` | [x] | [ ] |
-| `SimpleScreens/Gateway/Shipping/EditShippingGateway` | [x] | [ ] |
-| `SimpleScreens/Gateway/Shipping/FindShippingGateway` | [x] | [ ] |
-| `SimpleScreens/HumanRes` | [x] | [ ] |
-| `SimpleScreens/HumanRes/dashboard` | [x] | [ ] |
-| `SimpleScreens/HumanRes/EditRateAmounts` | [x] | [ ] |
-| `SimpleScreens/Manufacturing` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/dashboard` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/EditRun` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/FindRun` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/RunConsumed` | [x] | [ ] |
+| `SimpleScreens/Gateway` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Gateway/Payment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Gateway/Payment/EditPaymentGateway` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Gateway/Payment/FindPaymentGateway` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Gateway/Shipping` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Gateway/Shipping/EditShippingGateway` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Gateway/Shipping/FindShippingGateway` | [x] | TUI (Dec 9) |
+| `SimpleScreens/HumanRes` | [x] | TUI (Dec 9) |
+| `SimpleScreens/HumanRes/dashboard` | [x] | TUI (Dec 9) |
+| `SimpleScreens/HumanRes/EditRateAmounts` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/dashboard` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run/EditRun` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run/FindRun` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run/RunConsumed` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Manufacturing/Run/RunPickDocument` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/RunProduced` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/RunProducts` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/RunProducts/ConsumeAsset` | [x] | [ ] |
-| `SimpleScreens/Manufacturing/Run/RunProducts/ConsumeProduct` | [x] | [ ] |
+| `SimpleScreens/Manufacturing/Run/RunProduced` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run/RunProducts` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run/RunProducts/ConsumeAsset` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run/RunProducts/ConsumeProduct` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Manufacturing/Run/RunProducts/ProduceAsset` | [x] | [ ] |
-| `SimpleScreens/Order` | [x] | [ ] |
-| `SimpleScreens/Order/FindOrder` | [x] | [ ] |
-| `SimpleScreens/Order/OrderDetail` | [x] | [ ] |
-| `SimpleScreens/Order/OrderDetail/EditItem` | [x] | [ ] |
-| `SimpleScreens/Order/OrderDetail/ItemReserve` | [x] | [ ] |
+| `SimpleScreens/Order` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Order/FindOrder` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Order/OrderDetail` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Order/OrderDetail/EditItem` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Order/OrderDetail/ItemReserve` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Order/OrderDetail/ReturnItem` | [x] | [ ] |
-| `SimpleScreens/Order/OrderItems` | [x] | [ ] |
+| `SimpleScreens/Order/OrderItems` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Order/PrintOrder` | [x] | [ ] |
-| `SimpleScreens/Order/QuickItems` | [x] | [ ] |
-| `SimpleScreens/Party` | [x] | [ ] |
-| `SimpleScreens/Party/EditParty` | [x] | [ ] |
-| `SimpleScreens/Party/EditParty/ExpiredContactOther` | [x] | [ ] |
-| `SimpleScreens/Party/EditParty/ExpiredPostal` | [x] | [ ] |
-| `SimpleScreens/Party/EditParty/FindDuplicates` | [x] | [ ] |
+| `SimpleScreens/Order/QuickItems` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/EditParty` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Party/EditParty/ExpiredContactOther` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/EditParty/ExpiredPostal` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/EditParty/FindDuplicates` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/EditParty/UpdateContactInfo` | [x] | [ ] |
 | `SimpleScreens/Party/EditParty/UpdatePaymentMethodInfo` | [x] | [ ] |
-| `SimpleScreens/Party/FinancialInfo` | [x] | [ ] |
-| `SimpleScreens/Party/FindParty` | [x] | [ ] |
-| `SimpleScreens/Party/PartyAgreements` | [x] | [ ] |
+| `SimpleScreens/Party/FinancialInfo` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/FindParty` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyAgreements` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/PartyAgreements/EditAgreement` | [x] | [ ] |
-| `SimpleScreens/Party/PartyAgreements/FindAgreement` | [x] | [ ] |
-| `SimpleScreens/Party/PartyCalendar` | [x] | [ ] |
-| `SimpleScreens/Party/PartyEmails` | [x] | [ ] |
-| `SimpleScreens/Party/PartyMessages` | [x] | [ ] |
-| `SimpleScreens/Party/PartyProjects` | [x] | [ ] |
-| `SimpleScreens/Party/PartyRelated` | [x] | [ ] |
-| `SimpleScreens/Party/PartyRequests` | [x] | [ ] |
-| `SimpleScreens/Party/PartyTasks` | [x] | [ ] |
-| `SimpleScreens/Party/PartyTimeEntries` | [x] | [ ] |
+| `SimpleScreens/Party/PartyAgreements/FindAgreement` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyCalendar` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyEmails` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyMessages` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyProjects` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyRelated` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyRequests` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyTasks` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PartyTimeEntries` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/PartyTimeEntries/EditTimeEntry` | [x] | [ ] |
-| `SimpleScreens/Party/PaymentMethod` | [x] | [ ] |
-| `SimpleScreens/Party/PaymentMethod/EditPaymentMethod` | [x] | [ ] |
-| `SimpleScreens/Party/PaymentMethod/PaymentGatewayResponses` | [x] | [ ] |
-| `SimpleScreens/Party/PaymentMethod/PaymentMethodChecks` | [x] | [ ] |
+| `SimpleScreens/Party/PaymentMethod` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PaymentMethod/EditPaymentMethod` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PaymentMethod/PaymentGatewayResponses` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/PaymentMethod/PaymentMethodChecks` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/PaymentMethod/PaymentMethodFiles` | [x] | [ ] |
-| `SimpleScreens/Party/PaymentMethod/PaymentMethodTrans` | [x] | [ ] |
+| `SimpleScreens/Party/PaymentMethod/PaymentMethodTrans` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/PaymentMethod/PaymentMethodTrans/CreatePayment` | [x] | [ ] |
-| `SimpleScreens/ProductStore` | [x] | [ ] |
-| `SimpleScreens/ProductStore/EditProductStore` | [x] | [ ] |
-| `SimpleScreens/ProductStore/FindProductStore` | [x] | [ ] |
-| `SimpleScreens/ProductStore/FindProductStoreCategory` | [x] | [ ] |
-| `SimpleScreens/ProductStore/FindProductStoreEmails` | [x] | [ ] |
-| `SimpleScreens/ProductStore/FindProductStoreFacility` | [x] | [ ] |
-| `SimpleScreens/ProductStore/FindProductStoreParty` | [x] | [ ] |
-| `SimpleScreens/ProductStore/FindProductStoreSettings` | [x] | [ ] |
-| `SimpleScreens/ProductStore/Promotion` | [x] | [ ] |
-| `SimpleScreens/ProductStore/Promotion/EditPromotion` | [x] | [ ] |
-| `SimpleScreens/ProductStore/Promotion/FindPromotion` | [x] | [ ] |
-| `SimpleScreens/ProductStore/Promotion/PromoCode` | [x] | [ ] |
-| `SimpleScreens/ProductStore/Promotion/PromoCode/EditPromoCode` | [x] | [ ] |
-| `SimpleScreens/ProductStore/Promotion/PromoCode/FindPromoCode` | [x] | [ ] |
-| `SimpleScreens/Project` | [x] | [ ] |
-| `SimpleScreens/Project/EditMilestones` | [x] | [ ] |
-| `SimpleScreens/Project/EditProject` | [x] | [ ] |
-| `SimpleScreens/Project/EditRepositories` | [x] | [ ] |
-| `SimpleScreens/Project/EditUsers` | [x] | [ ] |
-| `SimpleScreens/Project/EditWikiPages` | [x] | [ ] |
-| `SimpleScreens/Project/FindProject` | [x] | [ ] |
+| `SimpleScreens/ProductStore` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/EditProductStore` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/FindProductStore` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/FindProductStoreCategory` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/FindProductStoreEmails` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/FindProductStoreFacility` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/FindProductStoreParty` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/FindProductStoreSettings` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/Promotion` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/Promotion/EditPromotion` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/Promotion/FindPromotion` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/Promotion/PromoCode` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/Promotion/PromoCode/EditPromoCode` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/Promotion/PromoCode/FindPromoCode` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Project` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Project/EditMilestones` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Project/EditProject` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Project/EditRepositories` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Project/EditUsers` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Project/EditWikiPages` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Project/FindProject` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Project/GitCommit` | [x] | [ ] |
 | `SimpleScreens/Project/MilestoneSummary` | [x] | [ ] |
-| `SimpleScreens/Project/ProjectProgressReport` | [x] | [ ] |
+| `SimpleScreens/Project/ProjectProgressReport` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Project/ProjectSummary` | [x] | [ ] |
-| `SimpleScreens/Project/ProjectTimeEntries` | [x] | [ ] |
+| `SimpleScreens/Project/ProjectTimeEntries` | [x] | TUI (Dec 9) |
 | `SimpleScreens/QuickLookup` | [x] | [ ] |
 | `SimpleScreens/QuickSearch` | [x] | [ ] |
-| `SimpleScreens/Request` | [x] | [ ] |
+| `SimpleScreens/Request` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Request/EditRequest` | [x] | [ ] |
 | `SimpleScreens/Request/EditRequest/RequestCommentNested` | [x] | [ ] |
 | `SimpleScreens/Request/EditRequest/RequestCommentReply` | [x] | [ ] |
 | `SimpleScreens/Request/EditRequest/RequestCommentUpdate` | [x] | [ ] |
-| `SimpleScreens/Request/EditRequestItems` | [x] | [ ] |
-| `SimpleScreens/Request/EditTasks` | [x] | [ ] |
-| `SimpleScreens/Request/EditUsers` | [x] | [ ] |
-| `SimpleScreens/Request/EditWikiPages` | [x] | [ ] |
-| `SimpleScreens/Request/FindRequest` | [x] | [ ] |
-| `SimpleScreens/Return` | [x] | [ ] |
-| `SimpleScreens/Return/AddOrderItems` | [x] | [ ] |
-| `SimpleScreens/Return/EditReturn` | [x] | [ ] |
-| `SimpleScreens/Return/EditReturnItems` | [x] | [ ] |
-| `SimpleScreens/Return/FindReturn` | [x] | [ ] |
+| `SimpleScreens/Request/EditRequestItems` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Request/EditTasks` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Request/EditUsers` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Request/EditWikiPages` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Request/FindRequest` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Return` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Return/AddOrderItems` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Return/EditReturn` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Return/EditReturnItems` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Return/FindReturn` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Search` | [x] | [ ] |
-| `SimpleScreens/Shipment` | [x] | [ ] |
-| `SimpleScreens/Shipment/FindShipment` | [x] | [ ] |
-| `SimpleScreens/Shipment/PackageTracking` | [x] | [ ] |
+| `SimpleScreens/Shipment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipment/FindShipment` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Shipment/PackageTracking` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipment/ShipmentByPackage` | [x] | [ ] |
-| `SimpleScreens/Shipment/ShipmentDetail` | [x] | [ ] |
-| `SimpleScreens/Shipment/ShipmentDetail/ItemReserve` | [x] | [ ] |
+| `SimpleScreens/Shipment/ShipmentDetail` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Shipment/ShipmentDetail/ItemReserve` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipment/ShipmentDetail/ReceiveItem` | [x] | [ ] |
 | `SimpleScreens/Shipment/ShipmentDetail/UpdateItemAsset` | [x] | [ ] |
 | `SimpleScreens/Shipment/ShipmentInsert` | [x] | [ ] |
-| `SimpleScreens/Shipment/ShipmentItems` | [x] | [ ] |
+| `SimpleScreens/Shipment/ShipmentItems` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipment/ShipmentPack` | [x] | [ ] |
-| `SimpleScreens/Shipment/ShipmentPackages` | [x] | [ ] |
+| `SimpleScreens/Shipment/ShipmentPackages` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipment/ShipmentPick` | [x] | [ ] |
-| `SimpleScreens/Shipping` | [x] | [ ] |
-| `SimpleScreens/Shipping/dashboard` | [x] | [ ] |
-| `SimpleScreens/Shipping/PackShipment` | [x] | [ ] |
-| `SimpleScreens/Shipping/PackShipment/PackItems` | [x] | [ ] |
-| `SimpleScreens/Shipping/PackShipment/PackPackages` | [x] | [ ] |
-| `SimpleScreens/Shipping/PackShipment/PackSummary` | [x] | [ ] |
+| `SimpleScreens/Shipping` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/dashboard` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/PackShipment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/PackShipment/PackItems` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/PackShipment/PackPackages` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/PackShipment/PackSummary` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipping/PackShipment/PackSummary/ShipmentRates` (PackCompleted replaced by Complete Pack and Rates & Labels, plan/impl-stock.md) | [x] | [ ] |
-| `SimpleScreens/Shipping/Picklist` | [x] | [ ] |
-| `SimpleScreens/Shipping/Picklist/AddOrder` | [x] | [ ] |
-| `SimpleScreens/Shipping/Picklist/AddShipment` | [x] | [ ] |
-| `SimpleScreens/Shipping/Picklist/BulkPicklist` | [x] | [ ] |
-| `SimpleScreens/Shipping/Picklist/FindPicklist` | [x] | [ ] |
-| `SimpleScreens/Shipping/Picklist/PicklistDetail` | [x] | [ ] |
+| `SimpleScreens/Shipping/Picklist` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/Picklist/AddOrder` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/Picklist/AddShipment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/Picklist/BulkPicklist` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/Picklist/FindPicklist` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipping/Picklist/PicklistDetail` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipping/Picklist/ShipmentLoadPick` | [x] | [ ] |
 | `SimpleScreens/Shipping/Picklist/ShipmentLoadPickAndPack` | [x] | [ ] |
-| `SimpleScreens/Shipping/PickLocationMoves` | [x] | [ ] |
+| `SimpleScreens/Shipping/PickLocationMoves` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipping/PickLocationMoves/QuickMove` | [x] | [ ] |
 | `SimpleScreens/SimpleReport` | [x] | [ ] |
 | `SimpleScreens/SimpleReport/EditReport` | [x] | [ ] |
@@ -443,9 +494,9 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/SimpleReport/FindReport` | [x] | [ ] |
 | `SimpleScreens/SimpleReport/QuickViewReport` | [x] | [ ] |
 | `SimpleScreens/SimpleReport/ViewReport` | [x] | [ ] |
-| `SimpleScreens/Supplier` | [x] | [ ] |
-| `SimpleScreens/Supplier/EditSupplier` | [x] | [ ] |
-| `SimpleScreens/Supplier/FindSupplier` | [x] | [ ] |
+| `SimpleScreens/Supplier` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Supplier/EditSupplier` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Supplier/FindSupplier` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Survey` | [x] | [ ] |
 | `SimpleScreens/Survey/EditSurvey` | [x] | [ ] |
 | `SimpleScreens/Survey/Fields` | [x] | [ ] |
@@ -453,16 +504,16 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/Survey/ResponseDetails` | [x] | [ ] |
 | `SimpleScreens/Survey/Responses` | [x] | [ ] |
 | `SimpleScreens/Survey/ResponseStats` | [x] | [ ] |
-| `SimpleScreens/Task` | [x] | [ ] |
-| `SimpleScreens/Task/EditRelated` | [x] | [ ] |
-| `SimpleScreens/Task/EditRequests` | [x] | [ ] |
-| `SimpleScreens/Task/EditSource` | [x] | [ ] |
-| `SimpleScreens/Task/EditTask` | [x] | [ ] |
-| `SimpleScreens/Task/EditTimeEntries` | [x] | [ ] |
-| `SimpleScreens/Task/EditUsers` | [x] | [ ] |
-| `SimpleScreens/Task/EditWikiPages` | [x] | [ ] |
-| `SimpleScreens/Task/FindTask` | [x] | [ ] |
-| `SimpleScreens/Task/TaskSummary` | [x] | [ ] |
+| `SimpleScreens/Task` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditRelated` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditRequests` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditSource` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditTask` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditTimeEntries` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditUsers` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/EditWikiPages` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Task/FindTask` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Task/TaskSummary` | [x] | Browser (Dec 10) |
 | `SimpleScreens/Task/TaskSummary/TaskCommentNested` | [x] | [ ] |
 | `SimpleScreens/Task/TaskSummary/TaskCommentReply` | [x] | [ ] |
 | `SimpleScreens/Task/TaskSummary/TaskCommentUpdate` | [x] | [ ] |
@@ -470,17 +521,17 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 | `SimpleScreens/Vendor/EditUsers` | [x] | [ ] |
 | `SimpleScreens/Vendor/EditVendor` | [x] | [ ] |
 | `SimpleScreens/Vendor/FindVendor` | [x] | [ ] |
-| `SimpleScreens/Wiki` | [x] | [ ] |
+| `SimpleScreens/Wiki` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Wiki/EditWikiBlog` | [x] | [ ] |
-| `SimpleScreens/Wiki/EditWikiPage` | [x] | [ ] |
-| `SimpleScreens/Wiki/EditWikiSpace` | [x] | [ ] |
+| `SimpleScreens/Wiki/EditWikiPage` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Wiki/EditWikiSpace` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Wiki/ViewWikiPage` | [x] | [ ] |
-| `SimpleScreens/Wiki/wiki` | [x] | [ ] |
+| `SimpleScreens/Wiki/wiki` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Wiki/wiki/WikiCommentNested` | [x] | [ ] |
 | `SimpleScreens/Wiki/wiki/WikiCommentReply` | [x] | [ ] |
-| `SimpleScreens/Wiki/WikiBlogs` | [x] | [ ] |
+| `SimpleScreens/Wiki/WikiBlogs` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Wiki/WikiCompare` | [x] | [ ] |
-| `SimpleScreens/Wiki/WikiSpaces` | [x] | [ ] |
+| `SimpleScreens/Wiki/WikiSpaces` | [x] | TUI (Dec 9) |
 | `ssstatic` | [ ] | [ ] |
 
 ## Remaining acceptance work / limits

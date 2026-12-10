@@ -542,7 +542,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="description"><default-field><text-line size="50"/></default-field></field>
                         <field name="amount" from="creditableAmount"><default-field title="Amount" tooltip="At most what the earlier credits leave of the total">
                             <text-line size="8" format="#,##0.00"/></default-field></field>
-                        <field name="itemTypeEnumId"><default-field title="Item Type">
+                        <field name="itemTypeEnumId"><default-field title="Item Type" required="true">
                             <drop-down><entity-options key="${enumId}" text="${description}">
                                 <entity-find entity-name="moqui.basic.EnumAndGroup">
                                     <econdition field-name="enumGroupEnumId" value="EngItemsAdjust"/>
@@ -579,7 +579,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="AdjustDialog" button-text="Adjust" shortcut="J">
                     <form-single name="AdjustInvoice" transition="adjustInvoice">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
-                        <field name="itemTypeEnumId"><default-field title="Item Type">
+                        <field name="itemTypeEnumId"><default-field title="Item Type" required="true">
                             <drop-down><entity-options key="${enumId}" text="${description}">
                                 <entity-find entity-name="moqui.basic.EnumAndGroup">
                                     <econdition field-name="enumGroupEnumId" value="EngItemsAdjust"/>
@@ -829,7 +829,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- ===== the side boxes, each collapsed to its title line with a count ===== -->
         <container-row><row-col lg="6">
-            <container-box initial="closed"><box-header title="Payments ${paymentApplicationList?.length ?? 0} · applied ${ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId)} · unpaid ${ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)}"/>
+            <container-box id="PaymentsBox" initial="closed"><box-header title="Payments ${paymentApplicationList?.length ?? 0} · applied ${ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId)} · unpaid ${ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)}"/>
             <box-body-nopad>
                 <form-list name="PaymentApplicationList" list="paymentApplicationList" skip-form="true" paginate="false">
                     <row-actions>
@@ -862,7 +862,7 @@ along with this software (see the LICENSE.md file). If not, see
             </box-body-nopad></container-box>
 
             <section name="RecordPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; orderPromisedPaymentList?.length"><widgets>
-                <container-box initial="closed"><box-header title="Promised order payments ${orderPromisedPaymentList.length}"/><box-body-nopad>
+                <container-box id="PromisedPaymentsBox" initial="closed"><box-header title="Promised order payments ${orderPromisedPaymentList.length}"/><box-body-nopad>
                     <form-list name="OrderPromisedPaymentList" list="orderPromisedPaymentList" transition="sendPromisedPayment">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="orderId"><default-field title="Order">
@@ -877,7 +877,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
             <!-- one payment at a time, as Marble has done; Apply (A) does several with a write-off in one confirm -->
             <section name="ApplyPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; unappliedPaymentInfoList?.length"><widgets>
-                <container-box initial="closed"><box-header title="Applicable payments ${unappliedPaymentInfoList.length}"/><box-body-nopad>
+                <container-box id="ApplicablePaymentsBox" initial="closed"><box-header title="Applicable payments ${unappliedPaymentInfoList.length}"/><box-body-nopad>
                     <form-list name="UnappliedPaymentList" list="unappliedPaymentInfoList" transition="applyInvoicePayment">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="paymentId" from="payment.paymentId"><default-field title="Payment">
@@ -905,7 +905,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body-nopad></container-box>
             </widgets></section>
             <section name="ApplyToInvoiceSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; unpaidInvoiceInfoList?.length"><widgets>
-                <container-box initial="closed"><box-header title="Applicable unpaid invoices ${unpaidInvoiceInfoList.length}"/><box-body-nopad>
+                <container-box id="ApplicableInvoicesBox" initial="closed"><box-header title="Applicable unpaid invoices ${unpaidInvoiceInfoList.length}"/><box-body-nopad>
                     <form-list name="UnpaidInvoiceList" list="unpaidInvoiceInfoList" transition="applyInvoiceToInvoice">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="toInvoiceId" from="invoice.invoiceId"><default-field title="Invoice">
@@ -932,7 +932,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <section name="StatusHistoryBox" condition="!compact"><widgets>
-                <container-box initial="closed"><box-header title="Status history ${statusHistoryList?.length ?? 0}"/><box-body-nopad>
+                <container-box id="StatusHistoryBox" initial="closed"><box-header title="Status history ${statusHistoryList?.length ?? 0}"/><box-body-nopad>
                     <form-list name="InvoiceStatusHistory" list="statusHistoryList" skip-form="true" paginate="false">
                         <field name="changedDate"><default-field title="Date"><display/></default-field></field>
                         <field name="changedByUserId"><default-field title="User">
@@ -950,7 +950,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.account.invoice.InvoiceContent" list="contentList">
                     <econdition field-name="invoiceId"/><order-by field-name="-contentDate"/></entity-find>
             </actions><widgets>
-                <container-box initial="closed"><box-header title="Files ${contentList.length}"/><box-toolbar>
+                <container-box id="FilesBox" initial="closed"><box-header title="Files ${contentList.length}"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="invoiceId"><default-field><hidden/></default-field></field>
@@ -998,7 +998,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.account.invoice.InvoiceEmailMessageDetail" list="emailMessageList">
                     <econdition field-name="invoiceId"/><order-by field-name="sentDate,emailMessageId"/></entity-find>
             </actions><widgets>
-                <container-box initial="closed"><box-header title="Emails ${emailMessageList.length}"/><box-body-nopad>
+                <container-box id="EmailsBox" initial="closed"><box-header title="Emails ${emailMessageList.length}"/><box-body-nopad>
                     <form-list name="EmailMessageList" list="emailMessageList" skip-form="true" paginate="false">
                         <field name="emailMessageId"><default-field title="ID">
                             <link url="EmailMessage" text="${emailMessageId}" link-type="anchor" target-window="_blank"/>
@@ -1049,7 +1049,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="glAccountCodeMask" from="ec.user.getPreference('GlAccountCodeMask')"/>
                 <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
             </actions><widgets>
-                <container-box initial="closed"><box-header title="GL transactions ${acctgTransList.length}"/><box-toolbar>
+                <container-box id="GlTransBox" initial="closed"><box-header title="GL transactions ${acctgTransList.length}"/><box-toolbar>
                     <link url="postInvoice" text="Post Invoice" condition="!acctgTransList?.length &amp;&amp; !unpostableStatus"
                             confirmation="This will attempt to create and post a GL transaction for this invoice, and one for each invoice adjustment item if there are any. Post now?"/>
                     <!-- a posted-ledger tool: only for a holder of ACCOUNTING_POSTED_EDIT, which Mantle checks too -->

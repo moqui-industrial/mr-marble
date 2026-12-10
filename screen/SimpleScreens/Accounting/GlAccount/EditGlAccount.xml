@@ -56,6 +56,10 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="glAccount == null"><return error="true" message="GL account ${glAccountId} not found"/></if>
         <entity-find entity-name="mantle.ledger.account.GlAccountOrganization" list="assignmentList">
             <econdition field-name="glAccountId"/><order-by field-name="organizationPartyId"/></entity-find>
+        <!-- only the assignments of organizations the user may see (the party under the user's filters, as MARBLE_USER_ORG
+            reads it): another organization's assignment, with its balance, is not shown, nor counted -->
+        <set field="assignmentList" from="Array.from(assignmentList).filter((row) =&gt;
+            ec.entity.find('mantle.party.PartyDetail').condition('partyId', row.organizationPartyId).one() != null)"/>
         <entity-find-one entity-name="moqui.basic.Enumeration" value-field="classEnum" cache="true">
             <field-map field-name="enumId" from="glAccount.glAccountClassEnumId"/></entity-find-one>
         <entity-find-one entity-name="moqui.basic.Enumeration" value-field="typeEnum" cache="true">
@@ -168,7 +172,7 @@ along with this software (see the LICENSE.md file). If not, see
         </form-single>
 
         <!-- ===== the organizations: each dated assignment, changed with a reason ===== -->
-        <container-box><box-header title="Organizations ${assignmentList.length}"/><box-body-nopad>
+        <container-box id="OrganizationsBox"><box-header title="Organizations ${assignmentList.length}"/><box-body-nopad>
             <form-list name="AssignmentList" list="assignmentList" skip-form="true" paginate="false">
                 <row-actions>
                     <service-call name="mantle.ledger.LedgerServices.find#PartyAcctgPreference" out-map="rowPreference"

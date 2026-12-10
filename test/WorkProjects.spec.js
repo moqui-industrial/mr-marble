@@ -15,7 +15,8 @@ const ORG = "SPEC_WP_ORG",
     TASK = "SPEC_WP_PRJ-1",
     SHEET = "SPEC_WP_SHEET",
     RATED = "SPEC_WP_TE_RATED",
-    UNRATED = "SPEC_WP_TE_NORATE"
+    UNRATED = "SPEC_WP_TE_NORATE",
+    MEMBER = "SPEC_WP_MEMBER"
 const DAY = 24 * 60 * 60 * 1000
 
 function sys(run) {
@@ -168,18 +169,33 @@ feature(
             )
             // and its task under Task (Task.xml's guard, get#TaskAccess)
             const taskRefused = asUser(OUTSIDER, () => act("apps/marble/Task/TaskSummary/assignToMe", {workEffortId: TASK}))
+            // the projects the screens offer to choose (Find Task's, Find Request's, a task's Move to project), the project's
+            // isTemplate not set
+            const choices = userId =>
+                asUser(userId, () =>
+                    sys(() =>
+                        ec.resource
+                            .script("component://mr-marble/template/work/WorkScreens.js")
+                            .projectList()
+                            .map(row => row.workEffortId)
+                    )
+                )
             return {
                 work: listed(WORK),
                 outsider: listed(OUTSIDER),
+                workChoices: choices(WORK),
+                outsiderChoices: choices(OUTSIDER),
                 refused,
                 taskRefused,
                 project: one("mantle.work.effort.WorkEffort", "workEffortId", PROJECT),
                 assignees: sys(() => ec.entity.find("mantle.work.effort.WorkEffortParty").condition("workEffortId", TASK).count())
             }
         },
-        then({work, outsider, refused, taskRefused, project, assignees}) {
+        then({work, outsider, workChoices, outsiderChoices, refused, taskRefused, project, assignees}) {
             work == 1
             outsider == 0
+            workChoices.includes(PROJECT)
+            !outsiderChoices.includes(PROJECT)
             refused.errors.includes(`Project ${PROJECT} is not available`)
             project.workEffortName == "Wp spec project"
             taskRefused.errors.includes(`Task ${TASK} is not available`)
@@ -314,5 +330,173 @@ feature("Party Time lists a person's time through find#TimeEntries with its head
         !page.includes("Error rendering") && !page.includes("Exception in render")
         page.includes("Wp spec task")
         !page.includes("Wp spec hour of no client")
+    }
+})
+
+// the cross-project unbilled queues of Find Project (template/work/WorkQueues.js, plan/impl-r2-stock.md): To bill finds the project
+// whose approved billable time is on no client invoice (the entry without a rate is left after the bill above), counted on its
+// link, with its ready hours and the Bill link; another organization's user finds none. One html render.
+feature(
+    "Find Project's To bill queue finds the project with approved time not invoiced, and not for another organization's user",
+    {
+        when() {
+            const page = asUser(WORK, () => {
+                const out = ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .render(
+                        "apps/marble/Project/FindProject",
+                        {formListFindId: "MARBLE_PRJ_TO_BILL", lastStandalone: "true"},
+                        null
+                    )
+                return {errors: Array.from(out.errorMessages || []).join(" | "), text: String(out.output || "")}
+            })
+            // the queue's condition with the list's visibility, as the outsider, under the screen's authorization as the screen calls it
+            const outsider = asUser(OUTSIDER, () =>
+                ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Project.xml", () => {
+                    const queues = ec.resource.script("component://mr-marble/template/work/WorkQueues.js")
+                    const visible = ec.resource.script("component://mr-marble/template/work/WorkScreens.js").projectCondition()
+                    return sys(() =>
+                        ec.entity
+                            .find("mantle.work.effort.WorkEffort")
+                            .condition("workEffortId", PROJECT)
+                            .condition(visible)
+                            .condition(queues.unbilledCondition({readyToBill: "true"}))
+                            .count()
+                    )
+                })
+            )
+            return {page, outsider}
+        },
+        then({page, outsider}) {
+            page.errors == ""
+            page.text.includes("Wp spec project")
+            page.text.includes("To bill 1")
+            page.text.includes("BillProjectDialog")
+            outsider == 0
+        }
+    }
+)
+
+// the non-manager's path of the unbilled queue: a member of the project's organization with every project of it in view but no
+// money rights (no TIME_ENTRY_RATE) sees only the hours find#TimeEntries shows them (their own entry, not the Work user's
+// entry without a rate), finds only the projects of their own unbilled time, and gets no Bill link (check#Money)
+feature("the unbilled queue for a member who does not manage money: only the hours find#TimeEntries shows, no Bill link", {
+    when() {
+        sys(() => {
+            make("moqui.security.UserGroup", {userGroupId: "SPEC_WP_MEMBER_G", description: "Spec: project member"})
+            make("moqui.security.UserGroupPermission", {
+                userGroupId: "SPEC_WP_MEMBER_G",
+                userPermissionId: "PROJECT_VIEW_ALL",
+                fromDate: 0
+            })
+            make("moqui.security.ArtifactAuthz", {
+                artifactAuthzId: "SPEC_WP_MEMBER_ALL",
+                userGroupId: "SPEC_WP_MEMBER_G",
+                artifactGroupId: "MarbleErpAll",
+                authzTypeEnumId: "AUTHZT_ALWAYS",
+                authzActionEnumId: "AUTHZA_ALL"
+            })
+            make("moqui.security.ArtifactAuthz", {
+                artifactAuthzId: "SPEC_WP_MEMBER_PRJ",
+                userGroupId: "SPEC_WP_MEMBER_G",
+                artifactGroupId: "SimpleScreensProject",
+                authzTypeEnumId: "AUTHZT_ALLOW",
+                authzActionEnumId: "AUTHZA_ALL"
+            })
+            make("mantle.party.Party", {partyId: MEMBER, partyTypeEnumId: "PtyPerson"})
+            make("mantle.party.Person", {partyId: MEMBER, firstName: "Member", lastName: "Wp Spec"})
+            make("moqui.security.UserAccount", {
+                userId: MEMBER,
+                username: MEMBER.toLowerCase(),
+                partyId: MEMBER,
+                currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+                passwordHashType: "SHA"
+            })
+            make("moqui.security.UserGroupMember", {userGroupId: "SPEC_WP_MEMBER_G", userId: MEMBER, fromDate: 0})
+            make("mantle.party.PartyRelationship", {
+                relationshipTypeEnumId: "PrtEmployee",
+                fromPartyId: MEMBER,
+                fromRoleTypeId: "Employee",
+                toPartyId: ORG,
+                toRoleTypeId: "OrgInternal",
+                fromDate: 0
+            })
+            const from = new Date(Date.now() - 20 * DAY)
+            make("mantle.work.time.Timesheet", {
+                timesheetId: "SPEC_WP_MSHEET",
+                partyId: MEMBER,
+                statusId: "TmshApproved",
+                fromDate: from,
+                thruDate: new Date(Number(from) + 7 * DAY)
+            })
+            make("mantle.work.time.TimeEntry", {
+                timeEntryId: "SPEC_WP_TE_MEMBER",
+                timesheetId: "SPEC_WP_MSHEET",
+                partyId: MEMBER,
+                workEffortId: TASK,
+                clientPartyId: CLIENT,
+                rateTypeEnumId: "RatpStandard",
+                fromDate: from,
+                thruDate: new Date(Number(from) + 2 * 3600000),
+                hours: 2
+            })
+            // a second project of the organization with only the Work user's approved, unbilled time
+            make("mantle.work.effort.WorkEffort", {
+                workEffortId: "SPEC_WP_PRJ2",
+                workEffortTypeEnumId: "WetProject",
+                workEffortName: "Wp spec second project",
+                statusId: "WeInProgress",
+                visibilityEnumId: "WevWorkGroup",
+                ownerPartyId: ORG
+            })
+            const sheetFrom = new Date(Date.now() - 30 * DAY)
+            make("mantle.work.time.TimeEntry", {
+                timeEntryId: "SPEC_WP_TE_PRJ2",
+                timesheetId: SHEET,
+                partyId: WORK,
+                workEffortId: "SPEC_WP_PRJ2",
+                clientPartyId: CLIENT,
+                rateTypeEnumId: "RatpStandard",
+                fromDate: sheetFrom,
+                thruDate: new Date(Number(sheetFrom) + 3600000),
+                hours: 1,
+                clientHourRate: 100
+            })
+        })
+        // as the screen calls them, under its authorization
+        const asScreen = (userId, run) =>
+            asUser(userId, () => ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Project.xml", run))
+        const queues = () => ec.resource.script("component://mr-marble/template/work/WorkQueues.js")
+        // the projects the To bill queue finds: the member's own time only, the manager's everyone's
+        const toBill = money =>
+            sys(() =>
+                Array.from(
+                    ec.entity
+                        .find("mantle.work.effort.WorkEffort")
+                        .condition("workEffortId", "in", [PROJECT, "SPEC_WP_PRJ2"])
+                        .condition(queues().unbilledCondition({readyToBill: "true"}, money))
+                        .list()
+                )
+                    .map(row => row.workEffortId)
+                    .sort()
+            )
+        const member = asScreen(MEMBER, () => {
+            const money = queues().managesMoney()
+            return {money, row: queues().projectUnbilled(PROJECT, money), found: toBill(money)}
+        })
+        const manager = asScreen(WORK, () => {
+            const money = queues().managesMoney()
+            return {money, row: queues().projectUnbilled(PROJECT, money), found: toBill(money)}
+        })
+        return {member, manager}
+    },
+    then({member, manager}) {
+        member.money == false
+        member.row.hours == 2 && member.row.readyHours == 2
+        manager.money == true
+        manager.row.hours == 3 && manager.row.readyHours == 3
+        JSON.stringify(member.found) == JSON.stringify([PROJECT])
+        JSON.stringify(manager.found) == JSON.stringify([PROJECT, "SPEC_WP_PRJ2"])
     }
 })

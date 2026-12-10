@@ -35,8 +35,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="shipShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
     <transition-include name="recordTracking" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
     <transition-include name="unshipShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
-    <transition name="cancelShipment"><service-call name="mantle.shipment.ShipmentServices.cancel#Shipment"/>
-        <default-response url="."/></transition>
+    <!-- Mantle's cancel#Shipment (template/shipment/ShipmentShip.xml): a shipped one only with SHIPMENT_UNSHIP -->
+    <transition-include name="cancelShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
 
     <transition name="updateItem"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentItem"/>
         <default-response url="."/></transition>
@@ -155,7 +155,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container-row><row-col md="6">
             <container-box><box-header title="Pack Shipment ${shipmentId}"/><box-toolbar>
                 <container-dialog id="CancelDialog" button-text="Cancel" type="danger"
-                        condition="!(['ShipDelivered', 'ShipRejected', 'ShipCancelled'].includes(shipment.statusId))">
+                        condition="!(['ShipDelivered', 'ShipRejected', 'ShipCancelled'].includes(shipment.statusId)) &amp;&amp; (shipment.statusId != 'ShipShipped' || ec.user.hasPermission('SHIPMENT_UNSHIP'))">
                     <label text="Invoices associated with this shipment will be CANCELLED: ${invoiceIdSet.join(', ')}"
                             condition="isOutgoing &amp;&amp; invoiceIdSet?.length" type="p" style="text-danger"/>
                     <label text="Invoices (found ${invoiceIdSet.length} associated with this shipment) will not be changed, must be cancelled manually"

@@ -9,7 +9,9 @@
 const FULL = "SPEC_MA_FULL",
     LEGACY = "SPEC_MA_LEGACY",
     SELL = "SPEC_MA_SELL",
+    BUY = "SPEC_MA_BUY",
     STOCK = "SPEC_MA_STOCK",
+    SETUP = "SPEC_MA_SETUP",
     NONE = "SPEC_MA_NONE"
 // two internal organizations, the Full user an agent of the first, and an order of each
 const ORG_A = "SPEC_MA_ORG_A",
@@ -90,7 +92,9 @@ spec({
             [FULL, "MarbleErpFull"],
             [LEGACY, "MarbleErpAdmin"],
             [SELL, "MarbleErpSell"],
+            [BUY, "MarbleErpBuy"],
             [STOCK, "MarbleErpStock"],
+            [SETUP, "MarbleErpSetup"],
             [NONE, null]
         ]) {
             make("mantle.party.Party", {partyId: userId, partyTypeEnumId: "PtyPerson"})
@@ -104,6 +108,18 @@ spec({
             })
             if (userGroupId) make("moqui.security.UserGroupMember", {userGroupId, userId, fromDate: 0})
         }
+        // a saved find of Find Order of the Full user's own, a pin on the home
+        make("moqui.screen.form.FormListFind", {
+            formListFindId: "SPEC_MA_FIND",
+            description: "SPECMA placed",
+            formLocation: "component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList"
+        })
+        make("moqui.screen.form.FormListFindField", {
+            formListFindId: "SPEC_MA_FIND",
+            fieldName: "partStatusId",
+            fieldValue: "OrderPlaced"
+        })
+        make("moqui.screen.form.FormListFindUser", {formListFindId: "SPEC_MA_FIND", userId: FULL})
         for (const org of [ORG_A, ORG_B]) {
             make("mantle.party.Party", {partyId: org, partyTypeEnumId: "PtyOrganization"})
             make("mantle.party.Organization", {partyId: org, organizationName: "Spec " + org})
@@ -247,6 +263,12 @@ feature(
             missing.join(",") == ""
             dashboard.status == 200
             dashboard.errors == ""
+            // the home's pins and recent records are the framework's widgets, read as this user
+            dashboard.output.includes('id="SavedFinds"') && dashboard.output.includes('id="RecentRecords"')
+            dashboard.output.search(/Order\/FindOrder\?[^"]*formListFindId=SPEC_MA_FIND/) >= 0
+            dashboard.output.includes("SPECMA placed")
+            // the whole app's headings and separators, which a group member's home leaves out with the areas it may not open
+            dashboard.output.includes(">Sales<") && dashboard.output.includes("Content: ")
             legacy.admin == false
             legacy.notHeld.length == 0
             legacy.dashboard.status == 200
@@ -303,6 +325,72 @@ feature(
         }
     }
 )
+
+feature("the payment gateways' services are Full's: a Setup user opens Party, not a gateway, and its update is refused", {
+    when() {
+        make("mantle.account.method.PaymentGatewayConfig", {
+            paymentGatewayConfigId: "SPEC_MA_GW",
+            paymentGatewayTypeEnumId: "PgtTest",
+            description: "Spec gateway",
+            authorizeServiceName: "mantle.account.PaymentTestServices.alwaysApprove#PaymentAuthorization"
+        })
+        const update = (userId, authorizeServiceName) =>
+            asUser(userId, () => {
+                const out = ec.screen
+                    .makeTest()
+                    .rootScreen(root)
+                    .render(
+                        "Gateway/Payment/EditPaymentGateway/updatePaymentGatewayConfig",
+                        {paymentGatewayConfigId: "SPEC_MA_GW", authorizeServiceName},
+                        "post"
+                    )
+                const errors =
+                    Array.from(out.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
+                ec.message.clearErrors()
+                return errors
+            })
+        const service = () =>
+            system(
+                () =>
+                    ec.entity
+                        .find("mantle.account.method.PaymentGatewayConfig")
+                        .condition("paymentGatewayConfigId", "SPEC_MA_GW")
+                        .useCache(false)
+                        .one().authorizeServiceName
+            )
+        const setupUpdate = update(SETUP, "spec.Any#Service")
+        const afterSetup = service()
+        return {
+            party: asUser(SETUP, () => permitted("Party")),
+            gateway: asUser(SETUP, () => permitted("Gateway")),
+            setupUpdate,
+            afterSetup
+        }
+    },
+    then({party, gateway, setupUpdate, afterSetup}) {
+        party
+        !gateway
+        setupUpdate.includes("not authorized")
+        afterSetup == "mantle.account.PaymentTestServices.alwaysApprove#PaymentAuthorization"
+    }
+})
+
+// Buy opens the Return screens for the supplier returns it makes from a purchase order (round 2's validation); what it may
+// do to a return is Mantle's, by its side (SUPPLIER_RETURN_AUTHORIZE for a supplier return)
+feature("a MarbleErpBuy user opens orders, suppliers and returns, and is refused Sell's customers", {
+    when() {
+        return asUser(BUY, () => ({
+            order: permitted("Order"),
+            supplier: permitted("Supplier"),
+            returns: permitted("Return"),
+            customer: permitted("Customer")
+        }))
+    },
+    then({order, supplier, returns, customer}) {
+        order && supplier && returns
+        !customer
+    }
+})
 
 feature("a MarbleErpSell user opens Sell's areas and is refused a Money screen", {
     when() {

@@ -23,7 +23,10 @@ along with this software (see the LICENSE.md file). If not, see
       (record#ManualTracking);
     - unshipShipment: Shipped back to Packed, or an outgoing shipment Delivered back to Shipped (unship#Shipment, which
       refuses the delivery of a receipt, a return or a billed receipt), only for a holder of SHIPMENT_UNSHIP, with a reason
-      (its own confirmation).
+      (its own confirmation);
+    - cancelShipment: Mantle's cancel#Shipment, which checks a person's call (a warehouse permission and the shipment's
+      facility, SHIPMENT_PACK or SHIPMENT_SHIP once packed, SHIPMENT_UNSHIP once shipped); Shipment Detail and Pack Shipment
+      hide the dialog of a shipped shipment from one without SHIPMENT_UNSHIP.
     Each form carries the operation key of its render (shipKey). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
     <transition name="shipShipment">
@@ -145,4 +148,6 @@ along with this software (see the LICENSE.md file). If not, see
             </container-dialog>
         </widgets></section>
     </widgets>
+    <transition name="cancelShipment"><service-call name="mantle.shipment.ShipmentServices.cancel#Shipment"/>
+        <default-response url="."/><error-response url="."/></transition>
 </screen>

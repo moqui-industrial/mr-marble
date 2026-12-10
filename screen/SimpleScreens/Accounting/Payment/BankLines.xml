@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A bank's lines under Accounting (MR-Upgrade §11, "Bank lines"): the Money group's path to them, as Bank Files is to a
+    bank's payment files, since Party › Payment Method › Transactions is under Setup's Party area. With no payment method, the
+    bank accounts of the user's organizations that pass Mantle's check#BankAccess read, to choose one; with one, the lines of
+    template/account/BankLines.xml, every request that names it passing PaymentMethodFiles.js requireRead (check#BankAccess
+    read in the bank account's organization) first. A line, an upload, a reconciliation and a not-reconciled mark are a
+    person's call that Mantle checks for bank reconciliation in that organization. Setup, which has no Accounting, is
+    refused the screen. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Bank Lines" default-menu-include="false">
+
+    <parameter name="paymentMethodId"/>
+
+    <always-actions>
+        <if condition="paymentMethodId">
+            <script>ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js').requireRead(paymentMethodId)</script>
+            <!-- what the lines read: the bank account, and its owner as the Party screen has it -->
+            <entity-find-one entity-name="mantle.account.method.PaymentMethod" value-field="paymentMethod"/>
+            <set field="partyId" from="paymentMethod?.ownerPartyId"/>
+        </if>
+    </always-actions>
+
+    <!-- a line's New Payment dialog, the Party screen's -->
+    <subscreens>
+        <subscreens-item name="CreatePayment" menu-include="false"
+                location="component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/PaymentMethodTrans/CreatePayment.xml"/>
+    </subscreens>
+
+    <transition-include name="findPayment" location="component://mr-marble/template/account/BankLines.xml"/>
+    <transition-include name="editPayment" location="component://mr-marble/template/account/BankLines.xml"/>
+    <transition-include name="editTransaction" location="component://mr-marble/template/account/BankLines.xml"/>
+    <transition-include name="findTransactionEntry" location="component://mr-marble/template/account/BankLines.xml"/>
+    <transition-include name="createPaymentMethodTrans" location="component://mr-marble/template/account/BankLines.xml"/>
+    <transition-include name="updatePaymentMethodTrans" location="component://mr-marble/template/account/BankLines.xml"/>
+    <transition-include name="matchReconcile" location="component://mr-marble/template/account/BankLines.xml"/>
+    <transition-include name="bankLineCandidates" location="component://mr-marble/template/account/BankLines.xml"/>
+    <transition-include name="reconcileLine" location="component://mr-marble/template/account/BankLines.xml"/>
+    <transition-include name="unreconcile" location="component://mr-marble/template/account/BankLines.xml"/>
+    <transition-include name="noReconcile" location="component://mr-marble/template/account/BankLines.xml"/>
+    <transition-include name="uploadOfxVersion1" location="component://mr-marble/template/account/BankLines.xml"/>
+    <transition-include name="uploadBaiVersion2" location="component://mr-marble/template/account/BankLines.xml"/>
+
+    <actions>
+        <if condition="paymentMethodId"><then>
+            <entity-find-one entity-name="mantle.party.PartyDetail" value-field="ownerDetail">
+                <field-map field-name="partyId" from="paymentMethod?.ownerPartyId"/></entity-find-one>
+        </then><else>
+            <set field="bankAccountList" from="ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js')
+                .bankAccountChoices('mantle.account.method.PaymentMethodTrans')"/>
+        </else></if>
+    </actions>
+    <widgets>
+        <section name="BankAccountChoice" condition="!paymentMethodId"><widgets>
+            <label text="Bank lines" type="h5" style="m-record-band"/>
+            <form-list name="BankAccountList" list="bankAccountList" skip-form="true" paginate="false" row-open-field="paymentMethodId">
+                <field name="paymentMethodId"><default-field title="Bank account">
+                    <link url="." text="${description}" link-type="anchor" parameter-map="{paymentMethodId:paymentMethodId}"/></default-field></field>
+                <field name="ownerText"><default-field title="Organization"><display/></default-field></field>
+                <field name="count" align="right"><default-field title="Lines"><display/></default-field></field>
+            </form-list>
+        </widgets></section>
+        <section name="BankLinesOfAccount" condition="paymentMethodId"><widgets>
+            <context record-entity="mantle.account.method.PaymentMethod" record-id="${paymentMethodId}" title="Bank lines ${paymentMethod?.description || paymentMethodId}"/>
+            <label text="Bank lines · ${paymentMethod?.description || paymentMethodId}${ownerDetail ? ' · ' + ec.resource.expand('PartyNameTemplate', '', ownerDetail) : ''}"
+                    type="h5" style="m-record-band"/>
+            <link url="." text="Other bank accounts" link-type="anchor" parameter-map="{paymentMethodId:''}"/>
+            <section-include name="BankLinesSection" location="component://mr-marble/template/account/BankLines.xml"/>
+        </widgets></section>
+    </widgets>
+</screen>

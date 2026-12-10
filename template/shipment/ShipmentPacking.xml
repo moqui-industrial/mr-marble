@@ -22,6 +22,7 @@ along with this software (see the LICENSE.md file). If not, see
     - requestLabels: the labels of the packages bought through the shipment's gateway for the rate chosen, request#PackageLabels:
       each package's request is recorded before it is sent, so a timeout leaves it to be asked about, never bought twice;
     - refundLabels: the labels voided before the shipment ships, refund#PackageLabels;
+    - ReturnLabelsSection: the return labels of every package at once, requestLabels with returnLabels Y;
     - reopenPackage: a package's contents taken back off a packed shipment that has not shipped, with a reason (its own
       confirmation), reopen#ShipmentPackage (a finalized invoice keeps the package closed).
     Each answer is reported by package, with Mantle's reason codes. -->
@@ -32,8 +33,10 @@ along with this software (see the LICENSE.md file). If not, see
                     in-map="{operationKey:(packageAction || 'update') + ':' + operationKey, shipmentId:shipmentId,
                         action:packageAction || 'update', shipmentPackageSeqId:shipmentPackageSeqId,
                         shipmentBoxTypeId:shipmentBoxTypeId || null, weight:weight || null, weightUomId:weightUomId || null}"/>
+            <!-- the weight's unit by its description (lb), not its id (WT_lb) -->
+            <set field="packageWeightUom" from="edited.result.weightUomId ? ec.entity.find('moqui.basic.Uom').condition('uomId', edited.result.weightUomId).useCache(true).one() : null"/>
             <message type="success">Package ${shipmentPackageSeqId}${edited.result.weight ? ': ' + edited.result.weight + ' ' +
-                    (edited.result.weightUomId || '') : ''}</message>
+                    (packageWeightUom?.abbreviation || packageWeightUom?.description || edited.result.weightUomId || '') : ''}</message>
             <iterate list="edited.result.warnings || []" entry="warning"><message type="warning">${warning.message || warning}</message></iterate>
         </actions>
         <default-response url="."/><error-response url="."/>
@@ -123,6 +126,25 @@ along with this software (see the LICENSE.md file). If not, see
                         <list-options list="shipmentPackageList" key="${shipmentPackageSeqId}" text="${shipmentPackageSeqId}"/>
                     </drop-down></default-field></field>
                     <field name="submitButton"><default-field title="Refund"><submit confirmation="Void these labels with the carrier?"/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </widgets></section>
+
+        <!-- the return labels of the whole shipment, every package's at once (request#PackageLabels with returnLabels Y and no
+            package), on a packed outgoing shipment whose labels are bought and a package of which has no return label -->
+        <section name="ReturnLabelsSection"><actions>
+            <set field="returnLabelsMissing" from="Array.from(packageRouteSegList || []).some(row =&gt; (row.gatewayLabelId || row.labelUrl || row.trackingCode)
+                    &amp;&amp; !(row.returnTrackingCode || row.returnGatewayLabelId || row.returnLabelUrl))"/>
+            <set field="returnLabelKey" from="'retlabels-' + ec.user.randomString(24)"/>
+        </actions><widgets>
+            <container-dialog id="ReturnLabelsDialog" button-text="Return Labels"
+                    condition="isOutgoing &amp;&amp; shippingGatewayConfigId &amp;&amp; shipment.statusId == 'ShipPacked' &amp;&amp; hasAnyLabels &amp;&amp; returnLabelsMissing">
+                <label text="Buys a return label for each package of the shipment that has none, from the shipment's carrier." type="p"/>
+                <form-single name="ReturnLabelsForm" transition="requestLabels">
+                    <field name="shipmentId"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="returnLabelKey"><default-field><hidden/></default-field></field>
+                    <field name="returnLabels" from="'Y'"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Buy return labels"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
         </widgets></section>

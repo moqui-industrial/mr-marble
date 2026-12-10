@@ -64,8 +64,8 @@ Every action of a record screen is a button with its key on it. Press the key wi
 field: a link is followed, a dialog opens, and an action that cannot be taken back asks first, as a click would. A
 capital is the letter with Shift. Inside an open dialog its own keys act. The browser's `?` lists them under "This
 screen"; the terminal shows them on the key line (`h=Hold`), in F1, and first in F10. Plain HTML (`/apps/marble`) gives
-them to the browser as access keys. A status bar's buttons have keys too (Edit Invoice's Approve and Finalize, Edit
-Payment's Validate).
+them to the browser as access keys. A status bar's buttons have keys too (Order Detail's Place, Approve and Send, Edit
+Invoice's Approve and Finalize, Edit Payment's Validate), and ask first where their clicks do.
 
 One letter is one action, the same on every record that has it. These letters mean the same everywhere in Marble:
 
@@ -80,13 +80,13 @@ One letter is one action, the same on every record that has it. These letters me
 | `r` | Release a hold | Release (order, bill), Release hold (asset), Release credit hold (customer), Resume (production order) |
 | `p` | PDF or print | PDF (order, invoice), Statement PDF, Check PDF, RMA, Pick |
 | `l` | Email | Email (order), Past due email (invoice), Email RMA (return) |
-| `S` | Send | Send (invoice, quote), Sent (order), Deliver (payment) |
+| `S` | Send | Send (invoice, quote, a purchase order to its supplier), Deliver (payment) |
 | `i` | Invoice from it | Invoice (order), Draft bill (receipt), Bill project |
 | `d` | Ship | Shipment (order), Ship (shipment) |
 | `w` | Receive | Receive (order), Receive all (receipt), Open receipt (Receive Purchase) |
 | `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview) |
 | `R` | Reverse | Reverse (transaction), Refund (payment), Credit memo (invoice) |
-| `E` | Edit | Edit (quote, asset, facility, BOM, run, task), Correct description (posted transaction) |
+| `E` | Edit | Edit (quote, asset, facility, BOM, run, task, shipment header), Correct description (posted transaction) |
 | `L` | Add line | Add line (invoice, transaction, budget) |
 | `J` | Adjust | Adjust (invoice), Adjust stock (asset) |
 | `y` | Clone | Clone (order, product, store, task, project) |
@@ -99,7 +99,7 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `b` | New bill | Pack (the Pack screen) | New supplier price | |
 | `m` | Propose change (order) | Move (asset) | | Assign to me |
 | `q` | Quick items (order) | Quarantine (asset) | | |
-| `t` | | Tracking (shipment) | | Timer |
+| `t` | Return label (return) | Tracking (shipment) | | Timer |
 | `B` | Buying profile (supplier) | Rates & Labels (pack) | | |
 | `C` | Close remainder (return), Close year (period) | Complete (pack, production order) | | |
 | `D` | Find duplicates (party) | Un-ship, Un-deliver (shipment) | | Set due |
@@ -191,5 +191,6 @@ all of your organizations. In the terminal, Enter on a row chooses it.
 
 ## Home
 
-The Marble home (`g d`) lists your saved finds of Marble's lists above the flow map; each opens its list with the find.
-Save a find from a list's Find Options.
+The Marble home (`g d`) lists your saved finds of Marble's lists, each with the count of rows it finds for you, and the
+records you last opened in Marble, in the browser or the terminal, above the flow map. A pin opens its list with the find,
+a record its screen; a record you may no longer see is left out. Save a find from a list's Find Options.

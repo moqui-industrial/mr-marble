@@ -54,12 +54,12 @@ it is the palette's results page and was in no group.
 | Menu group | Entries (artifact group) |
 | --- | --- |
 | Sell | Order (`SimpleScreensOrder`, shared with Buy), Customer, Return, ProductStore |
-| Buy | Order, Supplier |
+| Buy | Order, Supplier, Return (the supplier returns it makes; round 2) |
 | Stock | Asset, Facility, Shipment, Shipping; the handheld app (`SimpleHhWh`) |
 | Make | Manufacturing |
 | Money | Accounting |
 | Work | Project, Task, Request, HumanRes, Wiki, Survey |
-| Setup | Catalog, Party, Gateway (not in the menu) |
+| Setup | Catalog, Party (the gateways, not in the menu, are Full's since round 2: impl-r2-val-b) |
 | Reports (a menu group of phase 1, plan/impl-shell.md) | QuickViewReport (Custom Reports, every group's) and SimpleReport (Report Builder, Full only), below |
 | Every group (`MarbleErpApp`) | dashboard, QuickSearch, QuickViewReport (Custom Reports) |
 | Full only | SimpleReport (Report Builder): it reads any entity, so no menu group opens it |
@@ -76,7 +76,7 @@ permissions they name) and the services MR-Upgrade §6 names for its area, with 
   `RETURN_EXCEPTION_APPROVE`, `PRICE_VIEW`, `PRODUCT_CATALOG_VIEW`, `COMMERCE_VIEW`, `COMMERCE_STORE_EDIT`,
   `COMMERCE_PROMOTION_EDIT`.
 - Buy: `ORDER_APPROVE`, `PURCHASE_ORDER_EDIT`, `PURCHASE_ORDER_APPROVE`, `PURCHASE_APPROVE`, `PURCHASE_HOLD_RELEASE`,
-  `SUPPLIER_PROFILE_EDIT`, `SUPPLIER_SCORECARD_EDIT`, `SUPPLIER_PRICE_VIEW`, `PAYABLE_IMPORT`, `RETURN_AUTHORIZE`,
+  `SUPPLIER_PROFILE_EDIT`, `SUPPLIER_SCORECARD_EDIT`, `SUPPLIER_PRICE_VIEW`, `PAYABLE_IMPORT`, `SUPPLIER_RETURN_AUTHORIZE` (`RETURN_AUTHORIZE` until Dec 9, round 2),
   `PRICE_VIEW`, `PRODUCT_CATALOG_VIEW`.
 - Stock: `FACILITY_EDIT`, `STOCK_RECEIVE`, `_MOVE`, `_ADJUST`, `_ISSUE`, `_COUNT`, `_COUNT_REVIEW`, `_POLICY_MANAGE`,
   `_POLICY_PLAN`, `LOT_EXPIRY_EXTEND`, `SHIPMENT_PICK`, `_PACK`, `_SHIP`, `_LOAD_EDIT`, `SHIPPING_CARRIER_EDIT`,

@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A bank's payment files under Accounting (MR-Upgrade §11, "Money group and bank files"): the Money group's path to them,
+    which the Party screens above Party › Payment Method › Files are not (they read the payment method with no grant of
+    Money's). With no payment method, the bank accounts of the user's organizations that pass Mantle's check#BankAccess, to
+    choose one; with one, the files of template/account/PaymentMethodFiles.xml, behind the same checks: every request that
+    names a payment method (the screen's, each transition's and the list's own, actions/FileList) first passes
+    PaymentMethodFiles.js requireRead (check#BankAccess read for the bank account's organization); a request with none is the
+    choice, where a file's send, cancel and download are refused by fileOf (they need payment run approval and a file of
+    the named bank account) and the list finds no file. Setup, which has no Accounting, is denied the screen as well
+    (MarbleBankFiles, data/ZmeMarbleErpSetupPermissionData.xml). -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Bank Files" default-menu-include="false">
+
+    <parameter name="paymentMethodId"/>
+    <parameter name="paymentMethodFileId"/>
+
+    <always-actions>
+        <if condition="paymentMethodId">
+            <script>ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js').requireRead(paymentMethodId)</script>
+            <!-- here, not in actions, as the list's own request (actions/FileList) runs its row-actions without the screen's actions -->
+            <entity-find entity-name="mantle.account.method.PaymentMethodFileType" list="allMethodFileTypeList">
+                <econdition field-name="paymentMethodId"/></entity-find>
+        </if>
+    </always-actions>
+
+    <transition-include name="findPayment" location="component://mr-marble/template/account/PaymentMethodFiles.xml"/>
+    <transition-include name="generateNachaFile" location="component://mr-marble/template/account/PaymentMethodFiles.xml"/>
+    <transition-include name="generatePosPayFile" location="component://mr-marble/template/account/PaymentMethodFiles.xml"/>
+    <transition-include name="sendSystemMessage" location="component://mr-marble/template/account/PaymentMethodFiles.xml"/>
+    <transition-include name="cancelFile" location="component://mr-marble/template/account/PaymentMethodFiles.xml"/>
+    <transition-include name="downloadFileText" location="component://mr-marble/template/account/PaymentMethodFiles.xml"/>
+
+    <actions>
+        <if condition="paymentMethodId"><then>
+            <entity-find-one entity-name="mantle.account.method.PaymentMethod" value-field="paymentMethod"/>
+            <entity-find-one entity-name="mantle.party.PartyDetail" value-field="ownerDetail">
+                <field-map field-name="partyId" from="paymentMethod?.ownerPartyId"/></entity-find-one>
+        </then><else>
+            <!-- the bank accounts of internal organizations the user may read the bank lines of (check#BankAccess read) -->
+            <set field="bankAccountList" from="ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js')
+                .bankAccountChoices('mantle.account.method.PaymentMethodFile')"/>
+        </else></if>
+    </actions>
+    <widgets>
+        <section name="BankAccountChoice" condition="!paymentMethodId"><widgets>
+            <label text="Bank files" type="h5" style="m-record-band"/>
+            <form-list name="BankAccountList" list="bankAccountList" skip-form="true" paginate="false" row-open-field="paymentMethodId">
+                <field name="paymentMethodId"><default-field title="Bank account">
+                    <link url="." text="${description}" link-type="anchor" parameter-map="{paymentMethodId:paymentMethodId}"/></default-field></field>
+                <field name="ownerText"><default-field title="Organization"><display/></default-field></field>
+                <field name="count" align="right"><default-field title="Files"><display/></default-field></field>
+            </form-list>
+        </widgets></section>
+        <section name="BankFilesOfAccount" condition="paymentMethodId"><widgets>
+            <context record-entity="mantle.account.method.PaymentMethod" record-id="${paymentMethodId}" title="Bank files ${paymentMethod?.description || paymentMethodId}"/>
+            <label text="Bank files · ${paymentMethod?.description || paymentMethodId}${ownerDetail ? ' · ' + ec.resource.expand('PartyNameTemplate', '', ownerDetail) : ''}"
+                    type="h5" style="m-record-band"/>
+            <link url="." text="Other bank accounts" link-type="anchor" parameter-map="{paymentMethodId:''}"/>
+            <section-include name="PaymentMethodFilesSection" location="component://mr-marble/template/account/PaymentMethodFiles.xml"/>
+        </widgets></section>
+    </widgets>
+</screen>

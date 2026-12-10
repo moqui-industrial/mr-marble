@@ -144,12 +144,13 @@ along with this software (see the LICENSE.md file). If not, see
 
             <form-list name="ReturnItemList" list="returnItemList" transition="updateReturnItem" select-columns="true" paginate="false">
                 <row-actions>
-                    <!-- a customer return's top line while open; a supplier return's while it is not yet received -->
-                    <set field="itemChangeable" from="customerLines ? policyLines &amp;&amp; !parentItemSeqId
-                        : ['ReturnCreated', 'ReturnRequested', 'ReturnApproved'].includes(statusId)"/>
-                    <set field="itemStrictChangeable" from="!customerLines &amp;&amp; ['ReturnCreated', 'ReturnRequested'].includes(statusId)"/>
-                    <set field="itemDeletable" from="customerLines ? itemChangeable
-                        : ['ReturnCreated', 'ReturnRequested', 'ReturnCancelled'].includes(statusId)"/>
+                    <!-- a customer return's top line while open; a supplier return's while it is not yet received; neither for a
+                        user of the other side (Edit Return's sideActor: Buy on a customer return) -->
+                    <set field="itemChangeable" from="sideActor !== false &amp;&amp; (customerLines ? policyLines &amp;&amp; !parentItemSeqId
+                        : ['ReturnCreated', 'ReturnRequested', 'ReturnApproved'].includes(statusId))"/>
+                    <set field="itemStrictChangeable" from="sideActor !== false &amp;&amp; !customerLines &amp;&amp; ['ReturnCreated', 'ReturnRequested'].includes(statusId)"/>
+                    <set field="itemDeletable" from="sideActor !== false &amp;&amp; (customerLines ? itemChangeable
+                        : ['ReturnCreated', 'ReturnRequested', 'ReturnCancelled'].includes(statusId))"/>
 
                     <if condition="finAccountTransId">
                         <entity-find-one entity-name="mantle.account.financial.FinancialAccountTrans" value-field="finAccountTrans"/>
