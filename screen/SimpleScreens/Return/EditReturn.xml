@@ -164,17 +164,22 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="settleShown" from="!!settlement?.previewVersion &amp;&amp; !['RETURN_SETTLEMENT_OFF', 'NOTHING_TO_SETTLE'].includes(settlement.reasonCode)"/>
         <set field="settleLineList" from="Array.from(settlement?.lineRows ?? [])"/>
 
-        <!-- what the user may do here; Mantle checks each again -->
+        <!-- what the user may do here; Mantle checks each again. A return's actions are its side's: a customer return's for
+            a holder of RETURN_AUTHORIZE or SUPPORT_CASE_EDIT, a supplier return's for a holder of SUPPLIER_RETURN_AUTHORIZE
+            (Buy opens customer returns but acts on none of them) -->
+        <set field="sideAuthorize" from="customerReturn ? 'RETURN_AUTHORIZE' : 'SUPPLIER_RETURN_AUTHORIZE'"/>
+        <set field="sideActor" from="ec.user.hasPermission(sideAuthorize) || (customerReturn &amp;&amp; ec.user.hasPermission('SUPPORT_CASE_EDIT'))"/>
         <set field="isOpen" from="['ReturnCreated', 'ReturnRequested'].includes(statusId)"/>
-        <set field="canAuthorize" from="isOpen &amp;&amp; returnItemList.length &gt; 0 &amp;&amp; ec.user.hasPermission('RETURN_AUTHORIZE')"/>
+        <set field="canAuthorize" from="isOpen &amp;&amp; returnItemList.length &gt; 0 &amp;&amp; ec.user.hasPermission(sideAuthorize)"/>
         <set field="canDecideException" from="customerReturn &amp;&amp; isOpen &amp;&amp; evaluation?.outcome == 'ExceptionRequired'
             &amp;&amp; ec.user.hasPermission('RETURN_EXCEPTION_APPROVE')"/>
-        <set field="canCancel" from="['ReturnCreated', 'ReturnRequested', 'ReturnApproved'].includes(statusId) &amp;&amp; !effects.length"/>
+        <set field="canCancel" from="sideActor &amp;&amp; ['ReturnCreated', 'ReturnRequested', 'ReturnApproved'].includes(statusId) &amp;&amp; !effects.length"/>
         <set field="canCloseRemainder" from="customerReturn &amp;&amp; ['ReturnApproved', 'ReturnShipped'].includes(statusId)
             &amp;&amp; ec.user.hasPermission('RETURN_AUTHORIZE')"/>
-        <set field="rmaAuthorized" from="customerReturn &amp;&amp; ['ReturnApproved', 'ReturnShipped', 'ReturnReceived', 'ReturnManResp',
+        <set field="rmaAuthorized" from="customerReturn &amp;&amp; sideActor &amp;&amp; ['ReturnApproved', 'ReturnShipped', 'ReturnReceived', 'ReturnManResp',
             'ReturnCompleted'].includes(statusId)"/>
-        <set field="statusMoves" from="statusId == 'ReturnCreated' ? ['ReturnRequested'] : []"/>
+        <set field="statusMoves" from="sideActor &amp;&amp; statusId == 'ReturnCreated' ? ['ReturnRequested'] : []"/>
+        <set field="settleShown" from="settleShown &amp;&amp; sideActor"/>
         <set field="returnKind" from="customerReturn ? 'Customer return' : (isVendorOrgInternal ? 'Return' : 'Supplier return')"/>
     </actions>
     <widgets>
@@ -279,7 +284,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- the return label: one for the whole return, on its return shipment (Mantle's request#ReturnLabel) -->
             <container-dialog id="ReturnLabelDialog" button-text="Return label" shortcut="t"
                     condition="customerReturn &amp;&amp; ['ReturnApproved', 'ReturnShipped'].includes(statusId) &amp;&amp;
-                        (ec.user.hasPermission('SHIPMENT_SHIP') || ec.user.hasPermission('RETURN_AUTHORIZE'))">
+                        (ec.user.hasPermission('SHIPMENT_SHIP') || sideActor)">
                 <label type="p" text="One package for the whole return, on its return shipment; its label is bought from the return's carrier."/>
                 <form-single name="ReturnLabel" transition="requestReturnLabel">
                     <field name="returnId"><default-field><hidden/></default-field></field>
@@ -449,7 +454,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="supplierRmaId"><conditional-field title="Supplier RMA" condition="!customerReturn"><display/></conditional-field>
                 <default-field><ignored/></default-field></field>
 
-            <field name="submitButton"><conditional-field title="Update" condition="returnChangeable">
+            <field name="submitButton"><conditional-field title="Update" condition="returnChangeable &amp;&amp; sideActor">
                 <submit/></conditional-field><default-field><ignored/></default-field></field>
 
             <field-layout>
