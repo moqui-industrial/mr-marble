@@ -44,6 +44,16 @@ function internalOrgIds() {
     return ids
 }
 
+// The kind of order a find lists when none is chosen: a user who works one side only (Sell: sales, Buy: purchases, by the
+// edit and approve permissions of each side, as Order Detail's actions) finds that side's; one who works both, or neither,
+// every order. The queues shown are the ones shared with the user's groups (ListFind.sharedWithUser).
+function defaultType() {
+    const holds = list => list.some(permission => ec.user.hasPermission(permission))
+    const sales = holds(["SALES_ORDER_EDIT", "SALES_ORDER_APPROVE"])
+    const purchase = holds(["PURCHASE_ORDER_EDIT", "PURCHASE_ORDER_APPROVE"])
+    return sales && !purchase ? "Sales" : purchase && !sales ? "Purchase" : "Any"
+}
+
 // A row's kind and other party: a purchase order when the customer is one of ours and the vendor is not
 function rowKind(vendorPartyId, customerPartyId, orderPurposeEnumId, placedDate) {
     const internal = internalOrgIds()
@@ -152,7 +162,7 @@ function queueFind(formListFindId) {
         skipFields: SKIP_FIELDS,
         keyFields: "orderId,orderPartSeqId",
         more(p, find) {
-            const type = String(p.orderType ?? "").toLowerCase()
+            const type = String(p.orderType || defaultType()).toLowerCase()
             if (type === "sales") find = find.condition("vendorRoleTypeId", "OrgInternal")
             if (type === "purchase") find = find.condition("customerRoleTypeId", "OrgInternal")
             return find.condition(condition(p))
@@ -183,4 +193,4 @@ function queueLinks(activeFindId) {
     return listFind.queueLinks(QUEUES, activeFindId, queueCount, {cacheName: "FindOrder"})
 }
 
-;({QUEUES, internalOrgIds, rowKind, notBilledOrderIds, condition, queueFind, queueCount, queueLinks})
+;({QUEUES, defaultType, internalOrgIds, rowKind, notBilledOrderIds, condition, queueFind, queueCount, queueLinks})

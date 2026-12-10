@@ -88,16 +88,39 @@ function queueFind(entityName, formListFindId, {skipFields = "", keyFields, more
     return keyFields ? find.selectField(keyFields).distinct(true) : find
 }
 
+// Whether the saved find is the user's: shared with a group the user is in, or with the user; one shared with nobody is
+// everyone's. A queue of another group's work (Buy's purchase order queues for Sell) is not shown.
+function sharedWithUser(formListFindId) {
+    const groups = ec.entity
+        .find("moqui.screen.form.FormListFindUserGroup")
+        .condition("formListFindId", formListFindId)
+        .useCache(true)
+        .disableAuthz()
+        .list()
+        .map(row => row.userGroupId)
+    const users = ec.entity
+        .find("moqui.screen.form.FormListFindUser")
+        .condition("formListFindId", formListFindId)
+        .useCache(true)
+        .disableAuthz()
+        .list()
+        .map(row => row.userId)
+    if (!groups.length && !users.length) return true
+    // the deprecated MarbleErpAdmin holds Full's grants (data/ZmeMarbleErpSetupGroupsData.xml), so Full's queues too
+    if (groups.includes("MarbleErpFull") && ec.user.isInGroup("MarbleErpAdmin")) return true
+    return users.includes(ec.user.userId) || groups.some(userGroupId => ec.user.isInGroup(userGroupId))
+}
+
 // The key of the user's counts of a list, in the active organization
 const countKey = cacheName => [cacheName, ec.user.userId || "", ec.user.getPreference("ACTIVE_ORGANIZATION") || ""].join("|")
 
 // The queues as links, {id, label, count (null when not counted), active}; queues are {id, label, count: false to not
 // count}, countOf(id) the count of one. A queue whose saved find is not in the database (one made before its data was
-// loaded) is left out, never counted as the whole list. With options.cacheName the user's counts are kept for 60 seconds
+// loaded), or not shared with the user (sharedWithUser), is left out, never counted as the whole list. With options.cacheName the user's counts are kept for 60 seconds
 // (per user and active organization), so paging, sorting and filtering the list do not count again; the list's own
 // actions forget them (forgetCounts).
 function queueLinks(queues, activeFindId, countOf, options = {}) {
-    const present = queues.filter(queue => savedFind(queue.id) != null)
+    const present = queues.filter(queue => savedFind(queue.id) != null && sharedWithUser(queue.id))
     let counts = null
     const cache = options.cacheName ? ec.cache.getCache(COUNT_CACHE) : null
     if (cache) {
@@ -122,4 +145,15 @@ function forgetCounts(cacheName) {
     ec.cache.getCache(COUNT_CACHE).remove(countKey(cacheName))
 }
 
-;({words, likeAnywhere, savedFind, findParameters, partyIdsMatching, quickCondition, queueFind, queueLinks, forgetCounts})
+;({
+    words,
+    likeAnywhere,
+    savedFind,
+    sharedWithUser,
+    findParameters,
+    partyIdsMatching,
+    quickCondition,
+    queueFind,
+    queueLinks,
+    forgetCounts
+})

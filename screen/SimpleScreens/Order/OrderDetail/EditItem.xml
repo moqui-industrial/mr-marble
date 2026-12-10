@@ -20,10 +20,11 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="pageIndex"/>
     <parameter name="pageSize"/>
 
-    <!-- an entered price takes its reason (MR-Upgrade §6.2); the order's revision as read is the stale guard -->
-    <transition name="updateItem"><service-call name="mantle.order.OrderServices.update#OrderItem"
-                in-map="Object.assign({}, context, {requirePriceReason:true, priceSource:null})"/>
-        <default-response url=".."/></transition>
+    <!-- an entered price takes its reason (MR-Upgrade §6.2); the order's revision as read is the stale guard; a quote's line
+        through store#QuoteLine, as the row's (OrderScreens.updateLine) -->
+    <transition name="updateItem"><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').updateLine(context)</script>
+    </actions><default-response url=".."/></transition>
 
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
@@ -44,6 +45,8 @@ along with this software (see the LICENSE.md file). If not, see
 
         <entity-find entity-name="mantle.order.OrderPart" list="orderPartList">
             <econdition field-name="orderId"/><order-by field-name="orderPartSeqId"/></entity-find>
+        <!-- the line's edits only for a holder of the edit permission of the order's direction (OrderScreens.partAccess) -->
+        <set field="mayEditLine" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').partAccess(orderPart).edit"/>
     </actions>
     <widgets>
         <form-single name="EditOrderItem" transition="updateItem" map="orderItem">
@@ -159,7 +162,8 @@ along with this software (see the LICENSE.md file). If not, see
             </default-field></field>
 
 
-            <field name="submitButton"><default-field title="Update Item"><submit/></default-field></field>
+            <field name="submitButton"><conditional-field title="Update Item" condition="mayEditLine"><submit/></conditional-field>
+                <default-field title=""><display text=" "/></default-field></field>
 
             <field-layout>
                 <field-row><field-ref name="orderPartSeqId"/><field-ref name="orderItemSeqId"/></field-row>

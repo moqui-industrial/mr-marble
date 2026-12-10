@@ -1,7 +1,10 @@
 // The find lists' actions and queues as a Marble user, not an administrator (MR-Upgrade §5.3, plan/impl-lists-a.md): a
 // MarbleErpSell and MarbleErpWork member of one organization approves its order from Find Order's selection, and another
 // organization's order posted by hand answers not found and is unchanged; a request hidden from the user (an HR case,
-// SEC-DAT-98) answers not found on Find Request; a queue's count as the user leaves the other organization's order out.
+// SEC-DAT-98) answers not found on Find Request; a queue's count as the user leaves the other organization's order out; and
+// the Sell user is offered no change of the organization's purchase order on Order Detail (OrderScreens.orderAccess, which its
+// action rows, part actions, lines and status bar read), while an administrator is, and Find Order shows Sell its sales
+// orders and no purchase order queue (Order Detail is rendered once a mode elsewhere: OrderDetailActions, RecordPeek).
 // Run: ./moq test mr-marble --spec ListAccess
 const webroot = "component://webroot/screen/webroot.xml"
 // the Order area, under which the list finds (its authorization and entity filters)
@@ -12,6 +15,8 @@ const ORG_B = "SPEC_LA_ORG_B"
 const CUSTOMER = "SPEC_LA_CUST"
 const HR_CASE = "SPEC_LA_HR_CASE"
 const ORDERS = [ORG_A + "_SO", ORG_B + "_SO"]
+const SUPPLIER = "SPEC_LA_SUPP"
+const PURCHASE = ORG_A + "_PO"
 
 function sys(run) {
     const wasDisabled = ec.artifactExecution.disableAuthz()
@@ -83,6 +88,22 @@ spec({
                 statusId: "OrderPlaced"
             })
         }
+        // a purchase order of ORG_A's from an outside supplier
+        make("mantle.party.Party", {partyId: SUPPLIER, partyTypeEnumId: "PtyOrganization"})
+        make("mantle.party.Organization", {partyId: SUPPLIER, organizationName: "Spec lists supplier"})
+        make("mantle.order.OrderHeader", {
+            orderId: PURCHASE,
+            statusId: "OrderApproved",
+            entryDate: ec.user.nowTimestamp,
+            currencyUomId: "USD"
+        })
+        make("mantle.order.OrderPart", {
+            orderId: PURCHASE,
+            orderPartSeqId: "01",
+            vendorPartyId: SUPPLIER,
+            customerPartyId: ORG_A,
+            statusId: "OrderApproved"
+        })
         make("mantle.party.PartyRelationship", {
             relationshipTypeEnumId: "PrtAgent",
             fromPartyId: USER,
@@ -157,5 +178,35 @@ feature("a queue's count as the user leaves another organization's order out", {
     then({asTheUser, asAdmin}) {
         asAdmin == 2
         asTheUser == 1
+    }
+})
+
+feature("Sell is offered no change of a purchase order and finds sales orders; an administrator may change it", {
+    when() {
+        const screens = () => ec.resource.script("component://mr-marble/template/order/OrderScreens.js")
+        const parts = orderId =>
+            sys(() => Array.from(ec.entity.find("mantle.order.OrderPart").condition("orderId", orderId).list()))
+        const asTheUser = asUser(() => {
+            sys(() => ec.service.sync().name("mantle.party.PartyServices.setup#UserOrganizationInfo").call())
+            const queues = ec.resource.script("component://mr-marble/template/order/OrderQueues.js")
+            // as the order screens run them, under the Order area's authorization
+            return ec.artifactExecution.runAsUser(orderArea, () => ({
+                purchase: screens().orderAccess(parts(PURCHASE)),
+                sale: screens().orderAccess(parts(ORDERS[0])),
+                defaultType: queues.defaultType(),
+                queueIds: queues.queueLinks(null).map(queue => queue.id)
+            }))
+        })
+        return Object.assign(asTheUser, {
+            admin: sys(() => screens().orderAccess(parts(PURCHASE)))
+        })
+    },
+    then({purchase, sale, defaultType, queueIds, admin}) {
+        !purchase.act && !purchase.edit && !purchase.approve
+        sale.edit && sale.approve
+        admin.edit && admin.approve
+        defaultType == "Sales"
+        queueIds.includes("MARBLE_ORD_APPROVE") && queueIds.includes("MARBLE_QUOTE_DRAFTS")
+        !queueIds.some(id => id.startsWith("MARBLE_PO_"))
     }
 })

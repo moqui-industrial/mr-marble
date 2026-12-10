@@ -59,6 +59,38 @@ function band(orderHeader, firstPartInfo, statusText) {
     return Object.assign(kind, {text: parts.filter(Boolean).join(" · ")})
 }
 
+// What the user may do with an order by its direction, so Order Detail offers only the actions Mantle takes from them
+// (OrderBatch.js requireEdit, approve#Order): a sales part's edit is SALES_ORDER_EDIT and its approval SALES_ORDER_APPROVE or
+// ORDER_APPROVE; a purchase part's PURCHASE_ORDER_EDIT and PURCHASE_ORDER_APPROVE; a part between two internal organizations, or
+// neither, either side's. {edit, approve, act: edit or approve}; with no part, nothing.
+const SIDE_PERMISSIONS = {
+    sales: {edit: ["SALES_ORDER_EDIT"], approve: ["SALES_ORDER_APPROVE", "ORDER_APPROVE"]},
+    purchase: {edit: ["PURCHASE_ORDER_EDIT"], approve: ["PURCHASE_ORDER_APPROVE"]},
+    other: {
+        edit: ["SALES_ORDER_EDIT", "PURCHASE_ORDER_EDIT"],
+        approve: ["ORDER_APPROVE", "SALES_ORDER_APPROVE", "PURCHASE_ORDER_APPROVE"]
+    }
+}
+function partAccess(part) {
+    const vendorInternal = isInternal(part?.vendorPartyId)
+    const customerInternal = isInternal(part?.customerPartyId)
+    const side = vendorInternal && !customerInternal ? "sales" : customerInternal && !vendorInternal ? "purchase" : "other"
+    const holds = list => list.some(permission => ec.user.hasPermission(permission))
+    const edit = holds(SIDE_PERMISSIONS[side].edit)
+    const approve = holds(SIDE_PERMISSIONS[side].approve)
+    return {side, edit, approve, act: edit || approve}
+}
+// The order's: what the user may do on every part, and each part's own by its seq id
+function orderAccess(parts) {
+    const list = Array.from(parts || [])
+        .map(part => part?.orderPart ?? part)
+        .filter(Boolean)
+    const byPart = {}
+    for (const part of list) byPart[part.orderPartSeqId] = partAccess(part)
+    const all = key => list.length > 0 && list.every(part => byPart[part.orderPartSeqId][key])
+    return {edit: all("edit"), approve: all("approve"), act: all("act"), byPart}
+}
+
 // The hold types a user may place on the order (hold#Order checks them again): Manual for an order approver, Change for an
 // order change operator, Purchase on a purchase order for its buyer or approver. Credit and Payment holds are their owners'.
 function holdTypes(kind) {
@@ -669,6 +701,8 @@ function shipmentsOf(orderId) {
     formKey,
     kindOf,
     band,
+    partAccess,
+    orderAccess,
     holdTypes,
     openHolds,
     priceFrom,
