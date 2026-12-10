@@ -12,54 +12,92 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- The Find Duplicates dialog of Edit Party, Edit Customer and Edit Supplier (MR-Upgrade.md §6.5 C): the parties Mantle's
+    find#PartyDuplicates matches, one row a party, with Compare (FindDuplicates/Compare), Merge where check#PartyMerge allows it
+    and its refusal otherwise, and Not a duplicate with a comment; then the pairs marked not duplicates, each with Undo. Who may
+    mark or undo is Mantle's rule (mark# and unmark#PartyNotDuplicate, check#PartyMerge notDuplicateAllowed); the rows come from
+    template/party/PartyDuplicates.js. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" standalone="true">
 
     <parameter name="partyId" required="true"/>
 
     <transition name="mergeParties"><service-call name="mantle.party.DuplicateServices.merge#Parties"/>
-        <default-response url=".."/></transition>
+        <default-response url=".."/><error-response url=".."/></transition>
+    <transition name="markNotDuplicate">
+        <service-call name="mantle.party.DuplicateServices.mark#PartyNotDuplicate" in-map="{partyId:partyId, otherPartyId:otherPartyId, comments:comments}"/>
+        <default-response url=".."/><error-response url=".."/></transition>
+    <transition name="unmarkNotDuplicate">
+        <service-call name="mantle.party.DuplicateServices.unmark#PartyNotDuplicate" in-map="{partyId:partyId, otherPartyId:otherPartyId}"/>
+        <default-response url=".."/><error-response url=".."/></transition>
 
     <actions>
         <set field="toPartyId" from="partyId"/>
-        <service-call name="mantle.party.DuplicateServices.find#PartyDuplicates" in-map="{partyId:partyId}" out-map="context"/>
-        <script>
-            dupInfoList = []
-            for (const matchList of Object.values(matchingInfoByPartyId)) {
-                for (const matchInfo of matchList) dupInfoList.push(Object.assign({}, matchInfo))
-            }
-        </script>
+        <service-call name="mantle.party.DuplicateServices.find#PartyDuplicates" in-map="{partyId:partyId}" out-map="dupOut"/>
+        <set field="duplicates" from="ec.resource.script('component://mr-marble/template/party/PartyDuplicates.js')"/>
+        <set field="dupRowList" from="duplicates.duplicateRows(partyId, dupOut.matchingInfoByPartyId)"/>
+        <set field="notDupRowList" from="duplicates.notDuplicateRows(partyId)"/>
     </actions>
     <widgets>
-        <form-list name="DupPartyList" list="dupInfoList">
-            <field name="partyId"><default-field title="Party">
-                <link url=".." entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" link-type="anchor"/></default-field></field>
-            <field name="idValue"><default-field title="Alt ID"><display/></default-field></field>
-            <field name="infoString"><default-field title="Email"><display/></default-field></field>
-            <field name="birthDate"><default-field title="Birth"><display/></default-field></field>
+        <label text="No likely duplicates of this party." type="p" condition="!dupRowList.length"/>
+        <section name="DuplicatesSection" condition="dupRowList.length"><widgets>
+            <form-list name="DupPartyList" list="dupRowList" skip-form="true" paginate="false">
+                <field name="partyId"><default-field title="Party">
+                    <link url="//${appRoot}/Party/EditParty" text="${name}" link-type="anchor" parameter-map="{partyId:partyId}"/></default-field></field>
+                <field name="matchText"><default-field title="Matched on"><display/></default-field></field>
+                <field name="detailText"><default-field title="Matching"><display/></default-field></field>
+                <field name="compare"><default-field title="">
+                    <dynamic-dialog id="CompareDupDialog" button-text="Compare" transition="Compare" width="960"
+                            parameter-map="{partyId:toPartyId, otherPartyId:partyId}"/></default-field></field>
+                <field name="merge">
+                    <conditional-field condition="canMerge" title="">
+                        <link url="mergeParties" text="Merge into this party" parameter-map="{partyId:toPartyId, toPartyId:toPartyId, fromPartyId:partyId}"
+                                confirmation="Merge ${name} into this party? ${name} is disabled and its records move here."/></conditional-field>
+                    <default-field title=""><display text="${mergeMessage}" style="text-warning"/></default-field></field>
+                <field name="notDuplicate">
+                    <conditional-field condition="canDecide" title="">
+                        <container-dialog id="NotDuplicateDialog" button-text="Not a duplicate">
+                            <form-single name="NotDuplicateForm" transition="markNotDuplicate">
+                                <field name="partyId" from="toPartyId"><default-field><hidden/></default-field></field>
+                                <field name="otherPartyId" from="partyId"><default-field><hidden/></default-field></field>
+                                <field name="otherName" from="name"><default-field title="Not a duplicate of"><display/></default-field></field>
+                                <field name="comments"><default-field title="Comment"><text-area rows="3" cols="60"/></default-field></field>
+                                <field name="submitButton"><default-field title="Not a duplicate"><submit/></default-field></field>
+                            </form-single>
+                        </container-dialog></conditional-field>
+                    <default-field title=""><display text=""/></default-field></field>
 
-            <field name="areaCode"><default-field title="Area Code"><display/></default-field></field>
-            <field name="contactNumber"><default-field title="Number"><display/></default-field></field>
+                <form-list-column><field-ref name="partyId"/></form-list-column>
+                <form-list-column><field-ref name="matchText"/></form-list-column>
+                <form-list-column><field-ref name="detailText"/></form-list-column>
+                <form-list-column><field-ref name="compare"/></form-list-column>
+                <form-list-column><field-ref name="merge"/></form-list-column>
+                <form-list-column><field-ref name="notDuplicate"/></form-list-column>
+            </form-list>
+        </widgets></section>
 
-            <field name="address1"><default-field title="Address 1"><display/></default-field></field>
-            <field name="unitNumber"><default-field title="Unit"><display/></default-field></field>
-            <field name="postalCode"><default-field title="Postal"><display/></default-field></field>
-            <field name="postalCodeExt"><default-field title="Ext"><display/></default-field></field>
-            <field name="countryGeoId"><default-field title="Country"><display/></default-field></field>
+        <section name="NotDuplicatesSection" condition="notDupRowList.length"><widgets>
+            <label text="Marked not duplicates" type="h6"/>
+            <form-list name="NotDupPartyList" list="notDupRowList" skip-form="true" paginate="false">
+                <field name="otherPartyId"><default-field title="Party">
+                    <link url="//${appRoot}/Party/EditParty" text="${otherName}" link-type="anchor" parameter-map="{partyId:otherPartyId}"/></default-field></field>
+                <field name="decidedText"><default-field title="Decided"><display/></default-field></field>
+                <field name="comments"><default-field title="Comment"><display/></default-field></field>
+                <field name="compare"><default-field title="">
+                    <dynamic-dialog id="CompareNotDupDialog" button-text="Compare" transition="Compare" width="960"
+                            parameter-map="{partyId:toPartyId, otherPartyId:otherPartyId}"/></default-field></field>
+                <field name="undo">
+                    <conditional-field condition="canDecide" title="">
+                        <link url="unmarkNotDuplicate" text="Undo" parameter-map="{partyId:toPartyId, otherPartyId:otherPartyId}"
+                                confirmation="Undo: ${otherName} may be found a duplicate of this party again?"/></conditional-field>
+                    <default-field title=""><display text=""/></default-field></field>
 
-            <field name="mergeLink"><default-field title=""><link url="mergeParties" text="Merge From ${partyId}"
-                    parameter-map="{partyId:toPartyId, toPartyId:toPartyId, fromPartyId:partyId}"
-                    confirmation="Really merge ${partyId} into this party?"/></default-field></field>
-
-            <form-list-column><field-ref name="partyId"/></form-list-column>
-            <form-list-column><field-ref name="idValue"/></form-list-column>
-            <form-list-column><field-ref name="infoString"/></form-list-column>
-            <form-list-column><field-ref name="birthDate"/></form-list-column>
-            <form-list-column><field-ref name="areaCode"/></form-list-column><form-list-column><field-ref name="contactNumber"/></form-list-column>
-            <form-list-column><field-ref name="address1"/></form-list-column><form-list-column><field-ref name="unitNumber"/></form-list-column>
-            <form-list-column><field-ref name="postalCode"/></form-list-column><form-list-column><field-ref name="postalCodeExt"/></form-list-column>
-            <form-list-column><field-ref name="countryGeoId"/></form-list-column>
-            <form-list-column><field-ref name="mergeLink"/></form-list-column>
-        </form-list>
+                <form-list-column><field-ref name="otherPartyId"/></form-list-column>
+                <form-list-column><field-ref name="decidedText"/></form-list-column>
+                <form-list-column><field-ref name="comments"/></form-list-column>
+                <form-list-column><field-ref name="compare"/></form-list-column>
+                <form-list-column><field-ref name="undo"/></form-list-column>
+            </form-list>
+        </widgets></section>
     </widgets>
 </screen>
