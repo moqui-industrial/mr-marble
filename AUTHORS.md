@@ -30,6 +30,8 @@ Make that commit from the GitHub account that submits your pull requests. A pull
 best, or it can be the first commit of your first pull request. Each mr-* repository has its own AUTHORS.md: sign it
 in each repository you contribute to. The statements cover "any and all copyright interest in this software", so a
 signature added later covers your earlier commits too.
+The [Git History Authors](#git-history-authors) section at the bottom joins the addresses of your commits to your
+username for the release audit; a maintainer adds yours there when git does not show it.
 
 We do not merge code from an account that has not signed. We may still take the ideas from such a pull request, but
 not its code: the change is written again, with AI assistance as most of MR Moqui is, and the pull request is closed
@@ -113,3 +115,39 @@ Signed by git commit adding my legal name and git username:
 - Written in 2021 by Amir Anjomshoaa - amiranjom
 - Written in 2022 by Guru Dharam Singh Khalsa - pandor4u
 
+## Git History Authors
+
+How the names and addresses in this repository's git history map to the GitHub usernames of the signatures above, read
+by the release audit (`./moq release-audit`, [Contributions](https://github.com/moqui/mr-moqui/blob/master/docs/dev/Contributions.md#at-a-release)).
+These lines are not signatures. Each line is an address or a quoted "Name", then a username, `ai` for an AI tool, or
+`bot <username>` for a bot that person runs. A GitHub noreply address needs no line, and the people and tools in
+mr-moqui's AUTHORS.md block need none here.
+
+```text
+# address or "Name"                      username, ai, or bot <operator>
+# from Marble ERP
+admin@antwebsystems.com                    hansbak
+andreyev.oleg@gmail.com                    oandreyev
+ar.anjomshoaa@gmail.com                    amiranjom
+chunlinyao@gmail.com                       chunlinyao
+daniel@danieltaylor.co.nz                  danieltaylor-nz
+deepak.nigam@noitechnologies.com           deepak-noi
+h.bakker@antwebsystems.com                 hansbak
+jacob.barnes@mkdecision.com                Tellan
+james.mcdonell@outlook.com                 jmcdl
+jens@hardings.cl                           jenshp
+jhp@moit.cl                                jenshp
+mark@sssonline.com                         mphaney
+nirendrasingh10695@gmail.com               nirendra10695
+rovnanik.michal@gmail.com                  mrovnanik
+sam@sh81.com                               samhamilton
+seanlovinger@Seans-MacBook-Pro.local       smlovin2
+shahbaz@noitechnologies.com                shahbaz-noi
+sib@sssonline.com                          sbessire
+slovinger@sssonline.com                    smlovin2
+taher@pythys.com                           pythys
+vkumar@noitechnologies.com                 Rawal26
+zhangw@shinetechchina.com                  zhangwei1979
+zhangwei1979@outlook.com                   zhangwei1979
+# no GitHub account found: Supatthra Nawicha <tukkata@antwebsystems.com>
+```
