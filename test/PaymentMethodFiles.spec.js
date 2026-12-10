@@ -11,8 +11,8 @@
 // finds the bank account, opens its files and downloads one; another organization's Money user does not find it and is
 // refused the download and the list's own request; Setup is refused there too. A bank's lines, Accounting › Payments › Bank
 // Lines (template/account/BankLines.xml): the Money user of the bank's organization adds a line and reconciles it with a
-// candidate; Setup's line on the Party screen and another organization's Money user's are refused by Mantle and the read
-// check. Artifact authorization is on.
+// candidate; another organization's Money user is refused the read and Setup the screen (Mantle refuses their lines,
+// tested there). Artifact authorization is on.
 // Run: ./moq test mr-marble --spec PaymentMethodFiles
 const webroot = "component://webroot/screen/webroot.xml"
 const PATH = "apps/marble/Party/PaymentMethod/PaymentMethodFiles"
@@ -203,7 +203,7 @@ feature("the Money group's path under Accounting: a Money user of the bank's org
 // A bank's lines are Money's to reconcile (BANK_RECONCILE), under Accounting › Payments › Bank Lines (the template of Party ›
 // Payment Method › Transactions); Mantle refuses a person's line without bank reconciliation in the bank's organization
 feature(
-    "a bank's lines under Accounting: a Money user of the bank's organization adds and reconciles one; Setup and another organization's are refused",
+    "a bank's lines under Accounting: a Money user of the bank's organization adds and reconciles one; another organization's and Setup are refused",
     {
         when() {
             make("mantle.account.payment.Payment", {
@@ -249,35 +249,38 @@ feature(
                 added,
                 candidate,
                 reconciled,
-                setupAdd: asUser(
-                    "SPEC_PMF_SETUP",
-                    "apps/marble/Party/PaymentMethod/PaymentMethodTrans/createPaymentMethodTrans",
-                    line("SPEC-PMF-SETUP", "5"),
-                    "post"
-                ),
-                otherScreen: asUser("SPEC_PMF_MONEY_B", LINES_PATH, {paymentMethodId: BANK}),
-                otherAdd: asUser(
-                    "SPEC_PMF_MONEY_B",
-                    LINES_PATH + "/createPaymentMethodTrans",
-                    line("SPEC-PMF-OTHER", "6"),
-                    "post"
-                ),
-                setupScreen: asUser("SPEC_PMF_SETUP", LINES_PATH, {paymentMethodId: BANK}),
-                first: bankLine("SPEC-PMF-L1"),
-                setupLine: bankLine("SPEC-PMF-SETUP"),
-                otherLine: bankLine("SPEC-PMF-OTHER")
+                // another organization's Money user: the read-only candidates request (the read check runs on every request)
+                otherCandidates: asUser("SPEC_PMF_MONEY_B", LINES_PATH + "/bankLineCandidates", {
+                    paymentMethodId: BANK,
+                    fitId: "SPEC-PMF-L1"
+                }),
+                // Setup has no Accounting: the screen is not permitted (Mantle refuses its lines, tested there)
+                setupPermitted: (() => {
+                    login("spec_pmf_setup")
+                    const wasDisabled = ec.artifactExecution.authzDisabled()
+                    ec.artifactExecution.enableAuthz()
+                    try {
+                        return ec.artifactExecution.isPermitted(
+                            "component://mr-marble/screen/SimpleScreens/Accounting/Payment/BankLines.xml",
+                            "AT_XML_SCREEN",
+                            "AUTHZA_VIEW"
+                        )
+                    } finally {
+                        if (wasDisabled) ec.artifactExecution.disableAuthz()
+                        login("john.doe")
+                    }
+                })(),
+                first: bankLine("SPEC-PMF-L1")
             }
         },
-        then({screen, added, candidate, reconciled, setupAdd, otherScreen, otherAdd, setupScreen, first, setupLine, otherLine}) {
+        then({screen, added, candidate, reconciled, otherCandidates, setupPermitted, first}) {
             screen.errors == "" && screen.output.includes("Spec operating account")
             added.errors == ""
             !!candidate
             reconciled.errors == ""
             first?.paymentId == "SPEC_PMF_RECEIPT"
-            setupAdd.errors != "" && setupLine == null
-            otherScreen.errors != "" && !otherScreen.output.includes("SPEC-PMF-L1")
-            otherAdd.errors != "" && otherLine == null
-            setupScreen.errors.includes("not authorized")
+            otherCandidates.errors != "" && !otherCandidates.output.includes("SPEC_PMF_RECEIPT")
+            !setupPermitted
         }
     }
 )

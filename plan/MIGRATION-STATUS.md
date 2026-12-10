@@ -129,7 +129,7 @@ Summary and Edit Request (a comment BOSS wrote shows its HTML tags), Project Sum
 Pages and Repositories), and the comment, milestone, commit, blog and compare screens not opened. Setup: a party
 updated and given a phone, the Organization screen's choice and All organizations, the gateways; Setup is refused a
 bank's files. A bank's lines: Setup reads them and is refused a line (Mantle's bank check). The gateways are now
-Full's, denied to Setup. Not ticked: the contact dialogs (their rows' pieces a line each in the terminal), the
+Full's, denied to Setup, and their rows were walked again as `marble.full`. Not ticked: the contact dialogs (their rows' pieces a line each in the terminal), the
 agreement, time entry and payment dialogs not opened. Catalog (after the coordinator's follow-up), as Setup: a category, a feature, a feature
 group and a product made, the product renamed, priced, activated, put in a category from its tab and from Find Product's
 selection, associated; the search by its find; Money, Work and Sell refused. Stores are Sell's (Setup is refused them).
@@ -224,6 +224,8 @@ task and expense detail screens not opened.
 | `SimpleScreens/Accounting/OrgSettings/PaymentTypes` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/OrgSettings/TypeDefaults` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Payment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Payment/BankFiles` (added in round 2, plan/impl-r2-stock.md) | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Payment/BankLines` (added in round 2, plan/impl-r2-val-b.md) | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Payment/BulkPaymentCheck` | [x] | [ ] |
 | `SimpleScreens/Accounting/Payment/EditPayment` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Payment/FindPayment` | [x] | TUI (Dec 9) |
@@ -338,7 +340,7 @@ task and expense detail screens not opened.
 | `SimpleScreens/Gateway/Payment/EditPaymentGateway` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Gateway/Payment/FindPaymentGateway` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Gateway/Shipping` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Gateway/Shipping/EditShippingGateway` | [x] | [ ] |
+| `SimpleScreens/Gateway/Shipping/EditShippingGateway` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Gateway/Shipping/FindShippingGateway` | [x] | TUI (Dec 9) |
 | `SimpleScreens/HumanRes` | [x] | TUI (Dec 9) |
 | `SimpleScreens/HumanRes/dashboard` | [x] | TUI (Dec 9) |

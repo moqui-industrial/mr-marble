@@ -272,10 +272,6 @@ feature("a BOM made, given a component and released becomes a production order o
                 : {output: "", errors: ""}
             // the BOM's record, released, validated again: one qvt render with every check of the screen
             const bom = render("Manufacturing/Bom/EditBom", {productBomId, validateDraft: "Y"}, "qvt")
-            // Find Run in the terminal, its one render: what a run produces and consumes is one line a product
-            const found = run
-                ? render("Manufacturing/Run/FindRun", {quickFilter: run.workEffortId}, "tui")
-                : {output: "", errors: ""}
             return {
                 created,
                 productBomId,
@@ -288,12 +284,11 @@ feature("a BOM made, given a component and released becomes a production order o
                 issuances,
                 materials,
                 view,
-                bom,
-                found
+                bom
             }
         })
     },
-    then({created, productBomId, added, released, ordered, run, lines, legacyIssue, issuances, materials, view, bom, found}) {
+    then({created, productBomId, added, released, ordered, run, lines, legacyIssue, issuances, materials, view, bom}) {
         created == ""
         !!productBomId
         added == ""
@@ -315,9 +310,6 @@ feature("a BOM made, given a component and released becomes a production order o
         !bom.output.includes("Error rendering")
         // the component entry takes a unit (the component's when empty)
         bom.output.includes("AddComponentForm_quantityUomId") || bom.output.includes("AddComponentForm.quantityUomId")
-        found.errors == ""
-        // the product's id, name and quantity are one link, one line in the terminal (not the id, then the rest below it)
-        found.output.includes('"text":"' + FIN + " Stock spec " + FIN + " 3")
     }
 })
 

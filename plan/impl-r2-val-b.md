@@ -4,7 +4,8 @@ Dec 9, 2026. Item 6 of the screen pass ([MR-Upgrade.md](MR-Upgrade.md#7-work-pla
 to the terminal, on branch `mru/r2valB` of mr-marble and mr-mantle. Every screen was driven in `moqui tui --agent` on the
 demo data as its group's demo user, at 132 × 43 with its dialogs opened and its writes made, and once at 80 × 24; the
 keys, `[` `]`, `g` and the palette codes were tried, and the refusals. Rows that passed are ticked `TUI (Dec 9)` in
-[MIGRATION-STATUS](MIGRATION-STATUS.md) (Money 47, Make 10, Work 33, Setup 27, My Account 18).
+[MIGRATION-STATUS](MIGRATION-STATUS.md) (Money 50 with the Bank Files and Bank Lines rows added, Make 10, Work 33,
+Setup 29 with the gateways walked again as Full, Catalog 23, My Account 18).
 
 ## What was checked
 
@@ -39,7 +40,7 @@ keys, `[` `]`, `g` and the palette codes were tried, and the refusals. Rows that
 | Edit Invoice: Add line, Credit memo, Adjust | a line with no item type (the terminal leaves a drop-down with no empty choice empty), which Finalize then failed on | the type is required | MoneyRecords (the Edit Invoice render) |
 | mr-mantle demo data | the demo bank accounts had no currency, so Mantle's lifecycle refused delivering a check (`CURRENCY_MISMATCH`) | USD | the order flows that use them (42 of 42) |
 | New BOM, a BOM's component entry | no unit, and store#Bom / store#BomItem refuse a product with none: no BOM for most demo products | an optional Unit | StockRecords |
-| Find Run | a product produced or consumed on two lines in the terminal | one link of id, name and quantity | StockRecords (Find Run's one tui render) |
+| Find Run | a product produced or consumed on two lines in the terminal | one link of id, name and quantity | none (Find Run has no terminal template; a tui render was dropped in review) |
 | Manufacturing dashboard | no link to the BOMs | Bills of Materials | none (a link) |
 | `WorkScreens.js` projectList | every project with `isTemplate` not set left out: no project to choose in Find Task, Find Request, Move to project, Edit Related, Edit Request, the rates | the null is not a template | WorkProjects |
 | Edit Request | "Parties ()" | counted before the box | none: its one html render is a refusal |
@@ -55,8 +56,8 @@ keys, `[` `]`, `g` and the palette codes were tried, and the refusals. Rows that
   there. Mantle (`8dfd8489`): a person's `create#`/`update#PaymentMethodTrans`, `upload#`/`import#OfxVersion1` and
   `upload#`/`import#BaiVersion2` need `check#BankAccess` reconcile (EntityLib `personCall`, the `legacyEdit` stack rule).
   Specs: mr-mantle AccountingBankReconciliation (banker adds; a contacts administrator and another organization's banker
-  refused a line and an import), mr-marble PaymentMethodFiles (Money adds and reconciles under Accounting; Setup's line
-  and another organization's Money user's refused). BOSS's AccountingBanking and the Mantle bank specs: 59 of 59.
+  refused a line), mr-marble PaymentMethodFiles (Money adds and reconciles under Accounting; another organization's Money
+  user refused the read, Setup the screen). BOSS's AccountingBanking and the Mantle bank specs: 59 of 59.
 - **Gateways.** Full's (and ADMIN's): `MarbleGatewayConfig` (Gateway.xml, inherited) denied to Setup at the end of
   `ZmeMarbleErpSetupPermissionData.xml`, with its registry row. MarbleAccess: Setup opens Party, not a gateway, and its
   update is refused; Full's applies.
@@ -67,7 +68,28 @@ keys, `[` `]`, `g` and the palette codes were tried, and the refusals. Rows that
   No Marble defect; Edit Product opens with the cursor in the New price field (the price entry row's `focus-field`), so the
   record's letter keys act only after Esc or Tab (for the framework: focus-field after the form's own submit).
 
+## After review
+
+- **Org Settings:** the tabs' transitions take `organizationPartyId` from the request, which the screens' `actions` do not
+  set for a transition; OrgSettings.xml's always-actions now refuse an `organizationPartyId` other than `partyId` and set it
+  from `partyId`, so every tab's transition stores the screen's organization. LedgerRecords posts the mismatch
+  (`partyId` the user's, `organizationPartyId` another's) and expects the refusal.
+- **Mantle (`582d036d`):** Auto Match (`match#PaymentMethodTransUnmatched`) and a line's New Payment (`create#TransPayment`,
+  which reconciles beneath a Mantle frame) need bank reconciliation for a person's call; the imports keep their own check
+  only (the person block stays on the uploads). AccountingBankReconciliation: Auto Match refused to a contacts
+  administrator and another organization's banker. 60 of 60 with the bank specs and BOSS's AccountingBanking.
+- **Budget:** PaymentMethodFiles renders Bank Lines once (the holder's), another organization's Money user is refused the
+  read-only candidates request and Setup the screen by `isPermitted` (the lines' refusals are Mantle's spec); StockRecords
+  no longer renders Find Run (no terminal template of its own: its one-line products have no regression check); the
+  gateway feature checks only Setup's refusal.
+- **Setup's gateways:** its grant and bundle no longer name the Gateway screens and their descriptions no longer say
+  gateways; the deny stays for a database seeded before.
+
 ## Left
+
+- Edit GL Account lists the assignments of the parties the user may see (the MARBLE_USER_ORG party filter, which shows
+  `DefaultSettings` and every organization of `filterOrgIds`), while Org Settings admits the organizations of Mantle's
+  finance access (`get#Access`): the two may differ for an organization one admits and the other not.
 
 - **BOSS's HTML comments** shown with their tags (§11 Left).
 - Project Summary's tabs leave out Milestones, Wiki Pages and Repositories (their `rootWorkEffortId` has no `from`, and

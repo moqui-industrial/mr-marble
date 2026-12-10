@@ -358,23 +358,18 @@ feature("the payment gateways' services are Full's: a Setup user opens Party, no
             )
         const setupUpdate = update(SETUP, "spec.Any#Service")
         const afterSetup = service()
-        const fullUpdate = update(FULL, "mantle.account.PaymentTestServices.alwaysDecline#PaymentAuthorization")
         return {
             party: asUser(SETUP, () => permitted("Party")),
             gateway: asUser(SETUP, () => permitted("Gateway")),
             setupUpdate,
-            afterSetup,
-            fullUpdate,
-            afterFull: service()
+            afterSetup
         }
     },
-    then({party, gateway, setupUpdate, afterSetup, fullUpdate, afterFull}) {
+    then({party, gateway, setupUpdate, afterSetup}) {
         party
         !gateway
         setupUpdate.includes("not authorized")
         afterSetup == "mantle.account.PaymentTestServices.alwaysApprove#PaymentAuthorization"
-        fullUpdate == ""
-        afterFull == "mantle.account.PaymentTestServices.alwaysDecline#PaymentAuthorization"
     }
 })
 

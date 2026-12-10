@@ -386,7 +386,7 @@ feature("Edit GL Account lists only the user's organizations' assignments; Org S
                     .render(base + "GlAccount/EditGlAccount", {glAccountId: "111100000"}, "get").output ?? ""
             )
         )
-        const store = partyId =>
+        const store = (partyId, organizationPartyId = partyId) =>
             asUser(ledgerUser, () => {
                 const out = ec.screen
                     .makeTest()
@@ -395,7 +395,7 @@ feature("Edit GL Account lists only the user's organizations' assignments; Org S
                         base + "OrgSettings/TypeDefaults/storeConfig",
                         {
                             partyId,
-                            organizationPartyId: partyId,
+                            organizationPartyId,
                             glAccountTypeEnumId: "GatCurrentAsset",
                             glAccountId: "111100000"
                         },
@@ -407,11 +407,14 @@ feature("Edit GL Account lists only the user's organizations' assignments; Org S
             })
         const typeDefault = organizationPartyId =>
             one("mantle.ledger.config.GlAccountTypeDefault", {organizationPartyId, glAccountTypeEnumId: "GatCurrentAsset"})
+        // another organization's posted under the user's own (the tab's form takes organizationPartyId from the request)
+        const mismatched = store("SPEC_LDG_SECOND", "SPEC_LDG_THIRD")
         const own = store("SPEC_LDG_SECOND"),
             other = store("SPEC_LDG_THIRD")
-        return {page, own, other, ownRow: typeDefault("SPEC_LDG_SECOND"), otherRow: typeDefault("SPEC_LDG_THIRD")}
+        return {page, own, other, mismatched, ownRow: typeDefault("SPEC_LDG_SECOND"), otherRow: typeDefault("SPEC_LDG_THIRD")}
     },
-    then({page, own, other, ownRow, otherRow}) {
+    then({page, own, other, mismatched, ownRow, otherRow}) {
+        mismatched.includes("not available")
         !page.includes("Error rendering")
         page.includes("SPEC_LDG second organization")
         !page.includes("SPEC_LDG third organization")
