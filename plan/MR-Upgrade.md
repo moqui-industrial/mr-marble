@@ -375,7 +375,7 @@ phases do not wait for them. Density needs none: compact is a group preference (
 
 | | Need | For | Built |
 | --- | --- | --- | --- |
-| F1 | Read-only fields as label and value text under compact density, no box | Record headers at a third of the height | Built (mr-moqui `plans/MR-Upgrade-Framework.md`, batch fw2) |
+| F1 | Read-only fields as label and value text under compact density, no box | Record headers at a third of the height | Built (mr-moqui `plans/archive/MR-Upgrade-Framework.md`, batch fw2) |
 | F2 | A key on a link, button or dialog (`shortcut`), registered in the browser's key scope and its `?` list, and shown on the terminal's key line | Record action keys in both clients | Built (fw1); a `status-bar`'s keys (`shortcuts`) in fw4 |
 | F3 | Row keys on a browser list: move, open, edit, select, find | The terminal has them; the browser has none for a plain list | Built (fw3) |
 | F4 | The terminal reads the apps' `keymap` chords | Go-to keys in the terminal | Built (fw1) |
@@ -385,7 +385,7 @@ phases do not wait for them. Density needs none: compact is a group preference (
 | F8 | A nested section inside a list cell draws in the terminal | Open in the review notes; Marble can also stop using the pattern | Not needed: Marble's list cells hold links and labels, no container ([impl-notes](impl-notes.md)); still worth having for new screens |
 | F9 | A search drop-down with `min-length="0"` lists its choices before typing | Open in the review notes; hurts every GL account and product field | Existed: fixed in both clients before phase 0 |
 
-The record passes asked for more, which mr-moqui built as batch fw4 (`plans/MR-Upgrade-Framework.md`, Fixes from the
+The record passes asked for more, which mr-moqui built as batch fw4 (`plans/archive/MR-Upgrade-Framework.md`, Fixes from the
 record passes): a `status-bar`'s keys (`shortcuts`), a dialog named by `_openDialog` opened in the terminal and in a
 server-static browser screen, a form's `focus-field` after its own submit in both clients, a box that remembers how the
 user left it, plain HTML's `accesskey` on a dialog's button, no extra terminal line for a blank text in a list cell, and a
@@ -747,7 +747,7 @@ Dec 9, 2026. Each batch's note in this folder has what it built, decided and lef
 
 | Phase | What was built | Notes |
 | --- | --- | --- |
-| 0 Ground | `MarbleErpFull` and one group per menu group with `MARBLE_USER_ORG`, compact by default (D3, D7); `ACCOUNTING_POSTED_EDIT` checked in Mantle (D12); the review notes' blockers (`appRoot`, the second picklist, the nested cells, `EventDetail`); F1 to F5 and F7 built in mr-moqui | [impl-access](impl-access.md), [impl-notes](impl-notes.md), mr-moqui `plans/MR-Upgrade-Framework.md` |
+| 0 Ground | `MarbleErpFull` and one group per menu group with `MARBLE_USER_ORG`, compact by default (D3, D7); `ACCOUNTING_POSTED_EDIT` checked in Mantle (D12); the review notes' blockers (`appRoot`, the second picklist, the nested cells, `EventDetail`); F1 to F5 and F7 built in mr-moqui | [impl-access](impl-access.md), [impl-notes](impl-notes.md), mr-moqui `plans/archive/MR-Upgrade-Framework.md` |
 | 1 Shell | Record codes, palette actions, twelve quick-create kinds, 22 go-to keys, the Organization screen and chip, menu groups, saved finds on the home; a `context` line on 96 record screens and `peek` on eight | [impl-shell](impl-shell.md), [impl-context](impl-context.md) |
 | 2 Lists | Every find one line a row, with queues (seeded saved finds), a quick filter, selection with per-row results, one New menu, `row-open-field`, totals and peek | [impl-lists-a](impl-lists-a.md), [impl-lists-b](impl-lists-b.md) |
 | 3 Orders and money | Order Detail and Edit Invoice/Payment as one-page records; holds with reasons and release; purpose-bound order verbs (D10) and `apply#OrderBatch`; price reasons and provenance; the order-change proposal (D2); invoice status through `change#InvoiceState`, bill entry, settlement across invoices; receiving from the order with the entry row, ship with readiness, pick, Un-Ship (`SHIPMENT_UNSHIP`), stock moves and adjustments through WTS | [impl-orders](impl-orders.md), [impl-money](impl-money.md), [impl-receiving](impl-receiving.md) |
@@ -767,9 +767,11 @@ the project billing services, and the generic order batch (new). Added in Mantle
   the rows the passes did not tick (print screens, whose PDF is the browser's; dialogs the demo data reaches no record
   for; the screens named in [impl-r2-val-a](impl-r2-val-a.md) and [impl-r2-val-b](impl-r2-val-b.md)), and the browser
   check of the screens other than the lead ones. Find Payment's and Find Return's headers keep the older layout.
-- **Framework.** Left in mr-moqui: no column set by window width; the palette's Recent is still the tab's history; under
-  Caps Lock the terminal's screen keys of small letters do not act (mr-moqui `plans/MR-Upgrade-Framework.md`, Round 2).
-  Round 2's framework batch built the rest, and Marble uses it ([impl-r2-adopt](impl-r2-adopt.md)): Order Detail's status
+- **Framework.** Done and archived (mr-moqui `plans/archive/MR-Upgrade-Framework.md`, Dec 10): round 3 added a
+  list's columns fitted to its width by priority (links and the first text column kept by default, a filtered column
+  never hidden, `+n` shows the rest), list text wrapping where it was cut, the palette's Recent from the server and
+  `m-form-list`'s grid roles; its leftovers are in mr-moqui's `plans/Future-Plans.md` (The qvt web client, The terminal
+  client) and its known limits (Caps Lock in the terminal, a button menu's item keys) in its status. Round 2's framework batch built the rest, and Marble uses it ([impl-r2-adopt](impl-r2-adopt.md)): Order Detail's status
   bar moves and keys Place `P`, Approve `a` and Send `S`; the "a review is waiting" texts are gone; the record screens'
   side boxes have ids, so a box opens as the user left it; the order header is three columns of label and value; the home
   has the framework's pins with counts and recent records. The screens the other batch held have their ids too ([impl-r2-stock](impl-r2-stock.md)), but for

@@ -89,7 +89,7 @@ stamp and an operation key; **2** layout (§5.3 finds, §5.4 records); **3** con
 
 | Area | 1 | 2 | 3 | 4 | 5 browser | 6 terminal | 7 | What is left |
 | --- | :-: | :-: | :-: | :-: | --- | --- | :-: | --- |
-| Finds (every area's find screen) | done | done | done | n/a | not | snapshots at both sizes | done | lists-a, lists-b: no column set under 1280 px |
+| Finds (every area's find screen) | done | done | done | n/a | not | snapshots at both sizes | done | lists-a, lists-b; columns fitted to the width since mr-moqui round 3 (Dec 10) |
 | Order (Find Order, Order Detail and its dialogs) | done | done | done | A | the hold and change walks as Sell and Buy users | walks at 132 × 43, snapshots at 80 × 24 | done | order notes and part parties direct; tier B (approval rules, quotes, resend) |
 | Invoice, Payment | done | done | done | A | the bill and settlement walks as Money users | the same walks | done | payment state and invoice header and line edits through `update#` |
 | Ledger (Transaction, GL account, period, budget, financial account, Org Settings, bank lines) | done | done | done | B | journal entry, reverse, keep-open lines and Close as a Money member | snapshots and agent at both sizes | done | Org Settings mappings, financial account and GL journal edits direct; Find Transaction's Post legacy |
@@ -144,7 +144,7 @@ Dec 10, 2026, by the user's decision the lead screens alone were checked in the 
 at 1440 × 900 in compact density, as the non-ADMIN demo users (`marble.sell`, `marble.money`, `marble.stock`,
 `marble.setup`, `marble.work`, `marble.full`), the screens' main actions taken on demo records (a hold released, an order
 approved by its key with its warnings confirmed, a purchase order refused to Sell, a pick, an asset hold released). The
-defects it found were fixed and the screens checked again (mr-moqui `plans/MR-Upgrade-Framework.md`, Round 2 browser
+defects it found were fixed and the screens checked again (mr-moqui `plans/archive/MR-Upgrade-Framework.md`, Round 2 browser
 check; [impl-r2-browser](impl-r2-browser.md)); a row so checked reads **Browser + TUI (Dec 10)**, Task Summary **Browser
 (Dec 10)** (its terminal row waited on the comments' HTML, since fixed). Left: Find Payment's and Find Return's headers
 keep the older layout (the New button in a tall box).
