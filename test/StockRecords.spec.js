@@ -7,6 +7,7 @@
 //   it on Find Run, which Edit Run shows as a production order (rendered once in qvt); a legacy issue on it is refused, and
 //   its free material stock is the organization's own available stock;
 // - the picklist preview of Bulk Create Picklists names a held order with its reason (ORDER_HELD);
+// - a pick line's row picks its own line with no scan (the scan row asks for one);
 // - Shipment Packages draws a package's details as a display form (label and value on a line), rendered once in tui;
 // - an asset pool and its store are written through Mantle's pool services, a store already in the pool refused by name.
 // The rules are Mantle's (mr-mantle test/shipment/StockStatus, test/work/ProductionOrders, the BOM and load specs).
@@ -572,6 +573,12 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
                 destPostalContactMechId: "SPEC_SR_ADDR"
             })
             make("mantle.shipment.ShipmentItem", {shipmentId: "SPEC_SR_OUT", productId: FIN, quantity: 3})
+            make("mantle.shipment.ShipmentItemSource", {
+                shipmentItemSourceId: "SPEC_SR_OUT_S1",
+                shipmentId: "SPEC_SR_OUT",
+                productId: FIN,
+                quantity: 3
+            })
             make("mantle.shipment.ShipmentPackage", {shipmentId: "SPEC_SR_OUT", shipmentPackageSeqId: "01"})
             make("mantle.shipment.ShipmentPackageRouteSeg", {
                 shipmentId: "SPEC_SR_OUT",
@@ -596,14 +603,31 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
             )
             const weighed = Array.from(ec.message.messages || []).join(" | ")
             ec.message.clearAll()
+            // a pick line's row knows its product: no scan is looked up (Mantle's pick then answers for the shipment, picked
+            // already); the scan row without a scan asks for one
+            const rowPick = post("Shipment/ShipmentDetail/pickLine", {
+                shipmentId: "SPEC_SR_OUT",
+                shipmentItemSourceId: "SPEC_SR_OUT_S1",
+                quantity: "3",
+                operationKey: "spec-sr-pick-row"
+            })
+            const scanPick = post("Shipment/ShipmentDetail/pickLine", {
+                shipmentId: "SPEC_SR_OUT",
+                operationKey: "spec-sr-pick-scan"
+            })
+            ec.message.clearAll()
             return Object.assign(render("Shipment/ShipmentDetail", {shipmentId: "SPEC_SR_OUT"}, "tui"), {
                 weighed,
+                rowPick,
+                scanPick,
                 packages: render("Shipment/ShipmentPackages", {shipmentId: "SPEC_SR_OUT"}, "tui")
             })
         })
     },
-    then({output, errors, weighed, packages}) {
+    then({output, errors, weighed, packages, rowPick, scanPick}) {
         weighed.includes("Package 01: 3 lb")
+        !rowPick.includes("ID Value") && !rowPick.includes("cannot be empty")
+        scanPick.includes("Scan the product to pick")
         // the Packages tab's package details: label and value on a line, three a row (round 2's validation)
         packages.errors == "" && packages.output.includes("PackageInfo") && packages.output.includes("SPECTRACK1")
         errors == ""

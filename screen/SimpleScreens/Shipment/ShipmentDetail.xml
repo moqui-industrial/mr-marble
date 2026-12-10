@@ -907,7 +907,11 @@ along with this software (see the LICENSE.md file). If not, see
                 </m-script>
             ]]></text><text type="tui"><![CDATA[[]]]></text></render-mode></widgets></section>
 
-            <section name="PackScanSection" condition="isOutgoing &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId)"><widgets>
+            <!-- packing by scan once the shipment is picked, or with nothing to pick; while it is being picked the pick rows are the
+                screen's entry (as the lines list is hidden then), and the pack form's focus-field would take the cursor from them
+                after a pick: the last form drawn with a focus-field gets it, and its required Product then shows "Required" when
+                left (a framework matter, reported) -->
+            <section name="PackScanSection" condition="isOutgoing &amp;&amp; !pickOpen &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId)"><widgets>
                 <form-single name="PackScanForm" transition="packShipmentProductScan" focus-field="scanInput">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="quantity" from="1"><default-field><text-line size="4"/></default-field></field>

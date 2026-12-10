@@ -4,7 +4,8 @@
 // shipments, transactions and financial accounts reports each one's result, refuses one of a status or kind the record
 // screen does not offer it for, and refuses another organization's record posted by hand as not found (as a
 // MarbleErpMoney or MarbleErpStock user of one organization, authorization on); a finalize of an invoice with a long id
-// passes its operation key; another organization's shipment is in no queue count. One qvt render of Find Invoice and one
+// passes its operation key; another organization's shipment is in no queue count; Find Shipment's default find lists the open
+// shipments whatever their entry date. One qvt render of Find Invoice and one
 // of Find Shipment, and one html render of Find Task.
 // Run: ./moq test mr-marble --spec FindWorkQueues
 const webroot = "component://webroot/screen/webroot.xml"
@@ -88,7 +89,8 @@ const INVOICE_IDS = Object.values(INVOICES)
 const SHIPMENTS = {
     pick: ["SPEC_FWQ_SHP_PICK", "ShpTpSales", "ShipInput", ORG, CUSTOMER],
     pack: ["SPEC_FWQ_SHP_PACK", "ShpTpSales", "ShipPicked", ORG, CUSTOMER],
-    ship: ["SPEC_FWQ_SHP_SHIP", "ShpTpSales", "ShipPacked", ORG, CUSTOMER],
+    // packed and with no entry date (one made by a service or loaded): open, so in Find Shipment's default find
+    ship: ["SPEC_FWQ_SHP_SHIP", "ShpTpSales", "ShipPacked", ORG, CUSTOMER, {entryDate: null}],
     late: ["SPEC_FWQ_SHP_LATE", "ShpTpSales", "ShipScheduled", ORG, CUSTOMER, {shipBeforeDate: at(-2)}],
     done: ["SPEC_FWQ_SHP_DONE", "ShpTpSales", "ShipDelivered", ORG, CUSTOMER],
     inSoon: ["SPEC_FWQ_SHP_IN_SOON", "ShpTpPurchase", "ShipShipped", SUPPLIER, ORG, {estimatedArrivalDate: at(2)}],
@@ -388,6 +390,8 @@ feature(
             // the count alone, not the start of a larger one
             ;/To pick 2(?!\d)/.test(output)
             output.includes(SHIPMENTS.pick[0]) && !output.includes(SHIPMENTS.otherOrg[0])
+            // the default find is the open shipments, a packed one with no entry date among them; not a delivered one
+            output.includes(SHIPMENTS.ship[0]) && !output.includes(SHIPMENTS.done[0])
             cancel.errors == ""
             cancel.messages.includes(`Shipment ${SHIPMENTS.pick[0]} cancelled`)
             cancel.messages.includes(`Shipment ${SHIPMENTS.done[0]} not cancelled: it is Delivered`)
