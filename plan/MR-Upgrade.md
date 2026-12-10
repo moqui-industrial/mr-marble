@@ -762,18 +762,20 @@ the project billing services, and the generic order batch (new). Added in Mantle
 
 ### Left
 
-- **Validation.** No screen is ticked Validated: item 5 of the screen pass (every form in the browser as a non-ADMIN
-  group member) was done only for the lead tasks and a few screens per area ([MIGRATION-STATUS](MIGRATION-STATUS.md),
-  The screen pass by area). mr-marble's budget was raised to the final run's measure (22 s server, 14 s client, with
-  the user's agreement) in a run where every component was 1.5 to 2 times over its own; a quieter run may lower it.
+- **Validation.** Round 2 (Dec 9-10, by the user's decision): every screen in the terminal as its group's non-ADMIN demo
+  user, and the lead screens in the browser too ([MIGRATION-STATUS](MIGRATION-STATUS.md), The screen pass by area). Left:
+  the rows the passes did not tick (print screens, whose PDF is the browser's; dialogs the demo data reaches no record
+  for; the screens named in [impl-r2-val-a](impl-r2-val-a.md) and [impl-r2-val-b](impl-r2-val-b.md)), and the browser
+  check of the screens other than the lead ones. Find Payment's and Find Return's headers keep the older layout.
 - **Framework.** Left in mr-moqui: no column set by window width; the palette's Recent is still the tab's history; under
   Caps Lock the terminal's screen keys of small letters do not act (mr-moqui `plans/MR-Upgrade-Framework.md`, Round 2).
   Round 2's framework batch built the rest, and Marble uses it ([impl-r2-adopt](impl-r2-adopt.md)): Order Detail's status
   bar moves and keys Place `P`, Approve `a` and Send `S`; the "a review is waiting" texts are gone; the record screens'
   side boxes have ids, so a box opens as the user left it; the order header is three columns of label and value; the home
-  has the framework's pins with counts and recent records. Left of it: the side boxes of the screens another batch held
-  (Shipment, Asset, Manufacturing, Return, Payment, Payment Method, Project, Task, Physical Inventory; listed in the note).
-  No entry row is a form-list (Order Detail's and the receipt's are forms after their lists), so none takes a list's
+  has the framework's pins with counts and recent records. The screens the other batch held have their ids too ([impl-r2-stock](impl-r2-stock.md)), but for
+  boxes repeated in a section-iterate. The browser check's framework fixes (content-versioned assets, focus without
+  scrolling and only for the submitted form, compact fields and one-line list cells) are in mr-moqui's plan, Round 2
+  browser check. No entry row is a form-list (Order Detail's and the receipt's are forms after their lists), so none takes a list's
   `focus-field`.
 - **Orders.** Tier C: recurring orders. Of tier B ([impl-r2-tierb](impl-r2-tierb.md)): `SALES_CONFIGURE`, which the
   Approval Rules screen needs, is Full's alone (not Sell's); a quote's Send needs the seller's commercial

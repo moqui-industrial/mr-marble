@@ -466,7 +466,12 @@ feature("the selected counts, picklists and runs: own changed, another organizat
                 legacy
             }
         })
-        const order = rows("mantle.work.effort.WorkEffort", {purposeEnumId: "WepProductionRun"}).find(row => row.productBomId)
+        // the production order the BOM feature above made from FIN's BOM, not any run with a BOM id (another feature's run names
+        // an unreleased SPEC_SR_ANY, which reads as legacy, and in a full run the rows come in another order)
+        const finBomId = one("mantle.product.bom.ProductBom", {productId: FIN})?.productBomId
+        const order = finBomId
+            ? rows("mantle.work.effort.WorkEffort", {productBomId: finBomId}).find(row => row.purposeEnumId == "WepProductionRun")
+            : null
         const counts = asUser(STOCK, () =>
             selected("Asset/PhysicalInventory/FindPhysicalInventory/actOnSelected", {
                 selectedPhysicalInventoryIds: ids.ownCount + "," + ids.otherCount,
