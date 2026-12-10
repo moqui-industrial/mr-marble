@@ -138,6 +138,17 @@ Marble home as Work, Money, Full and an administrator: the account updated, an e
 headings and separators now follow the areas the user may open. Not ticked: the event, message, request, scheduled find,
 task and expense detail screens not opened.
 
+#### Round 2 browser check of the lead screens
+
+Dec 10, 2026, by the user's decision the lead screens alone were checked in the browser: the qvt client (`/qapps/marble`)
+at 1440 × 900 in compact density, as the non-ADMIN demo users (`marble.sell`, `marble.money`, `marble.stock`,
+`marble.setup`, `marble.work`, `marble.full`), the screens' main actions taken on demo records (a hold released, an order
+approved by its key with its warnings confirmed, a purchase order refused to Sell, a pick, an asset hold released). The
+defects it found were fixed and the screens checked again (mr-moqui `plans/MR-Upgrade-Framework.md`, Round 2 browser
+check; [impl-r2-browser](impl-r2-browser.md)); a row so checked reads **Browser + TUI (Dec 10)**, Task Summary **Browser
+(Dec 10)** (its terminal row waited on the comments' HTML, since fixed). Left: Find Payment's and Find Return's headers
+keep the older layout (the New button in a tall box).
+
 #### Round 2 terminal validation (Sell, Buy, Stock)
 
 A row's Validated column reads **TUI (Dec 9)** when its screen had every form, dialog, row and selection action and
@@ -213,12 +224,12 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Accounting/GlAccount/GlAccountTree` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Invoice` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Invoice/Aging` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Accounting/Invoice/EditInvoice` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/EditInvoice` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Accounting/Invoice/EditInvoiceItemDetails` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Invoice/EditInvoiceItemOrders` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Invoice/EditInvoiceItems` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Invoice/EditInvoiceItemShipments` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Accounting/Invoice/FindInvoice` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Invoice/FindInvoice` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Accounting/Invoice/PrintInvoice` | [x] | [ ] |
 | `SimpleScreens/Accounting/Invoice/ReceivableStatement` | [x] | [ ] |
 | `SimpleScreens/Accounting/OrgSettings` | [x] | TUI (Dec 9) |
@@ -237,7 +248,7 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Accounting/Payment/BankLines` (added in round 2, plan/impl-r2-val-b.md) | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Payment/BulkPaymentCheck` | [x] | [ ] |
 | `SimpleScreens/Accounting/Payment/EditPayment` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Accounting/Payment/FindPayment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Payment/FindPayment` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Accounting/Payment/PaymentCheck` | [x] | [ ] |
 | `SimpleScreens/Accounting/Payment/PaymentDetail` | [x] | [ ] |
 | `SimpleScreens/Accounting/Reports` | [x] | [ ] |
@@ -271,14 +282,14 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Accounting/TimePeriod/FindTimePeriod` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/TimePeriod/ViewPeriodGlAccounts` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Transaction` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Accounting/Transaction/EditTransaction` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Transaction/EditTransaction` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Accounting/Transaction/EditTransaction/MoveEntry` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Accounting/Transaction/FindTransaction` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Transaction/FindTransaction` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Accounting/Transaction/FindTransactionEntry` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Asset` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Asset/AssetCalendar` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/AssetDetail` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Asset/AssetDetail` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Asset/Asset/AssetMaintenance` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/AssetMaintenance/EditAssetMaintenance` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/AssetMaintenance/FindAssetMaintenance` | [x] | [ ] |
@@ -286,7 +297,7 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Asset/Asset/AssetParties` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/AssetRegistrations` | [x] | [ ] |
 | `SimpleScreens/Asset/Asset/DetailHistory` | [x] | [ ] |
-| `SimpleScreens/Asset/Asset/FindAsset` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/Asset/FindAsset` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Asset/Asset/FindSummary` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Asset/FindSummary/PhysicalChange` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/Asset/FindSummary/PhysicalQuantity` | [x] | [ ] |
@@ -328,8 +339,8 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Catalog/Product/EditAssocs` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Catalog/Product/EditCategories` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Catalog/Product/EditPrices` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Catalog/Product/EditProduct` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Catalog/Product/FindProduct` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Product/EditProduct` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Catalog/Product/FindProduct` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Catalog/Search` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Customer` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Customer/CustomerData` | [x] | TUI (Dec 9) |
@@ -367,8 +378,8 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Manufacturing/Run/RunProducts/ConsumeProduct` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Manufacturing/Run/RunProducts/ProduceAsset` | [x] | [ ] |
 | `SimpleScreens/Order` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Order/FindOrder` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Order/OrderDetail` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Order/FindOrder` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Order/OrderDetail` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Order/OrderDetail/EditItem` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Order/OrderDetail/ItemReserve` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Order/OrderDetail/ReturnItem` | [x] | [ ] |
@@ -376,7 +387,7 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Order/PrintOrder` | [x] | [ ] |
 | `SimpleScreens/Order/QuickItems` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Party/EditParty` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Party/EditParty` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Party/EditParty/ExpiredContactOther` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/EditParty/ExpiredPostal` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Party/EditParty/FindDuplicates` | [x] | TUI (Dec 9) |
@@ -440,18 +451,18 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Request/EditTasks` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Request/EditUsers` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Request/EditWikiPages` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Request/FindRequest` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Request/FindRequest` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Return` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Return/AddOrderItems` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Return/EditReturn` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Return/EditReturnItems` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Return/FindReturn` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Return/FindReturn` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Search` | [x] | [ ] |
 | `SimpleScreens/Shipment` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Shipment/FindShipment` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipment/FindShipment` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Shipment/PackageTracking` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipment/ShipmentByPackage` | [x] | [ ] |
-| `SimpleScreens/Shipment/ShipmentDetail` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipment/ShipmentDetail` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Shipment/ShipmentDetail/ItemReserve` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipment/ShipmentDetail/ReceiveItem` | [x] | [ ] |
 | `SimpleScreens/Shipment/ShipmentDetail/UpdateItemAsset` | [x] | [ ] |
@@ -501,8 +512,8 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Task/EditTimeEntries` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Task/EditUsers` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Task/EditWikiPages` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Task/FindTask` | [x] | TUI (Dec 9) |
-| `SimpleScreens/Task/TaskSummary` | [x] | [ ] |
+| `SimpleScreens/Task/FindTask` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Task/TaskSummary` | [x] | Browser (Dec 10) |
 | `SimpleScreens/Task/TaskSummary/TaskCommentNested` | [x] | [ ] |
 | `SimpleScreens/Task/TaskSummary/TaskCommentReply` | [x] | [ ] |
 | `SimpleScreens/Task/TaskSummary/TaskCommentUpdate` | [x] | [ ] |
