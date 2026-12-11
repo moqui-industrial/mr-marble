@@ -37,7 +37,7 @@ const rows = (entity, conditions) => system(() => Array.from(ec.entity.find(enti
 const one = (entity, conditions) => rows(entity, conditions)[0] || null
 // as the setup user with artifact authorization on
 function asSetup(run) {
-    login(SETUP.toLowerCase())
+    signIn(SETUP.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -45,7 +45,7 @@ function asSetup(run) {
     } finally {
         ec.message.clearErrors()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 // a post to a transition under the app: its errors ("" when it succeeds)
@@ -61,9 +61,15 @@ function post(path, parameters) {
 const stampOf = productPriceId => String(Number(one("mantle.product.ProductPrice", {productPriceId}).lastUpdatedStamp))
 const tomorrow = () => Number(ec.user.nowTimestamp) + 86400000
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         system(() => {
             make("mantle.party.Party", {partyId: ORG, partyTypeEnumId: "PtyOrganization"})
             make("mantle.party.Organization", {partyId: ORG, organizationName: "Spec catalog org"})

@@ -26,22 +26,28 @@ function render(screenPath, parameters, method) {
 }
 const post = parameters => render(path, Object.assign({productId: PRODUCT}, parameters), "post")
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         sys(() => ec.entity.makeValue("mantle.product.Product").setAll({productId: PRODUCT, productName: "Spec location product",
             productTypeEnumId: "PtAsset"}).create())
         sys(() => ec.entity.makeValue("mantle.product.category.ProductCategory").setAll({productCategoryId: CATEGORY,
             categoryName: "Spec location category"}).create())
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     }
 })
 
 feature("New by Location refuses a row of any type outside its record's folder; Download streams no such row's file (SEC-BAP-138)", {
     when() {
-        login("john.doe")
+        signIn("john.doe")
         const description = post({productContentTypeEnumId: "PcntDescriptionLong", contentLocation: outside})
         const image = post({productContentTypeEnumId: "PcntImageSmall", contentLocation: "https://images.example.com/spec.png"})
         const category = render(

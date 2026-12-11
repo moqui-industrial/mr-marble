@@ -151,8 +151,10 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="returnOperationKey" from="'return-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
         <set field="returnStamp" from="String(Number(returnHeader.lastUpdatedStamp))"/>
 
-        <!-- a customer return's policy state: its row (expiry, quantities), the policy's outcome, its revision and its effects -->
-        <if condition="customerReturn">
+        <!-- a customer return's policy state: its row (expiry, quantities), the policy's outcome, its revision and its effects;
+            Mantle's for a reader of returns (its readPermissions), so not asked for Money or Buy, which it would refuse -->
+        <if condition="customerReturn &amp;&amp; ['SUPPORT_CASE_EDIT', 'RETURN_AUTHORIZE', 'RETURN_EXCEPTION_APPROVE', 'RETURN_POLICY_EDIT']
+                .some((permission) => ec.user.hasPermission(permission))">
             <service-call name="mantle.order.ReturnPolicyServices.get#ReturnState" in-map="{returnId:returnId}" out-map="returnState"
                     transaction="force-new" ignore-error="true"/>
         </if>
@@ -173,7 +175,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- what the user may do here; Mantle checks each again. A return's actions are its side's: a customer return's for
             a holder of RETURN_AUTHORIZE or SUPPORT_CASE_EDIT, a supplier return's for a holder of SUPPLIER_RETURN_AUTHORIZE
-            (Buy opens customer returns but acts on none of them) -->
+            (Buy opens customer returns but acts on none of them, Money acts on none but Settle) -->
         <set field="sideAuthorize" from="customerReturn ? 'RETURN_AUTHORIZE' : 'SUPPLIER_RETURN_AUTHORIZE'"/>
         <set field="sideActor" from="ec.user.hasPermission(sideAuthorize) || (customerReturn &amp;&amp; ec.user.hasPermission('SUPPORT_CASE_EDIT'))"/>
         <set field="isOpen" from="['ReturnCreated', 'ReturnRequested'].includes(statusId)"/>
@@ -185,8 +187,15 @@ along with this software (see the LICENSE.md file). If not, see
             &amp;&amp; ec.user.hasPermission('RETURN_AUTHORIZE')"/>
         <set field="rmaAuthorized" from="customerReturn &amp;&amp; sideActor &amp;&amp; ['ReturnApproved', 'ReturnShipped', 'ReturnReceived', 'ReturnManResp',
             'ReturnCompleted'].includes(statusId)"/>
+        <!-- the header's fields are edited by the side alone (update#ReturnHeader's permissions); others read them -->
+        <set field="headerChangeable" from="returnChangeable &amp;&amp; sideActor"/>
+        <set field="partyLinks" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').area('Party')"/>
+        <set field="facilityLinks" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').area('Facility')"/>
         <set field="statusMoves" from="sideActor &amp;&amp; statusId == 'ReturnCreated' ? ['ReturnRequested'] : []"/>
-        <set field="settleShown" from="settleShown &amp;&amp; sideActor"/>
+        <!-- settling is Money's (decided Dec 11), not the side's: offered to a holder of the permission settle#Return asks of
+            the side's credit (RECEIVABLE_EDIT for a customer return, PAYABLE_EDIT for a supplier return), who need not
+            authorize returns; Mantle asks the rest (a refund's PAYMENT_EDIT, a credit without receipt's approval) -->
+        <set field="settleShown" from="settleShown &amp;&amp; ec.user.hasPermission(customerReturn ? 'RECEIVABLE_EDIT' : 'PAYABLE_EDIT')"/>
         <set field="returnKind" from="customerReturn ? 'Customer return' : (isVendorOrgInternal ? 'Return' : 'Supplier return')"/>
     </actions>
     <widgets>
@@ -385,6 +394,10 @@ along with this software (see the LICENSE.md file). If not, see
             <section-iterate name="RefundPaymentLinks" list="refundPaymentIdSet" entry="paymentId"><widgets>
                 <link url="editPayment" text="Refund ${paymentId}" link-type="anchor"/>
             </widgets></section-iterate>
+            <!-- a deposit to the customer's credit account, not money paid back (get#ReturnDisplayInfo, MNY-UI-004) -->
+            <section-iterate name="CreditPaymentLinks" list="creditPaymentIdSet" entry="paymentId"><widgets>
+                <link url="editPayment" text="Customer credit ${paymentId}" link-type="anchor"/>
+            </widgets></section-iterate>
             <section-iterate name="CreditMemoLinks" list="creditMemoIdSet" entry="invoiceId"><widgets>
                 <link url="editInvoice" text="Credit memo ${invoiceId}" link-type="anchor"/>
             </widgets></section-iterate>
@@ -396,26 +409,31 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="lastUpdatedStamp" from="returnStamp"><default-field><hidden/></default-field></field>
             <field name="entryDate"><default-field title="Entered"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
 
-            <field name="vendorPartyId"><default-field title="Vendor">
+            <!-- the parties and the warehouse as links for a user who opens Party or Facility, else as text (a link the user
+                may not follow is left out, and its row with it) -->
+            <field name="vendorPartyId"><conditional-field title="Vendor" condition="partyLinks">
                 <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"
-                      link-type="anchor" parameter-map="{partyId:vendorPartyId}"/></default-field></field>
-            <field name="customerPartyId"><default-field title="Customer">
+                      link-type="anchor" parameter-map="{partyId:vendorPartyId}"/></conditional-field>
+                <default-field title="Vendor"><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
+            <field name="customerPartyId"><conditional-field title="Customer" condition="partyLinks">
                 <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"
-                      link-type="anchor" parameter-map="{partyId:customerPartyId}"/></default-field></field>
+                      link-type="anchor" parameter-map="{partyId:customerPartyId}"/></conditional-field>
+                <default-field title="Customer"><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
 
             <field name="facilityId">
-                <conditional-field title="Warehouse" condition="returnChangeable">
+                <conditional-field title="Warehouse" condition="headerChangeable">
                     <drop-down><entity-options key="${facilityId}" text="FacilityNameTemplate">
                         <entity-find entity-name="mantle.facility.Facility"><econdition field-name="ownerPartyId" from="orgPartyId"/>
                             <order-by field-name="pseudoId"/></entity-find></entity-options></drop-down>
                 </conditional-field>
-                <default-field title="Warehouse">
+                <conditional-field title="Warehouse" condition="facilityLinks">
                     <link url="editFacility" entity-name="mantle.facility.Facility" text="FacilityNameTemplate" link-type="anchor"/>
-                </default-field>
+                </conditional-field>
+                <default-field title="Warehouse"><display-entity entity-name="mantle.facility.Facility" text="FacilityNameTemplate"/></default-field>
             </field>
 
             <field name="finAccountId">
-                <conditional-field condition="returnChangeable &amp;&amp; isVendorOrgInternal" title="Credit Account">
+                <conditional-field condition="headerChangeable &amp;&amp; isVendorOrgInternal" title="Credit Account">
                     <drop-down allow-empty="true"><entity-options text="FinancialAccountNameTemplate">
                         <entity-find entity-name="mantle.account.financial.FinancialAccount">
                             <econdition field-name="ownerPartyId" from="customerPartyId"/>
@@ -429,7 +447,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><ignored/></default-field>
             </field>
             <field name="postalContactMechId">
-                <conditional-field title="Address" condition="returnChangeable"><drop-down allow-empty="true">
+                <conditional-field title="Address" condition="headerChangeable"><drop-down allow-empty="true">
                     <list-options list="postalAddressList" key="${contactMechId}" text="PostalAddressSimpleTemplate"/>
                 </drop-down></conditional-field>
                 <default-field title="Address">
@@ -437,7 +455,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </default-field>
             </field>
             <field name="telecomContactMechId">
-                <conditional-field title="Phone" condition="returnChangeable"><drop-down allow-empty="true">
+                <conditional-field title="Phone" condition="headerChangeable"><drop-down allow-empty="true">
                     <list-options list="telecomNumberList" key="${contactMechId}" text="TelecomNumberSimpleTemplate"/>
                 </drop-down></conditional-field>
                 <default-field title="Phone">
@@ -445,7 +463,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </default-field>
             </field>
             <field name="shipmentMethodEnumId">
-                <conditional-field title="Shipment Method" condition="returnChangeable"><drop-down allow-empty="true">
+                <conditional-field title="Shipment Method" condition="headerChangeable"><drop-down allow-empty="true">
                     <entity-options><entity-find entity-name="moqui.basic.Enumeration">
                         <econdition field-name="enumTypeId" value="ShipmentMethod"/>
                         <order-by field-name="description"/></entity-find>
@@ -454,14 +472,14 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field title="Shipment Method"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>
             <field name="customerReference">
-                <conditional-field title="Their Reference" condition="returnChangeable &amp;&amp; customerReturn"><text-line size="30"/></conditional-field>
+                <conditional-field title="Their Reference" condition="headerChangeable &amp;&amp; customerReturn"><text-line size="30"/></conditional-field>
                 <default-field title="Their Reference"><display/></default-field>
             </field>
             <!-- a supplier's RMA number: a supplier return's alone -->
             <field name="supplierRmaId"><conditional-field title="Supplier RMA" condition="!customerReturn"><display/></conditional-field>
                 <default-field><ignored/></default-field></field>
 
-            <field name="submitButton"><conditional-field title="Update" condition="returnChangeable &amp;&amp; sideActor">
+            <field name="submitButton"><conditional-field title="Update" condition="headerChangeable">
                 <submit/></conditional-field><default-field><ignored/></default-field></field>
 
             <field-layout>

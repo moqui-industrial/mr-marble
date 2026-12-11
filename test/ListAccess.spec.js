@@ -41,7 +41,7 @@ const make = (entity, values) =>
 const statusOf = (entity, conditions) => sys(() => ec.entity.find(entity).condition(conditions).useCache(false).one().statusId)
 // run as the user with artifact authorization on
 function asUser(run, userId = USER) {
-    login(userId.toLowerCase())
+    signIn(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -49,7 +49,7 @@ function asUser(run, userId = USER) {
     } finally {
         ec.message.clearAll()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 // a selected-row action posted by the user, and the messages it gave
@@ -58,9 +58,15 @@ function act(path, parameters) {
     return {errors: Array.from(out.errorMessages || []).join(" | "), messages: Array.from(ec.message.messages || [])}
 }
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         make("mantle.party.Party", {partyId: USER, partyTypeEnumId: "PtyPerson"})
         make("mantle.party.Person", {partyId: USER, firstName: "Spec", lastName: "Lists"})
         make("moqui.security.UserAccount", {
@@ -211,11 +217,11 @@ feature(
                 sys(() => Array.from(ec.entity.find("mantle.order.OrderPart").condition("orderId", orderId).list()))
             // what a user is offered (the permissions are the user's, the reads the system's)
             const accessAs = (userId, orderId) => {
-                login(userId.toLowerCase())
+                signIn(userId.toLowerCase())
                 try {
                     return sys(() => screens().orderAccess(parts(orderId)))
                 } finally {
-                    login("john.doe")
+                    signIn("john.doe")
                 }
             }
             const asTheUser = asUser(() => {
@@ -228,11 +234,11 @@ feature(
                 }))
             })
             // Mantle's own answer for the ORDER_APPROVE user (approve#Order's direction check, the buyer's gate off)
-            login(ORDER_APPROVER.toLowerCase())
+            signIn(ORDER_APPROVER.toLowerCase())
             const mantleRefusal = sys(() =>
                 ec.resource.script("component://mr-mantle/service/mantle/order/PurchaseOrders.js").approveRefusal(PURCHASE, null)
             )
-            login("john.doe")
+            signIn("john.doe")
             return Object.assign(asTheUser, {
                 sellOnPurchase: accessAs(USER, PURCHASE),
                 sellOnSale: accessAs(USER, ORDERS[0]),

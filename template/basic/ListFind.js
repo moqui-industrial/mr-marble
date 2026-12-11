@@ -121,10 +121,20 @@ function sharedWithUser(formListFindId) {
 }
 
 // The key of the user's counts of a list, in the active organization
-const countKey = cacheName => [cacheName, ec.user.userId || "", ec.user.getPreference("ACTIVE_ORGANIZATION") || ""].join("|")
+// a user's kept counts are of a generation: any write of the user's starts a new one (forgetUserCounts), so a list counts
+// again after an action on a record screen too (Order Detail's hold left Find Order's Held at 0, plan/ui-review-buy.md
+// BUY-UI-003), not only after its own row actions
+const generationKey = () => "generation|" + (ec.user.userId || "")
+const countKey = cacheName =>
+    [
+        cacheName,
+        ec.user.userId || "",
+        ec.user.getPreference("ACTIVE_ORGANIZATION") || "",
+        ec.cache.getCache(COUNT_CACHE).get(generationKey()) ?? ""
+    ].join("|")
 
-// The queues as links, {id, label, count (null when not counted), active}; queues are {id, label, count: false to not
-// count}, countOf(id) the count of one. A queue whose saved find is not in the database (one made before its data was
+// The queues as links, {id, label, count (null when not counted), active, url}; queues are {id, label, count: false to not
+// count, url: the transition of another screen's list the queue opens, "." when none}, countOf(id) the count of one. A queue whose saved find is not in the database (one made before its data was
 // loaded), or not shared with the user (sharedWithUser), is left out, never counted as the whole list. With options.cacheName the user's counts are kept for 60 seconds
 // (per user and active organization), so paging, sorting and filtering the list do not count again; the list's own
 // actions forget them (forgetCounts).
@@ -145,8 +155,14 @@ function queueLinks(queues, activeFindId, countOf, options = {}) {
         id: queue.id,
         label: queue.label,
         count: queue.count === false ? null : (counts[queue.id] ?? null),
-        active: queue.id === activeFindId
+        active: queue.id === activeFindId,
+        url: queue.url || "."
     }))
+}
+
+// Forgets the user's kept counts of every list: a write of the user's (Marble's root screen, on each POST)
+function forgetUserCounts() {
+    if (ec.user.userId) ec.cache.getCache(COUNT_CACHE).put(generationKey(), String(Date.now()) + "." + ec.user.randomString(4))
 }
 
 // Forgets the user's kept counts of the list (after an action on its rows)
@@ -164,5 +180,6 @@ function forgetCounts(cacheName) {
     quickCondition,
     queueFind,
     queueLinks,
-    forgetCounts
+    forgetCounts,
+    forgetUserCounts
 })

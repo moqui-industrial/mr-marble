@@ -31,7 +31,7 @@ before a grant or a queue was added or changed, gets them only by loading the fi
 ```
 
 The first writes the groups' rows as the file has them again: their permissions (among the later ones `SHIPMENT_UNSHIP`,
-`COMMERCE_MERCHANDISE`, `SALES_TEAM_VIEW`), their filter sets (`MARBLE_USER_ORG` with its asset filter) and their
+`COMMERCE_MERCHANDISE`, `SALES_TEAM_VIEW`; Money's Return screens, where it settles returns), their filter sets (`MARBLE_USER_ORG` with its asset filter) and their
 compact-density preferences; the other two the queues, their fields and the groups they are listed for. Redo an
 administrator's own changes to those groups and queues afterwards. Without them a Marble area user has no queues.
 
@@ -109,6 +109,34 @@ releases its Manual hold, `PURCHASE_ORDER_APPROVE` a purchase part's, and either
   `userPermissionId=ORDER_APPROVE`, and the same of `userGroupId=MarbleErpBuy`.
 
 Until then each still approves the other side's orders where Mantle takes `ORDER_APPROVE`, and Marble offers it.
+
+## Round 3: what changes for a running deployment (Dec 10-11, 2026)
+
+The tier C ports ([plan/MR-Upgrade.md](../plan/MR-Upgrade.md) §11, the `impl-r3-*.md` notes) change some actions a user
+already had:
+
+- **Bank statements** are imported through Accounting › Payments › Bank Lines' Import statement, reviewed, then committed;
+  the direct OFX and BAI uploads are gone.
+- **Find Transaction's** selection reviews each entry, then posts it with a reason, as Edit Transaction does.
+- **Org Settings' mapping tabs** save through Mantle with a reason, and an Add of a key already mapped says so.
+- **Categories**: a category's parents are moved, ended or removed through Mantle's tree services, which refuse a cycle and
+  need catalog edit over every category the edge touches (`PRODUCT_CATALOG_ADMIN` for a shared one); an unused category is
+  deleted from Edit Category. Mantle now holds these services, so a component that called BOSS's
+  `ironstone.products.CategoryServices` calls `mantle.product.CatalogRecordServices`.
+- **Variants** made by a person (Marble's Variant Builder, Mantle's REST `products/{id}/variants`) are checked against the
+  catalog authority and the organization's variant policy, its copy list and batch limit.
+- **Expense claims**: Work and Full make and approve their own and their team's claims (`PEOPLE_SELF_SERVICE`,
+  `PEOPLE_TEAM_VIEW`, `PEOPLE_REQUEST_APPROVE`); only Full holds `PEOPLE_EXPENSE_MANAGE`, every claim of its organizations.
+  These are in the seed file `ZmeMarbleErpSetupPermissionData.xml`.
+- **A package's delivery** recorded for a whole shipment no longer overwrites a package already delivered.
+- **Returns' legacy writes**: making a return (`create#Return`), changing its lines, Process item responses, Receive without
+  shipment and Create return shipment take the return's side (`RETURN_AUTHORIZE` or `SUPPORT_CASE_EDIT` for a customer
+  return, `SUPPLIER_RETURN_AUTHORIZE` for a supplier return) or a receiver of its facility, for a screen's or REST's call.
+- **Receiving and bills (Dec 11)**: Order Detail's Receive shows only to a user who also opens the Shipment screens (a buyer
+  without them no longer gets a button to a refused screen); Stock reaches Receive Purchase from Find Shipment's POs to
+  receive, and Money bills a delivered receipt from Find Invoice (Bill a receipt, Received, not billed).
+- The new queues (recurring orders, unacknowledged purchase orders, expired and expiring lots and stock, POs to receive,
+  received and not billed) are seed-initial: load the two presets files as above.
 
 ## Retired header parts
 

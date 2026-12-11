@@ -48,7 +48,7 @@ function system(run) {
 const make = (entity, values) => system(() => ec.service.sync().name("create#" + entity).parameters(values).call())
 // the screen or one of its transitions as the user, with artifact authorization on
 function asUser(userId, path, parameters, method = null) {
-    login(userId.toLowerCase())
+    signIn(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -59,15 +59,21 @@ function asUser(userId, path, parameters, method = null) {
     } finally {
         ec.message.clearErrors()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 const download = (userId, paymentMethodFileId = FILE) =>
     asUser(userId, PATH + "/downloadFileText", {paymentMethodId: BANK, paymentMethodFileId})
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         for (const org of [ORG_A, ORG_B]) {
             make("mantle.party.Party", {partyId: org, partyTypeEnumId: "PtyOrganization"})
             make("mantle.party.Organization", {partyId: org, organizationName: "Spec " + org})
@@ -301,7 +307,7 @@ feature(
                 }),
                 // Setup has no Accounting: the screen is not permitted (Mantle refuses its lines, tested there)
                 setupPermitted: (() => {
-                    login("spec_pmf_setup")
+                    signIn("spec_pmf_setup")
                     const wasDisabled = ec.artifactExecution.authzDisabled()
                     ec.artifactExecution.enableAuthz()
                     try {
@@ -312,7 +318,7 @@ feature(
                         )
                     } finally {
                         if (wasDisabled) ec.artifactExecution.disableAuthz()
-                        login("john.doe")
+                        signIn("john.doe")
                     }
                 })(),
                 first: bankLine("SPEC-PMF-L1")

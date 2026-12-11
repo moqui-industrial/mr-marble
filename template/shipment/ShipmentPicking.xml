@@ -120,11 +120,12 @@ along with this software (see the LICENSE.md file). If not, see
                 <form-single name="ShortPickForm" transition="shortPick" focus-field="shipmentItemSourceId">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="pickKey"><default-field><hidden/></default-field></field>
-                    <field name="shipmentItemSourceId"><default-field title="Line"><drop-down>
+                    <field name="shipmentItemSourceId" from="shortPickLine?.shipmentItemSourceId"><default-field title="Line"><drop-down>
                         <list-options list="pickLineList" key="${shipmentItemSourceId}" text="${productText} (${left} left)"/></drop-down>
                     </default-field></field>
                     <field name="quantityShort"><default-field title="Not found"><text-line size="6"/></default-field></field>
-                    <field name="locationSeqId"><default-field title="Location"><drop-down allow-empty="true">
+                    <!-- Mantle needs the location that was short (LOCATION_REQUIRED): where the first open line's stock is reserved -->
+                    <field name="locationSeqId" from="shortPickLine?.locationSeqId"><default-field title="Location" required="true"><drop-down>
                         <dynamic-options transition="getLocationList" server-search="true" min-length="0"
                                 parameter-map="{facilityId:originFacility?.facilityId}"/></drop-down></default-field></field>
                     <field name="reasonEnumId"><default-field title="Reason"><drop-down>

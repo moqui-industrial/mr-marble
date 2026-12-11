@@ -52,41 +52,51 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="currentPagePath" from="pagePath"/>
         <!-- <service-call name="org.moqui.resource.WikiServices.get#WikiSpacePages" in-map="context" out-map="context"/> -->
         <set field="wikiType" from="wikiType || 'md'"/>
+        <!-- update#WikiPage refuses a user who may not change the page (a space that restricts updates): the form is not
+            offered to one (WRK-UI-002) -->
+        <service-call name="org.moqui.resource.WikiServices.get#WikiPageAccess" out-map="editAccess" transaction="force-new" ignore-error="true"
+                in-map="{wikiPageId:wikiPage?.wikiPageId || null, wikiSpaceId:(wikiPage?.wikiPageId ? null : wikiSpaceId)}"/>
+        <set field="canUpdatePage" from="!!editAccess?.canUpdate"/>
     </actions>
     <widgets>
         <container><label text="${isCreate ? 'Create Page' : 'Edit Page: ' + pageName}" type="h3"/></container>
-        <form-single name="EditPageForm" transition="updatePage">
-            <field name="isCreate"><default-field><hidden default-value="false"/></default-field></field>
-            <field name="wikiSpaceId"><default-field><hidden/></default-field></field>
-            <field name="pagePath"><default-field><hidden/></default-field></field>
-            <field name="parentPath"><conditional-field condition="!isRootPage">
-                <drop-down><dynamic-options transition="getSpacePages" server-search="true" min-length="0"
-                        parameter-map="{wikiSpaceId:wikiSpaceId, wikiPageId:null, pagePath:null, currentPagePath:pagePath, valueUsePath:'true', includeRoot:'true'}"/></drop-down>
-            </conditional-field></field>
-            <field name="pageName">
-                <conditional-field condition="isRootPage"><hidden/></conditional-field>
-                <default-field tooltip="letters, digits, [.,'-_:()!? ] only"><text-line size="60"/></default-field>
-            </field>
-            <field name="wikiType"><default-field><display/></default-field></field>
-            <field name="sequenceNum" from="wikiPage?.sequenceNum || 50"><default-field><text-line size="8"/></default-field></field>
-            <field name="pageText"><default-field title="">
-                <text-area cols="120" rows="35" editor-type="${wikiType}" editor-theme="${wikiSpace?.screenThemeId}"/></default-field></field>
-            <field name="submitButton">
-                <conditional-field condition="isCreate" title="Create Page"><submit/></conditional-field>
-                <default-field title="Update Page"><submit/></default-field>
-            </field>
-            <field name="cancelButton"><default-field title="">
-                <link text="Cancel" url="../wiki/${wikiSpaceId}/${pagePath||parentPath||''}" link-type="anchor-button" url-noparam="true"/>
-            </default-field></field>
-            <!-- <field name="syntaxLink"><default-field title="">
-                <link text="Syntax Reference" url-type="plain" url="http://daringfireball.net/projects/markdown/syntax" link-type="anchor" condition="wikiType == 'md'" target-window="_blank"/>
-            </default-field></field> -->
-            <field-layout>
-                <field-row-big><field-ref name="parentPath"/><field-ref name="pageName"/><field-ref name="wikiType"/>
-                    <field-ref name="sequenceNum"/><field-ref name="submitButton"/><field-ref name="cancelButton"/></field-row-big>
-                <field-ref name="pageText"/>
-                <!-- <field-ref name="syntaxLink"/> -->
-            </field-layout>
-        </form-single>
+        <section name="EditPageSection" condition="canUpdatePage"><widgets>
+            <form-single name="EditPageForm" transition="updatePage">
+                <field name="isCreate"><default-field><hidden default-value="false"/></default-field></field>
+                <field name="wikiSpaceId"><default-field><hidden/></default-field></field>
+                <field name="pagePath"><default-field><hidden/></default-field></field>
+                <!-- a page at the space's root has no parent path: its parent is Root Page, whose key is the space id -->
+                <field name="parentPath" from="parentPath || wikiSpaceId"><conditional-field condition="!isRootPage">
+                    <drop-down><dynamic-options transition="getSpacePages" server-search="true" min-length="0"
+                            parameter-map="{wikiSpaceId:wikiSpaceId, wikiPageId:null, pagePath:null, currentPagePath:pagePath, valueUsePath:'true', includeRoot:'true'}"/></drop-down>
+                </conditional-field></field>
+                <field name="pageName">
+                    <conditional-field condition="isRootPage"><hidden/></conditional-field>
+                    <default-field tooltip="letters, digits, [.,'-_:()!? ] only"><text-line size="60"/></default-field>
+                </field>
+                <field name="wikiType"><default-field><display/></default-field></field>
+                <field name="sequenceNum" from="wikiPage?.sequenceNum || 50"><default-field><text-line size="8"/></default-field></field>
+                <field name="pageText"><default-field title="">
+                    <text-area cols="120" rows="35" editor-type="${wikiType}" editor-theme="${wikiSpace?.screenThemeId}"/></default-field></field>
+                <field name="submitButton">
+                    <conditional-field condition="isCreate" title="Create Page"><submit/></conditional-field>
+                    <default-field title="Update Page"><submit/></default-field>
+                </field>
+                <field name="cancelButton"><default-field title="">
+                    <link text="Cancel" url="../wiki/${wikiSpaceId}/${pagePath||parentPath||''}" link-type="anchor-button" url-noparam="true"/>
+                </default-field></field>
+                <!-- <field name="syntaxLink"><default-field title="">
+                    <link text="Syntax Reference" url-type="plain" url="http://daringfireball.net/projects/markdown/syntax" link-type="anchor" condition="wikiType == 'md'" target-window="_blank"/>
+                </default-field></field> -->
+                <field-layout>
+                    <field-row-big><field-ref name="parentPath"/><field-ref name="pageName"/><field-ref name="wikiType"/>
+                        <field-ref name="sequenceNum"/><field-ref name="submitButton"/><field-ref name="cancelButton"/></field-row-big>
+                    <field-ref name="pageText"/>
+                    <!-- <field-ref name="syntaxLink"/> -->
+                </field-layout>
+            </form-single>
+        </widgets><fail-widgets>
+            <label text="You may not change this page." type="p"/>
+        </fail-widgets></section>
     </widgets>
 </screen>

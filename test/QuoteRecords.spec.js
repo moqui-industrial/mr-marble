@@ -42,12 +42,12 @@ const rows = (entity, conditions) => sys(() => Array.from(ec.entity.find(entity)
 const days = count => new Date(Date.now() + count * 86400000)
 // a post to a transition (or a render), with its messages and errors; as the viewer with viewer true
 function post(path, parameters, mode = null, viewer = false) {
-    if (viewer) login(VIEWER)
+    if (viewer) signIn(VIEWER)
     try {
         // the viewer is in no Marble group: the screen's artifact authorization off, Mantle's rules as the user
         return viewer ? sys(() => postAs(path, parameters, mode)) : postAs(path, parameters, mode)
     } finally {
-        if (viewer) login("john.doe")
+        if (viewer) signIn("john.doe")
     }
 }
 function postAs(path, parameters, mode) {
@@ -91,9 +91,15 @@ function order(orderId, statusId, values = {}, vendorPartyId = SELLER) {
     ec.message.clearErrors()
 }
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         // a product with a list price of the seller's: the quote's calculated price
         productId = sys(
             () =>
@@ -360,9 +366,9 @@ feature(
             )
             const approval = sys(() => screens.approvalOf(RULE_ORDER, kind, "OrderPlaced"))
             // the reader may not decide the rule: Approve is not offered on its order
-            login(VIEWER)
+            signIn(VIEWER)
             const viewerApproval = sys(() => screens.approvalOf(RULE_ORDER, kind, "OrderPlaced"))
-            login("john.doe")
+            signIn("john.doe")
             const open = [{state: "required", canDecide: false, ruleText: "R"}]
             ec.message.clearAll()
             return {
@@ -475,9 +481,9 @@ feature("a quote is refused by the order's generic verbs, its own verbs refuse a
         })
         const notQuote = post(base + "OrderDetail/actOnQuote", {orderId: RULE_ORDER, quoteAction: "withdraw", reason: "Spec"})
         const adminCan = sys(() => screens.quoteCanOf(draftId, kindOf(draftId)))
-        login(VIEWER)
+        signIn(VIEWER)
         const viewerCan = sys(() => screens.quoteCanOf(draftId, kindOf(draftId)))
-        login("john.doe")
+        signIn("john.doe")
         return {
             propose,
             header,

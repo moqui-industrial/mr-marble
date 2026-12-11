@@ -17,6 +17,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="editReturn"><default-response url="../EditReturn"/></transition>
     <transition name="newReturn"><default-response url="../NewReturn"/></transition>
+    <!-- a new return is its side's to make (Mantle's create#Return, ReturnHeaders.js requirePersonWrite) -->
     <transition name="createReturn"><service-call name="mantle.order.ReturnServices.create#Return"/>
         <default-response url="../EditReturn"/></transition>
 
@@ -73,6 +74,9 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="customerRole" value="Customer,CustomerBillTo"/>
 
         <set field="defaultFacilityId" from="ec.user.getPreference('FacilityGeneralDefault')"/>
+        <!-- the kinds of return the user makes and acts on: its side's (Mantle checks each again) -->
+        <set field="customerSide" from="ec.user.hasPermission('RETURN_AUTHORIZE') || ec.user.hasPermission('SUPPORT_CASE_EDIT')"/>
+        <set field="supplierSide" from="ec.user.hasPermission('SUPPLIER_RETURN_AUTHORIZE')"/>
 
         <!-- the queues (saved finds) with their counts, the quick filter's condition, the find kept by the selected-row actions -->
         <script><![CDATA[
@@ -104,8 +108,10 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="quickFilter"><default-field title="Find" tooltip="Return, order, their RMA or party; Enter finds"><text-line size="24"/></default-field></field>
                     <field-layout><field-row-big><field-ref name="quickFilter"/></field-row-big></field-layout>
                 </form-single>
-                <button-menu text="New" icon="sym_o_add">
-                    <container-dialog id="CreateReturnDialog" button-text="Customer Return">
+                <!-- each kind for its side (Mantle's create#Return checks it): a customer return for Sell, a supplier return for Buy;
+                    Money, which settles them, makes neither -->
+                <button-menu text="New" icon="sym_o_add" condition="customerSide || supplierSide">
+                    <container-dialog id="CreateReturnDialog" button-text="Customer Return" condition="customerSide">
                         <form-single name="CreateReturn" transition="createReturn">
                             <field name="customerPartyId"><default-field title="Customer"><drop-down>
                                 <dynamic-options transition="searchPartyList" server-search="true" min-length="2" parameter-map="{roleTypeId:'Customer'}"/>
@@ -128,13 +134,13 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                     <!-- a customer return from a sale, each line within what is left of it (NewReturn) -->
-                    <container-dialog id="ReturnFromSaleDialog" button-text="Customer Return from a Sale">
+                    <container-dialog id="ReturnFromSaleDialog" button-text="Customer Return from a Sale" condition="customerSide">
                         <form-single name="ReturnFromSale" transition="newReturn">
                             <field name="orderId"><default-field title="Order"><text-line size="20"/></default-field></field>
                             <field name="submitButton"><default-field title="Show what is left to return"><submit/></default-field></field>
                         </form-single>
                     </container-dialog>
-                    <container-dialog id="CreateSupplierReturnDialog" button-text="Supplier Return">
+                    <container-dialog id="CreateSupplierReturnDialog" button-text="Supplier Return" condition="supplierSide">
                         <form-single name="CreateSupplierReturn" transition="createReturn">
                             <field name="vendorPartyId"><default-field title="Supplier"><drop-down>
                                 <dynamic-options transition="searchPartyList" server-search="true" min-length="2" parameter-map="{roleTypeId:vendorRole}"/>
@@ -185,18 +191,19 @@ along with this software (see the LICENSE.md file). If not, see
                     <select-field field-name="orderId"/>
                 </entity-find>
             </row-actions>
+            <!-- the status actions are the side's (Mantle refuses another user each row): none for Money, which settles -->
             <row-selection id-field="returnId" parameter="selectedReturnIds" list-mode="true">
-                <action><form-single name="RequestSelected" transition="actOnSelected">
+                <action condition="customerSide || supplierSide"><form-single name="RequestSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'request'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Request"><submit/></default-field></field>
                 </form-single></action>
-                <action><form-single name="ApproveSelected" transition="actOnSelected">
+                <action condition="customerSide || supplierSide"><form-single name="ApproveSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'approve'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Approve"><submit/></default-field></field>
                 </form-single></action>
-                <action><form-single name="CancelSelected" transition="actOnSelected">
+                <action condition="customerSide || supplierSide"><form-single name="CancelSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'cancel'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Cancel"><submit type="danger"

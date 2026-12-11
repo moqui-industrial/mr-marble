@@ -2,7 +2,8 @@
 // EditSupplier): a party's identifications are read and written through Accounting's services, never a tax identification,
 // every value masked, changes only by a receivables or payables editor of an organization the party is a customer or
 // supplier of (template/party/PartyIdentifications.js; plans/archive/Security-Review.md SEC-BAP-140).
-// The account's sign-in form and its enable and disable links show only to ADMIN_IDENTITY_MANAGE (SEC-ADM-89). One html
+// The account's sign-in form and its enable and disable links show only to ADMIN_IDENTITY_MANAGE (SEC-ADM-89). Converting a
+// party with a user account says so and takes a second yes (decided Dec 11). One html
 // render of Edit Party, by a user who holds none of these; the transitions posted as each user.
 // Run: ./moq test mr-marble --spec EditPartySecurity
 const PARTY = "SPEC_EPS_PARTY"
@@ -35,21 +36,21 @@ const identification = type =>
     sys(() => ec.entity.find("mantle.party.PartyIdentification").condition({partyId: PARTY, partyIdTypeEnumId: type}).useCache(false).one())
 // a transition of Edit Party posted as the user, artifact authorization off (the rules are the transitions' own)
 function post(username, transition, parameters) {
-    login(username)
+    signIn(username)
     try {
         const out = sys(() => ec.screen.makeTest().rootScreen(root).render("Party/EditParty/" + transition, parameters, "post"))
         const errors = Array.from(out.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
         ec.message.clearErrors()
         return errors
     } finally {
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 
 // a transition of Marble's Edit Party posted as the user with artifact authorization on, the user given Marble's root and
 // Party screens (marble.xml)
 function postAuthorized(username, transition, parameters) {
-    login(username)
+    signIn(username)
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -59,14 +60,20 @@ function postAuthorized(username, transition, parameters) {
         return {status: out.status, errors}
     } finally {
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 const account = userId => sys(() => ec.entity.find("moqui.security.UserAccount").condition("userId", userId).useCache(false).one())
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         makeUser(PLAIN, [])
         for (const artifactGroupId of ["MarbleErpApp", "SimpleScreensParty"])
             make("moqui.security.ArtifactAuthz", {artifactAuthzId: PLAIN + "_" + artifactGroupId, userGroupId: PLAIN, artifactGroupId,
@@ -85,24 +92,24 @@ spec({
             fromDate: 0})
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     }
 })
 
 feature("Edit Party shows identifications masked and no tax one; only a receivables editor of the party's organization changes them, through Accounting's services (SEC-BAP-140)", {
     when() {
-        login(PLAIN.toLowerCase())
+        signIn(PLAIN.toLowerCase())
         const rendered = sys(() => ec.screen.makeTest().rootScreen(root).renderMode("html").render("Party/EditParty", {partyId: PARTY}, null))
         const output = String(rendered.output || "")
         const renderErrors = Array.from(rendered.errorMessages || []).join(" | ")
         ec.message.clearErrors()
         const plainList = sys(() => ec.resource.script("component://mr-marble/template/party/PartyIdentifications.js").list(PARTY))
-        login("john.doe")
+        signIn("john.doe")
         const plainChange = post(PLAIN.toLowerCase(), "updatePartyIdentification", {partyId: PARTY, partyIdTypeEnumId: "PtidPassport", idValue: "PLAIN1234"})
         const plainSsn = identification("PtidSsn")
-        login(AR.toLowerCase())
+        signIn(AR.toLowerCase())
         const arList = sys(() => ec.resource.script("component://mr-marble/template/party/PartyIdentifications.js").list(PARTY))
-        login("john.doe")
+        signIn("john.doe")
         const arSsn = post(AR.toLowerCase(), "updatePartyIdentification", {partyId: PARTY, partyIdTypeEnumId: "PtidSsn", idValue: "999-99-9999"})
         const arMasked = post(AR.toLowerCase(), "updatePartyIdentification", {partyId: PARTY, partyIdTypeEnumId: "PtidPassport", idValue: "•••• 5432"})
         // a change carries the stamp the form read: with it the change is taken, and the same stamp again is stale (review)
@@ -125,6 +132,8 @@ feature("Edit Party shows identifications masked and no tax one; only a receivab
         !output.includes("disableUserAccount") && !output.includes("enableUserAccount")
         !output.includes("UpdateUserAccount")
         output.includes("changed by an account administrator")
+        // the party has a user account: Convert To Organization says so and asks again (decided Dec 11)
+        output.includes("has the user account spec.eps.party, which stays with it") && output.includes("convertUserAccount")
         plainChange.includes("PERMISSION_DENIED")
         plainSsn.idValue == SSN
         arList.map(row => row.partyIdTypeEnumId) == ["PtidPassport"]
@@ -137,6 +146,37 @@ feature("Edit Party shows identifications masked and no tax one; only a receivab
         arStale.includes("STALE_REVISION")
         passport.idValue == "P11112222"
         ssn.idValue == SSN
+    }
+})
+
+// a party with a user account is converted only when asked again, its account staying with it (decided Dec 11; Mantle's
+// convert services unchanged): refused without the check, converted with it
+feature("Edit Party converts a party with a user account to an organization only when asked again", {
+    when() {
+        make("mantle.party.Party", {partyId: "SPEC_EPS_CONV", partyTypeEnumId: "PtyPerson"})
+        make("mantle.party.Person", {partyId: "SPEC_EPS_CONV", firstName: "Spec", lastName: "Converted"})
+        make("moqui.security.UserAccount", {userId: "SPEC_EPS_CONV", username: "spec.eps.conv", partyId: "SPEC_EPS_CONV"})
+        const type = () =>
+            sys(
+                () =>
+                    ec.entity.find("mantle.party.Party").condition("partyId", "SPEC_EPS_CONV").useCache(false).one()
+                        .partyTypeEnumId
+            )
+        const convert = extra =>
+            post(
+                PLAIN.toLowerCase(),
+                "convertPartyToOrganization",
+                Object.assign({partyId: "SPEC_EPS_CONV", organizationName: "Spec Converted"}, extra)
+            )
+        const unasked = convert({})
+        const afterUnasked = type()
+        const asked = convert({convertUserAccount: "Y"})
+        return {unasked, afterUnasked, asked, after: type(), account: account("SPEC_EPS_CONV")}
+    },
+    then({unasked, afterUnasked, asked, after, account}) {
+        unasked.includes("USER_ACCOUNT_CONFIRM") && afterUnasked == "PtyPerson"
+        asked == "" && after == "PtyOrganization"
+        account.partyId == "SPEC_EPS_CONV"
     }
 })
 

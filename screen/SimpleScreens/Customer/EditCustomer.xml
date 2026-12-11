@@ -14,10 +14,11 @@ along with this software (see the LICENSE.md file). If not, see
 -->
 <!-- A customer on one page (plan/MR-Upgrade.md §5.4, §6.5 A): a header band (ID, name, roles) with the customer's credit with
     the organization (limit, exposure, what is left, the oldest overdue days: Mantle's get#CustomerCreditStatus) and what needs
-    attention (orders held for credit, over the limit), the actions in one row with their keys (Statement p, Credit limit L,
-    Release credit hold r, Find duplicates D), the party's sections (Edit Party's), and the side boxes collapsed to a line with
-    their counts. The limit is set through store#Policy with its reason, a credit hold released through release#CreditHold, each
-    checked by Mantle (a credit manager, CREDIT_HOLD_RELEASE, in the organization). -->
+    attention (orders held for credit, over the limit), the actions in one row with their keys (Statement p, Credit limit T,
+    End credit limit x, Release credit hold r, Find duplicates D), the party's sections (Edit Party's), and the side boxes
+    collapsed to a line with their counts. The limit is set or ended through store#Policy with its reason, a credit hold
+    released through release#CreditHold, each checked by Mantle (a credit manager, CREDIT_HOLD_RELEASE, in the
+    organization). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Customer" default-menu-index="1">
 
@@ -108,12 +109,16 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="updateContent" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
     <transition-include name="downloadContent" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
 
-    <!-- the customer's credit with the organization: its limit with a reason, and a credit hold released with one -->
+    <!-- the customer's credit with the organization: its limit set or ended with a reason, and a credit hold released with one -->
     <transition name="storeCreditPolicy">
         <service-call name="mantle.account.CreditServices.store#Policy" out-map="stored"
                 in-map="{organizationPartyId:organizationPartyId, customerPartyId:partyId, currencyUomId:currencyUomId || null,
                     creditLimit:creditLimit || null, overdueDaysLimit:overdueDaysLimit || null, actionEnumId:actionEnumId || 'CpaHold',
                     changeReason:changeReason}"/>
+        <default-response url="."/></transition>
+    <transition name="endCreditPolicy">
+        <service-call name="mantle.account.CreditServices.store#Policy"
+                in-map="{organizationPartyId:organizationPartyId, customerPartyId:partyId, ended:'Y', changeReason:changeReason}"/>
         <default-response url="."/></transition>
     <transition name="releaseCreditHold"><actions>
         <set field="heldOrderId" from="heldOrder ? heldOrder.split(':')[0] : orderId"/>
@@ -232,6 +237,17 @@ along with this software (see the LICENSE.md file). If not, see
                             <radio><option key="CpaHold" text="Hold the order"/><option key="CpaWarn" text="Warn"/></radio></default-field></field>
                         <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
                         <field name="submitButton"><default-field title="Save credit limit"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <!-- the customer's own limit ended (store#Policy ended, with its reason): the organization's default applies -->
+                <container-dialog id="EndCreditPolicyDialog" button-text="End credit limit" shortcut="x"
+                        condition="credit?.policy?.source == 'customer'">
+                    <label type="p" text="The organization's default credit limit applies from now on, or no limit if it has none."/>
+                    <form-single name="EndCreditPolicyForm" transition="endCreditPolicy">
+                        <field name="partyId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="End limit"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>

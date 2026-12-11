@@ -34,7 +34,8 @@ same record in the other. Marble does not depend on BOSS. This repository has it
 ![The Marble ERP dashboard: customer, internal and supplier activities side by side.](docs/images/marble-dashboard.png)
 
 The plan Marble follows, and what was built of it, is [plan/MR-Upgrade.md](plan/MR-Upgrade.md); the screen checklist is
-[plan/MIGRATION-STATUS.md](plan/MIGRATION-STATUS.md). The print documents are HTML, sent as PDF.
+[plan/MIGRATION-STATUS.md](plan/MIGRATION-STATUS.md), and the browser review runs from the UI review files
+([plan/ui-review-guide.md](plan/ui-review-guide.md)). The print documents are HTML, sent as PDF.
 
 ## Get it and try it
 

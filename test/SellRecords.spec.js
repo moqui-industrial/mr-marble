@@ -48,11 +48,11 @@ const recurrence = () => ec.resource.script("component://mr-marble/template/orde
 const screens = () => ec.resource.script("component://mr-marble/template/order/OrderScreens.js")
 // as the viewer, with the screens' artifact authorization off (the viewer is in no Marble group): Mantle's rules as the user
 function asViewer(run) {
-    login(VIEWER)
+    signIn(VIEWER)
     try {
         return sys(run)
     } finally {
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 // a post to a transition (or a render), with its messages and errors
@@ -104,9 +104,15 @@ const baseOf = () =>
         String(row.orderName || "").startsWith("RSASPEC source")
     )
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         organization(CUSTOMER, "Rsaspec Customer", "Customer")
         organization(SUPPLIER, "Rsaspec Supplier", "Supplier")
         organization(OTHER_ORG, "Rsaspec Other Seller", "OrgInternal")

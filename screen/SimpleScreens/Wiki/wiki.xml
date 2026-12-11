@@ -129,7 +129,10 @@ along with this software (see the LICENSE.md file). If not, see
             </else></if>
             <script><![CDATA[
                 const outList = []
-                if (wikiPage == null && wikiPageList?.length && includeRoot == 'true') outList.push({value:wikiSpaceId, label:'Root Page'})
+                // the space's root, also when the space has no pages yet and when it is the selected value asked for by its key
+                // (the space id), so a page at the root shows its parent (WRK-UI-001)
+                const rootWanted = !term || term == wikiSpaceId || 'root page'.includes(String(term).toLowerCase())
+                if (wikiPage == null && includeRoot == 'true' && rootWanted) outList.push({value:wikiSpaceId, label:'Root Page'})
                 for (const curPage of wikiPageList) outList.push({value:(valueUsePathBool ? curPage.pagePath : curPage.wikiPageId), label:curPage.pagePath})
                 ec.web.sendJsonResponse({options:outList, pageSize:pageSize, count:(wikiPageListCount || wikiPageList.length)})
                 // ec.logger.warn(`term ${term} outList ${outList}`)
@@ -226,6 +229,11 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- Wiki Categories -->
         <entity-find entity-name="moqui.resource.wiki.WikiPageCategory" list="wikiPageCategories">
             <order-by field-name="categoryName"/></entity-find>
+        <!-- what the user may change here (get#WikiPageAccess: a space that restricts updates takes its users' or an
+            administrator's): the actions that write show only to one who may, as update#WikiPage refuses the rest (WRK-UI-002) -->
+        <service-call name="org.moqui.resource.WikiServices.get#WikiPageAccess" out-map="pageAccess"
+                in-map="{wikiPageId:wikiPageId || null, wikiSpaceId:(wikiPageId ? null : wikiSpaceId)}" transaction="force-new" ignore-error="true"/>
+        <set field="canUpdatePage" from="!!pageAccess?.canUpdate"/>
     </actions>
 
     <widgets>
@@ -294,16 +302,16 @@ along with this software (see the LICENSE.md file). If not, see
             </container>
             <container-box id="PageBox"><box-header title="${pageName||'[No Name]'}"/><box-toolbar>
                 <link url="setPublishedVersion" text="Publish Version ${versionName.substring(0, 12)}"
-                      condition="versionName &amp;&amp; versionName != publishedVersionName"
+                      condition="canUpdatePage &amp;&amp; versionName &amp;&amp; versionName != publishedVersionName"
                       parameter-map="{wikiPageId:wikiPageId, publishedVersionName:versionName}"/>
-                <link url="editPage" text="Edit" link-type="anchor-button" icon="fa fa-pencil" shortcut="E">
+                <link url="editPage" text="Edit" link-type="anchor-button" icon="fa fa-pencil" shortcut="E" condition="canUpdatePage">
                     <parameter name="wikiSpaceId"/><parameter name="pagePath"/></link>
                 <!-- an older version on screen: its text back as the newest version -->
                 <link url="restoreVersion" text="Restore version ${versionName?.substring(0, 12)}" link-type="hidden-form" shortcut="V"
-                        condition="wikiPageId &amp;&amp; versionName &amp;&amp; currentVersionName &amp;&amp; versionName != currentVersionName"
+                        condition="canUpdatePage &amp;&amp; wikiPageId &amp;&amp; versionName &amp;&amp; currentVersionName &amp;&amp; versionName != currentVersionName"
                         parameter-map="{wikiPageId:wikiPageId, versionName:versionName}"/>
                 <!-- not the space's root page, which move#WikiPage refuses -->
-                <container-dialog id="MovePageDialog" button-text="Move or rename" shortcut="M" condition="wikiPageId &amp;&amp; pagePath">
+                <container-dialog id="MovePageDialog" button-text="Move or rename" shortcut="M" condition="canUpdatePage &amp;&amp; wikiPageId &amp;&amp; pagePath">
                     <form-single name="MovePage" transition="movePage">
                         <field name="wikiPageId"><default-field><hidden/></default-field></field>
                         <field name="pagePath"><default-field title="From"><display/></default-field></field>
@@ -321,7 +329,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Move"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-                <container-dialog id="AddPageDialog" button-text="Add Page">
+                <container-dialog id="AddPageDialog" button-text="Add Page" condition="canUpdatePage">
                     <form-single name="AddPageForm" transition="createPage">
                         <field name="wikiSpaceId"><default-field><hidden/></default-field></field>
                         <field name="isCreate"><default-field><hidden default-value="true"/></default-field></field>
@@ -356,7 +364,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <parameter name="wikiSpaceId"/><parameter name="parentPath" from="pagePath"/>
                     <parameter name="isCreate" value="true"/></link>
                 -->
-                <link url="deletePage" text="" icon="fa fa-trash" condition="pagePath &amp;&amp; !childPageList?.length" btn-type="danger"
+                <link url="deletePage" text="" icon="fa fa-trash" condition="canUpdatePage &amp;&amp; pagePath &amp;&amp; !childPageList?.length" btn-type="danger"
                         confirmation="Are you sure you want to delete this wiki page and all attachments? This cannot be undone."
                         parameter-map="{wikiSpaceId:wikiSpaceId, pagePath:pagePath, deleteAttachments:'true', wikiPageId:null}"/>
 

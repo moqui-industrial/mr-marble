@@ -1,4 +1,4 @@
-// A party relationship made or changed on Marble's Party, Customer and Vendor screens. An organization's parent (PrtOrgRollup)
+// A party relationship made or changed on Marble's Party and Customer screens. An organization's parent (PrtOrgRollup)
 // is Mantle's organization structure, which printers, ledgers and party reach read as one family: it is set only through
 // IdentityServices.store#OrganizationParent (ADMIN_SETTINGS_MANAGE, both organizations internal and in the user's scope), and
 // a rollup is never changed here, nor another relationship turned into one (SEC-BAP-103 review). Any other relationship is

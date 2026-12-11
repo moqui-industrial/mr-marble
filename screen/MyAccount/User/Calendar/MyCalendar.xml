@@ -31,14 +31,20 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="taskDetail"><default-response url="../../Task/TaskDetail"/></transition>
     <transition name="createEvent"><service-call name="mantle.work.EventServices.create#Event"/><default-response url="../EventDetail"/></transition>
 
-    <transition name="getCalendarEvents">
+    <transition name="getCalendarEvents" method="get" read-only="true">
+        <parameter name="start"/>
+        <parameter name="end"/>
         <service-call name="mantle.work.EventServices.get#FullCalendarData" web-send-json-response="eventList"
-                in-map="Object.assign({}, context, {maxRangeDays:400, urlGString:(sri.buildUrl('eventDetail').url + '?workEffortId=${workEffort.workEffortId}')})"/>
+                in-map="{start:start, end:end, partyId:ec.user.userAccount?.partyId, maxRangeDays:400,
+                    urlGString:(sri.buildUrl('eventDetail').url + '?workEffortId=${workEffort.workEffortId}')}"/>
         <default-response type="none"/>
     </transition>
-    <transition name="getCalendarTasks">
+    <transition name="getCalendarTasks" method="get" read-only="true">
+        <parameter name="start"/>
+        <parameter name="end"/>
         <service-call name="mantle.work.TaskServices.get#FullCalendarData" web-send-json-response="eventList"
-                in-map="Object.assign({}, context, {urlGString:(sri.buildUrl('taskDetail').url + '?workEffortId=${workEffort.workEffortId}')})"/>
+                in-map="{start:start, end:end, partyId:ec.user.userAccount?.partyId,
+                    urlGString:(sri.buildUrl('taskDetail').url + '?workEffortId=${workEffort.workEffortId}')}"/>
         <default-response type="none"/>
     </transition>
 
@@ -78,9 +84,8 @@ along with this software (see the LICENSE.md file). If not, see
             <text type="tui" location="component://mr-marble/screen/MyAccount/User/Calendar/MyCalendar.tui.json" template="false"/>
             <text type="html,vuet,qvt"><![CDATA[
                 <mr-calendar lang="${ec.user.locale.toString().replace('_', '-')}"
-                    data-events-url="/rest/s1/mantle/workEfforts/calendar/events" data-tasks-url="/rest/s1/mantle/workEfforts/calendar/tasks"
-                    data-event-detail-url="${sri.buildUrl('eventDetail').url}" data-task-detail-url="${sri.buildUrl('taskDetail').url}"
-                    data-party-id="${WebUtilities.encodeHtml(partyId ?? '')}"></mr-calendar>
+                    data-events-url="${sri.buildUrl('getCalendarEvents').url}" data-tasks-url="${sri.buildUrl('getCalendarTasks').url}"
+                    data-event-detail-url="${sri.buildUrl('eventDetail').url}" data-task-detail-url="${sri.buildUrl('taskDetail').url}"></mr-calendar>
                 <script src="/ssstatic/lib/MrCalendar.js"></script>
             ]]></text>
         </render-mode>

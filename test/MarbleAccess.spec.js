@@ -53,7 +53,7 @@ const ids = (entity, field, conditions) =>
     )
 // run as the user with artifact authorization on
 function asUser(userId, run) {
-    login(userId.toLowerCase())
+    signIn(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -61,7 +61,7 @@ function asUser(userId, run) {
     } finally {
         ec.message.clearErrors()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 // an html render of a path under the app root: its status, errors and output
@@ -84,10 +84,19 @@ function findUnder(location, entityName, field, values) {
     )
 }
 const permitted = name => ec.artifactExecution.isPermitted(area(name), "AT_XML_SCREEN", "AUTHZA_VIEW")
+// whether a link to the area shows, asked of the user's own grants (template/basic/AreaAccess.js): the HR dashboard's
+// Employees is Party's Find Party, for Setup and not for Stock (or Work)
+const linkShown = name => ec.resource.script("component://mr-marble/template/basic/AreaAccess.js").area(name)
+
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
 
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         for (const [userId, userGroupId] of [
             [FULL, "MarbleErpFull"],
             [LEGACY, "MarbleErpAdmin"],
@@ -172,7 +181,7 @@ spec({
         })
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     }
 })
 
@@ -269,6 +278,11 @@ feature(
             dashboard.output.includes("SPECMA placed")
             // the whole app's headings and separators, which a group member's home leaves out with the areas it may not open
             dashboard.output.includes(">Sales<") && dashboard.output.includes("Content: ")
+            // the flow map links Reports (D8) and Accounting's Financial Reports; not the hidden report screens, nor Marketing,
+            // which is no Marble route (decided Dec 11)
+            dashboard.output.includes('href="/Reports/Dashboards">Reports<') && dashboard.output.includes(">Financial Reports<")
+            !dashboard.output.includes("QuickViewReport") && !dashboard.output.includes("SimpleReport")
+            !dashboard.output.includes("/Marketing")
             legacy.admin == false
             legacy.notHeld.length == 0
             legacy.dashboard.status == 200
@@ -361,7 +375,7 @@ feature("the payment gateways' services are Full's: a Setup user opens Party, no
         const setupUpdate = update(SETUP, "spec.Any#Service")
         const afterSetup = service()
         return {
-            party: asUser(SETUP, () => permitted("Party")),
+            party: asUser(SETUP, () => permitted("Party") && linkShown("Party")),
             gateway: asUser(SETUP, () => permitted("Gateway")),
             setupUpdate,
             afterSetup
@@ -452,7 +466,12 @@ feature("Reports: Sell and Stock open them and read their own datasets by their 
                     }
                 }
             }),
-            stock: asUser(STOCK, () => ({reports: permitted("Reports"), datasets: datasets(), schedules: schedules()})),
+            stock: asUser(STOCK, () => ({
+                reports: permitted("Reports"),
+                datasets: datasets(),
+                schedules: schedules(),
+                party: linkShown("Party")
+            })),
             buy: asUser(BUY, () => ({reports: permitted("Reports"), datasets: datasets(), schedules: schedules()})),
             full: asUser(FULL, () => ({reports: permitted("Reports"), datasets: datasets()}))
         }
@@ -464,6 +483,8 @@ feature("Reports: Sell and Stock open them and read their own datasets by their 
         stock.datasets == "mantle-inventory"
         buy.datasets == ""
         stock.schedules && !buy.schedules
+        // the HR dashboard's Employees link is not Stock's (AreaAccess.js; Setup's in the gateway feature)
+        !stock.party
         full.datasets == "mantle-sales-orders,mantle-sales-lines,mantle-inventory,mantle-sales-items"
         sell.list.status == 200
         sell.list.errors == ""
@@ -565,11 +586,14 @@ feature(
             const postedEdit = ids("moqui.security.UserGroupPermission", "userGroupId", {
                 userPermissionId: "ACCOUNTING_POSTED_EDIT"
             }).filter(id => id.startsWith("MarbleErp"))
-            return {problems, postedEdit}
+            // Money opens the Return screens, to settle returns (decided Dec 11)
+            const moneyReturn = authzOf("MarbleErpMoney").some(row => row.startsWith("SimpleScreensReturn|AUTHZT_ALLOW|"))
+            return {problems, postedEdit, moneyReturn}
         },
-        then({problems, postedEdit}) {
+        then({problems, postedEdit, moneyReturn}) {
             problems.join("\n") == ""
             JSON.stringify(postedEdit) == JSON.stringify(["MarbleErpAdmin", "MarbleErpFull"])
+            moneyReturn
         }
     }
 )

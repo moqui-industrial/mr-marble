@@ -15,8 +15,13 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="HR Dashboard" default-menu-index="1">
 
+    <!-- Employees is Party's Find Party: shown only to a user who may open Party (AreaAccess.js asks the user's own grants,
+        as the home's flow map does), which Work's group does not -->
+    <actions>
+        <set field="partyOpen" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').area('Party')"/>
+    </actions>
     <widgets>
-        <link url="//${appRoot}/Party/FindParty" text="Employees" parameter-map="{roleTypeId:'Employee'}"/>
+        <link url="//${appRoot}/Party/FindParty" text="Employees" parameter-map="{roleTypeId:'Employee'}" condition="partyOpen"/>
         <!-- maybe, if we use Contractor here should also add to RgpDirect role group, and consider in other HR and Payroll code:
             <link url="//${appRoot}/Party/FindParty" text="Contractors" parameter-map="[roleTypeId:'Contractor']"/> -->
 

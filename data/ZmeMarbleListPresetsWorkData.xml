@@ -81,6 +81,14 @@ along with this software (see the LICENSE.md file). If not, see
         <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
         <userGroups userGroupId="MarbleErpMoney"/>
     </moqui.screen.form.FormListFind>
+    <!-- Accounting/Invoice/ReceiptsToBill (Dec 11, plan/impl-d11-paths.md): the delivered purchase receipts with accepted stock
+        not billed, a queue of Find Invoice that opens its own list; its conditions are all template/account/AccountQueues.js
+        receiptCondition's, so it has no find field -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_BILL_RECEIPTS" description="Received, not billed" orderByField="shipmentId"
+            formLocation="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/ReceiptsToBill.xml.form_list$ReceiptList">
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpMoney"/>
+    </moqui.screen.form.FormListFind>
     <!-- Accounting/FindPayment: the find fields of PaymentList, with onlyUnapplied and onlyRefunds read by template/account/AccountQueues.js. -->
     <moqui.screen.form.FormListFind formListFindId="MARBLE_PMT_VALIDATE" description="To validate" orderByField="effectiveDate"
             formLocation="component://mr-marble/screen/SimpleScreens/Accounting/Payment/FindPayment.xml.form_list$PaymentList">
@@ -137,6 +145,15 @@ along with this software (see the LICENSE.md file). If not, see
         <fields fieldName="parentShipmentType" fieldValue="ShpTpIncoming"/>
         <fields fieldName="statusId" fieldOperator="in" fieldValue="ShipInput,ShipScheduled,ShipPacked,ShipShipped"/>
         <fields fieldName="arrivingSoon" fieldValue="true"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpStock"/>
+    </moqui.screen.form.FormListFind>
+    <!-- Shipment/PurchasesToReceive (Dec 11, plan/impl-d11-paths.md): the purchase order parts with a line to receive, a queue
+        of Find Shipment that opens its own list; its statuses, lines and scope are template/shipment/ShipmentQueues.js
+        receiveCondition's -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_SHP_RECEIVE" description="POs to receive" orderByField="estimatedDeliveryDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Shipment/PurchasesToReceive.xml.form_list$ReceiveList">
+        <fields fieldName="partStatusId" fieldOperator="in" fieldValue="OrderApproved,OrderSent"/>
         <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
         <userGroups userGroupId="MarbleErpStock"/>
     </moqui.screen.form.FormListFind>

@@ -6,6 +6,7 @@
 // - onlyOverdue: unpaid and its due date passed; dueSoon: unpaid and due within a week, or overdue;
 // - onlyHeld: a bill with an open hold (InvoiceHold not released);
 // - quickFilter: the text in the id, their reference or order, or a party's name or id.
+// And Money's receipts not billed, a queue of Find Invoice that opens its own list (receiptCondition, receiptFind).
 // The queues and the quick filter through template/basic/ListFind.js. Marble's own entity finds, no service. CC0 plus patent grant.
 
 const listFind = ec.resource.script("component://mr-marble/template/basic/ListFind.js")
@@ -25,8 +26,17 @@ const queueFind = (list, id) =>
         more: (p, find) => list.base(find, p).condition(list.condition(p))
     })
 // The queues that exist, the user's counts kept a minute under the list's cacheName (ListFind.queueLinks)
+// (a queue of another list, with its own url, counts itself: countOf)
 const queueLinks = (list, activeId) =>
-    listFind.queueLinks(list.queues, activeId, id => queueFind(list, id).count(), {cacheName: list.cacheName})
+    listFind.queueLinks(
+        list.queues,
+        activeId,
+        id => {
+            const queue = list.queues.find(row => row.id === id)
+            return queue.countOf ? queue.countOf() : queueFind(list, id).count()
+        },
+        {cacheName: list.cacheName}
+    )
 
 // Receivable: from one of our organizations; Payable: to one of ours (the screen's actions set the same role fields)
 function invoiceBase(find, p) {
@@ -58,6 +68,32 @@ function invoiceCondition(parameters) {
     return and(parts)
 }
 
+// Money's receipts not billed (Accounting/Invoice/ReceiptsToBill.xml and Find Invoice's Bill a receipt, the user's call of
+// Dec 11, 2026, plan/impl-d11-paths.md): a delivered purchase receipt of one of our organizations from another party with
+// accepted stock not yet billed (marble.order.ReceiptNotBilled, entity/MarbleOrderViews.xml), as Shipment Detail offers its
+// Draft bill; the list's entity filters (the receipt's parties among the user's organizations) apply. quickFilter: the
+// text in the receipt or order id, or the supplier's name or id. The bill is Mantle's create#InvoiceFromSource, which checks
+// PAYABLE_EDIT in the organization.
+function receiptCondition(parameters) {
+    const p = parameters || {}
+    const internal = ec.resource.script("component://mr-marble/template/order/OrderQueues.js").internalOrgIds()
+    const ours = internal.length ? internal : ["_NA_"]
+    return and([
+        cf.makeCondition("statusId", "equals", "ShipDelivered"),
+        cf.makeCondition("toPartyId", "in", ours),
+        cf.makeCondition("fromPartyId", "not-in", ours, true),
+        listFind.quickCondition(p.quickFilter, ["shipmentId", "orderId"], ["fromPartyId"])
+    ])
+}
+// The receipts not billed, as the list finds them (its saved find's fields and receiptCondition); keyed as the list's rows
+// are, by the receipt, its order and order part, so a count joins the order line as the list does (a receipt line with no
+// order line is not billed from its order)
+const receiptFind = () =>
+    listFind.queueFind("marble.order.ReceiptNotBilled", "MARBLE_BILL_RECEIPTS", {
+        keyFields: "shipmentId,orderId,orderPartSeqId",
+        more: (p, find) => find.condition(receiptCondition(p))
+    })
+
 const invoice = {
     entity: "mantle.account.invoice.InvoiceFindView",
     cacheName: "FindInvoice",
@@ -73,7 +109,8 @@ const invoice = {
         {id: "MARBLE_BILL_INCOMING", label: "Bills incoming"},
         {id: "MARBLE_BILL_APPROVE", label: "Awaiting approval"},
         {id: "MARBLE_BILL_HELD", label: "Held"},
-        {id: "MARBLE_BILL_DUE", label: "Due"}
+        {id: "MARBLE_BILL_DUE", label: "Due"},
+        {id: "MARBLE_BILL_RECEIPTS", label: "Received, not billed", url: "receiptsToBill", countOf: () => receiptFind().count()}
     ]
 }
 
@@ -213,6 +250,8 @@ function paymentStateItems(paymentIds, action, from, renderKey, extra = () => ({
     invoiceLinks: activeId => queueLinks(invoice, activeId),
     invoiceCondition,
     invoiceFind: id => queueFind(invoice, id),
+    receiptCondition,
+    receiptFind,
     paymentLinks: activeId => queueLinks(payment, activeId),
     paymentCondition,
     paymentFind: id => queueFind(payment, id)

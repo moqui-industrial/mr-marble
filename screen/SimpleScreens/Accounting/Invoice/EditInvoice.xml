@@ -243,6 +243,14 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.account.InvoiceServices.get#InvoiceCapabilities" out-map="invoiceAccess"
                 in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}" transaction="force-new" ignore-error="true"/>
         <set field="can" from="invoiceAccess?.capabilities ?? {}"/>
+        <!-- the status bar by Mantle's finance side, which a linked credit keeps from its original though its parties are
+            reversed (template/account/InvoiceRecord.js): workflowPayable for what follows the side (the stages and moves,
+            holds, a line's GL direction), isPayableInvoice for the parties (the other party, the header's arrow, Send's
+            recipients from the to-party) -->
+        <set field="invoiceBar" from="ec.resource.script('component://mr-marble/template/account/InvoiceRecord.js').statusBar({
+            receivable:invoiceAccess?.receivable, isPayableInvoice:isPayableInvoice, statusFlowId:statusFlowId,
+            statusId:statusId, capabilities:can})"/>
+        <set field="workflowPayable" from="invoiceBar.payable"/>
         <!-- the header and lines are edited only where Mantle allows a draft's edit (its side's permission, no posting) -->
         <set field="invoiceEditable" from="!!can.canDraftEdit"/>
         <set field="invoiceStamp" from="String(Number(invoiceAccess?.lastUpdatedStamp ?? invoice.lastUpdatedStamp))"/>
@@ -253,7 +261,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="isCreditMemo" from="invoice.invoiceTypeEnumId == 'InvoiceCreditMemo'"/>
         <!-- round 2 tier B (plan/impl-r2-tierb.md): a bill's holds and what the user may do with them (get#InvoiceHolds); a
             linked credit's original and the most it applies to it -->
-        <if condition="isPayableInvoice">
+        <if condition="workflowPayable">
             <service-call name="mantle.account.InvoiceServices.get#InvoiceHolds" out-map="holdsOut" transaction="force-new" ignore-error="true"
                     in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}"/>
             <script>ec.message.clearErrors()</script>
@@ -285,14 +293,9 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- the status bar: the stages of the invoice's side, and the moves Mantle lets this user make from here (a bill's
             Receive and Approve also from its seller's Finalized or Sent when it is an intercompany bill) -->
-        <set field="statusStages" from="isPayableInvoice ? ['InvoiceIncoming', 'InvoiceReceived', 'InvoiceApproved', 'InvoicePmtSent']
-            : ['InvoiceInProcess', 'InvoiceFinalized', 'InvoiceSent', 'InvoicePmtRecvd']"/>
-        <set field="statusMoves" from="(isPayableInvoice
-            ? [can.canReceive ? 'InvoiceReceived' : null,
-                (['InvoiceIncoming', 'InvoiceReceived'].includes(statusId) || can.intercompanyBill) &amp;&amp; can.canApprove ? 'InvoiceApproved' : null]
-            : [statusId == 'InvoiceInProcess' &amp;&amp; (can.canFinalize || (can.approvalRequired &amp;&amp; can.canApprove))
-                ? 'InvoiceFinalized' : null]).filter((id) =&gt; id)"/>
-        <set field="invoiceTitle" from="(isPayableInvoice ? 'bill ' : 'invoice ') + invoiceId + ' for ' +
+        <set field="statusStages" from="invoiceBar.stages"/>
+        <set field="statusMoves" from="invoiceBar.moves"/>
+        <set field="invoiceTitle" from="(isCreditMemo ? 'credit ' : (isPayableInvoice ? 'bill ' : 'invoice ')) + invoiceId + ' for ' +
             ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)"/>
 
         <!-- the settlement dialog's anchor: this invoice paid by payments and credits, or this credit applied to invoices -->
@@ -301,7 +304,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="settleAnchorRole" from="isCreditMemo ? 'source' : 'target'"/>
         <set field="settleOrganizationPartyId" from="organizationPartyId"/>
         <set field="settlePartyId" from="isPayableInvoice ? invoice.fromPartyId : invoice.toPartyId"/>
-        <set field="settleDirection" from="isPayableInvoice ? 'payable' : 'receivable'"/>
+        <set field="settleDirection" from="workflowPayable ? 'payable' : 'receivable'"/>
         <set field="settleCurrencyUomId" from="invoice.currencyUomId"/>
 
         <!-- find associated system messages (EDI, etc) -->
@@ -318,7 +321,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- ===== the header band: kind, id, status, parties, total, paid and unpaid; then the status bar ===== -->
         <container style="m-record-header">
             <label type="h6" text="${isCreditMemo ? 'Credit' : (isPayableInvoice ? 'Bill' : 'Invoice')} ${invoiceId} · ${statusItem?.description ?? statusId} · ${isPayableInvoice ? otherPartyName + ' → ' + organizationName : organizationName + ' → ' + otherPartyName} · ${ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)} · paid ${ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId)} · unpaid ${ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)}"/>
-            <status-bar id="InvoiceStatusBar" status-id="${statusId}" status-flow-id="${statusFlowId || 'Default'}" stages="${statusStages}"
+            <status-bar id="InvoiceStatusBar" status-id="${statusId}" status-flow-id="${invoiceBar.flowId || 'Default'}" stages="${statusStages}"
                     transition="changeInvoiceState" allowed-status-ids="${statusMoves}" title="${invoiceTitle}"
                     shortcuts="InvoiceApproved:a, InvoiceFinalized:F"
                     parameter-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:invoiceStamp,
@@ -347,7 +350,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
                         <field name="action" from="'cancel'"><default-field><hidden/></default-field></field>
                         <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
-                        <field name="submitButton"><default-field title="Cancel ${isPayableInvoice ? 'bill' : 'invoice'}"><submit/></default-field></field>
+                        <field name="submitButton"><default-field title="Cancel ${isCreditMemo ? 'credit' : (isPayableInvoice ? 'bill' : 'invoice')}"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>
@@ -374,7 +377,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
                         <field name="action" from="'cancelWithPayments'"><default-field><hidden/></default-field></field>
                         <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
-                        <field name="submitButton"><default-field title="Cancel ${isPayableInvoice ? 'bill' : 'invoice'} and its payments">
+                        <field name="submitButton"><default-field title="Cancel ${isCreditMemo ? 'credit' : (isPayableInvoice ? 'bill' : 'invoice')} and its payments">
                             <submit confirmation="Cancel ${invoiceTitle} and cancel or void its payments, reversing their postings?"/></default-field></field>
                     </form-single>
                 </container-dialog>
@@ -490,7 +493,7 @@ along with this software (see the LICENSE.md file). If not, see
             <link url="Invoice.pdf" text="PDF" shortcut="p" link-type="anchor-button"><parameter name="invoiceId"/></link>
             <link url="Invoice.pdf" text="Original PDF" link-type="anchor-button">
                 <parameter name="invoiceId"/><parameter name="original" value="true"/></link>
-            <section name="PastDueEmailSection" condition="!compact &amp;&amp; !isPayableInvoice &amp;&amp; ['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoicePmtRecvd'].includes(statusId)"><actions>
+            <section name="PastDueEmailSection" condition="!compact &amp;&amp; !workflowPayable &amp;&amp; !isCreditMemo &amp;&amp; ['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoicePmtRecvd'].includes(statusId)"><actions>
                 <set field="emailAddressList" from="[]"/>
                 <if condition="invoice.toPartyId">
                     <service-call name="mantle.party.ContactServices.get#PartyContactInfoList" out-map="emailInfo"
@@ -571,7 +574,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </default-field></field>
                         <field name="typeGlAccount"><default-field title="Default GL Account">
                             <display dynamic-transition="getItemTypeGlAccount" also-hidden="false" depends-optional="true"
-                                    parameter-map="{organizationPartyId:organizationPartyId, direction:(isPayableInvoice ? 'I' : 'O')}">
+                                    parameter-map="{organizationPartyId:organizationPartyId, direction:(workflowPayable ? 'I' : 'O')}">
                                 <depends-on field="itemTypeEnumId"/><depends-on field="productId"/></display>
                         </default-field></field>
                         <field name="overrideGlAccountId"><default-field title="Override GL Account"><drop-down allow-empty="true">
@@ -622,7 +625,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </drop-down></default-field></field>
                         <field name="typeGlAccount"><default-field title="Default GL Account">
                             <display dynamic-transition="getItemTypeGlAccount" also-hidden="false" depends-optional="true"
-                                    parameter-map="{organizationPartyId:organizationPartyId, direction:(isPayableInvoice ? 'I' : 'O')}">
+                                    parameter-map="{organizationPartyId:organizationPartyId, direction:(workflowPayable ? 'I' : 'O')}">
                                 <depends-on field="itemTypeEnumId"/><depends-on field="productId"/></display>
                         </default-field></field>
                         <field name="overrideGlAccountId"><default-field title="Override GL Account"><drop-down allow-empty="true">
@@ -678,7 +681,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
             </widgets></section>
             <section-include name="SettlementDialog" location="component://mr-marble/template/account/Settlement.xml"/>
-            <section name="EnterBillSection" condition="!compact &amp;&amp; isPayableInvoice"><widgets>
+            <section name="EnterBillSection" condition="!compact &amp;&amp; workflowPayable &amp;&amp; !isCreditMemo"><widgets>
                 <section-include name="EnterBillDialog" location="component://mr-marble/template/account/BillEntry.xml"/>
             </widgets></section>
 

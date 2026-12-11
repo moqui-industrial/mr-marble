@@ -1,6 +1,7 @@
 # MR Upgrade: Marble ERP as the power-user app
 
-Dec 5, 2026 — first draft, with the decisions of §4 made the same day. Phases 0 to 5 were built on Dec 9, 2026;
+Dec 5, 2026 — first draft, with the decisions of §4 made the same day. Phases 0 to 5 were built on Dec 9, 2026, and
+phase 6 (the **C** ports, D4 and D8) in round 3 on Dec 10-11;
 [11 Implementation status](#11-implementation-status) says what was built, what was left and what was decided on the way.
 
 Marble ERP came to MR Moqui as a port of the Moqui Java application. IronStone BOSS has since been built beside it on
@@ -714,7 +715,10 @@ The questions of the first draft are decided in [4](#4-decisions). What is left,
    which also applies everywhere. **Confirmed (Dec 9)** by the user: compact everywhere, no app-level fallback.
 6. **The conversation and files.** D4 is revisited after the record pass. The likely answer is that mr-boss adds its
    panels to Marble's root by a `screen-extend` when both are installed.
-   *Not revisited*: phase 6.
+   *Answered (Dec 10, the user's decision), built in round 3*: mr-boss extends eleven of Marble's record screens with a
+   closed Conversation and files box (BOSS's Chatter and RecordFiles) when both are installed, offered only to a user whose
+   own grants open Commons; Marble keeps its notes and attachments and does not depend on BOSS
+   ([impl-r3-reports](impl-r3-reports.md)).
 
 ## 10. How this was researched
 
@@ -741,7 +745,9 @@ What was not done:
 
 ## 11. Implementation status
 
-Dec 9, 2026. Each batch's note in this folder has what it built, decided and left, with its tests.
+Dec 9, 2026, with round 3 (phase 6) on Dec 10-11. Each batch's note in this folder has what it built, decided and left,
+with its tests; round 3's are the `impl-r3-*.md` notes, each batch reviewed by a fresh agent and its findings fixed before
+it was merged.
 
 ### Built
 
@@ -753,7 +759,7 @@ Dec 9, 2026. Each batch's note in this folder has what it built, decided and lef
 | 3 Orders and money | Order Detail and Edit Invoice/Payment as one-page records; holds with reasons and release; purpose-bound order verbs (D10) and `apply#OrderBatch`; price reasons and provenance; the order-change proposal (D2); invoice status through `change#InvoiceState`, bill entry, settlement across invoices; receiving from the order with the entry row, ship with readiness, pick, Un-Ship (`SHIPMENT_UNSHIP`), stock moves and adjustments through WTS | [impl-orders](impl-orders.md), [impl-money](impl-money.md), [impl-receiving](impl-receiving.md) |
 | 4 Terminal | The worklist cleared in the merged areas, stacked list columns flattened, entry loops checked; one key scheme across the records; skills for the lead tasks | [impl-terminal](impl-terminal.md), [impl-docs](impl-docs.md) |
 | 5 The other areas | Returns with ceilings and settlement, customer credit, the supplier profile, prices, terms and duplicate find; prices through `PriceServices`, the bulk price change and the product lifecycle; journal entries, GL accounts, period close, budgets, preferences and bank lines through Mantle; assets scoped and their status actions, shipping tier B, BOMs and production orders beside legacy runs (D6); projects, tasks, requests, time and My Account through Mantle's access rules, Find Task's views (D13) | [impl-parties](impl-parties.md), [impl-catalog](impl-catalog.md), [impl-ledger](impl-ledger.md), [impl-stock](impl-stock.md), [impl-projects](impl-projects.md) |
-| 6 Later | Started: §6.5 C duplicates (Find Duplicates with Merge or its refusal, Not a duplicate and Undo, Compare; the not-a-duplicate guard in Mantle; the dialog reads only, with Check again, Dec 10). Not started: the other C ports, the report builder mount (D8), the conversation and files (D4) | [impl-parties](impl-parties.md) |
+| 6 Later | §6.5 C duplicates (Dec 10). Round 3 (Dec 10-11): recurring sales orders, the supplier's acknowledgement and promised dates, customer agreements, Find Return's header; lots corrected and filtered by expiry, scrap, facility policy and location close, delivery by hand, transfer legs, equipment through Mantle; customer statements, ledger preferences and every posting mapping through Mantle with Missing Mappings, trial balance with a comparison, partner ledger, budget variance, statement import with a review, Find Transaction's reviewed post, Find Payment's header; the category tree (moved to Mantle), the variant builder, identifiers, promotion redemptions and code batches, the store's Checkout tab; backflush, a BOM from legacy components, request Resolve and Convert, Which rate, Find Project's figures and selection, task labels, lag and repeat, expense claims; the framework's report screens (D8), wiki move, rename and restore, notifications and sessions; BOSS's conversation and files on Marble's records (D4); one acceptance sweep per app per mode | [impl-parties](impl-parties.md), [impl-r3-sell](impl-r3-sell.md), [impl-r3-stock](impl-r3-stock.md), [impl-r3-ledger](impl-r3-ledger.md), [impl-r3-catalog](impl-r3-catalog.md), [impl-r3-work](impl-r3-work.md), [impl-r3-reports](impl-r3-reports.md), [impl-r3-close](impl-r3-close.md) |
 
 Moved to Mantle under 6.14: the product lifecycle, the supplier duplicate find, the task and project access checks and
 the project billing services, and the generic order batch (new). Added in Mantle on the way: `unship#Shipment`,
@@ -762,13 +768,25 @@ the project billing services, and the generic order batch (new). Added in Mantle
 mark two parties not duplicates or undo it, BOSS Commons' rule, is now checked in Mantle's `mark#`/`unmark#PartyNotDuplicate`
 (`PartyMerge.js` `guardNotDuplicate`), and `check#PartyMerge` reports it (`notDuplicateAllowed`).
 
+Round 3 finished §6.14: the category tree's `store#`, `move#`, `expire#CategoryParent` and `delete#UnusedCategory` are in
+Mantle's `CatalogRecordServices` (`CategoryTree.js`, with the cycle and unused checks and Mantle's stricter authority over a
+shared parent), and BOSS's four `ironstone` services are gone. Mantle also gained: `get#TransferLines`; `record#PackageDelivery`
+for every package records only those not delivered; `store#PostingDefault`'s asset mapping keeps its transaction types; a
+person's `preview#`/`create#VariantProducts` and `find#VariantProduct`'s creation checked within the catalog authority and
+the variant policy (`Variants.js`, by the artifact stack); `store#CatalogRow` removals and merchandising associations;
+`store#Store`'s remaining fields, each checked when changed; `store#ExpenseInvoice` and `store#ExpenseInvoiceItem`;
+`add#`/`remove#TaskLabel` and `set#TaskRecurrence` checking the user; `get#ProjectStats`' `withTaskCounts`.
+
 ### Left
 
 - **Validation.** Round 2 (Dec 9-10, by the user's decision): every screen in the terminal as its group's non-ADMIN demo
   user, and the lead screens in the browser too ([MIGRATION-STATUS](MIGRATION-STATUS.md), The screen pass by area). Left:
   the rows the passes did not tick (print screens, whose PDF is the browser's; dialogs the demo data reaches no record
   for; the screens named in [impl-r2-val-a](impl-r2-val-a.md) and [impl-r2-val-b](impl-r2-val-b.md)), and the browser
-  check of the screens other than the lead ones. Find Payment's and Find Return's headers keep the older layout.
+  check of the screens other than the lead ones. Round 3's screens were checked in the terminal as their groups' demo
+  users; of them only Find Payment's header and Statements were seen in the browser. The browser review runs from the
+  UI review files, one per menu group with the shell and My Account ([ui-review-guide](ui-review-guide.md)): activities,
+  the screen inventory mapped to them and a coverage ledger, all pending (Dec 11).
 - **Framework.** Done and archived (mr-moqui `plans/archive/MR-Upgrade-Framework.md`, Dec 10): round 3 added a
   list's columns fitted to its width by priority (links and the first text column kept by default, a filtered column
   never hidden, `+n` shows the rest), list text wrapping where it was cut, the palette's Recent from the server and
@@ -781,19 +799,21 @@ mark two parties not duplicates or undo it, BOSS Commons' rule, is now checked i
   scrolling and only for the submitted form, compact fields and one-line list cells) are in mr-moqui's plan, Round 2
   browser check. No entry row is a form-list (Order Detail's and the receipt's are forms after their lists), so none takes a list's
   `focus-field`.
-- **Orders.** Tier C: recurring orders. Of tier B ([impl-r2-tierb](impl-r2-tierb.md)): `SALES_CONFIGURE`, which the
+- **Orders.** Of round 3 ([impl-r3-sell](impl-r3-sell.md)): Sales' recurrence list and subscriptions are not ported (the
+  Recurring queue is the list) and a base's lines are not edited in Marble; the overdue-acknowledgement queue (BOSS computes
+  it in `ironstone` from the revision's send) and reminders are not ported; agreement templates, the print and history are
+  not shown, and a purchase agreement keeps the direct edit, Buy's alone. Of tier B ([impl-r2-tierb](impl-r2-tierb.md)): `SALES_CONFIGURE`, which the
   Approval Rules screen needs, is Full's alone (not Sell's); a quote's Send needs the seller's commercial
   revisions on (its Settings); quote templates, requests for quote and a quote's own address are not ported (its part's
   generic shipping box stays); a quote is not rendered by a regression spec (Order Detail's html and qvt renders are the
   held order's and the peek's).
 - **Invoices and payments.** Mantle's payment lifecycle takes a trade payment's own moves only: Edit Payment and Bulk
   Checks offer or report Mantle's refusal for a payment made for an invoice or already applied (its settlement's), a
-  refund or a gateway payment. My Account's expense invoice description is a direct write. Of tier B
-  ([impl-r2-tierb](impl-r2-tierb.md)): the invoice batch sends to each customer's billing addresses with no message of the
-  run's own, and a bill's hold release is never asked for (`request#HoldRelease`).
-- **Ledger.** Org Settings' posting mappings (tier C) write their config entities directly. A person's
-  `post#AcctgTrans` (Find Transaction's selected Post) is checked in Mantle by the stack, not by a reviewed preview:
-  only Edit Transaction's Post goes through `preview#`/`post#Entry` ([impl-r2-writes](impl-r2-writes.md)).
+  refund or a gateway payment. The invoice batch's message and a bill's Ask for release are built (round 3); the Statements
+  screen does not list each statement's invoices (the PDF does) ([impl-r3-ledger](impl-r3-ledger.md)).
+- **Ledger.** Round 3 moved every Org Settings mapping to `store#PostingDefault` and Find Transaction's selected Post to
+  a reviewed `preview#`/`post#Entry`. Missing Mappings covers what `get#PostingDefaults` reports (account and invoice item
+  types); the other mapping kinds have no Marble tab, as before ([impl-r3-ledger](impl-r3-ledger.md)).
 - **Stock and shipping.** Legacy runs keep their direct notes (D6), their header and status go through
   `update#LegacyRun`, and Mantle's work order lifecycle refuses them (`LEGACY_RUN`); their equipment and people go
   through Mantle in their facility's organization ([impl-r2-stock](impl-r2-stock.md)). Find Run's selection acts on
@@ -803,18 +823,31 @@ mark two parties not duplicates or undo it, BOSS Commons' rule, is now checked i
   person's call; its sources, reservations and issuances stay on the Items tab, and a transfer keeps the item boxes.
   Receive Entire Shipment of a return or a transfer takes no lot or serial (a tracked line is received in its dialog);
   Edit Container's Pick & Move and a load's equipment statuses keep the legacy services; Pack Shipment's packages keep a
-  return label each beside the whole shipment's.
-- **Returns and parties.** Return exceptions are only decided here; Find Return's Approve without a policy is refused;
-  agreements (C). Duplicates side by side are done ([impl-parties](impl-parties.md), §6.5 C). `store#PartySetting` checks the value only, though its removal is
+  return label each beside the whole shipment's. Of round 3 ([impl-r3-stock](impl-r3-stock.md)): a lot's correction history,
+  a subcontract dispatch and an equipment model's latest readings are not shown; a line added to an open transfer is still
+  `create#ShipmentItem` (Mantle has no transfer-line service); an incoming shipment's labels keep the legacy Track Labels,
+  since Mantle's tracking would close an incoming receipt on a carrier's delivered.
+- **Returns and parties.** Return exceptions are only decided here; Find Return's Approve without a policy is refused.
+  Customer agreements are built (round 3). Duplicates side by side are done ([impl-parties](impl-parties.md), §6.5 C). `store#PartySetting` checks the value only, though its removal is
   `CONTACT_ADMIN`'s: BOSS Insights stores an organization's analytics settings through it for holders of
   `INSIGHTS_SETTINGS_EDIT`, who need not hold a party permission, so a person check by party permission would refuse
   them, and one by setting type would put Insights' permission in Mantle.
-- **Catalog.** The category tree's guarded move (C); the other direct writes of [impl-catalog](impl-catalog.md)'s
-  list (identifications', unit dimensions', meters' and maintenance deletes, other association types, store fields).
-- **Work.** Request Resolve and Convert, rates' which-rate, task labels and repeat (C). Find Project's Unbilled and To
-  bill queues count projects (one query); each listed project's hours are read for it, the entries are on its Time
-  Entries ([impl-r2-stock](impl-r2-stock.md)).
+- **Catalog.** Round 3 built the tree and moved all but three kinds of direct write to Mantle; those three (legacy
+  `ProductDimension`, the structural association types, a store party in a role other than staff) now run Mantle's check
+  of their record first, and moving the structural types to their own editors is for the user to decide. The variant
+  builder makes at most a page's selection (BOSS's durable batch is BOSS's); the store's checkout policy and tax settings
+  are not edited; a promo code's usage is on its own record, not a column of the find ([impl-r3-catalog](impl-r3-catalog.md)).
+- **Work.** Round 3 built the C ports ([impl-r3-work](impl-r3-work.md)). Left: a claim's approval steps, advances and Read
+  receipt, and HR acting for an employee; a contractor's expense invoice and lines take no stamp (Mantle's services take
+  none); Find Project's new figures are not sortable or filterable (read once a page); an organization's labels have no
+  screen of their own. Find Project's Unbilled and To bill queues count projects (one query).
   (Marble's TUI worklist is empty: the calendars and Project Summary's bars have terminal texts, [impl-terminal](impl-terminal.md).)
+- **Reports and wiki.** The framework's report screens are mounted for Full, Sell and Stock; a business dataset is read
+  only once an administrator admits it (Marble admits none). Wiki space members and restricted pages are not built: the
+  framework has no service for them, and BOSS's are `ironstone` ([impl-r3-reports](impl-r3-reports.md)).
+- **Framework needs from round 3** (not made): wiki member and page-restriction services in `WikiServices`; record panels
+  driven by a screen's `context` line (today one mr-boss extend a Marble screen, as `screen-extend` anchors only by name or
+  id); the terminal's `view-tree` drawing a row's actions (the category tree's Move is reached in its list view there).
 - **Money group and bank files.** Done: Accounting › Payments › Bank Files is Money's path to a bank's payment files,
   with the checks of Party › Payment Method › Files (one template), and Setup is denied both
   ([impl-r2-stock](impl-r2-stock.md)).
@@ -829,6 +862,30 @@ mark two parties not duplicates or undo it, BOSS Commons' rule, is now checked i
 Each note gives the reason. The user answered on Dec 9, 2026: every decision below is **Confirmed (Dec 9)** (kept as
 built) but the three marked **Changed (Dec 9)**.
 
+- **Before the UI review (Dec 11).** The questions the UI review files raised, decided by the user and built the same day
+  ([impl-d11-paths](impl-d11-paths.md), [impl-d11-rest](impl-d11-rest.md)): Stock reaches
+  Receive Purchase from its own Shipment screens and Order Detail shows Receive only to a user who may open it; Money drafts a
+  receipt's bill from Accounting (Find Invoice's New menu, a Received, not billed queue); Money is granted the Return screens
+  and settles customer returns there; Financial Info is mounted under Accounting for Money, and Statements' and Partner
+  Ledger's party links point there; the home links Reports and drops the hidden report screens, the flow map drops its
+  Marketing link, and HR's Employees link shows only to a user who may open Party; converting a party with a user account
+  warns on the screen and asks again (the services unchanged); Transfer between accounts is ported (§6.10 B,
+  `create#InternalTransfer`); the Vendor screens and My Account's three dead request-comment copies are deleted. Built on
+  the way: Money settles supplier returns as well (the user's call), Edit Return's actions are the return's side's, and
+  Mantle's legacy return services (`create#Return`, the item writes, responses, receipt and return shipment) now take the
+  side or a receiver of the facility for a person's call; `create#RefundPayment` refuses an internal transfer; Order
+  Detail's Receive and the home's and HR's links ask one area check (`template/basic/AreaAccess.js`).
+- **Round 3 (Dec 10-11).** The user's calls: **D4** built as mr-boss extends of Marble's record screens, offered only to a
+  user whose own grants open Commons ([9.6](#9-open-questions)); **D8** the framework's report screens mounted, SimpleReport
+  and My Account's Scheduled Finds out of the menu but kept by URL; Marble's dataset grants (Sell, Stock, Full) **loaded by
+  default**, though with them loaded BOSS Insights' steward can no longer add fields to `MantleSalesOrderPart` and
+  `MantleInventoryAsset` (SEC-TLS-92; the instance administrator still can), noted in [Upgrading](../docs/Upgrading.md);
+  `PEOPLE_EXPENSE_MANAGE` is **Full's alone** (Work had it in the first build; it is HR's and payables' over every claim),
+  not Money's; mr-marble's server budget **raised to 24 s**. The batches' own, each in its note: Mantle's recurrence makes a
+  sale recurring and Marble's in-place schedule stays only for what Sales' recurrence does not take; a line's promise only
+  after the supplier's acknowledgement; the statement import replaces the direct OFX and BAI uploads; near expiry is a fixed
+  30 days; an incoming shipment's labels keep the legacy tracking; the variant checks are a person's call's, in Mantle's own
+  services; the moved tree services keep Mantle's stricter authority; Convert to project needs `PROJECT_MANAGE`.
 - **Order approval by side (Dec 10, round 2's browser batch, [impl-r2-browser](impl-r2-browser.md)).** The user's call:
   Sell holds `SALES_ORDER_APPROVE` and Buy `PURCHASE_ORDER_APPROVE`, neither `ORDER_APPROVE`. Mantle's `approve#Order` takes
   `SALES_ORDER_APPROVE` on an ungated sales part only in a sales scope that covers its seller (as `approve#SalesOrder`), and

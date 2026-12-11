@@ -238,6 +238,31 @@ feature("Find Order shows the queues with counts, the selection and a quick filt
     }
 })
 
+// a user's write anywhere in Marble starts new queue counts, so a hold made on Order Detail shows in Find Order's Held at
+// once, not after the 60 seconds the counts are kept (plan/ui-review-buy.md BUY-UI-003): kept between two reads, and
+// counted again after a POST to one of Marble's transitions
+feature("queue counts are kept between reads and counted again after the user's write", {
+    when() {
+        const lists = ec.resource.script("component://mr-marble/template/basic/ListFind.js")
+        let counted = 0
+        const read = () =>
+            lists.queueLinks([{id: "MARBLE_ORD_HELD", label: "Held"}], null, () => ++counted, {cacheName: "SpecCounts"})[0].count
+        const first = read()
+        const kept = read()
+        ec.screen
+            .makeTest()
+            .rootScreen(webroot)
+            .render("apps/marble/Order/FindOrder/actOnSelected", {selectedAction: "close"}, "post")
+        ec.message.clearAll()
+        const afterWrite = read()
+        return {first, kept, afterWrite}
+    },
+    then({first, kept, afterWrite}) {
+        first == 1 && kept == 1
+        afterWrite == 2
+    }
+})
+
 // one selected-row action of Find Order, and the messages it gave
 function act(selectedAction, parts, extra = {}) {
     const out = ec.screen

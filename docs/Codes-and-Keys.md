@@ -74,7 +74,7 @@ One letter is one action, the same on every record that has it. These letters me
 | `a` | Approve | Approve (order, budget, bill), Accept (quote, placed as an order), Validate (payment), Authorize (return), Activate (product, agreement), Release (BOM, production order), Approve (expense claim) |
 | `u` | Undo the last step | Un-approve (order), Revise (quote, back to a draft), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction), Return (expense claim, to its claimant), Withdraw (expense claim, its claimant's) |
 | `U` | Reinstate | Reinstate (a cancelled invoice) |
-| `x` | Cancel or close | Close (order, budget, period), Withdraw (quote), Cancel (invoice, payment, return, shipment, production order, budget draft, expense invoice), Discontinue (product), End (recurring order, agreement) |
+| `x` | Cancel or close | Close (order, budget, period), Withdraw (quote), Cancel (invoice, payment, return, shipment, production order, budget draft, expense invoice), Discontinue (product), End (recurring order, agreement), End credit limit (customer) |
 | `X` | Cancel for good | Cancel with payments (invoice), Cancel with invoices (payment), Decline (quote, the customer's), Obsolete (product), Scrap (asset), Refuse (expense claim) |
 | `h` | Hold | Hold (order, bill, asset, production order), Pause (recurring order) |
 | `r` | Release a hold | Release (order, bill), Release hold (asset), Release credit hold (customer), Resume (production order, recurring order) |
@@ -126,7 +126,8 @@ The keys a client keeps for itself are never an action's: `c`, `e`, `f`, `g`, `j
 ## Lists
 
 A list opens one line a row, with its queues above it (To approve, Held, Unpaid, Overdue, ...) and a quick filter
-beside New that takes an id, a reference or a party's name.
+beside New that takes an id, a reference or a party's name. A queue may open a list of its own: Find Shipment's POs to
+receive lists the purchase orders still to receive, and Find Invoice's Received, not billed the receipts to bill.
 
 | Keys | On a focused row (browser and terminal) |
 | --- | --- |

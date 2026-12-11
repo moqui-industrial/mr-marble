@@ -40,9 +40,15 @@ function render(mode, path, parameters) {
     return {status: str.status, errors, output: String(str.output || ""), json: str.jsonObject}
 }
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         sys(() => {
             if (!ec.entity.find("moqui.resource.wiki.WikiSpace").condition("wikiSpaceId", SPACE).one())
                 call("org.moqui.resource.WikiServices.create#WikiSpace", {wikiSpaceId: SPACE, description: "Spec wiki"})
@@ -157,7 +163,7 @@ feature("Move or rename renames a page, Restore version writes an old text back"
             return first
         })
         const wikiPageId = sys(() => ec.entity.find("moqui.resource.wiki.WikiPage").condition({wikiSpaceId: SPACE, pagePath: "MoveMe"}).one().wikiPageId)
-        login(WORKER.toLowerCase())
+        signIn(WORKER.toLowerCase())
         const wasDisabled = ec.artifactExecution.authzDisabled()
         ec.artifactExecution.enableAuthz()
         const post = (transition, parameters) => {
@@ -175,7 +181,7 @@ feature("Move or rename renames a page, Restore version writes an old text back"
                 afterRename: afterRename.wikiSpaceId + "/" + afterRename.pagePath, restored, text}
         } finally {
             if (wasDisabled) ec.artifactExecution.disableAuthz()
-            login("john.doe")
+            signIn("john.doe")
         }
     },
     then({renamed, afterRename, restored, text}) {
@@ -183,5 +189,21 @@ feature("Move or rename renames a page, Restore version writes an old text back"
         afterRename == SPACE + "/Renamed"
         restored == ""
         text == "spec first text"
+    }
+})
+
+// a page at the space's root has the space id for its parent: the parent choices answer that key with Root Page, also when
+// nothing else matches it, so the edit form's parent is a real choice (plan/ui-review-work.md WRK-UI-001)
+feature("the parent choices answer the space's key with Root Page", {
+    when() {
+        const out = ec.screen
+            .makeTest()
+            .rootScreen(webroot)
+            .render("apps/marble/Wiki/wiki/getSpacePages", {wikiSpaceId: SPACE, term: SPACE, includeRoot: "true", valueUsePath: "true"}, null)
+        ec.message.clearErrors()
+        return {options: JSON.parse(String(out.output || "{}")).options ?? []}
+    },
+    then({options}) {
+        options.some(option => option.value == SPACE && option.label == "Root Page")
     }
 })

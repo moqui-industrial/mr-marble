@@ -120,6 +120,11 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="statusId" value="SimReview"/>
                     <order-by field-name="-createdDate"/></entity-find>
                 <set field="waitingImportCount" from="Array.from(waitingImportList ?? []).length"/>
+                <!-- what the user may do with the lines (check#BankAccess): a reader without BANK_RECONCILE, as Setup on a
+                    party's bank account, sees them with no action that writes (plan/ui-review-setup.md SET-UI-006) -->
+                <service-call name="mantle.account.ReconciliationServices.check#BankAccess" out-map="bankAccess"
+                        in-map="{paymentMethodId:paymentMethod?.paymentMethodId}" transaction="force-new" ignore-error="true"/>
+                <set field="canReconcileLines" from="!!bankAccess?.canReconcile"/>
         </actions><widgets>
                 <section name="StatementReview" condition="statementReview != null"><widgets>
                     <label type="h6" style="m-record-band" text="Statement import ${statementImportId} · ${statementReview.statementImport.formatText} · ${statementReview.statementImport.statusText} · ${statementReview.statementImport.fileName ?? ''} · ${statementReview.statementImport.statementFromDateText} to ${statementReview.statementImport.statementThruDateText} · ${statementReview.statementImport.newCount} new, ${statementReview.statementImport.duplicateCount} duplicates, ${statementReview.statementImport.rejectedCount} rejected"/>
@@ -127,7 +132,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <label text="${warning}" style="text-warning"/></widgets></section-iterate>
                     <container id="StatementReviewActions" style="row items-center q-gutter-xs m-record-actions">
                         <link url="commitStatementImport" text="Commit ${statementReview.statementImport.newCount} new lines" shortcut="A"
-                                condition="statementReview.canCommit" confirmation="Add the new lines of this statement to the bank account?"
+                                condition="statementReview.canCommit &amp;&amp; canReconcileLines" confirmation="Add the new lines of this statement to the bank account?"
                                 parameter-map="{partyId:partyId, paymentMethodId:paymentMethod?.paymentMethodId, statementImportId:statementImportId}"/>
                         <link url="." text="Close the review" link-type="anchor"
                                 parameter-map="{partyId:partyId, paymentMethodId:paymentMethod?.paymentMethodId, statementImportId:''}"/>
@@ -158,7 +163,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-list>
                 </widgets></section>
 
-                <container-dialog id="AddTransDialog" button-text="Add Transaction">
+                <container-dialog id="AddTransDialog" button-text="Add Transaction" condition="canReconcileLines">
                     <form-single name="AddTransForm" transition="createPaymentMethodTrans">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="paymentMethodId"><default-field><hidden/></default-field></field>
@@ -180,7 +185,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-                <container-dialog id="ImportStatementDialog" button-text="Import statement">
+                <container-dialog id="ImportStatementDialog" button-text="Import statement" condition="canReconcileLines">
                     <form-single name="ImportStatementForm" transition="reviewStatementImport">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="paymentMethodId"><default-field><hidden/></default-field></field>
@@ -204,7 +209,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Review"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-                <container-dialog id="AutoMatchReconcileDialog" button-text="Auto Match and Reconcile">
+                <container-dialog id="AutoMatchReconcileDialog" button-text="Auto Match and Reconcile" condition="canReconcileLines">
                     <form-single name="AutoMatchReconcileForm" transition="matchReconcile">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="paymentMethodId"><default-field><hidden/></default-field></field>
@@ -334,9 +339,9 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="transActions"><default-field title="">
                         <dynamic-dialog id="CreatePmtDialog" button-text="New Payment" transition="CreatePayment"
                                 parameter-map="{paymentMethodId:paymentMethodId, fitId:fitId, pageIndex:pageIndex}"
-                                condition="!(paymentId || acctgTransId || noReconcile == 'Y')"/>
+                                condition="canReconcileLines &amp;&amp; !(paymentId || acctgTransId || noReconcile == 'Y')"/>
                         <container-dialog id="ManRecDialog_${fitId}" button-text="Reconcile" title="Reconcile with a match"
-                                condition="!(paymentId || acctgTransId || paymentDepositId || noReconcile == 'Y')">
+                                condition="canReconcileLines &amp;&amp; !(paymentId || acctgTransId || paymentDepositId || noReconcile == 'Y')">
                             <label text="${ec.l10n.localize('Name')}: ${transName}" type="p" condition="transName"/>
                             <label text="${ec.l10n.localize('Memo')}: ${transMemo}" type="p" condition="transMemo"/>
                             <label text="Ref: ${refNumber}" type="p" condition="refNumber"/>
@@ -351,7 +356,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog>
                         <container-dialog id="NoRecDialog_${fitId}" button-text="Not reconciled"
-                                condition="!(paymentId || acctgTransId || paymentDepositId || noReconcile == 'Y')">
+                                condition="canReconcileLines &amp;&amp; !(paymentId || acctgTransId || paymentDepositId || noReconcile == 'Y')">
                             <form-single name="NoReconcileLine" transition="noReconcile">
                                 <field name="partyId"><default-field><hidden/></default-field></field>
                                 <field name="paymentMethodId"><default-field><hidden/></default-field></field>
@@ -361,7 +366,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog>
                         <link url="unreconcile" text="Unreconcile" parameter-map="{partyId:partyId, paymentMethodId:paymentMethodId, fitId:fitId}"
-                                condition="paymentId || acctgTransId || paymentDepositId || noReconcile == 'Y'"/>
+                                condition="canReconcileLines &amp;&amp; (paymentId || acctgTransId || paymentDepositId || noReconcile == 'Y')"/>
                     </default-field></field>
 
                     <field name="submitButton">

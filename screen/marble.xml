@@ -26,6 +26,10 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="appUserGroupTypeEnumId" value="UgtMarbleErp"/>
 
         <service-call name="mantle.party.PartyServices.setup#UserOrganizationInfo" out-map="context"/>
+        <!-- a write (a POST to any of Marble's transitions) may change what the lists' queues count: their kept counts are
+            counted again (template/basic/ListFind.js forgetUserCounts) -->
+        <if condition="ec.web?.request?.method == 'POST'">
+            <script>ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetUserCounts()</script></if>
     </always-actions>
 
     <subscreens default-item="dashboard" always-use-full-path="true">

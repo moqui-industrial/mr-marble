@@ -215,7 +215,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="sourceVersion" from="paymentVersion"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="paymentOperationKey"><default-field><hidden/></default-field></field>
                     <field name="action" from="'deliver'"><default-field><hidden/></default-field></field>
-                    <field name="referenceNumber" from="payment.paymentRefNum"><default-field title="Reference" tooltip="The check number or the bank's reference">
+                    <!-- an outgoing company or certified check takes the bank account's next number on delivery, its reference
+                        (Mantle's checkNumberedOnDelivery, MNY-UI-007) -->
+                    <field name="referenceNumber" from="payment.paymentRefNum">
+                        <conditional-field condition="payCan.checkNumberedOnDelivery" title="Check number">
+                            <display text="${payment.paymentRefNum || 'Assigned on delivery: the next check number of the bank account'}" also-hidden="false"/></conditional-field>
+                        <default-field title="Reference" tooltip="The bank's or the counterparty's reference">
                         <text-line size="30"/></default-field></field>
                     <field name="reason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
                     <field name="submitButton"><default-field title="Deliver ${paymentTitle}"><submit/></default-field></field>
@@ -275,7 +280,9 @@ along with this software (see the LICENSE.md file). If not, see
             <link url="PaymentDetail.pdf" text="Detail PDF" condition="isCheck &amp;&amp; isFromPartyOrgInternal"/>
             <!-- make -->
             <section-include name="SettlementDialog" location="component://mr-marble/template/account/Settlement.xml"/>
-                <container-dialog id="RefundDialog" button-text="Refund" shortcut="R" condition="!compact &amp;&amp; paymentDelivered">
+                <!-- not on an internal transfer: the organization paid itself; Mantle refuses it too (create#RefundPayment) -->
+                <container-dialog id="RefundDialog" button-text="Refund" shortcut="R"
+                        condition="!compact &amp;&amp; paymentDelivered &amp;&amp; payment.paymentTypeEnumId != 'PtInternalTransfer'">
                     <form-single name="RefundPaymentForm" transition="createRefundPayment">
                         <field name="paymentId"><default-field title="Original Payment"><display/></default-field></field>
                         <field name="statusId" from="paymentStatusId"><default-field title="Status">
@@ -349,7 +356,8 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <link url="gatewayRelease" text="Gateway Release Auth" condition="payment.statusId == 'PmntAuthorized'" parameter-map="{payment:null}"/>
-                <container-dialog id="GatewayRefundDialog" button-text="Gateway Refund" condition="paymentDelivered">
+                <container-dialog id="GatewayRefundDialog" button-text="Gateway Refund"
+                        condition="paymentDelivered &amp;&amp; payment.paymentTypeEnumId != 'PtInternalTransfer'">
                     <form-single name="GatewayRefundForm" map="payment" transition="gatewayRefund">
                         <field name="paymentId"><default-field><hidden/></default-field></field>
                         <field name="amount" from="unappliedTotal"><default-field><text-line size="10"/></default-field></field>

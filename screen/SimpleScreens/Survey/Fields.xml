@@ -18,8 +18,8 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="formId" required="true"/>
 
     <transition name="addDbFormField">
-        <service-call name="create#moqui.screen.form.DbFormField"
-                in-map="Object.assign({}, context, {condition:null, fieldName:StringUtilities.prettyToCamelCase(title, false)})"/>
+        <!-- named from its title; a title that names nothing or a field the survey has is refused (WRK-UI-003) -->
+        <service-call name="org.moqui.impl.ScreenServices.create#DbFormField" in-map="Object.assign({}, context, {condition:null})"/>
         <default-response url="."/>
     </transition>
     <transition name="updateDbFormField">
@@ -53,9 +53,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container-dialog id="NewDbFormFieldDialog" button-text="Add Survey Field">
             <form-single name="NewDbFormFieldForm"  transition="addDbFormField">
                 <field name="formId"><default-field title="Survey ID"><hidden/></default-field></field>
-                <field name="title"><default-field title="Title"><text-line size="50"/></default-field></field>
-                <field name="fieldName" from="StringUtilities.prettyToCamelCase(title, false)">
-                    <default-field title=""><hidden/></default-field></field>
+                <field name="title"><default-field title="Title" required="true"><text-line size="50"/></default-field></field>
                 <field name="fieldTypeEnumId"><default-field title="Type">
                     <drop-down><entity-options key="${enumId}" text="${description || enumId}">
                         <entity-find entity-name="moqui.basic.Enumeration">
@@ -81,7 +79,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <form-list name="DbFormFieldList" list="dbFormFieldList" transition="updateDbFormField">
                         <field name="formId"><default-field><hidden/></default-field></field>
                         <field name="fieldName"><default-field><display/></default-field></field>
-                        <field name="title"><default-field><text-line size="25"/></default-field></field>
+                        <field name="title"><default-field required="true"><text-line size="25"/></default-field></field>
                         <!-- on second thought better not to put this here, is an attack vector given this is a non-sandboxed groovy expression, see protections in create/update transitions:
                             <field name="condition"><default-field><text-line size="25"/></default-field></field> -->
                         <field name="fieldTypeEnumId"><default-field title="Type">
@@ -102,7 +100,7 @@ along with this software (see the LICENSE.md file). If not, see
             <row-col lg="5">
                <section-iterate name="EnumDbFormFieldOptions" list="enumFieldOptionsList" entry="field"><widgets>
                    <section name="fieldOption"><widgets>
-                       <container-box id="FieldOptionsBox"><box-header title="Options for ${field.title}"/><box-toolbar>
+                       <container-box id="FieldOptionsBox"><box-header title="Options for ${field.title || field.fieldName}"/><box-toolbar>
                            <container-dialog id="NewFieldOptionDialog" button-text="Add Option">
                                <form-single name="NewFieldOptionForm" transition="addFieldOption">
                                    <field name="formId"  ><default-field title="">
