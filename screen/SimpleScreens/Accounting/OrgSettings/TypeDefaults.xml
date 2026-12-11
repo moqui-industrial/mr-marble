@@ -19,13 +19,18 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="partyId" required="true"/>
 
     <transition name="editGlAccount"><default-response url="../../../Accounting/GlAccount/EditGlAccount"/></transition>
-    <transition name="storeConfig"><service-call name="store#mantle.ledger.config.GlAccountTypeDefault"/>
+    <!-- each mapping through Mantle's store#PostingDefault (finance administration in the organization, an account it may
+        post to), with a reason and the revision of the mapping the page showed: one changed since is refused -->
+    <transition name="storeConfig"><service-call name="mantle.ledger.SetupServices.store#PostingDefault"
+            in-map="{organizationPartyId:organizationPartyId, mappingKind:'type', mapping:context, changeReason:changeReason,
+                lastUpdatedStamp:lastUpdatedStamp || null}"/>
         <default-response url="."/></transition>
 
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
 
     <actions>
         <set field="organizationPartyId" from="partyId"/>
+        <set field="mappingStamps" from="ec.resource.script('component://mr-marble/template/account/PostingDefaults.js').stamps('type', partyId)"/>
         <entity-find-one entity-name="mantle.party.Organization" value-field="organization"/>
 
         <entity-find entity-name="mantle.ledger.config.GlAccountAndTypeDefault" list="allConfigList">
@@ -59,6 +64,8 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="glAccountClassEnumId"><default-field title="Class">
                 <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
 
+            <field name="lastUpdatedStamp" from="mappingStamps[typeEnum.enumId] ?? ''"><default-field><hidden/></default-field></field>
+            <field name="changeReason" from="''"><default-field title="Reason"><text-line size="20"/></default-field></field>
             <field name="submitButton">
                 <conditional-field condition="configItem" title="Update"><submit/></conditional-field>
                 <default-field title="Add"><submit/></default-field>
