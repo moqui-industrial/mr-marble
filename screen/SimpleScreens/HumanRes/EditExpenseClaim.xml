@@ -45,8 +45,11 @@ along with this software (see the LICENSE.md file). If not, see
         <script><![CDATA[
             ec.message.pushErrors()
             try {
-                detail = ec.service.sync().name('mantle.humanres.ExpenseServices.get#Claim').parameters({invoiceId}).call()
+                detail = ec.service.sync().name('mantle.humanres.ExpenseServices.get#Claim').parameters({invoiceId}).requireNewTransaction(true).call()
                 claimRefusal = ec.message.hasError() ? ec.message.errors.join(' ') : null
+            } catch (err) {
+                detail = null
+                claimRefusal = String(err?.message ?? err)
             } finally {
                 ec.message.clearErrors()
                 ec.message.popErrors()
@@ -117,6 +120,7 @@ along with this software (see the LICENSE.md file). If not, see
             </form-list>
         </widgets><fail-widgets>
             <label text="Expense claim ${invoiceId} is not available" type="p" style="text-warning"/>
+            <label text="${claimRefusal}" type="p" style="text-grey" condition="claimRefusal &amp;&amp; !claimRefusal.includes('RECORD_UNAVAILABLE')"/>
             <link url="findClaims" text="Expense Claims"/>
         </fail-widgets></section>
     </widgets>

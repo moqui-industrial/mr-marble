@@ -168,12 +168,21 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- the backflush preview, for one who issues a released run whose policy backflushes -->
             <set field="backflushShown" from="!!(materials?.canIssue &amp;&amp; materials?.policy?.backflush &amp;&amp;
                     ['WeApproved', 'WeInProgress'].includes(run?.statusId))"/>
-            <if condition="backflushShown">
-                <service-call name="mantle.work.ProductionServices.preview#ProductionBackflush" out-map="backflush"
-                        in-map="{workEffortId:workEffortId}" transaction="force-new" ignore-error="true"/>
-                <set field="backflushRows" from="Array.from(backflush?.lineRows || [])"/>
-                <set field="backflushFindings" from="Array.from(backflush?.findings || []).map(row =&gt; row.message).join('; ')"/>
-            </if>
+            <!-- a refused preview says why, in the dialog -->
+            <if condition="backflushShown"><script><![CDATA[
+                ec.message.pushErrors()
+                try {
+                    backflush = ec.service.sync().name('mantle.work.ProductionServices.preview#ProductionBackflush').parameters({workEffortId}).requireNewTransaction(true).call() || {}
+                    if (ec.message.hasError()) backflush = {findings: [{message: ec.message.errors.join(' ')}]}
+                } catch (err) {
+                    backflush = {findings: [{message: String(err?.message ?? err)}]}
+                } finally {
+                    ec.message.clearErrors()
+                    ec.message.popErrors()
+                }
+                backflushRows = Array.from(backflush.lineRows || [])
+                backflushFindings = Array.from(backflush.findings || []).map(row => row.message).join('; ')
+            ]]></script></if>
         </actions><widgets>
             <section name="ProductionOrderFound" condition="run"><widgets>
                 <!-- the header band: the kind, id, status, what it makes, how much is in, its method and revision -->
