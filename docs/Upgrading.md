@@ -110,6 +110,28 @@ releases its Manual hold, `PURCHASE_ORDER_APPROVE` a purchase part's, and either
 
 Until then each still approves the other side's orders where Mantle takes `ORDER_APPROVE`, and Marble offers it.
 
+## Round 3: what changes for a running deployment (Dec 10-11, 2026)
+
+The tier C ports ([plan/MR-Upgrade.md](../plan/MR-Upgrade.md) §11, the `impl-r3-*.md` notes) change some actions a user
+already had:
+
+- **Bank statements** are imported through Accounting › Payments › Bank Lines' Import statement, reviewed, then committed;
+  the direct OFX and BAI uploads are gone.
+- **Find Transaction's** selection reviews each entry, then posts it with a reason, as Edit Transaction does.
+- **Org Settings' mapping tabs** save through Mantle with a reason, and an Add of a key already mapped says so.
+- **Categories**: a category's parents are moved, ended or removed through Mantle's tree services, which refuse a cycle and
+  need catalog edit over every category the edge touches (`PRODUCT_CATALOG_ADMIN` for a shared one); an unused category is
+  deleted from Edit Category. Mantle now holds these services, so a component that called BOSS's
+  `ironstone.products.CategoryServices` calls `mantle.product.CatalogRecordServices`.
+- **Variants** made by a person (Marble's Variant Builder, Mantle's REST `products/{id}/variants`) are checked against the
+  catalog authority and the organization's variant policy, its copy list and batch limit.
+- **Expense claims**: Work and Full make and approve their own and their team's claims (`PEOPLE_SELF_SERVICE`,
+  `PEOPLE_TEAM_VIEW`, `PEOPLE_REQUEST_APPROVE`); only Full holds `PEOPLE_EXPENSE_MANAGE`, every claim of its organizations.
+  These are in the seed file `ZmeMarbleErpSetupPermissionData.xml`.
+- **A package's delivery** recorded for a whole shipment no longer overwrites a package already delivered.
+- The new queues (recurring orders, unacknowledged purchase orders, expired and expiring lots and stock) are seed-initial:
+  load the two presets files as above.
+
 ## Retired header parts
 
 The Quick Search box and the organization chooser in the header are gone (the palette and the Organization screen
