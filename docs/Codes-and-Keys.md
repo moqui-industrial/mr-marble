@@ -104,7 +104,7 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `C` | Close remainder (return), Close year (period) | Complete (pack, production order) | | |
 | `D` | Find duplicates (party) | Un-ship, Un-deliver (shipment) | | Set due |
 | `F` | Finalize (invoice) | Finish (pick, receipt) | | |
-| `G` | Generate fiscal periods | Start (production order) | Variants (a product's variant builder), Generate codes (promotion) | |
+| `G` | Generate fiscal periods | Start (production order) | Generate variants (a product's variant builder), Generate codes (promotion) | |
 | `H` | Add party (agreement), Ask for release (a held bill) | Change holder (asset) | | |
 | `I` | Assign to organization (GL account) | New meter reading (asset) | | Reassign (task) |
 | `K` | Confirm (payment cleared), Acknowledgement (purchase order, the supplier's) | Refresh tracking (shipment) | | |

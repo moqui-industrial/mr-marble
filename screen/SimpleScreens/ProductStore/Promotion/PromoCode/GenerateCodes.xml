@@ -35,22 +35,34 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="findPromoCode"><default-response url="../FindPromoCode"/></transition>
     <transition name="makeCodes">
-        <actions><script><![CDATA[
-            const out = ec.resource.script('component://mr-marble/template/product/PromoCodeBatch.js').make(context)
-            batchFailed = !!out?.failedCount
-        ]]></script></actions>
+        <actions><script>ec.resource.script('component://mr-marble/template/product/PromoCodeBatch.js').make(context)</script></actions>
         <default-response url="../FindPromoCode"/>
         <error-response url="."/>
     </transition>
 
     <actions>
-        <entity-find-one entity-name="mantle.product.store.ProductStorePromotion" value-field="storePromotion"/>
+        <!-- the promotion as Mantle reads it for the user (their stores only; another's is refused, and Preview with it) -->
+        <script><![CDATA[
+            ec.message.pushErrors()
+            try {
+                storePromotion = ec.service.sync().name('mantle.product.StorePromotionServices.get#Promotion')
+                    .parameters({storePromotionId}).call()?.promotion ?? null
+                promotionError = ec.message.hasError() ? ec.message.errors.join(' ') : null
+            } catch (err) {
+                storePromotion = null
+                promotionError = String(err?.message ?? err)
+            } finally {
+                ec.message.clearErrors()
+                ec.message.popErrors()
+            }
+        ]]></script>
         <set field="batch" from="ec.resource.script('component://mr-marble/template/product/PromoCodeBatch.js').preview(context)"/>
         <set field="codeRows" from="Array.from(batch.codes || []).map((code) =&gt; ({code}))"/>
         <set field="takenText" from="Array.from(batch.taken || []).join(', ')"/>
     </actions>
     <widgets>
         <label text="Generate codes · Promotion ${storePromotion?.itemDescription || storePromotionId}" type="h5" style="m-record-band"/>
+        <label text="${promotionError}" type="p" style="text-negative" condition="promotionError"/>
         <form-single name="GenerateCodesForm" transition="." focus-field="count">
             <field name="productStoreId"><default-field><hidden/></default-field></field>
             <field name="storePromotionId"><default-field><hidden/></default-field></field>

@@ -30,7 +30,7 @@ lifecycle did in round 1 ([impl-catalog](impl-catalog.md)):
   Move and End, a child's End (Remove before it starts) and Delete for a category nothing uses (confirmed; offered only when
   Mantle's use check finds nothing).
 
-**Variant builder (§6.6 C).** Associated's Variants (`G`) opens `Product/VariantBuilder.xml`: Mantle's
+**Variant builder (§6.6 C).** Associated's Generate variants (`G`) opens `Product/VariantBuilder.xml`: Mantle's
 `preview#VariantProducts` a page of 50 at a time, each combination with the id it would get, the variant that has it, or why
 not; the variant type, the feature groups and, where the organization's policy allows it, category copying above it; the
 selected rows made by `create#VariantProducts` at the preview's revision (a change since refused: preview again), each in its
@@ -75,6 +75,12 @@ write nothing; a refusal is shown, never read as nothing found.
 
 ## Left as direct writes, and why
 
+Each is written after Mantle's own check of its record (`template/product/CatalogAuthority.js`): a list's filters narrow
+what a screen finds, not what a transition writes, so before the review a Setup user could post another organization's
+product or store id and write its row. A legacy dimension and a structural association need catalog edit authority over
+the product (the other product readable), a store party store editing access in the store's organization; another
+organization's record answers as missing.
+
 - **Legacy `ProductDimension`** (Edit Product's Dimensions box, create, update, delete): Mantle's dimensions are
   `ProductUomDimension`, which go through Mantle; the legacy entity has no rule to carry and is kept for old data.
 - **The structural association types** (variant, manufacturing and engineering BOM of a non-kit, component, packaging,
@@ -96,7 +102,7 @@ write nothing; a refusal is shown, never read as nothing found.
   rule of its builder): Marble's builder works on any product with selectable features, as its dialog did.
 - **The tree's terminal moves are forms.** The terminal's tree draws no row actions and no moves (mr-moqui, below); the
   tree's list view (`v`) shows each place with its parent (Under) and its Move.
-- **Keys** ([Codes and keys](../docs/Codes-and-Keys.md)): `G` Variants (Associated) and Generate codes (Find Promo Code), one
+- **Keys** ([Codes and keys](../docs/Codes-and-Keys.md)): `G` Generate variants (Associated) and Generate codes (Find Promo Code), one
   meaning, generate; `T` Tree (Edit Category); `A` Make (a previewed code batch, an applied review).
 
 ## Left
@@ -111,6 +117,33 @@ write nothing; a refusal is shown, never read as nothing found.
 - **Framework (mr-moqui):** the terminal's `view-tree` draws a row's field cells but not its row actions (a dialog button in a
   row), so the tree's Move is reached in the list view.
 
+## After review
+
+1. **A variant copies the base's standard features again.** The person's guard limited `allowedFeatureIds` to the
+   selectable features, and `schema` keeps only standard rows in it, so a person's creation (Marble's builder, REST) dropped
+   the base's standard features (a brand) that `copyStandardFeatures` copies. The guard now allows the base's effective
+   standard features the user reads too (VariantAccess: the variant carries the base's brand). A person's default copy list
+   is the organization's policy (`defaultCopyFields`, 9 fields) rather than the 14 safe fields, as BOSS's builder had it:
+   intended, the policy is the organization's choice.
+2. **A store's profile path takes an http(s) address** (the email layout links one as it is), and `store#Store` checks only
+   the fields that change, so a store holding a value an earlier check would refuse still saves its other fields (Edit
+   Product Store posts every field). StoreAdmin: a `javascript:` path refused, an https one saved, a store with a bad
+   threshold saving another field.
+3. **The direct writes left check their record** (above), with CatalogTierC's refusal of another organization's product's
+   legacy dimension.
+4. **`find#VariantProduct` with `createIfMissing`** (REST GET `products/{id}/variants`) now takes the person's guard and
+   passes its copy fields and the features and categories the user reads to `create#VariantProduct` (VariantAccess: a viewer
+   refused). No BOSS caller.
+5. **A drop at the tree's top level** no longer sends a sibling (`moveCategory`), so Mantle moves it there instead of
+   refusing `ROOT_ORDER`.
+6. Nits: Edit Category's child End and Remove need edit authority as the parents' do; GenerateCodes reads its promotion
+   through Mantle's `get#Promotion` (the user's stores; a refusal shown) and has no unused field; the dead rollup link
+   entry and `otherWrite` are gone from `CatalogRecords.js`; `store#CatalogMaster` and `store#CatalogRow` describe the
+   rollup's authority and `operation: delete`; the builder refuses a Make without the preview's revision (Mantle skips the
+   stale check when none is given); Associated's key is **Generate variants** (`G` means generate in Catalog and stores);
+   BOSS's plan files name the moved services by their Mantle names. CatalogTierC no longer posts what Mantle's specs refuse
+   (the cycle, the used category, the stale revision).
+
 ## Tests
 
 - mr-mantle `test/product/CategoryTree.spec.js` (new): a placement moved with the other parent kept, a stale path refused, a
@@ -123,9 +156,9 @@ write nothing; a refusal is shown, never read as nothing found.
   its editor, the audit log's reason. `StoreAdmin` (a feature added): the new store fields saved and checked, a reader refused.
 - mr-marble `test/CatalogTierC.spec.js` (new, regression; a non-ADMIN MarbleErpSetup and a MarbleErpSell user, authorization
   on), 4 features, 0.38 s of feature time: the tree (one qvt render: each place, Move's dialog), a place moved with its other
-  parent kept, a cycle and a used delete refused, an unused one deleted; the variant builder (one qvt render) with a stale
-  revision refused and the chosen variant made; Edit Product's Generate by the policy (a hand-assigned type refused) and the
-  identification and dimension removed; a code batch previewed, made and made again (one batch), and the Checkout tab (one qvt
+  parent kept, an unused category deleted; the variant builder (one qvt render) and the chosen variant made; Edit Product's
+  Generate by the policy (a hand-assigned type refused), the identification and dimension removed, another organization's
+  product's legacy dimension refused; a code batch previewed, made and made again (one batch), and the Checkout tab (one qvt
   render) with readiness, a simulation and a tax preview.
 - Mantle and BOSS specs of the changed services: CategoryTree, CatalogMasters, VariantAccess, ProductVariants,
   ProductCatalogServices, CatalogRowRemovals, StoreAdmin, StoreCheckout, StoreShippingRates, ProductLabels, ProductPackaging,
@@ -133,7 +166,11 @@ write nothing; a refusal is shown, never read as nothing found.
   ProductsCatalog, ProductsTaxonomy, ProductsVariants, ProductsDocuments, ProductsFinish, MaintenanceProcedures,
   CommerceSitePages: 162 of 162.
 - The whole mr-marble regression suite (`./moq test mr-marble`, with this batch's mr-boss worktree): 177 of 177, 21.4 s of the
-  22 s budget.
+  22 s budget; after the review 177 of 177, 23.1 s (the same specs, other batches' suites running beside it; CatalogTierC
+  0.38 s).
+- After the review: VariantAccess, ProductVariants, StoreAdmin, CategoryTree, CatalogMasters, CatalogRowRemovals,
+  ProductCatalogServices, StoreCheckout, ProductLifecycleMoves and mr-boss ProductsVariants, ProductsTaxonomy,
+  ProductsCatalog, ProductsAccess: 79 of 79.
 - `moqui lint --screens` against the branch's base, compared without line numbers: no new flagged site, XSD or shortcut
   warning (keys that never act: 0); nothing of Marble's in the TUI worklist.
 - `moqui tui --snapshot` at 132 × 43 and 80 × 24: Category Tree (tree and list views) and Edit Category as `marble.setup`;

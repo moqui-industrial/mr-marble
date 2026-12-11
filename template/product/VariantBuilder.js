@@ -82,9 +82,14 @@ function create(p) {
         ec.message.addError("Choose the combinations to make")
         return
     }
+    // Mantle checks the revision only when given: a post without the preview's is refused here
+    if (!p.previewRevision) {
+        ec.message.addError("Preview the combinations before making them")
+        return
+    }
     const out = attempt(
         PS + "create#VariantProducts",
-        Object.assign(options(kept(p)), {selectedFeatureSets: sets, previewRevision: p.previewRevision || null})
+        Object.assign(options(kept(p)), {selectedFeatureSets: sets, previewRevision: p.previewRevision})
     )
     if (out.error) {
         ec.message.addError(out.error)

@@ -18,7 +18,7 @@ along with this software (see the LICENSE.md file). If not, see
     prices as lines (component://mr-marble/template/product/ProductPrices.xml), then the side boxes, closed, with their counts.
     The lifecycle moves are Mantle's transition#ProductStatus (an activation runs the catalog checks and names what fails) and
     delete#UnusedDraft. Identifiers, features, unit dimensions, meters and maintenance are written through Mantle's catalog
-    services, their removals too; legacy dimensions are written directly. -->
+    services, their removals too; legacy dimensions are written directly after Mantle's catalog edit check of the product. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Product" default-menu-index="1">
 
@@ -97,11 +97,14 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="editFeature"><default-response url="../../Feature/EditFeature"/></transition>
 
-    <transition name="createProductDimension"><service-call name="create#mantle.product.ProductDimension"/>
+    <transition name="createProductDimension"><actions><script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').product(productId)</script>
+        <service-call name="create#mantle.product.ProductDimension"/></actions>
         <default-response url="."/></transition>
-    <transition name="updateProductDimension"><service-call name="update#mantle.product.ProductDimension"/>
+    <transition name="updateProductDimension"><actions><script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').product(productId)</script>
+        <service-call name="update#mantle.product.ProductDimension"/></actions>
         <default-response url="."/></transition>
-    <transition name="deleteProductDimension"><service-call name="delete#mantle.product.ProductDimension"/>
+    <transition name="deleteProductDimension"><actions><script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').product(productId)</script>
+        <service-call name="delete#mantle.product.ProductDimension"/></actions>
         <default-response url="."/></transition>
     <transition name="storeProductUomDimension">
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"

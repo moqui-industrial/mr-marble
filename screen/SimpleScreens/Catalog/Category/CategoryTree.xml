@@ -29,10 +29,11 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a drag in the browser: the row's place, its new parent's place (parentOccurrenceId) and the sibling before it -->
     <transition name="moveCategory" method="post">
         <actions><script><![CDATA[
-            ec.service.sync().name('mantle.product.CatalogRecordServices.move#CategoryParent').parameters({
-                productCategoryId, occurrenceId, originalParentProductCategoryId: originalParentProductCategoryId || null,
-                fromDate: fromDate || null, parentOccurrenceId: parentOccurrenceId || null,
-                previousSiblingId: previousSiblingId || ''}).call()
+            const moved = {productCategoryId, occurrenceId, originalParentProductCategoryId: originalParentProductCategoryId || null,
+                fromDate: fromDate || null, parentOccurrenceId: parentOccurrenceId || null}
+            // a place among siblings only under a parent: the top level is sorted by name, so a drop there only moves it there
+            if (parentOccurrenceId) moved.previousSiblingId = previousSiblingId || ''
+            ec.service.sync().name('mantle.product.CatalogRecordServices.move#CategoryParent').parameters(moved).call()
             ec.web.sendJsonResponse(ec.message.hasError() ? {} : {messageInfos: [{type: 'success',
                 message: ec.resource.expand('Category ${productCategoryId} moved', '', {productCategoryId})}]})
         ]]></script></actions>

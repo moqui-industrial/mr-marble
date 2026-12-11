@@ -27,7 +27,8 @@ along with this software (see the LICENSE.md file). If not, see
         (accessory, add-on, cross-, up- and down-sell, requires, incompatible and the like) goes through Mantle's catalog row
         writer (the products readable, not itself) and a pick assembly's component through its kit writer (no cycle). The
         structural types (a variant, a BOM, packaging, a configuration, the manufacturing links) have editors of their own in
-        Mantle (the variant builder, the BOM screens, packaging) and are still written directly here. endNow ends the row now. -->
+        Mantle (the variant builder, the BOM screens, packaging) and are still written directly here, after Mantle's catalog
+        edit check of the product (the other product readable). endNow ends the row now. -->
     <transition name="storeProductAssoc">
         <actions>
             <set field="ending" from="endNow == 'Y'"/>
@@ -43,6 +44,7 @@ along with this software (see the LICENSE.md file). If not, see
                         in-map="{kind:'kit', productId:productId, toProductId:toProductId, fromDate:fromDate,
                             thruDate:(ending ? ec.user.nowTimestamp : null), quantity:quantity, sequenceNum:sequenceNum}"/>
             </else-if><else>
+                <script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').product(productId, toProductId)</script>
                 <service-call name="store#mantle.product.ProductAssoc"
                         in-map="{productId:productId, toProductId:toProductId, productAssocTypeEnumId:productAssocTypeEnumId,
                             fromDate:fromDate || ec.user.nowTimestamp, quantity:quantity, thruDate:(ending ? ec.user.nowTimestamp : thruDate)}"/>
@@ -130,7 +132,7 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col><row-col lg="5">
             <container-box id="SelectableFeaturesBox"><box-header title="Selectable Features"/><box-toolbar>
                 <!-- the variant builder: the combinations previewed, the chosen ones made (plan/MR-Upgrade.md §6.6 C) -->
-                <link url="variantBuilder" text="Variants" shortcut="G" link-type="anchor-button" parameter-map="{productId:productId}"
+                <link url="variantBuilder" text="Generate variants" shortcut="G" link-type="anchor-button" parameter-map="{productId:productId}"
                         condition="selectableFeatureList?.length || productFeatureGroupList?.length"/>
             </box-toolbar><box-body>
                 <form-list name="AllSelectableFeaturesForm" list="selectableFeatureList" skip-form="true">

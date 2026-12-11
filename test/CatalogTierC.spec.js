@@ -1,11 +1,12 @@
 // Catalog and stores, tier C (plan/MR-Upgrade.md §6.6 C, §6.7 C, plan/impl-r3-catalog.md): a MarbleErpSetup user, not in
 // ADMIN, sees the category tree (each place of a category, a category under two parents twice) and moves one place with
-// the other kept, is refused a move that makes a cycle, ends an edge, and deletes an unused category from Edit Category
-// while a used one is refused; previews a product's variant combinations and makes the chosen one, whose id the builder
-// then shows; generates a product's SKU by its organization's policy and removes it and a unit dimension through Mantle.
-// A Sell user previews a batch of a promotion's codes and makes it (a second Make answers the first), and reads a store's
-// readiness, ship rate simulation and tax preview on its Checkout tab. The rules are Mantle's (mr-mantle test/product/CategoryTree, ProductVariants, VariantAccess); this checks the
-// screens' wiring (mr-mantle CatalogRowRemovals for the removals). Artifact authorization is on for the user's requests.
+// the other kept, and deletes an unused category from Edit Category; previews a product's variant combinations and makes
+// the chosen one, whose id the builder then shows; generates a product's SKU by its organization's policy and removes it
+// and a unit dimension through Mantle, and is refused a legacy dimension of another organization's product. A Sell user
+// previews a batch of a promotion's codes and makes it (a second Make answers the first), and reads a store's readiness,
+// ship rate simulation and tax preview on its Checkout tab. The rules and their refusals are Mantle's (mr-mantle
+// test/product/CategoryTree, ProductVariants, VariantAccess, CatalogRowRemovals); this checks the screens' wiring.
+// Artifact authorization is on for the user's requests.
 // Run: ./moq test mr-marble --spec CatalogTierC
 const webroot = "component://webroot/screen/webroot.xml"
 const ORG = "SPEC_CTC_ORG",
@@ -167,6 +168,15 @@ spec({
                 value: 2,
                 uomId: "WT_kg"
             })
+            // another organization's product
+            make("mantle.party.Party", {partyId: "SPEC_CTC_ORG_B", partyTypeEnumId: "PtyOrganization"})
+            make("mantle.party.PartyRole", {partyId: "SPEC_CTC_ORG_B", roleTypeId: "OrgInternal"})
+            make("mantle.product.Product", {
+                productId: "SPEC_CTC_THEIRS",
+                productName: "Spec theirs",
+                productTypeEnumId: "PtAsset",
+                ownerPartyId: "SPEC_CTC_ORG_B"
+            })
             // a virtual product with two selectable sizes
             make("mantle.product.Product", {
                 productId: "SPEC_CTC_TEE",
@@ -194,7 +204,7 @@ spec({
     }
 })
 
-feature("the category tree shows each place, a place moves with the other kept, a cycle and a used delete are refused", {
+feature("the category tree shows each place, a place moves with the other kept, and an unused category is deleted", {
     when() {
         return asSetup(() => {
             const tree = render("Catalog/Category/CategoryTree", {}, "qvt")
@@ -213,26 +223,18 @@ feature("the category tree shows each place, a place moves with the other kept, 
                 fromDate: String(Number(underA.fromDate)),
                 newParentProductCategoryId: "SPEC_CTC_TOP"
             })
-            // TOP under its own descendant: refused
-            const cycle = post("Catalog/Category/EditCategory/addParent", {
-                productCategoryId: "SPEC_CTC_TOP",
-                newParentProductCategoryId: "SPEC_CTC_CHILD"
-            })
-            const usedDelete = post("Catalog/Category/EditCategory/deleteCategory", {productCategoryId: "SPEC_CTC_B"})
             const unusedDelete = post("Catalog/Category/EditCategory/deleteCategory", {productCategoryId: "SPEC_CTC_UNUSED"})
             return {
                 tree,
                 places,
                 moved,
-                cycle,
-                usedDelete,
                 unusedDelete,
                 edges: rows("mantle.product.category.ProductCategoryRollup", {productCategoryId: "SPEC_CTC_CHILD"}),
                 unused: one("mantle.product.category.ProductCategory", {productCategoryId: "SPEC_CTC_UNUSED"})
             }
         })
     },
-    then({tree, places, moved, cycle, usedDelete, unusedDelete, edges, unused}) {
+    then({tree, places, moved, unusedDelete, edges, unused}) {
         tree.errors == ""
         !tree.output.includes("Error rendering")
         tree.output.includes("Spec CTC CHILD")
@@ -243,8 +245,6 @@ feature("the category tree shows each place, a place moves with the other kept, 
         edges.some(row => row.parentProductCategoryId === "SPEC_CTC_A" && row.thruDate != null)
         edges.some(row => row.parentProductCategoryId === "SPEC_CTC_B" && row.thruDate == null)
         edges.some(row => row.parentProductCategoryId === "SPEC_CTC_TOP" && row.thruDate == null)
-        cycle.includes("CATEGORY_CYCLE")
-        usedDelete.includes("CATEGORY_USED")
         unusedDelete == ""
         unused == null
     }
@@ -256,25 +256,19 @@ feature("the variant builder previews the combinations and makes the chosen one,
             const builder = ec.resource.script("component://mr-marble/template/product/VariantBuilder.js")
             const before = system(() => builder.preview({productId: "SPEC_CTC_TEE"}))
             const small = before.rows.find(row => row.comboKey === "SPEC_CTC_S")
-            const stale = post("Catalog/Product/VariantBuilder/createVariants", {
-                keep: JSON.stringify({productId: "SPEC_CTC_TEE"}),
-                selectedCombos: small.comboKey,
-                previewRevision: "stale"
-            })
             const made = post("Catalog/Product/VariantBuilder/createVariants", {
                 keep: JSON.stringify({productId: "SPEC_CTC_TEE"}),
                 selectedCombos: small.comboKey,
                 previewRevision: before.previewRevision
             })
             const page = render("Catalog/Product/VariantBuilder", {productId: "SPEC_CTC_TEE"}, "qvt")
-            return {before, small, stale, made, page, variant: one("mantle.product.Product", {productId: "SPEC_CTC_TEE_S"})}
+            return {before, small, made, page, variant: one("mantle.product.Product", {productId: "SPEC_CTC_TEE_S"})}
         })
     },
-    then({before, small, stale, made, page, variant}) {
+    then({before, small, made, page, variant}) {
         before.error == null
         before.totalCount == 2
         small.proposedProductId == "SPEC_CTC_TEE_S" && small.existingProductId == null
-        stale.includes("preview again")
         made == ""
         variant.statusId == "PrdDraft" && variant.ownerPartyId == ORG
         page.errors == ""
@@ -284,7 +278,7 @@ feature("the variant builder previews the combinations and makes the chosen one,
     }
 })
 
-feature("Edit Product generates an identifier by the policy, and removes it and a unit dimension through Mantle", {
+feature("Edit Product generates an identifier by the policy, removes it and a unit dimension, refuses another's product", {
     when() {
         return asSetup(() => {
             const generated = post("Catalog/Product/EditProduct/generateIdentifier", {
@@ -308,7 +302,15 @@ feature("Edit Product generates an identifier by the policy, and removes it and 
                 productId: "SPEC_CTC_PART",
                 productUomDimensionId: "SPEC_CTC_DIM"
             })
+            // a legacy dimension, written directly, only of a product the user may change
+            const otherLegacy = post("Catalog/Product/EditProduct/createProductDimension", {
+                productId: "SPEC_CTC_THEIRS",
+                dimensionTypeId: "ShippingWeight",
+                value: "1"
+            })
             return {
+                otherLegacy,
+                otherLegacyRows: rows("mantle.product.ProductDimension", {productId: "SPEC_CTC_THEIRS"}).length,
                 generated,
                 ident,
                 again,
@@ -319,12 +321,13 @@ feature("Edit Product generates an identifier by the policy, and removes it and 
             }
         })
     },
-    then({generated, ident, again, removed, dimension, after, dimensionAfter}) {
+    then({generated, ident, again, removed, dimension, otherLegacy, otherLegacyRows, after, dimensionAfter}) {
         generated == ""
         ident.idValue == "SP-SPEC_CTC_PART"
         again.includes("No identifier generated") && again.includes("manual")
         removed == "" && dimension == ""
         after == null && dimensionAfter == null
+        otherLegacy.includes("not available") && otherLegacyRows == 0
     }
 })
 
