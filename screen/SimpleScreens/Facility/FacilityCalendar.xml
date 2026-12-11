@@ -30,9 +30,18 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script></actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getCalendarEvents">
-        <service-call name="mantle.work.EventServices.get#FullCalendarData" web-send-json-response="eventList"
-                in-map="Object.assign({}, context, {maxRangeDays:400, urlGString:(sri.buildUrl('eventDetail').url + '?workEffortId=${workEffort.workEffortId}')})"/>
+    <!-- the browser calendar's events: those of the events booking the facility in the query (the client asks this transition without the screen's
+        parameters), found as the user as the terminal's events are; none for one the user does not find -->
+    <transition name="getCalendarEvents" method="get" read-only="true">
+        <parameter name="start"/>
+        <parameter name="end"/>
+        <actions>
+            <set field="calendarRecord" from="facilityId ? ec.entity.find('mantle.facility.Facility').condition('facilityId', facilityId).one() : null"/>
+            <if condition="calendarRecord != null"><then>
+                <service-call name="mantle.work.EventServices.get#FullCalendarData" web-send-json-response="eventList"
+                        in-map="{start:start, end:end, facilityId:facilityId, maxRangeDays:400}"/>
+            </then><else><script>ec.web.sendJsonResponse([])</script></else></if>
+        </actions>
         <default-response type="none"/>
     </transition>
 
@@ -44,7 +53,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- the facility goes in the source's query: the client asks the transition by the screen's path, without this screen's parameters -->
             <text type="tui"><![CDATA[${JSON.stringify({t: 'component', name: 'calendar', props: {source: 'events?facilityId=' + encodeURIComponent(facilityId), events: 'events', month: 'month'}})}]]></text>
             <text type="html,vuet,qvt"><![CDATA[
-                <mr-calendar data-events-url="/rest/s1/mantle/workEfforts/calendar/events" data-event-detail-url="/apps/my/User/Calendar/EventDetail"
+                <mr-calendar data-events-url="${sri.buildUrl('getCalendarEvents').url}" data-event-detail-url="/apps/my/User/Calendar/EventDetail"
                     data-facility-id="${WebUtilities.encodeHtml(facilityId)}"></mr-calendar>
                 <script src="/ssstatic/lib/MrCalendar.js"></script>
             ]]></text>

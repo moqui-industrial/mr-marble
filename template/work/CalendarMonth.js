@@ -1,6 +1,6 @@
 // A month of calendar entries for the terminal's calendar component (docs/ui/TUI.md, Components): {month, events}, each
 // event {id, title, kind, start, end, _open}. The browser's calendars (MrCalendar.js) read the same Mantle services through
-// REST; this is their terminal twin (MR-Upgrade §5.6). The services check what the user may see: get#FullCalendarData answers
+// their screens' getCalendarEvents and getCalendarTasks transitions; this is their terminal twin (MR-Upgrade §5.6). The services check what the user may see: get#FullCalendarData answers
 // an event the user may not open as Busy, with no url, and that one gets no _open. CC0 plus patent grant.
 
 const pad = n => String(n).padStart(2, "0")

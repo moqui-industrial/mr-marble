@@ -525,7 +525,7 @@ feature("a bill is held, its release asked by its holder and made by another use
     }
 })
 
-feature("a credit memo is linked to an issued invoice and applied to it through apply#InvoiceCredit", {
+feature("a credit memo is linked, finalized by a separate approver, and applied to its original", {
     when() {
         signIn("john.doe")
         const original = settle().invoice(f, "100")
@@ -539,15 +539,32 @@ feature("a credit memo is linked to an issued invoice and applied to it through 
         })
         const credit = settle().lib.rows("mantle.account.invoice.Invoice", {creditForInvoiceId: original})[0]
         // a linked customer credit is issued by an approver who did not draft it
+        const finalize = username =>
+            render(username, "Invoice/EditInvoice/changeInvoiceState", {
+                organizationPartyId: f.org,
+                invoiceId: credit?.invoiceId,
+                statusId: "InvoiceFinalized",
+                approvalRequired: "true",
+                lastUpdatedStamp: String(Number(credit?.lastUpdatedStamp)),
+                operationKey: "spec-mny-cm-final"
+            })
+        // the approver's status bar on the credit: its parties are reversed (the organization is its to-party), its side is
+        // Mantle's receivable one, so the bar offers Finalize (MNY-UI-005, template/account/InvoiceRecord.js)
         signIn(f.users.approve)
-        settle().call("mantle.account.InvoiceServices.change#InvoiceState", {
-            organizationPartyId: f.org,
+        const access = settle().call("mantle.account.InvoiceServices.get#InvoiceCapabilities", {
             invoiceId: credit?.invoiceId,
-            action: "approve",
-            lastUpdatedStamp: credit?.lastUpdatedStamp,
-            operationKey: "spec-mny-cm-final"
+            organizationPartyId: f.org
         })
-        signIn("john.doe")
+        const display = settle().call("mantle.account.InvoiceServices.get#InvoiceDisplayInfo", {invoiceId: credit?.invoiceId})
+        const bar = ec.resource.script("component://mr-marble/template/account/InvoiceRecord.js").statusBar({
+            receivable: access?.receivable,
+            isPayableInvoice: display?.isPayableInvoice,
+            statusFlowId: display?.statusFlowId,
+            statusId: credit?.statusId,
+            capabilities: access?.capabilities
+        })
+        const independentApproval = finalize(f.users.approve)
+        const finalized = invoiceRow(credit?.invoiceId).statusId
         const applied = render(arUser, "Invoice/EditInvoice/applyCredit", {
             invoiceId: credit?.invoiceId,
             toInvoiceId: original,
@@ -557,6 +574,10 @@ feature("a credit memo is linked to an issued invoice and applied to it through 
         return {
             made,
             credit,
+            reversedParties: display?.isPayableInvoice === true,
+            bar,
+            independentApproval,
+            finalized,
             applied,
             applications: settle().lib.rows("mantle.account.payment.PaymentApplication", {
                 invoiceId: credit?.invoiceId,
@@ -564,8 +585,11 @@ feature("a credit memo is linked to an issued invoice and applied to it through 
             })
         }
     },
-    then({made, credit, applied, applications}) {
+    then({made, credit, reversedParties, bar, independentApproval, finalized, applied, applications}) {
         made.errors == "" && credit != null && credit.invoiceTypeEnumId == "InvoiceCreditMemo"
+        reversedParties && !bar.payable && bar.flowId == "InvoiceReceivable"
+        bar.stages.includes("InvoiceFinalized") && bar.moves.includes("InvoiceFinalized")
+        independentApproval.errors == "" && finalized == "InvoiceFinalized"
         applied.errors == ""
         applications.length == 1 && String(applications[0].amountApplied) == "30"
     }

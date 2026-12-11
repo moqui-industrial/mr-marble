@@ -1,10 +1,10 @@
 // The return, customer and supplier record screens' writes go through Mantle's rule-bearing services (plan/MR-Upgrade.md §6.4,
 // §6.5; plan/impl-parties.md): a return from a sale is submit#CustomerReturn, so more than is left of a line is refused and the
 // rest is requested; Money is offered Settle on an authorized customer return and none of the side's actions (decided Dec 11;
-// the side's writes are Mantle's to refuse, ReturnPolicies); Edit Customer's Release is release#CreditHold; Find
-// Supplier's create searches find#SupplierDuplicates before create#Supplier, so a likely duplicate comes back as candidates
-// and is created only when asked again; Find Customer's Sales Account searches find#CustomerDuplicates first, and the party
-// screens' notes and role removal go through PartyServices. The rules are Mantle's and tested there (ReturnPolicies,
+// the side's writes are Mantle's to refuse, ReturnPolicies); Edit Customer's Release is release#CreditHold and its End credit
+// limit is store#Policy ended; Find Supplier's create searches find#SupplierDuplicates before create#Supplier, so a likely
+// duplicate comes back as candidates and is created only when asked again; Find Customer's Sales Account searches
+// find#CustomerDuplicates first, and the party screens' notes and role removal go through PartyServices. The rules are Mantle's and tested there (ReturnPolicies,
 // AccountingCredit, PurchasePolicy, PartyNotes); these check the screens' wiring. One screen is rendered here, Edit Return
 // as Money (html); the other record pages were looked at in the terminal and the browser (plan/impl-parties.md).
 // Run: ./moq test mr-marble --spec PartyReturnRecords
@@ -220,10 +220,10 @@ feature("a return from a sale over what is left of a line is refused; within it 
     }
 })
 
-feature("Edit Customer's Release releases an order's credit hold through release#CreditHold", {
+feature("Edit Customer's Release is release#CreditHold; its End credit limit ends the customer's policy", {
     when() {
         signIn(users.credit)
-        svc("mantle.account.CreditServices.store#Policy", {
+        const policy = svc("mantle.account.CreditServices.store#Policy", {
             organizationPartyId: f.org,
             customerPartyId: f.customer,
             creditLimit: 1,
@@ -241,19 +241,31 @@ feature("Edit Customer's Release releases an order's credit hold through release
             reason: "Paid by wire today"
         })
         const open = rows("mantle.order.OrderHoldReason", {orderId: held.orderId}).filter(row => !row.releasedDate)
+        const endPath = "Customer/EditCustomer/endCreditPolicy"
+        const scope = {partyId: f.customer, organizationPartyId: f.org, changeReason: "End the temporary limit"}
+        const policyKey = {customerCreditPolicyId: policy.customerCreditPolicyId}
+        const activeBeforeEnd = one("mantle.account.billing.CustomerCreditPolicy", policyKey).thruDate == null
+        const ended = render(users.credit, endPath, scope)
+        const endDate = one("mantle.account.billing.CustomerCreditPolicy", policyKey).thruDate
         return {
             heldStatus,
             released,
             open,
+            activeBeforeEnd,
+            ended,
+            endDate,
             decisions: rows("mantle.account.billing.CreditHoldDecision", {orderId: held.orderId})
         }
     },
-    then({heldStatus, released, open, decisions}) {
+    then({heldStatus, released, open, decisions, activeBeforeEnd, ended, endDate}) {
         heldStatus == "OrderHold"
         released.errors == ""
         open.length == 0
         decisions.length == 1
         decisions[0].reason == "Paid by wire today"
+        activeBeforeEnd
+        ended.errors == ""
+        endDate != null
     }
 })
 

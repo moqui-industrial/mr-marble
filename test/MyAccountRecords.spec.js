@@ -131,6 +131,39 @@ feature("another party's message and request content are not shown", {
     }
 })
 
+feature("the signed-in user's calendar loads their events and due tasks", {
+    when() {
+        const calendar = "apps/my/User/Calendar/MyCalendar"
+        const start = Date.UTC(2026, 11, 11, 18)
+        const end = Date.UTC(2026, 11, 11, 19)
+        for (const [suffix, partyId] of [["ME", ME], ["OTHER", OTHER]]) {
+            make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_MAR_CAL_E_" + suffix, workEffortTypeEnumId: "WetEvent",
+                workEffortName: "Calendar event " + suffix, statusId: "WeApproved", ownerPartyId: partyId,
+                estimatedStartDate: start, estimatedCompletionDate: end})
+            const taskId = "SPEC_MAR_CAL_T_" + suffix
+            make("mantle.work.effort.WorkEffort", {workEffortId: taskId, workEffortTypeEnumId: "WetTask",
+                workEffortName: "Calendar task " + suffix, statusId: "WeInPlanning", ownerPartyId: partyId,
+                estimatedStartDate: start, estimatedCompletionDate: end})
+            make("mantle.work.effort.WorkEffortParty", {workEffortId: taskId, partyId,
+                roleTypeId: "Assignee", statusId: "WeptAssigned", fromDate: 0})
+        }
+        signIn(ME.toLowerCase())
+        // another party asked for in the query is not read: the feeds are the signed-in user's (MYA-UI-003)
+        const range = {start: "2026-12-10", end: "2026-12-12", partyId: OTHER}
+        return {page: request(calendar, {}, "get"), events: request(calendar + "/getCalendarEvents", range, "get"),
+            tasks: request(calendar + "/getCalendarTasks", range, "get")}
+    },
+    then({page, events, tasks}) {
+        page.status == 200 && page.errors == ""
+        page.output.includes('data-events-url="/apps/my/User/Calendar/MyCalendar/getCalendarEvents"')
+        page.output.includes('data-tasks-url="/apps/my/User/Calendar/MyCalendar/getCalendarTasks"')
+        events.status == 200 && events.errors == "" && events.output.includes("SPEC_MAR_CAL_E_ME")
+        !events.output.includes("SPEC_MAR_CAL_E_OTHER")
+        tasks.status == 200 && tasks.errors == "" && tasks.output.includes("SPEC_MAR_CAL_T_ME")
+        !tasks.output.includes("SPEC_MAR_CAL_T_OTHER")
+    }
+})
+
 // an event the user made in My Calendar is theirs as its organizer (its owner; New Event makes no party row), another's is not
 feature("an event the user organizes opens in EventDetail; another party's event does not", {
     when() {

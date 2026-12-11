@@ -16,43 +16,46 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Calendar" default-menu-index="2">
 
     <parameter name="partyId" required="true"/>
+    <parameter name="month"/>
 
     <transition name="eventDetail"><default-response url="."/></transition><!-- TODO add when implemented -->
     <transition name="taskDetail"><default-response url="."/></transition><!-- TODO add when implemented -->
-    <parameter name="month"/>
-    <!-- the terminal twin of the browser calendar: a month of this party's events (blue) and task due dates (yellow) for the TUI's calendar component -->
+    <!-- the terminal twin of the browser calendar: a month of this party's events and task due dates for the TUI's calendar
+        component (template/work/CalendarMonth.js), for a party the user finds -->
     <transition name="events" method="get" read-only="true">
         <actions><script><![CDATA[
-            const pad = (n) => String(n).padStart(2, '0')
-            const now = new Date()
-            const monthText = month && /^\d{4}-\d{2}$/.test(String(month)) ? String(month) : `${now.getFullYear()}-${pad(now.getMonth() + 1)}`
-            const year = Number(monthText.slice(0, 4)), monthNum = Number(monthText.slice(5, 7))
-            const lastDay = new Date(year, monthNum, 0).getDate()
-            const asText = (value) => String(value || '').replace('T', ' ').slice(0, 16)
-            const events = []
-            const read = (service, kind) => {
-                try {
-                    const out = ec.service.sync().name(service).parameters({start: `${monthText}-01`, end: `${monthText}-${pad(lastDay)}`, partyId: partyId}).call()
-                    for (const e of (out?.eventList || [])) {
-                        const start = asText(e.start) || asText(e.end)
-                        events.push({id: kind + '-' + e.id, title: e.title, kind: kind, start: start, end: asText(e.end) || start})
-                    }
-                } catch (err) { ec.logger.warn(`Calendar ${kind} not shown for ${monthText}: ${err.message}`) }
-            }
-            read('mantle.work.EventServices.get#FullCalendarData', 'meeting')
-            read('mantle.work.TaskServices.get#FullCalendarData', 'deadline')
-            ec.web.sendJsonResponse({month: monthText, events: events})
+            const calendar = ec.resource.script('component://mr-marble/template/work/CalendarMonth.js')
+            const record = partyId ? ec.entity.find('mantle.party.Party').condition('partyId', partyId).one() : null
+            ec.web.sendJsonResponse(record == null ? calendar.read(month, null, []) : calendar.read(month, {partyId: partyId}, [calendar.EVENTS, calendar.TASKS]))
         ]]></script></actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getCalendarEvents">
-        <service-call name="mantle.work.EventServices.get#FullCalendarData" web-send-json-response="eventList"
-                      in-map="Object.assign({}, context, {maxRangeDays:400})"/><!-- TODO: + [urlGString:(sri.buildUrl('eventDetail').url + '?workEffortId=${workEffort.workEffortId}')] -->
+    <!-- the browser calendar's events: the party's in the query (the client asks this transition without the screen's
+        parameters), for a party the user finds as the terminal's events do; none for one the user does not find -->
+    <transition name="getCalendarEvents" method="get" read-only="true">
+        <parameter name="start"/>
+        <parameter name="end"/>
+        <actions>
+            <set field="calendarRecord" from="partyId ? ec.entity.find('mantle.party.Party').condition('partyId', partyId).one() : null"/>
+            <if condition="calendarRecord != null"><then>
+                <service-call name="mantle.work.EventServices.get#FullCalendarData" web-send-json-response="eventList"
+                        in-map="{start:start, end:end, partyId:partyId, maxRangeDays:400}"/>
+            </then><else><script>ec.web.sendJsonResponse([])</script></else></if>
+        </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getCalendarTasks">
-        <service-call name="mantle.work.TaskServices.get#FullCalendarData" web-send-json-response="eventList"
-                      in-map="context"/><!-- TODO: + [urlGString:(sri.buildUrl('taskDetail').url + '?workEffortId=${workEffort.workEffortId}')] -->
+    <!-- the browser calendar's due tasks: the party's in the query (the client asks this transition without the screen's
+        parameters), for a party the user finds as the terminal's events do; none for one the user does not find -->
+    <transition name="getCalendarTasks" method="get" read-only="true">
+        <parameter name="start"/>
+        <parameter name="end"/>
+        <actions>
+            <set field="calendarRecord" from="partyId ? ec.entity.find('mantle.party.Party').condition('partyId', partyId).one() : null"/>
+            <if condition="calendarRecord != null"><then>
+                <service-call name="mantle.work.TaskServices.get#FullCalendarData" web-send-json-response="eventList"
+                        in-map="{start:start, end:end, partyId:partyId}"/>
+            </then><else><script>ec.web.sendJsonResponse([])</script></else></if>
+        </actions>
         <default-response type="none"/>
     </transition>
 
@@ -65,7 +68,7 @@ along with this software (see the LICENSE.md file). If not, see
             <text type="tui"><![CDATA[${JSON.stringify({t: 'component', name: 'calendar', props: {source: 'events?partyId=' + encodeURIComponent(partyId), events: 'events', month: 'month'}})}]]></text>
             <text type="html,vuet,qvt"><![CDATA[
             <mr-calendar lang="${ec.user.locale.toString().replace('_', '-')}"
-                data-events-url="/rest/s1/mantle/workEfforts/calendar/events" data-tasks-url="/rest/s1/mantle/workEfforts/calendar/tasks"
+                data-events-url="${sri.buildUrl('getCalendarEvents').url}" data-tasks-url="${sri.buildUrl('getCalendarTasks').url}"
                 data-event-detail-url="/apps/my/User/Calendar/EventDetail" data-task-detail-url="/apps/my/User/Task/TaskDetail"
                 data-party-id="${WebUtilities.encodeHtml(partyId)}"></mr-calendar>
             <script src="/ssstatic/lib/MrCalendar.js"></script>

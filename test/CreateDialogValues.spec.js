@@ -1,6 +1,8 @@
 // The create dialogs of two find screens take no value from the find's parameters (TUI review 2026-11-16): FindRequest's New
 // Request keeps its Initial Status default (ReqSubmitted) when the find names a status, and FindProduct's New Product has an
-// empty name when the find names one (their fields' from="null"). One qvt render of each, as the shell asks for it.
+// empty name when the find names one (their fields' from="null"). One qvt render of each, as the shell asks for it. And the
+// purchase quick create offers its warehouses through the choices transition of the form it extends (getWhFacilitiesByOwner,
+// plan/ui-review-buy.md BUY-UI-001; the terminal said "Could not load the choices"): one tui render.
 // Run: ./moq test mr-marble --spec CreateDialogValues
 const webroot = "component://webroot/screen/webroot.xml"
 
@@ -34,5 +36,22 @@ feature("New Request's Initial Status and New Product's name are not the find's"
         product.status == 200 && product.errors == ""
         product.initial.includes("'productName':''")
         !product.initial.includes("SpecFindName")
+    }
+})
+
+feature("Purchase quick create resolves warehouse choices for its customer organization", {
+    when() {
+        const result = ec.screen
+            .makeTest()
+            .rootScreen(webroot)
+            .renderMode("tui")
+            .render("apps/marble/QuickCreate/NewPurchaseOrder", {lastStandalone: "1"}, null)
+        ec.message.clearErrors()
+        return {status: result.status, errors: result.errorMessages.join(" | "), output: String(result.output || "")}
+    },
+    then({status, errors, output}) {
+        status == 200 && errors == ""
+        output.includes('"optionsUrl":"/apps/marble/QuickCreate/NewPurchaseOrder/getWhFacilitiesByOwner"')
+        output.includes('"dependsOn":{"customerPartyId":"customerPartyId"}')
     }
 })
