@@ -1,0 +1,345 @@
+# Marble ERP — UI review: Shell
+
+Menu entries under `/qapps/marble`: the root and its dashboard, Organization, QuickCreate, QuickSearch, Reports, the hidden
+QuickViewReport and SimpleReport, and mr-boss's Chatter and RecordFiles. The inventory and activities were checked
+against mr-marble `ebf15b23` on December 11, 2026.
+
+## 1. Scope and setup
+
+The shell is what every area shares: the home, the active organization, record codes and palette actions, go-to keys,
+quick create, the palette's full results page, peek and `[`/`]` as the shell provides them, the reports (D8) and BOSS's
+record panels (D4). The screens the shell opens belong to their area files: [Sell](ui-review-sell.md),
+[Buy](ui-review-buy.md), [Stock](ui-review-stock.md), [Make](ui-review-make.md), [Money](ui-review-money.md),
+[Work](ui-review-work.md), [Setup](ui-review-setup.md) and [My Account](ui-review-my-account.md). A finding on a record
+screen's own content goes to its file; a finding on how the shell reached it stays here.
+
+- **Actors.** `marble.full` first, then each area's demo user for what its group is offered (`marble.sell`, `marble.buy`,
+  `marble.stock`, `marble.make`, `marble.money`, `marble.work`, `marble.setup`). For SHL-09, prepare as `john.doe` two
+  disposable users, each a person with a user account (password `moqui`) and an agent of Ziziwork Retail
+  (`PrtAgent` to `ORG_ZIZI_RETAIL`): one in `MarbleErpSell` and `BOSS_USERS`, one in `MarbleErpFull` and `BOSS_USERS`. They are
+  like mr-boss's [MarbleRecordPanels](../../mr-boss/test/Shared/MarbleRecordPanels.spec.js) user `SPEC_MRP_BOSSY` (an agent of
+  that spec's own organization, so not reused); `marble.full`, in no BOSS group, is the refusal. `john.doe` also admits a dataset for SHL-07's admitted branch (Tools › Datasets), never acts.
+- **Records.** Sales order 55500 (Ziziwork Retail Store to Joe Public, shipped and invoiced by OrderToCashBasicFlow),
+  purchase order 55400 (Ziziwork Retail from Ziddleman & Sons, received by OrderProcureToPayBasicFlow), return 55700
+  (ReturnToResponseBasicFlow), the `ODW_*` orders of [OrderLeadTaskFixtures](../test/acceptance/OrderLeadTaskFixtures.spec.js),
+  customer `CustJqp`, supplier `ZiddlemanInc`, product `DEMO_1_1`, facility `ZIRET_WH`, and Mantle's shipped `mantle-sales`
+  dashboard. Another organization's record: the purchase order named `SPEC_RPW terminal walk` of `SPEC_RPW_ORG`
+  ([ReceivePurchaseWalk](../test/acceptance/ReceivePurchaseWalk.spec.js)); look up its id as `john.doe`.
+- **References.** [RecordCodes](../test/RecordCodes.spec.js) (codes and the Organization screen's `choose`),
+  [MarbleAccess](../test/MarbleAccess.spec.js) (the home's pins, Reports by group), [RecordPeek](../test/RecordPeek.spec.js),
+  the client [BrowserSmoke](../test/client/BrowserSmoke.spec.js) (the chip), and the user guide
+  [Codes and keys](../docs/Codes-and-Keys.md), which the Keys lines follow.
+
+## 2. Activities
+
+### SHL-01 — Start the day from the home
+
+- **Start.** `marble.full`, no active organization, with a saved find of their own (save Find Order's Held queue from Find
+  Options) and a few records opened (two orders and `CustJqp`); then `marble.sell` and `marble.make` the same way.
+- **Actions.** Open `/qapps/marble` (the root opens `dashboard`). Read My finds (each pin with its count), Recent, the
+  counts beside the search (Sales placed, approved, held; Requests) and the flow map. Follow a pin, a recent record, a count
+  and a flow-map link, then return with `g d`. Search from the home's search box (it goes to QuickSearch). Open the menu,
+  which starts closed, and read its groups: Sell, Buy, Stock, Make, Money, Work, Setup, Reports.
+- **Expected result.** A pin's count is the rows its list shows the same user; a recent record opens its screen; a count
+  matches Find Order with the same statuses. `marble.sell`'s home and menu show only Sell's areas and Reports, with no
+  heading or separator left alone; `marble.make`'s only Make's.
+- **Recovery.** A pin of a list the user may not open is left out. With an active organization that excludes a recent
+  record (choose Ziziwork Sales after opening a Retail order), the record is left out. The flow map's Custom Reports and
+  Report Builder links: expect Custom Reports to open for every group and Report Builder disabled for `marble.sell`
+  (SHL-08); the home links no Reports, and its "Reports" beside Accounting goes to Accounting's reports. The flow map's
+  Marketing link names `../Marketing`, which is no Marble route: note what it does. A user with no saved find and no recent
+  record sees the flow map alone.
+- **Keys.** `g d`; Tab to a pin or recent record and Enter; F1 or `?` for the screen's keys.
+- **Terminal.** `moqui tui --user marble.full --path /apps/marble`: pins, recent records and the flow map at 132 × 43, F9 for
+  the menu; the first screen at 80 × 24.
+
+### SHL-02 — Work in one organization, then all of them
+
+- **Start.** `marble.sell` (Ziziwork Industries and its child organizations), no active organization; a second browser tab
+  of the same user on Find Order.
+- **Actions.** The header chip reads "All organizations"; open it, Choose Ziziwork Retail. The chip shows ZIRET; Find Order,
+  its queue counts and `so ODW_HOLD_SO` show Retail's records. Choose Ziziwork Sales: `so ODW_HOLD_SO` answers nothing and
+  Find Order lacks it. All organizations clears the chip. Reach the screen again from the palette's "Choose active
+  organization" and from `g O`.
+- **Expected result.** The choice reaches the second tab (the chip is pushed to the user's shells); Marble's lists, queue
+  counts and record codes follow it.
+- **Recovery.** A GET of `Organization/choose` naming another of the user's organizations leaves the choice unchanged; an
+  organization not the user's (`SPEC_RPW_ORG`, posted by hand) is refused; All organizations is disabled while none is
+  chosen.
+- **Keys.** `g O`, Up and Down to a row, Enter chooses.
+- **Terminal.** No chip in the terminal: `g O` or the palette action, Enter on a row chooses; check the lists follow at
+  132 × 43, the screen at 80 × 24.
+
+### SHL-03 — Open records by code and id from the palette
+
+- **Start.** `marble.sell`, then `marble.buy`, `marble.money`, `marble.stock`, `marble.setup`, `marble.work` and
+  `marble.make`, each with the kinds of their own areas.
+- **Actions.** Ctrl+K (⌘K), then: `so 55500` and Enter; `so` (the find); `so joe` (Joe Public's sales orders, then the find
+  with the text); `rt 55700`; `cu joe`; a bare `55500`; `po 55400`; More on a code's last row (Quick Search with the value).
+  As `marble.buy`: `po 55400`, `su zidd`. As each other user, a code of their own areas from the
+  [table](../docs/Codes-and-Keys.md#record-codes) (`pr DEMO_1_1` and `pt joe` as `marble.setup`, `fa ZIRET_WH` as
+  `marble.stock`, `iv joe` as `marble.money`, `pj` and `tk` as `marble.work`, `rn` as `marble.make`). Type `>` for the
+  palette actions alone and run "Find suppliers" and "Dashboards".
+- **Expected result.** Marble's rows come first while Marble is the current app; Enter opens the first row; a code's last row
+  is its find; the record opens on its own screen.
+- **Recovery.** `so 55400` (a purchase order) gives no `so` row while `po 55400` does; `iv joe` as `marble.sell` answers
+  nothing (no Accounting); the `SPEC_RPW terminal walk` order's id, by `po` and bare, answers nothing; an unknown code
+  (`zz 1`) answers nothing; `fn` has no demo record. From My Account (`/qapps/my`), `= so 55500` narrows to Marble's rows.
+- **Keys.** Ctrl+K or ⌘K, the text, Down, Enter, Esc.
+- **Terminal.** The palette (Esc in Modern): the same codes, the server's groups after the terminal's own rows; at 80 × 24
+  the rows are readable.
+
+### SHL-04 — Go to a list by keys and walk its records
+
+- **Start.** `marble.full` at 1920 × 1080 and 1280 × 800; `marble.sell` for a key of an area it lacks.
+- **Actions.** Press each go-to key of the [table](../docs/Codes-and-Keys.md#go-to-keys) in turn (`g o`, `g i`, `g p`,
+  `g s`, `g k`, `g e`, `g c`, `g u`, `g r`, `g a`, `g f`, `g n`, `g l`, `g x`, `g y`, `g j`, `g t`, `g q`, `g w`, `g m`,
+  `g d`, `g O`); `?` lists them. On Find Order focus a row: the peek opens beside the list, Up and Down walk it; Enter opens
+  the record; `[` and `]` go to the previous and next of the page, the header saying where (`3 of 50`); go past the page's
+  last row; sort the list again. Repeat the peek on the other peek lists: Find Invoice, Find Payment, Find Shipment, Find
+  Product, Find Party, Find Customer, Find Supplier, Find Return, Find Task.
+- **Expected result.** Each key opens its list. A peek shows the header band, status actions and lines without side boxes,
+  and keeps the danger boxes (an order's customer note, a shipment's hold note). Past the last row a message says so; a
+  new sort ends the walk.
+- **Recovery.** `g i` as `marble.sell`: note whether it is absent or refused with a reason. A `g` typed in a text field is a
+  letter. Under 1280 px no peek. With mr-boss installed, `g c` is Marble's Customers here and Commons' `g h` and `g v` still
+  work.
+- **Keys.** As above, plus Space to select and `f` for the list's find.
+- **Terminal.** `g` waits three seconds and lists the choices on the message line; `/` opens the path prompt; Enter opens a
+  row (Right in Classic); `[` and `]` with the title line saying where; note whether a peek is drawn.
+
+### SHL-05 — Create a record from any screen
+
+- **Start.** `marble.full` on Edit Customer `CustJqp`, Edit Supplier `ZiddlemanInc`, Edit Party of a client and the Project
+  Summary of a project; then `marble.sell`, `marble.buy`, `marble.money` and `marble.work` on any screen.
+- **Actions.** `+` in the header (or `c`): the kinds offered. On Edit Customer, New sales order is prefilled with Joe Public:
+  create it. On Edit Supplier, Purchase order, Bill and Outgoing payment are prefilled with Ziddleman & Sons. On Edit Party,
+  Project's client; on Project Summary, Task's project. Run the same dialogs from the palette actions ("New sales order",
+  "Receive payment").
+- **Expected result.** Each group is offered its areas' kinds (the Order group holds both order kinds; Accounting's four
+  are Money's and Full's). Create opens the new record.
+- **Recovery.** A kind Mantle refuses to the group (`marble.sell`'s Purchase order: `create#PurchaseOrder` needs
+  `PURCHASE_ORDER_EDIT`; `marble.buy`'s Sales order: the sales create needs Sales' order edit): the refusal shows in the
+  dialog with its reason and nothing is made. An empty required field is refused; Esc makes nothing; note what
+  a second click of Create does.
+- **Keys.** `+` or `c`, the first field focused, Enter creates, Esc.
+- **Terminal.** F6 lists Marble's kinds first; its dialogs start empty (no prefill, as built); create opens the record.
+
+### SHL-06 — Search everything from the full results page
+
+- **Start.** `marble.sell`, then `marble.full`.
+- **Actions.** Reach `QuickSearch` from a code's More, the home's search and the palette's "Quick search". Search for
+  `Joe`, then for the id `55500`; follow a result of each section to its record.
+- **Expected result.** The search results by document type, then Lookup by ID's sections (asset, facility, invoice, order,
+  return, party, payment, product, shipment, work effort, transaction); each link opens the record under Marble.
+- **Recovery.** An empty search shows the form alone; the other organization's id answers nothing. As `marble.sell`, note
+  whether a section of an area Sell lacks (invoices, payments) lists rows or links that are refused. The text search needs
+  the runtime's search index: without it note which part answers.
+- **Keys.** The search field focused, Enter searches, Tab to a result, Enter opens.
+- **Terminal.** The same page at 132 × 43 and 80 × 24.
+
+### SHL-07 — Read and schedule reports (D8)
+
+- **Start.** `marble.sell`, `marble.stock` and `marble.full`; `marble.money` and `marble.buy` for the refusal. For the
+  admitted branch, `john.doe` admits `mantle-sales-orders` in Tools › Datasets beforehand (its feed's index built).
+- **Actions.** Reports (its own menu group) opens Dashboards: Mantle's Sales dashboard is listed; open it. New dashboard
+  (DashboardEditor): make one of your own and share it with a group you are in. Explore; from it Compare (`Split`).
+  Scheduled reports: New schedule, for yourself; open its detail (Change recipients) and, after a send, its delivery
+  (Reconcile). As `marble.stock`, Explore the inventory.
+- **Expected result.** Every link stays under `/qapps/marble/Reports`, never Tools'. A panel reads only the user's
+  organizations (the active one when chosen); the costs dataset only for Full.
+- **Recovery.** Before admission each panel says "Not available" with the reason, and Explore says no dataset is
+  available. `marble.money` and `marble.buy` have no Reports entry and are refused its URL. A scheduled find made before in
+  My Account is listed under Mine.
+- **Keys.** The palette's "Dashboards" and "Scheduled reports"; note which report actions carry keys.
+- **Terminal.** Dashboards and a dashboard as `marble.sell` at 132 × 43; Scheduled reports as `marble.stock` at 80 × 24.
+
+### SHL-08 — Reach the old report builder by its URL
+
+- **Start.** `marble.full`; `marble.sell` for the refusal.
+- **Actions.** Open `/qapps/marble/SimpleReport` (Find Report): Create Report on a data document, edit its fields (Add
+  Condition), view it and Download JSON. Open `QuickViewReport` and Select a Report. Follow the flow map's Custom Reports
+  and Report Builder links.
+- **Expected result.** Both stay reachable and out of the menu; a report made there runs as before.
+- **Recovery.** `marble.sell` is refused SimpleReport, which only the whole-app groups open, and the home's Report Builder
+  link is disabled for it; QuickViewReport is in every group's `MarbleErpApp`, so Custom Reports opens: note what it lists
+  for Sell. The home leads to these two and never to Reports (§4).
+- **Keys.** None declared: Tab and Enter.
+- **Terminal.** Find Report and View Report at 132 × 43.
+
+### SHL-09 — Converse and attach files on a record (D4)
+
+- **Start.** The two disposable BOSS users of §1, `marble.full` (no BOSS group), mr-boss installed. Order 55500, `CustJqp`,
+  `ZiddlemanInc`, return 55700.
+- **Actions.** As the Sell and BOSS user, open Order Detail 55500 and its closed Conversation and files box: post a message
+  in Chatter (no Log note tab there), add a file in RecordFiles and download it; add a note in Marble's Notes box and find it
+  in the timeline. Repeat on Edit Customer and Edit Return. As the Full and BOSS user, open the box on the other eight
+  extended screens: Edit Supplier (Sell has no Supplier screens), Edit Invoice, Edit Payment, Shipment Detail, Edit Party,
+  Edit Product, Edit Project, Task Summary.
+- **Expected result.** Each panel is the record's; the downloaded file has the same bytes; Marble's note shows once in the
+  timeline; note whether the box opens again as the user left it.
+- **Recovery.** `marble.full` is not offered the box, and a direct request for `Chatter` or `RecordFiles` under Marble's root
+  answers "Notes and files are kept in Commons, which is not available to you". The other organization's order shows
+  nothing in the panels. A peek has no box. Without mr-boss, record the branch as not applicable.
+- **Keys.** Note whether the box and the panels' actions can be reached and used from the keyboard.
+- **Terminal.** The panels draw nothing in the terminal and in plain HTML by design: check each screen still draws whole at
+  132 × 43.
+
+### SHL-S — Supporting inspection
+
+- `QuickCreate` itself and the kinds not created in SHL-05 (New invoice, New bill, New incoming payment as `marble.money`;
+  New product as `marble.setup`; New project, New task, New request as `marble.work`): open each, check focus, validation,
+  Esc and the opened record.
+- Organization with no organization (SimpleScreensRender renders it so): the empty state's text.
+- Reports' hidden helpers: Dashboard by its `definitionId`, ScheduledReportDetail and ReportDelivery by their ids, Explore's
+  dialogs (Save search / add to dashboard, Full message, Exception, View document) and its print and text modes.
+- SimpleReport's helpers: EditReport, FieldList and ViewReport by `dataDocumentId`.
+- The panels' terminal subscreens (ChatterTui, RecordFilesTui): note what a direct terminal request draws.
+- Plain HTML once: `/apps/marble` (the dashboard) and Organization.
+
+## 3. Screen and mount inventory
+
+Routes are relative to `/qapps/marble`. Dialogs are checked for their opening control, focus, validation, cancel and
+return.
+
+### Root and dashboard · SHL-01
+
+| Route | Screen source | Inspect within the activity |
+| --- | --- | --- |
+| `/` | [marble.xml](../screen/marble.xml) | SHL-01 (opens `dashboard`), SHL-03, SHL-04, SHL-05: the palette source, palette actions, quick-create kinds, keymap and the organization chip are declared here. Plain HTML in SHL-S |
+| `dashboard` | [dashboard.xml](../screen/marble/dashboard.xml) | SHL-01 (pins, recent records, counts, flow map), SHL-06 (its search) |
+
+### Organization · SHL-02
+
+| Route | Screen source | Inspect within the activity |
+| --- | --- | --- |
+| `Organization` | [Organization.xml](../screen/marble/Organization.xml) | SHL-02, SHL-S (no organization) · hidden from the menu |
+
+### QuickCreate · SHL-05
+
+| Route | Screen source | Inspect within the activity |
+| --- | --- | --- |
+| `QuickCreate` | [QuickCreate.xml](../screen/marble/QuickCreate.xml) | SHL-S · hidden from the menu |
+| `QuickCreate/NewBill` | [NewBill.xml](../screen/marble/QuickCreate/NewBill.xml) | SHL-05, MNY-01, SHL-S · Templates — BillEntry.xml, PartyForms.xml |
+| `QuickCreate/NewCustomer` | [NewCustomer.xml](../screen/marble/QuickCreate/NewCustomer.xml) | SHL-05, SEL-10 · Templates — PartyForms.xml |
+| `QuickCreate/NewIncomingPayment` | [NewIncomingPayment.xml](../screen/marble/QuickCreate/NewIncomingPayment.xml) | SHL-05, SHL-S · Templates — PartyForms.xml |
+| `QuickCreate/NewInvoice` | [NewInvoice.xml](../screen/marble/QuickCreate/NewInvoice.xml) | SHL-S · Templates — PartyForms.xml |
+| `QuickCreate/NewOutgoingPayment` | [NewOutgoingPayment.xml](../screen/marble/QuickCreate/NewOutgoingPayment.xml) | SHL-05 · Templates — PartyForms.xml |
+| `QuickCreate/NewProduct` | [NewProduct.xml](../screen/marble/QuickCreate/NewProduct.xml) | SHL-S |
+| `QuickCreate/NewProject` | [NewProject.xml](../screen/marble/QuickCreate/NewProject.xml) | SHL-05, SHL-S · Templates — PartyForms.xml |
+| `QuickCreate/NewPurchaseOrder` | [NewPurchaseOrder.xml](../screen/marble/QuickCreate/NewPurchaseOrder.xml) | SHL-05, BUY-01 · Templates — FacilityTransitions.xml, PartyForms.xml |
+| `QuickCreate/NewRequest` | [NewRequest.xml](../screen/marble/QuickCreate/NewRequest.xml) | SHL-S · Templates — PartyForms.xml |
+| `QuickCreate/NewSalesOrder` | [NewSalesOrder.xml](../screen/marble/QuickCreate/NewSalesOrder.xml) | SHL-05, SEL-02 · Templates — PartyForms.xml |
+| `QuickCreate/NewSupplier` | [NewSupplier.xml](../screen/marble/QuickCreate/NewSupplier.xml) | SHL-05, BUY-08 |
+| `QuickCreate/NewTask` | [NewTask.xml](../screen/marble/QuickCreate/NewTask.xml) | SHL-05, SHL-S · Templates — PartyForms.xml, WorkTransitions.xml |
+
+### QuickSearch · SHL-06
+
+| Route | Screen source | Inspect within the activity |
+| --- | --- | --- |
+| `QuickSearch` | [QuickSearch.xml](../screen/SimpleScreens/QuickSearch.xml) | SHL-03 (More), SHL-06; extends Search's SearchOptions and SearchResults forms and includes QuickLookup's sections (reconciliation below) |
+
+### Reports · SHL-07
+
+| Route | Screen source | Inspect within the activity |
+| --- | --- | --- |
+| `Reports` | [Reports.xml](../screen/SimpleScreens/Reports.xml) | SHL-07 (opens `Reports/Dashboards`; Sell, Stock and Full only) |
+| `Reports/Dashboard` | [Dashboard.xml](../screen/SimpleScreens/Reports/Dashboard.xml) | SHL-07, SHL-S · Requires — definitionId |
+| `Reports/DashboardEditor` | [DashboardEditor.xml](../screen/SimpleScreens/Reports/DashboardEditor.xml) | SHL-07 |
+| `Reports/Dashboards` | [Dashboards.xml](../screen/SimpleScreens/Reports/Dashboards.xml) | SHL-07 |
+| `Reports/Explore` | [Explore.xml](../../../base/tools/screen/Dashboards/Explore.xml) | SHL-07, SHL-S · a mount of Tools' screen · Dialogs — Save search / add to dashboard, Full message, Exception, View document · Render modes — html, html-print, qvt, text, tui |
+| `Reports/Split` | [Split.xml](../../../base/tools/screen/Dashboards/Split.xml) | SHL-07 (Compare) · a mount of Tools' screen · hidden from the menu |
+| `Reports/Schedules` | [Schedules.xml](../../../base/tools/screen/Dashboards/Schedules.xml) | SHL-07, MYA-11 (Mine lists the old scheduled finds) · a mount of Tools' screen · Dialogs — New schedule · Render modes — html, qvt, tui |
+| `Reports/ScheduledReportDetail` | [ScheduledReportDetail.xml](../../../base/tools/screen/Dashboards/ScheduledReportDetail.xml) | SHL-07, SHL-S · a mount of Tools' screen · Dialogs — Change recipients · Render modes — html, qvt, tui · Requires — screenScheduledId |
+| `Reports/ReportDelivery` | [ReportDelivery.xml](../../../base/tools/screen/Dashboards/ReportDelivery.xml) | SHL-07, SHL-S · a mount of Tools' screen · Dialogs — Reconcile · Render modes — html, qvt, tui · Requires — occurrenceId |
+
+### QuickViewReport and SimpleReport · SHL-08
+
+| Route | Screen source | Inspect within the activity |
+| --- | --- | --- |
+| `QuickViewReport` | [QuickViewReport.xml](../screen/SimpleScreens/SimpleReport/QuickViewReport.xml) | SHL-08 · a mount of SimpleReport's file · Dialogs — Select a Report · hidden from the menu |
+| `SimpleReport` | [SimpleReport.xml](../screen/SimpleScreens/SimpleReport.xml) | SHL-08 · hidden from the menu |
+| `SimpleReport/EditReport` | [EditReport.xml](../screen/SimpleScreens/SimpleReport/EditReport.xml) | SHL-08, SHL-S · Requires — dataDocumentId |
+| `SimpleReport/EditReport/FieldList` | [FieldList.xml](../screen/SimpleScreens/SimpleReport/EditReport/FieldList.xml) | SHL-08, SHL-S · Dialogs — Add Condition · Requires — dataDocumentId |
+| `SimpleReport/FindReport` | [FindReport.xml](../screen/SimpleScreens/SimpleReport/FindReport.xml) | SHL-08 · Dialogs — Create Report |
+| `SimpleReport/QuickViewReport` | [QuickViewReport.xml](../screen/SimpleScreens/SimpleReport/QuickViewReport.xml) | SHL-08 · Dialogs — Select a Report |
+| `SimpleReport/ViewReport` | [ViewReport.xml](../screen/SimpleScreens/SimpleReport/ViewReport.xml) | SHL-08, SHL-S · Dialogs — Download JSON · Requires — dataDocumentId |
+
+### Chatter and RecordFiles · SHL-09
+
+| Route | Screen source | Inspect within the activity |
+| --- | --- | --- |
+| `Chatter` | [Chatter.xml](../../mr-boss/screen/marble/Chatter.xml) | SHL-09 · mr-boss's mount (`screen-extend/mr-marble`), only with mr-boss · Render modes — vue, qvue ([Chatter.qvue](../../mr-boss/screen/Shared/Chatter.qvue)) and tui; html and qvt draw only a note that it is a panel · hidden from the menu |
+| `Chatter/ChatterTui` | [ChatterTui.xml](../../mr-boss/screen/Shared/ChatterTui.xml) | SHL-S · a mount of BOSS's shared screen · hidden from the menu |
+| `RecordFiles` | [RecordFiles.xml](../../mr-boss/screen/marble/RecordFiles.xml) | SHL-09 · mr-boss's mount, only with mr-boss · Render modes — vue, qvue ([RecordFiles.qvue](../../mr-boss/screen/Shared/RecordFiles.qvue)) and tui; html and qvt draw only a note that it is a panel · Templates — FilePickerTransitions.xml · hidden from the menu |
+| `RecordFiles/RecordFilesTui` | [RecordFilesTui.xml](../../mr-boss/screen/Shared/RecordFilesTui.xml) | SHL-S · a mount of BOSS's shared screen · hidden from the menu |
+
+### Forms and dialogs supplied by templates
+
+| Source | Consuming menu entries |
+| --- | --- |
+| [BillEntry.xml](../template/account/BillEntry.xml) | QuickCreate (New bill) |
+| [PartyForms.xml](../template/party/PartyForms.xml) | QuickCreate (every kind with a party) |
+| [FacilityTransitions.xml](../template/facility/FacilityTransitions.xml) | QuickCreate (New purchase order) |
+| [WorkTransitions.xml](../template/work/WorkTransitions.xml) | QuickCreate (New task) |
+| [FilePickerTransitions.xml](../../mr-boss/template/FilePickerTransitions.xml) | RecordFiles |
+
+### Reconciliation: screens no Marble route reaches
+
+From the inventory's unreached list and [impl-r3-close](impl-r3-close.md). None is reviewed as a screen of its own.
+
+| Screen | Why it is not reached | Disposition |
+| --- | --- | --- |
+| [SimpleScreens.xml](../screen/SimpleScreens.xml) | The PopcAdmin-style root; its `/apps/SimpleScreens` mount is commented out in `MoquiConf.xml`, and only [test/MoquiConf.xml](../test/MoquiConf.xml) mounts it, for the client specs | Not reviewed: not Marble's (D14 keeps the directory a library) |
+| [Search.xml](../screen/SimpleScreens/Search.xml) | Commented out in `marble.xml` | Its `SearchOptions` form is extended by the home's search and QuickSearch, and its `SearchResults` by QuickSearch: reviewed through SHL-01 and SHL-06 |
+| [QuickLookup.xml](../screen/SimpleScreens/QuickLookup.xml) | Commented out in `marble.xml` | Its sections (asset, facility, invoice, order, return, party, payment, product, shipment, work effort, transaction) are included by QuickSearch: reviewed through SHL-06 |
+| [Vendor.xml](../screen/SimpleScreens/Vendor.xml), [EditUsers](../screen/SimpleScreens/Vendor/EditUsers.xml), [EditVendor](../screen/SimpleScreens/Vendor/EditVendor.xml), [FindVendor](../screen/SimpleScreens/Vendor/FindVendor.xml) | No Marble menu entry mounts Vendor; the html sweep no longer renders it | Not reviewed; mounting or retiring it is for the user to decide |
+| [ssstatic.xml](../screen/ssstatic.xml) | Static files, mounted at `/ssstatic` beside the apps by `MoquiConf.xml`, not a screen route | Not a review surface; a 404 of one of its files is noted under the activity that met it (the three retired header stubs stay until their theme rows are deleted, [impl-shell](impl-shell.md)) |
+
+## 4. Verification and design reconciliation
+
+| Spec | Covers | Does not cover |
+| --- | --- | --- |
+| [RecordCodes](../test/RecordCodes.spec.js) (regression) | `so`, `po`, a bare id, another organization, a code of an area not given, the Organization screen's `choose` and its GET refusal, through the palette service | The palette in either client, Enter, ordering, the other kinds |
+| [MarbleAccess](../test/MarbleAccess.spec.js) (regression) | The home's widgets and a pin for a Full user; Reports for Sell and Stock and not Buy; each group's datasets | Pin counts against their lists, recent records, admission, scheduling in a client |
+| [RecordPeek](../test/RecordPeek.spec.js) (regression) | One qvt render of Order Detail with `peek=true` | The peek in a list, Up and Down, `[` and `]` |
+| [BrowserSmoke](../test/client/BrowserSmoke.spec.js) (client regression) | The chip and the Organization screen in Chromium | Lists following the choice, the palette action, `g O` |
+| [SimpleScreensRender](../test/acceptance/SimpleScreensRender.spec.js) (acceptance html sweep) | The dashboard, Organization with and without an active organization, Reports' screens, Dashboard over `mantle-sales`; Chatter and RecordFiles excluded | Any interaction; the qvt and terminal clients |
+| mr-boss [MarbleRecordPanels](../../mr-boss/test/Shared/MarbleRecordPanels.spec.js) (regression) | The eleven anchors, the offer to a BOSS user, the refusal to Full, another organization's record | The panels in a browser, posting, files |
+
+| Design-only candidate ([MR-Upgrade](MR-Upgrade.md) §11 Left and the notes) | Disposition |
+| --- | --- |
+| The terminal's quick create carries no record (no prefill) | Left ([impl-shell](impl-shell.md)) |
+| The terminal draws no shell indicator, so no chip | Left; framework |
+| `fn` never exercised with a record (no demo financial account) | Left |
+| The three retired header rows and their stub files, deleted only by an upgrade step | Left ([impl-shell](impl-shell.md), Upgrading) |
+| A URL built for a peek screen carries `peek` | Left; framework ([impl-context](impl-context.md)) |
+| Reports: dataset admission in demo data, alerts, playlists, wall displays, panel library, analysis, drill, CalcGrid | Deferred ([impl-r3-reports](impl-r3-reports.md)) |
+| Scheduling for oneself only; Marble's dataset grants close two shared documents to BOSS's steward | Decided Dec 10-11; kept |
+| D4: Marble's Notes and Attachments boxes stay beside the panels; panels on the eleven lead record screens only | Left; for the user to decide with the framework need below |
+| Record panels driven by a screen's `context` line instead of one extend a screen | Framework need, not made |
+| The record codes and go-to keys as a first list (§9) | Left; findings may propose changes for the user |
+| D8 on the home: its Custom Reports and Report Builder links have no condition (Custom Reports opens for every group, Report Builder only for the whole-app groups, so it is disabled for the others); nothing on the home links Reports, and its "Reports" goes to Accounting's reports | For the user to decide (SHL-01, SHL-08 record it) |
+| Both order kinds offered to both sides: the two quick creates are in the Order screens group and Find Order's New ▸ Purchase Order has no condition; Mantle refuses the other side (`create#PurchaseOrder` needs `PURCHASE_ORDER_EDIT`, the sales create Sales' order edit) | For the user to decide (SHL-05, BUY-01 record it) |
+
+## 5. Coverage and findings
+
+| Activity | Current status | Result, evidence and finding |
+| --- | --- | --- |
+| SHL-01 — Start the day from the home | pending | |
+| SHL-02 — Work in one organization, then all of them | pending | |
+| SHL-03 — Open records by code and id from the palette | pending | |
+| SHL-04 — Go to a list by keys and walk its records | pending | |
+| SHL-05 — Create a record from any screen | pending | |
+| SHL-06 — Search everything from the full results page | pending | |
+| SHL-07 — Read and schedule reports (D8) | pending | |
+| SHL-08 — Reach the old report builder by its URL | pending | |
+| SHL-09 — Converse and attach files on a record (D4) | pending | |
+| SHL-S — Supporting inspection | pending | |
+
+No findings yet.
+
+## 6. Batch record
+
+No batch yet. Each batch records its date, the revisions (mr-marble, mr-mantle, mr-boss, framework), the runtime and
+port, the users, the activities run, the evidence directory, the findings opened, and what is blocked or left.

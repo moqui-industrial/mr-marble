@@ -1,0 +1,260 @@
+# Marble ERP — UI review: Buy
+
+Menu entries under `/qapps/marble`: Supplier, and Buy's work on routes other files own: purchase orders on Sell's Order
+screens, their receipt on Stock's Shipment screens, the bill from the receipt on Money's invoice screens, and supplier
+returns on Sell's Return screens. The inventory and activities were checked against mr-marble `ebf15b23` on December 11,
+2026.
+
+## 1. Scope and setup
+
+Only Supplier's routes are in this file's inventory. The others are in their owning files, which list these codes on their
+rows: Find Order, Order Detail and its Promise dialog, and Find and Edit Return in [Sell](ui-review-sell.md); Receive
+Purchase and Shipment Detail in [Stock](ui-review-stock.md); Edit Invoice in [Money](ui-review-money.md); the New purchase
+order and New supplier quick creates in [Shell](ui-review-shell.md).
+
+- **Actors.** `marble.buy` (`MarbleErpBuy`: purchase orders, suppliers, supplier returns; no Shipment or Accounting
+  screens); `odw.buy`, the Buy user of [OrderLeadTaskFixtures](../test/acceptance/OrderLeadTaskFixtures.spec.js);
+  `marble.stock` to receive (`STOCK_RECEIVE`; Shipment screens, no Order screens); `marble.money` for the bill
+  (`PAYABLE_EDIT`; Accounting screens, no Shipment or Supplier screens); `marble.full`, the one demo user who both opens these
+  screens and holds `SUPPLIER_TERMS_EDIT`, `CONTACT_ADMIN`, the payables reads and the whole receive-to-bill path (Money and
+  Setup hold some of them but open no Supplier screen); `marble.sell` for the side refusals.
+- **Records.** Supplier `ZiddlemanInc` (Ziddleman & Sons Suppliers Inc., approved for Retail, self-billing N) with its
+  purchase prices of `DEMO_1_1` and others in Mantle's demo catalog; from mr-boss's demo data, Halvorsen Metals
+  (`BOSS_PUR_SUP_BLOCKED`, a purchase block for Retail from November 1, 2026, with its reason) and Northwind Packaging
+  (`BOSS_PUR_SUP_PENDING`, awaiting approval; Retail's purchase policy requires approval and warns); Ziziwork Retail and its warehouse `ZIRET_WH`; `ODW_HOLD_PO` (a placed purchase order of
+  Ziziwork Retail from Ziddleman, the fixture's); purchase order 55400 (received and billed by the procure-to-pay flow). BUY-01
+  makes the purchase order the later activities carry on (prepare one in its place if BUY-01 is not run first). Another
+  organization's order: `SPEC_RPW terminal walk` of `SPEC_RPW_ORG` ([ReceivePurchaseWalk](../test/acceptance/ReceivePurchaseWalk.spec.js));
+  that spec's receiver `spec_rpw_stock` and its order `SPEC_RPW browser walk` (four of one product, approved) can stand in for
+  BUY-05 if [ReceivePurchaseBrowser](../test/acceptance/client/ReceivePurchaseBrowser.spec.js) has not used it.
+- **References.** OrderHoldWalk's Buy feature walks BUY-03; ReceivePurchaseWalk (terminal) and ReceivePurchaseBrowser walk
+  BUY-05.
+
+## 2. Activities
+
+### BUY-01 — Create a purchase order at the supplier's prices and place it
+
+- **Start.** `marble.buy`; Ziziwork Retail, `ZiddlemanInc`, `ZIRET_WH`, `DEMO_1_1`.
+- **Actions.** Find Order's New ▸ Purchase Order (supplier, organization, facility, ship before, estimated delivery); also
+  try `+` Purchase order on Edit Supplier (prefilled) and the palette's "New purchase order". On the draft, add `DEMO_1_1` on
+  the entry row with no price, then a second line at an entered price. Place `P` from the status bar.
+- **Expected result.** The first line takes the supplier's price, and Price From says so; Place moves the order to Placed and
+  into PO to approve.
+- **Recovery.** Place on an empty order is refused (`ORDER_EMPTY`). A disposable order from Halvorsen Metals: note the
+  warning at create and Mantle's answer at Place (the block). One from Northwind Packaging: the unapproved supplier is
+  warned, as Retail's policy says. `marble.sell` is offered New ▸ Purchase Order and is refused by Mantle
+  (`PURCHASE_ORDER_EDIT`). Only the user's organizations and warehouses are offered.
+- **Keys.** `P`; Tab through the entry row, Enter adds.
+- **Terminal.** The new order's Order Detail at 132 × 43 (band, entry row, `P` on the key line) and 80 × 24.
+
+### BUY-02 — Approve and send a purchase order
+
+- **Start.** `marble.buy`; the placed order of BUY-01 and a second placed one; `marble.sell` for the refusal.
+- **Actions.** Open PO to approve; Approve `a` from the bar. Open PO not sent; Send `S`, which asks. Open the PDF. Clone `y`
+  the order. On Find Order select two approved purchase orders and Send them.
+- **Expected result.** The order is Sent; its PDF at that revision is emailed to the supplier and stored; each selected row
+  reports its result.
+- **Recovery.** `marble.sell` on the order sees no action but PDF, Audit and the notes; a sale in the selection's Send is
+  refused (`NOT_PURCHASE`); a second Send of the same page answers the first; a supplier with no address on file: note
+  Mantle's answer.
+- **Keys.** `a`, `S`, `p`, `y`; Space and the selection's buttons on Find Order.
+- **Terminal.** The bar's Approve and Send (asking) at 132 × 43; the PO queues at 80 × 24.
+
+### BUY-03 — Hold a purchase order and release it
+
+- **Start.** `odw.buy`, `ODW_HOLD_PO` (Placed).
+- **Actions.** Hold `h`: the types offered (Purchase, Change, and Manual for an approver) and a reason. Read the open hold and
+  the Held queue. Release `r` with a comment.
+- **Expected result.** The hold lists type, comment and who placed it; Place and Approve are absent while it is open; after
+  Release the order is Placed again.
+- **Recovery.** A hold without a reason is refused; Esc changes nothing; `marble.sell` is offered no Hold on a purchase order.
+- **Keys.** `h`, `r`.
+- **Terminal.** The same at 132 × 43.
+
+### BUY-04 — Record the supplier's acknowledgement and promised dates
+
+- **Start.** `marble.buy`; the sent order of BUY-02 (one part).
+- **Actions.** The band reads "Not acknowledged by the supplier" and the order is in PO unacknowledged. Acknowledgement `K`:
+  their reference and date, Accepted with changes and the supplier's reason, a promised date for each line, how it was
+  received. Then a line's Promise from its row: a date and a smaller quantity.
+- **Expected result.** The band shows the acknowledgement and its outcome as a warning; the Promised column shows each
+  line's date (and quantity where it differs); the order leaves PO unacknowledged.
+- **Recovery.** Accepted with changes or Rejected without a reason is refused (`REASON_REQUIRED`); an acknowledgement at an
+  older revision is refused; Promise is not offered before the revision is acknowledged; a second submit answers the first.
+- **Keys.** `K`; Enter in the dialogs.
+- **Terminal.** The band and the Promised column at 132 × 43; the PO unacknowledged queue.
+
+### BUY-05 — Receive the purchase order
+
+- **Start.** `marble.buy`, `marble.stock` and `marble.full`; the approved or sent order of BUY-01. This walks Stock's
+  Receive Purchase and Shipment Detail.
+- **Actions.** As `marble.buy`, on Order Detail Receive `w` is offered (Mantle takes `PURCHASE_ORDER_EDIT`): note what it
+  opens, since the Shipment screens are not Buy's. As `marble.full`, follow Receive `w` from the order once (the only demo
+  user with the whole path). As `marble.stock`, who has no Order screens, open
+  `Shipment/ReceivePurchase?orderId=<id>&orderPartSeqId=01` by URL, as ReceivePurchaseBrowser does: the part's lines, what was
+  received, its receipts; Start receipt with Enter opens Shipment Detail on the receipt. On the
+  entry row receive part of the line (accepted, and some rejected with a reason; a lot, an expiry, a location), Enter, then
+  more. Finish receipt `F` with something due: backorder the rest with a reason. On a second order, Receive all `w`.
+- **Expected result.** After each Enter the line shows accepted, rejected and due and the cursor is back on the product;
+  the finished receipt is delivered and the backorder is due on the order's next receipt.
+- **Recovery.** An over-receipt is refused by name (`OVER_RECEIPT`) with nothing posted; Start receipt again opens the same
+  receipt, never a second; a rejected quantity without a reason is refused; as `marble.stock`, the other organization's order
+  is not found.
+- **Keys.** `w`, Enter, `F`; `w` again for Receive all.
+- **Terminal.** ReceivePurchaseWalk's steps by hand at 132 × 43; Shipment Detail of the receipt at 80 × 24.
+
+### BUY-06 — Bill the receipt
+
+- **Start.** `marble.money`, `marble.full`, `marble.stock` and `marble.buy`; the delivered receipt of BUY-05. This walks
+  Stock's Shipment Detail and Money's Find and Edit Invoice. For the Draft bill path, `john.doe` sets
+  `receiptInvoiceSelfBilledOnly` Y on Ziziwork Industries' accounting preference before BUY-05's receipt is delivered, and
+  restores it after: no Marble screen sets it (BOSS's Accounting › Settings › Accounting Preferences does), and a Retail row
+  of its own would end the inheritance [Sell](ui-review-sell.md)'s SEL-06 relies on. With it on, a supplier billed by hand
+  (Ziddleman, self-billing N) gets no bill at delivery; run BUY-07's Terms after this, or a self-billing supplier is billed at
+  delivery again.
+- **Actions.** As `marble.buy`, read PO to bill. Without the flag, Mantle billed the supplier on delivery: as `marble.money`,
+  find the bill on Find Invoice and open it in Edit Invoice; as `marble.full`, the receipt's bill link. With the flag, as
+  `marble.full` (Stock's screen and `PAYABLE_EDIT`), Draft bill `i` on the receipt makes the bill from what was received;
+  `marble.money` opens it from Find Invoice.
+- **Expected result.** The bill's lines are the accepted quantities at the order's prices; the order leaves PO to bill.
+- **Recovery.** `marble.stock`'s Draft bill is refused by Mantle (no `PAYABLE_EDIT`); a second Draft bill is refused
+  (`SOURCE_ALREADY_INVOICED`); `marble.buy` has no Accounting screens: note how the bill link answers it.
+- **Keys.** `i`; `[` and `]` on PO to bill.
+- **Terminal.** The receipt's other row (the bill link or Draft bill) at 132 × 43.
+
+### BUY-07 — Keep a supplier's buying profile and terms
+
+- **Start.** `marble.buy` (`SUPPLIER_PROFILE_EDIT`), `marble.full` (`SUPPLIER_TERMS_EDIT`); `ZiddlemanInc` with Ziziwork
+  Retail.
+- **Actions.** `g u`, open `ZiddlemanInc`; choose Ziziwork Retail in the organization drop-down. Buying profile `B`:
+  approval, currency, Incoterm, buyer and the change's reason (leave the block empty). As `marble.full`, Terms `T`: payment
+  term and self-billing (after BUY-06, see there). Open Halvorsen Metals and Northwind Packaging for the warnings.
+- **Expected result.** The band shows the profile; Halvorsen's warns of its block in effect with the reason, Northwind's of
+  its approval pending.
+- **Recovery.** A change without its reason is refused; `marble.buy` has no Terms (Money holds `SUPPLIER_TERMS_EDIT` but
+  opens no Supplier screen); if a block is set on Ziddleman to try it, end it afterwards; the buyer offered is one of the
+  organization's people only. Note whether `_openDialog=BuyingProfileDialog` in the URL opens the dialog (left in the notes).
+- **Keys.** `g u`, Shift+B, Shift+T.
+- **Terminal.** Edit Supplier at 132 × 43 (the band, `B=Buying profile`), 80 × 24.
+
+### BUY-08 — Add a supplier past the duplicate check
+
+- **Start.** `marble.buy`; `marble.full` (`CONTACT_ADMIN`) for Not a duplicate.
+- **Actions.** Find Supplier's New ▸ Organization Supplier named like Ziddleman & Sons: the likely duplicates are shown;
+  Create anyway opens the new supplier. Read the queues (possible duplicates, hidden). On the new supplier, Find Duplicates
+  `D`, Compare with `ZiddlemanInc`, Check again. As `marble.full`, Not a duplicate with a comment, then Undo. Repeat the
+  create once from the quick create's New supplier.
+- **Expected result.** The supplier is made once, owned by the organization (Pending where approval is required); the pair
+  is compared side by side; Not a duplicate takes it out of the matches.
+- **Recovery.** Leaving at the candidates makes nothing; `marble.buy` is offered no Not a duplicate (neither a contact
+  administrator nor Sales); a Person Supplier goes through the same check.
+- **Keys.** `g u`, `D`, Enter.
+- **Terminal.** Find Supplier with its candidates at 132 × 43.
+
+### BUY-09 — Read a supplier's prices and money
+
+- **Start.** `marble.buy` (`SUPPLIER_PRICE_VIEW`), `marble.full`; `ZiddlemanInc`.
+- **Actions.** Supplier › Prices: item code and name, minimum quantity, price, lead time, order increment, preferred order.
+  Financial Info: the links to the supplier's orders, invoices and payments, and the payables aging by currency.
+- **Expected result.** The prices in effect, one a row; `marble.full` sees the aging for the chosen organization.
+- **Recovery.** A price the user may not read is left out, not an error; `marble.buy` sees no aging, and its links to Money's
+  finds: note how they answer. The list stops at 200 rows.
+- **Keys.** Up and Down, `f`.
+- **Terminal.** Prices at 132 × 43 and 80 × 24.
+
+### BUY-10 — Return goods to the supplier
+
+- **Start.** `marble.buy` (`SUPPLIER_RETURN_AUTHORIZE`); the received order of BUY-05; `marble.sell` for the side refusal.
+- **Actions.** On Order Detail of the received part, Create Return; the part's open return is linked. On Edit Return,
+  Authorize `a` with the supplier's RMA. Make a second from Find Return's New ▸ Supplier Return and Cancel `x` it with a
+  reason. Read the return queues and use the selection's Approve on a supplier return. Shipping the goods back is Stock's.
+- **Expected result.** The return is authorized with the supplier's RMA; each selected row reports its result.
+- **Recovery.** Create Return is absent while the part has an open return; `marble.sell` sees none of a supplier return's
+  actions, and `marble.buy` none of a customer return's; the Supplier RMA field is a supplier return's only. `marble.buy` is
+  not offered Settle: a supplier return's preview needs a payable or accounting read Buy does not hold; `marble.full` may
+  settle one where the organization settles returns (Sell's SEL-12).
+- **Keys.** `a`, `x`, `z`.
+- **Terminal.** Edit Return of the supplier return at 132 × 43.
+
+### BUY-S — Supporting inspection
+
+- Edit Supplier's contact information (UpdateContactInfo), expired contacts and addresses, payment method (UpdatePaymentMethodInfo),
+  and Find Duplicates' Compare dialog as `marble.buy`.
+- Order Detail's purchase-only parts as `marble.buy`: the Purchase hold type, the part's Close and Complete Part, Edit Part,
+  the order's Recurring (Marble's own schedule for a purchase order), Audit.
+- Plain HTML once: Edit Supplier and a purchase order's Order Detail under `/apps/marble`.
+
+## 3. Screen and mount inventory
+
+Routes are relative to `/qapps/marble`. Buy's other routes are listed in the files that own them (§1).
+
+### Supplier · BUY-07, BUY-08, BUY-09
+
+| Route | Screen source | Inspect within the activity |
+| --- | --- | --- |
+| `Supplier` | [Supplier.xml](../screen/SimpleScreens/Supplier.xml) | BUY-07 (opens Find Supplier) |
+| `Supplier/EditSupplier` | [EditSupplier.xml](../screen/SimpleScreens/Supplier/EditSupplier.xml) | BUY-07, BUY-08, BUY-01 (`+`), SET-08, MNY-01, SHL-05, SHL-09 · Dialogs — Buying profile, Terms, Find Duplicates · Templates — PartyForms.xml · Requires — partyId |
+| `Supplier/EditSupplier/UpdateContactInfo` | [UpdateContactInfo.xml](../screen/SimpleScreens/Party/EditParty/UpdateContactInfo.xml) | BUY-S · a mount of Party's file · Templates — PartyForms.xml · Requires — partyId |
+| `Supplier/EditSupplier/ExpiredContactOther` | [ExpiredContactOther.xml](../screen/SimpleScreens/Party/EditParty/ExpiredContactOther.xml) | BUY-S · a mount of Party's file · Requires — partyId |
+| `Supplier/EditSupplier/ExpiredPostal` | [ExpiredPostal.xml](../screen/SimpleScreens/Party/EditParty/ExpiredPostal.xml) | BUY-S · a mount of Party's file · Requires — partyId |
+| `Supplier/EditSupplier/UpdatePaymentMethodInfo` | [UpdatePaymentMethodInfo.xml](../screen/SimpleScreens/Party/EditParty/UpdatePaymentMethodInfo.xml) | BUY-S · a mount of Party's file · Templates — PartyForms.xml · Requires — partyId |
+| `Supplier/EditSupplier/FindDuplicates` | [FindDuplicates.xml](../screen/SimpleScreens/Party/EditParty/FindDuplicates.xml) | BUY-08 · a mount of Party's file · Dialogs — Compare, Not a duplicate · Requires — partyId |
+| `Supplier/EditSupplier/FindDuplicates/Compare` | [Compare.xml](../screen/SimpleScreens/Party/EditParty/FindDuplicates/Compare.xml) | BUY-08, BUY-S · a mount of Party's file · Requires — partyId, otherPartyId |
+| `Supplier/FindSupplier` | [FindSupplier.xml](../screen/SimpleScreens/Supplier/FindSupplier.xml) | BUY-07, BUY-08, SHL-04 · Dialogs — Person Supplier, Organization Supplier · Templates — PartyForms.xml, PartyTransitions.xml |
+| `Supplier/SupplierPrices` | [SupplierPrices.xml](../screen/SimpleScreens/Supplier/SupplierPrices.xml) | BUY-09 · Requires — partyId |
+| `Supplier/FinancialInfo` | [FinancialInfo.xml](../screen/SimpleScreens/Party/FinancialInfo.xml) | BUY-09, MNY-06 · a mount of Party's file (a party's financial info, Money's subject) · Requires — partyId |
+
+### Forms and dialogs supplied by templates
+
+| Source | Consuming menu entries |
+| --- | --- |
+| [PartyForms.xml](../template/party/PartyForms.xml) | Supplier |
+| [PartyTransitions.xml](../template/party/PartyTransitions.xml) | Supplier (Find Supplier's creates) |
+
+### Reconciliation
+
+Every screen file under Supplier is reached by a route above; none is in the unreached list.
+
+## 4. Verification and design reconciliation
+
+| Spec | Covers | Does not cover |
+| --- | --- | --- |
+| [OrderHoldWalk](../test/acceptance/client/OrderHoldWalk.spec.js) (acceptance) | BUY-03 in Chromium as a Buy user | The terminal, the hold types offered, the refusals |
+| [ReceivePurchase](../test/ReceivePurchase.spec.js) (regression) | The receipt from the order, a line, an over-receipt refused, Receive all, one qvt render of the receipt, another organization's order | Finish receipt in a client, the bill |
+| [ReceivePurchaseWalk](../test/acceptance/ReceivePurchaseWalk.spec.js), [ReceivePurchaseBrowser](../test/acceptance/client/ReceivePurchaseBrowser.spec.js) (acceptance) | BUY-05 in the terminal's render (start, a line, a short receipt backordered) and in Chromium (the entry loop) | Rejections, lots and locations, Buy's own view of Receive |
+| [SellRecords](../test/SellRecords.spec.js) (regression) | The acknowledgement and a line's promise, the PO unacknowledged queue | Any client |
+| [PartyReturnRecords](../test/PartyReturnRecords.spec.js), [PartyDuplicates](../test/PartyDuplicates.spec.js) (regression) | Find Supplier's create with a likely duplicate; Find Duplicates under Edit Supplier | The buying profile, terms and prices in a client |
+| [ListAccess](../test/ListAccess.spec.js), [FindOrderQueues](../test/FindOrderQueues.spec.js) (regression) | Each side's actions on the other's orders; the PO queues' conditions | The PO queues as seen |
+| [FindScreens](../test/acceptance/client/FindScreens.spec.js), [SimpleScreensRender](../test/acceptance/SimpleScreensRender.spec.js) (acceptance sweeps) | Find Supplier in Chromium; the html render of the Supplier screens | Any action |
+
+| Design-only candidate ([MR-Upgrade](MR-Upgrade.md) §11 Left and the notes) | Disposition |
+| --- | --- |
+| The overdue-acknowledgement queue and purchase reminders | Left ([impl-r3-sell](impl-r3-sell.md)) |
+| The acknowledgement's evidence file (the order's attachments box takes files) | Left |
+| A purchase agreement keeps its direct edit, Buy's alone | Left |
+| Draft bill only on a receipt Mantle did not bill on delivery | Decided ([impl-receiving](impl-receiving.md)); kept |
+| `_openDialog=BuyingProfileDialog` not opening the dialog in the browser | Left ([impl-parties](impl-parties.md)); BUY-07 records it |
+| The receive path split across groups: Buy is offered Receive on Order Detail but cannot open Stock's screen; Stock opens Receive Purchase but has no Order screens to reach it from (only by URL); Money bills but opens no receipt; only Full has the whole path | For the user to decide; BUY-05 and BUY-06 record what each meets |
+
+## 5. Coverage and findings
+
+| Activity | Current status | Result, evidence and finding |
+| --- | --- | --- |
+| BUY-01 — Create a purchase order at the supplier's prices and place it | pending | |
+| BUY-02 — Approve and send a purchase order | pending | |
+| BUY-03 — Hold a purchase order and release it | pending | |
+| BUY-04 — Record the supplier's acknowledgement and promised dates | pending | |
+| BUY-05 — Receive the purchase order | pending | |
+| BUY-06 — Bill the receipt | pending | |
+| BUY-07 — Keep a supplier's buying profile and terms | pending | |
+| BUY-08 — Add a supplier past the duplicate check | pending | |
+| BUY-09 — Read a supplier's prices and money | pending | |
+| BUY-10 — Return goods to the supplier | pending | |
+| BUY-S — Supporting inspection | pending | |
+
+No findings yet.
+
+## 6. Batch record
+
+No batch yet. Each batch records its date, the revisions (mr-marble, mr-mantle, mr-boss, framework), the runtime and
+port, the users, the activities run, the evidence directory, the findings opened, and what is blocked or left.

@@ -75,7 +75,7 @@ Practical notes from the TUI passes (BasicHandheld, MyAccount):
 
 Validated rows are done later in a browser by the same method, with the print outputs checked as PDF.
 
-Since Dec 5, 2026 a row is ticked Validated when its screen has had the screen pass of [MR-Upgrade.md](MR-Upgrade.md#7-work-plan), which includes that browser check.
+Since Dec 5, 2026 a row is ticked Validated when its screen has had the screen pass of [MR-Upgrade.md](MR-Upgrade.md#7-work-plan), which includes that browser check. Since Dec 11 the browser check runs from the UI review files ([ui-review-guide](ui-review-guide.md)): a row is ticked `Browser + TUI (<date>)` when every activity naming its screen in its area file is exercised and passed, with the evidence in that file's ledger.
 
 ### The screen pass by area
 

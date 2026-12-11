@@ -784,7 +784,9 @@ the variant policy (`Variants.js`, by the artifact stack); `store#CatalogRow` re
   the rows the passes did not tick (print screens, whose PDF is the browser's; dialogs the demo data reaches no record
   for; the screens named in [impl-r2-val-a](impl-r2-val-a.md) and [impl-r2-val-b](impl-r2-val-b.md)), and the browser
   check of the screens other than the lead ones. Round 3's screens were checked in the terminal as their groups' demo
-  users; of them only Find Payment's header and Statements were seen in the browser.
+  users; of them only Find Payment's header and Statements were seen in the browser. The browser review runs from the
+  UI review files, one per menu group with the shell and My Account ([ui-review-guide](ui-review-guide.md)): activities,
+  the screen inventory mapped to them and a coverage ledger, all pending (Dec 11).
 - **Framework.** Done and archived (mr-moqui `plans/archive/MR-Upgrade-Framework.md`, Dec 10): round 3 added a
   list's columns fitted to its width by priority (links and the first text column kept by default, a filtered column
   never hidden, `+n` shows the rest), list text wrapping where it was cut, the palette's Recent from the server and
