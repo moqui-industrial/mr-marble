@@ -14,8 +14,9 @@ and [Shell](ui-review-shell.md) the codes, keys, quick create and BOSS's panels 
 - **Actors.** `marble.sell` (`MarbleErpSell`); the fixture users `odw.sell` and `odw.approver` (two Sell users of
   Ziziwork Retail, for the hold and change walks: the proposer may not approve their own proposal); `marble.full`, the one
   demo user who both opens these screens and holds `SALES_CONFIGURE`, `CREDIT_HOLD_RELEASE`, `CONTACT_ADMIN`,
-  `STOCK_POLICY_MANAGE` and the receivable reads a return's settlement needs (Money, Stock and Setup hold some of them but
-  open none of Sell's screens); `marble.buy` for the side refusals (a customer return's actions, Sell's queues).
+  `STOCK_POLICY_MANAGE` (Stock and Setup hold some of them but open none of Sell's screens); `marble.money`, which opens
+  the Return screens and settles returns (MNY-05); `marble.buy` for the side refusals (a customer return's actions, Sell's
+  queues).
 - **Records.** From [OrderLeadTaskFixtures](../test/acceptance/OrderLeadTaskFixtures.spec.js): `ODW_HOLD_SO` and
   `ODW_EDIT_SO` (placed sales), `ODW_CHANGE_SO` (approved sale), products `ODW_SERVICE` and `ODW_SERVICE_ADD`, and the
   terminal walks' own `ODW_TUI_HOLD_SO`, `ODW_TUI_EDIT_SO`, `ODW_TUI_CHANGE_SO`. A walk run on the review server first changes
@@ -201,21 +202,22 @@ and [Shell](ui-review-shell.md) the codes, keys, quick create and BOSS's panels 
 
 ### SEL-12 — Take a return from a sale, authorize it and settle it
 
-- **Start.** `marble.sell`; order 55500 (return 55700 already claims some of its lines); `marble.money` to settle (MNY-07);
+- **Start.** `marble.sell`; order 55500 (return 55700 already claims some of its lines); `marble.money` to settle (MNY-05);
   `marble.buy` for the side refusal. For the settlement branch, `john.doe` sets `returnSettlementRequired` Y on Ziziwork
   Industries' accounting preference beforehand and restores it after: it changes every Ziziwork return (approval then only
   makes the return shipment, and credit comes only from Settle).
 - **Actions.** Order Detail 55500 › Return…: each line's ordered, shipped, invoiced, on other returns and left; a quantity,
   reason and remedy per line; Request. On Edit Return: the lines on the page; Authorize `a` with a reason; RMA `p`; Email RMA
   `l`; Return label `t`; Close remainder `C`. On a second return, Cancel `x` with a reason. Once Stock has received the goods,
-  as `marble.money`, Settle `A`: the preview, then settle (MNY-07). On Find Return: the queues (to authorize, awaiting goods, to settle), the selection's
+  as `marble.money`, Settle `A`: the preview, then settle (MNY-05). On Find Return: the queues (to authorize, awaiting goods, to settle), the selection's
   Request, Approve and Cancel, New ▸ Customer Return and Customer Return from a Sale, and Add From Orders on an open return.
 - **Expected result.** The ceilings bound each line; the RMA is stored on authorization; settlement shows credit, refund and
   replacement with their caps.
 - **Recovery.** A quantity over what is left is refused (`QUANTITY_EXCEEDS_ELIGIBLE`) and nothing is made; Request twice
   answers the first; authorized lines are read only; the selection's Approve without a policy points to Edit Return;
   `marble.buy` sees none of a customer return's actions. `marble.sell` is never offered Settle: its preview needs a
-  receivable or accounting read Sell does not hold; Money settles. With the preference off, Settle is not shown to anyone
+  receivable or accounting read Sell does not hold; Money settles, customer and supplier returns alike (the user's call,
+  Dec 11). With the preference off, Settle is not shown to anyone
   (`RETURN_SETTLEMENT_OFF`).
 - **Keys.** `a`, `p`, `l`, `t`, `C`, `x`, `O` (Decide exception, when one is open), `A`, `z`.
 - **Terminal.** Edit Return at 132 × 43, the Settle review inside its dialog; New Return at 80 × 24.
@@ -369,7 +371,7 @@ list.
 | [OrderDetailActions](../test/OrderDetailActions.spec.js) (regression) | Hold with type and reason, Release, Approve through the bar; a price without a reason refused; the entry row's line; the three creates' purposes; one html render of a held order | The dialogs in a client, keys, the proposal |
 | [FindOrderQueues](../test/FindOrderQueues.spec.js), [ListAccess](../test/ListAccess.spec.js) (regression) | The queues' conditions and counts, the quick filter, Hold's post; each side's actions and Sell's default find | The selection's per-row results as seen, peek |
 | [QuoteRecords](../test/QuoteRecords.spec.js), [SellRecords](../test/SellRecords.spec.js) (regression) | A quote's lines and verbs, the rule screen as a reader; recurring bases, the acknowledgement, customer agreements | No regression spec renders a quote; any client |
-| [PartyReturnRecords](../test/PartyReturnRecords.spec.js), [PartyDuplicates](../test/PartyDuplicates.spec.js) (regression) | Return ceilings, a credit hold's release; Money offered Settle on an authorized customer return and no side action, refused Find Return's New and a legacy write; duplicates under Edit Customer, Not a duplicate and Undo | Edit Return's dialogs in a client, settling, the RMA |
+| [PartyReturnRecords](../test/PartyReturnRecords.spec.js), [PartyDuplicates](../test/PartyDuplicates.spec.js) (regression) | Return ceilings, a credit hold's release; Money offered Settle on an authorized customer return and no side action or header update (mr-mantle ReturnPolicies has the side rule of the legacy writes); duplicates under Edit Customer, Not a duplicate and Undo | Edit Return's dialogs in a client, settling, the RMA; Sell's render of Edit Return (the html sweep's) |
 | [PromoCodeWrites](../test/PromoCodeWrites.spec.js), [CatalogTierC](../test/CatalogTierC.spec.js) (regression) | Promotion code writes; a code batch made once; one qvt render of the Checkout tab | Edit Product Store's saves and tabs in a client |
 | [OrderHoldWalk](../test/acceptance/client/OrderHoldWalk.spec.js), [OrderHoldTerminal](../test/acceptance/client/OrderHoldTerminal.spec.js) (acceptance) | SEL-03 in Chromium and at 132 × 43 | The recovery branches, 80 × 24, the Held queue |
 | [OrderChangeWalk](../test/acceptance/client/OrderChangeWalk.spec.js), [OrderChangeTerminal](../test/acceptance/client/OrderChangeTerminal.spec.js) (acceptance) | SEL-04's line, proposal, second approver and apply | Refuse, Withdraw, the stale branch, conflicts |
@@ -382,7 +384,7 @@ list.
 | Agreement templates, print, connections and history | Left |
 | Quote templates, requests for quote, a quote's own address, the issues' history | Left ([impl-r2-tierb](impl-r2-tierb.md)) |
 | A quote's Send needs the seller's commercial revisions on; `SALES_CONFIGURE` Full's alone | Decided; kept. Retail inherits the setting from Ziziwork Industries, so its own Settings refuse it (SEL-06) |
-| A return's settlement needs a receivable or accounting read, so no Sell user settles, and Money, which may, cannot open Return | Built Dec 11: Money is granted the Return screens and settles there (MNY-07); Sell keeps taking and authorizing returns. Find Return's New and the legacy item, receipt and return shipment writes, which Mantle asks no one, are the return's side's ([impl-d11-rest](impl-d11-rest.md)) |
+| A return's settlement needs a receivable or accounting read, so no Sell user settles, and Money, which may, cannot open Return | Built Dec 11: Money is granted the Return screens and settles there, customer and supplier returns alike (decided Dec 11; MNY-05); Sell keeps taking and authorizing returns. Mantle's legacy writes (create#Return, the item services, the return shipment) now take a person's call only from the return's side or a receiver of its facility, and the screens offer them to the side alone ([impl-d11-rest](impl-d11-rest.md)) |
 | The entry row's cursor after its own submit and the terminal reopening a dialog after a proposal is saved | Built by the framework since [impl-orders](impl-orders.md)' Left note (focus after a submit in both clients; `_openDialog` in an answer): SEL-02 and SEL-04 expect both. impl-orders' note and OrderChangeWalk's header comment are stale |
 | Approve's warning color on the status bar; `status-bar@confirm` typed boolean in the XSD | Left; framework ([impl-r2-adopt](impl-r2-adopt.md)) |
 | Return exceptions asked again, the return label request and receipt by box | Left; Warehouse's ([impl-parties](impl-parties.md)) |

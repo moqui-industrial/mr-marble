@@ -177,10 +177,11 @@ time a party's tabs list.
 - **Start.** `marble.setup`; a disposable organization entered as a person by mistake, and the reverse.
 - **Actions.** Edit Party: Convert To Organization on the first, Convert To Person on the second.
 - **Expected result.** The party keeps its id, roles, contact information and notes; the band shows the new kind.
-- **Recovery.** Convert a person with a user account (`marble.sell`'s party, `MARBLE_DEMO_SELL`) to an organization: the
-  dialog says the party has the user account and that it stays with it, and asks again with its check (Convert with its
-  user account); without the check it is refused (`USER_ACCOUNT_CONFIRM`) and nothing changes; with it the party converts
-  and keeps the account (Mantle's services are unchanged). Cancel the dialog: nothing changed.
+- **Recovery.** Convert a person with a user account (a disposable person given one beforehand by `john.doe`'s Create User;
+  never a demo user's own party) to an organization: the dialog says the party has the user account and that it stays with
+  it, and asks again with its check (Convert with its user account); without the check it is refused
+  (`USER_ACCOUNT_CONFIRM`) and nothing changes; with it the party converts and keeps the account (Mantle's services are
+  unchanged). Cancel the dialog: nothing changed.
 - **Keys.** The dialogs' Enter, Esc.
 - **Terminal.** Edit Party with each dialog at 80 × 24.
 

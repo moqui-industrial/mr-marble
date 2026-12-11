@@ -129,6 +129,7 @@ three Accounting reports are Sell's mounts.
 - **Actions.** Credit memo on it: part of its total, split over its lines; on the new credit, Apply to the original;
   Find Invoice's Credits queue; on another invoice, Adjust. Then Returns › Find Return's To settle queue, the return's
   Edit Return: Settle `A`, its preview (credit, refund and replacement, each line's remedy and amount), Settle as previewed.
+  Money settles supplier returns too (decided Dec 11): on BUY-10's supplier return, Settle's supplier credit.
 - **Expected result.** The credit is linked to its original and capped at what the earlier credits leave; Apply reduces
   the original's balance by the smaller of the two balances unless less is entered. The settled return's credit memo is in
   the Credits queue, its refund on the original payment, and the return leaves To settle.
