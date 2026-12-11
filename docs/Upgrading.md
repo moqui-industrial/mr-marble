@@ -132,8 +132,11 @@ already had:
 - **Returns' legacy writes**: making a return (`create#Return`), changing its lines, Process item responses, Receive without
   shipment and Create return shipment take the return's side (`RETURN_AUTHORIZE` or `SUPPORT_CASE_EDIT` for a customer
   return, `SUPPLIER_RETURN_AUTHORIZE` for a supplier return) or a receiver of its facility, for a screen's or REST's call.
-- The new queues (recurring orders, unacknowledged purchase orders, expired and expiring lots and stock) are seed-initial:
-  load the two presets files as above.
+- **Receiving and bills (Dec 11)**: Order Detail's Receive shows only to a user who also opens the Shipment screens (a buyer
+  without them no longer gets a button to a refused screen); Stock reaches Receive Purchase from Find Shipment's POs to
+  receive, and Money bills a delivered receipt from Find Invoice (Bill a receipt, Received, not billed).
+- The new queues (recurring orders, unacknowledged purchase orders, expired and expiring lots and stock, POs to receive,
+  received and not billed) are seed-initial: load the two presets files as above.
 
 ## Retired header parts
 

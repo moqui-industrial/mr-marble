@@ -1,20 +1,19 @@
 # Marble ERP — UI review: Money
 
 Menu entry Accounting under `/qapps/marble` (invoices and bills, payments, the ledger, GL accounts, periods, budgets,
-financial accounts, Org Settings, reports, bank lines and bank files), and a party's financial info, which Money reads
-only through the users of the Sell, Buy and Setup screens. The inventory was checked against mr-marble `ebf15b23` on
+financial accounts, Org Settings, reports, bank lines and bank files), and a party's financial info, mounted under
+Accounting for Money since Dec 11. The inventory was checked against mr-marble `ebf15b23` on
 December 11, 2026. The method, instance and templates are the [guide](ui-review-guide.md)'s.
 
 ## 1. Scope and setup
 
-A party's Financial Info screen (`Party/FinancialInfo.xml`) is mounted only in [Sell](ui-review-sell.md)'s
+A party's Financial Info screen (`Party/FinancialInfo.xml`) is mounted in [Sell](ui-review-sell.md)'s
 (`Customer/FinancialInfo`), [Buy](ui-review-buy.md)'s (`Supplier/FinancialInfo`) and [Setup](ui-review-setup.md)'s
-(`Party/FinancialInfo`) inventories, under groups Money does not hold: `marble.money` opens none of them, and Money's
-own party links (Statements' customer, Partner Ledger's party) lead there. MNY-06 reads it as `marble.sell` or
-`marble.full` and checks that those links are absent or refused for `marble.money`. A bank's lines and files are also
+(`Party/FinancialInfo`) inventories, and since Dec 11 under Accounting (`Accounting/PartyFinancialInfo`, this file's),
+where Money's own party links (Statements' customer, Partner Ledger's party) lead; MNY-06 reads it as `marble.money`. A bank's lines and files are also
 under Setup's Party › Payment Method (one template each); Money's path is Accounting › Payments. The bill a purchase
 receipt raises is shared with Buy and [Stock](ui-review-stock.md) (STK-01); Money takes it from the Bills incoming queue
-(MNY-01). The quick-create New bill is the [Shell](ui-review-shell.md)'s (`QuickCreate`). The order screens' copies of
+(MNY-01), and drafts the bill of a receipt Mantle did not bill on delivery from Find Invoice (BUY-06). The quick-create New bill is the [Shell](ui-review-shell.md)'s (`QuickCreate`). The order screens' copies of
 three Accounting reports are Sell's mounts.
 
 - **Actor.** `marble.money` (MarbleErpMoney): ACCOUNTING_VIEW, ACCOUNTING_GL_POST, ACCOUNTING_ADMIN, RECEIVABLE_VIEW and
@@ -65,7 +64,11 @@ three Accounting reports are Sell's mounts.
   receipt's bill links its shipment and order.
 - **Recovery.** The same supplier reference again is refused at entry; the clerk may not approve the bill they entered,
   and the page says another finance approver must; a page changed since it was read is refused (STALE_REVISION). The
-  receipt's Draft bill on Shipment Detail is `marble.full`'s (Money has no Shipment screens, Stock no PAYABLE_EDIT).
+  receipt's Draft bill on Shipment Detail is `marble.full`'s (Money has no Shipment screens, Stock no PAYABLE_EDIT);
+  Money drafts a receipt's bill from Find Invoice's Received, not billed and Bill a receipt instead (BUY-06). Note: with
+  `receiptInvoiceSelfBilledOnly`, a supplier's bill entered (New bill, import#Bill) before any receipt bill is not linked
+  to the receipt (`AssetReceipt.invoiceId`), so the receipt stays in Received, not billed and its Bill would make a second
+  bill; Mantle's semantics, which Shipment Detail's Draft bill already has.
   `marble.money` does not find `WALK_MNY_BILL0_B`.
 - **Keys.** `b` New bill, `iv` and the bill's id, `a` Approve, `g i`, `[` `]` from the queue.
 - **Terminal.** MoneyBillWalk's path at 132 × 43 (agent-apps), the New bill dialog at 80 × 24.
@@ -143,24 +146,24 @@ three Accounting reports are Sell's mounts.
 
 ### MNY-06 — Send invoices in a batch and customer statements; read a party's financial info
 
-- **Start.** `marble.money` (Ziziwork), `marble.sell` and `marble.full` for Financial Info, and `walk.money.clerk`
+- **Start.** `marble.money` (Ziziwork), and `walk.money.clerk`
   (`WALK_MNY_PARTY_B`, no billing address); finalized customer invoices of Retail, one of a customer with no billing
   address.
 - **Actions.** Find Invoice: select invoices and Send with a message of the run's own; select others and Print, then
   download the PDFs listed. Accounting › Invoices › Statements: the organization, one customer or every customer with an
   open balance, the currency, the as-of day, zero balances; Preview; a statement's PDF; Send, once with Send to. Find
   Invoice's Aging and Customer Statement PDF. As `marble.money`, follow a statement's customer and Partner Ledger's
-  party (MNY-15). As `marble.sell` (or `marble.full`), a party's Financial Info
-  (`Customer/FinancialInfo?partyId=CustJqp`, Sell's; the same screen as Setup's `Party/FinancialInfo` and Buy's
-  `Supplier/FinancialInfo`): its invoices, payments, aging by currency, Customer Statement PDF, Statement to send.
+  party (MNY-15) to the party's Financial Info (`Accounting/PartyFinancialInfo?partyId=CustJqp`; the same screen as Sell's
+  `Customer/FinancialInfo`, Setup's `Party/FinancialInfo` and Buy's `Supplier/FinancialInfo`): its invoices, payments,
+  aging by currency, Customer Statement PDF, Statement to send.
 - **Expected result.** The batch reports each invoice's result and the message reaches each email; the preview lists one
   line a statement (unpaid, unapplied, balance due, invoices, its billing addresses); Send reports each statement and
-  address; Statement to send opens Statements for the party (for `marble.full`; `marble.sell` holds no Accounting
-  screens). Statements' customer link and Partner Ledger's party link, which lead to Financial Info, are absent or
-  refused for `marble.money`.
+  address; Financial Info opens under Accounting from both links, with the party's links to screens Money does not open
+  (orders, shipments, requests) left out, and Statement to send opens Statements for the party.
 - **Recovery.** An invoice with no billing address is refused in the batch while the others go; a statement with no
   billing recipient, or an invalid Send to, is named; a second Send answers the first; the walk clerk's statement for
-  `WALK_MNY_PARTY_B` names its missing address.
+  `WALK_MNY_PARTY_B` names its missing address; Financial Info of an internal organization says to use the Accounting
+  screens, and of another organization's party shows nothing of it.
 - **Keys.** Space and the selection bar, `S` Send (statements). (`p` Statement PDF is on Edit Customer and Edit Party,
   Sell's and Setup's, not here.)
 - **Terminal.** Statements' preview and send at 132 × 43 (the PDF opens in the browser); Financial Info at 80 × 24.
@@ -296,7 +299,7 @@ three Accounting reports are Sell's mounts.
   and Income Statement as CSV.
 - **Expected result.** The trial balance lists one line an account with debits, credits, the compared ending and the
   change; the partner ledger lists opening, each entry linked to its invoice, payment or journal entry, and closing; its
-  party link leads to Financial Info, absent or refused for `marble.money` (MNY-06).
+  party link opens the party's Financial Info under Accounting (MNY-06).
 - **Recovery.** A comparison period outside Retail's chain is named and nothing runs; a refused report shows the refusal
   on the page; the partner ledger shows Mantle's notice past 5,000 lines.
 - **Keys.** `g m`, Enter in the report dialogs.
@@ -333,6 +336,26 @@ three Accounting reports are Sell's mounts.
 - **Keys.** Enter in the dialogs.
 - **Terminal.** Bank Files at 132 × 43 (the download is the browser's).
 
+### MNY-18 — Transfer between the organization's accounts
+
+- **Start.** `marble.money`, Ziziwork Retail with two bank or cash accounts of its own (the demo has `ZIRET_BA` alone, with
+  no cash account: prepare a second account and both accounts' cash GL account), the internal transfer transit account
+  of the posting defaults; a user to prepare with the Accounting screens and PAYMENT_VIEW but no PAYMENT_EDIT.
+- **Actions.** Find Payment's New ▸ Transfer between accounts: the organization, From account, To account (the
+  organization's accounts in its base currency), the amount, the date, a reference and a reason; Review transfer; in the
+  review, Transfer. On the transfer's Edit Payment, look for Refund.
+- **Expected result.** The review opens in its own dialog: the two masked accounts, the amount and day, the reference
+  and reason and, for a ledger reader, the transit postings of both sides. Transfer makes the delivered Internal Transfer
+  payment from the organization to itself and opens it in Edit Payment, saying what was transferred; Edit Payment offers
+  no Refund or Gateway Refund on it (Mantle's create#RefundPayment refuses one, REFUND_UNAVAILABLE).
+- **Recovery.** The same account twice (TRANSFER_METHODS_DISTINCT), an amount of zero, a missing reference or reason
+  (PAYMENT_EVIDENCE_REQUIRED) and an account with no cash account (TRANSFER_CASH_MAPPING_REQUIRED) are refused at Review
+  with nothing made; Transfer sent twice answers the first; a review reopened after it was confirmed or expired says so;
+  the prepared user without PAYMENT_EDIT is answered the refusal when the accounts are looked up (PERMISSION_DENIED,
+  "Payment edit authority is required for internal transfers"), and at Review.
+- **Keys.** Enter in the two dialogs.
+- **Terminal.** The entry and the review at 132 × 43 and 80 × 24.
+
 ### MNY-S — Supporting inspection
 
 - Edit Invoice's Message history, Past due email, Add Content and Edit Content; the item details, orders and shipments
@@ -345,7 +368,7 @@ three Accounting reports are Sell's mounts.
 
 ## 3. Screen and mount inventory
 
-### Accounting · MNY-01, MNY-02, MNY-03, MNY-04, MNY-05, MNY-06, MNY-07, MNY-08, MNY-09, MNY-10, MNY-11, MNY-12, MNY-13, MNY-14, MNY-15, MNY-16, MNY-17, MNY-S, BUY-06, SET-11, SHL-03, SHL-04, SHL-09
+### Accounting · MNY-01, MNY-02, MNY-03, MNY-04, MNY-05, MNY-06, MNY-07, MNY-08, MNY-09, MNY-10, MNY-11, MNY-12, MNY-13, MNY-14, MNY-15, MNY-16, MNY-17, MNY-18, MNY-S, BUY-06, SET-11, SHL-03, SHL-04, SHL-09
 
 | Route | Screen source | Inspect within the activity |
 | --- | --- | --- |
@@ -373,8 +396,9 @@ three Accounting reports are Sell's mounts.
 | `Accounting/Invoice/EditInvoiceItemOrders` | [EditInvoiceItemOrders.xml](../screen/SimpleScreens/Accounting/Invoice/EditInvoiceItemOrders.xml) | MNY-01, MNY-S · Dialogs — Apply Invoice to Order, Apply Item to Order · Requires — invoiceId |
 | `Accounting/Invoice/EditInvoiceItemShipments` | [EditInvoiceItemShipments.xml](../screen/SimpleScreens/Accounting/Invoice/EditInvoiceItemShipments.xml) | MNY-01, MNY-S · Dialogs — Apply Invoice to Shipment, Apply Item to Shipment · Requires — invoiceId |
 | `Accounting/Invoice/EditInvoiceItems` | [EditInvoiceItems.xml](../screen/SimpleScreens/Accounting/Invoice/EditInvoiceItems.xml) | MNY-04 · Dialogs — Add line · Requires — invoiceId |
-| `Accounting/Invoice/FindInvoice` | [FindInvoice.xml](../screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml) | MNY-01, MNY-02, MNY-04, MNY-05, MNY-06, SHL-03, SHL-04 · Dialogs — New bill, New Payable, New Receivable, Customer Credit Memo, Supplier Credit Memo, Project Client Invoice, Project Worker Invoice, Worker Invoice, Customer Statement PDF · Templates — BillEntry.xml |
+| `Accounting/Invoice/FindInvoice` | [FindInvoice.xml](../screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml) | MNY-01, MNY-02, MNY-04, MNY-05, MNY-06, BUY-06, SHL-03, SHL-04 · The Received, not billed queue opens its own list (`Accounting/Invoice/ReceiptsToBill`) · Dialogs — New bill, Bill a receipt, New Payable, New Receivable, Customer Credit Memo, Supplier Credit Memo, Project Client Invoice, Project Worker Invoice, Worker Invoice, Customer Statement PDF · Templates — BillEntry.xml |
 | `Accounting/Invoice/PrintInvoice` | [PrintInvoice.xml](../screen/SimpleScreens/Accounting/Invoice/PrintInvoice.xml) | MNY-04 · Render modes — html-print (print document) · Requires — invoiceId |
+| `Accounting/Invoice/ReceiptsToBill` | [ReceiptsToBill.xml](../screen/SimpleScreens/Accounting/Invoice/ReceiptsToBill.xml) | BUY-06, MNY-01 · Find Invoice's Received, not billed queue (saved find `MARBLE_BILL_RECEIPTS`); each receipt with Bill · Templates — PartyForms.xml |
 | `Accounting/Invoice/ReceivableStatement` | [ReceivableStatement.xml](../screen/SimpleScreens/Accounting/Invoice/ReceivableStatement.xml) | MNY-06 · Render modes — html-print (print document) · Requires — toPartyId |
 | `Accounting/Invoice/Statements` | [Statements.xml](../screen/SimpleScreens/Accounting/Invoice/Statements.xml) | MNY-06 · Dialogs — Send |
 | `Accounting/OrgSettings` | [OrgSettings.xml](../screen/SimpleScreens/Accounting/OrgSettings.xml) | MNY-14 · Reached with a partyId of one of the user's organizations · Requires — partyId |
@@ -389,13 +413,14 @@ three Accounting reports are Sell's mounts.
 | `Accounting/OrgSettings/PaymentTypes` | [PaymentTypes.xml](../screen/SimpleScreens/Accounting/OrgSettings/PaymentTypes.xml) | MNY-14 · Dialogs — Add Payment Type Account, Add From Missing Payment Types · Requires — partyId |
 | `Accounting/OrgSettings/PostingDefaults` | [PostingDefaults.xml](../screen/SimpleScreens/Accounting/OrgSettings/PostingDefaults.xml) | MNY-14 · Dialogs — Map · Requires — partyId |
 | `Accounting/OrgSettings/TypeDefaults` | [TypeDefaults.xml](../screen/SimpleScreens/Accounting/OrgSettings/TypeDefaults.xml) | MNY-14 · Requires — partyId |
+| `Accounting/PartyFinancialInfo` | [FinancialInfo.xml](../screen/SimpleScreens/Party/FinancialInfo.xml) | MNY-06, MNY-15 · Mount of `Party/FinancialInfo.xml` (also Sell's `Customer/FinancialInfo`, Buy's `Supplier/FinancialInfo` and [Setup](ui-review-setup.md)'s `Party/FinancialInfo`), where Statements' customer and Partner Ledger's party lead · Requires — partyId |
 | `Accounting/Payment` | [Payment.xml](../screen/SimpleScreens/Accounting/Payment.xml) | MNY-07 |
 | `Accounting/Payment/BankFiles` | [BankFiles.xml](../screen/SimpleScreens/Accounting/Payment/BankFiles.xml) | MNY-17, SET-11 · Templates — PaymentMethodFiles.xml |
 | `Accounting/Payment/BankLines` | [BankLines.xml](../screen/SimpleScreens/Accounting/Payment/BankLines.xml) | MNY-16, SET-11 · Templates — BankLines.xml |
 | `Accounting/Payment/BankLines/CreatePayment` | [CreatePayment.xml](../screen/SimpleScreens/Party/PaymentMethod/PaymentMethodTrans/CreatePayment.xml) | MNY-16 · Mount of `Party/PaymentMethod/PaymentMethodTrans/CreatePayment.xml` ([Setup](ui-review-setup.md)'s Party file) · Requires — partyId, paymentMethodId, fitId |
 | `Accounting/Payment/BulkPaymentCheck` | [BulkPaymentCheck.xml](../screen/SimpleScreens/Accounting/Payment/BulkPaymentCheck.xml) | MNY-07 |
 | `Accounting/Payment/EditPayment` | [EditPayment.xml](../screen/SimpleScreens/Accounting/Payment/EditPayment.xml) | MNY-03, MNY-07, MNY-09, MNY-17, SHL-09 · Dialogs — Deliver, Confirm, Cancel, Void, Cancel with invoices, Refund, Audit log, Gateway Authorize, Gateway Capture, Gateway Refund, Set Refund For Payment, Process Gateway Refund, Add Content, Edit Content · Templates — Settlement.xml · Requires — paymentId |
-| `Accounting/Payment/FindPayment` | [FindPayment.xml](../screen/SimpleScreens/Accounting/Payment/FindPayment.xml) | MNY-03, MNY-07, MNY-16, MNY-17, SHL-04 · Dialogs — New Incoming Payment, New Outgoing Payment |
+| `Accounting/Payment/FindPayment` | [FindPayment.xml](../screen/SimpleScreens/Accounting/Payment/FindPayment.xml) | MNY-03, MNY-07, MNY-16, MNY-17, MNY-18, SHL-04 · Dialogs — New Incoming Payment, New Outgoing Payment, Transfer between accounts, Review transfer |
 | `Accounting/Payment/PaymentCheck` | [PaymentCheck.xml](../screen/SimpleScreens/Accounting/Payment/PaymentCheck.xml) | MNY-07 · Render modes — html-print (print document) · Requires — paymentIds |
 | `Accounting/Payment/PaymentDetail` | [PaymentDetail.xml](../screen/SimpleScreens/Accounting/Payment/PaymentDetail.xml) | MNY-07 · Render modes — html-print (print document) · Requires — paymentIds |
 | `Accounting/Reports` | [Reports.xml](../screen/SimpleScreens/Accounting/Reports.xml) | MNY-15 |
@@ -469,7 +494,10 @@ References, not coverage:
   write-off (browser) and as shared out (terminal). Not covered: the refusals, the booking day, a stale review.
 - [MoneyRecords](../test/MoneyRecords.spec.js): a stale status change, the settlement with a write-off, the payment
   lifecycle and Bulk Checks, a line by another organization's clerk, Edit Invoice rendered once in html, a bill's hold
-  and its release asked, a linked credit, the invoice batch, Statements. [LedgerRecords](../test/LedgerRecords.spec.js):
+  and its release asked, a linked credit, the invoice batch, Statements, the Transfer between accounts' review (Find Payment's review section and its confirmTransfer are not
+  rendered in regression, for the confirmation's time; a terminal walk confirmed one, [impl-d11-paths](impl-d11-paths.md);
+  the Financial Info mount under Accounting is checked in the terminal only). [ReceivePurchase](../test/ReceivePurchase.spec.js): a Money user's Bill of a
+  delivered receipt, a second bill and another organization's receipt refused. [LedgerRecords](../test/LedgerRecords.spec.js):
   Edit Transaction's stale line and reviewed post, a stale budget revision, the Close checklist, stale preferences, a
   journal batch, GL assignments and Org Settings scope, the code search. [LedgerTierC](../test/LedgerTierC.spec.js):
   posting controls, Missing Mappings and a stale mapping, trial balance, partner ledger and variance, Find Transaction's
@@ -486,14 +514,14 @@ Design-only candidates:
 
 | Candidate | Disposition |
 | --- | --- |
-| Money opens no party's Financial Info, where Statements' and Partner Ledger's party links lead (MNY-06) | Decided Dec 11, to build: Financial Info is mounted under Accounting for Money, and the two links point there |
-| A transfer between the organization's own bank accounts (§6.10 B, `PaymentServices.create#InternalTransfer`): no Marble screen calls it, and §11 does not list it as left | Decided Dec 11, to build: Find Payment's New menu gets Transfer between accounts through `create#InternalTransfer` |
+| Money opens no party's Financial Info, where Statements' and Partner Ledger's party links lead (MNY-06) | Decided Dec 11. Built Dec 11 ([impl-d11-paths](impl-d11-paths.md)): `Accounting/PartyFinancialInfo` mounts `Party/FinancialInfo.xml` (its own checks kept: an internal organization refused, the party read through the user's organization filters), and Statements' customer and Partner Ledger's party links open it; MNY-06 and MNY-15 |
+| A transfer between the organization's own bank accounts (§6.10 B, `PaymentServices.create#InternalTransfer`): no Marble screen calls it, and §11 does not list it as left | Decided Dec 11. Built Dec 11 ([impl-d11-paths](impl-d11-paths.md)): Find Payment's New ▸ Transfer between accounts (organization, from and to account, amount, date, reference, reason), reviewed by `preview#InternalTransfer` in a dialog of its own and confirmed by `create#InternalTransfer`, then Edit Payment of the transfer; MNY-18 |
 | Mantle's payment lifecycle takes a trade payment's own moves only (an invoice's payment, a refund, a gateway payment are refused) | Left (§11); MNY-07 |
 | The Statements screen does not list each statement's invoices (the PDF does) | Left ([impl-r3-ledger](impl-r3-ledger.md)); MNY-06 |
 | Missing Mappings covers account types and invoice item types; the other mapping kinds have no tab | Left; MNY-14 |
 | Edit GL Account lists the assignments of the parties the user may see, Org Settings admits Mantle's finance access: the two may differ | Left ([impl-r2-val-b](impl-r2-val-b.md)); MNY-10 |
 | Edit Budget's lines sort by account id, not code | Left ([impl-ledger](impl-ledger.md)); MNY-12 |
-| A receipt's Draft bill is offered to all and refused without PAYABLE_EDIT, so only `marble.full` drafts one | Confirmed (Dec 9); MNY-01 records the path |
+| A receipt's Draft bill is offered to all and refused without PAYABLE_EDIT, so only `marble.full` drafts one | Confirmed (Dec 9) on Shipment Detail. Built Dec 11 ([impl-d11-paths](impl-d11-paths.md)): Money drafts the bill from Find Invoice (Bill a receipt, Received, not billed), Mantle keeping the PAYABLE_EDIT check; BUY-06 |
 
 ## 5. Coverage and findings
 
@@ -516,6 +544,7 @@ Design-only candidates:
 | MNY-15 — Read the ledger reports | pending | |
 | MNY-16 — Import a bank statement and reconcile its lines | pending | |
 | MNY-17 — Generate bank files | pending | |
+| MNY-18 — Transfer between the organization's accounts | pending | |
 | MNY-S — Supporting inspection | pending | |
 
 No findings yet.

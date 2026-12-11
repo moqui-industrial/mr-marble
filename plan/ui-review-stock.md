@@ -7,8 +7,8 @@ Menu entries Asset, Facility, Shipment and Shipping under `/qapps/marble`, and t
 ## 1. Scope and setup
 
 [Buy](ui-review-buy.md) owns the purchase order up to its Receive button, and [Sell](ui-review-sell.md) the order
-screens (`Order/OrderDetail`) and returns; receiving from that button on is here (STK-01), with Buy's side of it in
-Buy's file. [Money](ui-review-money.md) owns the bill a receipt raises and the stock reports under Accounting › Reports.
+screens (`Order/OrderDetail`) and returns; receiving from that button, and from Find Shipment's POs to receive, on is
+here (STK-01), with Buy's side of it in Buy's file. [Money](ui-review-money.md) owns the bill a receipt raises and the stock reports under Accounting › Reports.
 Production issue and output are [Make](ui-review-make.md)'s. [Setup](ui-review-setup.md) owns the Party screens a
 shipment's address dialog mounts.
 
@@ -62,9 +62,10 @@ shipment's address dialog mounts.
   receipt, and restore it after: Retail inherits Industries' row (Sell's file relies on that inheritance), so never give
   Retail a row of its own. With it set, Mantle does not bill the delivery from Ziddleman, which is not a self-billing
   supplier.
-- **Actions.** Open `Shipment/ReceivePurchase?orderId=BOSS_WH_PO&orderPartSeqId=01` by its URL, as
-  ReceivePurchaseBrowser does. With no open receipt the page offers Start receipt: the Facility and an Expected date
-  within the week; Enter. On Shipment Detail of the new receipt, in the entry row: 12 of the sealant with a lot and an
+- **Actions.** Find Shipment's POs to receive queue (`Shipment/PurchasesToReceive`, the approved or sent purchase orders
+  with a line still to receive in the user's organizations and facilities, one line an order part), then the
+  `BOSS_WH_PO:01` row (Enter, or its Receive), which opens `Shipment/ReceivePurchase?orderId=BOSS_WH_PO&orderPartSeqId=01`.
+  With no open receipt the page offers Start receipt: the Facility and an Expected date within the week; Enter. On Shipment Detail of the new receipt, in the entry row: 12 of the sealant with a lot and an
   expiry and 1 rejected with a reason; the 3 scanners with serials counted up from a first serial; one line with the
   location left empty and one in another unit the product converts from. Finish receipt with the rest backordered and a
   reason. On the part's next receipt, Receive all. Then, as `marble.full`, Draft bill on the delivered receipt, and the
@@ -74,20 +75,21 @@ shipment's address dialog mounts.
   rejected and due in place, and puts the cursor back on the product; an empty location is the putaway suggestion, named
   in the answer. Finish receipt delivers the receipt and the backordered quantity is due on the next one. The assets
   carry the lot, expiry and serials (Find Asset). With the self-billed preference set, the delivered receipt offers
-  Draft bill, and the bill `marble.full` drafts is [Money](ui-review-money.md)'s MNY-01; without it, Mantle bills the
-  delivery and the receipt links its bill (Bill n). Reachability, to check: `marble.stock` has no route from an order to
-  Receive Purchase (no Order screens, and `po BOSS_WH_PO` answers nothing) and opens it only by URL; `marble.buy` is
-  offered Receive, which leads to a screen it is refused; only `marble.full` has the whole path (§4).
+  Draft bill, and the bill `marble.full` drafts is [Money](ui-review-money.md)'s MNY-01 (`marble.money` drafts it from
+  Accounting instead, BUY-06); without it, Mantle bills the delivery and the receipt links its bill (Bill n). Reachability
+  (built Dec 11, §4): `marble.stock` reaches Receive Purchase from POs to receive (it still has no Order screens, and
+  `po BOSS_WH_PO` answers nothing), and the order leaves the queue once nothing is left to receive; Order Detail offers
+  Receive (`w`) to `marble.full` and not to `marble.buy`, who holds no Shipment screens.
 - **Recovery.** Back on Receive Purchase, Open receipt opens the same receipt, and Start receipt again finds it too. An
   over-receipt is refused by name (OVER_RECEIPT) with nothing posted; the sealant without a lot where its policy asks
   one (LOT_REQUIRED); a serial already used (`SCN-1001`); a rejected quantity without a reason. Draft bill is refused to
   `marble.stock` by Mantle (PAYABLE_EDIT). `spec_rpw_stock` does not find `BOSS_WH_PO`, and `marble.stock` does not find
   "SPEC_RPW browser walk".
-- **Keys.** Enter on Start receipt; `w` Open receipt on a later visit; the entry row's fields and Enter; `w` Receive
+- **Keys.** Enter on a POs to receive row; Enter on Start receipt; `w` Open receipt on a later visit; the entry row's fields and Enter; `w` Receive
   all; `F` Finish receipt; `i` Draft bill; `z` Audit log; `w` Receive on the order (`marble.full`); `sh` and the
   receipt's id.
-- **Terminal.** The same at 132 × 43 (ReceivePurchaseWalk's path), the entry loop included; at 80 × 24 the band, action
-  rows and lines on the first screen.
+- **Terminal.** The same at 132 × 43 (ReceivePurchaseWalk's path), the entry loop included, from the POs to receive queue;
+  at 80 × 24 the band, action rows and lines on the first screen, and POs to receive's first columns.
 
 ### STK-02 — Pick a shipment from the To pick queue
 
@@ -404,8 +406,9 @@ shipment's address dialog mounts.
 | Route | Screen source | Inspect within the activity |
 | --- | --- | --- |
 | `Shipment` | [Shipment.xml](../screen/SimpleScreens/Shipment.xml) | STK-02 |
-| `Shipment/FindShipment` | [FindShipment.xml](../screen/SimpleScreens/Shipment/FindShipment.xml) | STK-01, STK-02, STK-03, STK-04, STK-05, STK-07, SHL-04 · Dialogs — New Outgoing Shipment, New Incoming Shipment, New Transfer |
+| `Shipment/FindShipment` | [FindShipment.xml](../screen/SimpleScreens/Shipment/FindShipment.xml) | STK-01, STK-02, STK-03, STK-04, STK-05, STK-07, SHL-04 · The POs to receive queue opens its own list (`Shipment/PurchasesToReceive`) · Dialogs — New Outgoing Shipment, New Incoming Shipment, New Transfer |
 | `Shipment/PackageTracking` | [PackageTracking.xml](../screen/SimpleScreens/Shipment/PackageTracking.xml) | STK-05 · Dialogs — Record delivery, Show SQL · Templates — ShipmentShip.xml |
+| `Shipment/PurchasesToReceive` | [PurchasesToReceive.xml](../screen/SimpleScreens/Shipment/PurchasesToReceive.xml) | STK-01, BUY-05 · Find Shipment's POs to receive queue (saved find `MARBLE_SHP_RECEIVE`); each row opens Receive Purchase for its order part · Templates — FacilityTransitions.xml, PartyForms.xml |
 | `Shipment/ReceivePurchase` | [ReceivePurchase.xml](../screen/SimpleScreens/Shipment/ReceivePurchase.xml) | STK-01, BUY-05 · Requires — orderId |
 | `Shipment/ShipmentByPackage` | [ShipmentByPackage.xml](../screen/SimpleScreens/Shipment/ShipmentByPackage.xml) | STK-S · Render modes — html-print (print document) · Requires — shipmentId |
 | `Shipment/ShipmentDetail` | [ShipmentDetail.xml](../screen/SimpleScreens/Shipment/ShipmentDetail.xml) | STK-01, STK-02, STK-03, STK-04, STK-05, STK-07, STK-S, BUY-05, BUY-06, SEL-08, SEL-12, SHL-04, SHL-09 · Its Items and Packages tabs are separate routes; the shipment's kind decides the lines shown (receipt entry row, pick lines, outgoing lines, transfer lines) · Dialogs — Cancel Shipment, Edit, Audit Log, Add Item, Add Dest. Address, Update Address, Add Origin Address, Add Party, Add Content, Edit Attachment, Send Email, Produce · Render modes — html, qvt, tui, vuet · Templates — ShipmentPacking.xml, ShipmentPicking.xml, ShipmentReceive.xml, ShipmentShip.xml, ShipmentTransfer.xml, ShipmentTransitions.xml · Requires — shipmentId |
@@ -534,7 +537,7 @@ Design-only candidates (MR-Upgrade §11 Left and the batches' notes):
 | Package Tracking comes back with its default find after a row's delivery | Left; STK-05 |
 | An unknown asset pool id opens an empty form | Left ([impl-r2-val-a](impl-r2-val-a.md)); STK-12 |
 | `m-record-band` and `m-action-row` have no CSS | For the user to decide with the first findings on the bands |
-| Receive Purchase from an order: Stock has no Order screens and opens it only by URL; Buy is offered Receive and refused the screen; only Full has the whole path | Decided Dec 11, to build: Stock gets an entry from its Shipment screens to Receive Purchase, and Order Detail's Receive is shown only to a user who may open it. Until built, STK-01 checks both halves |
+| Receive Purchase from an order: Stock has no Order screens and opens it only by URL; Buy is offered Receive and refused the screen; only Full has the whole path | Decided Dec 11. Built Dec 11 ([impl-d11-paths](impl-d11-paths.md)): Find Shipment's POs to receive queue opens `Shipment/PurchasesToReceive`, the approved or sent purchase order parts with a line to receive in the user's organizations and facilities, each opening Receive Purchase; Order Detail's Receive shows only to a user who also opens the Shipment screens by their own grants (and holds STOCK_RECEIVE or PURCHASE_ORDER_EDIT). STK-01 walks the path |
 | The handheld screens mounted by no app | For the user to decide whether an app mounts them; reviewed by the mount of §1 |
 
 ## 5. Coverage and findings

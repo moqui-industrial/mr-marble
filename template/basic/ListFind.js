@@ -123,8 +123,8 @@ function sharedWithUser(formListFindId) {
 // The key of the user's counts of a list, in the active organization
 const countKey = cacheName => [cacheName, ec.user.userId || "", ec.user.getPreference("ACTIVE_ORGANIZATION") || ""].join("|")
 
-// The queues as links, {id, label, count (null when not counted), active}; queues are {id, label, count: false to not
-// count}, countOf(id) the count of one. A queue whose saved find is not in the database (one made before its data was
+// The queues as links, {id, label, count (null when not counted), active, url}; queues are {id, label, count: false to not
+// count, url: the transition of another screen's list the queue opens, "." when none}, countOf(id) the count of one. A queue whose saved find is not in the database (one made before its data was
 // loaded), or not shared with the user (sharedWithUser), is left out, never counted as the whole list. With options.cacheName the user's counts are kept for 60 seconds
 // (per user and active organization), so paging, sorting and filtering the list do not count again; the list's own
 // actions forget them (forgetCounts).
@@ -145,7 +145,8 @@ function queueLinks(queues, activeFindId, countOf, options = {}) {
         id: queue.id,
         label: queue.label,
         count: queue.count === false ? null : (counts[queue.id] ?? null),
-        active: queue.id === activeFindId
+        active: queue.id === activeFindId,
+        url: queue.url || "."
     }))
 }
 

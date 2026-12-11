@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Money's purchase receipts not billed (the user's call of Dec 11, 2026, plan/impl-d11-paths.md): Find Invoice's "Received,
+    not billed" queue (the saved find MARBLE_BILL_RECEIPTS) opens this list of the delivered purchase receipts of the user's
+    organizations with accepted stock not yet billed (template/account/AccountQueues.js receiptCondition), one line a receipt,
+    each with Bill: the supplier's draft bill of what the receipt accepted, as Shipment Detail's Draft bill makes it, without
+    the Shipment screens. The two transitions are Find Invoice's too (its New menu's Bill a receipt):
+    - billReceipt: InvoiceServices.create#InvoiceFromSource of the receipt's order part, basis received (PAYABLE_EDIT in the
+      organization, Mantle's check; a receipt billed since is SOURCE_ALREADY_INVOICED), then Edit Invoice of the bill;
+    - getReceiptsToBill: the receipts to bill as the dialog's choices. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Received, not billed" default-menu-include="false">
+
+    <transition name="billReceipt">
+        <parameter name="shipmentId"/><parameter name="operationKey"/>
+        <actions>
+            <!-- found as the user, so the screen's organization filters apply: another organization's receipt is not found -->
+            <entity-find entity-name="marble.order.ReceiptNotBilled" list="billReceipts" limit="1">
+                <econdition field-name="shipmentId"/>
+                <econdition field-name="statusId" value="ShipDelivered"/>
+                <select-field field-name="shipmentId,orderId,orderPartSeqId"/>
+            </entity-find>
+            <if condition="!shipmentId || !billReceipts.length">
+                <return error="true" message="Receipt ${shipmentId ?? ''} is not a delivered receipt with stock to bill"/></if>
+            <service-call name="mantle.account.InvoiceServices.create#InvoiceFromSource" out-map="sourced"
+                    in-map="{orderId:billReceipts[0].orderId, orderPartSeqId:billReceipts[0].orderPartSeqId, basis:'received',
+                        shipmentId:shipmentId, operationKey:operationKey || ('receipt-bill-' + ec.user.randomString(24))}"/>
+            <set field="invoiceId" from="sourced.invoiceId"/>
+            <script>ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindInvoice')</script>
+            <message type="success">Draft bill ${invoiceId} from the accepted quantity of receipt ${shipmentId}</message>
+        </actions>
+        <default-response url="../EditInvoice"><parameter name="invoiceId"/></default-response>
+        <error-response url="."/>
+    </transition>
+    <transition name="getReceiptsToBill">
+        <parameter name="term"/>
+        <actions>
+            <script><![CDATA[
+                const condition = ec.resource.script('component://mr-marble/template/account/AccountQueues.js').receiptCondition({quickFilter: term})
+                const rows = ec.entity.find('marble.order.ReceiptNotBilled').condition(condition)
+                    .selectField('shipmentId,fromPartyId,orderId').distinct(true).orderBy('-shipmentId').limit(20).list()
+                const partyName = (partyId) => {
+                    const detail = partyId ? ec.entity.find('mantle.party.PartyDetail').condition('partyId', partyId).useCache(true).one() : null
+                    return detail ? ec.resource.expand('PartyNameTemplate', '', detail) : (partyId || '')
+                }
+                ec.web.sendJsonResponse(Array.from(rows).map((row) => ({value: row.shipmentId,
+                    label: `${row.shipmentId} · ${partyName(row.fromPartyId)} · PO ${row.orderId}`})))
+            ]]></script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="findInvoice"><default-response url="../FindInvoice"/></transition>
+    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
+
+    <actions>
+        <script>
+            receiptListCondition = ec.resource.script('component://mr-marble/template/account/AccountQueues.js').receiptCondition({quickFilter})
+        </script>
+        <!-- the operation key of this render's Bill actions, each row's its own (AccountQueues.rowOperationKey) -->
+        <set field="billRenderKey" from="ec.user.randomString(24)"/>
+    </actions>
+    <widgets>
+        <!-- one line: back to the invoices, then the quick filter (MR-Upgrade §5.3) -->
+        <container-row id="ReceiptListHead"><row-col lg="8" md="7">
+            <container id="ReceiptListTitle" style="row items-center q-gutter-x-sm">
+                <label text="Receipts received, not billed" type="h6"/>
+                <link url="findInvoice" text="Invoices" btn-type="default"/>
+            </container>
+        </row-col><row-col lg="4" md="5" style="text-right">
+            <container id="ReceiptListTools" style="row items-center no-wrap q-gutter-x-sm">
+                <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
+                    <field name="quickFilter"><default-field title="Receipt, order or supplier" tooltip="Receipt id, order id or supplier"><text-line size="24"/></default-field></field>
+                    <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+            </container>
+        </row-col></container-row>
+
+        <!-- One line a receipt, the oldest first, each with the last day it received and its Bill -->
+        <form-list name="ReceiptList" list="receiptList" skip-form="true" header-dialog="true" saved-finds="true">
+            <entity-find entity-name="marble.order.ReceiptNotBilled" list="receiptList" distinct="true">
+                <search-form-inputs default-order-by="shipmentId"/>
+                <!-- delivered, of our organizations from a supplier (AccountQueues.receiptCondition) -->
+                <econdition-object field="receiptListCondition"/>
+                <select-field field-name="shipmentId,fromPartyId,toPartyId,orderId,orderPartSeqId"/>
+            </entity-find>
+            <row-actions>
+                <entity-find entity-name="mantle.product.receipt.AssetReceipt" list="lastReceipts" limit="1">
+                    <econdition field-name="shipmentId"/><select-field field-name="receivedDate"/>
+                    <order-by field-name="-receivedDate"/></entity-find>
+                <set field="receivedDate" from="lastReceipts[0]?.receivedDate"/>
+            </row-actions>
+            <field name="shipmentId">
+                <header-field title="Receipt" show-order-by="true"><text-find size="10" hide-options="true"/></header-field>
+                <default-field title="Receipt"><display/></default-field>
+            </field>
+            <field name="fromPartyId"><header-field title="Supplier"><drop-down allow-empty="true">
+                    <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field>
+                <default-field title="Supplier"><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
+            <field name="orderId"><header-field title="Order" show-order-by="true"><text-find size="10" hide-options="true"/></header-field>
+                <default-field title="Order"><display text="${orderId}:${orderPartSeqId}"/></default-field></field>
+            <field name="orderPartSeqId"><default-field><hidden/></default-field></field>
+            <field name="receivedDate"><default-field title="Received"><display format="yyyy-MM-dd"/></default-field></field>
+            <field name="toPartyId"><default-field title="Organization">
+                <display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
+            <field name="bill"><default-field title=""><link url="billReceipt" text="Bill" link-type="hidden-form"
+                    parameter-map="{shipmentId:shipmentId, operationKey:ec.resource.script('component://mr-marble/template/account/AccountQueues.js').rowOperationKey('rb:', billRenderKey, shipmentId, 'bill')}"/></default-field></field>
+            <field name="findButton"><header-field title="Find"><submit/></header-field></field>
+        </form-list>
+    </widgets>
+</screen>

@@ -20,6 +20,11 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="createInvoice"><service-call name="mantle.account.InvoiceServices.create#Invoice"/>
         <default-response url="../EditInvoice"/></transition>
+    <!-- Money's receipts not billed (Dec 11, plan/impl-d11-paths.md): the queue's own list, and the New menu's Bill a receipt,
+        whose transitions are that list's (ReceiptsToBill.xml: create#InvoiceFromSource, then Edit Invoice of the bill) -->
+    <transition name="receiptsToBill"><default-response url="../ReceiptsToBill"/></transition>
+    <transition-include name="billReceipt" location="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/ReceiptsToBill.xml"/>
+    <transition-include name="getReceiptsToBill" location="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/ReceiptsToBill.xml"/>
     <transition name="createProjectInvoiceItems"><service-call name="mantle.account.InvoiceServices.create#ProjectInvoiceItems"/>
         <default-response url="."/></transition>
     <transition name="createWorkerInvoiceItems"><service-call name="mantle.account.InvoiceServices.create#WorkerInvoiceItems"/>
@@ -194,6 +199,8 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <!-- the bill dialog's operation key, one per render (template/account/BillEntry.xml) -->
         <set field="billOperationKey" from="'bill-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
+        <!-- Bill a receipt's, its own (a second submit answers the first bill) -->
+        <set field="receiptBillKey" from="'receipt-bill-' + ec.user.randomString(24)"/>
         <if condition="!invoiceType"><set field="invoiceType" value="Any"/></if>
         <if condition="String(invoiceType).toLowerCase() == 'payable'"><then><set field="toRoleTypeId" value="OrgInternal"/></then>
             <else-if condition="String(invoiceType).toLowerCase() == 'receivable'"><set field="fromRoleTypeId" value="OrgInternal"/></else-if></if>
@@ -236,10 +243,11 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- one line: the queues, then the quick filter, New and the reports (MR-Upgrade §5.3) -->
         <container-row id="InvoiceListHead"><row-col lg="8" md="7">
             <container id="InvoiceQueues" style="row items-center">
+                <!-- a queue of another list (Received, not billed) opens its own screen (queue.url) -->
                 <section-iterate name="InvoiceQueueLinks" list="queueLinks" entry="queue"><widgets>
-                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                    <link url="${queue.url}" text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
                             btn-type="primary" condition="queue.active"/>
-                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                    <link url="${queue.url}" text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
                             btn-type="default" condition="!queue.active"/>
                 </widgets></section-iterate>
             </container>
@@ -254,6 +262,16 @@ along with this software (see the LICENSE.md file). If not, see
                 <button-menu text="New" icon="sym_o_add">
                     <container-dialog id="EnterBillDialog" button-text="New bill" width="700">
                         <form-single name="EnterBill" extends="component://mr-marble/template/account/BillEntry.xml#EnterBill"/>
+                    </container-dialog>
+                    <!-- the supplier's draft bill of a delivered receipt not billed, as Shipment Detail's Draft bill (Dec 11) -->
+                    <container-dialog id="BillReceiptDialog" button-text="Bill a receipt" width="700">
+                        <form-single name="BillReceipt" transition="billReceipt" focus-field="shipmentId">
+                            <field name="operationKey" from="receiptBillKey"><default-field><hidden/></default-field></field>
+                            <field name="shipmentId" from="null"><default-field title="Receipt" tooltip="A delivered receipt of a supplier with stock not yet billed">
+                                <drop-down><dynamic-options transition="getReceiptsToBill" server-search="true" min-length="0"/></drop-down>
+                            </default-field></field>
+                            <field name="submitButton"><default-field title="Create draft bill"><submit/></default-field></field>
+                        </form-single>
                     </container-dialog>
                     <container-dialog id="NewPayableDialog" button-text="New Payable">
                         <form-single name="NewPayableForm" transition="createInvoice">
