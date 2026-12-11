@@ -96,8 +96,11 @@ The regression suite (`test/`):
 Tests disable authz around features, but for `MarbleAccess`, `RecordCodes` and `ListAccess`, which check it. Passing does not establish production
 authorization, organization isolation, CSRF enforcement, every browser interaction or physical printing.
 
-A spec switches users with its own `signIn` (`ec.user.internalLoginUser`), not the testkit's `login`, which checks the
-password and writes the login history on each call (16 ms or more).
+A spec that switches users does it with its own `signIn` (`ec.user.internalLoginUser`), not the testkit's `login`, which
+checks the password and writes the login history on each call (16 ms or more). The internal login skips what only a
+password sign-in does: no recent sign-in mark (so `require#RecentAuth` refuses it with authorization on), no second
+factor, lock window or `ipAllowed` check, no login history, no clearing of a lock or `hasLoggedOut`. A spec that checks
+any of these signs in with `login`.
 
 ## Client specs
 
