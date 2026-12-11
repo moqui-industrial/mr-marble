@@ -321,6 +321,62 @@ feature("Edit Payment and Bulk Checks change a payment's status through Mantle's
     }
 })
 
+// §6.10 B (Dec 11, plan/impl-d11-paths.md): Find Payment's Transfer between accounts reviews the transfer between two of the
+// organization's own accounts (preview#InternalTransfer in its base currency) and answers the page with the review open, the
+// review retained for the user to confirm. The confirmation (create#InternalTransfer, the delivered internal transfer and its
+// issued detail) is left out for its time, about 0.8 s; Mantle's rules are tested there (AccountingInternalTransfers).
+feature("Find Payment's transfer between two of the organization's accounts is reviewed, the review opened to confirm", {
+    when() {
+        login("john.doe")
+        const call = settle().call
+        // the organization's operating account and a reserve account with its own cash account
+        call("create#mantle.ledger.account.GlAccount", {
+            glAccountId: "SPEC_MNY_RSV_CASH",
+            accountName: "Reserve cash",
+            glAccountClassEnumId: "CASH_EQUIVALENT"
+        })
+        call("create#mantle.ledger.account.GlAccountOrganization", {organizationPartyId: f.org, glAccountId: "SPEC_MNY_RSV_CASH"})
+        for (const [paymentMethodId, glAccountId, accountNumber] of [
+            ["SPEC_MNY_OPER", "111100000", "123456789"],
+            ["SPEC_MNY_RSV", "SPEC_MNY_RSV_CASH", "123123456"]
+        ]) {
+            call("create#mantle.account.method.PaymentMethod", {
+                paymentMethodId,
+                ownerPartyId: f.org,
+                paymentMethodTypeEnumId: "PmtBankAccount",
+                currencyUomId: "USD",
+                fromDate: 0,
+                description: paymentMethodId,
+                glAccountId
+            })
+            call("create#mantle.account.method.BankAccount", {
+                paymentMethodId,
+                bankName: "Spec bank",
+                typeEnumId: "BatChecking",
+                accountNumber,
+                routingNumber: "111000025",
+                lastCheckNumber: 1
+            })
+        }
+        const previewed = render(payUser, "Payment/FindPayment/previewTransfer", {
+            organizationPartyId: f.org,
+            fromPaymentMethodId: "SPEC_MNY_OPER",
+            toPaymentMethodId: "SPEC_MNY_RSV",
+            amount: "50",
+            effectiveDate: f.day,
+            referenceNumber: "XFER-1",
+            reason: "Move cash to the reserve"
+        })
+        const previewId = decodeURIComponent((previewed.location.match(/transferPreviewId=([^&]+)/) || [])[1] || "")
+        const review = previewId ? settle().lib.one("mantle.account.payment.PaymentReview", {previewId}) : null
+        return {previewed, previewId, review}
+    },
+    then({previewed, previewId, review}) {
+        previewed.errors == "" && !!previewId && previewed.location.includes("TransferReviewDialog")
+        review.previewKindEnumId == "PrkTransfer" && review.organizationPartyId == f.org
+    }
+})
+
 // Edit Invoice's issued line edit (updateInvoiceItemClosed) is Mantle's update#InvoiceItemClosed, which checks the side's
 // edit permission in the user's organization (MoneyGuards tests the rule)
 feature("an issued invoice's line is changed by the organization's clerk and refused to another organization's", {

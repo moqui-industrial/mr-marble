@@ -75,6 +75,68 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
 
+    <!-- Transfer between accounts (MR-Upgrade §6.10 B, the user's call of Dec 11, 2026, plan/impl-d11-paths.md): money moved
+        between two of an organization's own bank or cash accounts, Mantle's two steps by contract, whose review is the
+        confirmation, shown in a dialog of its own (TransferReviewDialog):
+        - getTransferMethods: the organization's accounts active today (find#InternalTransferMethods, masked);
+        - previewTransfer: preview#InternalTransfer in the organization's base currency (PAYMENT_EDIT, the two accounts the
+          organization's and distinct, a positive amount, a reference and a reason, the transit account configured), then
+          the page with the review open;
+        - confirmTransfer: create#InternalTransfer with the review's fingerprint and an operation key of the review's render
+          (a second submit answers the first), which creates the delivered PtInternalTransfer payment and posts it; then
+          Edit Payment of it. -->
+    <transition name="getTransferMethods" read-only="true">
+        <parameter name="organizationPartyId"/><parameter name="term"/>
+        <actions>
+            <set field="transferOptions" from="[]"/>
+            <if condition="organizationPartyId">
+                <service-call name="mantle.account.PaymentServices.find#InternalTransferMethods" out-map="methodsOut"
+                        in-map="{organizationPartyId:organizationPartyId, text:term || null, selectedIdList:(term ? [term] : null),
+                            pageSize:20}" transaction="force-new" ignore-error="true"/>
+                <script>
+                    const seen = new Set()
+                    for (const row of Array.from(methodsOut?.selectedRows ?? []).concat(Array.from(methodsOut?.rows ?? []))) {
+                        if (seen.has(row.paymentMethodId)) continue
+                        seen.add(row.paymentMethodId)
+                        transferOptions.push({value: row.paymentMethodId, label: row.label || row.paymentMethodId})
+                    }
+                </script>
+            </if>
+            <script>ec.web.sendJsonResponse(transferOptions)</script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="previewTransfer">
+        <parameter name="organizationPartyId"/><parameter name="fromPaymentMethodId"/><parameter name="toPaymentMethodId"/>
+        <parameter name="amount"/><parameter name="effectiveDate"/><parameter name="referenceNumber"/><parameter name="reason"/>
+        <actions>
+            <service-call name="mantle.ledger.LedgerServices.find#PartyAcctgPreference" out-map="transferPreference"
+                    in-map="{organizationPartyId:organizationPartyId}"/>
+            <service-call name="mantle.account.PaymentServices.preview#InternalTransfer" out-map="transferReviewed"
+                    in-map="{organizationPartyId:organizationPartyId, fromPaymentMethodId:fromPaymentMethodId,
+                        toPaymentMethodId:toPaymentMethodId, amount:amount,
+                        currencyUomId:transferPreference.partyAcctgPreference?.baseCurrencyUomId,
+                        effectiveDate:effectiveDate || ec.user.nowTimestamp, referenceNumber:referenceNumber, reason:reason}"/>
+        </actions>
+        <default-response url=".">
+            <parameter name="transferPreviewId" from="transferReviewed.previewId"/>
+            <parameter name="_openDialog" value="TransferReviewDialog"/>
+        </default-response>
+        <error-response url="."/>
+    </transition>
+    <transition name="confirmTransfer">
+        <parameter name="previewId"/><parameter name="inputFingerprint"/><parameter name="operationKey"/>
+        <actions>
+            <service-call name="mantle.account.PaymentServices.create#InternalTransfer" out-map="transferred"
+                    in-map="{previewId:previewId, inputFingerprint:inputFingerprint, operationKey:operationKey}"/>
+            <set field="paymentId" from="transferred.paymentId"/>
+            <script>ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindPayment')</script>
+            <message type="success">${transferred.alreadyApplied ? 'Already transferred' : 'Transferred'} ${ec.l10n.formatCurrency(transferred.totalAmount, transferred.currencyUomId)}: payment ${paymentId}</message>
+        </actions>
+        <default-response url="../EditPayment"><parameter name="paymentId"/></default-response>
+        <error-response url="."/>
+    </transition>
+
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
@@ -160,7 +222,75 @@ along with this software (see the LICENSE.md file). If not, see
                             </default-field></field>
                         </form-single>
                     </container-dialog>
+                    <!-- between two of the organization's own accounts: reviewed first (previewTransfer), then confirmed -->
+                    <container-dialog id="TransferDialog" button-text="Transfer between accounts" width="700">
+                        <form-single name="TransferForm" transition="previewTransfer" focus-field="fromPaymentMethodId">
+                            <field name="organizationPartyId" from="activeOrgId"><default-field title="Organization">
+                                <drop-down>
+                                    <entity-options key="${partyId}" text="PartyNameTemplate">
+                                        <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                            <econdition field-name="partyId" from="activeOrgId" ignore="!activeOrgId"/>
+                                            <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                            <econdition field-name="disabled" value="N" or-null="true"/>
+                                            <order-by field-name="organizationName"/></entity-find>
+                                    </entity-options>
+                                </drop-down>
+                            </default-field></field>
+                            <field name="fromPaymentMethodId"><default-field title="From account">
+                                <drop-down><dynamic-options transition="getTransferMethods" server-search="true" min-length="0">
+                                    <depends-on field="organizationPartyId"/></dynamic-options></drop-down>
+                            </default-field></field>
+                            <field name="toPaymentMethodId"><default-field title="To account">
+                                <drop-down><dynamic-options transition="getTransferMethods" server-search="true" min-length="0">
+                                    <depends-on field="organizationPartyId"/></dynamic-options></drop-down>
+                            </default-field></field>
+                            <field name="amount"><default-field title="Amount"><text-line size="12"/></default-field></field>
+                            <field name="effectiveDate" from="ec.user.nowTimestamp"><default-field title="Date"><date-time type="date"/></default-field></field>
+                            <field name="referenceNumber"><default-field title="Reference" tooltip="The bank's reference of the transfer, at most 60 characters">
+                                <text-line size="30" maxlength="60"/></default-field></field>
+                            <field name="reason"><default-field title="Reason"><text-line size="50" maxlength="255"/></default-field></field>
+                            <field name="submitButton"><default-field title="Review transfer"><submit/></default-field></field>
+                            <field-layout>
+                                <field-ref name="organizationPartyId"/>
+                                <field-row><field-ref name="fromPaymentMethodId"/><field-ref name="toPaymentMethodId"/></field-row>
+                                <field-row><field-ref name="amount"/><field-ref name="effectiveDate"/></field-row>
+                                <field-ref name="referenceNumber"/>
+                                <field-ref name="reason"/>
+                                <field-ref name="submitButton"/>
+                            </field-layout>
+                        </form-single>
+                    </container-dialog>
                 </button-menu>
+                <!-- the transfer's review (previewTransfer answers with it open): the accounts, the amount and day, the reference
+                    and reason and, for a ledger reader, the postings; a review that is confirmed, expired or no longer the user's
+                    is said so -->
+                <section name="TransferReviewSection" condition="transferPreviewId"><actions>
+                    <service-call name="mantle.account.PaymentServices.get#InternalTransferPreview" out-map="transferReview"
+                            in-map="{previewId:transferPreviewId}" transaction="force-new" ignore-error="true"/>
+                    <set field="transferReviewing" from="!!(transferReview?.previewId &amp;&amp; transferReview.canApply)"/>
+                    <script>if (!transferReviewing) ec.message.addMessage('The transfer review is no longer open (confirmed, expired or not yours): enter the transfer again', 'warning')</script>
+                    <set field="transferLedgerRows" from="Array.from(transferReview?.ledgerPreview ?? []).flatMap((trans) =&gt;
+                            Array.from(trans.lines ?? []).map((line) =&gt; Object.assign({leg:trans.leg, currencyUomId:trans.currencyUomId}, line)))"/>
+                    <set field="transferConfirmKey" from="'xfer-' + ec.user.randomString(24)"/>
+                </actions><widgets>
+                    <container-dialog id="TransferReviewDialog" button-text="Review transfer" condition="transferReviewing" width="800">
+                        <label text="${transferReview.maskedMethods?.from?.label ?? ''} → ${transferReview.maskedMethods?.to?.label ?? ''}: ${ec.l10n.formatCurrency(transferReview.principalAmount, transferReview.currencyUomId)} on ${transferReview.accountingDateText ?? ''}" type="strong"/>
+                        <label text="Reference ${transferReview.referenceNumber ?? ''}: ${transferReview.reason ?? ''}" type="p"/>
+                        <form-list name="TransferLedger" list="transferLedgerRows" skip-form="true" paginate="false">
+                            <field name="leg"><default-field title="Side"><display/></default-field></field>
+                            <field name="glAccountId"><default-field title="GL account">
+                                <display-entity entity-name="mantle.ledger.account.GlAccount" text="${accountCode ?? ''} ${accountName ?? ''}"/></default-field></field>
+                            <field name="debitCreditFlag"><default-field title="D/C"><display/></default-field></field>
+                            <field name="amount" align="right"><default-field><display currency-unit-field="currencyUomId"/></default-field></field>
+                        </form-list>
+                        <form-single name="ConfirmTransfer" transition="confirmTransfer" focus-field="submitButton">
+                            <field name="previewId" from="transferReview.previewId"><default-field><hidden/></default-field></field>
+                            <field name="inputFingerprint" from="transferReview.inputFingerprint"><default-field><hidden/></default-field></field>
+                            <field name="operationKey" from="transferConfirmKey"><default-field><hidden/></default-field></field>
+                            <field name="submitButton"><default-field title="Transfer"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </widgets></section>
                 <button-menu text="Checks &amp; files" icon="sym_o_print" btn-type="default">
                     <link url="../BulkPaymentCheck" text="Bulk Checks"/>
                     <link url="../BankFiles" text="Bank Files"/>
