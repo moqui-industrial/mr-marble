@@ -163,9 +163,9 @@ installed.
   where groups outside Insights read it (Marble's), taken where only Insights groups do. mr-boss's Insights, Shared and Commons
   specs: 414 of 414 features (52.3 s of feature time); mr-boss's security proofs (`test-client --proofs`): 8 passed, 1 skipped;
   `SalesAccess`, `ProjectsAccess`, `ManufacturingAccess`: passed.
-- mr-boss `test/Shared/MarbleRecordPanels.spec.js` (new, 1 feature, 0.85 s, skipped without mr-marble): a Sell user who is a
-  BOSS user is offered the panels, the one qvt render of Order Detail with the box carries the chatter (`hide="log"`) and the
-  files for the order, the chatter and files data of their organization's order are visible and another organization's is
+- mr-boss `test/Shared/MarbleRecordPanels.spec.js` (new, 1 feature, 0.7 s, skipped without mr-marble): a Sell user who is a
+  BOSS user is offered the panels, the one qvt render of Edit Customer (no other spec renders it in qvt) with the box carries
+  the chatter (`hide="log"`) and the files for the customer, the chatter and files data of their organization's order are visible and another organization's is
   not; a Full user with no BOSS group is not offered them and a direct request is refused with the plain word. Each of the
   eleven extended screens was rendered once in qvt as john.doe by a throwaway spec (not committed): 200, no error, the
   chatter and files for the screen's record.
