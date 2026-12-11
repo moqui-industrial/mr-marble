@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A batch of a promotion's codes (plan/MR-Upgrade.md §6.7 C), from Find Promo Code: how many, a prefix and a random or
+    numbered part, the dates, limits and customer restriction; Preview is Mantle's generate#PromoCodes with preview (nothing
+    written: sample codes, how many collide, how many codes already have the prefix), then Make (A) the same with the render's
+    operation key, each code in its own transaction, a taken one named and the rest made, a second click answering the
+    first result. COMMERCE_PROMOTION_EDIT and the store's scope are Mantle's. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Generate Codes" default-menu-include="false">
+
+    <parameter name="productStoreId" required="true"/>
+    <parameter name="storePromotionId" required="true"/>
+    <parameter name="count"/>
+    <parameter name="prefix"/>
+    <parameter name="numbered"/>
+    <parameter name="suffixLength"/>
+    <parameter name="startNumber"/>
+    <parameter name="fromDate"/>
+    <parameter name="thruDate"/>
+    <parameter name="useLimitPerCode"/>
+    <parameter name="useLimitPerCustomer"/>
+    <parameter name="requireParty"/>
+
+    <transition name="findPromoCode"><default-response url="../FindPromoCode"/></transition>
+    <transition name="makeCodes">
+        <actions><script><![CDATA[
+            const out = ec.resource.script('component://mr-marble/template/product/PromoCodeBatch.js').make(context)
+            batchFailed = !!out?.failedCount
+        ]]></script></actions>
+        <default-response url="../FindPromoCode"/>
+        <error-response url="."/>
+    </transition>
+
+    <actions>
+        <entity-find-one entity-name="mantle.product.store.ProductStorePromotion" value-field="storePromotion"/>
+        <set field="batch" from="ec.resource.script('component://mr-marble/template/product/PromoCodeBatch.js').preview(context)"/>
+        <set field="codeRows" from="Array.from(batch.codes || []).map((code) =&gt; ({code}))"/>
+        <set field="takenText" from="Array.from(batch.taken || []).join(', ')"/>
+    </actions>
+    <widgets>
+        <label text="Generate codes · Promotion ${storePromotion?.itemDescription || storePromotionId}" type="h5" style="m-record-band"/>
+        <form-single name="GenerateCodesForm" transition="." focus-field="count">
+            <field name="productStoreId"><default-field><hidden/></default-field></field>
+            <field name="storePromotionId"><default-field><hidden/></default-field></field>
+            <field name="count"><default-field title="How many" tooltip="1 to 500"><text-line size="5"/></default-field></field>
+            <field name="prefix"><default-field title="Prefix" tooltip="Up to 20 letters, digits, - or _"><text-line size="20"/></default-field></field>
+            <field name="numbered"><default-field title="Numbered" tooltip="Numbered from the start number, else a random part">
+                <check><option key="true" text=" "/></check></default-field></field>
+            <field name="suffixLength"><default-field title="Random length" tooltip="4 to 16, 8 when empty"><text-line size="3"/></default-field></field>
+            <field name="startNumber"><default-field title="Start number"><text-line size="6"/></default-field></field>
+            <field name="fromDate"><default-field title="From"><date-time/></default-field></field>
+            <field name="thruDate"><default-field title="Thru"><date-time/></default-field></field>
+            <field name="useLimitPerCode"><default-field title="Uses per code"><text-line size="5"/></default-field></field>
+            <field name="useLimitPerCustomer"><default-field title="Uses per customer"><text-line size="5"/></default-field></field>
+            <field name="requireParty"><default-field title="Customers only" tooltip="The code works only for the customers it names">
+                <check><option key="Y" text=" "/></check></default-field></field>
+            <field name="submitButton"><default-field title="Preview"><submit/></default-field></field>
+        </form-single>
+
+        <label text="${batch.error}" type="p" style="text-negative" condition="batch.error"/>
+        <section name="PreviewSection" condition="batch.previewed"><widgets>
+            <label text="Makes ${batch.makeCount} codes · ${batch.collisions} collide${takenText ? ' (' + takenText + ')' : ''} · ${batch.existingWithPrefix} codes already have the prefix"
+                    type="p"/>
+            <container id="GenerateActions" style="m-action-row">
+                <link url="makeCodes" text="Make ${batch.makeCount} codes" shortcut="A" link-type="hidden-form" btn-type="primary"
+                        condition="batch.makeCount &gt; 0"
+                        parameter-map="{productStoreId:productStoreId, storePromotionId:storePromotionId, count:count, prefix:prefix,
+                            numbered:numbered, suffixLength:suffixLength, startNumber:startNumber, fromDate:fromDate, thruDate:thruDate,
+                            useLimitPerCode:useLimitPerCode, useLimitPerCustomer:useLimitPerCustomer, requireParty:requireParty,
+                            operationKey:batch.operationKey}"/>
+                <link url="findPromoCode" text="Promo codes" link-type="anchor-button"/>
+            </container>
+            <form-list name="SampleCodes" list="codeRows" skip-form="true" paginate="false">
+                <field name="code"><default-field title="Codes like"><display/></default-field></field>
+            </form-list>
+        </widgets></section>
+    </widgets>
+</screen>

@@ -21,6 +21,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editPromoCode">
         <default-response url="../EditPromoCode"/>
     </transition>
+    <transition name="generateCodes"><default-response url="../GenerateCodes"/></transition>
     <transition name="createPromoCode">
         <!-- a code's text is unique within its store's organization only in Mantle's service (SEC-BAP-108): never a row write -->
         <service-call name="mantle.product.StorePromotionServices.store#PromoCode" out-map="context"/>
@@ -40,6 +41,9 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
 
     <widgets>
+        <!-- a batch of codes, previewed before it is made (plan/MR-Upgrade.md §6.7 C) -->
+        <link url="generateCodes" text="Generate codes" shortcut="G" link-type="anchor-button"
+                parameter-map="{productStoreId:productStoreId, storePromotionId:storePromotionId}"/>
         <container-dialog id="NewPromoCodeDialog" button-text="New Promo Code">
             <form-single name="NewPromoCodeForm" transition="createPromoCode">
                 <field name="productStoreId"><default-field><hidden/></default-field></field>
