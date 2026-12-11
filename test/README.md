@@ -34,7 +34,7 @@ Rendering screens in tests), and the targeted renders and fixtures beside them:
   posting-default and financial-report screens; search and autocomplete JSON; SalesSummary over flow data (dated January
   2 of next year so this year's orders count in any time zone); wiki versions; Marble's stored search links. Print
   content is checked through the legacy `renderMode=xsl-fo` alias and the HTML-print replacements. The SimpleScreens
-  screens Marble does not mount (Vendor, Search, QuickLookup) are not rendered. It restores the user's
+  screens Marble does not mount (Search, QuickLookup) are not rendered. It restores the user's
   active-organization preference.
 - `GitScreens`: the git screens of projects and tasks, My Account's Git Access and the tools repository detail (needs
   the `git` feature).

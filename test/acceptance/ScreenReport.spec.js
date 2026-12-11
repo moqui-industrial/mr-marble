@@ -60,7 +60,7 @@ feature("the screen report is written", {
                 .filter(location => location.startsWith(prefix))
                 .map(location => location.slice(prefix.length))
         )
-        // the top-level SimpleScreens directories marble.xml mounts (Vendor, Search and QuickLookup it does not)
+        // the top-level SimpleScreens directories marble.xml mounts (Search and QuickLookup it does not)
         const tops = new Map()
         const mounted = top => {
             if (!tops.has(top))

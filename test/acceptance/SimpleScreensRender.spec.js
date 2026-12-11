@@ -2,8 +2,8 @@
 // screens in tests): its screens under Marble's own root, marble.xml (/apps/marble), as a user reaches them. A port of
 // PopCommerce's PopcAdminScreenTests.groovy (PopcAdmin mounts SimpleScreens) with Marble's shell and dashboard: every
 // screen with no required parameter but the exclusions below, then demo and flow-data renders, the xsl-fo print renders
-// and the transitions and stored data the screens read. The SimpleScreens screens that marble.xml does not mount (Vendor,
-// Search, QuickLookup) are not Marble's and are not rendered. The other sweeps of the suite are other apps or modes:
+// and the transitions and stored data the screens read. The SimpleScreens screens that marble.xml does not mount
+// (Search, QuickLookup) are not Marble's and are not rendered. The other sweeps of the suite are other apps or modes:
 // MyAccountScreens (My Account) and client/FindScreens (the browser client).
 const ROOT = "component://mr-marble/screen/marble.xml"
 let screens, periodId, budgetId, oldOrg
@@ -362,7 +362,7 @@ feature("render Marble screen (#screenPath, #containsTextList)", {
                 "Invoices where Unpaid different from GL Amount"
             ]
         },
-        // Vendor
+        // an internal organization
         {
             screenPath: "Party/EditParty?partyId=ORG_ZIZI_RETAIL",
             containsTextList: ["Ziziwork Retail", "Internal", "payment.biziwork.retail@test.com"]
