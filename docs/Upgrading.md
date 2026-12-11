@@ -137,3 +137,9 @@ its grants, which are seed-initial data (`./moq load -l runtime/components/addon
 in a checkout, `moqui load location=<that file>` on an installed server). A business dataset
 shows rows only once the instance administrator admits it (Tools › Datasets, Admit); until then its panels say "Not
 available".
+
+Where IronStone BOSS is installed too: with Marble's report grants loaded, BOSS Insights' dataset steward can no longer add
+fields to the documents of the sales orders (`MantleSalesOrderPart`, dataset `mantle-sales-orders`) and the inventory
+(`MantleInventoryAsset`, `mantle-inventory`), since Marble's groups read them too and no steward widens what another app's
+groups read (SEC-TLS-92). The instance administrator (`ADMIN`, through `REPORT_WIDEN_ADMIN`) still can. The sales item
+documents (`MantleSalesOrderLine`, `MantleSalesOrderItem`) were already closed to the steward by BOSS's own groups.

@@ -86,13 +86,16 @@ installed.
   which is what `MARBLE_USER_ORG` filters Marble's lists by; a member of no organization reads no row; no dashboard variable
   widens it. No other dataset (telemetry, BOSS's) is granted, so Explore says so. So a member reads no more through Reports
   than their Marble group's area shows.
-- **Marble's readers close the shared documents to BOSS's steward.** Reading a business dataset needs the document's
+- **Marble's readers close the shared documents to BOSS's steward** (the user's decision of Dec 11: Marble's dataset grants
+  stay as built, loaded by default, and the conflict is noted). Reading a business dataset needs the document's
   `DataDocumentUserGroup` row, and the engine lets a steward add a field to a document only when every group reading it is
-  theirs to widen (SEC-TLS-92). With Marble's rows, `MantleSalesOrderPart`, `MantleSalesOrderLine` and `MantleInventoryAsset` are
-  no longer only Insights', so BOSS's Insights steward can no longer add fields to them (the instance administrator still
-  can). That keeps Marble's reads where Marble set them; the other way, mr-boss granting its steward the widen artifacts of
-  Marble's report groups, would let BOSS's steward widen what Marble's members read, and is the user's call (the report).
-  BOSS's `InsightsDatasets` spec now asserts the refusal where another app's groups read the document.
+  theirs to widen (SEC-TLS-92). With Marble's report grants loaded, BOSS Insights' steward can no longer add fields to
+  `MantleSalesOrderPart` (`mantle-sales-orders`) and `MantleInventoryAsset` (`mantle-inventory`); the instance administrator
+  (`ADMIN`, `REPORT_WIDEN_ADMIN`) still can; `MantleSalesOrderLine` and `MantleSalesOrderItem` were already closed to the
+  steward by BOSS's own groups. Noted in `docs/Upgrading.md` (Reports), mr-boss `plan/impl-insights.md` (F158) and the
+  comment of `BOSS_INS_DATASET_WIDEN`. BOSS's `InsightsDatasets` widens a document the spec makes, which only Insights groups
+  read, so the steward's widen is tested whether or not Marble is installed, and keeps the refusal for the sales item lines
+  and, where Marble's groups read them, the sales orders.
 - **Admission is the administrator's.** A business dataset is read only once admitted (Tools › Datasets, Admit), which needs
   its feed's index built; Marble admits none in its data, as BOSS leaves Mantle's sales and inventory datasets to its steward.
   Until then a panel says "Not available" with the reason (seen: "dataset mantle-sales-lines is not admitted").
@@ -141,7 +144,7 @@ installed.
   selection's actions and Approve and Refuse a row's, where the framework leaves a key out (`moqui lint` reports a key there
   as never acting), so they have none.
 - The two refusals the framework's own specs hold were dropped from WikiPage and AccountFactors (budget).
-- Left for the user's decision: the BOSS steward's widen of the shared documents (Decisions); InsightsDatasets as it is.
+- The BOSS steward's widen of the shared documents: decided (Decisions); InsightsDatasets widens a document of its own.
 
 ## Left
 
@@ -151,6 +154,14 @@ installed.
 - D4: Marble's Notes and Attachments boxes are not hidden when the panels show; the panels are on the eleven lead record
   screens only (Edit Request, Facility, Asset and the others have a context line and could take the same extend).
 - Not checked in the browser; the terminal was (below), where the panels draw nothing by design.
+
+- Review nits, recorded and not changed:
+  - `hide="log"` hides the chatter's Log note tab only: `logNote` is still served under Marble, as Commons allows it.
+  - A MarbleErpFull user who is also a BOSS user gets the panels under Marble's filters (Full's inherited ALWAYS wins):
+    `MARBLE_USER_ORG` lacks `MANTLE_USER_ORG`'s Facility and PartyRelationship filters, and with an active organization the
+    panels show less. A BOSS user in a Marble area group gets Commons' filters (`BOSS_MARBLE_RECORD_PANELS`'s
+    `MANTLE_USER_ORG`), which ignore the active organization; that path is reached only by a direct request.
+  - `Notifications.xml` is rendered by no regression spec (checked in the terminal); left for the budget.
 
 ## Framework needs
 
