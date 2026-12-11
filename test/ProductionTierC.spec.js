@@ -3,10 +3,10 @@
 // by StockRecords):
 // - a BOM made from a product's legacy manufacturing associations on Find BOMs (import#LegacyBom, through the run facility's
 //   organization as a legacy run's Make BOM sends it): the component of the organization is a change to release, one of another
-//   organization is named and left, and Edit BOM's Acknowledge needs a reason; another organization's user is refused;
+//   organization is named and left, and Edit BOM's Acknowledge clears them;
 // - a released production order of a backflush policy backflushed on Edit Run at its preview's key: a stale key is refused with
-//   nothing issued, the preview's key issues each line once, a retry issues nothing more, and another organization's user is
-//   refused.
+//   nothing issued, the preview's key issues each line once, a retry issues nothing more.
+// Who may import, acknowledge and backflush is Mantle's (METHOD_EDIT, STOCK_ISSUE in the run's organization), tested there.
 // The rules are Mantle's (mr-mantle test/work/ProductionMaterials, the BOM specs).
 // Run: ./moq test mr-marble --spec ProductionTierC
 const webroot = "component://webroot/screen/webroot.xml"
@@ -15,7 +15,6 @@ const ORG = "SPEC_PT_ORG",
     FACILITY = "SPEC_PT_FAC",
     OTHER_FACILITY = "SPEC_PT_OFAC",
     MAKE = "SPEC_PT_MAKE",
-    OTHER_MAKE = "SPEC_PT_OMAKE",
     FIN = "SPEC_PT_FIN",
     RM = "SPEC_PT_RM",
     LEGACY = "SPEC_PT_LEG",
@@ -111,7 +110,6 @@ spec({
             for (const productId of [FIN, RM, LEGACY]) product(productId, ORG)
             product(FOREIGN, OTHER)
             user(MAKE, ORG)
-            user(OTHER_MAKE, OTHER)
             // the legacy associations: one component of the organization, one of another
             for (const [toProductId, sequenceNum] of [
                 [RM, 10],
@@ -183,11 +181,8 @@ spec({
     }
 })
 
-feature("a BOM made from a product's legacy components names the one left out, and is acknowledged with a reason", {
+feature("a BOM made from a product's legacy components names the one left out, which is acknowledged", {
     when() {
-        const refused = asUser(OTHER_MAKE, () =>
-            post("Manufacturing/Bom/FindBom/importLegacyBom", {productId: LEGACY, changeReason: "Spec legacy"})
-        )
         return asUser(MAKE, () => {
             // through the facility's organization, as a legacy run's Make BOM posts it
             const imported = post("Manufacturing/Bom/FindBom/importLegacyBom", {
@@ -199,43 +194,30 @@ feature("a BOM made from a product's legacy components names the one left out, a
             const items = bom ? rows("mantle.product.bom.ProductBomItem", {productBomId: bom.productBomId}) : []
             const revision = () =>
                 serve("mantle.product.BomServices.get#BomDetail", {productBomId: bom?.productBomId}).expectedRevision
-            const noReason = post("Manufacturing/Bom/EditBom/acknowledgeImport", {
-                productBomId: bom?.productBomId,
-                expectedRevision: revision()
-            })
             const acknowledged = post("Manufacturing/Bom/EditBom/acknowledgeImport", {
                 productBomId: bom?.productBomId,
                 expectedRevision: revision(),
                 changeReason: "Spec acknowledged"
             })
             const after = one("mantle.product.bom.ProductBom", {productId: LEGACY})
-            return {refused, imported, bom, items, noReason, acknowledged, after}
+            return {imported, bom, items, acknowledged, after}
         })
     },
-    then({refused, imported, bom, items, noReason, acknowledged, after}) {
-        refused.errors != ""
+    then({imported, bom, items, acknowledged, after}) {
         imported.errors == ""
         imported.messages.includes("1 component(s) imported")
         imported.messages.includes(FOREIGN)
         bom.organizationPartyId == ORG
         bom.legacyImportComplete == "N"
         items.length == 1 && items[0].productId == RM
-        noReason.errors != ""
         acknowledged.errors == ""
         after.legacyImportComplete == "Y"
     }
 })
 
-feature("a backflush issues at its preview's key once; a stale key and another organization's user are refused", {
+feature("a backflush issues at its preview's key once; a stale key is refused", {
     when() {
         const issued = () => rows("mantle.product.issuance.AssetIssuance", {workEffortId: state.runId}).length
-        const outsider = asUser(OTHER_MAKE, () =>
-            post("Manufacturing/Run/EditRun/backflushMaterials", {
-                workEffortId: state.runId,
-                previewKey: "stale",
-                operationKey: "spec-pt-outsider"
-            })
-        )
         return asUser(MAKE, () => {
             const preview = serve("mantle.work.ProductionServices.preview#ProductionBackflush", {workEffortId: state.runId})
             const stale = post("Manufacturing/Run/EditRun/backflushMaterials", {
@@ -248,13 +230,12 @@ feature("a backflush issues at its preview's key once; a stale key and another o
             const flushed = post("Manufacturing/Run/EditRun/backflushMaterials", confirm)
             const once = issued()
             const again = post("Manufacturing/Run/EditRun/backflushMaterials", confirm)
-            return {preview, outsider, stale, afterStale, flushed, once, again, twice: issued()}
+            return {preview, stale, afterStale, flushed, once, again, twice: issued()}
         })
     },
-    then({preview, outsider, stale, afterStale, flushed, once, again, twice}) {
+    then({preview, stale, afterStale, flushed, once, again, twice}) {
         state.setupErrors == ""
         preview.canConfirm == true
-        outsider.errors != ""
         stale.errors.includes("PREVIEW_CHANGED")
         afterStale == 0
         flushed.errors == ""

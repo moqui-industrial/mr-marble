@@ -71,16 +71,16 @@ One letter is one action, the same on every record that has it. These letters me
 
 | Key | Action | Its name on a record |
 | --- | --- | --- |
-| `a` | Approve | Approve (order, budget, bill), Accept (quote, placed as an order), Validate (payment), Authorize (return), Activate (product, agreement), Release (BOM, production order) |
-| `u` | Undo the last step | Un-approve (order), Revise (quote, back to a draft), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction) |
+| `a` | Approve | Approve (order, budget, bill), Accept (quote, placed as an order), Validate (payment), Authorize (return), Activate (product, agreement), Release (BOM, production order), Approve (expense claim) |
+| `u` | Undo the last step | Un-approve (order), Revise (quote, back to a draft), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction), Return (expense claim, to its claimant), Withdraw (expense claim, its claimant's) |
 | `U` | Reinstate | Reinstate (a cancelled invoice) |
-| `x` | Cancel or close | Close (order, budget, period), Withdraw (quote), Cancel (invoice, payment, return, shipment, production order, budget draft), Discontinue (product), End (recurring order, agreement) |
-| `X` | Cancel for good | Cancel with payments (invoice), Cancel with invoices (payment), Decline (quote, the customer's), Obsolete (product), Scrap (asset) |
+| `x` | Cancel or close | Close (order, budget, period), Withdraw (quote), Cancel (invoice, payment, return, shipment, production order, budget draft, expense invoice), Discontinue (product), End (recurring order, agreement) |
+| `X` | Cancel for good | Cancel with payments (invoice), Cancel with invoices (payment), Decline (quote, the customer's), Obsolete (product), Scrap (asset), Refuse (expense claim) |
 | `h` | Hold | Hold (order, bill, asset, production order), Pause (recurring order) |
 | `r` | Release a hold | Release (order, bill), Release hold (asset), Release credit hold (customer), Resume (production order, recurring order) |
 | `p` | PDF or print | PDF (order, invoice), Statement PDF, Check PDF, RMA, Pick |
 | `l` | Email | Email (order), Past due email (invoice), Email RMA (return) |
-| `S` | Send | Send (invoice, quote, a purchase order to its supplier, customer statements), Deliver (payment) |
+| `S` | Send | Send (invoice, quote, a purchase order to its supplier, customer statements), Deliver (payment), Submit (expense invoice or claim) |
 | `i` | Invoice from it | Invoice (order), Draft bill (receipt), Bill project |
 | `d` | Ship | Shipment (order), Ship (shipment), Ship transfer (transfer) |
 | `w` | Receive | Receive (order), Receive all (receipt), Open receipt (Receive Purchase) |
@@ -96,12 +96,12 @@ The other letters mean one action within a part of Marble, and may mean another 
 
 | Key | Orders and money | Stock and production | Catalog and stores | Work |
 | --- | --- | --- | --- | --- |
-| `b` | New bill | Pack (the Pack screen) | New supplier price | |
+| `b` | New bill | Pack (the Pack screen) | New supplier price | Labels (task) |
 | `m` | Propose change (order) | Move (asset) | | Assign to me |
 | `q` | Quick items (order) | Quarantine (asset) | | |
 | `t` | Return label (return) | Tracking (shipment) | | Timer |
 | `B` | Buying profile (supplier) | Rates & Labels (pack) | | |
-| `C` | Close remainder (return), Close year (period) | Complete (pack, production order) | | |
+| `C` | Close remainder (return), Close year (period) | Complete (pack, production order) | | Resolve (request) |
 | `D` | Find duplicates (party) | Un-ship, Un-deliver (shipment) | | Set due |
 | `F` | Finalize (invoice) | Finish (pick, receipt) | | |
 | `G` | Generate fiscal periods | Start (production order) | | |
@@ -113,9 +113,9 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `P` | Place (order), Propose (quote), Post (transaction), Make now (recurring order: the due order, where Place never shows) | New run (BOM) | | |
 | `Q` | Revise (budget) | Make BOM (legacy run) | | To request (task) |
 | `T` | Terms (supplier), Credit limit (customer), Add term (agreement) | TX entries (asset) | | Make task (request) |
-| `V` | Void (payment) | Validate (BOM), Preview Picklists | | |
+| `V` | Void (payment) | Validate (BOM), Preview Picklists | | Convert to project (request) |
 | `W` | Apply to the original (credit memo) | Weigh (pack) | | Clock in (task) |
-| `Y` | Record payment (invoice) | Record delivery (shipment) | | |
+| `Y` | Record payment (invoice) | Record delivery (shipment) | | Repeat (task) |
 
 The keys a client keeps for itself are never an action's: `c`, `e`, `f`, `g`, `j`, `k`, `n`, `N`, `o`, `s`, `v`, `?`,
 `[`, `]`, the digits and the terminal's symbols. `moqui lint --screens` reports a key on a screen that would never act.

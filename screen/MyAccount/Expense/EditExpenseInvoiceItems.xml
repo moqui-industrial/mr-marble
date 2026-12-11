@@ -31,20 +31,18 @@ along with this software (see the LICENSE.md file). If not, see
         </if>
     </always-actions>
 
-    <!-- items are added and deleted only while the invoice is incoming, as the screen offers, with only the fields of its forms -->
+    <!-- the lines through Mantle's humanres.ExpenseServices.store#ExpenseInvoiceItem (MR-Upgrade §6.12 C): an expense claim's by
+        store#ClaimItem (the claimant, a draft or returned claim, a receipt file on the line), a project expense invoice's expense
+        lines while it is a draft; Mantle refuses the rest. A claim line's receipt is read through get#ClaimReceipt. -->
     <transition name="createInvoiceItem">
-        <actions>
-            <if condition="invoice.statusId != 'InvoiceIncoming'"><return error="true" message="Invoice #${invoiceId} is no longer open for changes"/></if>
-            <service-call name="create#mantle.account.invoice.InvoiceItem" in-map="{invoiceId:invoiceId, itemTypeEnumId:itemTypeEnumId,
-                    description:description, itemDate:itemDate, quantity:quantity, amount:amount}"/>
-        </actions>
-        <default-response url="."/>
+        <service-call name="mantle.humanres.ExpenseServices.store#ExpenseInvoiceItem" in-map="{invoiceId:invoiceId, itemTypeEnumId:itemTypeEnumId,
+                description:description, itemDate:itemDate || null, quantity:quantity || null, amount:amount, merchantName:merchantName || null,
+                receiptFile:receiptFile}"/>
+        <default-response url="."/><error-response url="."/>
     </transition>
-    <!-- the multi form's rows, or one item: each the form's fields of an item of the invoice pinned above, while it is
-        incoming -->
+    <!-- the multi form's rows, or one item: each the form's fields of a line of the invoice pinned above -->
     <transition name="updateInvoiceItem">
         <actions>
-            <if condition="invoice.statusId != 'InvoiceIncoming'"><return error="true" message="Invoice #${invoiceId} is no longer open for changes"/></if>
             <script><![CDATA[
                 const parameters = ec.web?.parameters || {}
                 const fields = ['itemDate', 'description', 'quantity', 'amount']
@@ -55,38 +53,54 @@ along with this software (see the LICENSE.md file). If not, see
                     const row = {invoiceId: invoiceId, invoiceItemSeqId: suffix ? parameters['invoiceItemSeqId' + suffix] : invoiceItemSeqId}
                     for (const field of fields) {
                         const value = suffix ? parameters[field + suffix] : context[field]
-                        if (value != null) row[field] = value
+                        if (value != null && value !== '') row[field] = value
                     }
                     return row
                 })
             ]]></script>
             <iterate list="itemChanges" entry="itemChange">
-                <service-call name="update#mantle.account.invoice.InvoiceItem" in-map="itemChange"/>
+                <service-call name="mantle.humanres.ExpenseServices.store#ExpenseInvoiceItem" in-map="itemChange"/>
             </iterate>
         </actions>
-        <default-response url="."/>
+        <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="deleteInvoiceItem">
+        <service-call name="mantle.humanres.ExpenseServices.store#ExpenseInvoiceItem" in-map="{invoiceId:invoiceId, invoiceItemSeqId:invoiceItemSeqId, remove:true}"/>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="attachReceipt">
+        <service-call name="mantle.humanres.ExpenseServices.store#ExpenseInvoiceItem" in-map="{invoiceId:invoiceId, invoiceItemSeqId:invoiceItemSeqId, receiptFile:receiptFile}"/>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="downloadReceipt" read-only="true">
+        <parameter name="invoiceContentId" required="true"/>
         <actions>
-            <if condition="invoice.statusId != 'InvoiceIncoming'"><return error="true" message="Invoice #${invoiceId} is no longer open for changes"/></if>
-            <service-call name="delete#mantle.account.invoice.InvoiceItem" in-map="{invoiceId:invoiceId, invoiceItemSeqId:invoiceItemSeqId}"/>
+            <service-call name="mantle.humanres.ExpenseServices.get#ClaimReceipt" in-map="{invoiceId:invoiceId, invoiceContentId:invoiceContentId}" out-map="receipt"/>
+            <script>ec.web.sendResourceResponse(receipt.location, !!receipt.inline, receipt.fileName)</script>
         </actions>
-        <default-response url="."/>
+        <default-response type="none"/>
     </transition>
     <actions>
         <service-call name="mantle.account.InvoiceServices.get#InvoiceTotal" in-map="{invoiceId:invoiceId}" out-map="context"/>
         <entity-find entity-name="mantle.account.invoice.InvoiceItem" list="invoiceItemList">
             <econdition field-name="invoiceId"/>
         </entity-find>
+        <!-- an expense claim: what may be done and each line's receipt (get#Claim) -->
+        <entity-find-count entity-name="mantle.humanres.expense.ExpenseClaim" count-field="claimCount"><econdition field-name="invoiceId"/></entity-find-count>
+        <if condition="claimCount"><service-call name="mantle.humanres.ExpenseServices.get#Claim" in-map="{invoiceId:invoiceId}" out-map="claimInfo"
+                transaction="force-new"/></if>
+        <set field="isClaim" from="claimCount &gt; 0"/>
+        <set field="canEdit" from="isClaim ? !!claimInfo?.canEdit : invoice.statusId == 'InvoiceIncoming'"/>
+        <set field="receiptBySeq" from="Object.fromEntries(Array.from(claimInfo?.lines || []).map(row =&gt; [row.invoiceItemSeqId, row]))"/>
     </actions>
     <widgets>
         <context record-entity="mantle.account.invoice.Invoice" record-id="${invoiceId}" title="Expense invoice ${invoiceId}"/>
-        <section name="AddItemSection" condition="invoice.statusId == 'InvoiceIncoming'"><widgets>
+        <section name="AddItemSection" condition="canEdit"><widgets>
             <container-dialog id="AddInvoiceItemDialog" button-text="Add Invoice Item" width="700">
                 <form-single name="CreateInvoiceItem" transition="createInvoiceItem">
                     <field name="invoiceId"><default-field><hidden/></default-field></field>
                     <field name="itemTypeEnumId"><default-field title="Type">
-                        <drop-down no-current-selected-key="ItemExpense">
+                        <drop-down>
                             <entity-options key="${enumId}" text="${description}">
                                 <entity-find entity-name="moqui.basic.Enumeration">
                                     <econdition field-name="parentEnumId" value="ItemExpense"/>
@@ -99,6 +113,10 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="itemDate"><default-field title="Date"><date-time/></default-field></field>
                     <field name="quantity"><default-field><text-line size="4"/></default-field></field>
                     <field name="amount"><default-field><text-line size="8"/></default-field></field>
+                    <field name="merchantName"><conditional-field condition="isClaim" title="Merchant"><text-line size="30"/></conditional-field>
+                        <default-field><ignored/></default-field></field>
+                    <field name="receiptFile"><conditional-field condition="isClaim" title="Receipt" tooltip="A photo, a PDF or a text file"><file/></conditional-field>
+                        <default-field><ignored/></default-field></field>
 
                     <field name="submitButton"><default-field title="Create Invoice Item"><submit/></default-field></field>
                 </form-single>
@@ -114,32 +132,45 @@ along with this software (see the LICENSE.md file). If not, see
                 <display-entity entity-name="moqui.basic.Enumeration" text="${description}" key-field-name="enumId"/>
             </default-field></field>
             <field name="itemDate">
-                <conditional-field condition="invoice.statusId == 'InvoiceIncoming'"><date-time/></conditional-field>
+                <conditional-field condition="canEdit"><date-time/></conditional-field>
                 <default-field title="Date"><display/></default-field>
             </field>
             <field name="description">
-                <conditional-field condition="invoice.statusId == 'InvoiceIncoming'"><text-line size="35"/></conditional-field>
+                <conditional-field condition="canEdit"><text-line size="35"/></conditional-field>
                 <default-field><display/></default-field>
             </field>
             <field name="quantity">
-                <conditional-field condition="invoice.statusId == 'InvoiceIncoming'"><text-line size="4"/></conditional-field>
+                <conditional-field condition="canEdit"><text-line size="4"/></conditional-field>
                 <default-field><display/></default-field>
             </field>
             <field name="amount">
-                <conditional-field condition="invoice.statusId == 'InvoiceIncoming'"><text-line size="8"/></conditional-field>
+                <conditional-field condition="canEdit"><text-line size="8"/></conditional-field>
                 <default-field><display currency-unit-field="invoice.currencyUomId"/></default-field>
             </field>
             <field name="total" from="toDecimal(quantity ?? 0).multiply(amount ?? 0)"><default-field><display currency-unit-field="invoice.currencyUomId"/></default-field></field>
 
+            <field name="receipt"><conditional-field condition="isClaim" title="Receipt">
+                    <link url="downloadReceipt" text="${receiptBySeq[invoiceItemSeqId]?.receiptName}" link-type="anchor" target-window="_blank"
+                            parameter-map="{invoiceId:invoiceId, invoiceContentId:receiptBySeq[invoiceItemSeqId]?.receiptContentId}"
+                            condition="receiptBySeq[invoiceItemSeqId]?.receiptContentId"/>
+                    <container-dialog id="AttachReceipt_${invoiceItemSeqId}" button-text="${receiptBySeq[invoiceItemSeqId]?.receiptContentId ? 'Replace' : 'Attach'}" condition="canEdit">
+                        <form-single name="AttachReceiptForm" transition="attachReceipt">
+                            <field name="invoiceId"><default-field><hidden/></default-field></field>
+                            <field name="invoiceItemSeqId"><default-field><hidden/></default-field></field>
+                            <field name="receiptFile"><default-field title="Receipt" tooltip="A photo, a PDF or a text file"><file/></default-field></field>
+                            <field name="submitButton"><default-field title="Attach"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog></conditional-field>
+                <default-field title=""><display text=" " also-hidden="false"/></default-field></field>
             <field name="delete">
-                <conditional-field condition="invoice.statusId == 'InvoiceIncoming'">
+                <conditional-field condition="canEdit">
                     <link url="deleteInvoiceItem" text="Delete Item" parameter-map="{invoiceId:invoiceId, invoiceItemSeqId:invoiceItemSeqId}"/>
                 </conditional-field>
                 <default-field><ignored/></default-field>
             </field>
 
             <field name="submitButton">
-                <conditional-field condition="invoice.statusId == 'InvoiceIncoming'" title="Update"><submit/></conditional-field>
+                <conditional-field condition="canEdit" title="Update"><submit/></conditional-field>
                 <default-field><ignored/></default-field>
             </field>
         </form-list>
