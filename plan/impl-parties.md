@@ -70,7 +70,7 @@ Order Detail's Release), `B` Buying profile, `T` Terms, `D` Find duplicates.
 ## Duplicates side by side (6.5 C, Dec 10)
 
 - **Find Duplicates** (`Party/EditParty/FindDuplicates.xml`, the `D` dialog of Edit Party, Edit Customer and Edit Supplier):
-  one row for each party Mantle's `find#PartyDuplicates` matches and the user may see (Marble's record scope applied), with what
+  one row for each party Mantle's `find#PartyDuplicateMatches` matches and the user may see (Marble's record scope applied), with what
   matched (email, phone and name, address and name, birth date, identification masked, a name's likeness) and:
   - Compare;
   - **Merge into this party** only where `check#PartyMerge` allows it, else its refusal message in the row;
@@ -80,6 +80,12 @@ Order Detail's Release), `B` Buying profile, `T` Terms, `D` Find duplicates.
   **Undo** (`unmark#PartyNotDuplicate`). Not a duplicate and Undo show by `check#PartyMerge`'s `notDuplicateAllowed`. The rows
   are built in `template/party/PartyDuplicates.js`. A party's link opens Edit Party under all three screens (it opened the
   mounting record before, which fails for a party without that role).
+
+  The dialog reads only (Dec 10, through Dev Assist): `find#PartyDuplicateMatches` finds the matches and changes nothing, so
+  opening it writes no flag and an agent's read-only screen session can show it. **Check again** (`refreshDuplicateFlags`)
+  sets the party's and its matches' duplicate flags (`find#PartyDuplicates`) and returns to the record, whose "Duplicates
+  found" warning then follows. Mantle's nightly `check#AllPartyDuplicates` also checks again a party flagged Y, so a stale
+  flag clears (the job stays paused by default).
 - **Compare** (`FindDuplicates/Compare.xml`, a dialog from a row, so under all three mounts): the two parties side by side,
   read only. It shows kind, id, name, birth date, owner, roles, emails, phones, addresses and identifications, each row marked
   same or differs, and whether the other may be merged into this one. Identifications are Accounting's masked ones
