@@ -208,8 +208,8 @@ claims: MYA-06 makes four claims, WRK-12 decides two on Expense Claims and MYA-0
 - **Expected result.** Approved and Refused claims move queues; the claimant's band shows the decider's reason (MYA-06).
 - **Recovery.** As `marble.work` (not the approver, not Joe's manager): the claims are not listed and a claim's URL is
   "not available". Refuse with no reason refused. As `marble.full`: every claim listed, no Approve unless an approver.
-  The Employees link opens Party › Find Party, which Work's group does not open: record what `marble.work` sees (decided
-  Dec 11, to build: the link shows only to a user who may open Party).
+  The HR Dashboard shows `marble.work` no Employees link (Party › Find Party, which Work's group does not open); it shows
+  to a user who may open Party (`marble.full`).
 - **Keys.** Space and Approve on the selection; `a`, `u`, `X` on the claim.
 - **Terminal.** Expense Claims and a claim at 132 × 43; Refuse at 80 × 24.
 
@@ -311,7 +311,7 @@ Routes are relative to `/qapps/marble`. A route whose source is another menu ent
 | `HumanRes/EditExpenseClaim` | [EditExpenseClaim.xml](../screen/SimpleScreens/HumanRes/EditExpenseClaim.xml) | WRK-12 · Dialogs — Return, Refuse · Requires — invoiceId · hidden from the menu |
 | `HumanRes/EditRateAmounts` | [EditRateAmounts.xml](../screen/SimpleScreens/HumanRes/EditRateAmounts.xml) | WRK-11 · Dialogs — Add Rate Amount, Which rate |
 | `HumanRes/FindExpenseClaim` | [FindExpenseClaim.xml](../screen/SimpleScreens/HumanRes/FindExpenseClaim.xml) | WRK-12 |
-| `HumanRes/dashboard` | [dashboard.xml](../screen/SimpleScreens/HumanRes/dashboard.xml) | WRK-12 · its Employees link goes to Party › Find Party ([Setup](ui-review-setup.md)) |
+| `HumanRes/dashboard` | [dashboard.xml](../screen/SimpleScreens/HumanRes/dashboard.xml) | WRK-12 · its Employees link goes to Party › Find Party ([Setup](ui-review-setup.md)), shown only to a user who may open Party |
 
 ### Wiki · WRK-13
 
@@ -380,6 +380,7 @@ The terminal passes of [impl-projects](impl-projects.md) and [impl-r3-work](impl
 | Wiki Spaces lists every space | Left: a space's tree and search hide what the user may not view |
 | A claim's approval steps, advances, Read receipt; HR acting for an employee | Left ([impl-r3-work](impl-r3-work.md)) |
 | `PEOPLE_EXPENSE_MANAGE` for Money (payables) | Decided Dec 11: Full's alone, not Money's |
+| The HR Dashboard's Employees link offered to Work, which does not open Party | Built Dec 11: shown only to a user whose own grants open Party (`template/basic/AreaAccess.js`, as the home's flow map asks; [impl-d11-rest](impl-d11-rest.md)) |
 | A contractor's expense invoice and lines take no stamp | Left: Mantle's services take none (MYA-07) |
 | Find Project's Health, Tasks done and Hours of budget not sortable or filterable | Left |
 | An organization's labels have no screen of their own | Left |

@@ -237,11 +237,9 @@ Routes are relative to `/qapps/my`. A route whose source is another app's or ano
 
 ### Reconciliation
 
-| Screen | Disposition |
-|---|---|
-| [screen/MyAccount/User/Request/EditRequest/RequestCommentNested.xml](../screen/MyAccount/User/Request/EditRequest/RequestCommentNested.xml) | Dead copy: My Account's Edit Request mounts the SimpleScreens version under this name; decided Dec 11 to delete |
-| [screen/MyAccount/User/Request/EditRequest/RequestCommentReply.xml](../screen/MyAccount/User/Request/EditRequest/RequestCommentReply.xml) | Dead copy, as above |
-| [screen/MyAccount/User/Request/EditRequest/RequestCommentUpdate.xml](../screen/MyAccount/User/Request/EditRequest/RequestCommentUpdate.xml) | Dead copy, as above |
+No My Account screen is unreached: the three dead copies of the request comment screens under
+`screen/MyAccount/User/Request/EditRequest/`, which Edit Request's mounts of Request's own screens shadowed, were deleted
+(Dec 11).
 
 ## 4. Verification and design reconciliation
 

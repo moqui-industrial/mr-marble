@@ -171,8 +171,8 @@ order and New supplier quick creates in [Shell](ui-review-shell.md).
 - **Expected result.** The return is authorized with the supplier's RMA; each selected row reports its result.
 - **Recovery.** Create Return is absent while the part has an open return; `marble.sell` sees none of a supplier return's
   actions, and `marble.buy` none of a customer return's; the Supplier RMA field is a supplier return's only. `marble.buy` is
-  not offered Settle: a supplier return's preview needs a payable or accounting read Buy does not hold; `marble.full` may
-  settle one where the organization settles returns (Sell's SEL-12).
+  not offered Settle: a supplier return's preview needs a payable or accounting read Buy does not hold; `marble.money`
+  (`PAYABLE_EDIT`) settles it, as it settles customer returns (decided Dec 11; MNY-05).
 - **Keys.** `a`, `x`, `z`.
 - **Terminal.** Edit Return of the supplier return at 132 × 43.
 

@@ -44,11 +44,10 @@ screen's own content goes to its file; a finding on how the shell reached it sta
   matches Find Order with the same statuses. `marble.sell`'s home and menu show only Sell's areas and Reports, with no
   heading or separator left alone; `marble.make`'s only Make's.
 - **Recovery.** A pin of a list the user may not open is left out. With an active organization that excludes a recent
-  record (choose Ziziwork Sales after opening a Retail order), the record is left out. The flow map's Custom Reports and
-  Report Builder links: expect Custom Reports to open for every group and Report Builder disabled for `marble.sell`
-  (SHL-08); the home links no Reports, and its "Reports" beside Accounting goes to Accounting's reports. The flow map's
-  Marketing link names `../Marketing`, which is no Marble route: note what it does. A user with no saved find and no recent
-  record sees the flow map alone.
+  record (choose Ziziwork Sales after opening a Retail order), the record is left out. The flow map links Reports (the
+  report screens, D8) under Accounting – Financial Reports (Accounting's reports): Reports shows for `marble.sell` and not
+  for `marble.make`, Financial Reports for neither; the flow map has no Custom Reports, Report Builder or Marketing link
+  (SHL-08). A user with no saved find and no recent record sees the flow map alone.
 - **Keys.** `g d`; Tab to a pin or recent record and Enter; F1 or `?` for the screen's keys.
 - **Terminal.** `moqui tui --user marble.full --path /apps/marble`: pins, recent records and the flow map at 132 × 43, F9 for
   the menu; the first screen at 80 × 24.
@@ -158,12 +157,11 @@ screen's own content goes to its file; a finding on how the shell reached it sta
 
 - **Start.** `marble.full`; `marble.sell` for the refusal.
 - **Actions.** Open `/qapps/marble/SimpleReport` (Find Report): Create Report on a data document, edit its fields (Add
-  Condition), view it and Download JSON. Open `QuickViewReport` and Select a Report. Follow the flow map's Custom Reports
-  and Report Builder links.
+  Condition), view it and Download JSON. Open `QuickViewReport` and Select a Report.
 - **Expected result.** Both stay reachable and out of the menu; a report made there runs as before.
-- **Recovery.** `marble.sell` is refused SimpleReport, which only the whole-app groups open, and the home's Report Builder
-  link is disabled for it; QuickViewReport is in every group's `MarbleErpApp`, so Custom Reports opens: note what it lists
-  for Sell. The home leads to these two and never to Reports (§4).
+- **Recovery.** `marble.sell` is refused SimpleReport, which only the whole-app groups open; QuickViewReport is in every
+  group's `MarbleErpApp`, so it opens by its URL: note what it lists for Sell. Neither is linked from the menu or the home,
+  whose flow map links Reports (SHL-01).
 - **Keys.** None declared: Tab and Enter.
 - **Terminal.** Find Report and View Report at 132 × 43.
 
@@ -293,7 +291,6 @@ From the inventory's unreached list and [impl-r3-close](impl-r3-close.md). None 
 | [SimpleScreens.xml](../screen/SimpleScreens.xml) | The PopcAdmin-style root; its `/apps/SimpleScreens` mount is commented out in `MoquiConf.xml`, and only [test/MoquiConf.xml](../test/MoquiConf.xml) mounts it, for the client specs | Not reviewed: not Marble's (D14 keeps the directory a library) |
 | [Search.xml](../screen/SimpleScreens/Search.xml) | Commented out in `marble.xml` | Its `SearchOptions` form is extended by the home's search and QuickSearch, and its `SearchResults` by QuickSearch: reviewed through SHL-01 and SHL-06 |
 | [QuickLookup.xml](../screen/SimpleScreens/QuickLookup.xml) | Commented out in `marble.xml` | Its sections (asset, facility, invoice, order, return, party, payment, product, shipment, work effort, transaction) are included by QuickSearch: reviewed through SHL-06 |
-| [Vendor.xml](../screen/SimpleScreens/Vendor.xml), [EditUsers](../screen/SimpleScreens/Vendor/EditUsers.xml), [EditVendor](../screen/SimpleScreens/Vendor/EditVendor.xml), [FindVendor](../screen/SimpleScreens/Vendor/FindVendor.xml) | No Marble menu entry mounts Vendor; the html sweep no longer renders it | Not reviewed. Decided Dec 11, to build: deleted, with their artifact group entries, and noted in the Moqui Java migration notes |
 | [ssstatic.xml](../screen/ssstatic.xml) | Static files, mounted at `/ssstatic` beside the apps by `MoquiConf.xml`, not a screen route | Not a review surface; a 404 of one of its files is noted under the activity that met it (the three retired header stubs stay until their theme rows are deleted, [impl-shell](impl-shell.md)) |
 
 ## 4. Verification and design reconciliation
@@ -301,7 +298,7 @@ From the inventory's unreached list and [impl-r3-close](impl-r3-close.md). None 
 | Spec | Covers | Does not cover |
 | --- | --- | --- |
 | [RecordCodes](../test/RecordCodes.spec.js) (regression) | `so`, `po`, a bare id, another organization, a code of an area not given, the Organization screen's `choose` and its GET refusal, through the palette service | The palette in either client, Enter, ordering, the other kinds |
-| [MarbleAccess](../test/MarbleAccess.spec.js) (regression) | The home's widgets and a pin for a Full user; Reports for Sell and Stock and not Buy; each group's datasets | Pin counts against their lists, recent records, admission, scheduling in a client |
+| [MarbleAccess](../test/MarbleAccess.spec.js) (regression) | The home's widgets, a pin and the flow map's Reports and Financial Reports links (no hidden report screen or Marketing) for a Full user; Reports for Sell and Stock and not Buy; each group's datasets | Pin counts against their lists, recent records, admission, scheduling in a client |
 | [RecordPeek](../test/RecordPeek.spec.js) (regression) | One qvt render of Order Detail with `peek=true` | The peek in a list, Up and Down, `[` and `]` |
 | [BrowserSmoke](../test/client/BrowserSmoke.spec.js) (client regression) | The chip and the Organization screen in Chromium | Lists following the choice, the palette action, `g O` |
 | [SimpleScreensRender](../test/acceptance/SimpleScreensRender.spec.js) (acceptance html sweep) | The dashboard, Organization with and without an active organization, Reports' screens, Dashboard over `mantle-sales`; Chatter and RecordFiles excluded | Any interaction; the qvt and terminal clients |
@@ -319,7 +316,7 @@ From the inventory's unreached list and [impl-r3-close](impl-r3-close.md). None 
 | D4: Marble's Notes and Attachments boxes stay beside the panels; panels on the eleven lead record screens only | Left; for the user to decide with the framework need below |
 | Record panels driven by a screen's `context` line instead of one extend a screen | Framework need, not made |
 | The record codes and go-to keys as a first list (§9) | Left; findings may propose changes for the user |
-| D8 on the home: its Custom Reports and Report Builder links have no condition (Custom Reports opens for every group, Report Builder only for the whole-app groups, so it is disabled for the others); nothing on the home links Reports, and its "Reports" goes to Accounting's reports | Decided Dec 11, to build: the home links Reports and drops the hidden two; the flow map's Marketing link is removed. Until built, SHL-01 and SHL-08 record it |
+| D8 on the home: its Custom Reports and Report Builder links have no condition (Custom Reports opens for every group, Report Builder only for the whole-app groups, so it is disabled for the others); nothing on the home links Reports, and its "Reports" goes to Accounting's reports | Built Dec 11: the home links Reports and drops the hidden two; Accounting's is named Financial Reports, as the palette names it; the flow map's Marketing link is removed ([impl-d11-rest](impl-d11-rest.md)) |
 | Both order kinds offered to both sides: the two quick creates are in the Order screens group and Find Order's New ▸ Purchase Order has no condition; Mantle refuses the other side (`create#PurchaseOrder` needs `PURCHASE_ORDER_EDIT`, the sales create Sales' order edit) | For the user to decide (SHL-05, BUY-01 record it) |
 
 ## 5. Coverage and findings
