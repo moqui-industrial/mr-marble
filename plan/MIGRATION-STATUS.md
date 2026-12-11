@@ -103,7 +103,7 @@ stamp and an operation key; **2** layout (§5.3 finds, §5.4 records); **3** con
 | Return | done | done | done | A, B | Edit Return and the RMA as a Sell user | snapshots at both sizes, Settle in agent | done | exceptions only decided here; labels and receipt by box are Warehouse's |
 | Customer, Supplier, Party | done | done | done | A, B | Edit Customer (Sell), Edit Supplier with its dialog and Prices (Buy) | snapshots at both sizes | done | roles' deletes and party notes direct; Edit Party not in the browser |
 | Project, Task, Request, HumanRes, My Account | done | done | done | B | not | 132 × 43 and 80 × 24 as john.doe | done | The browser exercise by a non-ADMIN Work user (item 5) |
-| Wiki, Survey, Reports, Gateway, Vendor, Quick Search, `marble/` | n/a | finds only | n/a | C | not | walked at both widths (impl-terminal); round 3's wiki and Reports at both | done | round 3: wiki move, rename, restore and search, the framework's report screens (D8); members and restricted pages need framework services |
+| Wiki, Survey, Reports, Gateway, Quick Search, `marble/` | n/a | finds only | n/a | C | not | walked at both widths (impl-terminal); round 3's wiki and Reports at both | done | round 3: wiki move, rename, restore and search, the framework's report screens (D8); members and restricted pages need framework services |
 
 Item 6 in the terminal batch's areas (Order, Accounting, Shipment, Catalog, Product Store, Return, Customer,
 Supplier, Party, Wiki, Survey, Gateway, Reports, Quick Search, `marble/`) walked every screen at 132 and 80 columns;
@@ -112,7 +112,9 @@ in Asset, Facility, Shipping, Manufacturing and the work areas only the screens 
 **Round 3 (Dec 10-11).** The tier C ports ([MR-Upgrade](MR-Upgrade.md) §11, phase 6) changed screens in every area and
 added the rows marked "added in round 3"; each batch drove its new and changed screens in the terminal at 132 × 43 and
 80 × 24 as its group's demo user and ticks them TUI. None had the browser exercise (item 5) but Find Payment's header and
-Statements. Each `impl-r3-*.md` names what it checked.
+Statements. Each `impl-r3-*.md` names what it checked. On Dec 11 the Vendor screens and My Account's three dead
+request-comment copies were deleted (their rows removed), and Shipment's POs to receive and Accounting's Received, not
+billed added ([impl-d11-paths](impl-d11-paths.md), [impl-d11-rest](impl-d11-rest.md)).
 
 **Round 2 terminal validation (Make, Money, Work, Setup).** Dec 9, 2026, in `moqui tui --agent` on the demo data, each
 area as its group's demo user (`marble.money`, `marble.make`, `marble.work`, `marble.setup`): every screen at 132 × 43
@@ -197,9 +199,6 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `MyAccount/User/Notifications` | [x] | TUI (Dec 9) |
 | `MyAccount/User/Request` | [x] | TUI (Dec 9) |
 | `MyAccount/User/Request/EditRequest` | [x] | [ ] |
-| `MyAccount/User/Request/EditRequest/RequestCommentNested` | [x] | [ ] |
-| `MyAccount/User/Request/EditRequest/RequestCommentReply` | [x] | [ ] |
-| `MyAccount/User/Request/EditRequest/RequestCommentUpdate` | [x] | [ ] |
 | `MyAccount/User/Request/MyRequests` | [x] | TUI (Dec 9) |
 | `MyAccount/User/ScheduledFinds` | [x] | TUI (Dec 9) |
 | `MyAccount/User/ScheduledFinds/EditScheduledFind` | [x] | [ ] |
@@ -237,6 +236,7 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Accounting/Invoice/EditInvoiceItemShipments` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Invoice/FindInvoice` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Accounting/Invoice/PrintInvoice` | [x] | [ ] |
+| `SimpleScreens/Accounting/Invoice/ReceiptsToBill` (added Dec 11, plan/impl-d11-paths.md) | [x] | TUI (Dec 11) |
 | `SimpleScreens/Accounting/Invoice/ReceivableStatement` | [x] | [ ] |
 | `SimpleScreens/Accounting/Invoice/Statements` (added in round 3, plan/impl-r3-ledger.md) | [x] | TUI (Dec 10) |
 | `SimpleScreens/Accounting/OrgSettings` | [x] | TUI (Dec 9) |
@@ -483,6 +483,7 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Shipment` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Shipment/FindShipment` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Shipment/PackageTracking` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Shipment/PurchasesToReceive` (added Dec 11, plan/impl-d11-paths.md) | [x] | TUI (Dec 11) |
 | `SimpleScreens/Shipment/ShipmentByPackage` | [x] | [ ] |
 | `SimpleScreens/Shipment/ShipmentDetail` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Shipment/ShipmentDetail/ItemReserve` | [x] | TUI (Dec 9) |
@@ -539,10 +540,6 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Task/TaskSummary/TaskCommentNested` | [x] | [ ] |
 | `SimpleScreens/Task/TaskSummary/TaskCommentReply` | [x] | [ ] |
 | `SimpleScreens/Task/TaskSummary/TaskCommentUpdate` | [x] | [ ] |
-| `SimpleScreens/Vendor` | [x] | [ ] |
-| `SimpleScreens/Vendor/EditUsers` | [x] | [ ] |
-| `SimpleScreens/Vendor/EditVendor` | [x] | [ ] |
-| `SimpleScreens/Vendor/FindVendor` | [x] | [ ] |
 | `SimpleScreens/Wiki` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Wiki/EditWikiBlog` | [x] | [ ] |
 | `SimpleScreens/Wiki/EditWikiPage` | [x] | TUI (Dec 9) |
