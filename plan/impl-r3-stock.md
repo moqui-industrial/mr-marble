@@ -65,6 +65,9 @@ wrote any owner and status; and equipment moves to another facility of the user'
   first box's evidence is kept. BOSS calls the service from `template/WarehouseShipParts.xml` (Warehouse ▸ Package Tracking),
   always with a package; its mr-boss specs were not run (no mr-boss worktree).
 
+- `WarehouseTaskServices.get#TransferLines` (after review): a transfer's lines as its legs count them, for a screen; mr-mantle
+  WarehouseTransfers.
+
 ## Decided on the way
 
 - Keys (docs/Codes-and-Keys.md): `X` Scrap (asset), as Cancel for good; `d` Ship transfer; in Stock `K` Refresh tracking and
@@ -86,6 +89,8 @@ wrote any owner and status; and equipment moves to another facility of the user'
   service); a subcontract dispatch (`dispatch#SubcontractStock`) is not ported; while a transfer is open its pick lines and its
   Transfer lines both show.
 - Package Tracking: after a row's Record delivery the list comes back with its default find, not the one the user had.
+- An incoming shipment's labels (a customer's return labels) keep the legacy Track Labels (`CarrierServices.track#ShipmentLabels`);
+  see After review.
 - Equipment: the model's meters with each one's latest reading (BOSS's Meters tab) and a registration's expiry are not shown.
 - The new queues are seed-initial (ZmeMarbleListPresetsWorkData.xml): a database made before loads the file by hand
   ([Upgrading](../docs/Upgrading.md)).
@@ -99,19 +104,42 @@ wrote any owner and status; and equipment moves to another facility of the user'
   refused) and a location level added and removed (one html render of Products); a location's close (in use refused, another
   organization's user refused) and reopen; a package's delivery then the rest delivering the shipment (no evidence refused,
   another organization's user refused), Package Tracking's refresh naming NO_GATEWAY (one html render); a transfer made, sent
-  (another organization's user refused), shipped, shown in transit (one qvt render of Shipment Detail) and received, delivering
-  it; New Equipment registered (another organization as owner refused) and moved (another organization's user refused). 7 of 7,
-  1.8 s of feature time.
-- mr-mantle `test/shipment/WarehouseShipping.spec.js`: 12 of 12.
-- The whole mr-marble regression suite (`./moq test mr-marble`): 154 passed, 0 failed, 9 skipped by two setup failures,
-  19.2 s of the 22 s budget. FindOrderQueues and OrderDetailActions fail their setup alone too, on rows of the Mantle flow
-  specs a marble-only run does not load (an invoice item; a service product): FindOrderQueues passes with its Mantle fixture
-  specs selected, OrderDetailActions still lacks a service product with all eight. Neither reads anything this batch changed
-  (Order/** is r3sell's).
-- `moqui lint --screens` against the branch's base: no new flagged site, XSD or shortcut warning; nothing of Marble's in the
-  TUI worklist.
+  (another organization's user refused), shipped short (OUTSTANDING without it) and received, delivering it, each leg's
+  message checked; New Equipment registered (another organization as owner refused) and moved (another organization's user
+  refused); after review also the Expiring filter's days, Lots' scope, a scrap with no reason and Find Shipment's Deliver. 8 of 8.
+- mr-mantle `test/shipment/WarehouseShipping.spec.js` 12 of 12; `test/shipment/WarehouseTransfers.spec.js` 8 of 8.
+- The whole mr-marble regression suite (`./moq test mr-marble`, after review, with an mr-boss worktree so the order specs
+  have their fixtures): 164 of 164, 21.0 s of the 22 s budget. Before the mr-boss worktree, FindOrderQueues and
+  OrderDetailActions failed their setup for want of those fixtures.
+- `moqui lint --screens` against the branch's base, mr-marble's lines compared: no change but sites counts (no new flagged
+  site, XSD or shortcut warning; nothing of Marble's in the TUI worklist).
 - Looked at in `moqui tui` as `marble.stock` at 132 × 43 and 80 × 24, on the demo data and a few records added for it: Lots
   (Correct done, Scrap stock opened), Find Asset's Expired queue, Asset Detail's Scrap, an equipment's Move tab (moved), Facility
   Products (Edit opened) and Locations (Reopen in F10), Shipment Detail and Shipment Packages of a shipped sale (Record delivery),
   Package Tracking (a row's delivery recorded), a transfer's Shipment Detail (a line sent, shipped short, then received), Find
   Shipment's New Transfer.
+
+## After review
+
+1. **One render per mode.** StockTierC no longer renders Shipment Detail in qvt (ReceivePurchase does): the transfer's legs are
+   checked by their records and each transition's answer (sent, shipped short, received and delivered).
+2. **Find Shipment's selected Deliver** refuses a shipped shipment with packages ("it has packages: record their delivery on
+   the shipment"): it would have set it Delivered with no evidence and no package marked delivered.
+3. **Tracking an incoming shipment's labels:** the legacy Track Labels is back on Shipment Detail and Shipment Packages for an
+   incoming shipment with a gateway's labels. Mantle's `track#PackageLabels` was not extended to incoming shipments: a carrier's
+   delivered report marks the packages delivered, and Mantle's ShipmentPackageDeliveredCheckShipment then runs
+   `deliver#Shipment`, which for an incoming shipment closes its receipt (and bills a purchase receipt) without anything
+   received; that is a rule to decide, not to slip into a tracking refresh. The legacy link only restores what was there.
+4. **Lots by the user's stock** (`StockExpiry.js` `lotScope`, as Mantle's lotScope reads a lot): the list shows the lots with
+   stock the user finds (MARBLE_USER_ORG's asset filter) and the lots with no stock yet; the Expired and Expiring queues, their
+   counts and the expiry filter only lots with stock on hand the user finds. Another organization's lot is in neither.
+5. **The scrap reason is chosen, never preselected** (Asset Detail, Find Asset's selection, Lots' Scrap stock): the reason is the
+   confirmation; a scrap without one is refused before anything runs (REASON_REQUIRED).
+6. **A transfer's lines are Mantle's figures:** Shipment Detail reads them through a new
+   `WarehouseTaskServices.get#TransferLines` (Transfers.js `linesOf`: what a subcontract dispatch moved counts as sent, so a BOSS
+   subcontract transfer shows no false To send), STOCK_MOVE, STOCK_ISSUE, STOCK_RECEIVE or SHIPMENT_SHIP and either end among
+   the user's facilities; mr-mantle WarehouseTransfers checks it on a dispatch moved in part, with an outsider and a planner
+   refused.
+7. **Nits:** a regression of the Expiring filter's first and last day; Ship short in the spec; Record delivery's package list
+   leaves out delivered packages (and Record delivery is not offered once every package is delivered); Find Asset's Only stock
+   on hand finds by itself.

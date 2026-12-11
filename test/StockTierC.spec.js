@@ -2,15 +2,17 @@
 // regression of a screen's wiring to Mantle's rule-bearing service, as a non-ADMIN MarbleErpStock user with artifact
 // authorization on, another organization's record refused:
 // - Lots: Correct a lot's expiry with a reason (correct#LotMetadata), another organization's lot refused, no reason refused;
-//   the Expired queue (one html render of Lots) and Find Asset's expiry filter (one html render);
-// - Scrap: Find Asset's selection scraps the user's asset and finds no other organization's; Asset Detail scraps part of an
-//   asset; a lot's stock scrapped from Lots (scrap#Asset);
+//   the Expired queue without another organization's lot (one html render of Lots) and Find Asset's expiry filter (one html
+//   render); the Expiring filter's first and last day;
+// - Scrap: Find Asset's selection scraps the user's asset and finds no other organization's, none without a chosen reason;
+//   Asset Detail scraps part of an asset; a lot's stock scrapped from Lots (scrap#Asset);
 // - Shipping: a package's delivery recorded by hand from Shipment Packages, then the rest from Shipment Detail, delivering the
 //   shipment (record#PackageDelivery), with no evidence refused and another organization's user refused; Package Tracking's
-//   selection refreshes tracking (track#PackageLabels), naming a shipment no gateway tracks (one html render);
+//   selection refreshes tracking (track#PackageLabels), naming a shipment no gateway tracks (one html render); Find Shipment's
+//   selected Deliver leaves a shipped shipment with packages to its record;
 // - Transfers: New Transfer on Find Shipment (create#Transfer), a line sent from a named asset (issue#TransferStock), another
-//   organization's user refused, shipped (ship#Transfer), the transfer's Shipment Detail in transit (one qvt render), then
-//   received at the destination (receive#TransferStock), delivering it;
+//   organization's user refused, shipped short of the line not sent (ship#Transfer), then received at the destination
+//   (receive#TransferStock), delivering it, each leg's answer checked;
 // - Equipment: New Equipment on Find Asset registered through store#MaintenanceEquipment (another organization as owner
 //   refused) and moved to another facility of the user's from its Move tab (move#MaintenanceEquipment), another
 //   organization's user refused.
@@ -23,7 +25,8 @@ const ORG = "SPEC_ST3_ORG",
     OTHER_FACILITY = "SPEC_ST3_OFAC",
     STOCK = "SPEC_ST3_STOCK",
     OTHER_STOCK = "SPEC_ST3_OSTOCK",
-    RM = "SPEC_ST3_RM"
+    RM = "SPEC_ST3_RM",
+    RM2 = "SPEC_ST3_RM2"
 const since = "2000-01-01T00:00:00Z"
 
 function system(run) {
@@ -167,6 +170,14 @@ spec({
                 amountUomId: "OTH_ea",
                 ownerPartyId: ORG
             })
+            make("mantle.product.Product", {
+                productId: RM2,
+                productName: "Stock C spec 2",
+                productTypeEnumId: "PtAsset",
+                assetTypeEnumId: "AstTpInventory",
+                amountUomId: "OTH_ea",
+                ownerPartyId: ORG
+            })
             user(STOCK, "MarbleErpStock", ORG)
             user(OTHER_STOCK, "MarbleErpStock", OTHER)
             // an expired lot and a lot good for years, each with stock in the user's facility; another organization's lot
@@ -253,6 +264,8 @@ feature("Lots corrects a lot's expiry with a reason; another organization's lot 
         lots.errors == ""
         !lots.output.includes("Error rendering")
         lots.output.includes("ST3-EXPIRED")
+        // another organization's expired lot is not the user's
+        !lots.output.includes("ST3-OTHER")
         lots.output.includes("2001-01-31 expired")
         !lots.output.includes("ST3-GOOD")
         lots.output.includes("Expiring")
@@ -265,6 +278,12 @@ feature("Find Asset finds expired stock and scraps the selection; another organi
         return asUser(STOCK, () => {
             // the expiry filter: one html render of Find Asset
             const expired = render("Asset/Asset/FindAsset", {expiry: "expired", onlyOnHand: "true"}, "html")
+            // no reason chosen: nothing scrapped
+            const noReason = post("Asset/Asset/FindAsset/actOnSelected", {
+                selectedAssetIds: "SPEC_ST3_S1",
+                selectedAction: "scrap",
+                operationKey: "spec-st3-scrap-0"
+            })
             const scrapped = postMessages("Asset/Asset/FindAsset/actOnSelected", {
                 selectedAssetIds: "SPEC_ST3_S1,SPEC_ST3_O1",
                 selectedAction: "scrap",
@@ -286,6 +305,7 @@ feature("Find Asset finds expired stock and scraps the selection; another organi
             })
             const onHand = assetId => quantity(one("mantle.product.asset.Asset", {assetId}).quantityOnHandTotal)
             return {
+                noReason,
                 expired,
                 scrapped,
                 part,
@@ -298,7 +318,8 @@ feature("Find Asset finds expired stock and scraps the selection; another organi
             }
         })
     },
-    then({expired, scrapped, part, lot, s1, s2, o1, x1, x2}) {
+    then({noReason, expired, scrapped, part, lot, s1, s2, o1, x1, x2}) {
+        noReason.includes("REASON_REQUIRED")
         expired.errors == ""
         !expired.output.includes("Error rendering")
         expired.output.includes("SPEC_ST3_X1")
@@ -468,6 +489,11 @@ feature(
             )
             return asUser(STOCK, () => {
                 // one html render of Package Tracking with every check of the screen
+                // Find Shipment's selected Deliver leaves a shipped shipment with packages to its delivery record
+                const listDeliver = postMessages("Shipment/FindShipment/actOnSelected", {
+                    selectedShipmentIds: "SPEC_ST3_SHP",
+                    selectedAction: "deliver"
+                })
                 const tracking = render(
                     "Shipment/PackageTracking",
                     {shipmentId: "SPEC_ST3_SHP", hoursPastEta: "0", daysSincePacked: "0", trackingStatusEnumId: "ShTsTransit"},
@@ -493,6 +519,7 @@ feature(
                 })
                 return {
                     outsider,
+                    listDeliver,
                     tracking,
                     refreshed,
                     noEvidence,
@@ -507,8 +534,9 @@ feature(
                 }
             })
         },
-        then({outsider, tracking, refreshed, noEvidence, first, afterFirst, rest, status, routeSeg}) {
+        then({outsider, listDeliver, tracking, refreshed, noEvidence, first, afterFirst, rest, status, routeSeg}) {
             outsider.includes("RECORD_UNAVAILABLE")
+            listDeliver.messages.includes("Shipment SPEC_ST3_SHP not delivered: it has packages")
             tracking.errors == ""
             !tracking.output.includes("Error rendering")
             tracking.output.includes("ST3-01")
@@ -525,78 +553,82 @@ feature(
     }
 )
 
-feature(
-    "a transfer is made, its line sent and shipped, then received at the destination; another organization's user is refused",
-    {
-        when() {
-            return asUser(STOCK, () => {
-                const created = post("Shipment/FindShipment/createTransfer", {
-                    operationKey: "spec-st3-tr-1",
-                    originFacilityId: FACILITY,
-                    destinationFacilityId: "SPEC_ST3_FAC2",
-                    productId1: RM,
-                    quantity1: "3"
-                })
-                const transfer = rows("mantle.shipment.ShipmentRouteSegment", {originFacilityId: FACILITY})
-                    .map(row => one("mantle.shipment.Shipment", {shipmentId: row.shipmentId}))
-                    .find(row => row?.shipmentTypeEnumId == "ShpTpTransfer")
-                const shipmentId = transfer?.shipmentId
-                const line = one("mantle.shipment.ShipmentItemSource", {shipmentId})
-                const send = {
-                    shipmentId,
-                    shipmentItemSourceId: line?.shipmentItemSourceId,
-                    assetId: "SPEC_ST3_T1",
-                    sendQuantity: "3",
-                    operationKey: "spec-st3-tr-2"
-                }
-                const outsider = asUser(OTHER_STOCK, () => post("Shipment/ShipmentDetail/sendTransferLine", send))
-                login(STOCK.toLowerCase())
-                const sent = post("Shipment/ShipmentDetail/sendTransferLine", send)
-                const shipped = post("Shipment/ShipmentDetail/shipTransfer", {shipmentId, operationKey: "spec-st3-tr-3"})
-                // the transfer in transit: one qvt render of Shipment Detail with every check of the transfer's lines
-                const detail = render("Shipment/ShipmentDetail", {shipmentId}, "qvt")
-                const received = post("Shipment/ShipmentDetail/receiveTransferLine", {
-                    shipmentId,
-                    shipmentItemSourceId: line?.shipmentItemSourceId,
-                    quantityAccepted: "3",
-                    locationSeqId: "PICK1",
-                    operationKey: "spec-st3-tr-4"
-                })
-                return {
-                    created,
-                    shipmentId,
-                    outsider,
-                    sent,
-                    shipped,
-                    detail,
-                    received,
-                    status: one("mantle.shipment.Shipment", {shipmentId})?.statusId,
-                    origin: quantity(one("mantle.product.asset.Asset", {assetId: "SPEC_ST3_T1"}).quantityOnHandTotal),
-                    arrived: rows("mantle.product.asset.Asset", {facilityId: "SPEC_ST3_FAC2", productId: RM}).reduce(
-                        (sum, row) => sum + quantity(row.quantityOnHandTotal),
-                        0
-                    )
-                }
+feature("a transfer is made, a line sent and shipped short, then received; another organization's user is refused", {
+    when() {
+        return asUser(STOCK, () => {
+            const created = post("Shipment/FindShipment/createTransfer", {
+                operationKey: "spec-st3-tr-1",
+                originFacilityId: FACILITY,
+                destinationFacilityId: "SPEC_ST3_FAC2",
+                productId1: RM,
+                quantity1: "3",
+                productId2: RM2,
+                quantity2: "2"
             })
-        },
-        then({created, shipmentId, outsider, sent, shipped, detail, received, status, origin, arrived}) {
-            created == ""
-            !!shipmentId
-            outsider.includes("RECORD_UNAVAILABLE")
-            sent == ""
-            origin == 2
-            shipped == ""
-            detail.errors == ""
-            !detail.output.includes("Error rendering")
-            detail.output.includes("Transfer lines")
-            detail.output.includes("In transit")
-            detail.output.includes("Receive")
-            received == ""
-            status == "ShipDelivered"
-            arrived == 3
-        }
+            const transfer = rows("mantle.shipment.ShipmentRouteSegment", {originFacilityId: FACILITY})
+                .map(row => one("mantle.shipment.Shipment", {shipmentId: row.shipmentId}))
+                .find(row => row?.shipmentTypeEnumId == "ShpTpTransfer")
+            const shipmentId = transfer?.shipmentId
+            const line = one("mantle.shipment.ShipmentItemSource", {shipmentId, productId: RM})
+            const send = {
+                shipmentId,
+                shipmentItemSourceId: line?.shipmentItemSourceId,
+                assetId: "SPEC_ST3_T1",
+                sendQuantity: "3",
+                operationKey: "spec-st3-tr-2"
+            }
+            const outsider = asUser(OTHER_STOCK, () => post("Shipment/ShipmentDetail/sendTransferLine", send))
+            login(STOCK.toLowerCase())
+            const sent = postMessages("Shipment/ShipmentDetail/sendTransferLine", send)
+            // the second line was not sent: shipping needs Ship short
+            const outstanding = post("Shipment/ShipmentDetail/shipTransfer", {shipmentId, operationKey: "spec-st3-tr-3"})
+            const shipped = postMessages("Shipment/ShipmentDetail/shipTransfer", {
+                shipmentId,
+                shipShort: "true",
+                operationKey: "spec-st3-tr-4"
+            })
+            const received = postMessages("Shipment/ShipmentDetail/receiveTransferLine", {
+                shipmentId,
+                shipmentItemSourceId: line?.shipmentItemSourceId,
+                quantityAccepted: "3",
+                locationSeqId: "PICK1",
+                operationKey: "spec-st3-tr-5"
+            })
+            return {
+                created,
+                shipmentId,
+                outsider,
+                sent,
+                outstanding,
+                shipped,
+                received,
+                status: one("mantle.shipment.Shipment", {shipmentId})?.statusId,
+                shortLine: one("mantle.shipment.ShipmentItemSource", {shipmentId, productId: RM2}),
+                origin: quantity(one("mantle.product.asset.Asset", {assetId: "SPEC_ST3_T1"}).quantityOnHandTotal),
+                arrived: rows("mantle.product.asset.Asset", {facilityId: "SPEC_ST3_FAC2", productId: RM}).reduce(
+                    (sum, row) => sum + quantity(row.quantityOnHandTotal),
+                    0
+                )
+            }
+        })
+    },
+    then({created, shipmentId, outsider, sent, outstanding, shipped, received, status, shortLine, origin, arrived}) {
+        created == ""
+        !!shipmentId
+        outsider.includes("RECORD_UNAVAILABLE")
+        sent.errors == ""
+        sent.messages.includes("Sent 3 of " + RM + "; 0 left to send")
+        origin == 2
+        outstanding.includes("OUTSTANDING")
+        shipped.errors == ""
+        shipped.messages.includes("Shipped transfer " + shipmentId + ", short: " + RM2 + " 0 of 2")
+        shortLine.statusId == "SisCancelled"
+        received.errors == ""
+        received.messages.includes("Received 3 of " + RM + " at PICK1; 0 still in transit; the transfer is delivered")
+        status == "ShipDelivered"
+        arrived == 3
     }
-)
+})
 
 feature("New Equipment is registered for the user's organization only, and moved to another of its facilities", {
     when() {
@@ -639,5 +671,38 @@ feature("New Equipment is registered for the user's organization only, and moved
         moved == ""
         after.facilityId == "SPEC_ST3_FAC2"
         after.locationSeqId == "PICK1"
+    }
+})
+
+feature("the Expiring filter takes today and the 30th day, not yesterday nor the 31st; Lots lists the user's lots", {
+    when() {
+        const expiry = ec.resource.script("component://mr-marble/template/product/StockExpiry.js")
+        const today = ec.l10n.format(ec.user.nowTimestamp, "yyyy-MM-dd")
+        const plus = days => day(Date.parse(today + "T00:00:00Z") + days * 24 * 60 * 60 * 1000)
+        const dates = {SPEC_ST3_D_M1: plus(-1), SPEC_ST3_D_0: today, SPEC_ST3_D_30: plus(30), SPEC_ST3_D_31: plus(31)}
+        for (const lotId of Object.keys(dates))
+            make("mantle.product.asset.Lot", {lotId, lotNumber: lotId, expirationDate: dates[lotId]})
+        const found = filter =>
+            rows("mantle.product.asset.Lot", expiry.condition(filter, ["expirationDate"]))
+                .map(row => row.lotId)
+                .filter(lotId => Object.keys(dates).includes(lotId))
+                .sort()
+        // the list's lots for a Stock user (Lots' asset filter): one with the user's stock, one with no stock yet, not another
+        // organization's
+        const listed = asUser(STOCK, () => {
+            system(() => ec.service.sync().name("mantle.party.PartyServices.setup#UserOrganizationInfo").call())
+            return ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Asset.xml", () =>
+                Array.from(ec.entity.find("mantle.product.asset.Lot").condition(expiry.lotCondition(null)).list())
+                    .map(row => row.lotId)
+                    .filter(lotId => ["SPEC_ST3_LOT_G", "SPEC_ST3_D_0", "SPEC_ST3_LOT_O"].includes(lotId))
+                    .sort()
+            )
+        })
+        return {near: found("near"), expired: found("expired"), listed}
+    },
+    then({near, expired, listed}) {
+        JSON.stringify(listed) == JSON.stringify(["SPEC_ST3_D_0", "SPEC_ST3_LOT_G"])
+        JSON.stringify(near) == JSON.stringify(["SPEC_ST3_D_0", "SPEC_ST3_D_30"])
+        JSON.stringify(expired) == JSON.stringify(["SPEC_ST3_D_M1"])
     }
 })

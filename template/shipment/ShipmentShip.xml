@@ -113,7 +113,10 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="shipBlockers" from="Array.from(shipReady?.blockers || [])"/>
             <set field="canShip" from="!!shipReady?.canShip"/>
             <set field="canUnship" from="ec.user.hasPermission('SHIPMENT_UNSHIP')"/>
-            <set field="deliveryOpen" from="isOutgoing &amp;&amp; shipment.statusId == 'ShipShipped' &amp;&amp; !!shipmentPackageList?.length"/>
+            <!-- the packages not delivered yet: a delivered one keeps its own evidence -->
+            <set field="deliveryPackageList" from="Array.from(shipmentPackageList || []).filter(pkg =&gt; !Array.from(packageRouteSegList || [])
+                    .some(seg =&gt; seg.shipmentPackageSeqId == pkg.shipmentPackageSeqId &amp;&amp; seg.trackingStatusEnumId == 'ShTsDelivered'))"/>
+            <set field="deliveryOpen" from="isOutgoing &amp;&amp; shipment.statusId == 'ShipShipped' &amp;&amp; deliveryPackageList.length &gt; 0"/>
         </actions><widgets>
             <!-- a sales shipment: ready, or each blocker named -->
             <container-dialog id="ShipDialog" button-text="Ship" shortcut="d" type="${canShip ? 'success' : 'warning'}"
@@ -168,7 +171,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="shipKey"><default-field><hidden/></default-field></field>
                     <field name="shipmentPackageSeqId"><default-field title="Package" tooltip="Every package when empty"><drop-down allow-empty="true">
-                        <list-options list="shipmentPackageList" key="${shipmentPackageSeqId}" text="${shipmentPackageSeqId}"/>
+                        <list-options list="deliveryPackageList" key="${shipmentPackageSeqId}" text="${shipmentPackageSeqId}"/>
                     </drop-down></default-field></field>
                     <field name="recipientName"><default-field title="Received by"><text-line size="30"/></default-field></field>
                     <field name="note"><default-field title="Note" tooltip="What shows it was delivered, when no one is named"><text-line size="50"/></default-field></field>

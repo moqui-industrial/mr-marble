@@ -54,7 +54,24 @@ function condition(expiry, fields) {
     throw new Error("Unknown expiry filter " + filter)
 }
 
-const lotCondition = expiry => condition(expiry, ["expirationDate"])
+// The lots a user may correct and scrap, as Mantle's lotScope reads them: a lot with stock the user finds (the screen's
+// asset filter, MARBLE_USER_ORG: their organizations' stock or stock in their facilities), or with no stock at all yet. With
+// onlyOnHand (the queues) only lots with stock on hand the user finds. The lots of the user's stock are read as the user.
+const NO_ASSET_SQL = "NOT EXISTS (SELECT 1 FROM ASSET LOT_ASSET WHERE LOT_ASSET.LOT_ID = LOT.LOT_ID)"
+function lotScope(onlyOnHand) {
+    let assets = ec.entity.find("mantle.product.asset.Asset").condition("lotId", "is-not-null", null)
+    if (onlyOnHand) assets = assets.condition("quantityOnHandTotal", "greater", 0)
+    const lotIds = Array.from(assets.selectField("lotId").distinct(true).list()).map(row => row.lotId)
+    const mine = lotIds.length ? cf.makeCondition("lotId", "in", lotIds) : null
+    if (onlyOnHand) return mine || cf.makeCondition("lotId", "is-null", null)
+    const none = cf.makeConditionWhere(NO_ASSET_SQL)
+    return mine ? cf.makeCondition([mine, none], "or") : none
+}
+// a lot list's condition: the user's lots, and the expiry filter; an expiry filter (the queues) only lots with stock on hand
+function lotCondition(expiry) {
+    const filter = condition(expiry, ["expirationDate"])
+    return filter ? cf.makeCondition([filter, lotScope(true)], "and") : lotScope(false)
+}
 // an asset's: its own end of life and its lot's expiry; the queues (onlyOnHand) only stock on hand
 function assetCondition(expiry, onlyOnHand) {
     const parts = [condition(expiry, ["expectedEndOfLife", "expirationDate"])]
@@ -76,4 +93,4 @@ function label(dates) {
     return {text: first + (state === "expired" ? " expired" : state === "near" ? " soon" : ""), state}
 }
 
-;({NEAR_DAYS, condition, lotCondition, assetCondition, label})
+;({NEAR_DAYS, condition, lotScope, lotCondition, assetCondition, label})

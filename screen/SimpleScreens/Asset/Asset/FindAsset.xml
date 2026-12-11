@@ -57,7 +57,9 @@ along with this software (see the LICENSE.md file). If not, see
                     parameters: {toFacilityId: toFacilityId || null, toLocationSeqId: toLocationSeqId || null, toContainerId: toContainerId || null, reason}}
             }
             const action = ACTIONS[selectedAction]
-            if (selectedAction === 'scrap') {
+            if (selectedAction === 'scrap' && !varianceReasonEnumId) {
+                ec.message.addError('REASON_REQUIRED: Choose the reason for the scrap')
+            } else if (selectedAction === 'scrap') {
                 // each found as the user, then scrapped whole in its own transaction with its own result
                 const scrapKey = `scrap:${operationKey || ec.user.randomString(24)}`
                 selection.run(selection.keys(selectedAssetIds).map(assetId =>
@@ -207,7 +209,7 @@ along with this software (see the LICENSE.md file). If not, see
                 show-csv-button="true" show-xlsx-button="true" row-open-field="assetId">
             <entity-find entity-name="mantle.product.asset.AssetFindView" list="assetList" use-clone="true">
                 <!-- a quick filter is a find of its own -->
-                <search-form-inputs default-order-by="-receivedDate,-assetId" require-parameters="${quickFilter || expiry ? 'false' : 'true'}"
+                <search-form-inputs default-order-by="-receivedDate,-assetId" require-parameters="${quickFilter || expiry || onlyOnHand ? 'false' : 'true'}"
                         skip-fields="expiry,onlyOnHand"/>
                 <econditions combine="or">
                     <econdition field-name="acquireCost" operator="is-null" ignore="onlyNoAcquireCost != 'true'"/>
@@ -281,7 +283,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
                         <label text="Each asset is taken out of stock whole and posted by the reason. Reserved or quarantined stock is not scrapped." type="p"/>
-                        <field name="varianceReasonEnumId"><default-field title="Reason"><drop-down>
+                        <field name="varianceReasonEnumId"><default-field title="Reason"><drop-down allow-empty="true">
                             <list-options list="scrapReasonList" key="${enumId}" text="${description}"/></drop-down></default-field></field>
                         <field name="comments"><default-field title="Comments"><text-line size="40"/></default-field></field>
                         <field name="submitButton"><default-field title="Scrap"><submit/></default-field></field>

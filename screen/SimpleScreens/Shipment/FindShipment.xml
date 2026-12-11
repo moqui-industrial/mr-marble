@@ -84,6 +84,11 @@ along with this software (see the LICENSE.md file). If not, see
                     if (shipment == null) items.push({label, refused: 'not found'})
                     else if (from == null) items.push({label, refused: `it is not ${action.kind}`})
                     else if (!from.includes(shipment.statusId)) items.push({label, refused: `it is ${selection.statusText(shipment.statusId)}`})
+                    // a shipped one with packages is delivered by its packages' delivery, recorded with its evidence on the record
+                    // (record#PackageDelivery, Shipment Detail's Record delivery), never set Delivered here
+                    else if (selectedAction === 'deliver' && shipment.statusId === 'ShipShipped' && ec.entity
+                            .find('mantle.shipment.ShipmentPackage').condition('shipmentId', shipmentId).count() > 0)
+                        items.push({label, refused: 'it has packages: record their delivery on the shipment'})
                     else items.push({label, service: action.service, parameters: {shipmentId}})
                 }
                 selection.run(items, action.verb)

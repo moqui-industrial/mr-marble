@@ -167,6 +167,10 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="requestShipmentLabels"><service-call name="mantle.shipment.CarrierServices.request#ShipmentLabels"/>
         <default-response url="."/></transition>
+    <!-- an incoming shipment's labels (a customer's return labels) keep Mantle's own tracking: WarehouseTaskServices.track#PackageLabels
+        takes an outgoing shipment, and a carrier's delivered report would deliver (close) a receipt (plan/impl-r3-stock.md) -->
+    <transition name="trackShipmentLabels"><service-call name="mantle.shipment.CarrierServices.track#ShipmentLabels"/>
+        <default-response url="."/></transition>
     <transition name="refundShipmentLabels"><service-call name="mantle.shipment.CarrierServices.refund#ShipmentLabels"/>
         <default-response url="."/></transition>
     <transition name="removeShipmentLabelInfo"><service-call name="mantle.shipment.CarrierServices.remove#ShipmentLabelInfo"/>
@@ -311,31 +315,26 @@ along with this software (see the LICENSE.md file). If not, see
                 &amp;&amp; !hasNoItems"/>
         <set field="pickKey" from="'pick-' + ec.user.randomString(24)"/>
 
-        <!-- a transfer's lines (template/shipment/ShipmentTransfer.xml): each line's quantity, what was sent (its issuances less
-            what was cancelled), received (its receipts, accepted and rejected), in transit and left to send, as Mantle's
-            Transfers.js sums them -->
+        <!-- a transfer's lines (template/shipment/ShipmentTransfer.xml), as Mantle's legs count them
+            (WarehouseTaskServices.get#TransferLines: what was issued or moved by a subcontract dispatch is sent, then what was
+            received, what is in transit and what is left to send) -->
         <set field="transferOpen" from="isTransfer &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId)"/>
         <set field="transferKey" from="'transfer-' + ec.user.randomString(24)"/>
         <set field="transferLineList" from="[]"/>
         <set field="transferRejectionList" from="[]"/>
         <if condition="isTransfer">
+            <service-call name="mantle.shipment.WarehouseTaskServices.get#TransferLines" in-map="{shipmentId:shipmentId}"
+                    out-map="transferLinesOut" transaction="force-new" ignore-error="true"/>
+            <script>ec.message.clearErrors()</script>
             <script><![CDATA[
-                const dec = value => toDecimal(value ?? 0)
                 const shipped = shipment.statusId == 'ShipShipped'
-                for (const source of Array.from(shipmentItemSourceList || [])) {
-                    if (source.statusId === 'SisCancelled') continue
-                    const sent = Array.from(ec.entity.find('mantle.product.issuance.AssetIssuance')
-                        .condition('shipmentItemSourceId', source.shipmentItemSourceId).list())
-                        .reduce((sum, row) => sum.add(dec(row.quantity).subtract(dec(row.quantityCancelled))), toDecimal(0))
-                    const received = Array.from(ec.entity.find('mantle.product.receipt.AssetReceipt')
-                        .condition('shipmentItemSourceId', source.shipmentItemSourceId).list())
-                        .reduce((sum, row) => sum.add(dec(row.quantityAccepted)).add(dec(row.quantityRejected)), toDecimal(0))
-                    const product = ec.entity.find('mantle.product.Product').condition('productId', source.productId).useCache(true).one()
-                    const inTransit = Math.max(0, sent.subtract(received).toNumber())
-                    transferLineList.push({shipmentId, shipmentItemSourceId: source.shipmentItemSourceId, productId: source.productId,
-                        productText: product ? ec.resource.expand('ProductNameTemplate', '', product) : source.productId,
-                        quantity: dec(source.quantity).toNumber(), sent: sent.toNumber(), received: received.toNumber(), inTransit,
-                        toSend: Math.max(0, dec(source.quantity).subtract(sent).toNumber()), receivable: shipped && inTransit > 0})
+                const number = value => Number(String(value ?? 0))
+                for (const line of Array.from(transferLinesOut?.lines || [])) {
+                    const product = ec.entity.find('mantle.product.Product').condition('productId', line.productId).useCache(true).one()
+                    transferLineList.push({shipmentId, shipmentItemSourceId: line.shipmentItemSourceId, productId: line.productId,
+                        productText: product ? ec.resource.expand('ProductNameTemplate', '', product) : line.productId,
+                        quantity: number(line.quantity), sent: number(line.sent), received: number(line.received),
+                        inTransit: number(line.inTransit), toSend: number(line.toSend), receivable: shipped && number(line.inTransit) > 0})
                 }
                 transferSent = transferLineList.some(line => line.sent > 0)
                 transferLeftText = transferLineList.filter(line => line.toSend > 0)
@@ -565,6 +564,7 @@ along with this software (see the LICENSE.md file). If not, see
             <link url="requestShipmentLabels" text="Get Labels" condition="isIncoming &amp;&amp; shipment.statusId == 'ShipScheduled' &amp;&amp; shippingGatewayConfigId &amp;&amp; !hasAllLabels"/>
             <section-include name="RequestLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
             <section-include name="ReturnLabelsSection" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
+            <link url="trackShipmentLabels" text="Track Labels" condition="isIncoming &amp;&amp; shippingGatewayConfigId &amp;&amp; hasAnyLabels"/>
             <section-include name="PrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
             <section-include name="QzPrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
         </container>

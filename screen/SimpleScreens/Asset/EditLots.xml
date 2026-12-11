@@ -43,12 +43,14 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="scrapLotStock">
+        <parameter name="lotId"/><parameter name="operationKey"/><parameter name="varianceReasonEnumId"/><parameter name="comments"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
             // the lot's stock on hand the user finds (the screen's authorization and filters apply)
             const assets = Array.from(ec.entity.find('mantle.product.asset.Asset').condition('lotId', lotId)
                 .condition('quantityOnHandTotal', 'greater', 0).orderBy('assetId').selectField('assetId').list())
-            if (!assets.length) ec.message.addMessage(`Lot ${lotId} has no stock on hand you may scrap`, 'warning')
+            if (!varianceReasonEnumId) ec.message.addError('REASON_REQUIRED: Choose the reason for the scrap')
+            else if (!assets.length) ec.message.addMessage(`Lot ${lotId} has no stock on hand you may scrap`, 'warning')
             else selection.run(assets.map(asset => ({label: `Asset ${asset.assetId}`,
                 service: 'mantle.shipment.WarehouseTaskServices.scrap#Asset',
                 parameters: {operationKey: `${operationKey}/${asset.assetId}`, assetId: asset.assetId,
@@ -159,7 +161,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <form-single name="ScrapLot" transition="scrapLotStock" focus-field="varianceReasonEnumId">
                         <field name="lotId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="formKey + '/scrap/' + lotId"><default-field><hidden/></default-field></field>
-                        <field name="varianceReasonEnumId" from="expiryLabel.state == 'expired' ? 'InVrExpired' : ''"><default-field title="Reason"><drop-down>
+                        <field name="varianceReasonEnumId"><default-field title="Reason"><drop-down allow-empty="true">
                             <list-options list="scrapReasonList" key="${enumId}" text="${description}"/></drop-down></default-field></field>
                         <field name="comments"><default-field title="Comments"><text-line size="40"/></default-field></field>
                         <field name="submitButton"><default-field title="Scrap"><submit/></default-field></field>
