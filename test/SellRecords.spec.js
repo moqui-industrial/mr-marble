@@ -192,6 +192,11 @@ feature(
             const resumedRow = rowOf()
             const ended = change({operation: "end", recurRevision: rowOf().recurRevision, reason: "Contract over"})
             const endedRow = rowOf()
+            // Marble's own schedule is refused on a base of Sales'
+            const inPlace = post("apps/marble/Order/OrderDetail/updateOrderRecur", {
+                orderId: base.orderId,
+                recurCronExpression: "0 0 2 ? * MON"
+            })
             const queued = sys(() =>
                 ec.resource
                     .script("component://mr-marble/template/order/OrderQueues.js")
@@ -221,6 +226,7 @@ feature(
                 resumedRow,
                 ended,
                 endedRow,
+                inPlace,
                 queued
             }
         },
@@ -244,6 +250,7 @@ feature(
             resumedRow,
             ended,
             endedRow,
+            inPlace,
             queued
         }) {
             // a sale is made recurring through Mantle, a purchase order keeps Marble's own schedule
@@ -263,6 +270,7 @@ feature(
             resumed.errors == "" && resumedRow.state == "active"
             ended.errors == "" && endedRow.state == "ended" && !endedRow.canEnd
             queued.includes(base.orderId) && !queued.includes(SOURCE)
+            inPlace.errors.includes("recurring order of Sales") && header(base.orderId).recurCronExpression == "0 0 6 1 * ?"
         }
     }
 )

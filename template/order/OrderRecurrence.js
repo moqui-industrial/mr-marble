@@ -56,7 +56,8 @@ function of(orderId, orderHeader, kind) {
             sale &&
             orderHeader?.statusId === "OrderApproved" &&
             ec.user.hasPermission("SALES_RECURRENCE_MANAGE"),
-        inPlace: !row && !kind?.quote && (scheduled || !sale)
+        // never on a base of Sales' (marked), which changes through Mantle's services only
+        inPlace: !row && !kind?.quote && orderHeader?.orderPurposeEnumId !== BASE_PURPOSE && (scheduled || !sale)
     }
 }
 
@@ -156,4 +157,19 @@ function agreementOptions(organizationPartyId, customerPartyId) {
     }
 }
 
-;({baseRow, of, repeat, schedule, change, agreementOptions})
+// Marble's own schedule on the order (update#OrderRecur), refused on a base of Sales' recurrence: its schedule, pause and end are
+// Mantle's (store#, change#SalesRecurrence), at its revision
+function inPlace(p) {
+    const order = blank(p.orderId)
+        ? null
+        : ec.entity.find("mantle.order.OrderHeader").condition("orderId", String(p.orderId)).one()
+    if (order?.orderPurposeEnumId === BASE_PURPOSE) {
+        ec.message.addError("Order " + order.orderId + " is a recurring order of Sales: use its Schedule, Pause and End")
+        return null
+    }
+    return ec.resource
+        .script("component://mr-marble/template/order/OrderScreens.js")
+        .generic("mantle.order.OrderServices.update#OrderRecur", p)
+}
+
+;({baseRow, of, repeat, schedule, change, inPlace, agreementOptions})
