@@ -4,9 +4,15 @@
 // ${} and {{ }} as text; a request's pageLocation is ignored, also where the page is not found; the terminal gets a
 // markdown page as one markdown node with its id (it was first source text, then a node with no id, which the terminal
 // client refused: "screen model json: missing field `id`"). One render of each screen in each mode it has a template for.
+// Move or rename and Restore version (plan/MR-Upgrade.md §6.13) post the framework's move#WikiPage and restore#WikiPageVersion
+// as a Marble Work user: a page renamed in its space, a move into a space the user may not change refused, an old version's
+// text back as the newest. The rules are the framework's (WikiServices); here only that the transitions reach them.
 // Run: ./moq test mr-marble --spec WikiPage
 const webroot = "component://webroot/screen/webroot.xml"
 const SPACE = "SPECWTUI"
+// a space only its members change, and a Marble Work user who is none
+const LOCKED = "SPECWRO"
+const WORKER = "SPEC_WIKI_WORK"
 const PAGE_TEXT = "# Spec heading\n\nSpec *markdown* text with {{ 6 * 7 }} and ${ec.user.username}.\n\n[Next page](Page2)\n\n" +
     "<script>alert('spec script')</script>\n"
 // a component file a request names as the page's location; rendered as a template it would show this text of it
@@ -45,6 +51,15 @@ spec({
             call("update#moqui.resource.wiki.WikiSpace", {wikiSpaceId: SPACE,
                 publicPageUrl: "https://help.example.com/${pagePath}?c=${constructor}&u=${ec.user.username}"})
             call("org.moqui.resource.WikiServices.update#WikiPage", {wikiSpaceId: SPACE, pageName: "Page1", pageText: PAGE_TEXT})
+            if (!ec.entity.find("moqui.resource.wiki.WikiSpace").condition("wikiSpaceId", LOCKED).one())
+                call("org.moqui.resource.WikiServices.create#WikiSpace", {wikiSpaceId: LOCKED, description: "Spec locked wiki", restrictUpdate: "Y"})
+            if (!ec.entity.find("moqui.security.UserAccount").condition("userId", WORKER).one()) {
+                call("create#mantle.party.Party", {partyId: WORKER, partyTypeEnumId: "PtyPerson"})
+                call("create#mantle.party.Person", {partyId: WORKER, firstName: "Spec", lastName: "Wiki"})
+                call("create#moqui.security.UserAccount", {userId: WORKER, username: WORKER.toLowerCase(), partyId: WORKER,
+                    currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394", passwordHashType: "SHA"})
+                call("create#moqui.security.UserGroupMember", {userGroupId: "MarbleErpWork", userId: WORKER, fromDate: 0})
+            }
             const page = ec.entity.find("moqui.resource.wiki.WikiPage").condition({wikiSpaceId: SPACE, pagePath: "Page1"}).one()
             // written as rows: the comment service refuses markup, which a comment that came another way (an import) has
             if (!ec.entity.find("mantle.party.communication.WikiPageCommunicationEvent").condition("wikiPageId", page.wikiPageId).count()) {
@@ -76,6 +91,9 @@ feature("the wiki screen shows a page through render#WikiPage, its HTML cleaned 
         /<div v-pre>[\s\S]*\{\{ 6 \* 7 \}\}/.test(output)
         output.includes("${ec.user.username}")
         !output.includes("alert('spec script')")
+        // Move or rename, on a page that is not the space's root; Restore only on an older version
+        output.includes("Move or rename")
+        !output.includes("Restore version")
         // a relative link resolves against the wiki screen's path of this server, not a URL with a host
         /href="\/[^"]*\/wiki\/SPECWTUI\/Page2"/.test(output)
         !output.includes(COMPONENT_TEXT)
@@ -131,5 +149,46 @@ feature("a markdown page reaches the terminal as a markdown node with its id and
         text.includes("Spec html comment kept")
         !text.includes("<p>Spec html")
         !text.includes("alert('spec html')")
+    }
+})
+
+feature("Move or rename renames a page, a move into a space the user may not change is refused, Restore version writes an old text back", {
+    when() {
+        const versions = sys(() => {
+            const first = call("org.moqui.resource.WikiServices.update#WikiPage", {wikiSpaceId: SPACE, pageName: "MoveMe", pageText: "spec first text"})
+            call("org.moqui.resource.WikiServices.update#WikiPage", {wikiSpaceId: SPACE, pageName: "MoveMe", pageText: "spec second text"})
+            return first
+        })
+        const wikiPageId = sys(() => ec.entity.find("moqui.resource.wiki.WikiPage").condition({wikiSpaceId: SPACE, pagePath: "MoveMe"}).one().wikiPageId)
+        login(WORKER.toLowerCase())
+        const wasDisabled = ec.artifactExecution.authzDisabled()
+        ec.artifactExecution.enableAuthz()
+        const post = (transition, parameters) => {
+            const out = ec.screen.makeTest().rootScreen(webroot).render(`apps/marble/Wiki/wiki/${transition}`, parameters, "post")
+            const errors = Array.from(out.errorMessages || []).join(" | ")
+            ec.message.clearErrors()
+            return errors
+        }
+        try {
+            const refused = post("movePage", {wikiPageId, toWikiSpaceId: LOCKED, toPageName: "Taken"})
+            const afterRefused = sys(() => ec.entity.find("moqui.resource.wiki.WikiPage").condition("wikiPageId", wikiPageId).useCache(false).one())
+            const renamed = post("movePage", {wikiPageId, toWikiSpaceId: SPACE, toPageName: "Renamed", versionNote: "spec rename"})
+            const afterRename = sys(() => ec.entity.find("moqui.resource.wiki.WikiPage").condition("wikiPageId", wikiPageId).useCache(false).one())
+            const restored = post("restoreVersion", {wikiPageId, versionName: versions.versionName})
+            const text = sys(() => call("org.moqui.resource.WikiServices.get#WikiPageInfo", {wikiPageId}).pageReference.getText())
+            return {refused, afterRefused: afterRefused.wikiSpaceId + "/" + afterRefused.pagePath, renamed,
+                afterRename: afterRename.wikiSpaceId + "/" + afterRename.pagePath, restored, text}
+        } finally {
+            if (wasDisabled) ec.artifactExecution.disableAuthz()
+            login("john.doe")
+        }
+    },
+    then({refused, afterRefused, renamed, afterRename, restored, text}) {
+        refused != ""
+        afterRefused == SPACE + "/MoveMe"
+        renamed == ""
+        afterRename == SPACE + "/Renamed"
+        restored == ""
+        text == "spec first text"
     }
 })

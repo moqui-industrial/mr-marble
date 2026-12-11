@@ -38,6 +38,22 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
     </transition>
 
+    <!-- Move and rename (plan/MR-Upgrade.md §6.13): the framework's move#WikiPage, with its child pages, files and history, to
+        another parent or space and name; it checks that the user may change the page and the target space, refuses the root
+        page and leaves an alias at the old path. The form's fields only; the page opens at its new place. -->
+    <transition name="movePage">
+        <service-call name="org.moqui.resource.WikiServices.move#WikiPage" in-map="{wikiPageId:wikiPageId,
+                toWikiSpaceId:toWikiSpaceId || null, toParentPath:toParentPath || null, toPageName:toPageName || null,
+                versionNote:versionNote || null}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <!-- Restore a version: its text written back as the newest version (restore#WikiPageVersion through update#WikiPage, which
+        checks that the user may change the page), so nothing in the history is lost -->
+    <transition name="restoreVersion">
+        <service-call name="org.moqui.resource.WikiServices.restore#WikiPageVersion" in-map="{wikiPageId:wikiPageId,
+                versionName:versionName, versionNote:versionNote || null}"/>
+        <actions><set field="versionName" from="null"/></actions>
+        <default-response url="."/><error-response url="."/></transition>
+
     <transition name="uploadAttachment"><service-call name="org.moqui.resource.WikiServices.upload#WikiPageAttachment"/>
         <default-response url="."/></transition>
     <transition name="deleteAttachment"><service-call name="org.moqui.resource.WikiServices.delete#WikiPageAttachment"/>
@@ -280,8 +296,31 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="setPublishedVersion" text="Publish Version ${versionName.substring(0, 12)}"
                       condition="versionName &amp;&amp; versionName != publishedVersionName"
                       parameter-map="{wikiPageId:wikiPageId, publishedVersionName:versionName}"/>
-                <link url="editPage" text="Edit" link-type="anchor-button" icon="fa fa-pencil">
+                <link url="editPage" text="Edit" link-type="anchor-button" icon="fa fa-pencil" shortcut="E">
                     <parameter name="wikiSpaceId"/><parameter name="pagePath"/></link>
+                <!-- an older version on screen: its text back as the newest version -->
+                <link url="restoreVersion" text="Restore version ${versionName?.substring(0, 12)}" link-type="hidden-form" shortcut="V"
+                        condition="wikiPageId &amp;&amp; versionName &amp;&amp; currentVersionName &amp;&amp; versionName != currentVersionName"
+                        parameter-map="{wikiPageId:wikiPageId, versionName:versionName}"/>
+                <!-- not the space's root page, which move#WikiPage refuses -->
+                <container-dialog id="MovePageDialog" button-text="Move or rename" shortcut="M" condition="wikiPageId &amp;&amp; pagePath">
+                    <form-single name="MovePage" transition="movePage">
+                        <field name="wikiPageId"><default-field><hidden/></default-field></field>
+                        <field name="pagePath"><default-field title="From"><display/></default-field></field>
+                        <field name="toWikiSpaceId" from="wikiSpaceId"><default-field title="To space"><drop-down>
+                            <list-options list="ec.service.sync().name('org.moqui.resource.WikiServices.get#UserWikiSpaces').call().wikiSpaceAndUserList"
+                                    key="${wikiSpaceId}" text="${wikiSpaceId}: ${description || ''}"/>
+                        </drop-down></default-field></field>
+                        <field name="toParentPath" from="parentPath"><default-field title="Under page">
+                            <drop-down allow-empty="true"><dynamic-options transition="getSpacePages" server-search="true" min-length="0"
+                                    parameter-map="{wikiSpaceId:null, wikiPageId:null, pagePath:null, currentPagePath:pagePath, parentPath:null, valueUsePath:'true'}">
+                                <depends-on field="toWikiSpaceId" parameter="wikiSpaceId"/></dynamic-options></drop-down>
+                        </default-field></field>
+                        <field name="toPageName" from="pageName"><default-field title="Name"><text-line size="40"/></default-field></field>
+                        <field name="versionNote"><default-field title="Note"><text-line size="60"/></default-field></field>
+                        <field name="submitButton"><default-field title="Move"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
                 <container-dialog id="AddPageDialog" button-text="Add Page">
                     <form-single name="AddPageForm" transition="createPage">
                         <field name="wikiSpaceId"><default-field><hidden/></default-field></field>

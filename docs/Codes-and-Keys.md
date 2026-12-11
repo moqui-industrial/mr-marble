@@ -86,7 +86,7 @@ One letter is one action, the same on every record that has it. These letters me
 | `w` | Receive | Receive (order), Receive all (receipt), Open receipt (Receive Purchase) |
 | `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview), Commit (a bank statement import) |
 | `R` | Reverse | Reverse (transaction), Refund (payment), Credit memo (invoice) |
-| `E` | Edit | Edit (quote, asset, facility, BOM, run, task, shipment header, agreement), Schedule (recurring order), Correct description (posted transaction) |
+| `E` | Edit | Edit (quote, asset, facility, BOM, run, task, shipment header, agreement, wiki page), Schedule (recurring order), Correct description (posted transaction) |
 | `L` | Add line | Add line (invoice, transaction, budget), Add item (agreement) |
 | `J` | Adjust | Adjust (invoice), Adjust stock (asset) |
 | `y` | Clone | Clone (order, product, store, task, project), Renew (agreement: a dated copy) |
@@ -108,12 +108,12 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `H` | Add party (agreement), Ask for release (a held bill) | Change holder (asset) | | |
 | `I` | Assign to organization (GL account) | New meter reading (asset) | | Reassign (task) |
 | `K` | Confirm (payment cleared), Acknowledgement (purchase order, the supplier's) | Refresh tracking (shipment) | | |
-| `M` | Resend confirmation (order) | Short pick (shipment) | | Move to project (task) |
+| `M` | Resend confirmation (order) | Short pick (shipment) | | Move to project (task), Move or rename (wiki page) |
 | `O` | Decide exception (return) | | | |
 | `P` | Place (order), Propose (quote), Post (transaction), Make now (recurring order: the due order, where Place never shows) | New run (BOM) | | |
 | `Q` | Revise (budget) | | | To request (task) |
 | `T` | Terms (supplier), Credit limit (customer), Add term (agreement) | TX entries (asset) | | Make task (request) |
-| `V` | Void (payment) | Validate (BOM), Preview Picklists | | |
+| `V` | Void (payment) | Validate (BOM), Preview Picklists | | Restore version (wiki page) |
 | `W` | Apply to the original (credit memo) | Weigh (pack) | | Clock in (task) |
 | `Y` | Record payment (invoice) | Record delivery (shipment) | | |
 
