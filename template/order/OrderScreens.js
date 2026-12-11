@@ -96,6 +96,24 @@ function orderAccess(parts, orderHeader) {
     return {edit: all("edit"), approve: all("approve"), act: all("act"), byPart}
 }
 
+// Whether the user may receive a purchase order part from Order Detail (Receive, the user's call of Dec 11, 2026,
+// plan/impl-d11-paths.md): Mantle's ensure#PurchaseReceipt takes STOCK_RECEIVE or PURCHASE_ORDER_EDIT, and Receive opens
+// Stock's Receive Purchase, so the user must also open the Shipment screens by their own grants (isPermittedOwn, as the home
+// asks of an area: Order Detail runs under the Order screens' inheritable grant, which a plain isPermitted would inherit), or
+// hold the whole app (full access, its deprecated twin, ADMIN). A buyer without the Shipment screens is not offered a button
+// that leads to a refused screen.
+function mayReceivePurchase() {
+    if (!holdsAny(["STOCK_RECEIVE", "PURCHASE_ORDER_EDIT"])) return false
+    if (["ADMIN", "MarbleErpFull", "MarbleErpAdmin"].some(group => ec.user.isInGroup(group))) return true
+    return (
+        ec.artifactExecution.isPermittedOwn(
+            "component://mr-marble/screen/SimpleScreens/Shipment.xml",
+            "AT_XML_SCREEN",
+            "view"
+        ) === true
+    )
+}
+
 // Whether the user places a Manual hold: on an order, as hold#Order decides it (PurchaseOrders.js manualHoldAllowed:
 // ORDER_APPROVE, or the approver of each part's side); with none (a list's selection, kind.any), any approver, Mantle checking
 // each order
@@ -724,6 +742,7 @@ function shipmentsOf(orderId) {
     band,
     partAccess,
     orderAccess,
+    mayReceivePurchase,
     holdTypes,
     openHolds,
     priceFrom,

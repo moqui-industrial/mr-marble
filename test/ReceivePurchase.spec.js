@@ -6,6 +6,11 @@
 // (template/shipment/ShipmentShip.xml). The rules are Mantle's (mr-mantle test/shipment/WarehouseReceiving,
 // WarehouseShipping); this checks the screens' wiring. Adjust Stock previews again after a stale post, and Receive Purchase
 // does not show another organization's order. Artifact authorization is on for the user's requests.
+// The receive and bill paths (Dec 11, plan/impl-d11-paths.md): Stock lists the order among its purchase orders to receive (the
+// POs to receive queue of Find Shipment, another organization's left out) and may Receive from Order Detail, a buyer without
+// the Shipment screens may not; once received, the order leaves the list, and a Money user bills the delivered receipt from
+// Accounting (Find Invoice's Bill a receipt), which then leaves Received, not billed; another organization's receipt is not
+// found. The organization bills receipts by hand (receiptInvoiceSelfBilledOnly), so the delivery does not bill it.
 // Run: ./moq test mr-marble --spec ReceivePurchase
 const webroot = "component://webroot/screen/webroot.xml"
 const ORG = "SPEC_RP_ORG",
@@ -13,7 +18,9 @@ const ORG = "SPEC_RP_ORG",
     CUSTOMER = "SPEC_RP_CUST",
     FACILITY = "SPEC_RP_FAC",
     PRODUCT = "SPEC_RP_P1",
-    STOCK = "SPEC_RP_STOCK"
+    STOCK = "SPEC_RP_STOCK",
+    BUY = "SPEC_RP_BUY",
+    MONEY = "SPEC_RP_MONEY"
 const since = "2000-01-01T00:00:00Z"
 const state = {}
 
@@ -37,8 +44,9 @@ const serve = (name, values) => system(() => ec.service.sync().name(name).parame
 const rows = (entity, conditions) => system(() => Array.from(ec.entity.find(entity).condition(conditions).useCache(false).list()))
 const sum = (list, field) => list.reduce((total, row) => total + Number(String(row[field] ?? 0)), 0)
 // as the stock user with artifact authorization on
-function asStock(run) {
-    login(STOCK.toLowerCase())
+const asStock = run => asUser(STOCK, run)
+function asUser(userId, run) {
+    login(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -89,20 +97,37 @@ spec({
             })
             make("mantle.party.Party", {partyId: STOCK, partyTypeEnumId: "PtyPerson"})
             make("mantle.party.Person", {partyId: STOCK, firstName: "Spec", lastName: "Stock"})
-            make("moqui.security.UserAccount", {
-                userId: STOCK,
-                username: STOCK.toLowerCase(),
-                partyId: STOCK,
-                currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
-                passwordHashType: "SHA"
-            })
-            make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpStock", userId: STOCK, fromDate: since})
-            make("mantle.party.PartyRelationship", {
-                fromPartyId: STOCK,
-                toPartyId: ORG,
-                relationshipTypeEnumId: "PrtAgent",
-                toRoleTypeId: "OrgInternal",
-                fromDate: since
+            // a stock, a buy and a money user of the organization, each in its group alone
+            for (const [userId, userGroupId] of [
+                [STOCK, "MarbleErpStock"],
+                [BUY, "MarbleErpBuy"],
+                [MONEY, "MarbleErpMoney"]
+            ]) {
+                if (userId !== STOCK) {
+                    make("mantle.party.Party", {partyId: userId, partyTypeEnumId: "PtyPerson"})
+                    make("mantle.party.Person", {partyId: userId, firstName: "Spec", lastName: userId})
+                }
+                make("moqui.security.UserAccount", {
+                    userId,
+                    username: userId.toLowerCase(),
+                    partyId: userId,
+                    currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+                    passwordHashType: "SHA"
+                })
+                make("moqui.security.UserGroupMember", {userGroupId, userId, fromDate: since})
+                make("mantle.party.PartyRelationship", {
+                    fromPartyId: userId,
+                    toPartyId: ORG,
+                    relationshipTypeEnumId: "PrtAgent",
+                    toRoleTypeId: "OrgInternal",
+                    fromDate: since
+                })
+            }
+            // the organization bills its receipts by hand: the delivery leaves the receipt to bill
+            make("mantle.ledger.config.PartyAcctgPreference", {
+                organizationPartyId: ORG,
+                baseCurrencyUomId: "USD",
+                receiptInvoiceSelfBilledOnly: "Y"
             })
             // an approved purchase order of five
             const created = serve("mantle.order.OrderServices.create#Order", {
@@ -155,16 +180,56 @@ spec({
                 vendorPartyId: SUPPLIER,
                 customerPartyId: "SPEC_RP_OTHER"
             })
+            // with a line of two, one received on a delivered receipt not billed
+            make("mantle.order.OrderItem", {
+                orderId: "SPEC_RP_OTHER_PO",
+                orderItemSeqId: "01",
+                orderPartSeqId: "01",
+                itemTypeEnumId: "ItemInventory",
+                productId: PRODUCT,
+                quantity: 2,
+                unitAmount: 4
+            })
+            make("mantle.shipment.Shipment", {
+                shipmentId: "SPEC_RP_OTHER_RCPT",
+                shipmentTypeEnumId: "ShpTpPurchase",
+                statusId: "ShipDelivered",
+                fromPartyId: SUPPLIER,
+                toPartyId: "SPEC_RP_OTHER"
+            })
+            make("mantle.product.receipt.AssetReceipt", {
+                assetReceiptId: "SPEC_RP_OTHER_AR",
+                shipmentId: "SPEC_RP_OTHER_RCPT",
+                orderId: "SPEC_RP_OTHER_PO",
+                orderItemSeqId: "01",
+                productId: PRODUCT,
+                quantityAccepted: 1,
+                receivedDate: ec.user.nowTimestamp
+            })
         })
     }
 })
 
+// Stock's purchase orders to receive (ShipmentQueues.receiveFind, the list's find and Find Shipment's queue alike) and Order
+// Detail's Receive (OrderScreens.mayReceivePurchase): read as each user under the area's screen (its grant and entity
+// filters), no render
+const shipmentQueues = () => ec.resource.script("component://mr-marble/template/shipment/ShipmentQueues.js")
+const underArea = (area, run) =>
+    ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/" + area + ".xml", run)
+const toReceive = () =>
+    underArea("Shipment", () =>
+        Array.from(shipmentQueues().receiveFind().list()).map(row => row.orderId + ":" + row.orderPartSeqId)
+    )
 feature(
-    "a stock user receives a purchase order: the receipt opened from the order, a line, an over-receipt refused, the rest as expected",
+    "a stock user lists the order to receive (not another organization's) and receives it: the receipt opened from the order, a line, an over-receipt refused, the rest as expected, the order no longer listed",
     {
         when() {
             return asStock(() => {
                 const opened = post("Shipment/ReceivePurchase/ensureReceipt", {orderId: state.orderId, orderPartSeqId: "01"})
+                // Stock's purchase orders to receive (the request set the user's organizations and facilities) and Order
+                // Detail's Receive, before anything is received
+                const listed = toReceive()
+                const mayReceive = ec.resource.script("component://mr-marble/template/order/OrderScreens.js").mayReceivePurchase()
                 const shipmentId = rows("mantle.shipment.ShipmentItemSource", {orderId: state.orderId})[0]?.shipmentId
                 state.shipmentId = shipmentId
                 const line = post("Shipment/ShipmentDetail/receiveLine", {
@@ -190,9 +255,13 @@ feature(
                 const renderErrors = Array.from(out.errorMessages || []).join(" | ")
                 ec.message.clearErrors()
                 const all = post("Shipment/ShipmentDetail/receiveAll", {shipmentId, operationKey: "spec-rp-3"})
+                const listedAfter = toReceive()
                 const accepted = sum(rows("mantle.product.receipt.AssetReceipt", {shipmentId}), "quantityAccepted")
                 const status = rows("mantle.shipment.Shipment", {shipmentId})[0]?.statusId
                 return {
+                    listed,
+                    listedAfter,
+                    mayReceive,
                     opened,
                     shipmentId,
                     line,
@@ -207,7 +276,25 @@ feature(
                 }
             })
         },
-        then({opened, shipmentId, line, afterLine, over, afterOver, renderErrors, output, all, accepted, status}) {
+        then({
+            listed,
+            listedAfter,
+            mayReceive,
+            opened,
+            shipmentId,
+            line,
+            afterLine,
+            over,
+            afterOver,
+            renderErrors,
+            output,
+            all,
+            accepted,
+            status
+        }) {
+            listed.includes(state.orderId + ":01")
+            !listed.includes("SPEC_RP_OTHER_PO:01")
+            mayReceive == true
             opened == ""
             !!shipmentId
             line == ""
@@ -223,9 +310,63 @@ feature(
             all == ""
             accepted == 5
             status == "ShipDelivered"
+            !listedAfter.includes(state.orderId + ":01")
         }
     }
 )
+
+// The receipt the first feature delivered: a buyer is not offered Receive, and a Money user bills the receipt from Find
+// Invoice (billReceipt, create#InvoiceFromSource of the receipt), opening the bill; a second bill (the receipt no longer
+// listed) and another organization's receipt are refused
+const accountQueues = () => ec.resource.script("component://mr-marble/template/account/AccountQueues.js")
+const toBill = () => underArea("Accounting", () => Array.from(accountQueues().receiptFind().list()).map(row => row.shipmentId))
+feature("a buyer may not Receive, and Money bills the delivered receipt from Accounting, once, its own only", {
+    when() {
+        const buyMayReceive = asUser(BUY, () =>
+            ec.resource.script("component://mr-marble/template/order/OrderScreens.js").mayReceivePurchase()
+        )
+        return asUser(MONEY, () => {
+            const before = toBill()
+            const bill = parameters =>
+                ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .render("apps/marble/Accounting/Invoice/FindInvoice/billReceipt", parameters, "post")
+            const out = bill({shipmentId: state.shipmentId, operationKey: "spec-rp-bill-1"})
+            const billed = {
+                errors:
+                    Array.from(out.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : ""),
+                location: String(out.header("Location") ?? "")
+            }
+            ec.message.clearErrors()
+            const invoiceIds = [
+                ...new Set(rows("mantle.product.receipt.AssetReceipt", {shipmentId: state.shipmentId}).map(row => row.invoiceId))
+            ]
+            const invoice = invoiceIds[0] ? rows("mantle.account.invoice.Invoice", {invoiceId: invoiceIds[0]})[0] : null
+            const again = post("Accounting/Invoice/FindInvoice/billReceipt", {
+                shipmentId: state.shipmentId,
+                operationKey: "spec-rp-bill-2"
+            })
+            const other = post("Accounting/Invoice/FindInvoice/billReceipt", {
+                shipmentId: "SPEC_RP_OTHER_RCPT",
+                operationKey: "spec-rp-bill-3"
+            })
+            const otherAfter = rows("mantle.product.receipt.AssetReceipt", {assetReceiptId: "SPEC_RP_OTHER_AR"})[0]?.invoiceId
+            return {buyMayReceive, before, billed, invoiceIds, invoice, again, other, otherAfter}
+        })
+    },
+    then({buyMayReceive, before, billed, invoiceIds, invoice, again, other, otherAfter}) {
+        buyMayReceive == false
+        before.includes(state.shipmentId)
+        billed.errors == ""
+        invoiceIds.length == 1 && !!invoiceIds[0]
+        invoice.fromPartyId == SUPPLIER && invoice.toPartyId == ORG
+        billed.location.includes("EditInvoice") && billed.location.includes(invoiceIds[0])
+        again.includes("not a delivered receipt with stock to bill")
+        other.includes("not a delivered receipt with stock to bill")
+        otherAfter == null
+    }
+})
 
 feature("a sales shipment that is not ready is refused Ship with each blocker named, and stays packed", {
     when() {

@@ -43,4 +43,55 @@ along with this software (see the LICENSE.md file). If not, see
         <alias name="receivedQuantity" entity-alias="ASR" field="quantityAccepted" function="sum"/>
         <alias name="billedQuantity" entity-alias="OIB" field="quantity" function="sum"/>
     </view-entity>
+
+    <!-- Stock's purchase orders to receive (Shipment/PurchasesToReceive.xml, template/shipment/ShipmentQueues.js, plan/impl-d11-paths.md):
+        a product line of an order part with the part's status, parties and facility, and the quantity accepted on it by its
+        receipts, summed in a sub-select, so a condition compares the ordered and the received quantity of each line and the
+        order parts with a line still to receive are found, and counted, in one query. -->
+    <view-entity entity-name="OrderItemReceiving" package="marble.order">
+        <member-entity entity-alias="OITM" entity-name="mantle.order.OrderItem"/>
+        <member-entity entity-alias="OPRT" entity-name="mantle.order.OrderPart" join-from-alias="OITM">
+            <key-map field-name="orderId"/><key-map field-name="orderPartSeqId"/></member-entity>
+        <member-entity entity-alias="OHDR" entity-name="mantle.order.OrderHeader" join-from-alias="OITM">
+            <key-map field-name="orderId"/></member-entity>
+        <member-entity entity-alias="ASR" entity-name="mantle.product.receipt.AssetReceipt" join-from-alias="OITM" join-optional="true" sub-select="true">
+            <key-map field-name="orderId"/><key-map field-name="orderItemSeqId"/></member-entity>
+        <alias name="orderId" entity-alias="OITM"/>
+        <alias name="orderPartSeqId" entity-alias="OITM"/>
+        <alias name="orderItemSeqId" entity-alias="OITM"/>
+        <alias name="productId" entity-alias="OITM"/>
+        <alias name="quantity" entity-alias="OITM"/>
+        <alias name="placedDate" entity-alias="OHDR"/>
+        <alias name="partStatusId" entity-alias="OPRT" field="statusId"/>
+        <alias name="vendorPartyId" entity-alias="OPRT"/>
+        <alias name="customerPartyId" entity-alias="OPRT"/>
+        <alias name="facilityId" entity-alias="OPRT"/>
+        <alias name="estimatedDeliveryDate" entity-alias="OPRT"/>
+        <alias name="receivedQuantity" entity-alias="ASR" field="quantityAccepted" function="sum"/>
+    </view-entity>
+
+    <!-- Money's receipts not billed (Accounting/Invoice/ReceiptsToBill.xml, Find Invoice's Bill a receipt, plan/impl-d11-paths.md):
+        a purchase receipt with stock accepted on it and not yet billed (AssetReceipt.invoiceId, as Shipment Detail's Draft
+        bill and Mantle's create#InvoiceFromSource read it), one row a receipt line; a find selects the receipt's fields distinct, one row a receipt and its
+        order part (a purchase receipt is one part's, ensure#PurchaseReceipt). No aggregate alias: a count of a grouped view
+        counts one row. -->
+    <view-entity entity-name="ReceiptNotBilled" package="marble.order">
+        <member-entity entity-alias="SHP" entity-name="mantle.shipment.Shipment"/>
+        <member-entity entity-alias="ASR" entity-name="mantle.product.receipt.AssetReceipt" join-from-alias="SHP">
+            <key-map field-name="shipmentId"/></member-entity>
+        <member-entity entity-alias="OITM" entity-name="mantle.order.OrderItem" join-from-alias="ASR">
+            <key-map field-name="orderId"/><key-map field-name="orderItemSeqId"/></member-entity>
+        <alias name="shipmentId" entity-alias="SHP"/>
+        <alias name="shipmentTypeEnumId" entity-alias="SHP"/>
+        <alias name="statusId" entity-alias="SHP"/>
+        <alias name="fromPartyId" entity-alias="SHP"/>
+        <alias name="toPartyId" entity-alias="SHP"/>
+        <alias name="orderId" entity-alias="ASR"/>
+        <alias name="orderPartSeqId" entity-alias="OITM"/>
+        <entity-condition>
+            <econdition entity-alias="SHP" field-name="shipmentTypeEnumId" value="ShpTpPurchase"/>
+            <econdition entity-alias="ASR" field-name="invoiceId" operator="is-null"/>
+            <econdition entity-alias="ASR" field-name="quantityAccepted" operator="greater" value="0"/>
+        </entity-condition>
+    </view-entity>
 </entities>

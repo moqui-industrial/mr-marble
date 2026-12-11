@@ -343,6 +343,8 @@ along with this software (see the LICENSE.md file). If not, see
             and the lines'), the approve permission the approvals -->
         <set field="orderAccess" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').orderAccess(orderPartList, orderHeader)"/>
         <set field="mayEdit" from="orderAccess.edit"/>
+        <!-- Receive: Mantle's permission and Stock's Receive Purchase screen by the user's own grants (OrderScreens.mayReceivePurchase) -->
+        <set field="mayReceive" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').mayReceivePurchase()"/>
         <set field="mayAct" from="orderAccess.act"/>
         <set field="canApprove" from="orderAccess.approve"/>
         <set field="orderEditable" from="orderEditable &amp;&amp; mayEdit"/>
@@ -593,10 +595,11 @@ along with this software (see the LICENSE.md file). If not, see
                             parameter-map="{orderPartSeqId:makePartSeqId}"
                             condition="makePartAct &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0 &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; ['OrderApproved', 'OrderSent'].includes(orderStatusId)"/>
                     <!-- Receive and Return… by the permission Mantle asks of each (ensure#PurchaseReceipt: STOCK_RECEIVE or
-                        PURCHASE_ORDER_EDIT; submit#CustomerReturn: SUPPORT_CASE_EDIT or RETURN_AUTHORIZE) -->
-                    <link url="receivePurchase" text="Receive${makePartText}" shortcut="w"
+                        PURCHASE_ORDER_EDIT; submit#CustomerReturn: SUPPORT_CASE_EDIT or RETURN_AUTHORIZE); Receive also only to a
+                        user who opens Stock's Receive Purchase (mayReceive) -->
+                    <link url="receivePurchase" text="Receive${makePartText}" shortcut="w" link-type="anchor-button"
                             parameter-map="{orderId:orderId, orderPartSeqId:makePartSeqId}"
-                            condition="(ec.user.hasPermission('STOCK_RECEIVE') || ec.user.hasPermission('PURCHASE_ORDER_EDIT')) &amp;&amp; makePartInfo.isCustomerInternalOrg &amp;&amp; !makePartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent'].includes(makePartInfo.orderPart.statusId) &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0"/>
+                            condition="mayReceive &amp;&amp; makePartInfo.isCustomerInternalOrg &amp;&amp; !makePartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent'].includes(makePartInfo.orderPart.statusId) &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0"/>
                     <link url="newReturn" text="Return${makePartText}…" parameter-map="{orderId:orderId, orderPartSeqId:makePartSeqId}"
                             condition="!recurrence.row &amp;&amp; (ec.user.hasPermission('SUPPORT_CASE_EDIT') || ec.user.hasPermission('RETURN_AUTHORIZE')) &amp;&amp; makePartInfo.isVendorInternalOrg &amp;&amp; !makePartInfo.isCustomerInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(makePartInfo.orderPart.statusId)"/>
                 </widgets></section-iterate>

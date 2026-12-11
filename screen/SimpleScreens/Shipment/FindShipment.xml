@@ -36,6 +36,8 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="../ShipmentDetail"><parameter name="shipmentId"/></default-response>
         <error-response url="."/>
     </transition>
+    <!-- Stock's purchase orders to receive, a queue of its own list (template/shipment/ShipmentQueues.js receiveFind) -->
+    <transition name="purchasesToReceive"><default-response url="../PurchasesToReceive"/></transition>
     <transition name="packShipmentScreen"><default-response url="//${appRoot}/Shipping/PackShipment"/></transition>
     <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
     <transition name="picklistDetail"><default-response url="//${appRoot}/Shipping/Picklist/PicklistDetail"/></transition>
@@ -129,10 +131,11 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- one line: the queues, then the quick filter, New and tracking (MR-Upgrade §5.3) -->
         <container-row id="ShipmentListHead"><row-col lg="8" md="7">
             <container id="ShipmentQueues" style="row items-center">
+                <!-- a queue of another list (POs to receive) opens its own screen (queue.url) -->
                 <section-iterate name="ShipmentQueueLinks" list="queueLinks" entry="queue"><widgets>
-                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                    <link url="${queue.url}" text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
                             btn-type="primary" condition="queue.active"/>
-                    <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
+                    <link url="${queue.url}" text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
                             btn-type="default" condition="!queue.active"/>
                 </widgets></section-iterate>
             </container>

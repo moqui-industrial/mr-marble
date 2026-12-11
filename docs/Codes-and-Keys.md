@@ -126,7 +126,8 @@ The keys a client keeps for itself are never an action's: `c`, `e`, `f`, `g`, `j
 ## Lists
 
 A list opens one line a row, with its queues above it (To approve, Held, Unpaid, Overdue, ...) and a quick filter
-beside New that takes an id, a reference or a party's name.
+beside New that takes an id, a reference or a party's name. A queue may open a list of its own: Find Shipment's POs to
+receive lists the purchase orders still to receive, and Find Invoice's Received, not billed the receipts to bill.
 
 | Keys | On a focused row (browser and terminal) |
 | --- | --- |

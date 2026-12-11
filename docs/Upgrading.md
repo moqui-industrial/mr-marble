@@ -129,8 +129,11 @@ already had:
   `PEOPLE_TEAM_VIEW`, `PEOPLE_REQUEST_APPROVE`); only Full holds `PEOPLE_EXPENSE_MANAGE`, every claim of its organizations.
   These are in the seed file `ZmeMarbleErpSetupPermissionData.xml`.
 - **A package's delivery** recorded for a whole shipment no longer overwrites a package already delivered.
-- The new queues (recurring orders, unacknowledged purchase orders, expired and expiring lots and stock) are seed-initial:
-  load the two presets files as above.
+- **Receiving and bills (Dec 11)**: Order Detail's Receive shows only to a user who also opens the Shipment screens (a buyer
+  without them no longer gets a button to a refused screen); Stock reaches Receive Purchase from Find Shipment's POs to
+  receive, and Money bills a delivered receipt from Find Invoice (Bill a receipt, Received, not billed).
+- The new queues (recurring orders, unacknowledged purchase orders, expired and expiring lots and stock, POs to receive,
+  received and not billed) are seed-initial: load the two presets files as above.
 
 ## Retired header parts
 

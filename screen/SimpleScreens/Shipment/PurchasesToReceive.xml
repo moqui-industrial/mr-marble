@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Stock's purchase orders to receive (the user's call of Dec 11, 2026, plan/impl-d11-paths.md): Find Shipment's "POs to
+    receive" queue (the saved find MARBLE_SHP_RECEIVE) opens this list of the approved or sent purchase order parts with a
+    line still to receive, in the user's organizations and facilities (template/shipment/ShipmentQueues.js receiveCondition),
+    one line an order part; each opens Receive Purchase for its part, whose Start receipt (Enter) opens the receipt on Shipment
+    Detail. Stock reaches receiving from its own screens: it holds no Order screens. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="POs to receive" default-menu-include="false">
+
+    <transition name="receivePurchase"><default-response url="../ReceivePurchase"/></transition>
+    <transition name="findShipment"><default-response url="../FindShipment"/></transition>
+    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
+    <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
+
+    <actions>
+        <script>
+            receiveListCondition = ec.resource.script('component://mr-marble/template/shipment/ShipmentQueues.js').receiveCondition({quickFilter})
+        </script>
+    </actions>
+    <widgets>
+        <!-- one line: back to the shipments, then the quick filter (MR-Upgrade §5.3) -->
+        <container-row id="ReceiveListHead"><row-col lg="8" md="7">
+            <container id="ReceiveListTitle" style="row items-center q-gutter-x-sm">
+                <label text="Purchase orders to receive" type="h6"/>
+                <link url="findShipment" text="Shipments" btn-type="default"/>
+            </container>
+        </row-col><row-col lg="4" md="5" style="text-right">
+            <container id="ReceiveListTools" style="row items-center no-wrap q-gutter-x-sm">
+                <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
+                    <field name="quickFilter"><default-field title="Order or supplier" tooltip="Order id or supplier"><text-line size="24"/></default-field></field>
+                    <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+            </container>
+        </row-col></container-row>
+
+        <!-- One line an order part, the oldest expected first; Enter (row-open-field) and the order's link open Receive Purchase -->
+        <form-list name="ReceiveList" list="receiveList" skip-form="true" header-dialog="true" saved-finds="true"
+                row-open-field="orderId">
+            <entity-find entity-name="marble.order.OrderItemReceiving" list="receiveList" distinct="true">
+                <search-form-inputs default-order-by="estimatedDeliveryDate,orderId,orderPartSeqId"/>
+                <!-- the statuses, the lines still to receive and the user's scope (ShipmentQueues.receiveCondition) -->
+                <econdition-object field="receiveListCondition"/>
+                <select-field field-name="orderId,orderPartSeqId,vendorPartyId,customerPartyId,facilityId,partStatusId,placedDate,estimatedDeliveryDate"/>
+            </entity-find>
+            <field name="orderId">
+                <header-field title="Order" show-order-by="true"><text-find size="10" hide-options="true"/></header-field>
+                <default-field title="Order"><link url="receivePurchase" text="${orderId}:${orderPartSeqId}" link-type="anchor"
+                        parameter-map="{orderId:orderId, orderPartSeqId:orderPartSeqId}"/></default-field>
+            </field>
+            <field name="orderPartSeqId"><default-field><hidden/></default-field></field>
+            <field name="vendorPartyId"><header-field title="Supplier"><drop-down allow-empty="true">
+                    <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field>
+                <default-field title="Supplier"><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
+            <field name="facilityId"><header-field title="Facility"><drop-down allow-empty="true">
+                    <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down></header-field>
+                <default-field title="Facility"><display-entity entity-name="mantle.facility.Facility" text="FacilityNameTemplate"/></default-field></field>
+            <field name="partStatusId"><default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+            <field name="estimatedDeliveryDate"><header-field title="Expected" show-order-by="true"><date-period/></header-field>
+                <default-field title="Expected"><display format="yyyy-MM-dd"/></default-field></field>
+            <field name="placedDate"><header-field title="Placed" show-order-by="true"/>
+                <default-field title="Placed"><display format="yyyy-MM-dd"/></default-field></field>
+            <field name="customerPartyId"><default-field title="Organization">
+                <display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
+            <field name="receive"><default-field title=""><link url="receivePurchase" text="Receive" link-type="anchor-button"
+                    parameter-map="{orderId:orderId, orderPartSeqId:orderPartSeqId}"/></default-field></field>
+            <field name="findButton"><header-field title="Find"><submit/></header-field></field>
+        </form-list>
+    </widgets>
+</screen>
