@@ -25,8 +25,6 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="updateReturnItem"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
-        <set field="itemRefusal" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').sideRefusal(itemReturnHeader, 'change return ' + returnId)"/>
-        <if condition="itemRefusal"><return error="true" message="${itemRefusal}"/></if>
         <!-- a customer return's lines change only while it is open, through save#ReturnItem -->
         <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
                 .customerReturn(itemReturnHeader) &amp;&amp; !ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
@@ -43,8 +41,6 @@ along with this software (see the LICENSE.md file). If not, see
     </actions><default-response url="."/></transition>
     <transition name="deleteReturnItem"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
-        <set field="itemRefusal" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').sideRefusal(itemReturnHeader, 'change return ' + returnId)"/>
-        <if condition="itemRefusal"><return error="true" message="${itemRefusal}"/></if>
         <!-- a customer return's lines change only while it is open, through save#ReturnItem -->
         <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
                 .customerReturn(itemReturnHeader) &amp;&amp; !ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
@@ -59,26 +55,15 @@ along with this software (see the LICENSE.md file). If not, see
         </else></if>
     </actions><default-response url="."/></transition>
 
-    <!-- Mantle's legacy responses, receipt and return shipment ask no one: they are the return's side's, as its lines are -->
-    <transition name="processReturnItemResponses"><actions>
-        <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
-        <set field="itemRefusal" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').sideRefusal(itemReturnHeader, 'change return ' + returnId)"/>
-        <if condition="itemRefusal"><return error="true" message="${itemRefusal}"/></if>
-        <service-call name="mantle.order.ReturnServices.process#ReturnItemResponses" in-map="context"/>
-    </actions><default-response url="."/></transition>
-    <transition name="receiveReturnWithoutShipment"><actions>
-        <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
-        <set field="itemRefusal" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').sideRefusal(itemReturnHeader, 'change return ' + returnId)"/>
-        <if condition="itemRefusal"><return error="true" message="${itemRefusal}"/></if>
-        <service-call name="mantle.order.ReturnServices.receive#ReturnWithoutShipment" in-map="context"/>
-    </actions><default-response url="."/></transition>
+    <!-- the legacy responses, receipt and return shipment are the return's side's, as its lines are (Mantle's
+        ReturnHeaders.js requirePersonWrite) -->
+    <transition name="processReturnItemResponses"><service-call name="mantle.order.ReturnServices.process#ReturnItemResponses"/>
+        <default-response url="."/></transition>
+    <transition name="receiveReturnWithoutShipment"><service-call name="mantle.order.ReturnServices.receive#ReturnWithoutShipment"/>
+        <default-response url="."/></transition>
 
-    <transition name="createReturnShipment"><actions>
-        <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
-        <set field="itemRefusal" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').sideRefusal(itemReturnHeader, 'change return ' + returnId)"/>
-        <if condition="itemRefusal"><return error="true" message="${itemRefusal}"/></if>
-        <service-call name="mantle.order.ReturnServices.create#ReturnShipment" in-map="context"/>
-    </actions><default-response url="."/></transition>
+    <transition name="createReturnShipment"><service-call name="mantle.order.ReturnServices.create#ReturnShipment"/>
+        <default-response url="."/></transition>
 
     <transition name="salesOrderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
     <transition name="editFinancialAccount"><default-response url="//${appRoot}/Accounting/FinancialAccount/EditFinancialAccount"/></transition>
@@ -89,6 +74,8 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="returnHeader"/>
         <if condition="returnHeader == null"><return error="true" message="Return not found with ID ${returnId}"/></if>
+        <!-- on its own (a link) as on Edit Return, whose sideActor this is: the lines change for the return's side alone -->
+        <set field="sideActor" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').sideActor(returnHeader)"/>
     </actions>
     <widgets>
         <context record-entity="mantle.order.return.ReturnHeader" record-id="${returnId}" title="Return ${returnId}"/>

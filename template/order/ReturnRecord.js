@@ -12,19 +12,18 @@ function customerReturn(header) {
 function policyLines(header) {
     return customerReturn(header) && ["ReturnCreated", "ReturnRequested"].includes(header.statusId)
 }
-// The permissions of the return's side, which its actions and lines are for (Edit Return's sideActor): a customer return's
-// RETURN_AUTHORIZE or SUPPORT_CASE_EDIT, any other's SUPPLIER_RETURN_AUTHORIZE. A header may be one not yet made (Find
-// Return's New: its vendor and customer).
-function sidePermissions(header) {
-    return customerReturn(header) ? ["RETURN_AUTHORIZE", "SUPPORT_CASE_EDIT"] : ["SUPPLIER_RETURN_AUTHORIZE"]
+// Whether the user acts for the return's side, which its actions and lines are for (Edit Return's sideActor; Mantle's
+// ReturnHeaders.js requirePersonWrite and the policy services check again): a customer return's RETURN_AUTHORIZE or
+// SUPPORT_CASE_EDIT, any other's SUPPLIER_RETURN_AUTHORIZE. Money and Buy open customer returns, Sell supplier returns.
+function sideActor(header) {
+    const permissions = customerReturn(header) ? ["RETURN_AUTHORIZE", "SUPPORT_CASE_EDIT"] : ["SUPPLIER_RETURN_AUTHORIZE"]
+    return permissions.some(permission => ec.user.hasPermission(permission))
 }
-// The refusal of a write Mantle's legacy return services take from anyone (create#Return, the item services, receive without
-// shipment, the return shipment) by a user who is not of the return's side (Money and Buy open customer returns, Sell supplier
-// returns), or null for one who is.
-function sideRefusal(header, what) {
-    const permissions = sidePermissions(header)
-    if (permissions.some(permission => ec.user.hasPermission(permission))) return null
-    return `PERMISSION_DENIED: ${permissions.join(" or ")} is required to ${what}`
+// Whether the user acts for either side of any return (Find Return's New and selection, the Add From Orders tab).
+function anySide() {
+    return ["RETURN_AUTHORIZE", "SUPPORT_CASE_EDIT", "SUPPLIER_RETURN_AUTHORIZE"].some(permission =>
+        ec.user.hasPermission(permission)
+    )
 }
 // The operation key of one write of a render, at most 40 characters as Mantle's operations take (the finds' and Edit
 // Invoice's, AccountQueues.rowOperationKey): a second submit of the same form answers the first result.
@@ -80,4 +79,4 @@ function senderOptions() {
     }
 }
 
-;({customerReturn, policyLines, sidePermissions, sideRefusal, operationKey, selectionCall, recipientOptions, senderOptions})
+;({customerReturn, policyLines, sideActor, anySide, operationKey, selectionCall, recipientOptions, senderOptions})

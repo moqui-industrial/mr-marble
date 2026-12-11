@@ -189,6 +189,8 @@ along with this software (see the LICENSE.md file). If not, see
             'ReturnCompleted'].includes(statusId)"/>
         <!-- the header's fields are edited by the side alone (update#ReturnHeader's permissions); others read them -->
         <set field="headerChangeable" from="returnChangeable &amp;&amp; sideActor"/>
+        <set field="partyLinks" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').area('Party')"/>
+        <set field="facilityLinks" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').area('Facility')"/>
         <set field="statusMoves" from="sideActor &amp;&amp; statusId == 'ReturnCreated' ? ['ReturnRequested'] : []"/>
         <!-- settling is Money's (decided Dec 11), not the side's: offered to a holder of the permission settle#Return asks of
             the side's credit (RECEIVABLE_EDIT for a customer return, PAYABLE_EDIT for a supplier return), who need not
@@ -403,12 +405,16 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="lastUpdatedStamp" from="returnStamp"><default-field><hidden/></default-field></field>
             <field name="entryDate"><default-field title="Entered"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
 
-            <field name="vendorPartyId"><default-field title="Vendor">
+            <!-- the parties and the warehouse as links for a user who opens Party or Facility, else as text (a link the user
+                may not follow is left out, and its row with it) -->
+            <field name="vendorPartyId"><conditional-field title="Vendor" condition="partyLinks">
                 <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"
-                      link-type="anchor" parameter-map="{partyId:vendorPartyId}"/></default-field></field>
-            <field name="customerPartyId"><default-field title="Customer">
+                      link-type="anchor" parameter-map="{partyId:vendorPartyId}"/></conditional-field>
+                <default-field title="Vendor"><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
+            <field name="customerPartyId"><conditional-field title="Customer" condition="partyLinks">
                 <link url="editParty" entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"
-                      link-type="anchor" parameter-map="{partyId:customerPartyId}"/></default-field></field>
+                      link-type="anchor" parameter-map="{partyId:customerPartyId}"/></conditional-field>
+                <default-field title="Customer"><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
 
             <field name="facilityId">
                 <conditional-field title="Warehouse" condition="headerChangeable">
@@ -416,9 +422,10 @@ along with this software (see the LICENSE.md file). If not, see
                         <entity-find entity-name="mantle.facility.Facility"><econdition field-name="ownerPartyId" from="orgPartyId"/>
                             <order-by field-name="pseudoId"/></entity-find></entity-options></drop-down>
                 </conditional-field>
-                <default-field title="Warehouse">
+                <conditional-field title="Warehouse" condition="facilityLinks">
                     <link url="editFacility" entity-name="mantle.facility.Facility" text="FacilityNameTemplate" link-type="anchor"/>
-                </default-field>
+                </conditional-field>
+                <default-field title="Warehouse"><display-entity entity-name="mantle.facility.Facility" text="FacilityNameTemplate"/></default-field>
             </field>
 
             <field name="finAccountId">

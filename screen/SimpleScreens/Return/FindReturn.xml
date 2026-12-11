@@ -17,14 +17,9 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="editReturn"><default-response url="../EditReturn"/></transition>
     <transition name="newReturn"><default-response url="../NewReturn"/></transition>
-    <!-- a new return is its side's to make (Mantle's create#Return asks no one): a customer return a holder of RETURN_AUTHORIZE
-        or SUPPORT_CASE_EDIT, a supplier return of SUPPLIER_RETURN_AUTHORIZE, as Edit Return offers its actions -->
-    <transition name="createReturn"><actions>
-        <set field="createRefusal" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
-            .sideRefusal({vendorPartyId:vendorPartyId, customerPartyId:customerPartyId}, 'create this return')"/>
-        <if condition="createRefusal"><return error="true" message="${createRefusal}"/></if>
-        <service-call name="mantle.order.ReturnServices.create#Return" in-map="context" out-map="context"/>
-    </actions><default-response url="../EditReturn"/></transition>
+    <!-- a new return is its side's to make (Mantle's create#Return, ReturnHeaders.js requirePersonWrite) -->
+    <transition name="createReturn"><service-call name="mantle.order.ReturnServices.create#Return"/>
+        <default-response url="../EditReturn"/></transition>
 
     <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
@@ -79,6 +74,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="customerRole" value="Customer,CustomerBillTo"/>
 
         <set field="defaultFacilityId" from="ec.user.getPreference('FacilityGeneralDefault')"/>
+        <!-- the kinds of return the user makes and acts on: its side's (Mantle checks each again) -->
         <set field="customerSide" from="ec.user.hasPermission('RETURN_AUTHORIZE') || ec.user.hasPermission('SUPPORT_CASE_EDIT')"/>
         <set field="supplierSide" from="ec.user.hasPermission('SUPPLIER_RETURN_AUTHORIZE')"/>
 
@@ -112,7 +108,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="quickFilter"><default-field title="Find" tooltip="Return, order, their RMA or party; Enter finds"><text-line size="24"/></default-field></field>
                     <field-layout><field-row-big><field-ref name="quickFilter"/></field-row-big></field-layout>
                 </form-single>
-                <!-- each kind for its side (createReturn's check): a customer return for Sell, a supplier return for Buy;
+                <!-- each kind for its side (Mantle's create#Return checks it): a customer return for Sell, a supplier return for Buy;
                     Money, which settles them, makes neither -->
                 <button-menu text="New" icon="sym_o_add" condition="customerSide || supplierSide">
                     <container-dialog id="CreateReturnDialog" button-text="Customer Return" condition="customerSide">

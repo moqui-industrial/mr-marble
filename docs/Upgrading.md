@@ -129,6 +129,9 @@ already had:
   `PEOPLE_TEAM_VIEW`, `PEOPLE_REQUEST_APPROVE`); only Full holds `PEOPLE_EXPENSE_MANAGE`, every claim of its organizations.
   These are in the seed file `ZmeMarbleErpSetupPermissionData.xml`.
 - **A package's delivery** recorded for a whole shipment no longer overwrites a package already delivered.
+- **Returns' legacy writes**: making a return (`create#Return`), changing its lines, Process item responses, Receive without
+  shipment and Create return shipment take the return's side (`RETURN_AUTHORIZE` or `SUPPORT_CASE_EDIT` for a customer
+  return, `SUPPLIER_RETURN_AUTHORIZE` for a supplier return) or a receiver of its facility, for a screen's or REST's call.
 - The new queues (recurring orders, unacknowledged purchase orders, expired and expiring lots and stock) are seed-initial:
   load the two presets files as above.
 
