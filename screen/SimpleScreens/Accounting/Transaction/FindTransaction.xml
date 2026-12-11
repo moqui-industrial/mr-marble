@@ -32,30 +32,57 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
-    <!-- The selected transactions (row-selection, MR-Upgrade §5.3): each posted on its own, in a transaction of its own, with
-        a message for each, through post#AcctgTrans as Edit Transaction posts one (it verifies the transaction and refuses a
-        closed period, and a person without GL posting authority in the transaction's organization:
-        PostingGuard.requirePersonPost); one already posted is refused here. -->
+    <!-- The selected transactions (row-selection, MR-Upgrade §5.3; §11's Find Transaction Post): posted after their findings are
+        shown, as Edit Transaction's Post. Review is preview#Entry for each selected draft, on its own (one refused is named,
+        the others reviewed), and the page comes back with the reviews (postReviewIds): each entry's debits, credits and
+        findings. Post is post#Entry for each review that is ready, with the fingerprint it reviewed, a reason (its
+        confirmation) and an operation key of the render, each in a transaction of its own with its result; one changed since
+        its review is refused by Mantle. -->
     <transition name="actOnSelected">
         <parameter name="selectedAcctgTransIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
-            const items = []
-            if (selectedAction !== 'post') {
+            const items = [], previewIds = []
+            if (selectedAction !== 'review') {
                 ec.message.addError(`No action ${selectedAction} on transactions`)
             } else {
                 for (const acctgTransId of selection.keys(selectedAcctgTransIds)) {
                     const label = `Transaction ${acctgTransId}`
                     const trans = ec.entity.find('mantle.ledger.transaction.AcctgTrans').condition('acctgTransId', acctgTransId)
-                        .selectField('acctgTransId,isPosted').one()
+                        .selectField('acctgTransId,isPosted,organizationPartyId').one()
                     if (trans == null) items.push({label, refused: 'not found'})
                     else if (trans.isPosted === 'Y') items.push({label, refused: 'it is posted'})
-                    else items.push({label, service: 'mantle.ledger.LedgerServices.post#AcctgTrans', parameters: {acctgTransId}})
+                    else items.push({label, service: 'mantle.ledger.JournalServices.preview#Entry',
+                        parameters: {acctgTransId, organizationPartyId: trans.organizationPartyId},
+                        check: (out) => { if (out.previewId) previewIds.push(out.previewId); return null }})
                 }
-                selection.run(items, 'posted')
+                selection.run(items, 'reviewed')
             }
+            keptParams = Object.assign(selection.kept(keep), {postReviewIds: previewIds.join(',')})
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
+    <transition name="postReviewed">
+        <parameter name="postReviewIds"/><parameter name="keep"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const queues = ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
+            const items = []
+            for (const previewId of selection.keys(postReviewIds)) {
+                // the user's own review (get#Preview and post#Entry refuse another user's)
+                const review = ec.entity.find('mantle.ledger.transaction.JournalPreview').condition('previewId', previewId)
+                    .condition('userId', ec.user.userId).one()
+                if (review == null) { items.push({label: `Review ${previewId}`, refused: 'not found'}); continue }
+                items.push({label: `Transaction ${review.acctgTransId}`, service: 'mantle.ledger.JournalServices.post#Entry',
+                    parameters: {organizationPartyId: review.organizationPartyId, acctgTransId: review.acctgTransId, previewId,
+                        inputFingerprint: review.inputFingerprint, changeReason,
+                        operationKey: queues.rowOperationKey('tp:', operationKey, review.acctgTransId, 'post')}})
+            }
+            selection.run(items, 'posted')
             ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindTransaction')
             keptParams = selection.kept(keep)
+            delete keptParams.postReviewIds
         ]]></script></actions>
         <default-response url="." parameter-map="keptParams"/>
         <error-response url="."/>
@@ -74,6 +101,34 @@ along with this software (see the LICENSE.md file). If not, see
                 ['otherPartyId'])
             keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
         ]]></script>
+        <!-- the posting reviews of the selection, read again: each valid only while its entry is as reviewed -->
+        <set field="postReviews" from="[]"/>
+        <if condition="postReviewIds?.length">
+            <script><![CDATA[
+                const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+                for (const previewId of selection.keys(postReviewIds)) {
+                    const review = ec.entity.find('mantle.ledger.transaction.JournalPreview').condition('previewId', previewId)
+                        .condition('userId', ec.user.userId).one()
+                    if (review == null) continue
+                    ec.message.pushErrors()
+                    let out = null
+                    try {
+                        out = ec.service.sync().name('mantle.ledger.JournalServices.get#Preview').parameters({previewId,
+                            acctgTransId: review.acctgTransId, organizationPartyId: review.organizationPartyId}).call()
+                        if (ec.message.hasError()) out = {valid: false, findings: [{code: 'REVIEW', message: ec.message.errors.join(' ')}]}
+                    } finally { ec.message.clearErrors(); ec.message.popErrors() }
+                    const trans = ec.entity.find('mantle.ledger.transaction.AcctgTrans').condition('acctgTransId', review.acctgTransId)
+                        .selectField('amountUomId,description').one()
+                    postReviews.push({previewId, acctgTransId: review.acctgTransId, amountUomId: trans?.amountUomId,
+                        description: trans?.description, debitTotal: out?.debitTotal, creditTotal: out?.creditTotal, valid: !!out?.valid,
+                        readyText: out?.valid ? 'Ready' : 'Not ready',
+                        findingsText: Array.from(out?.findings ?? []).map((row) => [row.code, row.message].filter((part) => part).join(': ')).join('; ')})
+                }
+            ]]></script>
+        </if>
+        <set field="readyReviewIds" from="postReviews.filter((row) =&gt; row.valid).map((row) =&gt; row.previewId).join(',')"/>
+        <set field="readyCount" from="postReviews.filter((row) =&gt; row.valid).length"/>
+        <set field="postOperationKey" from="ec.user.randomString(24)"/>
     </actions>
     <widgets>
         <!-- one line: the queues, then the quick filter, New and the entries (MR-Upgrade §5.3) -->
@@ -137,6 +192,32 @@ along with this software (see the LICENSE.md file). If not, see
             </container>
         </row-col></container-row>
 
+        <!-- the selection's posting review: each entry's totals and findings, then Post of those ready with a reason -->
+        <section name="PostReviewSection" condition="postReviews.length"><widgets>
+            <label type="h6" style="m-record-band" text="Posting review · ${postReviews.length} ${ec.l10n.localize('entries')} · ${readyCount} ${ec.l10n.localize('ready to post')}"/>
+            <form-list name="PostReviewList" list="postReviews" skip-form="true" paginate="false" row-open-field="acctgTransId">
+                <field name="acctgTransId"><default-field title="TX ID">
+                    <link url="editTransaction" text="${acctgTransId}" link-type="anchor" parameter-map="{acctgTransId:acctgTransId}"/></default-field></field>
+                <field name="description"><default-field title="Description"><display/></default-field></field>
+                <field name="debitTotal" align="right"><default-field title="Debits"><display currency-unit-field="amountUomId"/></default-field></field>
+                <field name="creditTotal" align="right"><default-field title="Credits"><display currency-unit-field="amountUomId"/></default-field></field>
+                <field name="readyText"><default-field title="Review"><display/></default-field></field>
+                <field name="findingsText"><default-field title="Findings"><display/></default-field></field>
+            </form-list>
+            <section name="PostReadySection" condition="readyCount"><widgets>
+                <form-single name="PostReviewed" transition="postReviewed">
+                    <field name="postReviewIds" from="readyReviewIds"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="postOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Post ${readyCount} entries"><submit/></default-field></field>
+                    <field-layout><field-row-big><field-ref name="changeReason"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                </form-single>
+            </widgets><fail-widgets>
+                <label text="None is ready to post: correct what is found, then review again." type="p"/>
+            </fail-widgets></section>
+        </widgets></section>
+
         <!-- One line a row (MR-Upgrade §5.3): id, date, type, posted, the parties, the total; the rest in the column picker -->
         <form-list name="TransactionList" list="acctgTransList" skip-form="true" header-dialog="true" select-columns="true"
                    saved-finds="true" show-csv-button="true" show-xlsx-button="true" row-open-field="acctgTransId">
@@ -152,10 +233,10 @@ along with this software (see the LICENSE.md file). If not, see
                         in-map="{acctgTransId:acctgTransId}" out-map="context"/>
             </row-actions>
             <row-selection id-field="acctgTransId" parameter="selectedAcctgTransIds" list-mode="true">
-                <action><form-single name="PostSelected" transition="actOnSelected">
-                    <field name="selectedAction" from="'post'"><default-field><hidden/></default-field></field>
+                <action><form-single name="ReviewSelected" transition="actOnSelected">
+                    <field name="selectedAction" from="'review'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
-                    <field name="submitButton"><default-field title="Post"><submit confirmation="Post the selected transactions to the ledger?"/></default-field></field>
+                    <field name="submitButton"><default-field title="Review to post"><submit/></default-field></field>
                 </form-single></action>
             </row-selection>
 

@@ -1,0 +1,269 @@
+// The ledger's tier C ports (plan/MR-Upgrade.md §6.11 C, §11's Ledger items; plan/impl-r3-ledger.md): Accounting
+// Preferences saves the posting controls through store#Preferences and leaves one a request does not carry as it is; Org
+// Settings' Missing Mappings lists Mantle's missing defaults and maps one through store#PostingDefault with a reason, and a
+// mapping tab posts the mapping's revision, so one changed since is refused; the trial balance with a comparison, the
+// partner ledger and a budget's variance are Mantle's reports, each rendered once; Find Transaction's selection reviews
+// before it posts (preview#Entry, then post#Entry with a reason). The rules are Mantle's and tested there; these check the
+// screens' wiring. The user is a member of Marble's Money group, an agent of the spec's organization.
+// Run: ./moq test mr-marble --spec LedgerTierC
+const settle = () => ec.resource.script("component://mr-mantle/test/account/AccountingSettlementFixtures.js")
+const webroot = "component://webroot/screen/webroot.xml"
+const base = "apps/marble/Accounting/"
+let f, ledgerUser, posted, draft, budgetId, invoiceId
+
+// a transition or screen of Marble's as the user, artifact authorization off (the rules are Mantle's, by permission)
+function render(username, path, parameters, method = "post", mode = null) {
+    login(username)
+    const wasDisabled = ec.artifactExecution.disableAuthz()
+    try {
+        let test = ec.screen.makeTest().rootScreen(webroot)
+        if (mode) test = test.renderMode(mode)
+        const result = test.render(base + path, parameters, method)
+        const errors = ec.message.getErrorsString ? ec.message.getErrorsString() : ""
+        const messages = Array.from(ec.message.messages || []).join(" | ")
+        ec.message.clearAll()
+        return {
+            output: String(result.output ?? ""),
+            errors: String(errors || "") + Array.from(result.errorMessages ?? []).join(" | "),
+            messages,
+            location: String(result.header("Location") ?? "")
+        }
+    } finally {
+        if (!wasDisabled) ec.artifactExecution.enableAuthz()
+        login("john.doe")
+    }
+}
+const one = (entity, key) => settle().lib.one(entity, key)
+const stamp = row => String(Number(row.lastUpdatedStamp))
+const parameterOf = (location, name) =>
+    decodeURIComponent((location.match(new RegExp("[?&]" + name + "=([^&]*)")) ?? [])[1] ?? "")
+const dayText = days => ec.l10n.format(new Date(Date.now() + days * 86400000), "yyyy-MM-dd")
+const rendered = page => !page.output.includes("Error rendering") && !page.output.includes("Exception in render")
+
+spec({
+    setupSpec() {
+        login("john.doe")
+        ec.artifactExecution.disableAuthz()
+        const call = settle().call
+        f = settle().fixtures("SPEC_LTC")
+        // a member of Marble's Money group: GL posting, finance administration, budgets
+        ledgerUser = settle().user(f, "LEDGER", [])
+        call("create#moqui.security.UserGroupMember", {userId: ledgerUser, userGroupId: "MarbleErpMoney", fromDate: 0})
+        login(ledgerUser)
+        const journal = name => p => call("mantle.ledger.JournalServices." + name, Object.assign({organizationPartyId: f.org}, p))
+        const entry = description => {
+            const acctgTransId = journal("store#DraftEntry")({transactionDate: f.timestamp, description}).acctgTransId
+            for (const [flag, glAccountId] of [
+                ["D", "111100000"],
+                ["C", "412000000"]
+            ])
+                journal("store#DraftLine")({acctgTransId, glAccountId, debitCreditFlag: flag, amount: "70", description})
+            return acctgTransId
+        }
+        // a posted entry (the trial balance) and a draft (Find Transaction's review)
+        posted = entry("Spec posted entry")
+        const review = journal("preview#Entry")({acctgTransId: posted})
+        journal("post#Entry")({
+            acctgTransId: posted,
+            previewId: review.previewId,
+            inputFingerprint: review.inputFingerprint,
+            operationKey: "spec-ltc-post",
+            changeReason: "Spec setup"
+        })
+        draft = entry("Spec draft entry")
+        // a budget of the fiscal year with one account (its variance)
+        const yearId = call("mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods", {
+            organizationPartyId: f.org,
+            filterDate: ec.user.nowTimestamp,
+            timePeriodTypeId: "FiscalYear"
+        }).timePeriodList[0].timePeriodId
+        budgetId = call("mantle.other.BudgetServices.create#Budget", {
+            timePeriodId: yearId,
+            description: "Spec variance"
+        }).budgetId
+        call("mantle.other.BudgetServices.store#BudgetItem", {budgetId, glAccountId: "412000000", amount: 500})
+        // a customer invoice, posted to receivables (the partner ledger)
+        login(f.users.ar)
+        invoiceId = settle().invoice(f, "30")
+        login("john.doe")
+    },
+    setup() {
+        ec.artifactExecution.disableAuthz()
+    },
+    cleanup() {
+        login("john.doe")
+    },
+    cleanupSpec() {
+        login("john.doe")
+        settle().base.cleanupLocks(f.org)
+    }
+})
+
+feature("Accounting Preferences saves the posting controls with a reason; a save without them leaves them as they are", {
+    when() {
+        const save = (fields, reason) =>
+            render(
+                ledgerUser,
+                "OrgSettings/AcctgPreference/updatePartyAcctgPreference",
+                Object.assign(
+                    {
+                        partyId: f.org,
+                        organizationPartyId: f.org,
+                        changeReason: reason,
+                        lastUpdatedStamp: stamp(one("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org}))
+                    },
+                    fields
+                )
+            )
+        const controls = save(
+            {
+                postingGuardEnabled: "Y",
+                requiredLedgerDimensionsEnabled: "N",
+                invoiceApprovalRequired: "Y",
+                writeOffToleranceAmount: "25"
+            },
+            "Spec controls"
+        )
+        const others = save({settlementTermId: "Net15", realTimeGlSummary: "N"}, "Spec terms")
+        const invalid = save({writeOffToleranceAmount: "-3"}, "Spec invalid")
+        return {
+            controls,
+            others,
+            invalid,
+            preference: one("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org})
+        }
+    },
+    then({controls, others, invalid, preference}) {
+        controls.errors == "" && others.errors == ""
+        invalid.errors.includes("TOLERANCE_INVALID")
+        preference.postingGuardEnabled == "Y"
+        preference.invoiceApprovalRequired == "Y"
+        toDecimal(preference.writeOffToleranceAmount).compare(toDecimal("25")) == 0
+        preference.settlementTermId == "Net15"
+    }
+})
+
+feature("Missing Mappings lists Mantle's missing defaults and maps one with a reason; a mapping tab posts its revision", {
+    when() {
+        login(ledgerUser)
+        const missing = Array.from(
+            settle().call("mantle.ledger.SetupServices.get#PostingDefaults", {organizationPartyId: f.org}).missingMappings ?? []
+        ).find(row => row.mappingKind == "type")
+        login("john.doe")
+        const page = render(ledgerUser, "OrgSettings/PostingDefaults", {partyId: f.org}, "get", "html")
+        const map = reason =>
+            render(ledgerUser, "OrgSettings/PostingDefaults/mapDefault", {
+                partyId: f.org,
+                organizationPartyId: f.org,
+                mappingKind: "type",
+                glAccountTypeEnumId: missing.mappingKey,
+                glAccountId: "111100000",
+                changeReason: reason
+            })
+        const noReason = map("")
+        const mapped = map("Spec map")
+        const row = () =>
+            one("mantle.ledger.config.GlAccountTypeDefault", {
+                organizationPartyId: f.org,
+                glAccountTypeEnumId: missing.mappingKey
+            })
+        const shown = stamp(row())
+        const store = (lastUpdatedStamp, glAccountId) =>
+            render(ledgerUser, "OrgSettings/TypeDefaults/storeConfig", {
+                partyId: f.org,
+                organizationPartyId: f.org,
+                glAccountTypeEnumId: missing.mappingKey,
+                glAccountId,
+                changeReason: "Spec change",
+                lastUpdatedStamp
+            })
+        const stale = store(String(Number(shown) - 1000), "412000000")
+        const current = store(shown, "412000000")
+        return {missing, page, noReason, mapped, stale, current, mapping: row()}
+    },
+    then({missing, page, noReason, mapped, stale, current, mapping}) {
+        missing != null
+        page.errors == "" && rendered(page)
+        page.output.includes(missing.description) && page.output.includes("Map")
+        noReason.errors.includes("CHANGE_REASON_REQUIRED")
+        mapped.errors == ""
+        stale.errors.includes("STALE_REVISION")
+        current.errors == ""
+        mapping.glAccountId == "412000000"
+    }
+})
+
+feature("the trial balance with a comparison, the partner ledger and a budget's variance are Mantle's reports", {
+    when() {
+        const trial = render(
+            ledgerUser,
+            "Reports/TrialBalance",
+            {
+                runReport: "Y",
+                organizationPartyId: f.org,
+                fromDate: dayText(-2),
+                thruDate: dayText(2),
+                compareFromDate: "2001-01-01",
+                compareThruDate: "2001-02-01"
+            },
+            "get",
+            "html"
+        )
+        const partner = render(
+            ledgerUser,
+            "Reports/PartnerLedger",
+            {runReport: "Y", organizationPartyId: f.org, invoiceType: "receivable", fromDate: dayText(-2), thruDate: dayText(2)},
+            "get",
+            "html"
+        )
+        const variance = render(ledgerUser, "Budget/BudgetVariance", {budgetId}, "get", "html")
+        return {trial, partner, variance}
+    },
+    then({trial, partner, variance}) {
+        trial.errors == "" && rendered(trial)
+        trial.output.includes("Compared ending") && trial.output.includes("Change")
+        trial.output.includes("111100000")
+        partner.errors == "" && rendered(partner)
+        partner.output.includes("SPEC_LTC customer") && partner.output.includes(invoiceId)
+        partner.output.includes("Opening balance") && partner.output.includes("Closing balance")
+        variance.errors == "" && rendered(variance)
+        variance.output.includes("412000000") && variance.output.includes("Remaining")
+    }
+})
+
+feature("Find Transaction's selection reviews each entry, shows its findings, then posts the reviewed ones with a reason", {
+    when() {
+        const reviewed = render(ledgerUser, "Transaction/FindTransaction/actOnSelected", {
+            selectedAcctgTransIds: [draft, posted].join(","),
+            selectedAction: "review"
+        })
+        const postReviewIds = parameterOf(reviewed.location, "postReviewIds")
+        const page = render(ledgerUser, "Transaction/FindTransaction", {postReviewIds, quickFilter: draft}, "get", "html")
+        const post = reason =>
+            render(ledgerUser, "Transaction/FindTransaction/postReviewed", {
+                postReviewIds,
+                operationKey: "spec-ltc-review",
+                changeReason: reason
+            })
+        const noReason = post("")
+        const done = post("Spec post from the list")
+        return {
+            reviewed,
+            postReviewIds,
+            page,
+            noReason,
+            done,
+            trans: one("mantle.ledger.transaction.AcctgTrans", {acctgTransId: draft})
+        }
+    },
+    then({reviewed, postReviewIds, page, noReason, done, trans}) {
+        reviewed.messages.includes("Transaction " + draft + " reviewed")
+        reviewed.messages.includes("Transaction " + posted + " not reviewed: it is posted")
+        postReviewIds != "" && !postReviewIds.includes(",")
+        page.errors == "" && rendered(page)
+        page.output.includes("Posting review") && page.output.includes("Ready") && page.output.includes("Post 1 entries")
+        noReason.messages.includes("not posted") && noReason.messages.includes("CHANGE_REASON_REQUIRED")
+        done.messages.includes("Transaction " + draft + " posted")
+        trans.isPosted == "Y" && trans.changeReason == "Spec post from the list"
+    }
+})
