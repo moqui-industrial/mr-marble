@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Marble's report screens (plan/MR-Upgrade.md D8, plan/impl-r3-reports.md): Reports (screen/SimpleScreens/Reports.xml), the
+    framework's dashboards, Explore and scheduled reports mounted under Marble. After ZmeMarbleErpSetupGroupsData.xml, whose
+    groups these rows name.
+
+    - The screens: MarbleErpFull (and the deprecated MarbleErpAdmin) open them through the app root's grant; MarbleErpSell and
+      MarbleErpStock, the groups with a business dataset of their own, by MarbleErpReports below. The other groups have no
+      dataset Marble's reports read, so no menu entry. The /moqui/reports REST path, which a dashboard's panels in the browser
+      post their queries to, is granted to all four: an app root's grant does not reach it.
+    - The data: the report engine checks each dataset's own artifact by the member's own grant (an inherited screen grant does
+      not count), and each document's DataDocumentUserGroup row. Sell reads the sales orders and lines, Stock the inventory,
+      Full both, the sales items with their costs (PRODUCT_COST_VIEW, Full's alone of these three) and Mantle's business
+      events. Every one of them is filtered by Mantle's organization row filter (MantleOrganization): the member's own
+      organizations, the active one when chosen, as Marble's lists are; a member of no organization reads no row. A business
+      dataset is read only once admitted (Tools › Datasets, the instance administrator's): Marble admits none itself.
+    - Scheduling: a member schedules a report for themselves and reads their deliveries (MarbleErpReportSchedule), the
+      operations granted by name, since the delivery screens offer only what the member's own grant opens.
+    - Nothing here grants the report engine's administration: no other dataset (telemetry, BOSS's), no group delivery of a
+      schedule (org.moqui.report.delivery.group: a member schedules for themselves), no definition import, git sync or
+      alert evaluation, none of which a Marble screen offers. -->
+<entity-facade-xml type="seed-initial">
+    <artifactGroups artifactGroupId="MarbleErpReports" description="Marble ERP: the report screens">
+        <artifacts artifactName="component://mr-marble/screen/SimpleScreens/Reports.xml" artifactTypeEnumId="AT_XML_SCREEN" inheritAuthz="Y"/>
+        <artifacts artifactName="/moqui/reports" artifactTypeEnumId="AT_REST_PATH" inheritAuthz="Y"/>
+        <authz artifactAuthzId="MarbleErpFull_Reports" userGroupId="MarbleErpFull" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpAdmin_Reports" userGroupId="MarbleErpAdmin" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpSell_Reports" userGroupId="MarbleErpSell" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+        <authz artifactAuthzId="MarbleErpStock_Reports" userGroupId="MarbleErpStock" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+    </artifactGroups>
+
+    <!-- Scheduling for oneself and reading one's deliveries: the delivery screens offer what the member's own grant of each
+        operation opens (an inherited screen grant does not count), and the engine still decides: store#Schedule sets the
+        mode and checks every recipient, and one other than the owner needs the group delivery artifact, which no Marble
+        group holds. find#ScreenSchedules and store#ScreenSchedule are the member's own scheduled finds (My Account's, made
+        before), listed under Mine; find#ReportRecipients answers a group delivery's choices, so nobody here. -->
+    <artifactGroups artifactGroupId="MarbleErpReportSchedule" description="Marble ERP: scheduling reports for oneself">
+        <artifacts artifactName="org.moqui.report.ReportServices.store#Schedule" artifactTypeEnumId="AT_SERVICE"/>
+        <artifacts artifactName="org.moqui.report.ReportServices.list#Schedules" artifactTypeEnumId="AT_SERVICE"/>
+        <artifacts artifactName="org.moqui.report.ReportServices.pause#Schedule" artifactTypeEnumId="AT_SERVICE"/>
+        <artifacts artifactName="org.moqui.report.ReportServices.send#Report" artifactTypeEnumId="AT_SERVICE"/>
+        <artifacts artifactName="org.moqui.report.ReportServices.retry#ReportRecipients" artifactTypeEnumId="AT_SERVICE"/>
+        <artifacts artifactName="org.moqui.report.ReportServices.reconcile#ReportRecipient" artifactTypeEnumId="AT_SERVICE"/>
+        <artifacts artifactName="org.moqui.report.ReportServices.find#ScreenSchedules" artifactTypeEnumId="AT_SERVICE"/>
+        <artifacts artifactName="org.moqui.report.ReportServices.store#ScreenSchedule" artifactTypeEnumId="AT_SERVICE"/>
+        <artifacts artifactName="org.moqui.report.ReportServices.find#ReportRecipients" artifactTypeEnumId="AT_SERVICE"/>
+        <artifacts artifactName="org.moqui.report.ReportServices.find#ReportOccurrences" artifactTypeEnumId="AT_SERVICE"/>
+        <artifacts artifactName="org.moqui.report.ReportServices.get#ReportOccurrence" artifactTypeEnumId="AT_SERVICE"/>
+        <artifacts artifactName="org.moqui.report.ReportServices.get#RecipientReport" artifactTypeEnumId="AT_SERVICE"/>
+        <authz artifactAuthzId="MarbleErpFull_ReportOwn" userGroupId="MarbleErpFull" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+        <authz artifactAuthzId="MarbleErpAdmin_ReportOwn" userGroupId="MarbleErpAdmin" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+        <authz artifactAuthzId="MarbleErpSell_ReportOwn" userGroupId="MarbleErpSell" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+        <authz artifactAuthzId="MarbleErpStock_ReportOwn" userGroupId="MarbleErpStock" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+    </artifactGroups>
+
+    <!-- the sales orders and lines (no cost) -->
+    <artifactGroups artifactGroupId="MarbleErpSalesDatasets" description="Marble ERP: the sales datasets">
+        <artifacts artifactName="org.moqui.report.dataset.mantle-sales-orders" artifactTypeEnumId="AT_SERVICE"/>
+        <artifacts artifactName="org.moqui.report.dataset.mantle-sales-lines" artifactTypeEnumId="AT_SERVICE"/>
+        <authz artifactAuthzId="MarbleErpFull_SalesDs" userGroupId="MarbleErpFull" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW"/>
+        <authz artifactAuthzId="MarbleErpAdmin_SalesDs" userGroupId="MarbleErpAdmin" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW"/>
+        <authz artifactAuthzId="MarbleErpSell_SalesDs" userGroupId="MarbleErpSell" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW"/>
+    </artifactGroups>
+    <!-- the inventory -->
+    <artifactGroups artifactGroupId="MarbleErpStockDatasets" description="Marble ERP: the inventory dataset">
+        <artifacts artifactName="org.moqui.report.dataset.mantle-inventory" artifactTypeEnumId="AT_SERVICE"/>
+        <authz artifactAuthzId="MarbleErpFull_StockDs" userGroupId="MarbleErpFull" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW"/>
+        <authz artifactAuthzId="MarbleErpAdmin_StockDs" userGroupId="MarbleErpAdmin" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW"/>
+        <authz artifactAuthzId="MarbleErpStock_StockDs" userGroupId="MarbleErpStock" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW"/>
+    </artifactGroups>
+    <!-- the sales items with their costs and margins, and the business events a dashboard's markers read: Full's -->
+    <artifactGroups artifactGroupId="MarbleErpFullDatasets" description="Marble ERP: the datasets of full access">
+        <artifacts artifactName="org.moqui.report.dataset.mantle-sales-items" artifactTypeEnumId="AT_SERVICE"/>
+        <artifacts artifactName="org.moqui.report.dataset.mantle-business-events" artifactTypeEnumId="AT_SERVICE"/>
+        <authz artifactAuthzId="MarbleErpFull_FullDs" userGroupId="MarbleErpFull" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW"/>
+        <authz artifactAuthzId="MarbleErpAdmin_FullDs" userGroupId="MarbleErpAdmin" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW"/>
+    </artifactGroups>
+    <moqui.entity.document.DataDocumentUserGroup dataDocumentId="MantleSalesOrderPart" userGroupId="MarbleErpFull"/>
+    <moqui.entity.document.DataDocumentUserGroup dataDocumentId="MantleSalesOrderLine" userGroupId="MarbleErpFull"/>
+    <moqui.entity.document.DataDocumentUserGroup dataDocumentId="MantleSalesOrderItem" userGroupId="MarbleErpFull"/>
+    <moqui.entity.document.DataDocumentUserGroup dataDocumentId="MantleInventoryAsset" userGroupId="MarbleErpFull"/>
+    <moqui.entity.document.DataDocumentUserGroup dataDocumentId="MantleSalesOrderPart" userGroupId="MarbleErpAdmin"/>
+    <moqui.entity.document.DataDocumentUserGroup dataDocumentId="MantleSalesOrderLine" userGroupId="MarbleErpAdmin"/>
+    <moqui.entity.document.DataDocumentUserGroup dataDocumentId="MantleSalesOrderItem" userGroupId="MarbleErpAdmin"/>
+    <moqui.entity.document.DataDocumentUserGroup dataDocumentId="MantleInventoryAsset" userGroupId="MarbleErpAdmin"/>
+    <moqui.entity.document.DataDocumentUserGroup dataDocumentId="MantleSalesOrderPart" userGroupId="MarbleErpSell"/>
+    <moqui.entity.document.DataDocumentUserGroup dataDocumentId="MantleSalesOrderLine" userGroupId="MarbleErpSell"/>
+    <moqui.entity.document.DataDocumentUserGroup dataDocumentId="MantleInventoryAsset" userGroupId="MarbleErpStock"/>
+
+    <!-- the capability bundles of the two groups list the report screens too (Admin's access screens grant from them) -->
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpSell" artifactGroupId="MarbleErpReports" description="Reports"
+            authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpSell" artifactGroupId="MarbleErpReportSchedule" description="Scheduling reports for oneself"
+            authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpSell" artifactGroupId="MarbleErpSalesDatasets" description="Sales datasets"
+            authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpStock" artifactGroupId="MarbleErpReports" description="Reports"
+            authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpStock" artifactGroupId="MarbleErpReportSchedule" description="Scheduling reports for oneself"
+            authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpStock" artifactGroupId="MarbleErpStockDatasets" description="Inventory dataset"
+            authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpFull" artifactGroupId="MarbleErpReports" description="Reports"
+            authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpFull" artifactGroupId="MarbleErpReportSchedule" description="Scheduling reports for oneself"
+            authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpFull" artifactGroupId="MarbleErpSalesDatasets" description="Sales datasets"
+            authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpFull" artifactGroupId="MarbleErpStockDatasets" description="Inventory dataset"
+            authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW"/>
+    <moqui.security.CapabilityBundleArtifact userGroupId="MarbleErpFull" artifactGroupId="MarbleErpFullDatasets" description="Cost and event datasets"
+            authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_VIEW"/>
+</entity-facade-xml>

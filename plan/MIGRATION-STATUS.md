@@ -92,22 +92,27 @@ stamp and an operation key; **2** layout (§5.3 finds, §5.4 records); **3** con
 | Finds (every area's find screen) | done | done | done | n/a | not | snapshots at both sizes | done | lists-a, lists-b; columns fitted to the width since mr-moqui round 3 (Dec 10) |
 | Order (Find Order, Order Detail and its dialogs) | done | done | done | A | the hold and change walks as Sell and Buy users | walks at 132 × 43, snapshots at 80 × 24 | done | order notes and part parties direct; tier B (approval rules, quotes, resend) |
 | Invoice, Payment | done | done | done | A | the bill and settlement walks as Money users | the same walks | done | payment state and invoice header and line edits through `update#` |
-| Ledger (Transaction, GL account, period, budget, financial account, Org Settings, bank lines) | done | done | done | B | journal entry, reverse, keep-open lines and Close as a Money member | snapshots and agent at both sizes | done | Org Settings mappings, financial account and GL journal edits direct; Find Transaction's Post legacy |
+| Ledger (Transaction, GL account, period, budget, financial account, Org Settings, bank lines) | done | done | done | B | journal entry, reverse, keep-open lines and Close as a Money member | snapshots and agent at both sizes | done | financial account and GL journal edits direct (round 3 moved Org Settings' mappings to Mantle and Find Transaction's Post to a reviewed post) |
 | Shipment (receiving, ship, pick, Un-Ship), Receive Purchase | done | done | done | A | receiving as a Stock user | the receiving walk, snapshots at both sizes | done | returns' and transfers' receipts legacy; the outgoing item boxes not flat |
 | Shipping (pack, picklists, pick faces) | done | partly | done | B | not | snapshots at both sizes | done | box types and carrier methods direct |
 | Asset | done | done | done | B | Find Asset's Hold and Asset Detail's Release as a Stock user | snapshots at both sizes | done | Physical Inventory selection; Asset Calendar's browser-only part |
-| Facility | done | done | done | n/a | not | snapshots at both sizes | done | facility products and locations direct; Facility Calendar's browser-only part |
+| Facility | done | done | done | n/a | not | snapshots at both sizes | done | Facility Calendar's browser-only part (round 3: products' policy and location close through Mantle) |
 | Manufacturing (BOM, production order, legacy run) | done | done | done | B | BOM to production order as a Make user | snapshots at both sizes | done | legacy runs' writes direct by design (D6) |
-| Catalog | done | done | done | A, B | Edit Product's prices as a Setup user | 132 × 43 (Edit Product also 80 × 24) | done | category and feature master data direct |
-| Product Store | done | done | done | n/a (C) | not | 132 × 43 | done | a store's label, insurance, profile, wiki and remote fields direct |
+| Catalog | done | done | done | A, B | Edit Product's prices as a Setup user | 132 × 43 (Edit Product also 80 × 24) | done | feature master data direct; three kinds of write direct behind Mantle's record check (round 3, impl-r3-catalog) |
+| Product Store | done | done | done | C (round 3) | not | 132 × 43 | done | the checkout policy and tax settings not edited (round 3 moved the store's fields to Mantle) |
 | Return | done | done | done | A, B | Edit Return and the RMA as a Sell user | snapshots at both sizes, Settle in agent | done | exceptions only decided here; labels and receipt by box are Warehouse's |
 | Customer, Supplier, Party | done | done | done | A, B | Edit Customer (Sell), Edit Supplier with its dialog and Prices (Buy) | snapshots at both sizes | done | roles' deletes and party notes direct; Edit Party not in the browser |
 | Project, Task, Request, HumanRes, My Account | done | done | done | B | not | 132 × 43 and 80 × 24 as john.doe | done | The browser exercise by a non-ADMIN Work user (item 5) |
-| Wiki, Survey, Reports, Gateway, Vendor, Quick Search, `marble/` | n/a | finds only | n/a | C | not | walked at both widths (impl-terminal) | done | no record pass: tier C or nothing to port |
+| Wiki, Survey, Reports, Gateway, Vendor, Quick Search, `marble/` | n/a | finds only | n/a | C | not | walked at both widths (impl-terminal); round 3's wiki and Reports at both | done | round 3: wiki move, rename, restore and search, the framework's report screens (D8); members and restricted pages need framework services |
 
 Item 6 in the terminal batch's areas (Order, Accounting, Shipment, Catalog, Product Store, Return, Customer,
 Supplier, Party, Wiki, Survey, Gateway, Reports, Quick Search, `marble/`) walked every screen at 132 and 80 columns;
 in Asset, Facility, Shipping, Manufacturing and the work areas only the screens the batches changed were looked at.
+
+**Round 3 (Dec 10-11).** The tier C ports ([MR-Upgrade](MR-Upgrade.md) §11, phase 6) changed screens in every area and
+added the rows marked "added in round 3"; each batch drove its new and changed screens in the terminal at 132 × 43 and
+80 × 24 as its group's demo user and ticks them TUI. None had the browser exercise (item 5) but Find Payment's header and
+Statements. Each `impl-r3-*.md` names what it checked.
 
 **Round 2 terminal validation (Make, Money, Work, Setup).** Dec 9, 2026, in `moqui tui --agent` on the demo data, each
 area as its group's demo user (`marble.money`, `marble.make`, `marble.work`, `marble.setup`): every screen at 132 × 43
@@ -207,6 +212,7 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Accounting/Budget` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Budget/BudgetAccountsEntry` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Budget/BudgetReport` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/Budget/BudgetVariance` (added in round 3, plan/impl-r3-ledger.md) | [x] | TUI (Dec 10) |
 | `SimpleScreens/Accounting/Budget/EditBudget` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Budget/EditBudgetItems` (its lines are on `EditBudget` since the MR Upgrade, plan/impl-ledger.md) | [x] | [ ] |
 | `SimpleScreens/Accounting/Budget/FindBudget` | [x] | TUI (Dec 9) |
@@ -232,6 +238,7 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Accounting/Invoice/FindInvoice` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Accounting/Invoice/PrintInvoice` | [x] | [ ] |
 | `SimpleScreens/Accounting/Invoice/ReceivableStatement` | [x] | [ ] |
+| `SimpleScreens/Accounting/Invoice/Statements` (added in round 3, plan/impl-r3-ledger.md) | [x] | TUI (Dec 10) |
 | `SimpleScreens/Accounting/OrgSettings` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/OrgSettings/AcctgPreference` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/OrgSettings/AssetTypes` | [x] | TUI (Dec 9) |
@@ -242,6 +249,7 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Accounting/OrgSettings/ItemTypes` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/OrgSettings/PaymentInstruments` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/OrgSettings/PaymentTypes` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Accounting/OrgSettings/PostingDefaults` (added in round 3, plan/impl-r3-ledger.md) | [x] | TUI (Dec 10) |
 | `SimpleScreens/Accounting/OrgSettings/TypeDefaults` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Payment` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/Payment/BankFiles` (added in round 2, plan/impl-r2-stock.md) | [x] | TUI (Dec 9) |
@@ -269,6 +277,7 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Accounting/Reports/InvoiceReconciliation` | [x] | [ ] |
 | `SimpleScreens/Accounting/Reports/OrderIssuedInvoiced` | [x] | [ ] |
 | `SimpleScreens/Accounting/Reports/OrderItemSummary` | [x] | [ ] |
+| `SimpleScreens/Accounting/Reports/PartnerLedger` (added in round 3, plan/impl-r3-ledger.md) | [x] | TUI (Dec 10) |
 | `SimpleScreens/Accounting/Reports/PostedAmountSummary` | [x] | [ ] |
 | `SimpleScreens/Accounting/Reports/PostedBalanceSummary` | [x] | [ ] |
 | `SimpleScreens/Accounting/Reports/ReportList` | [x] | [ ] |
@@ -277,6 +286,7 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Accounting/Reports/SalesInvoiceAnalysis` | [x] | [ ] |
 | `SimpleScreens/Accounting/Reports/SalesSummary` | [x] | [ ] |
 | `SimpleScreens/Accounting/Reports/ShipmentPackageSummary` | [x] | [ ] |
+| `SimpleScreens/Accounting/Reports/TrialBalance` (added in round 3, plan/impl-r3-ledger.md) | [x] | TUI (Dec 10) |
 | `SimpleScreens/Accounting/TimePeriod` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/TimePeriod/EditTimePeriod` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Accounting/TimePeriod/FindTimePeriod` | [x] | TUI (Dec 9) |
@@ -317,6 +327,7 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Catalog` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Catalog/Category` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Catalog/Category/CategoryTree` (added in round 3, plan/impl-r3-catalog.md) | [x] | TUI (Dec 11) |
 | `SimpleScreens/Catalog/Category/Content` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Catalog/Category/Content/ContentCompare` | [x] | [ ] |
 | `SimpleScreens/Catalog/Category/Content/ContentDetail` | [x] | [ ] |
@@ -341,6 +352,7 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Catalog/Product/EditPrices` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Catalog/Product/EditProduct` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Catalog/Product/FindProduct` | [x] | Browser + TUI (Dec 10) |
+| `SimpleScreens/Catalog/Product/VariantBuilder` (added in round 3, plan/impl-r3-catalog.md) | [x] | TUI (Dec 11) |
 | `SimpleScreens/Catalog/Search` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Customer` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Customer/CustomerData` | [x] | TUI (Dec 9) |
@@ -364,11 +376,14 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Gateway/Shipping/FindShippingGateway` | [x] | TUI (Dec 9) |
 | `SimpleScreens/HumanRes` | [x] | TUI (Dec 9) |
 | `SimpleScreens/HumanRes/dashboard` | [x] | TUI (Dec 9) |
+| `SimpleScreens/HumanRes/EditExpenseClaim` (added in round 3, plan/impl-r3-work.md) | [x] | TUI (Dec 11) |
 | `SimpleScreens/HumanRes/EditRateAmounts` | [x] | TUI (Dec 9) |
+| `SimpleScreens/HumanRes/FindExpenseClaim` (added in round 3, plan/impl-r3-work.md) | [x] | TUI (Dec 11) |
 | `SimpleScreens/Manufacturing` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Manufacturing/dashboard` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Manufacturing/Run` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Manufacturing/Run/EditRun` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Manufacturing/Run/EditRun/BackflushPreview` (added in round 3, plan/impl-r3-work.md) | [x] | TUI (Dec 11) |
 | `SimpleScreens/Manufacturing/Run/FindRun` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Manufacturing/Run/RunConsumed` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Manufacturing/Run/RunPickDocument` | [x] | [ ] |
@@ -382,6 +397,7 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Order/OrderDetail` | [x] | Browser + TUI (Dec 10) |
 | `SimpleScreens/Order/OrderDetail/EditItem` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Order/OrderDetail/ItemReserve` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Order/OrderDetail/PromiseItem` (added in round 3, plan/impl-r3-sell.md) | [x] | TUI (Dec 10) |
 | `SimpleScreens/Order/OrderDetail/ReturnItem` | [x] | [ ] |
 | `SimpleScreens/Order/OrderItems` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Order/PrintOrder` | [x] | [ ] |
@@ -428,6 +444,8 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/ProductStore/Promotion/PromoCode` | [x] | TUI (Dec 9) |
 | `SimpleScreens/ProductStore/Promotion/PromoCode/EditPromoCode` | [x] | TUI (Dec 9) |
 | `SimpleScreens/ProductStore/Promotion/PromoCode/FindPromoCode` | [x] | TUI (Dec 9) |
+| `SimpleScreens/ProductStore/Promotion/PromoCode/GenerateCodes` (added in round 3, plan/impl-r3-catalog.md) | [x] | TUI (Dec 11) |
+| `SimpleScreens/ProductStore/StoreCheckout` (added in round 3, plan/impl-r3-catalog.md) | [x] | TUI (Dec 11) |
 | `SimpleScreens/Project` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Project/EditMilestones` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Project/EditProject` | [x] | TUI (Dec 9) |
@@ -442,6 +460,10 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Project/ProjectTimeEntries` | [x] | TUI (Dec 9) |
 | `SimpleScreens/QuickLookup` | [x] | [ ] |
 | `SimpleScreens/QuickSearch` | [x] | [ ] |
+| `SimpleScreens/Reports` (added in round 3, plan/impl-r3-reports.md) | [x] | TUI (Dec 11) |
+| `SimpleScreens/Reports/Dashboard` (added in round 3, plan/impl-r3-reports.md) | [x] | TUI (Dec 11) |
+| `SimpleScreens/Reports/DashboardEditor` (added in round 3, plan/impl-r3-reports.md) | [x] | TUI (Dec 11) |
+| `SimpleScreens/Reports/Dashboards` (added in round 3, plan/impl-r3-reports.md) | [x] | TUI (Dec 11) |
 | `SimpleScreens/Request` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Request/EditRequest` | [x] | [ ] |
 | `SimpleScreens/Request/EditRequest/RequestCommentNested` | [x] | [ ] |

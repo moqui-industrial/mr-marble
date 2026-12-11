@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a 
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Reports (plan/MR-Upgrade.md D8, plan/impl-r3-reports.md): the framework's report screens shown under Marble, in place of the
+    old Report Builder (SimpleReport) and My Account's scheduled finds, which stay reachable by URL but leave the menu. Each
+    is a mount (mr-moqui docs/tools/Monitoring.md, "Mounting the report screens"): Explore and its Compare, Scheduled reports
+    and its detail and delivery by location, since no grant names them and Marble adds nothing to them; the dashboard list,
+    a dashboard and the definition editor included in Marble's own screens with the transitions Marble offers.
+
+    Who opens it: MarbleErpFull (the app root's grant), MarbleErpSell and MarbleErpStock (MarbleErpReports,
+    data/ZmeMarbleErpSetupReportsData.xml), the groups with a business dataset of their own. What a member reads is the
+    report engine's, never this screen's grant: a definition the member owns, one shared with a group of theirs, or a
+    shipped one; and rows only of a dataset whose own artifact the member's group holds (Sell the sales orders and lines,
+    Stock the inventory, Full both and the sales items with costs), once an administrator has admitted it, each row of the
+    member's own organizations (the active one when chosen) by Mantle's organization row filter, as Marble's lists are. A
+    member schedules a report for themselves only (no group delivery grant), and shares a dashboard with a group they are in.
+
+    The links and the policy below are set in always-actions, so the mounted screens' transitions read them too; of the shipped
+    dashboards only Mantle's and Marble's are listed (Tools' telemetry and BOSS's own read datasets no Marble group reads). -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Reports" default-menu-index="81" menu-image="sym_o_bar_chart" menu-image-type="icon">
+    <always-actions>
+        <set field="reportLinks" from="{dashboards: '//marble/Reports/Dashboards', dashboard: '//marble/Reports/Dashboard',
+                definition: '//marble/Reports/DashboardEditor', panel: null, explore: '//marble/Reports/Explore',
+                split: '//marble/Reports/Split', playlists: null, playlist: null, wallDisplay: null, analysis: null, alerts: null,
+                alertRule: null, alertShared: null, logContext: null, import: null, share: '//marble/Reports/Dashboard',
+                drill: null, schedules: '//marble/Reports/Schedules'}"/>
+        <!-- no alert screens are mounted, so no alert is set here; a member shares a dashboard of their own with a group they
+            are in (the engine's save checks the group) -->
+        <set field="reportPolicy" from="{features: {alert: false, share: true}, range: {from: 'now-30d', thru: 'now'}}"/>
+        <!-- the shipped definitions listed are Mantle's and Marble's, whose datasets Marble's groups read; every other
+            component's (Tools' telemetry, BOSS's) is left out, as the framework takes a list of the components to leave out.
+            A definition a user saved belongs to no component and is listed by the engine's rule (theirs, their groups') -->
+        <script><![CDATA[
+            const locations = ec.factory.getComponentBaseLocations() || {}
+            const names = locations instanceof Map ? Array.from(locations.keys()) : Object.keys(locations)
+            reportHiddenComponents = names.map(String).filter((name) => !['mr-mantle', 'mr-marble'].includes(name))
+        ]]></script>
+    </always-actions>
+    <subscreens default-item="Dashboards" always-use-full-path="true">
+        <subscreens-item name="Dashboards" location="component://mr-marble/screen/SimpleScreens/Reports/Dashboards.xml" menu-index="1"/>
+        <subscreens-item name="Dashboard" location="component://mr-marble/screen/SimpleScreens/Reports/Dashboard.xml" menu-include="false"/>
+        <subscreens-item name="DashboardEditor" location="component://mr-marble/screen/SimpleScreens/Reports/DashboardEditor.xml" menu-include="false"/>
+        <subscreens-item name="Explore" location="component://tools/screen/Dashboards/Explore.xml" menu-title="Explore" menu-index="2"/>
+        <subscreens-item name="Split" location="component://tools/screen/Dashboards/Split.xml" menu-title="Compare" menu-include="false"/>
+        <!-- the delivery screens link each other as siblings (../Schedules, ../ScheduledReportDetail, ../ReportDelivery) -->
+        <subscreens-item name="Schedules" location="component://tools/screen/Dashboards/Schedules.xml" menu-title="Scheduled reports" menu-index="3"/>
+        <subscreens-item name="ScheduledReportDetail" location="component://tools/screen/Dashboards/ScheduledReportDetail.xml" menu-include="false"/>
+        <subscreens-item name="ReportDelivery" location="component://tools/screen/Dashboards/ReportDelivery.xml" menu-include="false"/>
+    </subscreens>
+    <widgets><subscreens-panel id="MarbleReportsPanel" type="tab"/></widgets>
+</screen>
