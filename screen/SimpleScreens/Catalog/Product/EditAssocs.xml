@@ -23,14 +23,19 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
-    <!-- An association, kept for every type (MR-Upgrade §3). A substitute or spare part goes through Mantle's catalog row
-        writer (the products readable, not itself) and a pick assembly's component through its kit writer (no cycle); Mantle
-        has no service for the other types, which are written directly. endNow ends the row now. -->
+    <!-- An association, kept for every type (MR-Upgrade §3). A substitute, a spare part or a merchandising relation
+        (accessory, add-on, cross-, up- and down-sell, requires, incompatible and the like) goes through Mantle's catalog row
+        writer (the products readable, not itself) and a pick assembly's component through its kit writer (no cycle). The
+        structural types (a variant, a BOM, packaging, a configuration, the manufacturing links) have editors of their own in
+        Mantle (the variant builder, the BOM screens, packaging) and are still written directly here, after Mantle's catalog
+        edit check of the product (the other product readable). endNow ends the row now. -->
     <transition name="storeProductAssoc">
         <actions>
             <set field="ending" from="endNow == 'Y'"/>
             <entity-find-one entity-name="mantle.product.Product" value-field="fromProduct"/>
-            <if condition="['PatEquivalent', 'PatReplacement', 'PatSparePart'].includes(productAssocTypeEnumId)"><then>
+            <if condition="['PatEquivalent', 'PatReplacement', 'PatSparePart', 'PatAccessory', 'PatAddOn', 'PatAlsoBought', 'PatCrossSell',
+                    'PatDownSell', 'PatUpsell', 'PatIncompatible', 'PatRequires', 'PatRefurbished', 'PatRepairService',
+                    'PatRevision'].includes(productAssocTypeEnumId)"><then>
                 <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                         in-map="{kind:'association', operation:(ending ? 'expire' : null), productId:productId, toProductId:toProductId,
                             productAssocTypeEnumId:productAssocTypeEnumId, fromDate:fromDate, quantity:quantity, sequenceNum:sequenceNum}"/>
@@ -39,14 +44,14 @@ along with this software (see the LICENSE.md file). If not, see
                         in-map="{kind:'kit', productId:productId, toProductId:toProductId, fromDate:fromDate,
                             thruDate:(ending ? ec.user.nowTimestamp : null), quantity:quantity, sequenceNum:sequenceNum}"/>
             </else-if><else>
+                <script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').product(productId, toProductId)</script>
                 <service-call name="store#mantle.product.ProductAssoc"
                         in-map="{productId:productId, toProductId:toProductId, productAssocTypeEnumId:productAssocTypeEnumId,
                             fromDate:fromDate || ec.user.nowTimestamp, quantity:quantity, thruDate:(ending ? ec.user.nowTimestamp : thruDate)}"/>
             </else></if>
         </actions>
         <default-response url="."/></transition>
-    <transition name="createVariants"><service-call name="mantle.product.ProductServices.create#VariantProducts"/>
-        <default-response url="."/></transition>
+    <transition name="variantBuilder"><default-response url="../VariantBuilder"/></transition>
 
     <actions>
         <service-call name="mantle.product.ProductServices.find#ProductFeatures" out-map="selectableFeatureOut"
@@ -126,26 +131,9 @@ along with this software (see the LICENSE.md file). If not, see
             </box-body></container-box>
         </row-col><row-col lg="5">
             <container-box id="SelectableFeaturesBox"><box-header title="Selectable Features"/><box-toolbar>
-                <container-dialog id="CreateVariantsDialog" button-text="Create Variants">
-                    <form-single name="CreateVariantsForm" transition="createVariants">
-                        <field name="productId"><default-field><hidden/></default-field></field>
-                        <field name="copyCategoryMembers"><default-field><hidden default-value="true"/></default-field></field>
-                        <field name="productTypeEnumId"><default-field title="Variant Type">
-                            <drop-down><option key="" text="Same"/>
-                                <entity-options key="${enumId}" text="${description}">
-                                    <entity-find entity-name="moqui.basic.Enumeration">
-                                        <econdition field-name="enumTypeId" value="ProductType"/>
-                                        <order-by field-name="description"/></entity-find></entity-options>
-                            </drop-down>
-                        </default-field></field>
-                        <field name="productFeatureGroupIdSet"><default-field title="Feature Group(s)">
-                            <drop-down allow-multiple="true">
-                                <list-options list="productFeatureGroupList" key="${productFeatureGroupId}" text="${description}"/>
-                            </drop-down>
-                        </default-field></field>
-                        <field name="submitButton"><default-field title="Create All Variants"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
+                <!-- the variant builder: the combinations previewed, the chosen ones made (plan/MR-Upgrade.md §6.6 C) -->
+                <link url="variantBuilder" text="Generate variants" shortcut="G" link-type="anchor-button" parameter-map="{productId:productId}"
+                        condition="selectableFeatureList?.length || productFeatureGroupList?.length"/>
             </box-toolbar><box-body>
                 <form-list name="AllSelectableFeaturesForm" list="selectableFeatureList" skip-form="true">
                     <row-actions>

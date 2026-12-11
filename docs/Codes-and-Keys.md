@@ -84,7 +84,7 @@ One letter is one action, the same on every record that has it. These letters me
 | `i` | Invoice from it | Invoice (order), Draft bill (receipt), Bill project |
 | `d` | Ship | Shipment (order), Ship (shipment), Ship transfer (transfer) |
 | `w` | Receive | Receive (order), Receive all (receipt), Open receipt (Receive Purchase) |
-| `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview), Commit (a bank statement import), Acknowledge import (BOM) |
+| `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview), Commit (a bank statement import), Acknowledge import (BOM), Make (a previewed batch of promotion codes) |
 | `R` | Reverse | Reverse (transaction), Refund (payment), Credit memo (invoice) |
 | `E` | Edit | Edit (quote, asset, facility, BOM, run, task, shipment header, agreement), Schedule (recurring order), Correct description (posted transaction) |
 | `L` | Add line | Add line (invoice, transaction, budget), Add item (agreement) |
@@ -104,7 +104,7 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `C` | Close remainder (return), Close year (period) | Complete (pack, production order) | | Resolve (request) |
 | `D` | Find duplicates (party) | Un-ship, Un-deliver (shipment) | | Set due |
 | `F` | Finalize (invoice) | Finish (pick, receipt) | | |
-| `G` | Generate fiscal periods | Start (production order) | | |
+| `G` | Generate fiscal periods | Start (production order) | Generate variants (a product's variant builder), Generate codes (promotion) | |
 | `H` | Add party (agreement), Ask for release (a held bill) | Change holder (asset) | | |
 | `I` | Assign to organization (GL account) | New meter reading (asset) | | Reassign (task) |
 | `K` | Confirm (payment cleared), Acknowledgement (purchase order, the supplier's) | Refresh tracking (shipment) | | |
@@ -112,7 +112,7 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `O` | Decide exception (return) | Backflush (production order) | | |
 | `P` | Place (order), Propose (quote), Post (transaction), Make now (recurring order: the due order, where Place never shows) | New run (BOM) | | Convert to project (request) |
 | `Q` | Revise (budget) | Make BOM (legacy run) | | To request (task) |
-| `T` | Terms (supplier), Credit limit (customer), Add term (agreement) | TX entries (asset) | | Make task (request) |
+| `T` | Terms (supplier), Credit limit (customer), Add term (agreement) | TX entries (asset) | Tree (category) | Make task (request) |
 | `V` | Void (payment) | Validate (BOM), Preview Picklists | | |
 | `W` | Apply to the original (credit memo) | Weigh (pack) | | Clock in (task) |
 | `Y` | Record payment (invoice) | Record delivery (shipment) | | Repeat (task) |

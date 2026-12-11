@@ -50,9 +50,24 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateProductCategoryRollup"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'parentProductCategoryId,fromDate,thruDate,sequenceNum', {kind:'categoryRollup', productCategoryId:childProductCategoryId})"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="deleteProductCategoryRollup"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
-            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'parentProductCategoryId,fromDate', {kind:'categoryRollup', productCategoryId:childProductCategoryId, operation:'delete'})"/>
+    <!-- the tree's guarded changes, Mantle's (plan/MR-Upgrade.md §6.6 C): an edge ends (End) or, before it starts, goes
+        (Remove); a parent is added or one placement moved with the cycle check; Delete only of a category nothing uses -->
+    <transition name="endProductCategoryRollup"><service-call name="mantle.product.CatalogRecordServices.expire#CategoryParent"
+            in-map="{productCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, fromDate:fromDate,
+                operation:operation || null}"/>
         <default-response url="."/><error-response url="."/></transition>
+    <transition name="addParent"><service-call name="mantle.product.CatalogRecordServices.store#CategoryParent"
+            in-map="{productCategoryId:productCategoryId, parentProductCategoryId:newParentProductCategoryId, fromDate:fromDate || null}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="moveParent"><service-call name="mantle.product.CatalogRecordServices.move#CategoryParent"
+            in-map="{productCategoryId:productCategoryId, originalParentProductCategoryId:parentProductCategoryId, fromDate:fromDate,
+                parentProductCategoryId:newParentProductCategoryId || null, effectiveDate:effectiveDate || null}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="deleteCategory"><service-call name="mantle.product.CatalogRecordServices.delete#UnusedCategory"
+            in-map="{productCategoryId:productCategoryId}"/>
+        <default-response url="../FindCategory"><parameter name="productCategoryId" value=""/></default-response>
+        <error-response url="."/></transition>
+    <transition name="categoryTree"><default-response url="../CategoryTree"><parameter name="productCategoryId" value=""/></default-response></transition>
 
     <transition-include name="getCategoryList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
@@ -60,6 +75,14 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find-one entity-name="mantle.product.category.ProductCategory" value-field="category" cache="false"/>
         <if condition="category == null"><return error="true" message="Category not found with ID ${productCategoryId}"/></if>
         <set field="curProductCategoryId" from="productCategoryId"/>
+        <set field="canEdit" from="ec.resource.script('component://mr-marble/template/product/CategoryTree.js').mayEdit()"/>
+        <!-- Delete is offered only for a category nothing uses (Mantle's rule, which refuses it anyway) -->
+        <set field="categoryUse" from="ec.resource.script('component://mr-mantle/service/mantle/product/CategoryTree.js').firstUse(productCategoryId)"/>
+        <set field="nowMillis" from="Number(ec.user.nowTimestamp)"/>
+        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="categoryType" cache="true">
+            <field-map field-name="enumId" from="category.productCategoryTypeEnumId"/></entity-find-one>
+        <entity-find-one entity-name="mantle.party.Organization" value-field="ownerOrganization" cache="true">
+            <field-map field-name="partyId" from="category.ownerPartyId"/></entity-find-one>
 
         <entity-find entity-name="moqui.basic.Enumeration" limit="200" cache="true" list="productCategoryIdentTypeList">
             <econdition field-name="enumTypeId" value="ProductCategoryIdentType"/><order-by field-name="description"/></entity-find>
@@ -72,6 +95,14 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
     <widgets>
         <context record-entity="mantle.product.category.ProductCategory" record-id="${productCategoryId}" title="Category ${category?.categoryName || productCategoryId}"/>
+        <label text="Category ${category.pseudoId || productCategoryId} · ${category.categoryName || ''}${categoryType ? ' · ' + categoryType.description : ''} · ${ownerOrganization?.organizationName || (category.ownerPartyId &amp;&amp; category.ownerPartyId != '_NA_' ? category.ownerPartyId : 'Shared')}"
+                type="h5" style="m-record-band"/>
+        <container id="CategoryActions" style="m-action-row">
+            <link url="categoryTree" text="Tree" shortcut="T" link-type="anchor-button" btn-type="default"/>
+            <link url="deleteCategory" text="Delete" link-type="hidden-form" btn-type="danger" condition="canEdit &amp;&amp; !categoryUse"
+                    parameter-map="{productCategoryId:productCategoryId}"
+                    confirmation="Delete the category ${category.categoryName || productCategoryId}? It cannot be undone."/>
+        </container>
         <container-row><row-col md="7">
             <form-single name="EditCategoryForm" map="category" transition="updateCategory">
                 <field name="productCategoryId"><default-field><hidden/></default-field></field>
@@ -133,9 +164,11 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="thruDate"><default-field><date-time/></default-field></field>
 
                         <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                        <field name="delete"><default-field title=""><link url="deleteProductCategoryRollup" text=""
-                                icon="fa fa-trash" confirmation="Delete record of child within category?"
-                                parameter-map="{childProductCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, fromDate:fromDate}"/>
+                        <field name="endEdge"><default-field title="">
+                            <link url="endProductCategoryRollup" text="End" link-type="hidden-form" condition="canEdit &amp;&amp; Number(fromDate) &lt;= nowMillis &amp;&amp; (!thruDate || Number(thruDate) &gt; nowMillis)"
+                                    parameter-map="{childProductCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, fromDate:fromDate}"/>
+                            <link url="endProductCategoryRollup" text="Remove" link-type="hidden-form" condition="canEdit &amp;&amp; Number(fromDate) &gt; nowMillis"
+                                    parameter-map="{childProductCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, fromDate:fromDate, operation:'delete'}"/>
                         </default-field></field>
                     </form-list>
                 </box-body-nopad></container-box>
@@ -185,13 +218,24 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body></container-box>
             </widgets></section>
         </row-col><row-col md="5">
-            <container-box id="ParentCategoriesBox"><box-header title="Parent Categories"/><box-body-nopad>
+            <container-box id="ParentCategoriesBox"><box-header title="Parent Categories"/><box-toolbar>
+                <container-dialog id="AddParentDialog" button-text="Add Parent" condition="canEdit">
+                    <form-single name="AddParentForm" transition="addParent">
+                        <field name="productCategoryId"><default-field><hidden/></default-field></field>
+                        <field name="newParentProductCategoryId"><default-field title="Parent"><drop-down>
+                            <dynamic-options transition="getCategoryList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                        <field name="fromDate" from="null"><default-field title="From" tooltip="Empty: now"><date-time/></default-field></field>
+                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </box-toolbar><box-body-nopad>
                 <form-list name="ParentCategoriesForm" list="pcpList" skip-form="true">
                     <entity-find entity-name="mantle.product.category.ProductCategoryParents" list="pcpList">
                         <econdition field-name="productCategoryId"/>
                         <select-field field-name="parentProductCategoryId"/>
                         <order-by field-name="sequenceNum,categoryName"/>
                     </entity-find>
+                    <row-actions><set field="effective" from="Number(fromDate) &lt;= nowMillis &amp;&amp; (!thruDate || Number(thruDate) &gt; nowMillis)"/></row-actions>
 
                     <field name="pseudoId"><default-field title="ID"><link url="." text="${pseudoId}" link-type="anchor"
                             parameter-map="{productCategoryId:parentProductCategoryId}"/></default-field></field>
@@ -199,6 +243,25 @@ along with this software (see the LICENSE.md file). If not, see
                             parameter-map="{productCategoryId:parentProductCategoryId}"/></default-field></field>
                     <field name="fromDate"><default-field><display/></default-field></field>
                     <field name="thruDate"><default-field><display/></default-field></field>
+                    <field name="rowActions"><default-field title="">
+                        <container-dialog id="MoveParentDialog" button-text="Move" condition="canEdit &amp;&amp; effective"
+                                title="Move from ${categoryName || parentProductCategoryId}; other parents stay">
+                            <form-single name="MoveParentForm" transition="moveParent">
+                                <field name="productCategoryId" from="childProductCategoryId"><default-field><hidden/></default-field></field>
+                                <field name="parentProductCategoryId"><default-field><hidden/></default-field></field>
+                                <field name="fromDate"><default-field><hidden/></default-field></field>
+                                <field name="newParentProductCategoryId" from="null"><default-field title="New parent"
+                                        tooltip="Empty: a top-level category"><drop-down allow-empty="true">
+                                    <dynamic-options transition="getCategoryList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                                <field name="effectiveDate" from="null"><default-field title="From" tooltip="Empty: now"><date-time/></default-field></field>
+                                <field name="submitButton"><default-field title="Move"><submit/></default-field></field>
+                            </form-single>
+                        </container-dialog>
+                        <link url="endProductCategoryRollup" text="End" link-type="hidden-form" condition="canEdit &amp;&amp; effective"
+                                parameter-map="{childProductCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, fromDate:fromDate}"/>
+                        <link url="endProductCategoryRollup" text="Remove" link-type="hidden-form" condition="canEdit &amp;&amp; Number(fromDate) &gt; nowMillis"
+                                parameter-map="{childProductCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, fromDate:fromDate, operation:'delete'}"/>
+                    </default-field></field>
                 </form-list>
             </box-body-nopad></container-box>
 
