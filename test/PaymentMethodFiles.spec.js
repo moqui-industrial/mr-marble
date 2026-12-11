@@ -201,9 +201,11 @@ feature("the Money group's path under Accounting: a Money user of the bank's org
 })
 
 // A bank's lines are Money's to reconcile (BANK_RECONCILE), under Accounting › Payments › Bank Lines (the template of Party ›
-// Payment Method › Transactions); Mantle refuses a person's line without bank reconciliation in the bank's organization
+// Payment Method › Transactions); Mantle refuses a person's line without bank reconciliation in the bank's organization. A
+// statement file is imported with a review (§6.11 C): review#StatementImport with its column mapping, the review on the
+// screen's one render, then commit#StatementImport
 feature(
-    "a bank's lines under Accounting: a Money user of the bank's organization adds and reconciles one; another organization's and Setup are refused",
+    "a bank's lines under Accounting: a Money user of the bank's organization adds and reconciles one, imports a statement after its review; another organization's and Setup are refused",
     {
         when() {
             make("mantle.account.payment.Payment", {
@@ -244,8 +246,51 @@ feature(
                         .useCache(false)
                         .one()
                 )
+            // a CSV statement, its columns named: reviewed (nothing stored as a line), shown, then committed
+            const day = ec.l10n.format(ec.user.nowTimestamp, "yyyy-MM-dd")
+            const reviewed = asUser(
+                "SPEC_PMF_MONEY_A",
+                LINES_PATH + "/reviewStatementImport",
+                {
+                    paymentMethodId: BANK,
+                    formatEnumId: "SifCsv",
+                    statementText: "Posted,Value,Text\n" + day + ",12.50,Spec statement deposit\n" + day + ",oops,Spec bad row\n",
+                    dateColumn: "Posted",
+                    amountColumn: "Value",
+                    descriptionColumn: "Text",
+                    hasHeader: "Y"
+                },
+                "post"
+            )
+            const statementImport = system(() =>
+                ec.entity.find("mantle.account.method.StatementImport").condition("paymentMethodId", BANK).useCache(false).one()
+            )
+            const statementLines = () =>
+                system(() =>
+                    ec.entity
+                        .find("mantle.account.method.PaymentMethodTrans")
+                        .condition({paymentMethodId: BANK, transName: "Spec statement deposit"})
+                        .useCache(false)
+                        .count()
+                )
+            const beforeCommit = statementLines()
+            const screen = asUser("SPEC_PMF_MONEY_A", LINES_PATH, {
+                paymentMethodId: BANK,
+                statementImportId: statementImport?.statementImportId
+            })
+            const committed = asUser(
+                "SPEC_PMF_MONEY_A",
+                LINES_PATH + "/commitStatementImport",
+                {paymentMethodId: BANK, statementImportId: statementImport?.statementImportId},
+                "post"
+            )
             return {
-                screen: asUser("SPEC_PMF_MONEY_A", LINES_PATH, {paymentMethodId: BANK}),
+                screen,
+                reviewed,
+                statementImport,
+                beforeCommit,
+                committed,
+                afterCommit: statementLines(),
                 added,
                 candidate,
                 reconciled,
@@ -273,8 +318,13 @@ feature(
                 first: bankLine("SPEC-PMF-L1")
             }
         },
-        then({screen, added, candidate, reconciled, otherCandidates, setupPermitted, first}) {
+        then({screen, reviewed, statementImport, beforeCommit, committed, afterCommit, added, candidate, reconciled, otherCandidates,
+            setupPermitted, first}) {
             screen.errors == "" && screen.output.includes("Spec operating account")
+            reviewed.errors == "" && statementImport?.newCount == 1 && statementImport?.rejectedCount == 1 && beforeCommit == 0
+            screen.output.includes("Statement import " + statementImport?.statementImportId) && screen.output.includes("Commit 1 new lines")
+            screen.output.includes("Spec statement deposit") && screen.output.includes("Rejected")
+            committed.errors == "" && afterCommit == 1
             added.errors == ""
             !!candidate
             reconciled.errors == ""
