@@ -8,23 +8,32 @@
 const ROOT = "component://mr-marble/screen/marble.xml"
 let screens, periodId, budgetId, oldOrg
 
-// The screens of no required parameter the sweep leaves out, by screen name, each with its reason.
+// The screens of no required parameter the sweep leaves out, by screen name, each with its reason. ScreenReport's SKIP
+// is a copy of these keys: change both.
 const EXCLUDED = {
     wiki: "needs a wiki space and page; the wiki feature below makes them and renders it",
     ViewWikiPage: "needs a wiki space and page; rendered by the wiki feature below",
     EditWikiPage: "needs a wiki space and page; rendered by the wiki feature below",
     WikiCommentNested: "needs a wiki page's comment",
     WikiCommentReply: "needs a wiki page's comment",
-    SalesSummary: "its default period has no flow orders; rendered below over a date range that has them"
+    SalesSummary: "its default period has no flow orders; rendered below over a date range that has them",
+    // mr-boss mounts its record panels on marble.xml (its screen-extend) when it is present: screens of BOSS, not Marble
+    Chatter: "mr-boss's record panel (vue, qvue and tui only, no html); BOSS's MarbleRecordPanels tests it",
+    RecordFiles: "mr-boss's record panel (vue, qvue and tui only, no html); BOSS's MarbleRecordPanels tests it"
 }
-// The screens round 3 of MR Upgrade added that need a parameter no fixture of this sweep has a record for, each with
+// The screens round 3 of MR Upgrade added or mounted that need a parameter no fixture of this sweep has a record for, each with
 // where it is tested instead. Round 3's other screens are discovered, or rendered with a fixture's record in "render
-// Marble screen" below.
+// Marble screen" below. ScreenReport leaves this block out of its Targeted match by its shape, from
+// "const NOT_RENDERED = {" to the first line that is "}": keep it so.
 const NOT_RENDERED = {
     "Manufacturing/Run/EditRun/BackflushPreview":
         "needs a released run under a backflush policy; ProductionTierC posts its transition",
     "HumanRes/EditExpenseClaim":
-        "needs an expense claim, which needs an employee's employment; mr-mantle's ExpenseClaims and ExpenseInvoiceSubmit test its services"
+        "needs an expense claim, which needs an employee's employment; mr-mantle's ExpenseClaims and ExpenseInvoiceSubmit test its services",
+    "Reports/ScheduledReportDetail":
+        "Tools' screen, needs a scheduled report; the framework's tools_screens test and BOSS's InsightsDelivery render it",
+    "Reports/ReportDelivery":
+        "Tools' screen, needs a delivery of a scheduled report; BOSS's InsightsDelivery posts its transitions"
 }
 
 spec({
@@ -76,6 +85,8 @@ spec({
     },
     setup() {
         ec.artifactExecution.disableAuthz()
+        // every feature (and row) starts with no active organization, so one run alone renders as in the whole spec
+        ec.user.setPreference("ACTIVE_ORGANIZATION", null)
     },
     cleanup() {
         ec.artifactExecution.enableAuthz()
@@ -105,7 +116,6 @@ feature("dashboard and the organization screen render (#orgId)", {
 
 feature("render Marble screens with no required parameters", {
     expect() {
-        ec.user.setPreference("ACTIVE_ORGANIZATION", null)
         const failed = []
         for (const screenPath of screens.getNoRequiredParameterPaths(Object.keys(EXCLUDED))) {
             const str = screens.render(screenPath, {lastStandalone: "-2"}, null)
@@ -299,6 +309,11 @@ feature("render Marble screen (#screenPath, #containsTextList)", {
             containsTextList: ["Missing mappings", "Inventory revaluation offset"]
         },
         {screenPath: "Accounting/Budget/BudgetVariance?budgetId=BUDGET", containsTextList: ["Sweep variance"]},
+        // Reports: Mantle's shipped sales dashboard
+        {
+            screenPath: "Reports/Dashboard?definitionId=mantle-sales",
+            containsTextList: ["Sales by month", "Top products", "Picker Bot 2000"]
+        },
         // Accounting/Reports
         // NOTE: these are designed to handle account masks of ###-###-### or even down to the 5 digit ###-##
         {

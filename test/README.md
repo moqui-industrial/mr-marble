@@ -39,6 +39,9 @@ Rendering screens in tests), and the targeted renders and fixtures beside them:
 - `GitScreens`: the git screens of projects and tasks, My Account's Git Access and the tools repository detail (needs
   the `git` feature).
 - `MoneyWalkData`: the organization, Money users and records of the money walks below (also the client suite's fixture).
+- `ScreenReport`: lists every screen with whether the Marble sweep's discovery reaches it (or excludes it, or Marble does
+  not mount it), a targeted spec or the browser smoke, and its companion files; ignored unless `mrss_screen_report` names
+  the file. The checklist in `../plan/MIGRATION-STATUS.md` is ticked by hand.
 
 The regression suite (`test/`):
 
@@ -89,10 +92,6 @@ The regression suite (`test/`):
   `replace#ProductPrice`, a correction with a stale revision is refused, Find Product's Change prices is reviewed with
   nothing changed and applied row by row on Price Change, a draft is activated from Edit Product (one qvt render), and a
   product with no status past its discontinuation date is Discontinued in Find Product.
-- `ScreenReport` (in `acceptance/`): lists every screen with whether the Marble sweep's discovery reaches it (or excludes
-  it, or Marble does not mount it), a targeted spec or the browser smoke, and its companion files; ignored unless
-  `mrss_screen_report` names the file. The checklist in `../plan/MIGRATION-STATUS.md` is
-  ticked by hand.
 
 Tests disable authz around features, but for `MarbleAccess`, `RecordCodes` and `ListAccess`, which check it. Passing does not establish production
 authorization, organization isolation, CSRF enforcement, every browser interaction or physical printing.

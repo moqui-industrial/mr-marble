@@ -5,14 +5,24 @@
 //
 // Columns: Discovery (the screen is reached by one of the no-required-parameter paths SimpleScreensRender, the Marble
 // html sweep, renders under marble.xml; "excluded" for a screen it skips; "not mounted" for a SimpleScreens screen
-// marble.xml does not mount), Targeted (the path under Marble appears in the server specs; a text match, so it can
-// over-credit a screen named inside a longer path), Smoke (in test/client/BrowserSmoke.spec.js), Companion files (the
+// marble.xml does not mount), Targeted (a screen path in the specs reaches the screen under marble.xml as mounted,
+// Customer/PartyAgreements reaching the file Party/PartyAgreements, or the file's own path appears in them; a text
+// match, so it can over-credit a screen named inside a longer path), Smoke (in test/client/BrowserSmoke.spec.js), Companion files (the
 // .fancy templates beside the screen). The discovery list comes from screens.getNoRequiredParameterPaths, as
 // SimpleScreensRender gets it, each path resolved to its screen's file (QuickViewReport and Customer/PartyAgreements
 // are mounted away from their directories); the screen files are a listing of the component's screen directory.
 const OUT = System.getProperty("mrss_screen_report")
-// as SimpleScreensRender skips them (its EXCLUDED)
-const SKIP = ["wiki", "ViewWikiPage", "EditWikiPage", "WikiCommentNested", "WikiCommentReply", "SalesSummary"]
+// a copy of the keys of SimpleScreensRender's EXCLUDED, as it skips them: change both
+const SKIP = [
+    "wiki",
+    "ViewWikiPage",
+    "EditWikiPage",
+    "WikiCommentNested",
+    "WikiCommentReply",
+    "SalesSummary",
+    "Chatter",
+    "RecordFiles"
+]
 const COMPONENT = "component://mr-marble"
 const ROOT = `${COMPONENT}/screen/marble.xml`
 
@@ -68,7 +78,20 @@ feature("the screen report is written", {
         const specText = specNames
             .map(textOf)
             .join("")
+            // SimpleScreensRender's NOT_RENDERED block, by its shape there (from its first line to the first line "}")
             .replace(/const NOT_RENDERED = \{[\s\S]*?\n\}/, "")
+        // the screen files the specs' screen paths reach under Marble, as mounted (Customer/PartyAgreements is the file
+        // Party/PartyAgreements); a path ending in a transition or an extra name is cut back to its screen
+        const targetedFiles = new Set()
+        for (const candidate of new Set(
+            specText.match(/(?<![A-Za-z0-9/:.])[A-Z][A-Za-z0-9]*(?:\/[A-Za-z][A-Za-z0-9]*)+/g) || []
+        )) {
+            let path = candidate
+            while (path.includes("/") && ec.screen.pathTarget(ROOT, path) !== "screen")
+                path = path.slice(0, path.lastIndexOf("/"))
+            const location = ec.screen.pathTarget(ROOT, path) === "screen" ? String(ec.screen.pathLocation(ROOT, path) || "") : ""
+            if (location.startsWith(prefix)) targetedFiles.add(location.slice(prefix.length))
+        }
         const smoke = textOf("test/client/BrowserSmoke.spec.js")
         const rows = files
             .filter(file => file.endsWith(".xml"))
@@ -90,7 +113,10 @@ feature("the screen report is written", {
                       : path.startsWith("SimpleScreens/") && !mounted(under.split("/")[0])
                         ? "not mounted"
                         : ""
-                const targeted = new RegExp(`(?<![A-Za-z0-9/])${escape(under)}(?![A-Za-z0-9])`).test(specText) ? "yes" : ""
+                const targeted =
+                    targetedFiles.has(file) || new RegExp(`(?<![A-Za-z0-9/])${escape(under)}(?![A-Za-z0-9])`).test(specText)
+                        ? "yes"
+                        : ""
                 const smoked = new RegExp(`apps/(SimpleScreens|marble)/${escape(under)}(?![A-Za-z0-9])`).test(smoke) ? "yes" : ""
                 const base = file.slice(0, -4) + "."
                 const companions = Array.from(
