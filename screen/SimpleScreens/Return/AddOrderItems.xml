@@ -27,6 +27,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="addOrderItemToReturn"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="addReturnHeader"/>
         <if condition="addReturnHeader == null"><return error="true" message="Return ${returnId} not found"/></if>
+        <set field="addRefusal" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').sideRefusal(addReturnHeader, 'change return ' + returnId)"/>
+        <if condition="addRefusal"><return error="true" message="${addRefusal}"/></if>
         <entity-find-one entity-name="mantle.order.OrderItem" value-field="addOrderItem">
             <field-map field-name="orderId"/><field-map field-name="orderItemSeqId"/></entity-find-one>
         <entity-find-one entity-name="moqui.basic.EnumGroupMember" value-field="addProductTypeMember" cache="true">

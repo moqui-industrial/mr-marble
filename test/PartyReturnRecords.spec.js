@@ -1,11 +1,12 @@
 // The return, customer and supplier record screens' writes go through Mantle's rule-bearing services (plan/MR-Upgrade.md §6.4,
 // §6.5; plan/impl-parties.md): a return from a sale is submit#CustomerReturn, so more than is left of a line is refused and the
-// rest is requested; Edit Customer's Release is release#CreditHold; Find Supplier's create searches find#SupplierDuplicates
-// before create#Supplier, so a likely duplicate comes back as candidates and is created only when asked again; Find
-// Customer's Sales Account searches find#CustomerDuplicates first, and the party screens' notes and role removal go through
-// PartyServices. The rules are Mantle's and tested there (ReturnPolicies, AccountingCredit, PurchasePolicy, PartyNotes);
-// these check the screens' wiring. No screen is
-// rendered here: the record pages were looked at in the terminal and the browser (plan/impl-parties.md).
+// rest is requested; Money settles a customer return on Edit Return and takes none, Find Return's New and the legacy writes
+// Mantle asks no one being the return's side's (decided Dec 11); Edit Customer's Release is release#CreditHold; Find
+// Supplier's create searches find#SupplierDuplicates before create#Supplier, so a likely duplicate comes back as candidates
+// and is created only when asked again; Find Customer's Sales Account searches find#CustomerDuplicates first, and the party
+// screens' notes and role removal go through PartyServices. The rules are Mantle's and tested there (ReturnPolicies,
+// AccountingCredit, PurchasePolicy, PartyNotes); these check the screens' wiring. One screen is rendered here, Edit Return
+// as Money (html); the other record pages were looked at in the terminal and the browser (plan/impl-parties.md).
 // Run: ./moq test mr-marble --spec PartyReturnRecords
 const helper = () => ec.resource.script("component://mr-mantle/test/ledger/AccountingReceivablesFixtures.js")
 const svc = (name, p) => helper().call(name, p)
@@ -101,7 +102,11 @@ spec({
             productName: "Spec return service",
             ownerPartyId: f.org
         })
+        // the organization settles its returns apart (settle#Return), as Money does on Edit Return
+        svc("update#mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org, returnSettlementRequired: "Y"})
         user("returns", ["RETURN_AUTHORIZE"])
+        // Marble's Money: settles a customer return (the receivables, refund and receiptless credit permissions), takes none
+        user("money", ["RECEIVABLE_VIEW", "RECEIVABLE_EDIT", "PAYMENT_EDIT", "RETURN_CREDIT_APPROVE", "INVOICE_APPROVE"])
         // Marble's Buy: a supplier return's authorizer (SUPPLIER_RETURN_AUTHORIZE), refused a customer return's actions
         user("supplierReturns", ["SUPPLIER_RETURN_AUTHORIZE", "PURCHASE_ORDER_EDIT"])
         user("credit", ["CREDIT_HOLD_RELEASE", "CUSTOMER_CREDIT_VIEW"])
@@ -120,7 +125,7 @@ spec({
     }
 })
 
-feature("a return from a sale over what is left of a line is refused; within it the return is requested", {
+feature("a return from a sale over what is left of a line is refused; within it the return is requested; Money settles it", {
     when() {
         // two of a service sold to the shopper and invoiced, so two are left to return (no stock or shipment needed)
         const sale = order(buyerCustomer, [[service, 2, 20]])
@@ -165,11 +170,43 @@ feature("a return from a sale over what is left of a line is refused; within it 
         const buyerCancel = returnId
             ? render(users.supplierReturns, "Return/EditReturn/cancelReturn", {returnId, reason: "spec"})
             : {errors: "none"}
-        // the customer return's record: no supplier's RMA field (a supplier return's alone; round 2's validation)
+        const requested = returnId ? one("mantle.order.return.ReturnHeader", {returnId}).statusId : null
+        // Money takes no return: Find Return's New and a return's legacy writes, which Mantle asks no one, are the side's
+        // (ReturnRecord.js sideRefusal); the side's own user makes one
+        const headers = () => rows("mantle.order.return.ReturnHeader", {customerPartyId: buyerCustomer}).length
+        const before = headers()
+        const moneyCreate = render(users.money, "Return/FindReturn/createReturn", {
+            vendorPartyId: f.org,
+            customerPartyId: buyerCustomer
+        })
+        const afterMoney = headers()
+        const sideCreate = render(users.returns, "Return/FindReturn/createReturn", {
+            vendorPartyId: f.org,
+            customerPartyId: buyerCustomer
+        })
+        const moneyShipment = returnId
+            ? render(users.money, "Return/EditReturn/createReturnShipment", {returnId})
+            : {errors: "none"}
+        // authorized (its rows as authorize#Return leaves them; that service, with its stored RMA, is Mantle's to test), then
+        // settled by Money: the customer return's record as Money, previewing a credit without receipt (nothing is received),
+        // offers Settle and none of the side's actions; no supplier's RMA field (a supplier return's alone; round 2's validation)
+        if (returnId)
+            for (const row of [
+                ec.entity.find("mantle.order.return.ReturnHeader").condition({returnId}).one(),
+                ...Array.from(ec.entity.find("mantle.order.return.ReturnItem").condition({returnId}).list())
+            ])
+                row.set("statusId", "ReturnApproved").update()
         const record = returnId
-            ? render(users.returns, "Return/EditReturn", {returnId}, null, "html")
+            ? render(users.money, "Return/EditReturn", {returnId, settleReceiptless: "true"}, null, "html")
             : {output: "", errors: "none"}
         return {
+            requested,
+            before,
+            afterMoney,
+            moneyCreate,
+            sideCreate,
+            afterSide: headers(),
+            moneyShipment,
             over,
             overItems,
             within,
@@ -182,10 +219,34 @@ feature("a return from a sale over what is left of a line is refused; within it 
             header: returnId ? one("mantle.order.return.ReturnHeader", {returnId}) : null
         }
     },
-    then({over, overItems, within, items, added, record, buyerAuthorize, buyerCancel, itemsAfter, header}) {
+    then({
+        over,
+        overItems,
+        within,
+        items,
+        added,
+        record,
+        buyerAuthorize,
+        buyerCancel,
+        itemsAfter,
+        header,
+        requested,
+        before,
+        afterMoney,
+        moneyCreate,
+        sideCreate,
+        afterSide,
+        moneyShipment
+    }) {
         buyerAuthorize.errors.includes("PERMISSION_DENIED")
-        buyerCancel.errors.includes("is required to cancel return") && header.statusId == "ReturnRequested"
+        buyerCancel.errors.includes("is required to cancel return") && requested == "ReturnRequested"
+        moneyCreate.errors.includes("is required to create this return") && afterMoney == before
+        sideCreate.errors == "" && afterSide == before + 1
+        moneyShipment.errors.includes("is required to change return")
+        header.statusId == "ReturnApproved"
+        record.errors == ""
         record.output.includes(header.returnId) && !record.output.includes("Supplier RMA")
+        record.output.includes("SettleReturnDialog") && !record.output.includes("CancelReturnDialog")
         added.errors.includes("QUANTITY_EXCEEDS_ELIGIBLE")
         itemsAfter == 1
         over.errors.includes("QUANTITY_EXCEEDS_ELIGIBLE")
@@ -194,7 +255,6 @@ feature("a return from a sale over what is left of a line is refused; within it 
         within.location.includes("EditReturn")
         items.length == 1
         toDecimal(items[0].returnQuantity).compare(toDecimal(1)) == 0
-        header.statusId == "ReturnRequested"
     }
 })
 

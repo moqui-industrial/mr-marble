@@ -25,6 +25,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="updateReturnItem"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
+        <set field="itemRefusal" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').sideRefusal(itemReturnHeader, 'change return ' + returnId)"/>
+        <if condition="itemRefusal"><return error="true" message="${itemRefusal}"/></if>
         <!-- a customer return's lines change only while it is open, through save#ReturnItem -->
         <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
                 .customerReturn(itemReturnHeader) &amp;&amp; !ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
@@ -41,6 +43,8 @@ along with this software (see the LICENSE.md file). If not, see
     </actions><default-response url="."/></transition>
     <transition name="deleteReturnItem"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
+        <set field="itemRefusal" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').sideRefusal(itemReturnHeader, 'change return ' + returnId)"/>
+        <if condition="itemRefusal"><return error="true" message="${itemRefusal}"/></if>
         <!-- a customer return's lines change only while it is open, through save#ReturnItem -->
         <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
                 .customerReturn(itemReturnHeader) &amp;&amp; !ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
@@ -55,13 +59,26 @@ along with this software (see the LICENSE.md file). If not, see
         </else></if>
     </actions><default-response url="."/></transition>
 
-    <transition name="processReturnItemResponses"><service-call name="mantle.order.ReturnServices.process#ReturnItemResponses"/>
-        <default-response url="."/></transition>
-    <transition name="receiveReturnWithoutShipment"><service-call name="mantle.order.ReturnServices.receive#ReturnWithoutShipment"/>
-        <default-response url="."/></transition>
+    <!-- Mantle's legacy responses, receipt and return shipment ask no one: they are the return's side's, as its lines are -->
+    <transition name="processReturnItemResponses"><actions>
+        <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
+        <set field="itemRefusal" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').sideRefusal(itemReturnHeader, 'change return ' + returnId)"/>
+        <if condition="itemRefusal"><return error="true" message="${itemRefusal}"/></if>
+        <service-call name="mantle.order.ReturnServices.process#ReturnItemResponses" in-map="context"/>
+    </actions><default-response url="."/></transition>
+    <transition name="receiveReturnWithoutShipment"><actions>
+        <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
+        <set field="itemRefusal" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').sideRefusal(itemReturnHeader, 'change return ' + returnId)"/>
+        <if condition="itemRefusal"><return error="true" message="${itemRefusal}"/></if>
+        <service-call name="mantle.order.ReturnServices.receive#ReturnWithoutShipment" in-map="context"/>
+    </actions><default-response url="."/></transition>
 
-    <transition name="createReturnShipment"><service-call name="mantle.order.ReturnServices.create#ReturnShipment"/>
-        <default-response url="."/></transition>
+    <transition name="createReturnShipment"><actions>
+        <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
+        <set field="itemRefusal" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').sideRefusal(itemReturnHeader, 'change return ' + returnId)"/>
+        <if condition="itemRefusal"><return error="true" message="${itemRefusal}"/></if>
+        <service-call name="mantle.order.ReturnServices.create#ReturnShipment" in-map="context"/>
+    </actions><default-response url="."/></transition>
 
     <transition name="salesOrderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
     <transition name="editFinancialAccount"><default-response url="//${appRoot}/Accounting/FinancialAccount/EditFinancialAccount"/></transition>
@@ -133,12 +150,13 @@ along with this software (see the LICENSE.md file). If not, see
             </iterate>
         </actions><widgets>
             <container style="row items-center q-gutter-xs">
-                <!-- an organization that settles returns separately responds only through Settle (settle#Return) -->
-                <link url="processReturnItemResponses" text="Process item responses" condition="!allResponses &amp;&amp; !itemSettlementMode.settlementRequired"
+                <!-- an organization that settles returns separately responds only through Settle (settle#Return); none of the
+                    three for a user of the other side (Edit Return's sideActor), whom the transitions refuse -->
+                <link url="processReturnItemResponses" text="Process item responses" condition="sideActor !== false &amp;&amp; !allResponses &amp;&amp; !itemSettlementMode.settlementRequired"
                         confirmation="Will process items not yet processed in Received and Completed statuses or with Immediate=Y in Approved and Shipped statuses"/>
-                <link url="receiveReturnWithoutShipment" text="Receive without shipment" condition="!allReceived &amp;&amp; !itemSettlementMode.settlementRequired"
+                <link url="receiveReturnWithoutShipment" text="Receive without shipment" condition="sideActor !== false &amp;&amp; !allReceived &amp;&amp; !itemSettlementMode.settlementRequired"
                         confirmation="Are you sure, and are all return quantities correct? This will cancel the return shipment, receive full quantity of all Approved or Shipped items, and process item responses."/>
-                <link url="createReturnShipment" text="Create return shipment" condition="!allOnShipments &amp;&amp; !policyLines"
+                <link url="createReturnShipment" text="Create return shipment" condition="sideActor !== false &amp;&amp; !allOnShipments &amp;&amp; !policyLines"
                         confirmation="Create new shipment for items not already on an incoming return shipment?"/>
             </container>
 

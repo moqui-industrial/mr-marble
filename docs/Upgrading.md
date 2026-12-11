@@ -31,7 +31,7 @@ before a grant or a queue was added or changed, gets them only by loading the fi
 ```
 
 The first writes the groups' rows as the file has them again: their permissions (among the later ones `SHIPMENT_UNSHIP`,
-`COMMERCE_MERCHANDISE`, `SALES_TEAM_VIEW`), their filter sets (`MARBLE_USER_ORG` with its asset filter) and their
+`COMMERCE_MERCHANDISE`, `SALES_TEAM_VIEW`; Money's Return screens, where it settles returns), their filter sets (`MARBLE_USER_ORG` with its asset filter) and their
 compact-density preferences; the other two the queues, their fields and the groups they are listed for. Redo an
 administrator's own changes to those groups and queues afterwards. Without them a Marble area user has no queues.
 
