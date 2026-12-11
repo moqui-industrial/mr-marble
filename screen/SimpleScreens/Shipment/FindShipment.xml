@@ -18,6 +18,24 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="createShipment"><service-call name="mantle.shipment.ShipmentServices.create#Shipment"/>
         <default-response url="../ShipmentDetail"/></transition>
     <transition name="shipmentDetail"><default-response url="../ShipmentDetail"/></transition>
+    <!-- New Transfer (MR-Upgrade §6.8 C, plan/impl-r3-stock.md): WarehouseTaskServices.create#Transfer, a transfer between two
+        facilities of one owner with up to three lines (STOCK_MOVE, the user's facilities; not to the same facility, not a
+        product that is not stocked, a quantity above zero), its operation key the dialog's render; then the transfer's
+        Shipment Detail, where its lines are sent, shipped and received -->
+    <transition name="createTransfer">
+        <actions>
+            <set field="transferLines" from="[[productId1, quantity1], [productId2, quantity2], [productId3, quantity3]]
+                    .filter(row =&gt; row[0]).map(row =&gt; ({productId: row[0], quantity: row[1]}))"/>
+            <service-call name="mantle.shipment.WarehouseTaskServices.create#Transfer" out-map="created"
+                    in-map="{operationKey:operationKey, originFacilityId:originFacilityId, destinationFacilityId:destinationFacilityId,
+                        lines:transferLines, estimatedShipDate:estimatedShipDate || null, estimatedArrivalDate:estimatedArrivalDate || null,
+                        reference:reference || null}"/>
+            <set field="shipmentId" from="created.result.shipmentId"/>
+            <message type="success">${created.result.alreadyApplied ? 'Already created' : 'Created'} transfer ${shipmentId} with ${created.result.lines.length} lines</message>
+        </actions>
+        <default-response url="../ShipmentDetail"><parameter name="shipmentId"/></default-response>
+        <error-response url="."/>
+    </transition>
     <transition name="packShipmentScreen"><default-response url="//${appRoot}/Shipping/PackShipment"/></transition>
     <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
     <transition name="picklistDetail"><default-response url="//${appRoot}/Shipping/Picklist/PicklistDetail"/></transition>
@@ -83,6 +101,7 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <service-call name="org.moqui.impl.BasicServices.find#EnumerationByParent" out-map="incomingTypeOut"
                 in-map="{parentEnumId:'ShpTpIncoming'}"/>
+        <set field="newTransferKey" from="'transfer-' + ec.user.randomString(24)"/>
         <service-call name="org.moqui.impl.BasicServices.find#EnumerationByParent" out-map="outgoingTypeOut"
                 in-map="{parentEnumId:'ShpTpOutgoing'}"/>
         <if condition="parentShipmentType == 'ShpTpIncoming'"><set field="shipmentTypeSet" from="incomingTypeOut.enumIdSet"/></if>
@@ -151,20 +170,37 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
                         </form-single>
                     </container-dialog>
-                    <container-dialog id="NewTransferShipmentDialog" button-text="New Transfer Shipment">
-                        <form-single name="NewTransferShipment" transition="createShipment">
-                            <field name="shipmentTypeEnumId" from="'ShpTpTransfer'"><default-field><hidden/></default-field></field>
-                            <field name="originFacilityId" from="originFacilityId || defaultFacilityId"><default-field title="Origin Facility">
-                                <drop-down allow-empty="true"><dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down>
+                    <container-dialog id="NewTransferShipmentDialog" button-text="New Transfer">
+                        <form-single name="NewTransferShipment" transition="createTransfer" focus-field="productId1">
+                            <field name="operationKey" from="newTransferKey"><default-field><hidden/></default-field></field>
+                            <field name="originFacilityId" from="originFacilityId || defaultFacilityId"><default-field title="From">
+                                <drop-down><dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down>
                             </default-field></field>
-                            <field name="destinationFacilityId" from="destinationFacilityId || defaultFacilityId"><default-field title="Destination Facility">
-                                <drop-down allow-empty="true"><dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down>
+                            <field name="destinationFacilityId"><default-field title="To">
+                                <drop-down><dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down>
                             </default-field></field>
-                            <field name="toPartyId"><default-field title="To Party">
-                                <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
-                            </default-field></field>
-                            <field name="estimatedReadyDate"><default-field title="Ready Date"><date-time/></default-field></field>
+                            <field name="productId1"><default-field title="Product"><drop-down allow-empty="true">
+                                <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                            <field name="quantity1"><default-field title="Quantity"><text-line size="6"/></default-field></field>
+                            <field name="productId2"><default-field title="Product"><drop-down allow-empty="true">
+                                <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                            <field name="quantity2"><default-field title="Quantity"><text-line size="6"/></default-field></field>
+                            <field name="productId3"><default-field title="Product"><drop-down allow-empty="true">
+                                <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                            <field name="quantity3"><default-field title="Quantity"><text-line size="6"/></default-field></field>
+                            <field name="estimatedShipDate"><default-field title="Ship by"><date-time/></default-field></field>
+                            <field name="estimatedArrivalDate"><default-field title="Arrive by"><date-time/></default-field></field>
+                            <field name="reference"><default-field title="Reference"><text-line size="30"/></default-field></field>
                             <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                            <field-layout>
+                                <field-row><field-ref name="originFacilityId"/><field-ref name="destinationFacilityId"/></field-row>
+                                <field-row><field-ref name="productId1"/><field-ref name="quantity1"/></field-row>
+                                <field-row><field-ref name="productId2"/><field-ref name="quantity2"/></field-row>
+                                <field-row><field-ref name="productId3"/><field-ref name="quantity3"/></field-row>
+                                <field-row><field-ref name="estimatedShipDate"/><field-ref name="estimatedArrivalDate"/></field-row>
+                                <field-ref name="reference"/>
+                                <field-ref name="submitButton"/>
+                            </field-layout>
                         </form-single>
                     </container-dialog>
                 </button-menu>

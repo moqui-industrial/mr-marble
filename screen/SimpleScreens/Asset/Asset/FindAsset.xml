@@ -21,8 +21,15 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editContainer"><default-response url="//${appRoot}/Asset/Container/EditContainer"/></transition>
     <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
 
-    <transition name="createEquipment"><service-call name="mantle.product.EquipmentServices.create#Equipment"/>
-        <default-response url="../AssetDetail"/></transition>
+    <!-- New Equipment registered through MaintenanceResourceServices.store#MaintenanceEquipment (MR-Upgrade §6.8 C:
+        MAINTENANCE_RESOURCE_EDIT; the owner one of the user's internal organizations, a facility of theirs, a type that is not
+        stock, a name; in use, with no quantity) -->
+    <transition name="createEquipment">
+        <service-call name="mantle.product.MaintenanceResourceServices.store#MaintenanceEquipment" out-map="registered"
+                in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context,
+                    'assetName,classEnumId,productId,ownerPartyId,facilityId,acquiredDate,serialNumber')"/>
+        <default-response url="../AssetDetail"><parameter name="assetId" from="registered.assetId"/></default-response>
+        <error-response url="."/></transition>
     <transition name="updateProductAcquireCost"><service-call name="mantle.product.AssetServices.update#ProductAcquireCost"/>
         <default-response url="." parameter-map="{productId:productId, facilityId:facilityId}"/></transition>
 
@@ -31,11 +38,14 @@ along with this software (see the LICENSE.md file). If not, see
         that changes each in its own transaction and names each refusal (Mantle checks STOCK_ADJUST or STOCK_MOVE, the
         user's facilities, the status flow and held stock): Hold and Quarantine with a reason, Make Available (a hold
         released; a quarantined asset is released only by its inspection), Move to a location or container of the facility
-        (relocate#Assets). One operation key a render, so a double submit answers the first batch (plan/impl-stock.md). -->
+        (relocate#Assets). One operation key a render, so a double submit answers the first batch (plan/impl-stock.md). Scrap
+        (§6.8 C) takes each visible asset out of stock whole through scrap#Asset with a scrap reason, each in its own transaction
+        (STOCK_ADJUST, free stock only, never quarantined stock: plan/impl-r3-stock.md). -->
     <transition name="actOnSelected">
         <parameter name="selectedAssetIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <parameter name="operationKey"/><parameter name="reason"/>
         <parameter name="toFacilityId"/><parameter name="toLocationSeqId"/><parameter name="toContainerId"/>
+        <parameter name="varianceReasonEnumId"/><parameter name="comments"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
             const wts = 'mantle.shipment.WarehouseTaskServices.'
@@ -47,7 +57,15 @@ along with this software (see the LICENSE.md file). If not, see
                     parameters: {toFacilityId: toFacilityId || null, toLocationSeqId: toLocationSeqId || null, toContainerId: toContainerId || null, reason}}
             }
             const action = ACTIONS[selectedAction]
-            if (action == null) {
+            if (selectedAction === 'scrap') {
+                // each found as the user, then scrapped whole in its own transaction with its own result
+                const scrapKey = `scrap:${operationKey || ec.user.randomString(24)}`
+                selection.run(selection.keys(selectedAssetIds).map(assetId =>
+                    ec.entity.find('mantle.product.asset.Asset').condition('assetId', assetId).one() == null
+                        ? {label: `Asset ${assetId}`, refused: 'not found'}
+                        : {label: `Asset ${assetId}`, service: wts + 'scrap#Asset', parameters: {operationKey: `${scrapKey}/${assetId}`,
+                            assetId, varianceReasonEnumId: varianceReasonEnumId || null, comments: comments || null}}), 'scrapped')
+            } else if (action == null) {
                 ec.message.addError(`No action ${selectedAction} on assets`)
             } else {
                 const rows = []
@@ -97,14 +115,22 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the queues (saved finds) and the quick filter -->
         <script><![CDATA[
             const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            const stockExpiry = ec.resource.script('component://mr-marble/template/product/StockExpiry.js')
             // counted under the user's filters (MARBLE_USER_ORG's asset filter), kept a minute
             queueLinks = listFind.queueLinks([{id: 'MARBLE_AST_AVAILABLE', label: 'Available'}, {id: 'MARBLE_AST_INCOMING', label: 'Incoming'},
-                    {id: 'MARBLE_AST_HELD', label: 'On hold'}, {id: 'MARBLE_AST_QUARANTINE', label: 'Defective or quarantined'}], formListFindId,
-                (id) => listFind.queueFind('mantle.product.asset.AssetFindView', id, {keyFields: 'assetId'}).count(), {cacheName: 'FindAsset'})
+                    {id: 'MARBLE_AST_HELD', label: 'On hold'}, {id: 'MARBLE_AST_QUARANTINE', label: 'Defective or quarantined'},
+                    {id: 'MARBLE_AST_EXPIRED', label: 'Expired'}, {id: 'MARBLE_AST_EXPIRING', label: 'Expiring'}], formListFindId,
+                (id) => listFind.queueFind('mantle.product.asset.AssetFindView', id, {keyFields: 'assetId', skipFields: 'expiry,onlyOnHand',
+                    more: (p, find) => find.condition(stockExpiry.assetCondition(p.expiry, p.onlyOnHand))}).count(), {cacheName: 'FindAsset'})
             selectionOperationKey = ec.user.randomString(24)
             assetListCondition = listFind.quickCondition(quickFilter, ['assetId', 'assetName', 'serialNumber', 'pseudoId', 'productName', 'lotNumber'],
                 ['ownerPartyId'])
+            // the expiry filter (expired, expiring within 30 days, none) and stock on hand only (the expiry queues)
+            assetExpiryCondition = stockExpiry.assetCondition(expiry, onlyOnHand)
+            nearDays = stockExpiry.NEAR_DAYS
         ]]></script>
+        <set field="scrapReasonList" from="Array.from(ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId', 'InventoryVarianceReason')
+                .orderBy('sequenceNum,description').useCache(true).list()).filter(reason =&gt; reason.enumCode == 'scrap' || reason.enumId == 'InVrDamaged')"/>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
     </actions>
     <widgets>
@@ -126,7 +152,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
                 </form-single>
                 <container-dialog id="NewEquipmentDialog" button-text="New Equipment">
-                    <label text="NOTE: for accounting and other traceability record equipment purchase using a purchase order, incoming shipment, and payable invoice; this form is for existing or third party equipment" type="p"/>
+                    <label text="Equipment one of your organizations owns, in use. For accounting and traceability record an equipment purchase with a purchase order, an incoming shipment and a payable invoice; this form is for equipment you have already." type="p"/>
                     <label text="Use the Asset screen after create for depreciation and other settings." type="p"/>
                     <form-single name="CreateEquipment" transition="createEquipment">
                         <field name="assetName"><default-field><text-line size="40"/></default-field></field>
@@ -136,13 +162,9 @@ along with this software (see the LICENSE.md file). If not, see
                         </default-field></field>
                         <field name="productId"><default-field title="Model Product"><drop-down>
                             <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
-                        <field name="statusId"><default-field title="Initial Status">
-                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                                <set field="statusTypeId" value="Asset"/><set field="noCurrentSelectedKey" value="AstInUse"/></widget-template-include>
-                        </default-field></field>
-
-                        <field name="ownerPartyId"><default-field title="Owner Party"><drop-down>
-                            <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
+                        <field name="serialNumber"><default-field title="Serial"><text-line size="30"/></default-field></field>
+                        <field name="ownerPartyId" from="ec.user.getPreference('ACTIVE_ORGANIZATION') || ''"><default-field title="Owner"><drop-down>
+                            <list-options list="userOrgList ?? []" key="${partyId}" text="PartyNameTemplate"/></drop-down></default-field></field>
                         <field name="facilityId"><default-field title="Facility"><drop-down allow-empty="true">
                             <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down></default-field></field>
                         <field name="acquiredDate"><default-field><date-time/></default-field></field>
@@ -185,7 +207,8 @@ along with this software (see the LICENSE.md file). If not, see
                 show-csv-button="true" show-xlsx-button="true" row-open-field="assetId">
             <entity-find entity-name="mantle.product.asset.AssetFindView" list="assetList" use-clone="true">
                 <!-- a quick filter is a find of its own -->
-                <search-form-inputs default-order-by="-receivedDate,-assetId" require-parameters="${quickFilter ? 'false' : 'true'}"/>
+                <search-form-inputs default-order-by="-receivedDate,-assetId" require-parameters="${quickFilter || expiry ? 'false' : 'true'}"
+                        skip-fields="expiry,onlyOnHand"/>
                 <econditions combine="or">
                     <econdition field-name="acquireCost" operator="is-null" ignore="onlyNoAcquireCost != 'true'"/>
                     <econdition field-name="acquireCost" from="0.0" ignore="onlyNoAcquireCost != 'true'"/>
@@ -201,7 +224,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- NOTE: at some point consider separate inventory and equipment/supplies screens, filtering here by type -->
                 <!-- the quick filter (ListFind.quickCondition) -->
                 <econdition-object field="assetListCondition"/>
-                <select-field field-name="pseudoId,productName"/>
+                <econdition-object field="assetExpiryCondition"/>
+                <select-field field-name="pseudoId,productName,expirationDate"/>
             </entity-find>
             <row-selection id-field="assetId" parameter="selectedAssetIds" list-mode="true">
                 <!-- a reason is its own confirmation -->
@@ -250,11 +274,26 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Move"><submit/></default-field></field>
                     </form-single>
                 </action>
+                <action>
+                    <dialog button-text="Scrap" title="Scrap the selected assets"/>
+                    <form-single name="ScrapSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'scrap'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                        <label text="Each asset is taken out of stock whole and posted by the reason. Reserved or quarantined stock is not scrapped." type="p"/>
+                        <field name="varianceReasonEnumId"><default-field title="Reason"><drop-down>
+                            <list-options list="scrapReasonList" key="${enumId}" text="${description}"/></drop-down></default-field></field>
+                        <field name="comments"><default-field title="Comments"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Scrap"><submit/></default-field></field>
+                    </form-single>
+                </action>
             </row-selection>
             <row-actions>
                 <entity-find-one entity-name="mantle.facility.FacilityLocation" value-field="facLoc" cache="true"/>
                 <entity-find-one entity-name="moqui.basic.Uom" value-field="amountUom" cache="true">
                     <field-map field-name="uomId" from="amountUomId"/></entity-find-one>
+                <set field="expiryLabel" from="ec.resource.script('component://mr-marble/template/product/StockExpiry.js')
+                        .label([expectedEndOfLife, expirationDate])"/>
             </row-actions>
 
             <field name="assetId" print-width="12" print-width-type="characters">
@@ -330,6 +369,15 @@ along with this software (see the LICENSE.md file). If not, see
                     <dynamic-options transition="getLotList" server-search="true" min-length="0"/></drop-down></header-field>
                 <default-field><display-entity entity-name="mantle.product.asset.LotAndMfgParty" text="LotNameTemplate"/></default-field>
             </field>
+            <field name="expiresDate"><default-field title="Expires"><display text="${expiryLabel?.text ?? ''}"/></default-field></field>
+            <field name="expiry">
+                <header-field title="Expiry"><drop-down allow-empty="true">
+                    <option key="expired" text="Expired"/>
+                    <option key="near" text="Expiring within ${nearDays} days"/>
+                    <option key="none" text="No expiry date"/>
+                </drop-down></header-field>
+            </field>
+            <field name="onlyOnHand"><header-field title="On Hand"><check><option key="true" text="Only stock on hand"/></check></header-field></field>
             <field name="assetPoolId">
                 <header-field title="Asset Pool"><drop-down allow-empty="true">
                     <dynamic-options transition="getAssetPoolList" server-search="true" min-length="0"/></drop-down></header-field>
@@ -371,6 +419,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <column><field-ref name="receivedDate"/></column>
                 <column><field-ref name="ownerPartyId"/></column>
                 <column><field-ref name="lotId"/></column>
+                <column><field-ref name="expiresDate"/></column>
                 <column><field-ref name="assetTypeEnumId"/></column>
             </columns>
             <columns type="mobile">

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A transfer's legs on Shipment Detail (MR-Upgrade §6.8 C, plan/impl-r3-stock.md), through
+    mantle.shipment.WarehouseTaskServices, which holds the rules; a transfer is made on Find Shipment (create#Transfer):
+    - sendTransferLine: stock sent on a line at the origin (issue#TransferStock: STOCK_ISSUE, the origin among the user's
+      facilities, the named asset or the stock the line's picks took, the origin owner's usable stock within what is not
+      reserved for orders, at most what is left to send; the issue posts to the transfer account and the stock keeps its owner
+      and cost);
+    - shipTransfer: the transfer shipped (ship#Transfer: SHIPMENT_SHIP or STOCK_ISSUE; every line sent in full, or with Ship
+      short each line lowered to what was sent); the stock is then in transit;
+    - receiveTransferLine: a line received at the destination (receive#TransferStock: STOCK_RECEIVE, the destination among
+      the user's facilities, at most what is in transit, a rejection with its reason, the receipt step's location or the one
+      given; the transfer is delivered when nothing is left in transit). Receive Entire Shipment receives every line's rest.
+    A transfer packed on the Pack screen before this keeps Mantle's Set Shipped (template/shipment/ShipmentShip.xml). Each form
+    carries the operation key of its render (transferKey). -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
+    <transition name="sendTransferLine">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.issue#TransferStock" out-map="sent"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentItemSourceId:shipmentItemSourceId,
+                        assetId:assetId || null, quantity:sendQuantity || null}"/>
+            <message type="success">${sent.result.alreadyApplied ? 'Already sent' : 'Sent'} ${sent.result.quantity} of ${sent.result.productId}; ${sent.result.remainingQuantity} left to send${
+                    sent.result.warnings?.length ? ' (' + sent.result.warnings.map(warning =&gt; warning.message || warning.code).join('; ') + ')' : ''}</message>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
+    <transition name="shipTransfer">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.ship#Transfer" out-map="shipped"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId, shipShort:shipShort == 'true'}"/>
+            <message type="success">${shipped.result.alreadyApplied ? 'Already shipped' : 'Shipped'} transfer ${shipmentId}${
+                    shipped.result.shortLines?.length ? ', short: ' + shipped.result.shortLines.map(row =&gt; row.productId + ' ' + row.sent + ' of ' + row.of).join(', ') : ''}</message>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
+    <transition name="receiveTransferLine">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.receive#TransferStock" out-map="received"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentItemSourceId:shipmentItemSourceId,
+                        quantityAccepted:quantityAccepted || 0, quantityRejected:quantityRejected || 0,
+                        rejectionReasonEnumId:rejectionReasonEnumId || null, locationSeqId:locationSeqId || null}"/>
+            <message type="success">${received.result.alreadyApplied ? 'Already received' : 'Received'} ${received.result.quantityAccepted} of ${received.result.productId}${
+                    received.result.locationSeqId ? ' at ' + received.result.locationSeqId : ''}; ${received.result.inTransitQuantity} still in transit${
+                    received.result.delivered ? '; the transfer is delivered' : ''}</message>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
+
+    <widgets>
+        <!-- in the action row of a transfer (ShipmentDetail: isTransfer, shipment, transferOpen, transferSent, transferLeft) -->
+        <section name="TransferActionsSection" condition="isTransfer &amp;&amp; transferOpen &amp;&amp; transferSent"><widgets>
+            <container-dialog id="ShipTransferDialog" button-text="Ship transfer" shortcut="d">
+                <label text="Ship the transfer? What was sent is then in transit to ${destinationFacility?.facilityName || destinationFacility?.facilityId || 'the destination'} until it is received there." type="p"/>
+                <label text="Not all was sent: ${transferLeftText}. Ship short lowers each line to what was sent." type="p" style="text-warning" condition="transferLeft"/>
+                <form-single name="ShipTransferForm" transition="shipTransfer" focus-field="submitButton">
+                    <field name="shipmentId"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="transferKey + '/ship'"><default-field><hidden/></default-field></field>
+                    <field name="shipShort"><conditional-field title="Ship short" condition="transferLeft"><check><option key="true" text="Ship what was sent"/></check></conditional-field>
+                        <default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Ship transfer"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </widgets></section>
+
+        <!-- a transfer's lines: sent at the origin while it is open, received at the destination once shipped -->
+        <section name="TransferLinesSection" condition="isTransfer"><widgets>
+            <container-box id="TransferLinesBox"><box-header title="Transfer lines"/><box-body-nopad>
+                <section name="TransferSendSection" condition="transferOpen"><widgets>
+                    <form-list name="TransferSendLines" list="transferLineList" transition="sendTransferLine" paginate="false">
+                        <field name="shipmentId"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="transferKey + '/send/' + shipmentItemSourceId"><default-field><hidden/></default-field></field>
+                        <field name="shipmentItemSourceId"><default-field><hidden/></default-field></field>
+                        <field name="productText"><default-field title="Product"><display/></default-field></field>
+                        <field name="quantity"><default-field title="Qty"><display format="#,##0.##"/></default-field></field>
+                        <field name="sent"><default-field title="Sent"><display format="#,##0.##"/></default-field></field>
+                        <field name="toSend"><default-field title="To send">
+                            <display format="#,##0.##" style="${toSend &gt; 0 ? 'text-warning' : 'text-success'}"/></default-field></field>
+                        <field name="assetId"><conditional-field condition="toSend &gt; 0" title="From asset" tooltip="Empty: the stock the line's picks took">
+                            <drop-down allow-empty="true"><dynamic-options transition="getAssetList" server-search="true" min-length="0"
+                                    parameter-map="{productId:productId, facilityId:originFacilityId, excludeZeroQoh:'true'}"/></drop-down></conditional-field>
+                            <default-field title="From asset"><display text=" "/></default-field></field>
+                        <field name="sendQuantity"><conditional-field condition="toSend &gt; 0" title="Quantity" tooltip="Empty: what is left to send">
+                            <text-line size="5"/></conditional-field>
+                            <default-field title="Quantity"><display text=" "/></default-field></field>
+                        <field name="sendButton"><conditional-field condition="toSend &gt; 0" title=""><submit text="Send"/></conditional-field>
+                            <default-field title=""><display text=" "/></default-field></field>
+                    </form-list>
+                </widgets></section>
+                <section name="TransferReceiveSection" condition="!transferOpen"><widgets>
+                    <form-list name="TransferReceiveLines" list="transferLineList" transition="receiveTransferLine" paginate="false">
+                        <field name="shipmentId"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="transferKey + '/receive/' + shipmentItemSourceId"><default-field><hidden/></default-field></field>
+                        <field name="shipmentItemSourceId"><default-field><hidden/></default-field></field>
+                        <field name="productText"><default-field title="Product"><display/></default-field></field>
+                        <field name="sent"><default-field title="Sent"><display format="#,##0.##"/></default-field></field>
+                        <field name="received"><default-field title="Received"><display format="#,##0.##"/></default-field></field>
+                        <field name="inTransit"><default-field title="In transit">
+                            <display format="#,##0.##" style="${inTransit &gt; 0 ? 'text-warning' : 'text-success'}"/></default-field></field>
+                        <field name="quantityAccepted"><conditional-field condition="receivable" title="Accept"><text-line size="5"/></conditional-field>
+                            <default-field title="Accept"><display text=" "/></default-field></field>
+                        <field name="quantityRejected"><conditional-field condition="receivable" title="Reject"><text-line size="5"/></conditional-field>
+                            <default-field title="Reject"><display text=" "/></default-field></field>
+                        <field name="rejectionReasonEnumId"><conditional-field condition="receivable" title="Reason"><drop-down allow-empty="true">
+                            <list-options list="transferRejectionList" key="${enumId}" text="${description}"/></drop-down></conditional-field>
+                            <default-field title="Reason"><display text=" "/></default-field></field>
+                        <field name="locationSeqId"><conditional-field condition="receivable" title="Location" tooltip="Empty: the receipt step's">
+                            <drop-down allow-empty="true"><dynamic-options transition="getLocationList" server-search="true" min-length="0"
+                                    parameter-map="{facilityId:destinationFacilityId}"/></drop-down></conditional-field>
+                            <default-field title="Location"><display text=" "/></default-field></field>
+                        <field name="receiveButton"><conditional-field condition="receivable" title=""><submit text="Receive"/></conditional-field>
+                            <default-field title=""><display text=" "/></default-field></field>
+                    </form-list>
+                </widgets></section>
+            </box-body-nopad></container-box>
+        </widgets></section>
+    </widgets>
+</screen>

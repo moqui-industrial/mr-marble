@@ -50,6 +50,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="shipShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
     <transition-include name="recordTracking" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
     <transition-include name="unshipShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
+    <transition-include name="trackPackages" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
+    <transition-include name="recordDelivery" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
     <!-- the return labels of the whole shipment (template/shipment/ShipmentPacking.xml) -->
     <transition-include name="requestLabels" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
     <transition name="deliverShipment"><service-call name="mantle.shipment.ShipmentServices.deliver#Shipment"/>
@@ -75,6 +77,10 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="mantle.shipment.ShipmentServices.receive#EntireShipment" in-map="{shipmentId:shipmentId}"/>
         </else></if>
     </actions><default-response url="."/></transition>
+    <!-- a transfer's legs (MR-Upgrade §6.8 C): send a line, ship, receive a line (template/shipment/ShipmentTransfer.xml) -->
+    <transition-include name="sendTransferLine" location="component://mr-marble/template/shipment/ShipmentTransfer.xml"/>
+    <transition-include name="shipTransfer" location="component://mr-marble/template/shipment/ShipmentTransfer.xml"/>
+    <transition-include name="receiveTransferLine" location="component://mr-marble/template/shipment/ShipmentTransfer.xml"/>
     <!-- Mantle's cancel#Shipment (template/shipment/ShipmentShip.xml): a shipped one only with SHIPMENT_UNSHIP -->
     <transition-include name="cancelShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
     <!-- picking (MR-Upgrade §6.8 A): a line picked with the scanned product checked, a short pick, a put back and the
@@ -162,8 +168,6 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="requestShipmentLabels"><service-call name="mantle.shipment.CarrierServices.request#ShipmentLabels"/>
         <default-response url="."/></transition>
     <transition name="refundShipmentLabels"><service-call name="mantle.shipment.CarrierServices.refund#ShipmentLabels"/>
-        <default-response url="."/></transition>
-    <transition name="trackShipmentLabels"><service-call name="mantle.shipment.CarrierServices.track#ShipmentLabels"/>
         <default-response url="."/></transition>
     <transition name="removeShipmentLabelInfo"><service-call name="mantle.shipment.CarrierServices.remove#ShipmentLabelInfo"/>
         <default-response url="."/></transition>
@@ -306,6 +310,43 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="pickOpen" from="(isOutgoing || isTransfer) &amp;&amp; ['ShipInput', 'ShipScheduled'].includes(shipment.statusId)
                 &amp;&amp; !hasNoItems"/>
         <set field="pickKey" from="'pick-' + ec.user.randomString(24)"/>
+
+        <!-- a transfer's lines (template/shipment/ShipmentTransfer.xml): each line's quantity, what was sent (its issuances less
+            what was cancelled), received (its receipts, accepted and rejected), in transit and left to send, as Mantle's
+            Transfers.js sums them -->
+        <set field="transferOpen" from="isTransfer &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId)"/>
+        <set field="transferKey" from="'transfer-' + ec.user.randomString(24)"/>
+        <set field="transferLineList" from="[]"/>
+        <set field="transferRejectionList" from="[]"/>
+        <if condition="isTransfer">
+            <script><![CDATA[
+                const dec = value => toDecimal(value ?? 0)
+                const shipped = shipment.statusId == 'ShipShipped'
+                for (const source of Array.from(shipmentItemSourceList || [])) {
+                    if (source.statusId === 'SisCancelled') continue
+                    const sent = Array.from(ec.entity.find('mantle.product.issuance.AssetIssuance')
+                        .condition('shipmentItemSourceId', source.shipmentItemSourceId).list())
+                        .reduce((sum, row) => sum.add(dec(row.quantity).subtract(dec(row.quantityCancelled))), toDecimal(0))
+                    const received = Array.from(ec.entity.find('mantle.product.receipt.AssetReceipt')
+                        .condition('shipmentItemSourceId', source.shipmentItemSourceId).list())
+                        .reduce((sum, row) => sum.add(dec(row.quantityAccepted)).add(dec(row.quantityRejected)), toDecimal(0))
+                    const product = ec.entity.find('mantle.product.Product').condition('productId', source.productId).useCache(true).one()
+                    const inTransit = Math.max(0, sent.subtract(received).toNumber())
+                    transferLineList.push({shipmentId, shipmentItemSourceId: source.shipmentItemSourceId, productId: source.productId,
+                        productText: product ? ec.resource.expand('ProductNameTemplate', '', product) : source.productId,
+                        quantity: dec(source.quantity).toNumber(), sent: sent.toNumber(), received: received.toNumber(), inTransit,
+                        toSend: Math.max(0, dec(source.quantity).subtract(sent).toNumber()), receivable: shipped && inTransit > 0})
+                }
+                transferSent = transferLineList.some(line => line.sent > 0)
+                transferLeftText = transferLineList.filter(line => line.toSend > 0)
+                    .map(line => `${line.productId} ${line.toSend} of ${line.quantity}`).join(', ')
+                transferLeft = !!transferLeftText
+                originFacilityId = originFacility?.facilityId || null
+                destinationFacilityId = destinationFacility?.facilityId || null
+                if (shipped) transferRejectionList = Array.from(ec.entity.find('moqui.basic.Enumeration')
+                    .condition('enumTypeId', 'RejectionReason').orderBy('sequenceNum,description').useCache(true).list())
+            ]]></script>
+        </if>
         <set field="pickContainerId" from="shipment.pickContainerId"/>
         <set field="pickLineList" from="[]"/>
         <if condition="isOutgoing || isTransfer">
@@ -488,6 +529,7 @@ along with this software (see the LICENSE.md file). If not, see
             <link url="packShipment" text="Set Packed" condition="isOutgoing &amp;&amp; hasNoItems &amp;&amp; shipment.statusId == 'ShipScheduled'"/>
             <section-include name="PackShipmentSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml"/>
             <section-include name="ShipActionsSection" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
+            <section-include name="TransferActionsSection" location="component://mr-marble/template/shipment/ShipmentTransfer.xml"/>
             <!-- a purchase receipt is delivered by Finish receipt -->
             <section name="DeliverOtherSection" condition="!isPurchaseReceipt"><widgets>
                 <section-include name="DeliverShipmentSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml"/>
@@ -522,7 +564,6 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
             <link url="requestShipmentLabels" text="Get Labels" condition="isIncoming &amp;&amp; shipment.statusId == 'ShipScheduled' &amp;&amp; shippingGatewayConfigId &amp;&amp; !hasAllLabels"/>
             <section-include name="RequestLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
-            <link url="trackShipmentLabels" text="Track Labels" condition="shippingGatewayConfigId &amp;&amp; hasAnyLabels"/>
             <section-include name="ReturnLabelsSection" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
             <section-include name="PrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
             <section-include name="QzPrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
@@ -705,6 +746,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the lines of a purchase receipt with the entry row, and the lines to pick with the scan row: the work of the screen -->
         <section-include name="ReceiptLinesSection" location="component://mr-marble/template/shipment/ShipmentReceive.xml"/>
         <section-include name="PickLinesSection" location="component://mr-marble/template/shipment/ShipmentPicking.xml"/>
+        <section-include name="TransferLinesSection" location="component://mr-marble/template/shipment/ShipmentTransfer.xml"/>
         <!-- an outgoing shipment's lines (outgoingLineList): one line a product, packed in the row (pack#ShipmentProduct, into
             the package chosen or a new one); Items opens the line's sources, reservations and issuances. While it is picked the
             pick lines above are its lines. -->

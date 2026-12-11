@@ -54,6 +54,16 @@ along with this software (see the LICENSE.md file). If not, see
             </iterate>
         </actions>
         <default-response url="../SelectAsset"/><error-response url="."/></transition>
+    <!-- equipment (MR-Upgrade §6.8 C): to another facility of the user's, and an open location there, through
+        MaintenanceResourceServices.move#MaintenanceEquipment (MAINTENANCE_RESOURCE_EDIT and STOCK_MOVE, both facilities in the
+        user's scope; never to another organization, ORGANIZATION_CHANGE); it leaves any container, and no ledger posts -->
+    <transition name="moveEquipment">
+        <actions>
+            <service-call name="mantle.product.MaintenanceResourceServices.move#MaintenanceEquipment"
+                    in-map="{assetId:assetId, toFacilityId:toFacilityId, toLocationSeqId:toLocationSeqId || null}"/>
+            <message type="success">Moved equipment ${assetId} to ${toFacilityId}${toLocationSeqId ? ' ' + toLocationSeqId : ''}</message>
+        </actions>
+        <default-response url="../AssetDetail"/><error-response url="."/></transition>
     <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
     <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
     <transition name="editContainer"><default-response url="//${appRoot}/Asset/Container/EditContainer"/></transition>
@@ -69,6 +79,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="facLoc" from="asset?.location"/>
         <set field="container" from="asset?.container"/>
         <set field="moveKey" from="'move-' + ec.user.randomString(24)"/>
+        <set field="isStock" from="['AstTpInventory', 'AstTpSupplies'].includes(asset?.assetTypeEnumId)"/>
 
         <!-- is there a configured Pick location for the product in the facility? -->
         <entity-find entity-name="mantle.facility.ProductFacilityLocationDetail" list="pickLocList" distinct="true">
@@ -116,6 +127,18 @@ along with this software (see the LICENSE.md file). If not, see
             </field-layout>
         </form-single>
 
+        <section name="MoveEquipmentSection" condition="asset != null &amp;&amp; !isStock"><widgets>
+            <form-single name="MoveEquipment" transition="moveEquipment" focus-field="toFacilityId">
+                <field name="assetId"><default-field><hidden/></default-field></field>
+                <field name="toFacilityId" from="asset.facilityId"><default-field title="To facility"><drop-down>
+                    <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down></default-field></field>
+                <field name="toLocationSeqId"><default-field title="Location"><drop-down allow-empty="true">
+                    <dynamic-options transition="getLocationList" server-search="true" min-length="0">
+                        <depends-on field="toFacilityId" parameter="facilityId"/></dynamic-options></drop-down></default-field></field>
+                <field name="submitButton"><default-field title="Move Equipment"><submit/></default-field></field>
+            </form-single>
+        </widgets></section>
+        <section name="MoveStockSection" condition="isStock"><widgets>
         <container-row><row-col md="6">
             <form-single name="ScanMoveAssetForm" transition="completeMove" focus-field="scanLocation">
                 <field name="assetId"><default-field><hidden/></default-field></field>
@@ -147,5 +170,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="submitButton"><default-field title="Move Asset"><submit/></default-field></field>
             </form-single>
         </row-col></container-row>
+        </widgets></section>
     </widgets>
 </screen>

@@ -24,6 +24,11 @@ along with this software (see the LICENSE.md file). If not, see
     - unshipShipment: Shipped back to Packed, or an outgoing shipment Delivered back to Shipped (unship#Shipment, which
       refuses the delivery of a receipt, a return or a billed receipt), only for a holder of SHIPMENT_UNSHIP, with a reason
       (its own confirmation);
+    - trackPackages: a shipped shipment's tracking refreshed from its gateway (track#PackageLabels, SHIPMENT_SHIP, the user's
+      facilities; each shipment's result named, a shipment no gateway tracks among them), which delivers nothing by itself:
+      Mantle delivers a shipment its carrier reports fully delivered (MR-Upgrade §6.8 C);
+    - recordDelivery: a shipped package's delivery recorded by hand, one package or every package, with who received it or a
+      note as the evidence (record#PackageDelivery); the shipment is delivered once every package is (§6.8 C);
     - cancelShipment: Mantle's cancel#Shipment, which checks a person's call (a warehouse permission and the shipment's
       facility, SHIPMENT_PACK or SHIPMENT_SHIP once packed, SHIPMENT_UNSHIP once shipped); Shipment Detail and Pack Shipment
       hide the dialog of a shipped shipment from one without SHIPMENT_UNSHIP.
@@ -59,6 +64,28 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
         <error-response url="."/>
     </transition>
+    <transition name="trackPackages">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.track#PackageLabels" out-map="tracked"
+                    in-map="{shipmentIds:ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keys(selectedShipmentIds || shipmentId)}"/>
+            <script>ec.resource.script('component://mr-marble/template/basic/ListSelection.js').report(Array.from(tracked.results || [])
+                .map(row =&gt; ({label: 'Shipment ' + row.shipmentId, ok: row.ok, message: (row.reasonCode ? row.reasonCode + ': ' : '') + (row.message || '')})),
+                'tracking refreshed')</script>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
+    <transition name="recordDelivery">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.record#PackageDelivery" out-map="recorded"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackageSeqId || null,
+                        deliveredDate:deliveredDate || null, recipientName:recipientName || null, note:note || null}"/>
+            <message type="success">Delivery recorded for ${recorded.result.packages?.length == 1 ? 'package ' + recorded.result.packages[0] : 'the packages'} of shipment ${shipmentId}${
+                    recorded.result.shipmentDelivered ? '; the shipment is delivered' : ''}</message>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
     <transition name="unshipShipment">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.unship#Shipment" out-map="unshipped"
@@ -86,6 +113,7 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="shipBlockers" from="Array.from(shipReady?.blockers || [])"/>
             <set field="canShip" from="!!shipReady?.canShip"/>
             <set field="canUnship" from="ec.user.hasPermission('SHIPMENT_UNSHIP')"/>
+            <set field="deliveryOpen" from="isOutgoing &amp;&amp; shipment.statusId == 'ShipShipped' &amp;&amp; !!shipmentPackageList?.length"/>
         </actions><widgets>
             <!-- a sales shipment: ready, or each blocker named -->
             <container-dialog id="ShipDialog" button-text="Ship" shortcut="d" type="${canShip ? 'success' : 'warning'}"
@@ -129,6 +157,23 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="costUomId"><default-field title="Currency" tooltip="Empty: the shipment's, else the organization's">
                         <text-line size="4"/></default-field></field>
                     <field name="submitButton"><default-field title="Record tracking"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <!-- a shipped shipment: its tracking refreshed from the gateway, or its delivery recorded by hand -->
+            <link url="trackPackages" text="Refresh tracking" shortcut="K" link-type="hidden-form"
+                    condition="(isOutgoing || isTransfer) &amp;&amp; shipment.statusId == 'ShipShipped' &amp;&amp; hasAnyLabels"
+                    parameter-map="{shipmentId:shipmentId}"/>
+            <container-dialog id="RecordDeliveryDialog" button-text="Record delivery" shortcut="Y" condition="deliveryOpen">
+                <form-single name="RecordDeliveryForm" transition="recordDelivery" focus-field="recipientName">
+                    <field name="shipmentId"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="shipKey"><default-field><hidden/></default-field></field>
+                    <field name="shipmentPackageSeqId"><default-field title="Package" tooltip="Every package when empty"><drop-down allow-empty="true">
+                        <list-options list="shipmentPackageList" key="${shipmentPackageSeqId}" text="${shipmentPackageSeqId}"/>
+                    </drop-down></default-field></field>
+                    <field name="recipientName"><default-field title="Received by"><text-line size="30"/></default-field></field>
+                    <field name="note"><default-field title="Note" tooltip="What shows it was delivered, when no one is named"><text-line size="50"/></default-field></field>
+                    <field name="deliveredDate"><default-field title="Delivered" tooltip="Now when empty"><date-time/></default-field></field>
+                    <field name="submitButton"><default-field title="Record delivery"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
             <!-- Un-Ship and Un-deliver: only with the permission; the reason is the confirmation -->
