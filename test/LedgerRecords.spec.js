@@ -397,7 +397,8 @@ feature("Edit GL Account lists only the user's organizations' assignments; Org S
                             partyId,
                             organizationPartyId,
                             glAccountTypeEnumId: "GatCurrentAsset",
-                            glAccountId: "111100000"
+                            glAccountId: "111100000",
+                            changeReason: "Spec mapping"
                         },
                         "post"
                     )

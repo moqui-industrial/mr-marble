@@ -80,11 +80,11 @@ One letter is one action, the same on every record that has it. These letters me
 | `r` | Release a hold | Release (order, bill), Release hold (asset), Release credit hold (customer), Resume (production order, recurring order) |
 | `p` | PDF or print | PDF (order, invoice), Statement PDF, Check PDF, RMA, Pick |
 | `l` | Email | Email (order), Past due email (invoice), Email RMA (return) |
-| `S` | Send | Send (invoice, quote, a purchase order to its supplier), Deliver (payment) |
+| `S` | Send | Send (invoice, quote, a purchase order to its supplier, customer statements), Deliver (payment) |
 | `i` | Invoice from it | Invoice (order), Draft bill (receipt), Bill project |
 | `d` | Ship | Shipment (order), Ship (shipment), Ship transfer (transfer) |
 | `w` | Receive | Receive (order), Receive all (receipt), Open receipt (Receive Purchase) |
-| `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview) |
+| `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview), Commit (a bank statement import) |
 | `R` | Reverse | Reverse (transaction), Refund (payment), Credit memo (invoice) |
 | `E` | Edit | Edit (quote, asset, facility, BOM, run, task, shipment header, agreement), Schedule (recurring order), Correct description (posted transaction) |
 | `L` | Add line | Add line (invoice, transaction, budget), Add item (agreement) |
@@ -105,7 +105,7 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `D` | Find duplicates (party) | Un-ship, Un-deliver (shipment) | | Set due |
 | `F` | Finalize (invoice) | Finish (pick, receipt) | | |
 | `G` | Generate fiscal periods | Start (production order) | | |
-| `H` | Add party (agreement) | Change holder (asset) | | |
+| `H` | Add party (agreement), Ask for release (a held bill) | Change holder (asset) | | |
 | `I` | Assign to organization (GL account) | New meter reading (asset) | | Reassign (task) |
 | `K` | Confirm (payment cleared), Acknowledgement (purchase order, the supplier's) | Refresh tracking (shipment) | | |
 | `M` | Resend confirmation (order) | Short pick (shipment) | | Move to project (task) |

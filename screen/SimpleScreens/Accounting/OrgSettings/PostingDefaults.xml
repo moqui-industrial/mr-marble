@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- What the organization's posting is missing (plan/MR-Upgrade.md §6.11 C), from Mantle's SetupServices.get#PostingDefaults
+    (finance administration in the organization): one list of the account types and invoice item types with no default
+    account, each with Map (store#PostingDefault with a reason: an account the organization may post to), and the
+    entries waiting in the error journal, each with why it failed to post, opening the entry. The other tabs keep the
+    mappings of each kind. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Missing Mappings" default-menu-index="2">
+
+    <parameter name="partyId" required="true"/>
+
+    <transition name="editTransaction"><default-response url="../../../Accounting/Transaction/EditTransaction"/></transition>
+    <!-- a missing default mapped: an account type's or an item type's in a direction (no mapping yet, so no revision) -->
+    <transition name="mapDefault">
+        <actions>
+            <if condition="!['type', 'item'].includes(mappingKind)"><return error="true" message="Choose an account type or an item type to map"/></if>
+            <service-call name="mantle.ledger.SetupServices.store#PostingDefault"
+                    in-map="{organizationPartyId:organizationPartyId, mappingKind:mappingKind, changeReason:changeReason,
+                        mapping:{glAccountTypeEnumId:glAccountTypeEnumId || null, itemTypeEnumId:itemTypeEnumId || null,
+                            direction:direction || null, glAccountId:glAccountId}}"/>
+        </actions>
+        <default-response url="."/>
+    </transition>
+    <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
+
+    <actions>
+        <set field="organizationPartyId" from="partyId"/>
+        <service-call name="mantle.ledger.SetupServices.get#PostingDefaults" out-map="defaults"
+                in-map="{organizationPartyId:organizationPartyId, mappingKind:'type', pageSize:1}"/>
+        <set field="missingList" from="Array.from(defaults.missingMappings ?? []).map((row) =&gt; Object.assign({}, row,
+            {glAccountTypeEnumId:(row.mappingKind == 'type' ? row.mappingKey : null), kindText:(row.mappingKind == 'type' ?
+                ec.l10n.localize('Account type') : ec.l10n.localize('Item type'))}))"/>
+        <set field="errorList" from="Array.from(defaults.errorTransactions ?? [])"/>
+    </actions>
+    <widgets>
+        <label text="Posting: ${missingList.length} missing mappings · ${errorList.length} entries in the error journal" type="h6" style="m-record-band"/>
+
+        <label text="Missing mappings ${missingList.length}" type="strong"/>
+            <form-list name="MissingMappings" list="missingList" skip-form="true" paginate="false">
+                <field name="kindText"><default-field title="Kind"><display/></default-field></field>
+                <field name="description"><default-field title="Needs an account"><display/></default-field></field>
+                <field name="mapAction"><default-field title="">
+                    <container-dialog id="Map_${mappingKind}_${mappingKey.replace(/[^A-Za-z0-9_]/g, '_')}" button-text="Map"
+                            title="Map ${description}">
+                        <form-single name="MapDefault" transition="mapDefault">
+                            <field name="partyId" from="organizationPartyId"><default-field><hidden/></default-field></field>
+                            <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                            <field name="mappingKind"><default-field><hidden/></default-field></field>
+                            <field name="glAccountTypeEnumId"><default-field><hidden/></default-field></field>
+                            <field name="itemTypeEnumId"><default-field><hidden/></default-field></field>
+                            <field name="direction"><default-field><hidden/></default-field></field>
+                            <field name="glAccountId"><default-field title="GL account"><drop-down>
+                                <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"
+                                        parameter-map="{organizationPartyId:organizationPartyId}"/></drop-down></default-field></field>
+                            <field name="changeReason" from="''"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                            <field name="submitButton"><default-field title="Map"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </default-field></field>
+            </form-list>
+
+        <label text="Error journal ${errorList.length}" type="strong"/>
+            <form-list name="ErrorJournal" list="errorList" skip-form="true" paginate="false" row-open-field="acctgTransId">
+                <field name="acctgTransId"><default-field title="Entry">
+                    <link url="editTransaction" text="${acctgTransId}" link-type="anchor" parameter-map="{acctgTransId:acctgTransId}"/></default-field></field>
+                <field name="transactionDate"><default-field title="Date"><display format="yyyy-MM-dd"/></default-field></field>
+                <field name="acctgTransTypeEnumId"><default-field title="Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                <field name="description"><default-field title="Description"><display/></default-field></field>
+                <field name="postingFailureMessage"><default-field title="Why it failed">
+                    <display text="${[postingFailureCode, postingFailureMessage].filter((part) =&gt; part).join(': ')}"/></default-field></field>
+            </form-list>
+    </widgets>
+</screen>

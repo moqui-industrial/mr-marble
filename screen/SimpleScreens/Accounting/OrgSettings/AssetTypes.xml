@@ -19,15 +19,30 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="editGlAccount"><default-response url="../../GlAccount/EditGlAccount"/></transition>
 
-    <transition name="storeConfig"><service-call name="store#mantle.ledger.config.AssetTypeGlAccount"/>
-        <default-response url="."/></transition>
-    <transition name="updateConfig"><service-call name="update#mantle.ledger.config.AssetTypeGlAccount"/>
-        <default-response url="."/></transition>
+    <!-- each mapping through Mantle's store#PostingDefault (finance administration in the organization, an account it may
+        post to), with a reason and the revision of the mapping the page showed: one changed since is refused -->
+    <transition name="storeConfig"><actions>
+            <!-- a new one (no revision posted) of a key mapped already is edited in its row, not added again -->
+            <if condition="!lastUpdatedStamp &amp;&amp; ec.resource.script('component://mr-marble/template/account/PostingDefaults.js').exists('asset', organizationPartyId, context)">
+                <return error="true" message="This mapping exists already: change it in its row"/></if>
+            <service-call name="mantle.ledger.SetupServices.store#PostingDefault"
+                in-map="{organizationPartyId:organizationPartyId, mappingKind:'asset', mapping:context, changeReason:changeReason,
+                    lastUpdatedStamp:lastUpdatedStamp || null}"/>
+        </actions><default-response url="."/></transition>
+    <transition name="updateConfig"><actions>
+            <!-- a new one (no revision posted) of a key mapped already is edited in its row, not added again -->
+            <if condition="!lastUpdatedStamp &amp;&amp; ec.resource.script('component://mr-marble/template/account/PostingDefaults.js').exists('asset', organizationPartyId, context)">
+                <return error="true" message="This mapping exists already: change it in its row"/></if>
+            <service-call name="mantle.ledger.SetupServices.store#PostingDefault"
+                in-map="{organizationPartyId:organizationPartyId, mappingKind:'asset', mapping:context, changeReason:changeReason,
+                    lastUpdatedStamp:lastUpdatedStamp || null}"/>
+        </actions><default-response url="."/></transition>
 
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
 
     <actions>
         <set field="organizationPartyId" from="partyId"/>
+        <set field="mappingStamps" from="ec.resource.script('component://mr-marble/template/account/PostingDefaults.js').stamps('asset', partyId)"/>
         <entity-find-one entity-name="mantle.party.Organization" value-field="organization"/>
 
         <entity-find entity-name="mantle.ledger.config.AssetTypeGlAccountDetail" list="allConfigList">
@@ -82,6 +97,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="shrinkageGlAccountId"><default-field title="Shrinkage Account"><drop-down allow-empty="true">
                     <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></default-field></field>
 
+                <field name="changeReason" from="''"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
                 <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
             </form-single>
         </container-dialog>
@@ -116,8 +132,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="EditConfig_${assetTypeGlAccountId}" button-text="Edit" title="${assetTypeDescription} ${assetClassDescription ?? ''}">
                     <form-single name="EditConfigForm" transition="updateConfig" extends="AddConfigForm">
                         <field name="assetTypeGlAccountId"><default-field><hidden/></default-field></field>
-                        <field name="assetTypeEnumId"><default-field><ignored/></default-field></field>
-                        <field name="classEnumId"><default-field><ignored/></default-field></field>
+                        <field name="assetTypeEnumId"><default-field><hidden/></default-field></field>
+                        <field name="classEnumId"><default-field><hidden/></default-field></field>
+                        <field name="lastUpdatedStamp" from="mappingStamps[assetTypeGlAccountId] ?? ''"><default-field><hidden/></default-field></field>
                         <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>

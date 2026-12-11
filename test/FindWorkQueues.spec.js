@@ -437,7 +437,7 @@ feature(
             return asUser(MONEY, () => ({
                 post: act("apps/marble/Accounting/Transaction/FindTransaction/actOnSelected", {
                     selectedAcctgTransIds: "SPEC_FWQ_TX_POSTED",
-                    selectedAction: "post"
+                    selectedAction: "review"
                 }),
                 freeze: act("apps/marble/Accounting/FinancialAccount/FindFinancialAccount/actOnSelected", {
                     selectedFinAccountIds: "SPEC_FWQ_FA_ACTIVE,SPEC_FWQ_FA_CANCELLED",
@@ -446,7 +446,7 @@ feature(
             }))
         },
         then({post, freeze}) {
-            post.messages.includes("Transaction SPEC_FWQ_TX_POSTED not posted: it is posted")
+            post.messages.includes("Transaction SPEC_FWQ_TX_POSTED not reviewed: it is posted")
             freeze.messages.includes("Financial account SPEC_FWQ_FA_ACTIVE frozen")
             freeze.messages.includes("Financial account SPEC_FWQ_FA_CANCELLED not frozen: it is Cancelled")
             statusOf("mantle.account.financial.FinancialAccount", "finAccountId", "SPEC_FWQ_FA_ACTIVE") == "FaManFrozen"
