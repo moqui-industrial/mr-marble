@@ -2,7 +2,7 @@
 
 Menu entry Accounting under `/qapps/marble` (invoices and bills, payments, the ledger, GL accounts, periods, budgets,
 financial accounts, Org Settings, reports, bank lines and bank files), and a party's financial info, mounted under
-Accounting for Money since Dec 11. The inventory was checked against mr-marble `ebf15b23` on
+Accounting for Money since Dec 11. The inventory was checked against mr-marble `7630ed35` on
 December 11, 2026. The method, instance and templates are the [guide](ui-review-guide.md)'s.
 
 ## 1. Scope and setup

@@ -2,7 +2,7 @@
 
 Menu entries under `/qapps/marble`: Supplier, and Buy's work on routes other files own: purchase orders on Sell's Order
 screens, their receipt on Stock's Shipment screens, the bill from the receipt on Money's invoice screens, and supplier
-returns on Sell's Return screens. The inventory and activities were checked against mr-marble `ebf15b23` on December 11,
+returns on Sell's Return screens. The inventory and activities were checked against mr-marble `7630ed35` on December 11,
 2026.
 
 ## 1. Scope and setup

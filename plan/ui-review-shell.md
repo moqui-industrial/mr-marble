@@ -2,7 +2,7 @@
 
 Menu entries under `/qapps/marble`: the root and its dashboard, Organization, QuickCreate, QuickSearch, Reports, the hidden
 QuickViewReport and SimpleReport, and mr-boss's Chatter and RecordFiles. The inventory and activities were checked
-against mr-marble `ebf15b23` on December 11, 2026.
+against mr-marble `7630ed35` on December 11, 2026.
 
 ## 1. Scope and setup
 

@@ -39,29 +39,55 @@ regression and acceptance specs are evidence for the reviewer, not a reviewed jo
 
 ## 2. Instance
 
-- **Runtime:** a disposable review runtime from the framework guide's bootstrap, with `mr-mantle`, `mr-marble` and
-  `mr-boss` linked individually into its `components/addon/`. mr-boss is there because some fixtures read its demo data
-  and for BOSS's conversation and files panels on Marble's records (D4); a review of Marble without BOSS records the
-  panels' branch as not applicable.
-- **Data:** served by the acceptance client suite's fixture runner ([test/acceptance/client/suite.js](../test/acceptance/client/suite.js)),
-  which loads all data types (seed, demo) and the fixtures the lead-task walks use:
+- **Runtime and data:** a disposable runtime under the repository's `target/ui-review/`, with each base and dev
+  component linked one by one (as the framework guide's bootstrap does), `mr-mantle`, `mr-marble` and `mr-boss` linked
+  into `components/addon/`, and `runtime/components/components.xml` copied (it names the sets that load). mr-boss is there
+  because some fixtures read its demo data and for BOSS's conversation and files panels on Marble's records (D4); a
+  review of Marble without BOSS records the panels' branch as not applicable. It is served by the acceptance client
+  suite's fixture runner ([test/acceptance/client/suite.js](../test/acceptance/client/suite.js)): all data types (seed,
+  demo) and the fixtures the lead-task walks use. `SimpleScreensRender` names the eight Mantle flows (orders 55400 and
+  55401, invoice and payment 55400 and the rest) in its `dependsOn`; `--acceptance` is needed, as most of these specs are
+  acceptance specs. Run from the mr-moqui root with the release binary (`./moq build --release` first if Rust changed):
 
-  ```
-  moqui_conf__ssh_server__enabled=true moqui test mr-mantle mr-marble \
-      --spec SimpleScreensRender,ClientAccess,MoneyWalkData,ReceivePurchaseWalk,OrderLeadTaskFixtures \
-      --db fresh --serve 127.0.0.1:8190
+  ```python
+  import os, pathlib, shutil, subprocess, tempfile
+  repo = pathlib.Path.cwd()
+  (repo / "target/ui-review").mkdir(parents=True, exist_ok=True)
+  review = pathlib.Path(tempfile.mkdtemp(prefix="marble-review-", dir=repo / "target/ui-review"))
+  for group in ("components/base", "components/dev"):
+      (review / group).mkdir(parents=True)
+      for manifest in subprocess.check_output(["git", "ls-files", f"runtime/{group}/*/component.xml"], text=True).split():
+          (review / group / (repo / manifest).parent.name).symlink_to((repo / manifest).parent, target_is_directory=True)
+  (review / "components/addon").mkdir()
+  for comp in ("mr-mantle", "mr-marble", "mr-boss"):
+      (review / "components/addon" / comp).symlink_to(repo / "runtime/components/addon" / comp, target_is_directory=True)
+  shutil.copy(repo / "runtime/components/components.xml", review / "components/components.xml")
+  shutil.copytree(repo / "runtime/conf", review / "conf")
+  for name in ("install", "chromium"):
+      if (repo / "runtime" / name).exists():
+          (review / name).symlink_to(repo / "runtime" / name, target_is_directory=True)
+  env = dict(os.environ, MOQUI_RUNTIME=str(review), MOQUI_FRAMEWORK=str(review / "components/base/framework"),
+      MOQUI_CONF="conf/MoquiLoadTestConf.xml", moqui_conf__instance__purpose="dev",
+      moqui_conf__email_client__capture_sends="true", moqui_conf__ssh_server__enabled="true")
+  subprocess.run([str(repo / "target/release/moqui"), "test", "mr-mantle", "mr-marble", "--spec",
+      "SimpleScreensRender,ClientAccess,MoneyWalkData,ReceivePurchaseWalk,OrderLeadTaskFixtures", "--acceptance",
+      "--db", "fresh", "--serve", "127.0.0.1:8190", "--ready-file", str(review / "ready"), "--log-level", "warn"],
+      env=env, check=True)
   ```
 
-  with the release binary and `MOQUI_RUNTIME` set to the review runtime. `SimpleScreensRender` names the eight Mantle
-  flows (orders 55400 and 55401, invoice and payment 55400 and the rest) in its `dependsOn`. A review that must survive a
-  restart keeps the runtime (`--keep`) and serves it with `--db existing`, as the framework guide describes.
+  It is ready in about a minute (166 fixture features, all passing on Dec 11, 2026), when the ready file holds the HTTP
+  address and the SSH port. Its log's errors are the fixtures' own refusals and BOSS's commerce demo theme, which
+  wants mr-pass's starter and is skipped. A review that must survive a restart keeps the runtime (`--keep`) and serves
+  it with `--db existing`, as the framework guide describes; stop the server when the last check is done.
 - **Users:** the demo users of [ZmeMarbleErpUsersDemoData.xml](../data/ZmeMarbleErpUsersDemoData.xml), one per group,
   password `moqui`: `marble.full`, `marble.sell`, `marble.buy`, `marble.stock`, `marble.make`, `marble.money`,
   `marble.work`, `marble.setup`, each an agent of Ziziwork Industries and its organizations, none in `ADMIN`; and the
   fixtures' users (`odw.sell`, `odw.approver`, `odw.buy` of OrderLeadTaskFixtures, the `MoneyWalkData` walk users).
   `john.doe` (ADMIN) is for setup only, never the actor of an activity.
-- **Terminal:** `moqui tui --user <user> --path /apps/marble` against the review runtime, or over SSH to the served
-  instance; both key schemes (Modern, Classic) as the user's preference.
+- **Browser:** sign in at `/Login` (the address in the ready file) as the activity's user; Marble is at `/qapps/marble`.
+- **Terminal:** over SSH to the served instance, on the port in the ready file: `ssh -p <port> <user>@127.0.0.1` for the
+  terminal apps, or `... agent-apps` for an agent's commands (`docs/ui/TUI.md`, For agents); the password is asked for
+  (an agent can give it through `SSH_ASKPASS`). Both key schemes (Modern, Classic) as the user's preference.
 - **Evidence:** mr-moqui-info `ui-review/<date>-marble-<area>/`, linked from the area file's ledger and batch notes.
 - Record in the first batch of each area: the runtime path, the components and their revisions, the ports and
   hostnames, the users used, the review machine's zone and date.

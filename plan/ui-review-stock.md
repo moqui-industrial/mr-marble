@@ -1,7 +1,7 @@
 # Marble ERP — UI review: Stock
 
 Menu entries Asset, Facility, Shipment and Shipping under `/qapps/marble`, and the handheld screens
-(`BasicHandheld/Warehouse`), which no app mounts. The inventory was checked against mr-marble `ebf15b23` on December 11,
+(`BasicHandheld/Warehouse`), which no app mounts. The inventory was checked against mr-marble `7630ed35` on December 11,
 2026. The method, instance and templates are the [guide](ui-review-guide.md)'s.
 
 ## 1. Scope and setup

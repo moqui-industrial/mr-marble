@@ -2,7 +2,7 @@
 
 My Account, under `/qapps/my`: Notifications, Messages, Calendar, Tasks, Requests, Time Entries, Expenses, Contact Info,
 Git Access, Account and the Scheduled Finds kept by URL. The inventory and activities were checked against mr-marble
-`ebf15b23` on December 11, 2026. The [guide](ui-review-guide.md) holds the method, instance, criteria and templates; this
+`7630ed35` on December 11, 2026. The [guide](ui-review-guide.md) holds the method, instance, criteria and templates; this
 file holds My Account's activities, inventory, coverage and findings.
 
 ## 1. Scope and setup

@@ -1,7 +1,7 @@
 # Marble ERP — UI review: Make
 
 Menu entry Manufacturing under `/qapps/marble` (BOMs and production runs). The inventory was checked against mr-marble
-`ebf15b23` on December 11, 2026. The method, instance and templates are the [guide](ui-review-guide.md)'s.
+`7630ed35` on December 11, 2026. The method, instance and templates are the [guide](ui-review-guide.md)'s.
 
 ## 1. Scope and setup
 

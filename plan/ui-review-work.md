@@ -1,7 +1,7 @@
 # Marble ERP — UI review: Work
 
 Project, Task, Request, HumanRes, Wiki and Survey, under `/qapps/marble`. The inventory and activities were checked against
-mr-marble `ebf15b23` on December 11, 2026. The [guide](ui-review-guide.md) holds the method, instance, criteria and
+mr-marble `7630ed35` on December 11, 2026. The [guide](ui-review-guide.md) holds the method, instance, criteria and
 templates; this file holds Work's activities, inventory, coverage and findings.
 
 ## 1. Scope and setup

@@ -2,7 +2,7 @@
 
 Menu entries under `/qapps/marble`: Order (sales orders and quotes; purchase orders are on the same screens, walked by
 [Buy](ui-review-buy.md)), Customer, Return and ProductStore. The inventory and activities were checked against mr-marble
-`ebf15b23` on December 11, 2026.
+`7630ed35` on December 11, 2026.
 
 ## 1. Scope and setup
 
