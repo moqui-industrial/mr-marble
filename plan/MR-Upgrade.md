@@ -862,14 +862,19 @@ the variant policy (`Variants.js`, by the artifact stack); `store#CatalogRow` re
 Each note gives the reason. The user answered on Dec 9, 2026: every decision below is **Confirmed (Dec 9)** (kept as
 built) but the three marked **Changed (Dec 9)**.
 
-- **Before the UI review (Dec 11).** The questions the UI review files raised, decided by the user, to build: Stock reaches
+- **Before the UI review (Dec 11).** The questions the UI review files raised, decided by the user and built the same day
+  ([impl-d11-paths](impl-d11-paths.md), [impl-d11-rest](impl-d11-rest.md)): Stock reaches
   Receive Purchase from its own Shipment screens and Order Detail shows Receive only to a user who may open it; Money drafts a
   receipt's bill from Accounting (Find Invoice's New menu, a Received, not billed queue); Money is granted the Return screens
   and settles customer returns there; Financial Info is mounted under Accounting for Money, and Statements' and Partner
   Ledger's party links point there; the home links Reports and drops the hidden report screens, the flow map drops its
   Marketing link, and HR's Employees link shows only to a user who may open Party; converting a party with a user account
   warns on the screen and asks again (the services unchanged); Transfer between accounts is ported (§6.10 B,
-  `create#InternalTransfer`); the Vendor screens and My Account's three dead request-comment copies are deleted.
+  `create#InternalTransfer`); the Vendor screens and My Account's three dead request-comment copies are deleted. Built on
+  the way: Money settles supplier returns as well (the user's call), Edit Return's actions are the return's side's, and
+  Mantle's legacy return services (`create#Return`, the item writes, responses, receipt and return shipment) now take the
+  side or a receiver of the facility for a person's call; `create#RefundPayment` refuses an internal transfer; Order
+  Detail's Receive and the home's and HR's links ask one area check (`template/basic/AreaAccess.js`).
 - **Round 3 (Dec 10-11).** The user's calls: **D4** built as mr-boss extends of Marble's record screens, offered only to a
   user whose own grants open Commons ([9.6](#9-open-questions)); **D8** the framework's report screens mounted, SimpleReport
   and My Account's Scheduled Finds out of the menu but kept by URL; Marble's dataset grants (Sell, Stock, Full) **loaded by
