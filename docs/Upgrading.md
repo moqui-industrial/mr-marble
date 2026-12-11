@@ -124,3 +124,22 @@ app's entity data editor, or SQL), of resource type `STRT_HEADER_NAVBAR_COMP`:
 
 Until they are deleted, the three files stay in `screen/ssstatic/lib/` as stubs that draw nothing; once no database
 names them, the files can be deleted too.
+
+## Reports: where the Report Builder went (Dec 10, 2026)
+
+Marble's menu has a Reports entry in place of Custom Reports and Report Builder: the framework's dashboards, Explore and
+scheduled reports (`screen/SimpleScreens/Reports.xml`), and My Account's Scheduled Finds leaves its menu. The old screens
+stay at their addresses (`/qapps/marble/SimpleReport`, `/qapps/marble/QuickViewReport`, `/qapps/my/User/ScheduledFinds`),
+so a saved report and a scheduled find made before keep working (a scheduled find is also listed in Reports › Scheduled
+reports, under Mine); new ones are made in Reports. Reports is
+`MarbleErpFull`'s, `MarbleErpSell`'s and `MarbleErpStock`'s, with the datasets each reads; on a database loaded before, load
+its grants, which are seed-initial data (`./moq load -l runtime/components/addon/mr-marble/data/ZmeMarbleErpSetupReportsData.xml`
+in a checkout, `moqui load location=<that file>` on an installed server). A business dataset
+shows rows only once the instance administrator admits it (Tools › Datasets, Admit); until then its panels say "Not
+available".
+
+Where IronStone BOSS is installed too: with Marble's report grants loaded, BOSS Insights' dataset steward can no longer add
+fields to the documents of the sales orders (`MantleSalesOrderPart`, dataset `mantle-sales-orders`) and the inventory
+(`MantleInventoryAsset`, `mantle-inventory`), since Marble's groups read them too and no steward widens what another app's
+groups read (SEC-TLS-92). The instance administrator (`ADMIN`, through `REPORT_WIDEN_ADMIN`) still can. The sales item
+documents (`MantleSalesOrderLine`, `MantleSalesOrderItem`) were already closed to the steward by BOSS's own groups.

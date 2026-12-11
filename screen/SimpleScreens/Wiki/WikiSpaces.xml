@@ -25,6 +25,16 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editSpace"><default-response url="../EditWikiSpace"/></transition>
 
     <pre-actions><set field="html_title" value="Find Wiki Space"/></pre-actions>
+    <!-- Search pages (plan/MR-Upgrade.md §6.13): the framework's search#WikiPages, the pages of the spaces the user may view and
+        never a restricted page they may not, by the search documents when search is there, else by the page paths -->
+    <actions>
+        <set field="pageList" from="[]"/>
+        <if condition="searchText">
+            <service-call name="org.moqui.resource.WikiServices.search#WikiPages" out-map="found"
+                    in-map="{text:searchText, wikiSpaceId:searchSpaceId || null, limit:50}"/>
+            <set field="pageList" from="found?.pageList || []"/>
+        </if>
+    </actions>
 
     <widgets>
         <container-dialog id="NewSpaceContainer" button-text="New Space">
@@ -58,6 +68,26 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="submitButton"><default-field title="Create Space"><submit/></default-field></field>
             </form-single>
         </container-dialog>
+
+        <form-single name="SearchPages" transition="." focus-field="searchText">
+            <field name="searchText"><default-field title="Search pages"><text-line size="40"/></default-field></field>
+            <field name="searchSpaceId"><default-field title="In space"><drop-down allow-empty="true">
+                <list-options list="ec.service.sync().name('org.moqui.resource.WikiServices.get#UserWikiSpaces').call().wikiSpaceAndUserList"
+                        key="${wikiSpaceId}" text="${wikiSpaceId}: ${description || ''}"/>
+            </drop-down></default-field></field>
+            <field name="submitButton"><default-field title="Search"><submit/></default-field></field>
+            <field-layout><field-row-big><field-ref name="searchText"/><field-ref name="searchSpaceId"/><field-ref name="submitButton"/></field-row-big></field-layout>
+        </form-single>
+        <section name="PageSearchResults" condition="searchText"><widgets>
+            <label text="No page found for ${searchText}" type="p" condition="!pageList.length"/>
+            <form-list name="PageSearchList" list="pageList" skip-form="true" paginate="false">
+                <field name="title"><default-field title="Page">
+                    <link url="../wiki/${wikiSpaceId}/${pagePath}" text="${title || pageName || wikiSpaceId}" link-type="anchor" url-noparam="true"/>
+                </default-field></field>
+                <field name="spaceDescription"><default-field title="Space"><display/></default-field></field>
+                <field name="pagePath"><default-field title="Path"><display/></default-field></field>
+            </form-list>
+        </widgets></section>
 
         <!-- One line a row (MR-Upgrade §5.3): one field a column; the rest in the column picker -->
         <form-list name="WikiSpaceList" list="spaceList" skip-form="true" header-dialog="true" select-columns="true"
