@@ -273,11 +273,13 @@ along with this software (see the LICENSE.md file). If not, see
                     <service-call name="mantle.account.PaymentServices.get#InternalTransferPreview" out-map="transferReview"
                             in-map="{previewId:transferPreviewId}" transaction="force-new" ignore-error="true"/>
                     <set field="transferReviewing" from="!!(transferReview?.previewId &amp;&amp; transferReview.canApply)"/>
-                    <script>if (!transferReviewing) ec.message.addMessage('The transfer review is no longer open (confirmed, expired or not yours): enter the transfer again', 'warning')</script>
                     <set field="transferLedgerRows" from="Array.from(transferReview?.ledgerPreview ?? []).flatMap((trans) =&gt;
                             Array.from(trans.lines ?? []).map((line) =&gt; Object.assign({leg:trans.leg, currencyUomId:trans.currencyUomId}, line)))"/>
                     <set field="transferConfirmKey" from="'xfer-' + ec.user.randomString(24)"/>
                 </actions><widgets>
+                    <!-- on the page, in every render mode: a message added while the page draws did not reach a browser load (MNY-UI-002) -->
+                    <label text="The transfer review is no longer open (confirmed, expired or not yours): enter the transfer again."
+                            type="p" style="text-warning" condition="!transferReviewing"/>
                     <container-dialog id="TransferReviewDialog" button-text="Review transfer" condition="transferReviewing" width="800">
                         <label text="${transferReview.maskedMethods?.from?.label ?? ''} → ${transferReview.maskedMethods?.to?.label ?? ''}: ${ec.l10n.formatCurrency(transferReview.principalAmount, transferReview.currencyUomId)} on ${transferReview.accountingDateText ?? ''}" type="strong"/>
                         <label text="Reference ${transferReview.referenceNumber ?? ''}: ${transferReview.reason ?? ''}" type="p"/>

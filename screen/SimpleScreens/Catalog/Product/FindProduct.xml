@@ -110,14 +110,10 @@ along with this software (see the LICENSE.md file). If not, see
                             <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                                 <set field="enumTypeId" value="ProductType"/></widget-template-include>
                         </default-field></field>
-                        <field name="ownerPartyId" from="activeOrgId || null"><default-field title="Owned By Org"><drop-down>
-                            <entity-options key="${partyId}" text="PartyNameTemplate">
-                                <entity-find entity-name="mantle.party.PartyDetailAndRole">
-                                    <econdition field-name="roleTypeId" value="OrgInternal"/>
-                                    <econdition field-name="disabled" value="N" or-null="true"/>
-                                    <order-by field-name="organizationName"/>
-                                </entity-find>
-                            </entity-options>
+                        <!-- the user's organizations, the active one chosen; with none active the user chooses (an unrelated
+                            first organization was chosen, SET-UI-001); Mantle's store#Product refuses an owner outside them -->
+                        <field name="ownerPartyId" from="activeOrgId || null"><default-field title="Owned By Org"><drop-down required-manual-select="true">
+                            <list-options list="userOrgList ?? []" key="${partyId}" text="PartyNameTemplate"/>
                             <option key="_NA_" text="N/A"/>
                         </drop-down></default-field></field>
                         <field name="submitButton"><default-field title="Create"><submit/></default-field></field>

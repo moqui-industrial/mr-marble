@@ -95,7 +95,10 @@ along with this software (see the LICENSE.md file). If not, see
         </container>
 
         <form-single name="EditInvoice" transition="updateInvoice" map="invoice">
-            <field name="rootWorkEffortId"><default-field title="Project">
+            <!-- a claim's project is the claim's (get#Claim projectName), not the invoice's rootWorkEffortId (MYA-UI-002) -->
+            <field name="rootWorkEffortId">
+                <conditional-field condition="isClaim" title="Project"><display text="${claimInfo?.claim?.projectName || ''}" also-hidden="false"/></conditional-field>
+                <default-field title="Project">
                 <display-entity entity-name="mantle.work.effort.WorkEffort" key-field-name="workEffortId" text="WorkEffortNameTemplate"/>
             </default-field></field>
             <field name="invoiceId"><default-field><display/></default-field></field>

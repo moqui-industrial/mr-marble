@@ -128,13 +128,20 @@ along with this software (see the LICENSE.md file). If not, see
     <widgets>
         <section name="ReceiveActionsSection" condition="isPurchaseReceipt"><widgets>
             <container-dialog id="ReceiveAllDialog" button-text="Receive all" shortcut="w" condition="receivingOpen &amp;&amp; anyDue">
-                <label text="Every unit still due arrived as expected: it is accepted to the receipt step of the policy, and the
-                        receipt is delivered. A lot or serial-tracked line is received on its own." type="p"/>
-                <form-single name="ReceiveAllForm" transition="receiveAll" focus-field="submitButton">
-                    <field name="shipmentId"><default-field><hidden/></default-field></field>
-                    <field name="operationKey" from="receiveKey"><default-field><hidden/></default-field></field>
-                    <field name="submitButton"><default-field title="Receive all as expected"><submit/></default-field></field>
-                </form-single>
+                <!-- with a lot or serial-tracked line still due it says which, and offers no submit Mantle would refuse (STK-UI-001) -->
+                <section name="ReceiveAllTrackedSection" condition="trackedDueText"><widgets>
+                    <label text="Receive all takes no lot or serial-tracked line, and these are still due: ${trackedDueText}. Receive
+                            them on their lines first; then Receive all takes the rest." type="p"/>
+                </widgets></section>
+                <section name="ReceiveAllFormSection" condition="!trackedDueText"><widgets>
+                    <label text="Every unit still due arrived as expected: it is accepted to the receipt step of the policy, and the
+                            receipt is delivered." type="p"/>
+                    <form-single name="ReceiveAllForm" transition="receiveAll" focus-field="submitButton">
+                        <field name="shipmentId"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="receiveKey"><default-field><hidden/></default-field></field>
+                        <field name="submitButton"><default-field title="Receive all as expected"><submit/></default-field></field>
+                    </form-single>
+                </widgets></section>
             </container-dialog>
             <!-- finish: a short receipt's remainder closed or backordered with a reason; a receipt with nothing due is delivered -->
             <container-dialog id="FinishReceiptDialog" button-text="Finish receipt" shortcut="F"

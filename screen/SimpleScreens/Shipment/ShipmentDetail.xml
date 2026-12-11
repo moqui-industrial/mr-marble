@@ -309,6 +309,18 @@ along with this software (see the LICENSE.md file). If not, see
                     .condition('enumTypeId', 'RejectionReason').orderBy('sequenceNum,description').useCache(true).list())"/>
         </if>
         <set field="anyDue" from="receiptLineList.some(line =&gt; line.due &gt; 0)"/>
+        <!-- the lot or serial-tracked lines still due, which Receive all refuses (TRACKING_REQUIRED): received on their lines
+            first (STK-UI-001), by the facility's tracking policy as Mantle reads it -->
+        <set field="trackedDueText" from="''"/>
+        <if condition="receivingOpen &amp;&amp; anyDue &amp;&amp; lastRouteSegment?.destinationFacilityId">
+            <script><![CDATA[
+                const receiving = ec.resource.script('component://mr-mantle/service/mantle/shipment/Receiving.js')
+                trackedDueText = receiptLineList.filter((line) => line.due > 0).filter((line) => {
+                    const policy = receiving.policyOf(lastRouteSegment.destinationFacilityId, line.productId).tracking
+                    return policy.lotRequired == 'Y' || policy.serialRequired == 'Y'
+                }).map((line) => line.productId).join(', ')
+            ]]></script>
+        </if>
         <set field="anyReceived" from="anyReceived || receiptLineList.some(line =&gt; line.accepted + line.rejected &gt; 0)"/>
 
         <!-- picking an outgoing shipment or a transfer (template/shipment/ShipmentPicking.xml): its lines with picked, short
@@ -361,15 +373,28 @@ along with this software (see the LICENSE.md file). If not, see
                         .reduce((sum, row) => sum + toDecimal(row.quantityShort ?? 0).toNumber(), 0)
                     const product = ec.entity.find('mantle.product.Product').condition('productId', source.productId)
                         .useCache(true).one()
+                    // where the line's stock is reserved (its first reserved asset here), the location a short pick names
+                    let locationSeqId = null
+                    if (source.orderId) {
+                        const reservations = Array.from(ec.entity.find('mantle.product.issuance.AssetReservation')
+                            .condition({orderId: source.orderId, orderItemSeqId: source.orderItemSeqId, productId: source.productId})
+                            .condition('quantityNotIssued', 'not-equals', 0).orderBy('assetId').limit(20).list())
+                        for (const reservation of reservations) {
+                            const asset = ec.entity.find('mantle.product.asset.Asset').condition('assetId', reservation.assetId).one()
+                            if (asset?.locationSeqId && asset.facilityId === originFacility?.facilityId) { locationSeqId = asset.locationSeqId; break }
+                        }
+                    }
                     pickLineList.push({shipmentId: shipmentId, shipmentItemSourceId: source.shipmentItemSourceId,
                         productId: source.productId,
                         productText: product ? ec.resource.expand('ProductNameTemplate', '', product) : source.productId,
                         orderText: source.orderId ? source.orderId + ':' + source.orderItemSeqId : '',
-                        ordered, picked, shortQty, left: Math.max(0, ordered - picked)})
+                        ordered, picked, shortQty, left: Math.max(0, ordered - picked), locationSeqId})
                 }
             ]]></script>
         </if>
         <set field="pickedLineList" from="pickLineList.filter(row =&gt; row.picked &gt; 0)"/>
+        <!-- Short pick's line and location to start from: the first line with something left, where its stock is reserved (STK-UI-002) -->
+        <set field="shortPickLine" from="pickLineList.find(row =&gt; row.left &gt; 0) ?? null"/>
         <set field="anyPicked" from="pickedLineList.length &gt; 0"/>
         <set field="shortReasonList" from="Array.from(ec.entity.find('moqui.basic.Enumeration')
                 .condition('enumTypeId', 'ShortPickReason').orderBy('sequenceNum,description').useCache(true).list())"/>

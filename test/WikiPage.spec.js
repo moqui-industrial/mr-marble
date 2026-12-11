@@ -191,3 +191,19 @@ feature("Move or rename renames a page, Restore version writes an old text back"
         text == "spec first text"
     }
 })
+
+// a page at the space's root has the space id for its parent: the parent choices answer that key with Root Page, also when
+// nothing else matches it, so the edit form's parent is a real choice (plan/ui-review-work.md WRK-UI-001)
+feature("the parent choices answer the space's key with Root Page", {
+    when() {
+        const out = ec.screen
+            .makeTest()
+            .rootScreen(webroot)
+            .render("apps/marble/Wiki/wiki/getSpacePages", {wikiSpaceId: SPACE, term: SPACE, includeRoot: "true", valueUsePath: "true"}, null)
+        ec.message.clearErrors()
+        return {options: JSON.parse(String(out.output || "{}")).options ?? []}
+    },
+    then({options}) {
+        options.some(option => option.value == SPACE && option.label == "Root Page")
+    }
+})
