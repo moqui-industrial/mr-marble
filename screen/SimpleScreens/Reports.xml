@@ -26,8 +26,8 @@ along with this software (see the LICENSE.md file). If not, see
     member's own organizations (the active one when chosen) by Mantle's organization row filter, as Marble's lists are. A
     member schedules a report for themselves only (no group delivery grant), and shares a dashboard with a group they are in.
 
-    The links and the policy below are set in always-actions, so the mounted screens' transitions read them too; Tools'
-    telemetry dashboards and BOSS's own, over datasets no Marble group reads, are not listed. -->
+    The links and the policy below are set in always-actions, so the mounted screens' transitions read them too; of the shipped
+    dashboards only Mantle's and Marble's are listed (Tools' telemetry and BOSS's own read datasets no Marble group reads). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Reports" default-menu-index="81" menu-image="sym_o_bar_chart" menu-image-type="icon">
     <always-actions>
@@ -39,7 +39,14 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- no alert screens are mounted, so no alert is set here; a member shares a dashboard of their own with a group they
             are in (the engine's save checks the group) -->
         <set field="reportPolicy" from="{features: {alert: false, share: true}, range: {from: 'now-30d', thru: 'now'}}"/>
-        <set field="reportHiddenComponents" from="['tools', 'mr-boss']"/>
+        <!-- the shipped definitions listed are Mantle's and Marble's, whose datasets Marble's groups read; every other
+            component's (Tools' telemetry, BOSS's) is left out, as the framework takes a list of the components to leave out.
+            A definition a user saved belongs to no component and is listed by the engine's rule (theirs, their groups') -->
+        <script><![CDATA[
+            const locations = ec.factory.getComponentBaseLocations() || {}
+            const names = locations instanceof Map ? Array.from(locations.keys()) : Object.keys(locations)
+            reportHiddenComponents = names.map(String).filter((name) => !['mr-mantle', 'mr-marble'].includes(name))
+        ]]></script>
     </always-actions>
     <subscreens default-item="Dashboards" always-use-full-path="true">
         <subscreens-item name="Dashboards" location="component://mr-marble/screen/SimpleScreens/Reports/Dashboards.xml" menu-index="1"/>

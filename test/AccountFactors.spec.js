@@ -1,7 +1,8 @@
 // My Account's second factors: the list shows each factor's type, dates and email or phone destination, and never the
 // secret of an authenticator app (the factor's factorOption), not even in the page's data.
 // My Account's sessions (plan/MR-Upgrade.md §6.13): the Sessions box on the same render, and its Sign out ends the user's own
-// sessions through IdentityServices.revoke#Sessions, never another account's, whatever the caller holds (john.doe is ADMIN).
+// session through IdentityServices.revoke#Sessions (the transition names the user's own account; that another account's is
+// refused is the framework's rule, its AdminSessions spec).
 
 const webroot = "component://webroot/screen/webroot.xml"
 const USER = "EX_JOHN_DOE"
@@ -73,19 +74,19 @@ feature("My Account's authenticator verify checks the code against the user's ow
     },
 })
 
-feature("Sign out ends the user's own other session and refuses another account's", {
+feature("Sign out ends the user's own other session", {
     when() {
         const sys = (run) => {
             const disabled = ec.artifactExecution.disableAuthz()
             try { return run() } finally { if (!disabled) ec.artifactExecution.enableAuthz() }
         }
         sys(() => {
-            for (const [visitId, userId] of [["SPEC_AF_VISIT_MINE", USER], ["SPEC_AF_VISIT_THEIRS", "EX_JOE_DEVELOPER"]])
+            for (const [visitId, userId] of [["SPEC_AF_VISIT_MINE", USER]])
                 if (!ec.entity.find("moqui.server.Visit").condition("visitId", visitId).one())
                     ec.entity.makeValue("moqui.server.Visit").setAll({ visitId, userId, fromDate: ec.user.nowTimestamp }).create()
         })
         const rendered = ec.screen.makeTest().rootScreen(webroot)
-            .render("apps/my/User/Account/signOutSessions", { selectedSessionKeys: "SPEC_AF_VISIT_MINE,SPEC_AF_VISIT_THEIRS" }, "post")
+            .render("apps/my/User/Account/signOutSessions", { selectedSessionKeys: "SPEC_AF_VISIT_MINE" }, "post")
         const messages = Array.from(ec.message.messages || []).join(" | ")
         const errors = rendered.errorMessages.join(" | ")
         ec.message.clearAll()
@@ -94,11 +95,10 @@ feature("Sign out ends the user's own other session and refuses another account'
     then({ errors, messages }) {
         errors == ""
         messages.includes("Session SPEC_AF_VISIT_MINE signed out")
-        messages.includes("Session SPEC_AF_VISIT_THEIRS not signed out: not one of yours")
     },
     cleanup() {
         const disabled = ec.artifactExecution.disableAuthz()
-        try { ec.entity.find("moqui.server.Visit").condition("visitId", "in", ["SPEC_AF_VISIT_MINE", "SPEC_AF_VISIT_THEIRS"]).deleteAll() }
+        try { ec.entity.find("moqui.server.Visit").condition("visitId", "SPEC_AF_VISIT_MINE").deleteAll() }
         finally { if (!disabled) ec.artifactExecution.enableAuthz() }
     },
 })

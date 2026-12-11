@@ -17,8 +17,10 @@ installed.
   offers (never the editor's `import`); Explore, Compare (`Split`, hidden) and Scheduled reports with its detail and delivery
   by location. `Reports.xml`'s always-actions set `reportLinks` (every link to Marble's screens; no panel library, playlist,
   wall display, analysis, alert, log context, import or drill), `reportPolicy` (no alerts; sharing a dashboard of one's own
-  with a group one is in; the last 30 days) and `reportHiddenComponents` (`tools`, `mr-boss`: their dashboards read datasets
-  no Marble group reads).
+  with a group one is in; the last 30 days) and `reportHiddenComponents`, computed as every installed component but `mr-mantle`
+  and `mr-marble`: of the shipped dashboards only Mantle's and Marble's are listed (the framework takes a list of components
+  to leave out, so the allow-list is written as its complement); a definition a user saved belongs to no component and is
+  listed by the engine's own rule.
 - **Out of the menu, still reachable**: `marble.xml`'s `SimpleReport` and `QuickViewReport` items are `menu-include="false"`,
   and My Account's `User/ScheduledFinds` is `default-menu-include="false"`. A scheduled find made before is also listed in
   Reports › Scheduled reports under Mine (the framework's `find#ScreenSchedules`).
@@ -58,9 +60,12 @@ installed.
 **The conversation and files (D4)**, in mr-boss: `screen-extend/mr-marble/`, `template/marble/RecordPanels.js`,
 `data/BossSetupData17MarbleRecordPanels.xml`:
 
-- `screen-extend/mr-marble/screen/marble.xml` mounts BOSS's `Shared/Chatter.xml` and `Shared/RecordFiles.xml` under Marble's
-  root (hidden), where the framework's `chatter` and `record-files` elements load them (the theme values
-  `STRT_CHATTER_SCREEN` and `STRT_RECORD_FILES_SCREEN`, which BOSS's data sets).
+- `screen-extend/mr-marble/screen/marble.xml` mounts `screen/marble/Chatter.xml` and `RecordFiles.xml` under Marble's root
+  (hidden), where the framework's `chatter` and `record-files` elements load them (the theme values `STRT_CHATTER_SCREEN` and
+  `STRT_RECORD_FILES_SCREEN`, which BOSS's data sets). They are BOSS's panels at locations of their own: every transition
+  taken in from `Shared/Chatter.xml` and `Shared/RecordFiles.xml`, the same `.qvue` components and terminal subscreens, so a
+  grant of them reaches nothing BOSS's own app roots mount. Each refuses, in its own always-actions, a user whose own grants do
+  not open Commons, for every request under it and whatever name it is mounted under.
 - One extend a record screen adds a closed **Conversation and files** box with the record's Chatter and RecordFiles, for the
   record its `context` line names: Order Detail, Edit Invoice, Edit Payment, Shipment Detail, Edit Return, Edit Party, Edit
   Customer, Edit Supplier, Edit Product, Edit Project and Task (`TaskSummary`). Each sits beside the screen's side boxes
@@ -109,8 +114,10 @@ installed.
   never a project client, whom Commons refuses). The answers: a Marble user with no BOSS group is not offered the box, and a
   direct request for the panels is refused with "Notes and files are kept in Commons, which is not available to you", never
   an error of the panel's services; a BOSS user in a Marble area group (whose Marble grant on the root is not inheritable)
-  opens the two panel locations by `BOSS_RECORD_PANELS` (the locations every BOSS app root mounts, which every BOSS user opens
-  there already); each panel shows only a record the user may see (Mantle's `get#RecordLinkInfo` under the user's filters,
+  opens the two Marble-only panel screens by `BOSS_MARBLE_RECORD_PANELS`. That grant names `screen/marble/`, never the
+  shared locations: an own grant of a screen wins over its root's inherited one and its filters replace the root's
+  (`authz.rs`, `filter.rs`), so a grant of `Shared/Chatter.xml` to `BOSS_USERS` (the first build) narrowed the chatter of
+  BOSS's Admin and Insights administrators from `MANTLE_ACTIVE_ORG` to `MANTLE_USER_ORG` under their own roots; each panel shows only a record the user may see (Mantle's `get#RecordLinkInfo` under the user's filters,
   `ChatterServices.get#RecordInfo`), so another organization's order answers `visible: false` and the panel shows nothing.
 - **Notes not twice where avoidable.** Marble's notes boxes write the same `OrderNote` and `PartyNote` rows the Chatter timeline
   lists. On Order Detail and the three party screens the chatter offers no Log note (`hide="log"`), so notes are written in
@@ -122,6 +129,19 @@ installed.
   anchors by an element's name or id; the `context` element has neither, and nothing on the server reads a screen's context
   record. So each extend names the record as its screen's context line does. A framework feature would let it be one
   (below).
+
+## After the review
+
+- The panel grant names Marble-only wrapper screens (`screen/marble/`), so nothing changes under BOSS's own roots (above,
+  D4 access); the guard moved from Marble's root into those screens' always-actions, so no mount name serves them to a user
+  without Commons.
+- The eleven anchors are checked by MarbleRecordPanels; the report grants' licence comment is closed (xmllint); the shipped
+  dashboards listed are an allow-list (Mantle's and Marble's).
+- My Account's keys: `M` Mark all read, `W` Sign out other sessions (docs/Codes-and-Keys.md). Mark read and Sign out are a
+  selection's actions and Approve and Refuse a row's, where the framework leaves a key out (`moqui lint` reports a key there
+  as never acting), so they have none.
+- The two refusals the framework's own specs hold were dropped from WikiPage and AccountFactors (budget).
+- Left for the user's decision: the BOSS steward's widen of the shared documents (Decisions); InsightsDatasets as it is.
 
 ## Left
 
@@ -151,29 +171,36 @@ installed.
   none a telemetry or BOSS dataset); Stock's own grant opens scheduling and Buy's does not; the one html render of Reports ›
   Dashboards as Sell lists Mantle's Sales dashboard with New and Explore going to Marble's screens, never Tools'. The bundle
   feature checks the new bundle rows match the grants.
-- mr-marble `test/WikiPage.spec.js` (one feature added, 0.18 s; the qvt render's checks gained Move or rename present and
-  Restore absent): as a Work user, a move into a space restricting updates refused and the page left in place, a rename
-  through Move, and Restore version writing the first text back.
+- mr-marble `test/WikiPage.spec.js` (one feature added, 0.08 s; the qvt render's checks gained Move or rename present and
+  Restore absent): as a Work user, a rename through Move, and Restore version writing the first text back (who may move a page
+  where is the framework's rule, left to its specs).
 - mr-marble `test/MyAccountNotifications.spec.js` (new, 1 feature, 0.11 s): as a My Account user, the selection marks their
   own row read, refuses an approval waiting and another user's row; Mark all read leaves the approval; Refuse with a reason
   and Approve decide it.
 - mr-marble `test/AccountFactors.spec.js` (the qvt render's checks gained the Sessions box; one feature added, 0.01 s): Sign
-  out ends the user's own other session and refuses another account's, as john.doe (ADMIN).
+  out ends the user's own other session (another account's refused is the framework's AdminSessions).
 - mr-boss `test/Insights/InsightsDatasets.spec.js` (changed): the steward's widen of `MantleSalesOrderPart` asserted refused
   where groups outside Insights read it (Marble's), taken where only Insights groups do. mr-boss's Insights, Shared and Commons
   specs: 414 of 414 features (52.3 s of feature time); mr-boss's security proofs (`test-client --proofs`): 8 passed, 1 skipped;
   `SalesAccess`, `ProjectsAccess`, `ManufacturingAccess`: passed.
-- mr-boss `test/Shared/MarbleRecordPanels.spec.js` (new, 1 feature, 0.7 s, skipped without mr-marble): a Sell user who is a
+- mr-boss `test/Shared/MarbleRecordPanels.spec.js` (new, 2 features, 0.7 s, skipped without mr-marble): each of the eleven
+  extends names an anchor its Marble screen has by that name or id and adds the panels' section (read as text: a
+  widgets-extend that finds no anchor adds nothing and logs nothing, and the framework has no script API for a merged screen
+  definition); a Sell user who is a
   BOSS user is offered the panels, the one qvt render of Edit Customer (no other spec renders it in qvt) with the box carries
   the chatter (`hide="log"`) and the files for the customer, the chatter and files data of their organization's order are visible and another organization's is
   not; a Full user with no BOSS group is not offered them and a direct request is refused with the plain word. Each of the
   eleven extended screens was rendered once in qvt as john.doe by a throwaway spec (not committed): 200, no error, the
   chatter and files for the screen's record.
 - `./moq test mr-marble` (with this batch's mr-boss worktree, while the other two batches ran theirs): 177 of 177 features,
-  23.3 s of 22 s in the first run, 21.5 s of 22 s in the second; this batch's new feature time is 0.43 s (Reports 0.18,
-  Move or rename 0.15, Notifications 0.09, Sign out 0.01).
+  23.3 s of 22 s in the first run, 21.5 s in the second; after the review 21.2 s of 22 s. This batch's new feature time after
+  the review is 0.35 s (Reports 0.17, Notifications 0.09, Move or rename 0.08, Sign out 0.01).
+- After the review: mr-boss's Insights, Shared and Commons specs and AdminUsers (which reads chatter under Admin): 418 of 418
+  (49.7 s); MarbleRecordPanels, Chatter, RecordFiles, InsightsDatasets: passed.
 - `moqui lint --screens` against the branch's base (both with mr-boss): no new finding (one site of `wiki.xml` moved lines);
-  nothing of Marble's in the TUI worklist; keys that never act: 0.
+  nothing of Marble's or of the panel screens in the TUI worklist; keys that never act: 0. `moqui check --extensions` over
+  mr-boss and mr-marble: nothing in this batch's files (one error elsewhere, `Catalog/FeatureGroup/EditFeatureGroup.xml`,
+  not changed here).
 - Terminal, `moqui tui --snapshot` on the worktree's demo data: Reports › Dashboards as `marble.sell` (132 × 43: Mantle's
   Sales dashboard), its Dashboard (the panels "Not available": not admitted), Explore as `marble.stock` ("No dataset is
   available to you yet"), Scheduled reports as `marble.stock` at 80 × 24 and 132 × 43 (Mine, New schedule), Reports refused to

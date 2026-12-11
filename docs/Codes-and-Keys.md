@@ -117,6 +117,9 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `W` | Apply to the original (credit memo) | Weigh (pack) | | Clock in (task) |
 | `Y` | Record payment (invoice) | Record delivery (shipment) | | |
 
+My Account has its own: `M` Mark all read (notifications), `W` Sign out other sessions. Mark read and Sign out act on a
+selection and Approve and Refuse on an approval's row, where a key is left out (every row would have it).
+
 The keys a client keeps for itself are never an action's: `c`, `e`, `f`, `g`, `j`, `k`, `n`, `N`, `o`, `s`, `v`, `?`,
 `[`, `]`, the digits and the terminal's symbols. `moqui lint --screens` reports a key on a screen that would never act.
 
