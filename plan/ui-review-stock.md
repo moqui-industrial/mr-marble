@@ -534,7 +534,7 @@ Design-only candidates (MR-Upgrade §11 Left and the batches' notes):
 | Package Tracking comes back with its default find after a row's delivery | Left; STK-05 |
 | An unknown asset pool id opens an empty form | Left ([impl-r2-val-a](impl-r2-val-a.md)); STK-12 |
 | `m-record-band` and `m-action-row` have no CSS | For the user to decide with the first findings on the bands |
-| Receive Purchase from an order: Stock has no Order screens and opens it only by URL; Buy is offered Receive and refused the screen; only Full has the whole path | For the user to decide (the group mapping of [impl-access](impl-access.md)); STK-01 checks both halves |
+| Receive Purchase from an order: Stock has no Order screens and opens it only by URL; Buy is offered Receive and refused the screen; only Full has the whole path | Decided Dec 11, to build: Stock gets an entry from its Shipment screens to Receive Purchase, and Order Detail's Receive is shown only to a user who may open it. Until built, STK-01 checks both halves |
 | The handheld screens mounted by no app | For the user to decide whether an app mounts them; reviewed by the mount of §1 |
 
 ## 5. Coverage and findings

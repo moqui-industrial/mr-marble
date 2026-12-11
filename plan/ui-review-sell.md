@@ -382,7 +382,7 @@ list.
 | Agreement templates, print, connections and history | Left |
 | Quote templates, requests for quote, a quote's own address, the issues' history | Left ([impl-r2-tierb](impl-r2-tierb.md)) |
 | A quote's Send needs the seller's commercial revisions on; `SALES_CONFIGURE` Full's alone | Decided; kept. Retail inherits the setting from Ziziwork Industries, so its own Settings refuse it (SEL-06) |
-| A return's settlement needs a receivable or accounting read, so no Sell user settles, and Money, which may, cannot open Return | For the user to decide (SEL-12 records it) |
+| A return's settlement needs a receivable or accounting read, so no Sell user settles, and Money, which may, cannot open Return | Decided Dec 11, to build: Money is granted the Return screens and settles there; Sell keeps taking and authorizing returns. Until built, SEL-12 records it |
 | The entry row's cursor after its own submit and the terminal reopening a dialog after a proposal is saved | Built by the framework since [impl-orders](impl-orders.md)' Left note (focus after a submit in both clients; `_openDialog` in an answer): SEL-02 and SEL-04 expect both. impl-orders' note and OrderChangeWalk's header comment are stale |
 | Approve's warning color on the status bar; `status-bar@confirm` typed boolean in the XSD | Left; framework ([impl-r2-adopt](impl-r2-adopt.md)) |
 | Return exceptions asked again, the return label request and receipt by box | Left; Warehouse's ([impl-parties](impl-parties.md)) |

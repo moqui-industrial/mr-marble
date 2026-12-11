@@ -239,7 +239,7 @@ Routes are relative to `/qapps/my`. A route whose source is another app's or ano
 
 | Screen | Disposition |
 |---|---|
-| [screen/MyAccount/User/Request/EditRequest/RequestCommentNested.xml](../screen/MyAccount/User/Request/EditRequest/RequestCommentNested.xml) | Dead copy: My Account's Edit Request mounts the SimpleScreens version under this name; remove the copy |
+| [screen/MyAccount/User/Request/EditRequest/RequestCommentNested.xml](../screen/MyAccount/User/Request/EditRequest/RequestCommentNested.xml) | Dead copy: My Account's Edit Request mounts the SimpleScreens version under this name; decided Dec 11 to delete |
 | [screen/MyAccount/User/Request/EditRequest/RequestCommentReply.xml](../screen/MyAccount/User/Request/EditRequest/RequestCommentReply.xml) | Dead copy, as above |
 | [screen/MyAccount/User/Request/EditRequest/RequestCommentUpdate.xml](../screen/MyAccount/User/Request/EditRequest/RequestCommentUpdate.xml) | Dead copy, as above |
 

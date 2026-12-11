@@ -478,7 +478,8 @@ Design-only candidates:
 
 | Candidate | Disposition |
 | --- | --- |
-| A transfer between the organization's own bank accounts (§6.10 B, `PaymentServices.create#InternalTransfer`): no Marble screen calls it, and §11 does not list it as left | For the user to decide (port it, or mark it left) |
+| Money opens no party's Financial Info, where Statements' and Partner Ledger's party links lead (MNY-06) | Decided Dec 11, to build: Financial Info is mounted under Accounting for Money, and the two links point there |
+| A transfer between the organization's own bank accounts (§6.10 B, `PaymentServices.create#InternalTransfer`): no Marble screen calls it, and §11 does not list it as left | Decided Dec 11, to build: Find Payment's New menu gets Transfer between accounts through `create#InternalTransfer` |
 | Mantle's payment lifecycle takes a trade payment's own moves only (an invoice's payment, a refund, a gateway payment are refused) | Left (§11); MNY-07 |
 | The Statements screen does not list each statement's invoices (the PDF does) | Left ([impl-r3-ledger](impl-r3-ledger.md)); MNY-06 |
 | Missing Mappings covers account types and invoice item types; the other mapping kinds have no tab | Left; MNY-14 |

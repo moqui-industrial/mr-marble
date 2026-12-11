@@ -234,7 +234,7 @@ Every screen file under Supplier is reached by a route above; none is in the unr
 | A purchase agreement keeps its direct edit, Buy's alone | Left |
 | Draft bill only on a receipt Mantle did not bill on delivery | Decided ([impl-receiving](impl-receiving.md)); kept |
 | `_openDialog=BuyingProfileDialog` not opening the dialog in the browser | Left ([impl-parties](impl-parties.md)); BUY-07 records it |
-| The receive path split across groups: Buy is offered Receive on Order Detail but cannot open Stock's screen; Stock opens Receive Purchase but has no Order screens to reach it from (only by URL); Money bills but opens no receipt; only Full has the whole path | For the user to decide; BUY-05 and BUY-06 record what each meets |
+| The receive path split across groups: Buy is offered Receive on Order Detail but cannot open Stock's screen; Stock opens Receive Purchase but has no Order screens to reach it from (only by URL); Money bills but opens no receipt; only Full has the whole path | Decided Dec 11, to build: Stock reaches Receive Purchase from its own Shipment screens (a list of purchase orders to receive), Order Detail shows Receive only to a user who may open the receipt screen, and Money drafts a receipt's bill from Accounting (Find Invoice's New menu, a Received, not billed queue). Until built, BUY-05 and BUY-06 record what each meets |
 
 ## 5. Coverage and findings
 

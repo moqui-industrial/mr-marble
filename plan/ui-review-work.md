@@ -208,7 +208,8 @@ claims: MYA-06 makes four claims, WRK-12 decides two on Expense Claims and MYA-0
 - **Expected result.** Approved and Refused claims move queues; the claimant's band shows the decider's reason (MYA-06).
 - **Recovery.** As `marble.work` (not the approver, not Joe's manager): the claims are not listed and a claim's URL is
   "not available". Refuse with no reason refused. As `marble.full`: every claim listed, no Approve unless an approver.
-  The Employees link opens Party › Find Party, which Work's group does not open: record what `marble.work` sees.
+  The Employees link opens Party › Find Party, which Work's group does not open: record what `marble.work` sees (decided
+  Dec 11, to build: the link shows only to a user who may open Party).
 - **Keys.** Space and Approve on the selection; `a`, `u`, `X` on the claim.
 - **Terminal.** Expense Claims and a claim at 132 × 43; Refuse at 80 × 24.
 
@@ -378,7 +379,7 @@ The terminal passes of [impl-projects](impl-projects.md) and [impl-r3-work](impl
 | Wiki space members and restricted pages | Deferred: a framework need (`WikiServices`); not built ([impl-r3-reports](impl-r3-reports.md)) |
 | Wiki Spaces lists every space | Left: a space's tree and search hide what the user may not view |
 | A claim's approval steps, advances, Read receipt; HR acting for an employee | Left ([impl-r3-work](impl-r3-work.md)) |
-| `PEOPLE_EXPENSE_MANAGE` for Money (payables) | For the user to decide |
+| `PEOPLE_EXPENSE_MANAGE` for Money (payables) | Decided Dec 11: Full's alone, not Money's |
 | A contractor's expense invoice and lines take no stamp | Left: Mantle's services take none (MYA-07) |
 | Find Project's Health, Tasks done and Hours of budget not sortable or filterable | Left |
 | An organization's labels have no screen of their own | Left |

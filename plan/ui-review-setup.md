@@ -178,8 +178,8 @@ time a party's tabs list.
 - **Actions.** Edit Party: Convert To Organization on the first, Convert To Person on the second.
 - **Expected result.** The party keeps its id, roles, contact information and notes; the band shows the new kind.
 - **Recovery.** Convert a person with a user account to an organization: the services check no user account and ask only
-  "Are you sure?", so it converts and the account stays on the organization (a finding candidate to judge). Cancel the
-  dialog: nothing changed.
+  "Are you sure?", so it converts and the account stays on the organization (decided Dec 11, to build: the dialog says the
+  party has a user account and asks again; the services stay as they are). Cancel the dialog: nothing changed.
 - **Keys.** The dialogs' Enter, Esc.
 - **Terminal.** Edit Party with each dialog at 80 × 24.
 
