@@ -1,22 +1,20 @@
-// Production's tier C wiring (plan/MR-Upgrade.md §6.9 C, D6; plan/impl-r3-work.md), as non-ADMIN MarbleErpMake users of two
-// organizations with artifact authorization on, by transition posts and records (Edit BOM and Edit Run are rendered once in qvt
-// by StockRecords):
+// Production's tier C wiring (plan/MR-Upgrade.md §6.9 C, D6; plan/impl-r3-work.md), as StockRecords' non-ADMIN MarbleErpMake user
+// with artifact authorization on, on StockRecords' organization, facility and FIN's released BOM, by transition posts and records
+// (Edit BOM and Edit Run are rendered once in qvt by StockRecords):
 // - a BOM made from a product's legacy manufacturing associations on Find BOMs (import#LegacyBom, through the run facility's
 //   organization as a legacy run's Make BOM sends it): the component of the organization is a change to release, one of another
 //   organization is named and left, and Edit BOM's Acknowledge clears them;
-// - a released production order of a backflush policy backflushed on Edit Run at its preview's key: a stale key is refused with
-//   nothing issued, the preview's key issues each line once, a retry issues nothing more.
-// Who may import, acknowledge and backflush is Mantle's (METHOD_EDIT, STOCK_ISSUE in the run's organization), tested there.
-// The rules are Mantle's (mr-mantle test/work/ProductionMaterials, the BOM specs).
+// - a released production order of a backflush policy backflushed from Edit Run's Backflush dialog at its preview's key.
+// Who may import, acknowledge and backflush, a stale preview and a retry are Mantle's (METHOD_EDIT, STOCK_ISSUE in the run's
+// organization; mr-mantle test/work/ProductionMaterials and the BOM specs).
 // Run: ./moq test mr-marble --spec ProductionTierC
 const webroot = "component://webroot/screen/webroot.xml"
-const ORG = "SPEC_PT_ORG",
-    OTHER = "SPEC_PT_OTHER",
-    FACILITY = "SPEC_PT_FAC",
-    OTHER_FACILITY = "SPEC_PT_OFAC",
-    MAKE = "SPEC_PT_MAKE",
-    FIN = "SPEC_PT_FIN",
-    RM = "SPEC_PT_RM",
+const ORG = "SPEC_SR_ORG",
+    OTHER = "SPEC_SR_OTHER",
+    FACILITY = "SPEC_SR_FAC",
+    MAKE = "SPEC_SR_MAKE",
+    FIN = "SPEC_SR_FIN",
+    RM = "SPEC_SR_RM",
     LEGACY = "SPEC_PT_LEG",
     FOREIGN = "SPEC_PT_FOREIGN"
 const since = "2000-01-01T00:00:00Z"
@@ -64,32 +62,6 @@ function post(path, parameters) {
     ec.message.clearAll()
     return {errors, messages}
 }
-function organization(partyId, facilityId) {
-    make("mantle.party.Party", {partyId, partyTypeEnumId: "PtyOrganization"})
-    make("mantle.party.Organization", {partyId, organizationName: "Spec " + partyId})
-    make("mantle.party.PartyRole", {partyId, roleTypeId: "OrgInternal"})
-    make("mantle.facility.Facility", {facilityId, facilityTypeEnumId: "FcTpWarehouse", ownerPartyId: partyId})
-    make("mantle.facility.FacilityLocation", {facilityId, locationSeqId: "PICK1", locationTypeEnumId: "FltPick"})
-}
-function user(partyId, organizationPartyId) {
-    make("mantle.party.Party", {partyId, partyTypeEnumId: "PtyPerson"})
-    make("mantle.party.Person", {partyId, firstName: "Spec", lastName: partyId})
-    make("moqui.security.UserAccount", {
-        userId: partyId,
-        username: partyId.toLowerCase(),
-        partyId,
-        currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
-        passwordHashType: "SHA"
-    })
-    make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpMake", userId: partyId, fromDate: since})
-    make("mantle.party.PartyRelationship", {
-        fromPartyId: partyId,
-        toPartyId: organizationPartyId,
-        relationshipTypeEnumId: "PrtAgent",
-        toRoleTypeId: "OrgInternal",
-        fromDate: since
-    })
-}
 function product(productId, ownerPartyId) {
     make("mantle.product.Product", {
         productId,
@@ -102,14 +74,12 @@ function product(productId, ownerPartyId) {
 }
 
 spec({
+    dependsOn: ["StockRecords"],
     setupSpec() {
         login("john.doe")
         system(() => {
-            organization(ORG, FACILITY)
-            organization(OTHER, OTHER_FACILITY)
-            for (const productId of [FIN, RM, LEGACY]) product(productId, ORG)
+            product(LEGACY, ORG)
             product(FOREIGN, OTHER)
-            user(MAKE, ORG)
             // the legacy associations: one component of the organization, one of another
             for (const [toProductId, sequenceNum] of [
                 [RM, 10],
@@ -144,28 +114,13 @@ spec({
                 consumptionMethodEnumId: "PcmBackflush"
             })
         })
-        // FIN's released BOM and a released production order of 2 from it, made as the Make user through Mantle
+        // a released production order of 1 from FIN's BOM (StockRecords'), as the Make user through Mantle
         asUser(MAKE, () => {
-            const bom = serve("mantle.product.BomServices.store#Bom", {productId: FIN, changeReason: "Spec method"})
-            const productBomId = bom.productBom?.productBomId
-            const revision = () => serve("mantle.product.BomServices.get#BomDetail", {productBomId}).expectedRevision
-            serve("mantle.product.BomServices.store#BomItem", {
-                productBomId,
-                productId: RM,
-                quantity: 2,
-                expectedRevision: revision(),
-                changeReason: "Spec component"
-            })
-            serve("mantle.product.BomServices.release#BomDraft", {
-                productBomId,
-                expectedRevision: revision(),
-                changeReason: "Spec release"
-            })
             const created = serve("mantle.work.ProductionServices.create#ProductionOrder", {
                 operationKey: "spec-pt-create",
                 organizationPartyId: ORG,
                 productId: FIN,
-                quantity: 2,
+                quantity: 1,
                 facilityId: FACILITY
             })
             state.runId = created.workEffortId
@@ -192,11 +147,10 @@ feature("a BOM made from a product's legacy components names the one left out, w
             })
             const bom = one("mantle.product.bom.ProductBom", {productId: LEGACY})
             const items = bom ? rows("mantle.product.bom.ProductBomItem", {productBomId: bom.productBomId}) : []
-            const revision = () =>
-                serve("mantle.product.BomServices.get#BomDetail", {productBomId: bom?.productBomId}).expectedRevision
             const acknowledged = post("Manufacturing/Bom/EditBom/acknowledgeImport", {
                 productBomId: bom?.productBomId,
-                expectedRevision: revision(),
+                expectedRevision: serve("mantle.product.BomServices.get#BomDetail", {productBomId: bom?.productBomId})
+                    .expectedRevision,
                 changeReason: "Spec acknowledged"
             })
             const after = one("mantle.product.bom.ProductBom", {productId: LEGACY})
@@ -215,33 +169,23 @@ feature("a BOM made from a product's legacy components names the one left out, w
     }
 })
 
-feature("a backflush issues at its preview's key once; a stale key is refused", {
+feature("a backflush from Edit Run's dialog issues the run's material at its preview's key", {
     when() {
-        const issued = () => rows("mantle.product.issuance.AssetIssuance", {workEffortId: state.runId}).length
         return asUser(MAKE, () => {
             const preview = serve("mantle.work.ProductionServices.preview#ProductionBackflush", {workEffortId: state.runId})
-            const stale = post("Manufacturing/Run/EditRun/backflushMaterials", {
+            const flushed = post("Manufacturing/Run/EditRun/BackflushPreview/backflushMaterials", {
                 workEffortId: state.runId,
-                previewKey: "stale",
-                operationKey: "spec-pt-stale"
+                previewKey: preview.previewKey,
+                operationKey: "spec-pt-flush"
             })
-            const afterStale = issued()
-            const confirm = {workEffortId: state.runId, previewKey: preview.previewKey, operationKey: "spec-pt-flush"}
-            const flushed = post("Manufacturing/Run/EditRun/backflushMaterials", confirm)
-            const once = issued()
-            const again = post("Manufacturing/Run/EditRun/backflushMaterials", confirm)
-            return {preview, stale, afterStale, flushed, once, again, twice: issued()}
+            return {preview, flushed, issued: rows("mantle.product.issuance.AssetIssuance", {workEffortId: state.runId}).length}
         })
     },
-    then({preview, stale, afterStale, flushed, once, again, twice}) {
+    then({preview, flushed, issued}) {
         state.setupErrors == ""
         preview.canConfirm == true
-        stale.errors.includes("PREVIEW_CHANGED")
-        afterStale == 0
         flushed.errors == ""
         flushed.messages.includes("Backflushed run " + state.runId)
-        once == 1
-        again.errors == ""
-        twice == 1
+        issued >= 1
     }
 })

@@ -62,6 +62,21 @@ along with this software (see the LICENSE.md file). If not, see
                 transaction="force-new"/></if>
         <set field="claimEmployments" from="Array.from(claimOptions?.employments || [])"/>
         <set field="claimProjects" from="Array.from(claimOptions?.projects || [])"/>
+        <!-- each of the user's claims at its stage as Mantle words it (find#Claims mine) -->
+        <script><![CDATA[
+            claimStages = {}
+            ec.message.pushErrors()
+            try {
+                const mine = ec.service.sync().name('mantle.humanres.ExpenseServices.find#Claims').parameters({mine: true, pageSize: 200})
+                    .requireNewTransaction(true).call() || {}
+                if (!ec.message.hasError()) for (const row of Array.from(mine.claims || [])) claimStages[row.invoiceId] = row.stageText
+            } catch (err) {
+                claimStages = {}
+            } finally {
+                ec.message.clearErrors()
+                ec.message.popErrors()
+            }
+        ]]></script>
         <entity-find entity-name="mantle.account.invoice.Invoice" list="invoiceList">
             <econdition field-name="invoiceTypeEnumId" value="InvoiceSales"/>
             <econdition field-name="fromPartyId" from="partyId"/>
@@ -131,7 +146,6 @@ along with this software (see the LICENSE.md file). If not, see
         <form-list name="InvoiceList" list="invoiceList" skip-form="true">
             <row-actions>
                 <service-call name="mantle.account.InvoiceServices.get#InvoiceTotal" in-map="{invoiceId:invoiceId}" out-map="context"/>
-                <entity-find-one entity-name="mantle.humanres.expense.ExpenseClaim" value-field="rowClaim"/>
             </row-actions>
             <field name="editInvoiceLink"><header-field show-order-by="case-insensitive" title="Edit"/><default-field>
                 <link url="editInvoice" text="${ec.l10n.localize('Edit')} ${invoiceId}"/>
@@ -150,9 +164,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="currencyUomId"><default-field title="Currency">
                 <display-entity entity-name="moqui.basic.Uom" key-field-name="uomId" text="${description}" also-hidden="true"/>
             </default-field></field>
-            <field name="claimStatus" from="rowClaim ? (rowClaim.statusEnumId == 'EcsSubmitted' ? 'Waiting' : rowClaim.statusEnumId == 'EcsReturned' ? 'Returned'
-                    : rowClaim.statusEnumId == 'EcsApproved' ? 'Approved' : rowClaim.statusEnumId == 'EcsRefused' ? 'Refused'
-                    : rowClaim.statusEnumId == 'EcsCancelled' ? 'Cancelled' : 'Draft') : ''"><default-field title="Claim"><display also-hidden="false"/></default-field></field>
+            <field name="claimStage" from="claimStages[invoiceId] ?? ''"><default-field title="Claim"><display also-hidden="false"/></default-field></field>
             <field name="statusId"><header-field show-order-by="true"/>
                 <default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem" also-hidden="false"/></default-field>
             </field>

@@ -110,10 +110,10 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `K` | Confirm (payment cleared), Acknowledgement (purchase order, the supplier's) | Refresh tracking (shipment) | | |
 | `M` | Resend confirmation (order) | Short pick (shipment) | | Move to project (task) |
 | `O` | Decide exception (return) | Backflush (production order) | | |
-| `P` | Place (order), Propose (quote), Post (transaction), Make now (recurring order: the due order, where Place never shows) | New run (BOM) | | |
+| `P` | Place (order), Propose (quote), Post (transaction), Make now (recurring order: the due order, where Place never shows) | New run (BOM) | | Convert to project (request) |
 | `Q` | Revise (budget) | Make BOM (legacy run) | | To request (task) |
 | `T` | Terms (supplier), Credit limit (customer), Add term (agreement) | TX entries (asset) | | Make task (request) |
-| `V` | Void (payment) | Validate (BOM), Preview Picklists | | Convert to project (request) |
+| `V` | Void (payment) | Validate (BOM), Preview Picklists | | |
 | `W` | Apply to the original (credit memo) | Weigh (pack) | | Clock in (task) |
 | `Y` | Record payment (invoice) | Record delivery (shipment) | | Repeat (task) |
 

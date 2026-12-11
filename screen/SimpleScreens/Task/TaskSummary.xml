@@ -52,12 +52,10 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <!-- labels and the repeat rule (MR-Upgrade §6.12 C): add#TaskLabel (a label of the task's organization, or a new one made
         there by create#Label) and remove#TaskLabel, set#TaskRecurrence (a frequency and interval, from the due date or from
-        completion; no frequency stops it); Mantle's services check the label and the rule, the user's right to change the task is
-        get#TaskAccess's (WorkScreens.js requireUpdate) -->
+        completion; no frequency stops it); Mantle's services check the label, the rule and the user's right to change the task
+        (WorkAccess.js requireChange, get#TaskAccess); a label made for a refused task goes back with the refusal -->
     <transition name="addLabel">
         <actions><script><![CDATA[
-            const work = ec.resource.script('component://mr-marble/template/work/WorkScreens.js')
-            if (!work.requireUpdate(workEffortId)) return
             let labelId = workEffortCategoryId || null
             const name = String(newLabelName || '').trim()
             if (!labelId && name) {
@@ -73,13 +71,11 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/><error-response url="."/></transition>
     <transition name="removeLabel">
         <actions><script><![CDATA[
-            if (!ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(workEffortId)) return
             ec.service.sync().name('mantle.work.TaskServices.remove#TaskLabel').parameters({workEffortId, workEffortCategoryId}).call()
         ]]></script></actions>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="setRepeat">
         <actions><script><![CDATA[
-            if (!ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(workEffortId)) return
             let rule = ''
             if (frequency) {
                 if (!['DAILY', 'WEEKLY', 'MONTHLY', 'YEARLY'].includes(frequency)) { ec.message.addError(ec.l10n.localize('Choose how often it repeats')); return }

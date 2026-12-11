@@ -86,6 +86,7 @@ along with this software (see the LICENSE.md file). If not, see
             unbilledShown = unbilledTime == 'true' || readyToBill == 'true'
             billShown = unbilledShown && money
             keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
+            projectFigureCache = {}
         ]]></script>
     </actions>
     <widgets>
@@ -145,27 +146,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition-object field="projectUnbilledCondition"/>
             </entity-find>
             <row-actions>
-                <!-- each listed project's own figures (get#ProjectStats) and its client and manager: read for the row, never for the
-                    queues' counts -->
-                <service-call name="mantle.work.ProjectServices.get#ProjectStats" out-map="rowStats"
-                        in-map="{workEffortId:workEffortId}" ignore-error="true"/>
-                <entity-find entity-name="mantle.work.effort.WorkEffortAndPartyDetail" list="rowParties">
-                    <date-filter/><econdition field-name="workEffortId"/>
-                    <econdition field-name="roleTypeId" operator="in" value="Customer,Manager"/>
-                    <select-field field-name="partyId,roleTypeId,firstName,lastName,organizationName"/></entity-find>
-                <script><![CDATA[
-                    const nameOf = role => Array.from(rowParties).filter(row => row.roleTypeId === role)
-                        .map(row => row.organizationName || [row.firstName, row.lastName].filter(Boolean).join(' ') || row.partyId).join(', ')
-                    rowClient = nameOf('Customer')
-                    rowManager = nameOf('Manager')
-                    rowHealth = rowStats?.projectDanger ? ec.l10n.localize('Over') : rowStats?.projectWarning ? ec.l10n.localize('At risk') : ec.l10n.localize('On track')
-                    const counts = rowStats?.taskCountByStatusMap || {}
-                    const total = Number(rowStats?.taskCount ?? 0) - Number(counts.WeCancelled ?? 0)
-                    const done = Number(counts.WeComplete ?? 0) + Number(counts.WeClosed ?? 0)
-                    rowProgress = total > 0 ? done + ' / ' + total + ' (' + Math.round(done * 100 / total) + '%)' : ''
-                    const budget = totalTimeAllowed ?? estimatedWorkTime
-                    rowHours = ec.l10n.format(actualWorkTime ?? 0, '#,##0.#') + (budget != null ? ' / ' + ec.l10n.format(budget, '#,##0.#') : '') + ' h'
-                ]]></script>
+                <!-- each listed project's client, manager, health, tasks done and hours of budget, read once for the page's projects
+                    (template/work/ProjectFigures.js), never for the queues' counts -->
+                <set field="rowFigures" from="ec.resource.script('component://mr-marble/template/work/ProjectFigures.js').row(projectFigureCache, workEffortId, projectList)"/>
                 <set field="rowUnbilled" from="unbilledShown ? ec.resource.script('component://mr-marble/template/work/WorkQueues.js').projectUnbilled(workEffortId, billShown) : null"/>
             </row-actions>
             <!-- the selected projects, each on its own with its result (actOnSelected); the find is kept -->
@@ -206,11 +189,11 @@ along with this software (see the LICENSE.md file). If not, see
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.StatusItem" also-hidden="false"/></default-field>
             </field>
-            <field name="clientName" from="rowClient"><default-field title="Client"><display also-hidden="false"/></default-field></field>
-            <field name="managerName" from="rowManager"><default-field title="Manager"><display also-hidden="false"/></default-field></field>
-            <field name="health" from="rowHealth"><default-field title="Health"><display also-hidden="false"/></default-field></field>
-            <field name="progress" from="rowProgress" align="right"><default-field title="Tasks done"><display also-hidden="false"/></default-field></field>
-            <field name="hoursBudget" from="rowHours" align="right"><default-field title="Hours of budget"><display also-hidden="false"/></default-field></field>
+            <field name="clientName" from="rowFigures.client"><default-field title="Client"><display also-hidden="false"/></default-field></field>
+            <field name="managerName" from="rowFigures.manager"><default-field title="Manager"><display also-hidden="false"/></default-field></field>
+            <field name="health" from="rowFigures.health"><default-field title="Health"><display also-hidden="false"/></default-field></field>
+            <field name="progress" from="rowFigures.progress" align="right"><default-field title="Tasks done"><display also-hidden="false"/></default-field></field>
+            <field name="hoursBudget" from="rowFigures.hours" align="right"><default-field title="Hours of budget"><display also-hidden="false"/></default-field></field>
             <field name="purposeEnumId">
                 <header-field title="Purpose">
                     <drop-down allow-empty="true">

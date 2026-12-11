@@ -40,7 +40,8 @@ along with this software (see the LICENSE.md file). If not, see
                 receiptFile:receiptFile}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <!-- the multi form's rows, or one item: each the form's fields of a line of the invoice pinned above -->
+    <!-- the multi form's rows, or one item: each the form's fields of an expense line of the invoice pinned above; a line of another
+        kind (the time Invoice Time bills) is read only and left out, as Mantle would refuse it (LINE_NOT_EXPENSE) -->
     <transition name="updateInvoiceItem">
         <actions>
             <script><![CDATA[
@@ -49,7 +50,11 @@ along with this software (see the LICENSE.md file). If not, see
                 const rows = Object.keys(parameters).map((key) => /^invoiceItemSeqId_(\d+)$/.exec(key)).filter((match) => match)
                         .map((match) => '_' + match[1])
                 if (!rows.length && invoiceItemSeqId) rows.push('')
-                itemChanges = rows.map((suffix) => {
+                const expenseTypes = ec.resource.script('component://mr-marble/template/work/ExpenseLines.js').expenseTypeIds()
+                const typeOf = (seqId) => ec.entity.find('mantle.account.invoice.InvoiceItem').condition({invoiceId: invoiceId, invoiceItemSeqId: seqId})
+                        .one()?.itemTypeEnumId
+                itemChanges = rows.filter((suffix) => expenseTypes.includes(typeOf(suffix ? parameters['invoiceItemSeqId' + suffix] : invoiceItemSeqId)))
+                        .map((suffix) => {
                     const row = {invoiceId: invoiceId, invoiceItemSeqId: suffix ? parameters['invoiceItemSeqId' + suffix] : invoiceItemSeqId}
                     for (const field of fields) {
                         const value = suffix ? parameters[field + suffix] : context[field]
@@ -91,6 +96,7 @@ along with this software (see the LICENSE.md file). If not, see
                 transaction="force-new"/></if>
         <set field="isClaim" from="claimCount &gt; 0"/>
         <set field="canEdit" from="isClaim ? !!claimInfo?.canEdit : invoice.statusId == 'InvoiceIncoming'"/>
+        <set field="expenseTypeIds" from="ec.resource.script('component://mr-marble/template/work/ExpenseLines.js').expenseTypeIds()"/>
         <set field="receiptBySeq" from="Object.fromEntries(Array.from(claimInfo?.lines || []).map(row =&gt; [row.invoiceItemSeqId, row]))"/>
     </actions>
     <widgets>
@@ -132,19 +138,19 @@ along with this software (see the LICENSE.md file). If not, see
                 <display-entity entity-name="moqui.basic.Enumeration" text="${description}" key-field-name="enumId"/>
             </default-field></field>
             <field name="itemDate">
-                <conditional-field condition="canEdit"><date-time/></conditional-field>
+                <conditional-field condition="canEdit &amp;&amp; expenseTypeIds.includes(itemTypeEnumId)"><date-time/></conditional-field>
                 <default-field title="Date"><display/></default-field>
             </field>
             <field name="description">
-                <conditional-field condition="canEdit"><text-line size="35"/></conditional-field>
+                <conditional-field condition="canEdit &amp;&amp; expenseTypeIds.includes(itemTypeEnumId)"><text-line size="35"/></conditional-field>
                 <default-field><display/></default-field>
             </field>
             <field name="quantity">
-                <conditional-field condition="canEdit"><text-line size="4"/></conditional-field>
+                <conditional-field condition="canEdit &amp;&amp; expenseTypeIds.includes(itemTypeEnumId)"><text-line size="4"/></conditional-field>
                 <default-field><display/></default-field>
             </field>
             <field name="amount">
-                <conditional-field condition="canEdit"><text-line size="8"/></conditional-field>
+                <conditional-field condition="canEdit &amp;&amp; expenseTypeIds.includes(itemTypeEnumId)"><text-line size="8"/></conditional-field>
                 <default-field><display currency-unit-field="invoice.currencyUomId"/></default-field>
             </field>
             <field name="total" from="toDecimal(quantity ?? 0).multiply(amount ?? 0)"><default-field><display currency-unit-field="invoice.currencyUomId"/></default-field></field>
@@ -163,7 +169,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog></conditional-field>
                 <default-field title=""><display text=" " also-hidden="false"/></default-field></field>
             <field name="delete">
-                <conditional-field condition="canEdit">
+                <conditional-field condition="canEdit &amp;&amp; expenseTypeIds.includes(itemTypeEnumId)">
                     <link url="deleteInvoiceItem" text="Delete Item" parameter-map="{invoiceId:invoiceId, invoiceItemSeqId:invoiceItemSeqId}"/>
                 </conditional-field>
                 <default-field><ignored/></default-field>
