@@ -78,7 +78,8 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Transfer between accounts (MR-Upgrade §6.10 B, the user's call of Dec 11, 2026, plan/impl-d11-paths.md): money moved
         between two of an organization's own bank or cash accounts, Mantle's two steps by contract, whose review is the
         confirmation, shown in a dialog of its own (TransferReviewDialog):
-        - getTransferMethods: the organization's accounts active today (find#InternalTransferMethods, masked);
+        - getTransferMethods: the organization's accounts in its base currency active today (find#InternalTransferMethods,
+          masked), a refusal answered as the error;
         - previewTransfer: preview#InternalTransfer in the organization's base currency (PAYMENT_EDIT, the two accounts the
           organization's and distinct, a positive amount, a reference and a reason, the transit account configured), then
           the page with the review open;
@@ -89,10 +90,14 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="organizationPartyId"/><parameter name="term"/>
         <actions>
             <set field="transferOptions" from="[]"/>
+            <!-- in the organization's base currency, the one previewTransfer uses; a refusal (no PAYMENT_EDIT, another
+                organization) is the answer's error, not an empty list -->
             <if condition="organizationPartyId">
+                <service-call name="mantle.ledger.LedgerServices.find#PartyAcctgPreference" out-map="methodsPreference"
+                        in-map="{organizationPartyId:organizationPartyId}"/>
                 <service-call name="mantle.account.PaymentServices.find#InternalTransferMethods" out-map="methodsOut"
-                        in-map="{organizationPartyId:organizationPartyId, text:term || null, selectedIdList:(term ? [term] : null),
-                            pageSize:20}" transaction="force-new" ignore-error="true"/>
+                        in-map="{organizationPartyId:organizationPartyId, currencyUomId:methodsPreference.partyAcctgPreference?.baseCurrencyUomId,
+                            text:term || null, selectedIdList:(term ? [term] : null), pageSize:20}"/>
                 <script>
                     const seen = new Set()
                     for (const row of Array.from(methodsOut?.selectedRows ?? []).concat(Array.from(methodsOut?.rows ?? []))) {

@@ -45,29 +45,38 @@ along with this software (see the LICENSE.md file). If not, see
     </view-entity>
 
     <!-- Stock's purchase orders to receive (Shipment/PurchasesToReceive.xml, template/shipment/ShipmentQueues.js, plan/impl-d11-paths.md):
-        a product line of an order part with the part's status, parties and facility, and the quantity accepted on it by its
-        receipts, summed in a sub-select, so a condition compares the ordered and the received quantity of each line and the
-        order parts with a line still to receive are found, and counted, in one query. -->
+        a line of an order part with the part's status, parties and facility, the line's item type and unit and its product's
+        stock unit, and what its receipts handled in stock units (accepted and rejected, as Mantle's PurchaseRemainders
+        receivedOf counts it), summed in a sub-select, so a condition compares the ordered and the handled quantity of each line
+        in one query; a line in another unit than its product's is compared by ShipmentQueues with Mantle's own factor. -->
     <view-entity entity-name="OrderItemReceiving" package="marble.order">
         <member-entity entity-alias="OITM" entity-name="mantle.order.OrderItem"/>
         <member-entity entity-alias="OPRT" entity-name="mantle.order.OrderPart" join-from-alias="OITM">
             <key-map field-name="orderId"/><key-map field-name="orderPartSeqId"/></member-entity>
         <member-entity entity-alias="OHDR" entity-name="mantle.order.OrderHeader" join-from-alias="OITM">
             <key-map field-name="orderId"/></member-entity>
+        <member-entity entity-alias="PRD" entity-name="mantle.product.Product" join-from-alias="OITM" join-optional="true">
+            <key-map field-name="productId"/></member-entity>
         <member-entity entity-alias="ASR" entity-name="mantle.product.receipt.AssetReceipt" join-from-alias="OITM" join-optional="true" sub-select="true">
             <key-map field-name="orderId"/><key-map field-name="orderItemSeqId"/></member-entity>
         <alias name="orderId" entity-alias="OITM"/>
         <alias name="orderPartSeqId" entity-alias="OITM"/>
         <alias name="orderItemSeqId" entity-alias="OITM"/>
+        <alias name="itemTypeEnumId" entity-alias="OITM"/>
         <alias name="productId" entity-alias="OITM"/>
         <alias name="quantity" entity-alias="OITM"/>
+        <alias name="quantityUomId" entity-alias="OITM"/>
+        <alias name="productAmountUomId" entity-alias="PRD" field="amountUomId"/>
         <alias name="placedDate" entity-alias="OHDR"/>
         <alias name="partStatusId" entity-alias="OPRT" field="statusId"/>
         <alias name="vendorPartyId" entity-alias="OPRT"/>
         <alias name="customerPartyId" entity-alias="OPRT"/>
         <alias name="facilityId" entity-alias="OPRT"/>
         <alias name="estimatedDeliveryDate" entity-alias="OPRT"/>
-        <alias name="receivedQuantity" entity-alias="ASR" field="quantityAccepted" function="sum"/>
+        <alias name="handledQuantity" function="sum" type="number-decimal"><complex-alias operator="+">
+            <complex-alias-field entity-alias="ASR" field="quantityAccepted" default-value="0"/>
+            <complex-alias-field entity-alias="ASR" field="quantityRejected" default-value="0"/>
+        </complex-alias></alias>
     </view-entity>
 
     <!-- Money's receipts not billed (Accounting/Invoice/ReceiptsToBill.xml, Find Invoice's Bill a receipt, plan/impl-d11-paths.md):

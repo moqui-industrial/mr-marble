@@ -275,7 +275,9 @@ along with this software (see the LICENSE.md file). If not, see
             <link url="PaymentDetail.pdf" text="Detail PDF" condition="isCheck &amp;&amp; isFromPartyOrgInternal"/>
             <!-- make -->
             <section-include name="SettlementDialog" location="component://mr-marble/template/account/Settlement.xml"/>
-                <container-dialog id="RefundDialog" button-text="Refund" shortcut="R" condition="!compact &amp;&amp; paymentDelivered">
+                <!-- not on an internal transfer: the organization paid itself; Mantle refuses it too (create#RefundPayment) -->
+                <container-dialog id="RefundDialog" button-text="Refund" shortcut="R"
+                        condition="!compact &amp;&amp; paymentDelivered &amp;&amp; payment.paymentTypeEnumId != 'PtInternalTransfer'">
                     <form-single name="RefundPaymentForm" transition="createRefundPayment">
                         <field name="paymentId"><default-field title="Original Payment"><display/></default-field></field>
                         <field name="statusId" from="paymentStatusId"><default-field title="Status">
@@ -349,7 +351,8 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <link url="gatewayRelease" text="Gateway Release Auth" condition="payment.statusId == 'PmntAuthorized'" parameter-map="{payment:null}"/>
-                <container-dialog id="GatewayRefundDialog" button-text="Gateway Refund" condition="paymentDelivered">
+                <container-dialog id="GatewayRefundDialog" button-text="Gateway Refund"
+                        condition="paymentDelivered &amp;&amp; payment.paymentTypeEnumId != 'PtInternalTransfer'">
                     <form-single name="GatewayRefundForm" map="payment" transition="gatewayRefund">
                         <field name="paymentId"><default-field><hidden/></default-field></field>
                         <field name="amount" from="unappliedTotal"><default-field><text-line size="10"/></default-field></field>

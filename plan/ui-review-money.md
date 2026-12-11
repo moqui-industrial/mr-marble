@@ -64,7 +64,10 @@ three Accounting reports are Sell's mounts.
 - **Recovery.** The same supplier reference again is refused at entry; the clerk may not approve the bill they entered,
   and the page says another finance approver must; a page changed since it was read is refused (STALE_REVISION). The
   receipt's Draft bill on Shipment Detail is `marble.full`'s (Money has no Shipment screens, Stock no PAYABLE_EDIT);
-  Money drafts a receipt's bill from Find Invoice's Received, not billed and Bill a receipt instead (BUY-06).
+  Money drafts a receipt's bill from Find Invoice's Received, not billed and Bill a receipt instead (BUY-06). Note: with
+  `receiptInvoiceSelfBilledOnly`, a supplier's bill entered (New bill, import#Bill) before any receipt bill is not linked
+  to the receipt (`AssetReceipt.invoiceId`), so the receipt stays in Received, not billed and its Bill would make a second
+  bill; Mantle's semantics, which Shipment Detail's Draft bill already has.
   `marble.money` does not find `WALK_MNY_BILL0_B`.
 - **Keys.** `b` New bill, `iv` and the bill's id, `a` Approve, `g i`, `[` `]` from the queue.
 - **Terminal.** MoneyBillWalk's path at 132 × 43 (agent-apps), the New bill dialog at 80 × 24.
@@ -330,15 +333,18 @@ three Accounting reports are Sell's mounts.
 - **Start.** `marble.money`, Ziziwork Retail with two bank or cash accounts of its own (the demo has `ZIRET_BA` alone, with
   no cash account: prepare a second account and both accounts' cash GL account), the internal transfer transit account
   of the posting defaults; a user to prepare with the Accounting screens and PAYMENT_VIEW but no PAYMENT_EDIT.
-- **Actions.** Find Payment's New ▸ Transfer between accounts: the organization, From account, To account, the amount,
-  the date, a reference and a reason; Review transfer; in the review, Transfer.
+- **Actions.** Find Payment's New ▸ Transfer between accounts: the organization, From account, To account (the
+  organization's accounts in its base currency), the amount, the date, a reference and a reason; Review transfer; in the
+  review, Transfer. On the transfer's Edit Payment, look for Refund.
 - **Expected result.** The review opens in its own dialog: the two masked accounts, the amount and day, the reference
   and reason and, for a ledger reader, the transit postings of both sides. Transfer makes the delivered Internal Transfer
-  payment from the organization to itself and opens it in Edit Payment, saying what was transferred.
+  payment from the organization to itself and opens it in Edit Payment, saying what was transferred; Edit Payment offers
+  no Refund or Gateway Refund on it (Mantle's create#RefundPayment refuses one, REFUND_UNAVAILABLE).
 - **Recovery.** The same account twice (TRANSFER_METHODS_DISTINCT), an amount of zero, a missing reference or reason
   (PAYMENT_EVIDENCE_REQUIRED) and an account with no cash account (TRANSFER_CASH_MAPPING_REQUIRED) are refused at Review
   with nothing made; Transfer sent twice answers the first; a review reopened after it was confirmed or expired says so;
-  the prepared user without PAYMENT_EDIT finds no accounts and is refused (PERMISSION_DENIED).
+  the prepared user without PAYMENT_EDIT is answered the refusal when the accounts are looked up (PERMISSION_DENIED,
+  "Payment edit authority is required for internal transfers"), and at Review.
 - **Keys.** Enter in the two dialogs.
 - **Terminal.** The entry and the review at 132 × 43 and 80 × 24.
 
@@ -480,8 +486,9 @@ References, not coverage:
   write-off (browser) and as shared out (terminal). Not covered: the refusals, the booking day, a stale review.
 - [MoneyRecords](../test/MoneyRecords.spec.js): a stale status change, the settlement with a write-off, the payment
   lifecycle and Bulk Checks, a line by another organization's clerk, Edit Invoice rendered once in html, a bill's hold
-  and its release asked, a linked credit, the invoice batch, Statements, the Transfer between accounts' review (its confirmation left out for its time; a terminal walk confirmed one,
-  [impl-d11-paths](impl-d11-paths.md)). [ReceivePurchase](../test/ReceivePurchase.spec.js): a Money user's Bill of a
+  and its release asked, a linked credit, the invoice batch, Statements, the Transfer between accounts' review (Find Payment's review section and its confirmTransfer are not
+  rendered in regression, for the confirmation's time; a terminal walk confirmed one, [impl-d11-paths](impl-d11-paths.md);
+  the Financial Info mount under Accounting is checked in the terminal only). [ReceivePurchase](../test/ReceivePurchase.spec.js): a Money user's Bill of a
   delivered receipt, a second bill and another organization's receipt refused. [LedgerRecords](../test/LedgerRecords.spec.js):
   Edit Transaction's stale line and reviewed post, a stale budget revision, the Close checklist, stale preferences, a
   journal batch, GL assignments and Org Settings scope, the code search. [LedgerTierC](../test/LedgerTierC.spec.js):

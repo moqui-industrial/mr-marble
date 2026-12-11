@@ -7,8 +7,9 @@
 // WarehouseShipping); this checks the screens' wiring. Adjust Stock previews again after a stale post, and Receive Purchase
 // does not show another organization's order. Artifact authorization is on for the user's requests.
 // The receive and bill paths (Dec 11, plan/impl-d11-paths.md): Stock lists the order among its purchase orders to receive (the
-// POs to receive queue of Find Shipment, another organization's left out) and may Receive from Order Detail, a buyer without
-// the Shipment screens may not; once received, the order leaves the list, and a Money user bills the delivered receipt from
+// POs to receive queue of Find Shipment, what is left counted as Mantle counts it, a rejection handled and a line in cases
+// compared in each, another organization's left out) and may Receive from Order Detail, a buyer without the Shipment
+// screens may not; once received, the order leaves the list, and a Money user bills the delivered receipt from
 // Accounting (Find Invoice's Bill a receipt), which then leaves Received, not billed; another organization's receipt is not
 // found. The organization bills receipts by hand (receiptInvoiceSelfBilledOnly), so the delivery does not bill it.
 // Run: ./moq test mr-marble --spec ReceivePurchase
@@ -163,6 +164,57 @@ spec({
                 shipmentMethodEnumId: "ShMthGround"
             })
             make("mantle.shipment.ShipmentPackage", {shipmentId: "SPEC_RP_SHIP", shipmentPackageSeqId: "01"})
+            // two approved purchase orders of the organization, as Mantle's PurchaseRemainders counts what is left: two
+            // ordered, one accepted and one rejected (nothing left); one case of six ordered, five each accepted (still due)
+            make("moqui.basic.Uom", {uomId: "SPEC_RP_CASE", uomTypeEnumId: "UT_OTHER_MEASURE", description: "Case of six"})
+            make("moqui.basic.UomConversion", {
+                uomConversionId: "SPEC_RP_CASE",
+                uomId: "SPEC_RP_CASE",
+                toUomId: "OTH_ea",
+                conversionFactor: 6
+            })
+            for (const [orderId, quantity, quantityUomId, accepted, rejected] of [
+                ["SPEC_RP_REJ_PO", 2, null, 1, 1],
+                ["SPEC_RP_UNIT_PO", 1, "SPEC_RP_CASE", 5, 0]
+            ]) {
+                make("mantle.order.OrderHeader", {
+                    orderId,
+                    statusId: "OrderApproved",
+                    currencyUomId: "USD",
+                    entryDate: ec.user.nowTimestamp
+                })
+                make("mantle.order.OrderPart", {
+                    orderId,
+                    orderPartSeqId: "01",
+                    statusId: "OrderApproved",
+                    vendorPartyId: SUPPLIER,
+                    customerPartyId: ORG,
+                    facilityId: FACILITY
+                })
+                make("mantle.order.OrderItem", {
+                    orderId,
+                    orderItemSeqId: "01",
+                    orderPartSeqId: "01",
+                    itemTypeEnumId: "ItemInventory",
+                    productId: PRODUCT,
+                    quantity,
+                    quantityUomId,
+                    unitAmount: 4
+                })
+                // a receipt row as the count reads it, written as a row: without its asset and posting
+                ec.entity
+                    .makeValue("mantle.product.receipt.AssetReceipt")
+                    .setAll({
+                        assetReceiptId: orderId,
+                        orderId,
+                        orderItemSeqId: "01",
+                        productId: PRODUCT,
+                        quantityAccepted: accepted,
+                        quantityRejected: rejected,
+                        receivedDate: ec.user.nowTimestamp
+                    })
+                    .create()
+            }
             // another internal organization's purchase order
             make("mantle.party.Party", {partyId: "SPEC_RP_OTHER", partyTypeEnumId: "PtyOrganization"})
             make("mantle.party.Organization", {partyId: "SPEC_RP_OTHER", organizationName: "Spec other org"})
@@ -197,15 +249,19 @@ spec({
                 fromPartyId: SUPPLIER,
                 toPartyId: "SPEC_RP_OTHER"
             })
-            make("mantle.product.receipt.AssetReceipt", {
-                assetReceiptId: "SPEC_RP_OTHER_AR",
-                shipmentId: "SPEC_RP_OTHER_RCPT",
-                orderId: "SPEC_RP_OTHER_PO",
-                orderItemSeqId: "01",
-                productId: PRODUCT,
-                quantityAccepted: 1,
-                receivedDate: ec.user.nowTimestamp
-            })
+            // written as a row: without its asset and posting
+            ec.entity
+                .makeValue("mantle.product.receipt.AssetReceipt")
+                .setAll({
+                    assetReceiptId: "SPEC_RP_OTHER_AR",
+                    shipmentId: "SPEC_RP_OTHER_RCPT",
+                    orderId: "SPEC_RP_OTHER_PO",
+                    orderItemSeqId: "01",
+                    productId: PRODUCT,
+                    quantityAccepted: 1,
+                    receivedDate: ec.user.nowTimestamp
+                })
+                .create()
         })
     }
 })
@@ -294,6 +350,9 @@ feature(
         }) {
             listed.includes(state.orderId + ":01")
             !listed.includes("SPEC_RP_OTHER_PO:01")
+            // Mantle's remainder: a rejection counts as handled, a line in cases is compared in its product's units
+            !listed.includes("SPEC_RP_REJ_PO:01")
+            listed.includes("SPEC_RP_UNIT_PO:01")
             mayReceive == true
             opened == ""
             !!shipmentId
@@ -351,7 +410,8 @@ feature("a buyer may not Receive, and Money bills the delivered receipt from Acc
                 shipmentId: "SPEC_RP_OTHER_RCPT",
                 operationKey: "spec-rp-bill-3"
             })
-            const otherAfter = rows("mantle.product.receipt.AssetReceipt", {assetReceiptId: "SPEC_RP_OTHER_AR"})[0]?.invoiceId
+            const otherReceipt = rows("mantle.product.receipt.AssetReceipt", {assetReceiptId: "SPEC_RP_OTHER_AR"})[0]
+            const otherAfter = otherReceipt ? (otherReceipt.invoiceId ?? null) : "missing"
             return {buyMayReceive, before, billed, invoiceIds, invoice, again, other, otherAfter}
         })
     },

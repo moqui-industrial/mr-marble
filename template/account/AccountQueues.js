@@ -85,12 +85,12 @@ function receiptCondition(parameters) {
         listFind.quickCondition(p.quickFilter, ["shipmentId", "orderId"], ["fromPartyId"])
     ])
 }
-// The receipts not billed, as the list finds them (its saved find's fields and receiptCondition); keyed by the receipt and
-// its order part, so a count joins the order line as the list does (a receipt line with no order line is not billed from
-// its order)
+// The receipts not billed, as the list finds them (its saved find's fields and receiptCondition); keyed as the list's rows
+// are, by the receipt, its order and order part, so a count joins the order line as the list does (a receipt line with no
+// order line is not billed from its order)
 const receiptFind = () =>
     listFind.queueFind("marble.order.ReceiptNotBilled", "MARBLE_BILL_RECEIPTS", {
-        keyFields: "shipmentId,orderPartSeqId",
+        keyFields: "shipmentId,orderId,orderPartSeqId",
         more: (p, find) => find.condition(receiptCondition(p))
     })
 
