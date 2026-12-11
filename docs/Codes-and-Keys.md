@@ -71,13 +71,13 @@ One letter is one action, the same on every record that has it. These letters me
 
 | Key | Action | Its name on a record |
 | --- | --- | --- |
-| `a` | Approve | Approve (order, budget, bill), Accept (quote, placed as an order), Validate (payment), Authorize (return), Activate (product), Release (BOM, production order) |
+| `a` | Approve | Approve (order, budget, bill), Accept (quote, placed as an order), Validate (payment), Authorize (return), Activate (product, agreement), Release (BOM, production order) |
 | `u` | Undo the last step | Un-approve (order), Revise (quote, back to a draft), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction) |
 | `U` | Reinstate | Reinstate (a cancelled invoice) |
-| `x` | Cancel or close | Close (order, budget, period), Withdraw (quote), Cancel (invoice, payment, return, shipment, production order, budget draft), Discontinue (product) |
+| `x` | Cancel or close | Close (order, budget, period), Withdraw (quote), Cancel (invoice, payment, return, shipment, production order, budget draft), Discontinue (product), End (recurring order, agreement) |
 | `X` | Cancel for good | Cancel with payments (invoice), Cancel with invoices (payment), Decline (quote, the customer's), Obsolete (product) |
-| `h` | Hold | Hold (order, bill, asset, production order) |
-| `r` | Release a hold | Release (order, bill), Release hold (asset), Release credit hold (customer), Resume (production order) |
+| `h` | Hold | Hold (order, bill, asset, production order), Pause (recurring order) |
+| `r` | Release a hold | Release (order, bill), Release hold (asset), Release credit hold (customer), Resume (production order, recurring order) |
 | `p` | PDF or print | PDF (order, invoice), Statement PDF, Check PDF, RMA, Pick |
 | `l` | Email | Email (order), Past due email (invoice), Email RMA (return) |
 | `S` | Send | Send (invoice, quote, a purchase order to its supplier), Deliver (payment) |
@@ -86,10 +86,10 @@ One letter is one action, the same on every record that has it. These letters me
 | `w` | Receive | Receive (order), Receive all (receipt), Open receipt (Receive Purchase) |
 | `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview) |
 | `R` | Reverse | Reverse (transaction), Refund (payment), Credit memo (invoice) |
-| `E` | Edit | Edit (quote, asset, facility, BOM, run, task, shipment header), Correct description (posted transaction) |
+| `E` | Edit | Edit (quote, asset, facility, BOM, run, task, shipment header, agreement), Schedule (recurring order), Correct description (posted transaction) |
 | `L` | Add line | Add line (invoice, transaction, budget) |
 | `J` | Adjust | Adjust (invoice), Adjust stock (asset) |
-| `y` | Clone | Clone (order, product, store, task, project) |
+| `y` | Clone | Clone (order, product, store, task, project), Renew (agreement: a dated copy) |
 | `z` | Audit log | Audit log |
 
 The other letters mean one action within a part of Marble, and may mean another in another part:
@@ -107,10 +107,10 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `G` | Generate fiscal periods | Start (production order) | | |
 | `H` | | Change holder (asset) | | |
 | `I` | Assign to organization (GL account) | New meter reading (asset) | | Reassign (task) |
-| `K` | Confirm (payment cleared) | | | |
+| `K` | Confirm (payment cleared), Acknowledgement (purchase order, the supplier's) | | | |
 | `M` | Resend confirmation (order) | Short pick (shipment) | | Move to project (task) |
 | `O` | Decide exception (return) | | | |
-| `P` | Place (order), Propose (quote), Post (transaction) | New run (BOM) | | |
+| `P` | Place (order), Propose (quote), Post (transaction), Make now (recurring order: the due order) | New run (BOM) | | |
 | `Q` | Revise (budget) | | | To request (task) |
 | `T` | Terms (supplier), Credit limit (customer) | TX entries (asset) | | Make task (request) |
 | `V` | Void (payment) | Validate (BOM), Preview Picklists | | |

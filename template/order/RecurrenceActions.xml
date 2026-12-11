@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A recurring sales order on Order Detail (plan/MR-Upgrade.md §6.2 C, plan/impl-r3-sell.md), through Mantle's
+    SalesRecurrenceServices (template/order/OrderRecurrence.js). On a base Sales reads (recurrence.row): Pause h and End x with a
+    reason, Resume r, Make now P (the due order, keyed by the render) and Schedule E, each where Mantle's row says the user may,
+    at the revision the page read; the Recurrence box shows its state, schedule, dates, next and last order, agreement and last
+    failure. On an approved sales order not yet recurring (recurrence.repeat): Recurring… makes a base of a copy of it. The keys
+    are those of the order's Hold, Release, Close and Place, which a base never shows; this file keeps them in a scope of their
+    own for the lint. A library, not rendered: Order Detail includes its sections. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false">
+    <widgets>
+        <section name="RecurrenceActions" condition="recurrence.row"><widgets>
+            <container-dialog id="PauseRecurrenceDialog" button-text="Pause" shortcut="h" condition="recurrence.row.canPause">
+                <form-single name="PauseRecurrenceForm" transition="changeRecurrence" focus-field="reason">
+                    <field name="orderId"><default-field><hidden/></default-field></field>
+                    <field name="operation" from="'pause'"><default-field><hidden/></default-field></field>
+                    <field name="recurRevision" from="recurrence.row.recurRevision"><default-field><hidden/></default-field></field>
+                    <field name="reason"><default-field title="Reason" tooltip="The occurrences while paused are skipped"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Pause"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <link url="changeRecurrence" text="Resume" link-type="hidden-form" shortcut="r" condition="recurrence.row.canResume"
+                    parameter-map="{operation:'resume', recurRevision:recurrence.row.recurRevision}"/>
+            <link url="changeRecurrence" text="Make now" link-type="hidden-form" shortcut="P" btn-type="success"
+                    tooltip="Order the due occurrence now; a second click answers the same order" condition="recurrence.row.canRetry"
+                    parameter-map="{operation:'retry', recurRevision:recurrence.row.recurRevision, operationKey:formKey + '-RR'}"/>
+            <container-dialog id="ScheduleRecurrenceDialog" button-text="Schedule" shortcut="E" width="700" condition="recurrence.row.canEdit">
+                <form-single name="ScheduleRecurrenceForm" transition="storeRecurrence" map="recurrence.row" focus-field="frequency">
+                    <field name="orderId" from="orderId"><default-field><hidden/></default-field></field>
+                    <field name="recurRevision"><default-field><hidden/></default-field></field>
+                    <field name="frequency"><default-field title="Every"><drop-down no-current-selected-key="monthly">
+                        <option key="monthly" text="Month"/><option key="weekly" text="Week"/><option key="yearly" text="Year"/>
+                        <option key="cron" text="Cron expression"/></drop-down></default-field></field>
+                    <field name="dayOfMonth"><default-field title="Day of month" tooltip="1 to 28, or L for the last day"><text-line size="3"/></default-field></field>
+                    <field name="dayOfWeek"><default-field title="Day of week"><drop-down allow-empty="true">
+                        <option key="MON" text="Monday"/><option key="TUE" text="Tuesday"/><option key="WED" text="Wednesday"/>
+                        <option key="THU" text="Thursday"/><option key="FRI" text="Friday"/><option key="SAT" text="Saturday"/>
+                        <option key="SUN" text="Sunday"/></drop-down></default-field></field>
+                    <field name="month"><default-field title="Month" tooltip="For every year: 1 to 12"><text-line size="3"/></default-field></field>
+                    <field name="hourOfDay"><default-field title="Hour" tooltip="0 to 23; 6 when empty"><text-line size="3"/></default-field></field>
+                    <field name="recurCronExpression"><default-field title="Cron" tooltip="For Cron expression: seconds first"><text-line size="24"/></default-field></field>
+                    <field name="recurTimeZone"><default-field title="Time zone" tooltip="Empty: yours"><text-line size="24"/></default-field></field>
+                    <!-- the dates as the order has them: an empty end clears it -->
+                    <field name="recurFromDate" from="orderHeader.recurFromDate"><default-field title="From"><date-time/></default-field></field>
+                    <field name="recurThruDate" from="orderHeader.recurThruDate"><default-field title="Until" tooltip="Empty: no end"><date-time/></default-field></field>
+                    <field name="recurAgreementId"><default-field title="Agreement"><drop-down allow-empty="true">
+                        <list-options list="recurAgreementOptions" key="${key}" text="${text}"/></drop-down></default-field></field>
+                    <field name="recurAutoInvoice"><default-field title="Bill each order" tooltip="Once approved; turning it on needs RECEIVABLE_EDIT">
+                        <radio no-current-selected-key="N"><option key="Y" text="Yes"/><option key="N" text="No"/></radio></default-field></field>
+                    <field name="reason"><default-field title="Reason"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Save"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="EndRecurrenceDialog" button-text="End" shortcut="x" type="warning" condition="recurrence.row.canEnd">
+                <form-single name="EndRecurrenceForm" transition="changeRecurrence" focus-field="reason">
+                    <field name="orderId"><default-field><hidden/></default-field></field>
+                    <field name="operation" from="'end'"><default-field><hidden/></default-field></field>
+                    <field name="recurRevision" from="recurrence.row.recurRevision"><default-field><hidden/></default-field></field>
+                    <field name="reason"><default-field title="Reason"><text-line size="50"/></default-field></field>
+                    <field name="endDate"><default-field title="End on" tooltip="Empty: now"><date-time/></default-field></field>
+                    <field name="submitButton"><default-field title="End"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </widgets></section>
+
+        <section name="RecurrenceRepeat" condition="recurrence.repeat"><widgets>
+            <container-dialog id="RepeatOrderDialog" button-text="Recurring" width="700">
+                <label text="A copy of this order becomes the recurring order; this order is shipped and billed as before." type="p"/>
+                <form-single name="RepeatOrderForm" transition="storeRecurrence" focus-field="frequency">
+                    <field name="orderId"><default-field><hidden/></default-field></field>
+                    <field name="frequency"><default-field title="Every"><drop-down no-current-selected-key="monthly">
+                        <option key="monthly" text="Month"/><option key="weekly" text="Week"/><option key="yearly" text="Year"/>
+                        <option key="cron" text="Cron expression"/></drop-down></default-field></field>
+                    <field name="dayOfMonth"><default-field title="Day of month" tooltip="1 to 28, or L for the last day"><text-line size="3" default-value="1"/></default-field></field>
+                    <field name="dayOfWeek"><default-field title="Day of week"><drop-down allow-empty="true">
+                        <option key="MON" text="Monday"/><option key="TUE" text="Tuesday"/><option key="WED" text="Wednesday"/>
+                        <option key="THU" text="Thursday"/><option key="FRI" text="Friday"/><option key="SAT" text="Saturday"/>
+                        <option key="SUN" text="Sunday"/></drop-down></default-field></field>
+                    <field name="month"><default-field title="Month" tooltip="For every year: 1 to 12"><text-line size="3"/></default-field></field>
+                    <field name="hourOfDay"><default-field title="Hour" tooltip="0 to 23; 6 when empty"><text-line size="3"/></default-field></field>
+                    <field name="recurCronExpression"><default-field title="Cron" tooltip="For Cron expression: seconds first"><text-line size="24"/></default-field></field>
+                    <field name="recurTimeZone"><default-field title="Time zone" tooltip="Empty: yours"><text-line size="24"/></default-field></field>
+                    <field name="recurFromDate"><default-field title="From" tooltip="Empty: now"><date-time/></default-field></field>
+                    <field name="recurThruDate"><default-field title="Until" tooltip="Empty: no end"><date-time/></default-field></field>
+                    <field name="recurAgreementId"><default-field title="Agreement"><drop-down allow-empty="true">
+                        <list-options list="recurAgreementOptions" key="${key}" text="${text}"/></drop-down></default-field></field>
+                    <field name="recurAutoInvoice"><default-field title="Bill each order" tooltip="Once approved; needs RECEIVABLE_EDIT">
+                        <radio no-current-selected-key="N"><option key="Y" text="Yes"/><option key="N" text="No"/></radio></default-field></field>
+                    <field name="submitButton"><default-field title="Start recurring"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </widgets></section>
+
+        <!-- the base's state, kept in a peek: its schedule and what it made -->
+        <section name="RecurrenceBox" condition="recurrence.row"><widgets>
+            <container-box id="OrderRecurrenceBox" type="${recurrence.row.state == 'failing' ? 'warning' : 'default'}">
+                <box-header title="Recurrence · ${recurrence.row.stateText}"/>
+                <box-body>
+                    <form-single name="RecurrenceInfo" map="recurrence.row">
+                        <field name="cadenceText"><default-field title="Schedule"><display/></default-field></field>
+                        <field name="intervalText"><conditional-field title="Dates" condition="intervalText"><display/></conditional-field></field>
+                        <field name="nextText"><conditional-field title="Next order" condition="nextText"><display/></conditional-field></field>
+                        <field name="lastChildOrderId"><conditional-field title="Last order" condition="lastChildOrderId">
+                            <link url="." text="${lastChildText}" parameter-map="{orderId:lastChildOrderId}" link-type="anchor"/></conditional-field></field>
+                        <field name="agreementName"><conditional-field title="Agreement" condition="recurAgreementId"><display text="${recurAgreementId}: ${agreementName}"/></conditional-field></field>
+                        <field name="recurAutoInvoice"><default-field title="Bill each order"><display text="${recurAutoInvoice == 'Y' ? 'Yes' : 'No'}"/></default-field></field>
+                        <field name="failureText"><conditional-field title="Last failure" condition="failureText"><display style="text-negative"/></conditional-field></field>
+                    </form-single>
+                    <label text="Made recurring before Sales: saving its schedule keeps it under Sales' rules" type="p" condition="recurrence.row.legacy"/>
+                </box-body>
+            </container-box>
+        </widgets></section>
+    </widgets>
+</screen>

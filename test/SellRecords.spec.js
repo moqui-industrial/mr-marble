@@ -1,0 +1,434 @@
+// Round 3's sales and buying ports (plan/MR-Upgrade.md §6.2 C, §6.3 C, §6.5 C; plan/impl-r3-sell.md), where the screens' wiring
+// is the logic: Order Detail makes an approved sales order recurring through Mantle's store#SalesRecurrence (a copy is the base),
+// shows the base's state and pauses, resumes, ends it and makes its due order through change#SalesRecurrence at its revision; a
+// purchase order's acknowledgement and a line's promise go through record#Acknowledgement; a customer agreement is made, given
+// its signer and price, activated, renewed and ended through SalesAgreementServices, and its direct edit is refused; Find Order's
+// Recurring and PO unacknowledged queues find their orders. Each refusal for a reader who may not (SALES_TEAM_VIEW alone), and
+// another organization's base unseen. The rules themselves are Mantle's and tested there (SalesRecurrence, PurchaseRevisions,
+// SalesAgreements).
+// Run: ./moq test mr-marble --spec SellRecords
+const webroot = "component://webroot/screen/webroot.xml"
+const SELLER = "ORG_ZIZI_RETAIL"
+const OTHER_ORG = "SPEC_RSA_ORG"
+const CUSTOMER = "SPEC_RSA_CUST"
+const SUPPLIER = "SPEC_RSA_SUPP"
+const PRODUCT = "SPEC_RSA_PROD"
+const SOURCE = "SPEC_RSA_SO"
+const PURCHASE = "SPEC_RSA_PO"
+const UNACKED = "SPEC_RSA_PO2"
+const OTHER_BASE = "SPEC_RSA_OBASE"
+// a Sales reader of the seller only, who keeps no recurrence, agreement or purchase order
+const VIEWER = "SPEC_RSA_VIEWER"
+
+function sys(run) {
+    const wasDisabled = ec.artifactExecution.disableAuthz()
+    try {
+        return run()
+    } finally {
+        if (!wasDisabled) ec.artifactExecution.enableAuthz()
+    }
+}
+const make = (entity, values) =>
+    sys(
+        () =>
+            ec.service
+                .sync()
+                .name("create#" + entity)
+                .parameters(values)
+                .call() || {}
+    )
+const one = (entity, conditions) => sys(() => ec.entity.find(entity).condition(conditions).useCache(false).one())
+const rows = (entity, conditions) => sys(() => Array.from(ec.entity.find(entity).condition(conditions).useCache(false).list()))
+const days = count => new Date(Date.now() + count * 86400000)
+const dateText = date => ec.l10n.format(date, "yyyy-MM-dd HH:mm")
+const recurrence = () => ec.resource.script("component://mr-marble/template/order/OrderRecurrence.js")
+const screens = () => ec.resource.script("component://mr-marble/template/order/OrderScreens.js")
+// as the viewer, with the screens' artifact authorization off (the viewer is in no Marble group): Mantle's rules as the user
+function asViewer(run) {
+    login(VIEWER)
+    try {
+        return sys(run)
+    } finally {
+        login("john.doe")
+    }
+}
+// a post to a transition (or a render), with its messages and errors
+function post(path, parameters, mode = null) {
+    let test = ec.screen.makeTest().rootScreen(webroot)
+    if (mode) test = test.renderMode(mode)
+    const out = test.render(path, parameters, mode ? null : "post")
+    const result = {
+        output: String(out.output || ""),
+        errors: Array.from(out.errorMessages || []).join(" | "),
+        messages: Array.from(ec.message.messages || []).join(" | ")
+    }
+    ec.message.clearAll()
+    return result
+}
+const viewerPost = (path, parameters) => asViewer(() => post(path, parameters))
+// an order of one part, of the vendor to the customer, with its lines
+function order(orderId, statusId, vendorPartyId, customerPartyId, values = {}, lines = 1) {
+    make(
+        "mantle.order.OrderHeader",
+        Object.assign(
+            {orderId, statusId, currencyUomId: "USD", entryDate: ec.user.nowTimestamp, orderRevision: 1, grandTotal: 10},
+            values
+        )
+    )
+    make("mantle.order.OrderPart", {orderId, orderPartSeqId: "01", statusId, vendorPartyId, customerPartyId, partTotal: 10})
+    for (let line = 1; line <= lines; line++)
+        make("mantle.order.OrderItem", {
+            orderId,
+            orderItemSeqId: "0" + line,
+            orderPartSeqId: "01",
+            itemTypeEnumId: "ItemProduct",
+            productId: PRODUCT,
+            itemDescription: "RSASPEC line",
+            quantity: 2,
+            unitAmount: 5,
+            requiredByDate: days(10)
+        })
+    ec.message.clearErrors()
+}
+const organization = (partyId, name, roleTypeId) => {
+    make("mantle.party.Party", {partyId, pseudoId: partyId, partyTypeEnumId: "PtyOrganization"})
+    make("mantle.party.Organization", {partyId, organizationName: name})
+    make("mantle.party.PartyRole", {partyId, roleTypeId})
+}
+const header = orderId => one("mantle.order.OrderHeader", {orderId})
+const baseOf = () =>
+    rows("mantle.order.OrderHeader", {orderPurposeEnumId: "OrpRecurringTemplate"}).find(row =>
+        String(row.orderName || "").startsWith("RSASPEC source")
+    )
+
+spec({
+    setupSpec() {
+        login("john.doe")
+        organization(CUSTOMER, "Rsaspec Customer", "Customer")
+        organization(SUPPLIER, "Rsaspec Supplier", "Supplier")
+        organization(OTHER_ORG, "Rsaspec Other Seller", "OrgInternal")
+        make("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: OTHER_ORG, baseCurrencyUomId: "USD"})
+        make("mantle.product.Product", {productId: PRODUCT, productName: "Rsaspec service", productTypeEnumId: "PtService"})
+        // an approved sales order to repeat, a sent purchase order and another, a base of another seller's
+        order(SOURCE, "OrderApproved", SELLER, CUSTOMER, {orderName: "RSASPEC source", placedDate: ec.user.nowTimestamp})
+        order(PURCHASE, "OrderSent", SUPPLIER, SELLER, {placedDate: ec.user.nowTimestamp}, 2)
+        order(UNACKED, "OrderSent", SUPPLIER, SELLER, {placedDate: ec.user.nowTimestamp})
+        order(OTHER_BASE, "OrderApproved", OTHER_ORG, CUSTOMER, {
+            orderName: "RSASPEC other base",
+            orderPurposeEnumId: "OrpRecurringTemplate",
+            recurCronExpression: "0 0 6 1 * ?",
+            recurRevision: 1
+        })
+        make("moqui.security.UserGroup", {userGroupId: VIEWER, description: "Sell records spec viewer"})
+        for (const userPermissionId of ["SALES_VIEW", "SALES_TEAM_VIEW"])
+            make("moqui.security.UserGroupPermission", {userGroupId: VIEWER, userPermissionId, fromDate: 0})
+        make("mantle.party.Party", {partyId: VIEWER, partyTypeEnumId: "PtyPerson"})
+        make("mantle.party.Person", {partyId: VIEWER, firstName: "Sell", lastName: "Viewer"})
+        make("moqui.security.UserAccount", {
+            userId: VIEWER,
+            username: VIEWER,
+            partyId: VIEWER,
+            currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+            passwordHashType: "SHA"
+        })
+        make("moqui.security.UserGroupMember", {userId: VIEWER, userGroupId: VIEWER, fromDate: 0})
+        make("mantle.party.PartyRelationship", {
+            fromPartyId: VIEWER,
+            toPartyId: SELLER,
+            relationshipTypeEnumId: "PrtAgent",
+            toRoleTypeId: "OrgInternal",
+            fromDate: 0
+        })
+    }
+})
+
+feature(
+    "an approved sales order is made recurring through Mantle; its base is paused, resumed, made now and ended at its revision",
+    {
+        when() {
+            const offers = {
+                source: sys(() =>
+                    recurrence().of(
+                        SOURCE,
+                        header(SOURCE),
+                        screens().kindOf(header(SOURCE), one("mantle.order.OrderPart", {orderId: SOURCE}))
+                    )
+                ),
+                purchase: sys(() =>
+                    recurrence().of(
+                        PURCHASE,
+                        header(PURCHASE),
+                        screens().kindOf(header(PURCHASE), one("mantle.order.OrderPart", {orderId: PURCHASE}))
+                    )
+                )
+            }
+            const started = post("apps/marble/Order/OrderDetail/storeRecurrence", {
+                orderId: SOURCE,
+                frequency: "monthly",
+                dayOfMonth: "1",
+                hourOfDay: "6",
+                recurFromDate: dateText(days(-70))
+            })
+            const base = baseOf()
+            const rowOf = () => sys(() => recurrence().baseRow(base.orderId, header(base.orderId)))
+            const first = rowOf()
+            const viewerRow = asViewer(() => recurrence().baseRow(base.orderId, header(base.orderId)))
+            const otherForViewer = asViewer(() => recurrence().baseRow(OTHER_BASE, header(OTHER_BASE)))
+            const otherForAdmin = sys(() => recurrence().baseRow(OTHER_BASE, header(OTHER_BASE)))
+            const change = (parameters, viewer = false) =>
+                (viewer ? viewerPost : post)(
+                    "apps/marble/Order/OrderDetail/changeRecurrence",
+                    Object.assign({orderId: base.orderId}, parameters)
+                )
+            const made = change({operation: "retry", recurRevision: first.recurRevision, operationKey: "RSASPEC-R1"})
+            const madeAgain = change({operation: "retry", recurRevision: first.recurRevision, operationKey: "RSASPEC-R1"})
+            const children = rows("mantle.order.OrderHeader", {parentOrderId: base.orderId})
+            const viewerPause = change({operation: "pause", recurRevision: rowOf().recurRevision, reason: "viewer"}, true)
+            const noReason = change({operation: "pause", recurRevision: rowOf().recurRevision})
+            const paused = change({operation: "pause", recurRevision: rowOf().recurRevision, reason: "Customer on holiday"})
+            const pausedRow = rowOf()
+            const stale = change({operation: "resume", recurRevision: first.recurRevision})
+            const resumed = change({operation: "resume", recurRevision: rowOf().recurRevision})
+            const resumedRow = rowOf()
+            const ended = change({operation: "end", recurRevision: rowOf().recurRevision, reason: "Contract over"})
+            const endedRow = rowOf()
+            const queued = sys(() =>
+                ec.resource
+                    .script("component://mr-marble/template/order/OrderQueues.js")
+                    .queueFind("MARBLE_ORD_RECUR")
+                    .condition("orderId", "in", [base.orderId, SOURCE, OTHER_BASE])
+                    .list()
+                    .map(row => row.orderId)
+                    .sort()
+            )
+            return {
+                offers,
+                started,
+                base,
+                first,
+                viewerRow,
+                otherForViewer,
+                otherForAdmin,
+                made,
+                madeAgain,
+                children,
+                viewerPause,
+                noReason,
+                paused,
+                pausedRow,
+                stale,
+                resumed,
+                resumedRow,
+                ended,
+                endedRow,
+                queued
+            }
+        },
+        then({
+            offers,
+            started,
+            base,
+            first,
+            viewerRow,
+            otherForViewer,
+            otherForAdmin,
+            made,
+            madeAgain,
+            children,
+            viewerPause,
+            noReason,
+            paused,
+            pausedRow,
+            stale,
+            resumed,
+            resumedRow,
+            ended,
+            endedRow,
+            queued
+        }) {
+            // a sale is made recurring through Mantle, a purchase order keeps Marble's own schedule
+            offers.source.repeat && !offers.source.inPlace && offers.source.row == null
+            !offers.purchase.repeat && offers.purchase.inPlace
+            started.errors == "" && base != null && base.orderId != SOURCE && header(SOURCE).recurCronExpression == null
+            first.state == "active" && first.canPause && first.canRetry
+            // the reader sees the base and may not change it; another organization's base is not the reader's
+            viewerRow != null && !viewerRow.canPause && otherForViewer == null && otherForAdmin != null
+            // the due order made once for its occurrence (or its failure recorded on the base), the second click the same
+            made.errors == "" && children.length == 1 && made.messages.includes(children[0].orderId)
+            madeAgain.errors == ""
+            viewerPause.errors.includes("PERMISSION_DENIED")
+            noReason.errors.includes("REASON_REQUIRED")
+            paused.errors == "" && pausedRow.state == "paused"
+            stale.errors.includes("REVISION_CHANGED")
+            resumed.errors == "" && resumedRow.state == "active"
+            ended.errors == "" && endedRow.state == "ended" && !endedRow.canEnd
+            queued.includes(base.orderId) && !queued.includes(SOURCE)
+        }
+    }
+)
+
+feature("a purchase order's acknowledgement and a line's promise go through record#Acknowledgement at its revision", {
+    when() {
+        // the order's revision as the page reads it (its lines counted it)
+        const revision = String(header(PURCHASE).orderRevision)
+        const ack = parameters =>
+            post(
+                "apps/marble/Order/OrderDetail/recordAcknowledgement",
+                Object.assign({orderId: PURCHASE, orderRevision: revision}, parameters)
+            )
+        const viewer = viewerPost("apps/marble/Order/OrderDetail/recordAcknowledgement", {
+            orderId: PURCHASE,
+            orderRevision: revision
+        })
+        const noReason = ack({acknowledgementEnumId: "PakChanged"})
+        const stale = ack({orderRevision: "0", acknowledgementEnumId: "PakAccepted"})
+        const before = sys(() =>
+            ec.resource
+                .script("component://mr-marble/template/order/OrderQueues.js")
+                .queueFind("MARBLE_PO_UNACK")
+                .condition("orderId", "in", [PURCHASE, UNACKED])
+                .list()
+                .map(row => row.orderId)
+                .sort()
+        )
+        const recorded = ack({
+            acknowledgementEnumId: "PakAccepted",
+            otherPartyOrderId: "RSA-SO-77",
+            promisedDate: "2027-01-15",
+            operationKey: "RSASPEC-A1"
+        })
+        const promise = post("apps/marble/Order/OrderDetail/PromiseItem/recordPromise", {
+            orderId: PURCHASE,
+            orderItemSeqId: "02",
+            orderRevision: revision,
+            promisedQuantity: "1"
+        })
+        const after = sys(() =>
+            ec.resource
+                .script("component://mr-marble/template/order/OrderQueues.js")
+                .queueFind("MARBLE_PO_UNACK")
+                .condition("orderId", "in", [PURCHASE, UNACKED])
+                .list()
+                .map(row => row.orderId)
+                .sort()
+        )
+        const part = one("mantle.order.OrderPart", {orderId: PURCHASE, orderPartSeqId: "01"})
+        const state = sys(() =>
+            ec.resource
+                .script("component://mr-marble/template/order/PurchaseAcknowledgement.js")
+                .stateOf(header(PURCHASE), [part], {purchase: true})
+        )
+        return {
+            viewer,
+            noReason,
+            stale,
+            before,
+            recorded,
+            promise,
+            after,
+            part,
+            state,
+            revision,
+            lines: rows("mantle.order.OrderItem", {orderId: PURCHASE})
+        }
+    },
+    then({viewer, noReason, stale, before, recorded, promise, after, part, state, revision, lines}) {
+        viewer.errors.includes("PERMISSION_DENIED")
+        noReason.errors.includes("REASON_REQUIRED")
+        stale.errors.includes("SUPERSEDED_REVISION")
+        before == [PURCHASE, UNACKED]
+        recorded.errors == "" &&
+            String(part.acknowledgedRevision) == revision &&
+            part.acknowledgementEnumId == "PakAccepted" &&
+            part.otherPartyOrderId == "RSA-SO-77"
+        lines.every(line => line.promisedDate != null)
+        promise.errors == "" && String(lines.find(line => line.orderItemSeqId == "02").promisedQuantity) == "1"
+        state.acknowledged && !state.warning && state.text.includes("Accepted")
+        after == [UNACKED]
+    }
+})
+
+feature("a customer agreement is made, completed, activated, renewed and ended through SalesAgreementServices", {
+    when() {
+        const at = "apps/marble/Customer/PartyAgreements/"
+        const created = post(at + "FindAgreement/createAgreement", {
+            partyId: CUSTOMER,
+            otherPartyId: CUSTOMER,
+            agreementTypeEnumId: "AgrSales",
+            organizationPartyId: SELLER,
+            description: "RSASPEC agreement"
+        })
+        const agreement = rows("mantle.party.agreement.Agreement", {description: "RSASPEC agreement"})[0]
+        const agreementId = agreement?.agreementId
+        const revision = () => String(one("mantle.party.agreement.Agreement", {agreementId}).agreementRevision ?? 1)
+        const act = (name, parameters) =>
+            post(at + "EditAgreement/" + name, Object.assign({agreementId, agreementRevision: revision()}, parameters))
+        const tooSoon = act("activateAgreement", {acceptanceEvidence: "Signed by phone"})
+        const signer = act("storeAgreementParty", {partyId: CUSTOMER, roleTypeId: "AgreementSigner"})
+        const item = act("storeAgreementItem", {productId: PRODUCT, price: "9.50"})
+        // the one html render of Edit Agreement: the draft with its needs (the acceptance) and its actions
+        const page = post(at + "EditAgreement", {agreementId, partyId: CUSTOMER}, "html")
+        const direct = post(at + "EditAgreement/updateAgreement", {agreementId, description: "RSASPEC direct"})
+        const activated = act("activateAgreement", {acceptanceEvidence: "Signed by phone"})
+        const active = one("mantle.party.agreement.Agreement", {agreementId})
+        const viewerEnd = viewerPost(at + "EditAgreement/endAgreement", {
+            agreementId,
+            agreementRevision: revision(),
+            reason: "viewer"
+        })
+        const renewed = act("renewAgreement", {description: "RSASPEC renewal"})
+        const renewal = rows("mantle.party.agreement.AgreementAssoc", {agreementId, agreementAssocTypeEnumId: "AatRenewal"})[0]
+        const endNoReason = act("endAgreement", {})
+        const ended = act("endAgreement", {reason: "Replaced"})
+        return {
+            created,
+            agreement,
+            tooSoon,
+            signer,
+            item,
+            page,
+            direct,
+            activated,
+            active,
+            viewerEnd,
+            renewed,
+            renewal,
+            endNoReason,
+            ended,
+            final: one("mantle.party.agreement.Agreement", {agreementId}),
+            successor: renewal ? one("mantle.party.agreement.Agreement", {agreementId: renewal.toAgreementId}) : null
+        }
+    },
+    then({
+        created,
+        agreement,
+        tooSoon,
+        signer,
+        item,
+        page,
+        direct,
+        activated,
+        active,
+        viewerEnd,
+        renewed,
+        renewal,
+        endNoReason,
+        ended,
+        final,
+        successor
+    }) {
+        created.errors == "" && agreement.statusId == "AgmStDraft" && agreement.otherPartyId == CUSTOMER
+        tooSoon.errors.includes("PARTIES_REQUIRED")
+        signer.errors == "" && item.errors == ""
+        page.output.includes("To activate") &&
+            page.output.includes("Attach the signed agreement") &&
+            page.output.includes("Activate")
+        page.output.includes("Rsaspec service") && !page.output.includes("Add Settlement Term")
+        direct.errors.includes("customer agreement")
+        activated.errors == "" && active.statusId == "AgmStActive"
+        viewerEnd.errors.includes("PERMISSION_DENIED")
+        renewed.errors == "" && renewal != null && successor.statusId == "AgmStDraft"
+        endNoReason.errors.includes("REASON_REQUIRED")
+        ended.errors == "" && final.statusId == "AgmStClosed"
+    }
+})

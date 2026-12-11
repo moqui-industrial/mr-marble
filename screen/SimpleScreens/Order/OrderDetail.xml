@@ -38,6 +38,28 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="updateOrderHeader"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderHeader', context)</script></actions>
         <default-response url="."/></transition>
+    <!-- a recurring sales order through Mantle's SalesRecurrenceServices (§6.2 C, template/order/OrderRecurrence.js): Recurring
+        on an approved sales order makes a copy its base and opens the base; Schedule changes a base's schedule at its revision;
+        Pause, Resume, End and Make now through change#SalesRecurrence, Make now opening the order it made. Marble's own schedule
+        on the order (updateOrderRecur, the Recurring dialog) stays for the orders Sales' recurrence does not take. -->
+    <transition name="storeRecurrence"><parameter name="recurRevision"/><actions>
+        <script>
+            const recurrenceModule = ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js')
+            if (recurRevision) recurrenceModule.schedule(context)
+            else { const baseOrderId = recurrenceModule.repeat(context); if (baseOrderId) orderId = baseOrderId }
+        </script>
+    </actions><default-response url="." parameter-map="{orderId:orderId}"/><error-response url="."/></transition>
+    <transition name="changeRecurrence"><parameter name="operation"/><parameter name="recurRevision"/><parameter name="reason"/>
+        <parameter name="endDate"/><parameter name="operationKey"/><actions>
+        <set field="madeOrderId" from="ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js').change(context)"/>
+        <if condition="madeOrderId"><set field="orderId" from="madeOrderId"/></if>
+    </actions><default-response url="." parameter-map="{orderId:orderId}"/><error-response url="."/></transition>
+    <!-- the supplier's acknowledgement of a purchase order and a line's promise (§6.3 C), through record#Acknowledgement
+        (template/order/PurchaseAcknowledgement.js) -->
+    <transition name="recordAcknowledgement"><parameter name="orderRevision"/><parameter name="orderItemSeqId"/>
+        <parameter name="promisedDate"/><parameter name="promisedQuantity"/><parameter name="operationKey"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/PurchaseAcknowledgement.js').record(context)</script>
+    </actions><default-response url="."/><error-response url="."/></transition>
     <transition name="updateOrderRecur"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderRecur', context)</script></actions>
         <default-response url="."/></transition>
 
@@ -305,6 +327,14 @@ along with this software (see the LICENSE.md file). If not, see
             key for one render of the forms that post one (approve#SalesOrder, save and apply of a change) -->
         <set field="orderBand" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').band(orderHeader, firstPartInfo, statusItem?.description)"/>
         <set field="openHoldList" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').openHolds(orderId)"/>
+        <!-- §6.2 C: a base of Sales' recurrence (its row: state, schedule, what the user may do), a sales order the user may make
+            recurring through Mantle, or Marble's own schedule on the order (template/order/OrderRecurrence.js); a base shows its
+            Pause, Resume, End, Make now and Schedule in place of the order's Hold, Release, Un-approve, Close and Clone, and none of
+            an order's after-sale actions (Return, Propose change, Close and Complete Part): it is only ever the schedule -->
+        <set field="recurrence" from="ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js').of(orderId, orderHeader, orderBand)"/>
+        <!-- §6.3 C: a purchase order's acknowledgement by its supplier (null for any other order) -->
+        <set field="ackState" from="ec.resource.script('component://mr-marble/template/order/PurchaseAcknowledgement.js').stateOf(orderHeader, orderPartList, orderBand)"/>
+        <set field="recurAgreementOptions" from="recurrence.row || recurrence.repeat ? ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js').agreementOptions(firstPartInfo?.orderPart?.vendorPartyId, firstPartInfo?.orderPart?.customerPartyId) : []"/>
         <set field="holdTypeOptions" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').holdTypes(orderBand, orderId)"/>
         <set field="formKey" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').formKey('MOD')"/>
         <set field="orderStatusId" from="orderHeader.statusId"/>
@@ -318,7 +348,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="orderEditable" from="orderEditable &amp;&amp; mayEdit"/>
         <!-- a quote's lines are keyed on its own edit (SALES_QUOTE_EDIT through get#Quote, quoteEditable), not on SALES_ORDER_EDIT -->
         <script>if (!orderBand.quote) for (const info of orderPartInfoList) if (!orderAccess.byPart[info.orderPart.orderPartSeqId]?.edit) info.partEditable = false</script>
-        <set field="releasableHoldList" from="mayAct ? openHoldList.filter(hold => hold.canRelease) : []"/>
+        <set field="releasableHoldList" from="mayAct &amp;&amp; !recurrence.row ? openHoldList.filter(hold => hold.canRelease) : []"/>
         <!-- round 2 tier B (plan/impl-r2-tierb.md): a quote's state and the verbs Mantle allows the user now (get#QuoteIssues);
             why an order or a quote waits, each approval rule with its approver and state (OrderScreens.approvalOf); the order's
             shipments. A quote is placed only by its acceptance, and a sales order whose open rule the user may not decide is not
@@ -336,7 +366,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="orderShipments" from="compact ? [] : ec.resource.script('component://mr-marble/template/order/OrderScreens.js').shipmentsOf(orderId)"/>
         <set field="mayPlace" from="mayEdit &amp;&amp; !isQuote &amp;&amp; (['OrderOpen', 'OrderProposed', 'OrderBeingChanged'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayApprove" from="canApprove &amp;&amp; !isQuote &amp;&amp; !approveBlocked &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
-        <set field="mayHold" from="mayAct &amp;&amp; holdTypeOptions.length &gt; 0 &amp;&amp; (['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId) || (orderStatusId == 'OrderSent' &amp;&amp; orderBand.purchase))"/>
+        <set field="mayHold" from="mayAct &amp;&amp; !recurrence.row &amp;&amp; holdTypeOptions.length &gt; 0 &amp;&amp; (['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId) || (orderStatusId == 'OrderSent' &amp;&amp; orderBand.purchase))"/>
         <!-- the status bar's moves, each with its key: Place P (without place warnings, else the Place Warnings dialog), Approve a,
             Send S (a purchase order, never a quote); Un-approve u moves to Placed too, so it stays a button of its own. A bar
             has one confirmation and one title for its moves, and an order offers one move at a time (Place and Approve both
@@ -354,7 +384,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="lineLocked" from="Array.from(orderItemList || []).some(item => productItemTypes.includes(item.itemTypeEnumId)
                 &amp;&amp; (toDecimal(quantityNotShippedByItem?.[item.orderItemSeqId] ?? 0).compare(toDecimal(item.quantity ?? 0)) &lt; 0
                     || toDecimal(quantityNotBilledByItem?.[item.orderItemSeqId] ?? 0).compare(toDecimal(item.quantity ?? 0)) &lt; 0))"/>
-        <set field="mayProposeChange" from="mayAct &amp;&amp; orderBand.sales &amp;&amp; ['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId)
+        <set field="mayProposeChange" from="mayAct &amp;&amp; !recurrence.row &amp;&amp; orderBand.sales &amp;&amp; ['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId)
                 &amp;&amp; (!orderEditable || lineLocked)
                 &amp;&amp; (ec.user.hasPermission('ORDER_CHANGE_REQUEST') || ec.user.hasPermission('SALES_ORDER_CHANGE'))"/>
         <entity-find entity-name="mantle.request.Request" list="orderChangeList">
@@ -392,6 +422,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <label text="${orderBand.text}" type="h5"/>
                 <label text="Web Order (ecommerce)" condition="orderHeader?.salesChannelEnumId == 'ScWeb'" type="span" style="text-success"/>
                 <label text="Recurring Order: ${recurCronDescription}" condition="recurCronDescription" type="span" style="text-success"/>
+                <label text="${ackState?.text}" condition="ackState?.text" type="span" style="${ackState?.warning ? 'text-warning' : 'text-success'}"/>
                 <label text="Valid ${quoteInfo?.validFromText ?? ''} to ${quoteInfo?.validThruText ?? ''}${quoteInfo?.expired ? ' (expired)' : ''}${quoteCan.standingIssueId ? ' · sent as issue ' + quoteCan.standingIssueId : ''}"
                         condition="isQuote &amp;&amp; quoteInfo" type="span" style="${quoteInfo?.expired ? 'text-negative' : ''}"/>
             </container>
@@ -410,7 +441,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <label text="${placeWarning}" type="p"/></widgets></section-iterate>
                     <link url="placeOrder" text="Place Order Anyway" link-type="hidden-form" parameter-map="{orderRevision:orderHeader.orderRevision}"/>
                 </container-dialog>
-                <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="mayEdit &amp;&amp; orderStatusId == 'OrderApproved'"/>
+                <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="mayEdit &amp;&amp; !recurrence.row &amp;&amp; orderStatusId == 'OrderApproved'"/>
                 <!-- Hold with its type and reason (hold#Order), of the order or one part -->
                 <container-dialog id="HoldOrderDialog" button-text="Hold" shortcut="h" condition="mayHold">
                     <form-single name="HoldOrderForm" transition="holdOrder" focus-field="holdComment">
@@ -437,8 +468,27 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Release"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
+                <!-- the supplier's acknowledgement of the order's revision (§6.3 C): reference, outcome, reason, evidence, and a
+                    promised date for every line; a line's own promise is its row's Promise -->
+                <container-dialog id="AcknowledgeDialog" button-text="Acknowledgement" shortcut="K" width="700"
+                        condition="mayEdit &amp;&amp; ackState?.canRecord">
+                    <form-single name="AcknowledgeForm" transition="recordAcknowledgement" focus-field="otherPartyOrderId">
+                        <field name="orderId"><default-field><hidden/></default-field></field>
+                        <field name="orderRevision" from="orderHeader.orderRevision"><default-field><hidden/></default-field></field>
+                        <field name="operationKey" from="formKey + '-AK'"><default-field><hidden/></default-field></field>
+                        <field name="otherPartyOrderId" from="firstPartInfo?.orderPart?.otherPartyOrderId"><default-field title="Their ref"><text-line size="30"/></default-field></field>
+                        <field name="otherPartyOrderDate" from="firstPartInfo?.orderPart?.otherPartyOrderDate"><default-field title="Their date"><date-time type="date"/></default-field></field>
+                        <field name="acknowledgementEnumId"><default-field title="Outcome"><drop-down no-current-selected-key="PakAccepted">
+                            <option key="PakAccepted" text="Accepted"/><option key="PakChanged" text="Accepted with changes"/>
+                            <option key="PakRejected" text="Rejected"/></drop-down></default-field></field>
+                        <field name="acknowledgementNote"><default-field title="Supplier's reason" tooltip="Required for a change or a rejection"><text-line size="50"/></default-field></field>
+                        <field name="promisedDate"><default-field title="Promised for all lines" tooltip="Empty: each line's own Promise"><date-time type="date"/></default-field></field>
+                        <field name="evidenceText"><default-field title="Received as" tooltip="A phone call, an email..."><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Record (revision ${orderHeader.orderRevision ?? 1})"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
                 <container-dialog id="CloseOrderDialog" button-text="Close" type="warning" shortcut="x"
-                        condition="mayEdit &amp;&amp; !isQuote &amp;&amp; ['OrderOpen', 'OrderProposed', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderHeader.statusId)">
+                        condition="mayEdit &amp;&amp; !isQuote &amp;&amp; !recurrence.row &amp;&amp; ['OrderOpen', 'OrderProposed', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderHeader.statusId)">
                     <!-- list of OrderPart with Facility, OrderItems with Item #, Quantity, Quantity Shipped, Quantity to Cancel -->
                     <section-iterate name="CloseOrderPartList" list="orderPartInfoList" entry="orderPartInfo"><actions>
                         <set field="partProductItems" from="orderPartInfo.partNoParentOrderItemList?.filter(it => productItemTypes.includes(it.itemTypeEnumId))"/>
@@ -474,6 +524,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- in its own file, as its keys are the same letters as the order's verbs it stands in for (moqui lint
                     reads a screen's keys statically) -->
                 <section-include name="QuoteActions" location="component://mr-marble/template/order/QuoteActions.xml"/>
+                <!-- a base's Pause h, Resume r, Make now P, Schedule E and End x (§6.2 C), in their own file for the lint's key scope -->
+                <section-include name="RecurrenceActions" location="component://mr-marble/template/order/RecurrenceActions.xml"/>
                 <link url="approveOrder" text="Uncomplete Order" link-type="hidden-form" confirmation="Change back to Approved status to allow shipping, etc?"
                         parameter-map="{uncomplete:'true'}"
                         condition="canApprove &amp;&amp; orderStatusId == 'OrderCompleted'"/>
@@ -546,7 +598,7 @@ along with this software (see the LICENSE.md file). If not, see
                             parameter-map="{orderId:orderId, orderPartSeqId:makePartSeqId}"
                             condition="(ec.user.hasPermission('STOCK_RECEIVE') || ec.user.hasPermission('PURCHASE_ORDER_EDIT')) &amp;&amp; makePartInfo.isCustomerInternalOrg &amp;&amp; !makePartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent'].includes(makePartInfo.orderPart.statusId) &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0"/>
                     <link url="newReturn" text="Return${makePartText}…" parameter-map="{orderId:orderId, orderPartSeqId:makePartSeqId}"
-                            condition="(ec.user.hasPermission('SUPPORT_CASE_EDIT') || ec.user.hasPermission('RETURN_AUTHORIZE')) &amp;&amp; makePartInfo.isVendorInternalOrg &amp;&amp; !makePartInfo.isCustomerInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(makePartInfo.orderPart.statusId)"/>
+                            condition="!recurrence.row &amp;&amp; (ec.user.hasPermission('SUPPORT_CASE_EDIT') || ec.user.hasPermission('RETURN_AUTHORIZE')) &amp;&amp; makePartInfo.isVendorInternalOrg &amp;&amp; !makePartInfo.isCustomerInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(makePartInfo.orderPart.statusId)"/>
                 </widgets></section-iterate>
 
                 <!-- other -->
@@ -575,8 +627,10 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-                <link url="cloneOrder" text="Clone" shortcut="y" parameter-map="{baseOrderId:orderId}" condition="mayEdit"/>
-                <container-dialog id="RecurDialog" button-text="Recurring" condition="mayEdit &amp;&amp; !isQuote" type="${orderHeader.recurCronExpression ? (orderHeader.statusId == 'OrderApproved' ? 'success' : 'warning') : 'primary'}">
+                <link url="cloneOrder" text="Clone" shortcut="y" parameter-map="{baseOrderId:orderId}" condition="mayEdit &amp;&amp; !recurrence.row"/>
+                <section-include name="RecurrenceRepeat" location="component://mr-marble/template/order/RecurrenceActions.xml"/>
+                <!-- Marble's own schedule on the order itself, for an order Sales' recurrence does not take (OrderRecurrence.js) -->
+                <container-dialog id="RecurDialog" button-text="Recurring" condition="mayEdit &amp;&amp; recurrence.inPlace" type="${orderHeader.recurCronExpression ? (orderHeader.statusId == 'OrderApproved' ? 'success' : 'warning') : 'primary'}">
                     <label text="Order is not in Approved status" type="p" style="text-warning" condition="orderHeader.statusId != 'OrderApproved'"/>
                     <label text="Recurring orders in the Approved status will be automatically cloned according to the schedule and the clone will be automatically Placed. If there are no Approve Warnings the cloned order will be automatically Approved. If Auto Invoice is set to Y then if Approved will also create an Invoice for the Order." type="p"/>
                     <form-single name="RecurOptions" map="orderHeader" transition="updateOrderRecur">
@@ -703,6 +757,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </box-body-nopad>
                     </container-box>
                 </widgets></section>
+                <section-include name="RecurrenceBox" location="component://mr-marble/template/order/RecurrenceActions.xml"/>
                 <!-- the open holds, a warning a user must not miss (kept in a peek) -->
                 <section name="OrderHoldsSection" condition="openHoldList.length"><widgets>
                     <container-box id="OrderHoldsBox" type="danger"><box-header title="Holds (${openHoldList.length})"/><box-body>
@@ -947,7 +1002,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </widgets></section-iterate>
 
                     <container-dialog id="ClosePartDialog" button-text="Close Part" type="warning"
-                            condition="['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)">
+                            condition="!recurrence.row &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)">
                         <!-- show Facility, OrderItems with Item #, Quantity, Quantity Shipped, Quantity to Cancel -->
                         <section name="ClosePartInfo"><actions>
                             <set field="partProductItems" from="orderPartInfo.partNoParentOrderItemList?.filter(it => productItemTypes.includes(it.itemTypeEnumId))"/>
@@ -986,7 +1041,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 parameter-map="{orderId:orderId, orderPartSeqId:orderPartInfo.orderPart.orderPartSeqId}"/>
                         <link url="completeOrderPart" text="Complete Part" link-type="hidden-form"
                                 parameter-map="{orderId:orderId, orderPartSeqId:orderPart.orderPartSeqId}"
-                                condition="partMayEdit &amp;&amp; ['OrderApproved', 'OrderSent'].includes(orderPartInfo.orderPart.statusId)"
+                                condition="partMayEdit &amp;&amp; !recurrence.row &amp;&amp; ['OrderApproved', 'OrderSent'].includes(orderPartInfo.orderPart.statusId)"
                                 confirmation="Force complete order part? This normally happens automatically and only when all items are shipped."/>
                     </container>
                     <!-- the part's fields as label and value (F1 under compact) -->
@@ -1405,6 +1460,10 @@ along with this software (see the LICENSE.md file). If not, see
                 </field>
                 <field name="itemTotal" from="orderItemTotalOut.itemTotal" align="right" print-width="10" print-width-type="characters"><default-field title="Amount">
                     <display currency-unit-field="orderHeader.currencyUomId"/></default-field></field>
+                <!-- a purchase order's line: the supplier's promise (§6.3 C), beside the date asked for -->
+                <field name="promisedDate" hide="!ackState" print-width="14" print-width-type="characters"><default-field title="Promised">
+                    <display text="${promisedDate ? ec.l10n.format(promisedDate, 'yyyy-MM-dd') : ''}${promisedQuantity != null &amp;&amp; toDecimal(promisedQuantity).compare(toDecimal(quantity ?? 0)) != 0 ? ' (' + ec.l10n.format(promisedQuantity, '#,##0.###') + ')' : ''}"
+                            style="${promisedDate &amp;&amp; requiredByDate &amp;&amp; promisedDate &gt; requiredByDate ? 'text-warning' : ''}"/></default-field></field>
                 <!-- the reasons after the amount: blank unless the row is being edited -->
                 <field name="quantity_changeReason" print-width="10" print-width-type="characters">
                     <conditional-field title="Qty Reason" condition="itemEditable">
@@ -1435,6 +1494,9 @@ along with this software (see the LICENSE.md file). If not, see
                             condition="itemEditable &amp;&amp; isProductItemType &amp;&amp; isModifiedPrice == 'Y'"
                             parameter-map="{orderItemSeqId:orderItemSeqId, expectedOrderRevision:orderHeader.orderRevision}"/>
                     <dynamic-dialog id="ItemDetailDialog_${orderItemSeqId}" button-text="Details" transition="EditItem" width="960"
+                            parameter-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
+                    <dynamic-dialog id="PromiseDialog_${orderItemSeqId}" button-text="Promise" transition="PromiseItem"
+                            condition="partMayEdit &amp;&amp; ackState?.canRecord &amp;&amp; isProductItemType"
                             parameter-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
                     <dynamic-dialog id="ItemReserveDialog_${orderItemSeqId}" button-text="Reserve" transition="ItemReserve" width="960"
                             condition="partMayEdit &amp;&amp; isShippable &amp;&amp; orderPartInfo.isVendorInternalOrg &amp;&amp; (orderPartInfo.partEditable || orderPartInfo.orderPart.statusId == 'OrderApproved')"

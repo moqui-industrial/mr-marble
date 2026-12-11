@@ -19,8 +19,11 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="editParty"><default-response url="../../EditParty"/></transition>
     <transition name="editAgreement"><default-response url="../EditAgreement"/></transition>
-    <transition name="createAgreement"><service-call name="create#mantle.party.agreement.Agreement"/>
-        <default-response url="../EditAgreement"/></transition>
+    <!-- a customer agreement (AgrSales, AgrProduct) is made a draft through Mantle's create#SalesAgreement, with the party as
+        its customer (§6.5 C, template/party/SalesAgreement.js); any other type as before -->
+    <transition name="createAgreement"><actions>
+        <set field="agreementId" from="ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').create(context)"/>
+    </actions><default-response url="../EditAgreement" parameter-map="{agreementId:agreementId}"/><error-response url="."/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
@@ -71,6 +74,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="description"><default-field>
                 <link url="editAgreement" text="${description}" link-type="anchor"/></default-field></field>
 
+            <field name="statusId"><default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
             <field name="agreementTypeEnumId"><default-field title="Type">
                 <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
             <field name="otherRoleTypeId"><default-field title="Role">
@@ -78,8 +82,8 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="organizationPartyId"><default-field title="Organization">
                 <display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
 
-            <field name="fromDate"><default-field title="Valid From"><display/></default-field></field>
-            <field name="thruDate"><default-field title="Valid Thru"><display/></default-field></field>
+            <field name="fromDate"><default-field title="Valid From"><display format="yyyy-MM-dd"/></default-field></field>
+            <field name="thruDate"><default-field title="Valid Thru"><display format="yyyy-MM-dd"/></default-field></field>
         </form-list>
     </widgets>
 </screen>

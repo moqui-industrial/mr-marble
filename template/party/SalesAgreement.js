@@ -1,0 +1,198 @@
+// A customer agreement on Party › Agreements and Customer › Agreements (plan/MR-Upgrade.md §6.5 C, plan/impl-r3-sell.md),
+// through Mantle's SalesAgreementServices: an Agreement of type AgrSales or AgrProduct of a selling organization with its
+// customer. Edit Agreement reads it with get#SalesAgreement (its state, what activation still needs, parties, terms, items with
+// their negotiated prices, what the user may do) and changes it through the services that carry the rules: the header
+// (store#SalesAgreement), a party (store#AgreementParty), a term (store#AgreementTerm), an item and its price (store#AgreementItem),
+// Activate, End and Renew, each at the revision the page read. Find Agreement's New makes one through create#SalesAgreement.
+// Any other agreement (a purchase agreement, another type) keeps the screens' direct edit. The rules (SALES_AGREEMENT_EDIT, the
+// organization's scope, the revision, the activation checks) are Mantle's. CC0 plus patent grant.
+
+const blank = value => value == null || String(value).trim() === ""
+const text = value => (blank(value) ? null : String(value).trim())
+const service = (name, parameters) => ec.service.sync().name(name).parameters(parameters).call() || {}
+const failed = () => ec.message.hasError()
+const SERVICES = "mantle.party.SalesAgreementServices"
+const TYPES = ["AgrSales", "AgrProduct"]
+
+const isSalesType = agreementTypeEnumId => TYPES.includes(agreementTypeEnumId)
+
+// The agreement as get#SalesAgreement answers it for the user ({agreement, activationIssues, parties, terms, items, ...}), or
+// null: not a customer agreement, or one the user may not see (another organization's, no Sales read). A refusal is not the
+// page's error.
+function of(agreement) {
+    if (!agreement || !isSalesType(agreement.agreementTypeEnumId)) return null
+    ec.message.pushErrors()
+    try {
+        const found = service(SERVICES + ".get#SalesAgreement", {agreementId: agreement.agreementId})
+        if (ec.message.hasError() || !found.agreementFound) return null
+        return found
+    } catch (error) {
+        ec.logger.warn("Agreement " + agreement.agreementId + " not read: " + error.message)
+        return null
+    } finally {
+        ec.message.clearErrors()
+        ec.message.popErrors()
+    }
+}
+
+// The header band: id and name, type, status, the parties, the dates and the revision, in one line
+function band(found) {
+    const a = found?.agreement
+    if (!a) return ""
+    return [
+        a.agreementId + (a.description && a.description !== a.agreementId ? ": " + a.description : ""),
+        a.typeText,
+        a.statusText,
+        [a.organizationName, a.customerName].filter(Boolean).join(" → "),
+        a.intervalText,
+        a.currencyUomId,
+        "rev " + a.agreementRevision
+    ]
+        .filter(Boolean)
+        .join(" · ")
+}
+
+// New agreement (Find Agreement): a customer agreement through create#SalesAgreement, as a draft of the organization with the
+// party as its customer; any other type through the entity's create, as before. Answers the new id, or null after an error.
+function create(p) {
+    if (!isSalesType(text(p.agreementTypeEnumId))) {
+        const out = service("create#mantle.party.agreement.Agreement", Object.assign({}, p))
+        return failed() ? null : out.agreementId
+    }
+    const out = service(SERVICES + ".create#SalesAgreement", {
+        organizationPartyId: text(p.organizationPartyId),
+        customerPartyId: text(p.otherPartyId) || text(p.partyId),
+        agreementTypeEnumId: text(p.agreementTypeEnumId),
+        description: text(p.description),
+        fromDate: text(p.fromDate),
+        thruDate: text(p.thruDate)
+    })
+    return failed() ? null : out.agreementId
+}
+
+// The direct edit of Edit Agreement (header, terms, items) for an agreement that is not a customer agreement; a customer
+// agreement is refused, as it changes only through Mantle's services (act). The agreement is read as the user.
+function direct(serviceName, p) {
+    const agreement = blank(p.agreementId)
+        ? null
+        : ec.entity.find("mantle.party.agreement.Agreement").condition("agreementId", String(p.agreementId)).one()
+    if (!agreement) {
+        ec.message.addError("Agreement " + (p.agreementId || "") + " not found")
+        return null
+    }
+    if (isSalesType(agreement.agreementTypeEnumId)) {
+        ec.message.addError("Agreement " + agreement.agreementId + " is a customer agreement: change it with its own actions")
+        return null
+    }
+    return service(serviceName, Object.assign({}, p))
+}
+
+// A document added to or changed on an agreement (Edit Agreement's Content): on a customer agreement only by one Mantle lets
+// change it (get#SalesAgreement's canEdit: SALES_AGREEMENT_EDIT in its organization, a draft or active one), as a signed
+// document is its acceptance evidence
+function content(serviceName, p) {
+    const agreement = blank(p.agreementId)
+        ? null
+        : ec.entity.find("mantle.party.agreement.Agreement").condition("agreementId", String(p.agreementId)).one()
+    if (!agreement) {
+        ec.message.addError("Agreement " + (p.agreementId || "") + " not found")
+        return null
+    }
+    if (isSalesType(agreement.agreementTypeEnumId) && !of(agreement)?.agreement?.canEdit) {
+        ec.message.addError("Agreement " + agreement.agreementId + " is a customer agreement you may not change")
+        return null
+    }
+    return service(serviceName, Object.assign({}, p))
+}
+
+// A request's text fields for a service, each present only when posted (an empty date clears it; an absent one keeps it)
+function posted(p, fields) {
+    const out = {}
+    for (const field of fields) if (p[field] !== undefined && p[field] !== null) out[field] = String(p[field]).trim()
+    return out
+}
+// The verbs of Edit Agreement on a customer agreement, each at the revision the page read: header, party, term, item, activate,
+// end, renew. Answers the service's result, or null after an error; renew answers the new draft's id as agreementId.
+const VERBS = {
+    header: {
+        service: "store#SalesAgreement",
+        fields: ["description", "textData", "currencyUomId", "fromDate", "thruDate", "changeReason"],
+        done: "Agreement saved"
+    },
+    party: {service: "store#AgreementParty", fields: ["partyId", "roleTypeId", "remove", "changeReason"], done: "Parties saved"},
+    term: {
+        service: "store#AgreementTerm",
+        fields: [
+            "agreementTermId",
+            "termTypeEnumId",
+            "settlementTermId",
+            "termText",
+            "termNumber",
+            "agreementItemSeqId",
+            "fromDate",
+            "thruDate",
+            "remove",
+            "changeReason"
+        ],
+        done: "Terms saved"
+    },
+    item: {
+        service: "store#AgreementItem",
+        fields: [
+            "agreementItemSeqId",
+            "agreementItemTypeEnumId",
+            "productId",
+            "price",
+            "minQuantity",
+            "quantity",
+            "itemText",
+            "fromDate",
+            "thruDate",
+            "remove",
+            "changeReason"
+        ],
+        done: "Items saved"
+    },
+    activate: {
+        service: "activate#SalesAgreement",
+        fields: ["fromDate", "acceptanceEvidence", "changeReason"],
+        done: "Agreement activated"
+    },
+    end: {service: "end#SalesAgreement", fields: ["endDate", "reason"], done: "Agreement ended"},
+    renew: {service: "renew#SalesAgreement", fields: ["description", "fromDate", "thruDate"], done: "Renewal drafted"}
+}
+function act(verb, p) {
+    const definition = VERBS[verb]
+    if (!definition) {
+        ec.message.addError("No agreement action " + verb)
+        return null
+    }
+    const parameters = Object.assign(posted(p, definition.fields), {
+        agreementId: text(p.agreementId),
+        agreementRevision: text(p.agreementRevision)
+    })
+    // an empty choice is not a value: a term's or an item's own id, its type
+    for (const field of [
+        "agreementTermId",
+        "agreementItemSeqId",
+        "termTypeEnumId",
+        "settlementTermId",
+        "agreementItemTypeEnumId",
+        "productId",
+        "remove"
+    ])
+        if (parameters[field] === "") delete parameters[field]
+    // the customer's change (a draft's) only when chosen: an empty one is not a clearing of it
+    if (verb === "header" && !blank(p.customerPartyId)) parameters.customerPartyId = text(p.customerPartyId)
+    const out = service(SERVICES + "." + definition.service, parameters)
+    if (failed()) return null
+    ec.message.addMessage(
+        verb === "renew"
+            ? "Agreement " + out.agreementId + " drafted to renew " + out.predecessorAgreementId
+            : definition.done + (out.predecessorEnded ? "; agreement " + out.predecessorEnded + " it renews ended" : ""),
+        "success"
+    )
+    return out
+}
+
+;({TYPES, isSalesType, of, band, create, direct, content, act})

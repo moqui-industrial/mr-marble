@@ -151,7 +151,7 @@ along with this software (see the LICENSE.md file). If not, see
         <script>
             const orderQueues = ec.resource.script('component://mr-marble/template/order/OrderQueues.js')
             queueLinks = orderQueues.queueLinks(formListFindId)
-            orderListCondition = orderQueues.condition({orderType, onlyLate, notBilled, notPlaced, quickFilter})
+            orderListCondition = orderQueues.condition({orderType, onlyLate, notBilled, notPlaced, onlyRecurring, notAcknowledged, quickFilter})
         </script>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
         <!-- the selection's Hold: the hold types the user may place (Manual, Change; Purchase is refused on a sales order by
@@ -290,7 +290,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition field-name="productId" operator="in" from="findProductId" ignore-if-empty="true"/>
                 <econdition field-name="quantity" operator="greater-equals" from="findQuantity_from" ignore-if-empty="true"/>
                 <econdition field-name="quantity" operator="less-equals" from="findQuantity_thru" ignore-if-empty="true"/>
-                <econdition field-name="recurCronExpression" operator="is-not-null" ignore="onlyRecurring != 'true'"/>
                 <!-- late, delivered not billed, the quick filter (template/order/OrderQueues.js) -->
                 <econdition-object field="orderListCondition"/>
                 <having-econditions>
@@ -411,6 +410,10 @@ along with this software (see the LICENSE.md file). If not, see
             </header-field></field>
             <field name="notPlaced"><header-field title="Placed">
                 <check><option key="true" text="Not placed yet"/></check>
+            </header-field></field>
+            <!-- a purchase order the supplier has not acknowledged at its revision (§6.3 C, OrderQueues.condition) -->
+            <field name="notAcknowledged"><header-field title="Acknowledged">
+                <check><option key="true" text="Not acknowledged by the supplier"/></check>
             </header-field></field>
             <!-- a quote (its queues, round 2 tier B) or a direct sales order, by the order's purpose -->
             <field name="orderPurposeEnumId"><header-field title="Purpose"><drop-down allow-empty="true">

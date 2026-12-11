@@ -5,6 +5,9 @@
 // - onlyLate: still open (the find's statuses) and its ship-by or expected delivery date passed;
 // - notBilled: a line delivered (issued for a sale, received for a purchase) in a greater quantity than it is billed;
 // - notPlaced: not placed yet (a quote's draft, not an accepted quote under change);
+// - onlyRecurring: a recurring order, with a cadence (a base of Sales' recurrence, or an order made recurring in place);
+// - notAcknowledged: a purchase order its supplier has not acknowledged at its current revision (record#Acknowledgement sets the
+//   part's acknowledgedRevision);
 // - quickFilter: the text in the order id, the other party's order id, the external id, or a party's name or id.
 // Marble's own entity finds, no service. CC0 plus patent grant.
 
@@ -15,11 +18,13 @@ const QUEUES = [
     {id: "MARBLE_ORD_SHIP", label: "To ship", count: true},
     {id: "MARBLE_ORD_INVOICE", label: "To invoice", count: true},
     {id: "MARBLE_ORD_DRAFTS", label: "Drafts", count: true},
+    {id: "MARBLE_ORD_RECUR", label: "Recurring", count: true},
     {id: "MARBLE_QUOTE_DRAFTS", label: "Quote drafts", count: true},
     {id: "MARBLE_QUOTE_OUT", label: "Quotes out", count: true},
     {id: "MARBLE_PO_APPROVE", label: "PO to approve", count: true},
     {id: "MARBLE_PO_SEND", label: "PO not sent", count: true},
     {id: "MARBLE_PO_LATE", label: "PO late", count: true},
+    {id: "MARBLE_PO_UNACK", label: "PO unacknowledged", count: true},
     {id: "MARBLE_PO_BILL", label: "PO to bill", count: true}
 ]
 // The statuses after which a line may be delivered and billed
@@ -142,6 +147,18 @@ function condition(parameters) {
     }
     // not placed yet: a quote's draft, never an accepted quote under change
     if (p.notPlaced === "true") parts.push(cf.makeCondition("placedDate", "is-null", null))
+    if (p.onlyRecurring === "true") parts.push(cf.makeCondition("recurCronExpression", "is-not-null", null))
+    // not acknowledged at the order's current revision (none yet, or an older one's)
+    if (p.notAcknowledged === "true")
+        parts.push(
+            cf.makeCondition(
+                [
+                    cf.makeCondition("acknowledgedRevision", "is-null", null),
+                    cf.makeConditionToField("acknowledgedRevision", "not-equals", "orderRevision")
+                ],
+                "or"
+            )
+        )
     if (p.notBilled === "true") {
         const ids = notBilledOrderIds(p.orderType)
         // no order: a condition nothing matches
