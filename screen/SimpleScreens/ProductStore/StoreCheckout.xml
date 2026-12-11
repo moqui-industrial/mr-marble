@@ -42,8 +42,11 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="checkoutOptions" read-only="true">
         <actions><script><![CDATA[
             const out = ec.service.sync().name('mantle.product.StoreAdminServices.find#CheckoutOptions')
-                .parameters({productStoreId, choice, term: term || null}).call() || {}
-            ec.web.sendJsonResponse(Array.from(out.options || []))
+                .parameters({productStoreId, choice, term: term || null, selected: term || null}).call() || {}
+            // a term that is an option's value (a caption asking for its label) answers that option alone
+            const options = Array.from(out.options || [])
+            const exact = term ? options.filter((option) => option.value === term) : []
+            ec.web.sendJsonResponse(exact.length ? exact : options)
         ]]></script></actions>
         <default-response type="none"/>
     </transition>
