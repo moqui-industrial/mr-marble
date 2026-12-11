@@ -41,7 +41,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="previewed" from="{operationKey:operationKey}"/><return/></if>
             <service-call name="mantle.product.PriceServices.preview#PriceChanges" out-map="previewed"
                     in-map="{productIds:ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keys(selectedProductIds),
-                        direction:direction || 'sales', organizationPartyId:activeOrgId || null, priceTypeEnumId:priceTypeEnumId || null,
+                        direction:direction || 'sales', organizationPartyId:activeOrgId || organizationPartyId || null, priceTypeEnumId:priceTypeEnumId || null,
                         priceUomId:priceUomId || null, fixedPrice:(changeKind == 'fixed' ? changeValue : null),
                         percentChange:(changeKind == 'percent' ? changeValue : null), amountChange:(changeKind == 'amount' ? changeValue : null),
                         effectiveDate:effectiveDate, changeReason:changeReason, operationKey:operationKey}"/>
@@ -143,6 +143,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <dialog button-text="Change prices" title="Change the prices of the selected products"/>
                     <form-single name="ChangePricesSelected" transition="previewPriceChanges">
                         <field name="operationKey" from="priceOperationKey"><default-field><hidden/></default-field></field>
+                        <!-- prices are reviewed one organization at a time: the active one, else chosen here (Mantle asks for
+                            it when the user has several, SET-UI-003) -->
+                        <field name="organizationPartyId" from="null">
+                            <conditional-field condition="!activeOrgId" title="Organization"><drop-down required-manual-select="true">
+                                <list-options list="userOrgList ?? []" key="${partyId}" text="PartyNameTemplate"/></drop-down></conditional-field>
+                            <default-field><ignored/></default-field></field>
                         <field name="direction"><default-field title="Prices"><drop-down no-current-selected-key="sales">
                             <option key="sales" text="Sales prices"/><option key="purchase" text="Supplier prices"/></drop-down></default-field></field>
                         <field name="changeKind"><default-field title="Change"><drop-down no-current-selected-key="percent">

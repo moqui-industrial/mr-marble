@@ -36,8 +36,16 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a fiscal year with its quarters and months: Mantle makes the organization's missing fiscal periods through the next
         year (ensure#Periods, GL posting in the organization) -->
     <transition name="ensurePeriods">
-        <service-call name="mantle.ledger.AccountServices.ensure#Periods"
-                in-map="{organizationPartyId:organizationPartyId, basisDate:basisDate || null}"/>
+        <actions>
+            <service-call name="mantle.ledger.AccountServices.ensure#Periods" out-map="ensured"
+                    in-map="{organizationPartyId:organizationPartyId, basisDate:basisDate || null}"/>
+            <!-- what was made, or why nothing was (MNY-UI-006) -->
+            <if condition="ensured?.createdCount &gt; 0"><then>
+                <message type="success">Made ${ensured.createdCount} fiscal period${ensured.createdCount == 1 ? '' : 's'}</message>
+            </then><else-if condition="ensured?.noneReason">
+                <message type="warning">No period made: ${ensured.noneReason}</message>
+            </else-if></if>
+        </actions>
         <default-response url="."><parameter name="partyId" from="organizationPartyId"/></default-response>
     </transition>
     <transition-include name="getTimePeriodList" location="component://mr-marble/template/party/PartyTransitions.xml"/>
@@ -60,7 +68,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section-iterate>
         </container>
         <container-dialog id="EnsurePeriodsDialog" button-text="Generate fiscal periods" shortcut="G">
-            <label text="Makes the organization's fiscal years, quarters and months that are missing, through the year after the date." type="p"/>
+            <label text="Makes the organization's fiscal years, quarters and months that are missing, through the year after the date. Periods are made forward from the earliest the organization has, and for the period just before it: not for an earlier date." type="p"/>
             <form-single name="EnsurePeriods" transition="ensurePeriods">
                 <field name="organizationPartyId" from="ec.user.context?.activeOrgId"><default-field title="Organization"><drop-down>
                     <entity-options key="${partyId}" text="PartyNameTemplate">

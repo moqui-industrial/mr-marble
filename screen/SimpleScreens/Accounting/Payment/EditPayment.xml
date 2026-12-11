@@ -215,7 +215,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="sourceVersion" from="paymentVersion"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="paymentOperationKey"><default-field><hidden/></default-field></field>
                     <field name="action" from="'deliver'"><default-field><hidden/></default-field></field>
-                    <field name="referenceNumber" from="payment.paymentRefNum"><default-field title="Reference" tooltip="The check number or the bank's reference">
+                    <!-- an outgoing company or certified check takes the bank account's next number on delivery, its reference
+                        (Mantle's checkNumberedOnDelivery, MNY-UI-007) -->
+                    <field name="referenceNumber" from="payment.paymentRefNum">
+                        <conditional-field condition="payCan.checkNumberedOnDelivery" title="Check number">
+                            <display text="${payment.paymentRefNum || 'Assigned on delivery: the next check number of the bank account'}" also-hidden="false"/></conditional-field>
+                        <default-field title="Reference" tooltip="The bank's or the counterparty's reference">
                         <text-line size="30"/></default-field></field>
                     <field name="reason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
                     <field name="submitButton"><default-field title="Deliver ${paymentTitle}"><submit/></default-field></field>
