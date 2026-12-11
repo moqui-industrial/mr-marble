@@ -42,12 +42,25 @@ function baseRow(orderId, orderHeader) {
     }
 }
 
+// Whether an order is a base of Sales' recurrence, as Mantle reads one (SalesAccess.js recurrenceOf): a cadence on an order marked
+// OrpRecurringTemplate, or on a sale with no purpose (made recurring before Sales). Its schedule, pause and end are Mantle's
+// alone: Marble's own schedule and Find Order's selection refuse it, whether or not the user reads it.
+function isBase(orderHeader, kind) {
+    if (!orderHeader?.recurCronExpression) return false
+    const purpose = orderHeader.orderPurposeEnumId || null
+    return purpose === BASE_PURPOSE || (!purpose && !!kind?.sales)
+}
+
 // What Order Detail offers for an order: {row: the base's row or null, repeat: a sales order the user may make recurring through
-// Mantle, inPlace: Marble's own schedule on the order (the Recurring dialog)}
+// Mantle, inPlace: Marble's own schedule on the order (the Recurring dialog)}. Marble's own is for an order Sales' recurrence does
+// not take: one that is not a sale (a purchase, an order between internal organizations), or a sale already scheduled in place
+// with a purpose Sales does not read as a base (OrpSalesOrder); never a base, and never a sale not yet recurring (Recurring
+// through Mantle is its way).
 function of(orderId, orderHeader, kind) {
     const row = baseRow(orderId, orderHeader)
     const scheduled = !!orderHeader?.recurCronExpression
     const sale = !!kind?.sales && !kind?.quote
+    const purpose = orderHeader?.orderPurposeEnumId || null
     return {
         row,
         repeat:
@@ -56,8 +69,7 @@ function of(orderId, orderHeader, kind) {
             sale &&
             orderHeader?.statusId === "OrderApproved" &&
             ec.user.hasPermission("SALES_RECURRENCE_MANAGE"),
-        // never on a base of Sales' (marked), which changes through Mantle's services only
-        inPlace: !row && !kind?.quote && orderHeader?.orderPurposeEnumId !== BASE_PURPOSE && (scheduled || !sale)
+        inPlace: !row && !kind?.quote && !isBase(orderHeader, kind) && (sale ? scheduled && !!purpose : purpose !== BASE_PURPOSE)
     }
 }
 
@@ -157,19 +169,32 @@ function agreementOptions(organizationPartyId, customerPartyId) {
     }
 }
 
-// Marble's own schedule on the order (update#OrderRecur), refused on a base of Sales' recurrence: its schedule, pause and end are
-// Mantle's (store#, change#SalesRecurrence), at its revision
+// Marble's own schedule on the order (update#OrderRecur), only where Order Detail offers it (of().inPlace): refused on a base of
+// Sales' recurrence (its schedule, pause and end are store#/change#SalesRecurrence's, at its revision) and on a sale not yet
+// recurring, which becomes recurring through Mantle (Recurring), so a post by hand neither makes a base past
+// SALES_RECURRENCE_MANAGE and auto-invoice's RECEIVABLE_EDIT nor changes one past its revision. The order as the user reads it.
 function inPlace(p) {
+    const screens = ec.resource.script("component://mr-marble/template/order/OrderScreens.js")
     const order = blank(p.orderId)
         ? null
         : ec.entity.find("mantle.order.OrderHeader").condition("orderId", String(p.orderId)).one()
-    if (order?.orderPurposeEnumId === BASE_PURPOSE) {
+    const part = order
+        ? ec.entity.find("mantle.order.OrderPart").condition("orderId", order.orderId).orderBy("orderPartSeqId").list()[0]
+        : null
+    if (!order || !part) {
+        ec.message.addError("Order " + (p.orderId || "") + " not found")
+        return null
+    }
+    const kind = screens.kindOf(order, part)
+    if (isBase(order, kind)) {
         ec.message.addError("Order " + order.orderId + " is a recurring order of Sales: use its Schedule, Pause and End")
         return null
     }
-    return ec.resource
-        .script("component://mr-marble/template/order/OrderScreens.js")
-        .generic("mantle.order.OrderServices.update#OrderRecur", p)
+    if (!of(order.orderId, order, kind).inPlace) {
+        ec.message.addError("Order " + order.orderId + " is a sale: make it recurring with Recurring, through Sales")
+        return null
+    }
+    return screens.generic("mantle.order.OrderServices.update#OrderRecur", p)
 }
 
-;({baseRow, of, repeat, schedule, change, inPlace, agreementOptions})
+;({baseRow, isBase, of, repeat, schedule, change, inPlace, agreementOptions})

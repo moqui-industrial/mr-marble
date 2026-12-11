@@ -95,14 +95,43 @@ now; `K` Acknowledgement; `a` Activate, `x` End, `y` Renew, `E` Edit (agreement)
 - Acknowledgements: the overdue queue (above) and reminders (`send#PurchaseReminder`) are not ported; the evidence file
   (`contentFile`) is not offered (the order's attachments box takes files).
 - Agreements: templates (`isTemplate`, start from a template), the agreement print (`get#SalesAgreementPrint`), its connections
-  (the order lines priced from it) and history are not shown; a party is chosen from the party search, not only the customer's
-  contacts (Mantle refuses any other, `PARTY_INVALID`). A purchase agreement keeps the direct edit (Purchasing's services are not
-  in this batch's scope).
+  (the order lines priced from it) and history are not shown. A purchase agreement keeps the direct edit, Buy's alone
+  (Purchasing's services are not in this batch's scope).
 - Not checked in the browser; the terminal was (below).
+
+## After the review
+
+- **Add party had no choices** (its drop-down named the party search, which Edit Agreement does not have). It now lists the
+  parties Mantle admits (`SalesAgreement.partyOptions`): the customer and its current contacts, the organization and its
+  people; the role is Agreement signer by default, also under Customer, whose pre-actions put `roleTypeId` in the context.
+  The html render checks a contact is offered.
+- **A base left Find Order.** `OrderQueues.condition` leaves out a base (`OrpRecurringTemplate`) but for the Recurring queue or a
+  Purpose chosen, so no queue (To ship, To invoice) lists it; Find Order's selection refuses a base
+  (`OrderRecurrence.isBase`: a cadence on a marked order, or on a sale with no purpose) with "a recurring order: use its End
+  on Order Detail", as Mantle's batch would close or complete it past End and its reason.
+- **Marble's own schedule by rule, not only by hiding.** `OrderRecurrence.inPlace` (the transition) reads the order and its part
+  and refuses unless Order Detail offers it (`of().inPlace`): never on a base, marked or a no-purpose sale with a cadence, nor on
+  a sale not yet recurring, so a post by hand makes no base past `SALES_RECURRENCE_MANAGE` and auto-invoice's
+  `RECEIVABLE_EDIT`, and changes none past its revision. Marble's own stays for an order that is not a sale and a direct sale
+  (`OrpSalesOrder`) already scheduled in place. A user Mantle answers nothing for sees no in-place dialog on a base either.
+- **Agreements by type.** New Agreement offers the types the user may make, under Customer the customer agreements alone; an
+  agreement of another type is changed directly (header, terms, items, documents) only by Buy's `PURCHASE_ORDER_EDIT` for a
+  purchase agreement and Setup's `CONTACT_ADMIN` for any other (`SalesAgreement.mayDirect`), and shown read only otherwise. Sell
+  no longer edits a purchase agreement through Customer › Agreements.
+- **A promise only after an acknowledgement.** Mantle records a line's promise on an unacknowledged revision as that revision's
+  acceptance, today; so the row's Promise is offered, and taken, only once the order's current revision is acknowledged
+  (Acknowledgement's promised date covers every line before that).
+- Edit agreement posts a draft's currency (now a drop-down) and start only; an active agreement's are not posted, so a zone
+  difference cannot look like a change (`DATE_LOCKED`). Keys `L` Add item, `H` Add party, `T` Add term. On a base Order Detail
+  also leaves out Email, the part's edits and parties, the payment shortfall, Reserve and the band's second recurring label.
+  Find Agreement's unused `editParty` transition is gone.
 
 ## Tests
 
-- mr-marble `test/SellRecords.spec.js` (new, regression, 3 features, 0.56 s of feature time):
+- mr-marble `test/SellRecords.spec.js` (new, regression, 3 features, 0.55 s of feature time; after the review also: an approved
+  no-purpose sale refused Marble's own schedule, the base left out of Find Order's list and refused by its selection's Close, a
+  promise before the acknowledgement refused, the contact offered by Add party, a purchase agreement's direct edit and New
+  refused to a Sales reader):
   - recurring: an approved sale is offered Recurring through Mantle and a purchase order Marble's own; Recurring makes a base (the
     source keeps no cadence); Make now makes one order for the due occurrence and a second click with the key answers it; a
     Sales reader sees the base and is refused Pause (`PERMISSION_DENIED`), and does not see another seller's base; Pause
@@ -115,9 +144,10 @@ now; `K` Acknowledgement; `a` Activate, `x` End, `y` Renew, `E` Edit (agreement)
     direct edit refused; activated; End refused to the reader; renewed (a draft linked as the renewal); End without a reason
     refused, then closed.
 - `./moq test mr-marble` (with a detached mr-boss worktree in this batch's tree for BOSS's demo data, which FindOrderQueues and
-  OrderDetailActions read; without it their setups fail on the base commit too): 159 of 159 features, 19.7 s of 22 s.
-- `moqui lint --screens` against the branch's base: no new finding (line numbers moved only); no Marble screen in the TUI
-  worklist; keys that never act: 0.
+  OrderDetailActions read; without it their setups fail on the base commit too): 159 of 159 features, 19.7 s of 22 s; after
+  the review 159 of 159, 18.3 s.
+- `moqui lint --screens` against the branch's base, mr-marble's lines alone (the base run had no mr-boss): no new finding (line
+  numbers moved only); no Marble screen in the TUI worklist; keys that never act: 0. Again after the review: the same.
 - Terminal, `moqui tui --snapshot` at 132 x 43 and 80 x 24 on records loaded for it: a base's Order Detail as `marble.sell`
   (the Recurrence box, Pause, Schedule, End on the key line); an approved sale's (Recurring); a sent purchase order's as
   `marble.buy` (the acknowledgement in the band, `K`, the Promised column); Find Order's Recurring and PO unacknowledged queues;

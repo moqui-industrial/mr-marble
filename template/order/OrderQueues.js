@@ -8,6 +8,8 @@
 // - onlyRecurring: a recurring order, with a cadence (a base of Sales' recurrence, or an order made recurring in place);
 // - notAcknowledged: a purchase order its supplier has not acknowledged at its current revision (record#Acknowledgement sets the
 //   part's acknowledgedRevision);
+// - a base of Sales' recurrence (purpose OrpRecurringTemplate) is left out but for onlyRecurring or a Purpose chosen: it is a
+//   schedule, never an order to ship, bill or close, and Find Order's selection refuses it;
 // - quickFilter: the text in the order id, the other party's order id, the external id, or a party's name or id.
 // Marble's own entity finds, no service. CC0 plus patent grant.
 
@@ -148,6 +150,7 @@ function condition(parameters) {
     // not placed yet: a quote's draft, never an accepted quote under change
     if (p.notPlaced === "true") parts.push(cf.makeCondition("placedDate", "is-null", null))
     if (p.onlyRecurring === "true") parts.push(cf.makeCondition("recurCronExpression", "is-not-null", null))
+    else if (!p.orderPurposeEnumId) parts.push(cf.makeCondition("orderPurposeEnumId", "not-equals", "OrpRecurringTemplate", true))
     // not acknowledged at the order's current revision (none yet, or an older one's)
     if (p.notAcknowledged === "true")
         parts.push(

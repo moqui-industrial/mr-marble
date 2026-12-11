@@ -49,13 +49,25 @@ function stateOf(orderHeader, orderParts, kind) {
 
 // Record the supplier's acknowledgement (the header dialog): reference, date, outcome, note, evidence, and a promised date for
 // every product line when one is given; or one line's promise (orderItemSeqId with its promisedDate and promisedQuantity), which
-// keeps the revision's acknowledgement as recorded. Answers the service's result, or null after an error.
+// keeps the revision's acknowledgement as recorded. A line's promise is taken only once the order's current revision is
+// acknowledged: Mantle records a promise alone on an unacknowledged revision as its acceptance, which the supplier never said.
+// Answers the service's result, or null after an error.
 function record(p) {
     const orderId = text(p.orderId)
     const lines = []
     if (!blank(p.orderItemSeqId)) {
         if (blank(p.promisedDate) && blank(p.promisedQuantity)) {
             ec.message.addError("Enter the promised date or quantity")
+            return null
+        }
+        const order = ec.entity.find("mantle.order.OrderHeader").condition("orderId", orderId).one()
+        const part = order ? ec.entity.find("mantle.order.OrderPart").condition("orderId", orderId).list()[0] : null
+        if (
+            !part ||
+            part.acknowledgedRevision == null ||
+            Number(part.acknowledgedRevision) !== Number(order.orderRevision ?? 1)
+        ) {
+            ec.message.addError("Record the supplier's acknowledgement of revision " + (order?.orderRevision ?? 1) + " first")
             return null
         }
         lines.push({

@@ -421,7 +421,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container id="OrderBand" style="m-record-header">
                 <label text="${orderBand.text}" type="h5"/>
                 <label text="Web Order (ecommerce)" condition="orderHeader?.salesChannelEnumId == 'ScWeb'" type="span" style="text-success"/>
-                <label text="Recurring Order: ${recurCronDescription}" condition="recurCronDescription" type="span" style="text-success"/>
+                <label text="Recurring Order: ${recurCronDescription}" condition="recurCronDescription &amp;&amp; !recurrence.row" type="span" style="text-success"/>
                 <label text="${ackState?.text}" condition="ackState?.text" type="span" style="${ackState?.warning ? 'text-warning' : 'text-success'}"/>
                 <label text="Valid ${quoteInfo?.validFromText ?? ''} to ${quoteInfo?.validThruText ?? ''}${quoteInfo?.expired ? ' (expired)' : ''}${quoteCan.standingIssueId ? ' · sent as issue ' + quoteCan.standingIssueId : ''}"
                         condition="isQuote &amp;&amp; quoteInfo" type="span" style="${quoteInfo?.expired ? 'text-negative' : ''}"/>
@@ -469,7 +469,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <!-- the supplier's acknowledgement of the order's revision (§6.3 C): reference, outcome, reason, evidence, and a
-                    promised date for every line; a line's own promise is its row's Promise -->
+                    promised date for every line; once recorded, a line's own promise is its row's Promise -->
                 <container-dialog id="AcknowledgeDialog" button-text="Acknowledgement" shortcut="K" width="700"
                         condition="mayEdit &amp;&amp; ackState?.canRecord">
                     <form-single name="AcknowledgeForm" transition="recordAcknowledgement" focus-field="otherPartyOrderId">
@@ -533,7 +533,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- documents -->
                 <link url="PrintOrder.pdf" text="PDF" shortcut="p"/>
                 <container-dialog id="SendPlacedEmailDialog" button-text="Email" shortcut="l"
-                        condition="mayAct &amp;&amp; !isQuote &amp;&amp; orderHeader.statusId != 'OrderBeingChanged'">
+                        condition="mayAct &amp;&amp; !isQuote &amp;&amp; !recurrence.row &amp;&amp; orderHeader.statusId != 'OrderBeingChanged'">
                     <form-single name="SendPlacedEmailForm" transition="sendOrderStoreEmail">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="forceByType"><default-field><hidden default-value="true"/></default-field></field>
@@ -888,7 +888,8 @@ along with this software (see the LICENSE.md file). If not, see
                     </widgets></section-iterate>
 
                     <!-- a quote's part is the quote's: edited by Edit (update#Quote), its parties set by Mantle, closed by Withdraw -->
-                    <section name="PartActionsSection" condition="!isQuote &amp;&amp; partMayEdit"><widgets>
+                    <!-- a base of Sales' recurrence is only its schedule: no part edits, parties, close or complete -->
+                    <section name="PartActionsSection" condition="!isQuote &amp;&amp; partMayEdit &amp;&amp; !recurrence.row"><widgets>
                     <section name="EditPartSection" condition="orderPartInfo.partEditable"><widgets>
                         <container-dialog id="EditPartDialog" button-text="Edit Part ${orderPart.orderPartSeqId}" width="960">
                             <form-single name="EditPartForm" transition="updateOrderPart" map="orderPart">
@@ -1165,7 +1166,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     parameter-map="{partyId:customerPartyId, paymentMethodTypeEnumId:'PmtCreditCard', orderId:orderId}"/>
                         </box-toolbar><box-body>
                             <label text="OrderDetailPartPaymentIncomplete"
-                                    style="text-danger" type="p" condition="toDecimal(orderPartInfo.paymentsTotal ?? 0).compare(orderPartInfo.orderPart.partTotal ?? 0) &lt; 0"/>
+                                    style="text-danger" type="p" condition="!recurrence.row &amp;&amp; toDecimal(orderPartInfo.paymentsTotal ?? 0).compare(orderPartInfo.orderPart.partTotal ?? 0) &lt; 0"/>
                             <label text="Payments total (${ec.l10n.formatCurrency(orderPartInfo.paymentsTotal ?? 0, orderHeader?.currencyUomId)}) is greater than order part total (${ec.l10n.formatCurrency(orderPartInfo.orderPart.partTotal ?? 0, orderHeader?.currencyUomId)})"
                                     style="text-warning" type="p" condition="toDecimal(orderPartInfo.paymentsTotal ?? 0).compare(orderPartInfo.orderPart.partTotal ?? 0) &gt; 0"/>
                             <!-- Order Part Existing Payment List -->
@@ -1496,10 +1497,10 @@ along with this software (see the LICENSE.md file). If not, see
                     <dynamic-dialog id="ItemDetailDialog_${orderItemSeqId}" button-text="Details" transition="EditItem" width="960"
                             parameter-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
                     <dynamic-dialog id="PromiseDialog_${orderItemSeqId}" button-text="Promise" transition="PromiseItem"
-                            condition="partMayEdit &amp;&amp; ackState?.canRecord &amp;&amp; isProductItemType"
+                            condition="partMayEdit &amp;&amp; ackState?.canRecord &amp;&amp; ackState?.acknowledged &amp;&amp; isProductItemType"
                             parameter-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
                     <dynamic-dialog id="ItemReserveDialog_${orderItemSeqId}" button-text="Reserve" transition="ItemReserve" width="960"
-                            condition="partMayEdit &amp;&amp; isShippable &amp;&amp; orderPartInfo.isVendorInternalOrg &amp;&amp; (orderPartInfo.partEditable || orderPartInfo.orderPart.statusId == 'OrderApproved')"
+                            condition="partMayEdit &amp;&amp; !recurrence.row &amp;&amp; isShippable &amp;&amp; orderPartInfo.isVendorInternalOrg &amp;&amp; (orderPartInfo.partEditable || orderPartInfo.orderPart.statusId == 'OrderApproved')"
                             parameter-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
                     <link url="removeOrderItemReservations" text="Unreserve" link-type="hidden-form"
                             condition="partMayEdit &amp;&amp; reservedQuantity != null &amp;&amp; !toDecimal(reservedQuantity).isZero()"

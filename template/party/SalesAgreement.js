@@ -15,6 +15,29 @@ const SERVICES = "mantle.party.SalesAgreementServices"
 const TYPES = ["AgrSales", "AgrProduct"]
 
 const isSalesType = agreementTypeEnumId => TYPES.includes(agreementTypeEnumId)
+// Who changes an agreement of another type directly: a purchase agreement Buy's (PURCHASE_ORDER_EDIT, Purchasing's), any other
+// type Setup's party administrator (CONTACT_ADMIN); a customer agreement never (Mantle's services, act)
+function mayDirect(agreementTypeEnumId) {
+    if (isSalesType(agreementTypeEnumId)) return false
+    if (agreementTypeEnumId === "AgrPurchase") return ec.user.hasPermission("PURCHASE_ORDER_EDIT")
+    return ec.user.hasPermission("CONTACT_ADMIN")
+}
+// The types New Agreement offers: under Customer the customer agreements alone; elsewhere each type the user may make (a
+// customer agreement with SALES_AGREEMENT_EDIT, Mantle checking it again, another by mayDirect)
+function typeOptions(customerOnly) {
+    return Array.from(
+        ec.entity
+            .find("moqui.basic.Enumeration")
+            .condition("enumTypeId", "AgreementType")
+            .orderBy("sequenceNum,description")
+            .useCache(true)
+            .list()
+    )
+        .filter(row =>
+            isSalesType(row.enumId) ? ec.user.hasPermission("SALES_AGREEMENT_EDIT") : !customerOnly && mayDirect(row.enumId)
+        )
+        .map(row => ({key: row.enumId, text: row.description || row.enumId}))
+}
 
 // The agreement as get#SalesAgreement answers it for the user ({agreement, activationIssues, parties, terms, items, ...}), or
 // null: not a customer agreement, or one the user may not see (another organization's, no Sales read). A refusal is not the
@@ -52,10 +75,49 @@ function band(found) {
         .join(" · ")
 }
 
+// The parties an agreement takes, as Mantle admits them (SalesAgreements.js partyAdmitted): the customer and its current
+// contacts (the customer's side, a signer), the organization and the people working for it; each {key, text}, the customer's
+// side first
+function partyOptions(found) {
+    const a = found?.agreement
+    if (!a) return []
+    const current = (condition, types) =>
+        Array.from(
+            ec.entity
+                .find("mantle.party.PartyRelationship")
+                .condition(condition)
+                .condition("relationshipTypeEnumId", "in", types)
+                .conditionDate("fromDate", "thruDate", ec.user.nowTimestamp)
+                .limit(100)
+                .list()
+        ).map(row => row.fromPartyId)
+    const ids = []
+    const add = (partyId, side) => {
+        if (partyId && !ids.some(entry => entry.partyId === partyId)) ids.push({partyId, side})
+    }
+    if (a.customerPartyId) {
+        add(a.customerPartyId, "Customer")
+        for (const partyId of current({toPartyId: a.customerPartyId}, ["PrtContact"])) add(partyId, "Customer")
+    }
+    add(a.organizationPartyId, "Seller")
+    for (const partyId of current({toPartyId: a.organizationPartyId}, ["PrtEmployee", "PrtAgent"])) add(partyId, "Seller")
+    return ids.map(({partyId, side}) => {
+        const detail = ec.entity.find("mantle.party.PartyDetail").condition("partyId", partyId).useCache(true).one()
+        return {
+            key: partyId,
+            text: (detail ? ec.resource.expand("PartyNameTemplate", "", detail) : partyId) + " · " + ec.l10n.localize(side)
+        }
+    })
+}
+
 // New agreement (Find Agreement): a customer agreement through create#SalesAgreement, as a draft of the organization with the
 // party as its customer; any other type through the entity's create, as before. Answers the new id, or null after an error.
 function create(p) {
     if (!isSalesType(text(p.agreementTypeEnumId))) {
+        if (!mayDirect(text(p.agreementTypeEnumId))) {
+            ec.message.addError("You may not make an agreement of type " + (p.agreementTypeEnumId || "none"))
+            return null
+        }
         const out = service("create#mantle.party.agreement.Agreement", Object.assign({}, p))
         return failed() ? null : out.agreementId
     }
@@ -84,6 +146,10 @@ function direct(serviceName, p) {
         ec.message.addError("Agreement " + agreement.agreementId + " is a customer agreement: change it with its own actions")
         return null
     }
+    if (!mayDirect(agreement.agreementTypeEnumId)) {
+        ec.message.addError("You may not change agreement " + agreement.agreementId)
+        return null
+    }
     return service(serviceName, Object.assign({}, p))
 }
 
@@ -98,8 +164,12 @@ function content(serviceName, p) {
         ec.message.addError("Agreement " + (p.agreementId || "") + " not found")
         return null
     }
-    if (isSalesType(agreement.agreementTypeEnumId) && !of(agreement)?.agreement?.canEdit) {
-        ec.message.addError("Agreement " + agreement.agreementId + " is a customer agreement you may not change")
+    if (
+        isSalesType(agreement.agreementTypeEnumId)
+            ? !of(agreement)?.agreement?.canEdit
+            : !mayDirect(agreement.agreementTypeEnumId)
+    ) {
+        ec.message.addError("You may not change agreement " + agreement.agreementId)
         return null
     }
     return service(serviceName, Object.assign({}, p))
@@ -195,4 +265,4 @@ function act(verb, p) {
     return out
 }
 
-;({TYPES, isSalesType, of, band, create, direct, content, act})
+;({TYPES, isSalesType, mayDirect, typeOptions, partyOptions, of, band, create, direct, content, act})

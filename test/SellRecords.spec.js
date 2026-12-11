@@ -17,6 +17,9 @@ const SOURCE = "SPEC_RSA_SO"
 const PURCHASE = "SPEC_RSA_PO"
 const UNACKED = "SPEC_RSA_PO2"
 const OTHER_BASE = "SPEC_RSA_OBASE"
+const NO_PURPOSE = "SPEC_RSA_NP"
+const CONTACT = "SPEC_RSA_CONTACT"
+const PURCHASE_AGREEMENT = "SPEC_RSA_PAGR"
 // a Sales reader of the seller only, who keeps no recurrence, agreement or purchase order
 const VIEWER = "SPEC_RSA_VIEWER"
 
@@ -119,6 +122,23 @@ spec({
             recurCronExpression: "0 0 6 1 * ?",
             recurRevision: 1
         })
+        // an approved sale with no purpose (as made before D10), a contact of the customer, a purchase agreement
+        order(NO_PURPOSE, "OrderApproved", SELLER, CUSTOMER, {placedDate: ec.user.nowTimestamp})
+        make("mantle.party.Party", {partyId: CONTACT, partyTypeEnumId: "PtyPerson"})
+        make("mantle.party.Person", {partyId: CONTACT, firstName: "Rsaspec", lastName: "Contact"})
+        make("mantle.party.PartyRelationship", {
+            fromPartyId: CONTACT,
+            toPartyId: CUSTOMER,
+            relationshipTypeEnumId: "PrtContact",
+            fromDate: 0
+        })
+        make("mantle.party.agreement.Agreement", {
+            agreementId: PURCHASE_AGREEMENT,
+            agreementTypeEnumId: "AgrPurchase",
+            organizationPartyId: SELLER,
+            otherPartyId: CUSTOMER,
+            description: "RSASPEC purchase agreement"
+        })
         make("moqui.security.UserGroup", {userGroupId: VIEWER, description: "Sell records spec viewer"})
         for (const userPermissionId of ["SALES_VIEW", "SALES_TEAM_VIEW"])
             make("moqui.security.UserGroupPermission", {userGroupId: VIEWER, userPermissionId, fromDate: 0})
@@ -197,6 +217,28 @@ feature(
                 orderId: base.orderId,
                 recurCronExpression: "0 0 2 ? * MON"
             })
+            // nor on an approved sale with no purpose, which Mantle would read as a base
+            const noPurpose = post("apps/marble/Order/OrderDetail/updateOrderRecur", {
+                orderId: NO_PURPOSE,
+                recurCronExpression: "0 0 2 ? * MON",
+                recurAutoInvoice: "Y"
+            })
+            // Find Order leaves the base out of its list, and its selection refuses to close it
+            const listed = sys(() =>
+                ec.entity
+                    .find("mantle.order.OrderPartFindView")
+                    .condition(ec.resource.script("component://mr-marble/template/order/OrderQueues.js").condition({}))
+                    .condition("orderId", "in", [base.orderId, SOURCE])
+                    .selectField("orderId")
+                    .distinct(true)
+                    .list()
+                    .map(row => row.orderId)
+            )
+            const closed = post("apps/marble/Order/FindOrder/actOnSelected", {
+                selectedOrderParts: base.orderId + ":01",
+                selectedAction: "close",
+                operationKey: "RSASPEC-C1"
+            })
             const queued = sys(() =>
                 ec.resource
                     .script("component://mr-marble/template/order/OrderQueues.js")
@@ -227,6 +269,9 @@ feature(
                 ended,
                 endedRow,
                 inPlace,
+                noPurpose,
+                listed,
+                closed,
                 queued
             }
         },
@@ -251,6 +296,9 @@ feature(
             ended,
             endedRow,
             inPlace,
+            noPurpose,
+            listed,
+            closed,
             queued
         }) {
             // a sale is made recurring through Mantle, a purchase order keeps Marble's own schedule
@@ -271,6 +319,9 @@ feature(
             ended.errors == "" && endedRow.state == "ended" && !endedRow.canEnd
             queued.includes(base.orderId) && !queued.includes(SOURCE)
             inPlace.errors.includes("recurring order of Sales") && header(base.orderId).recurCronExpression == "0 0 6 1 * ?"
+            noPurpose.errors.includes("make it recurring with Recurring") && header(NO_PURPOSE).recurCronExpression == null
+            listed == [SOURCE]
+            closed.messages.includes("a recurring order") && header(base.orderId).statusId == "OrderApproved"
         }
     }
 )
@@ -299,6 +350,13 @@ feature("a purchase order's acknowledgement and a line's promise go through reco
                 .map(row => row.orderId)
                 .sort()
         )
+        // a line's promise before the revision is acknowledged: refused (Mantle would record it as accepted)
+        const early = post("apps/marble/Order/OrderDetail/PromiseItem/recordPromise", {
+            orderId: UNACKED,
+            orderItemSeqId: "01",
+            orderRevision: String(header(UNACKED).orderRevision),
+            promisedQuantity: "1"
+        })
         const recorded = ack({
             acknowledgementEnumId: "PakAccepted",
             otherPartyOrderId: "RSA-SO-77",
@@ -337,10 +395,13 @@ feature("a purchase order's acknowledgement and a line's promise go through reco
             part,
             state,
             revision,
+            early,
             lines: rows("mantle.order.OrderItem", {orderId: PURCHASE})
         }
     },
-    then({viewer, noReason, stale, before, recorded, promise, after, part, state, revision, lines}) {
+    then({viewer, noReason, stale, before, recorded, promise, after, part, state, revision, early, lines}) {
+        early.errors.includes("acknowledgement of revision") &&
+            one("mantle.order.OrderPart", {orderId: UNACKED}).acknowledgedRevision == null
         viewer.errors.includes("PERMISSION_DENIED")
         noReason.errors.includes("REASON_REQUIRED")
         stale.errors.includes("SUPERSEDED_REVISION")
@@ -388,7 +449,20 @@ feature("a customer agreement is made, completed, activated, renewed and ended t
         const renewal = rows("mantle.party.agreement.AgreementAssoc", {agreementId, agreementAssocTypeEnumId: "AatRenewal"})[0]
         const endNoReason = act("endAgreement", {})
         const ended = act("endAgreement", {reason: "Replaced"})
+        // a purchase agreement is not Sell's (nor the reader's): no direct edit, no New of its type
+        const purchaseEdit = viewerPost(at + "EditAgreement/updateAgreement", {
+            agreementId: PURCHASE_AGREEMENT,
+            description: "RSASPEC changed"
+        })
+        const purchaseNew = viewerPost(at + "FindAgreement/createAgreement", {
+            partyId: CUSTOMER,
+            agreementTypeEnumId: "AgrPurchase",
+            organizationPartyId: SELLER,
+            description: "RSASPEC new purchase"
+        })
         return {
+            purchaseEdit,
+            purchaseNew,
             created,
             agreement,
             tooSoon,
@@ -408,6 +482,8 @@ feature("a customer agreement is made, completed, activated, renewed and ended t
         }
     },
     then({
+        purchaseEdit,
+        purchaseNew,
         created,
         agreement,
         tooSoon,
@@ -432,6 +508,12 @@ feature("a customer agreement is made, completed, activated, renewed and ended t
             page.output.includes("Attach the signed agreement") &&
             page.output.includes("Activate")
         page.output.includes("Rsaspec service") && !page.output.includes("Add Settlement Term")
+        // the parties Add party offers: the customer's contact among them
+        page.output.includes("Rsaspec Contact")
+        purchaseEdit.errors.includes("may not change") &&
+            one("mantle.party.agreement.Agreement", {agreementId: PURCHASE_AGREEMENT}).description == "RSASPEC purchase agreement"
+        purchaseNew.errors.includes("may not make") &&
+            rows("mantle.party.agreement.Agreement", {description: "RSASPEC new purchase"}).length == 0
         direct.errors.includes("customer agreement")
         activated.errors == "" && active.statusId == "AgmStActive"
         viewerEnd.errors.includes("PERMISSION_DENIED")
