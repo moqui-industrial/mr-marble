@@ -37,9 +37,15 @@ const viewed = id =>
                 .one()?.viewedDate != null
     )
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         if (sys(() => ec.entity.find("moqui.security.UserAccount").condition("userId", ME).one())) return
         for (const userId of [ME, OTHER]) {
             make("mantle.party.Party", {partyId: userId, partyTypeEnumId: "PtyPerson"})
@@ -72,13 +78,13 @@ spec({
         }
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     }
 })
 
 feature("the selection marks the user's own rows read, Mark all read leaves an approval waiting, Refuse and Approve decide it", {
     when() {
-        login(ME.toLowerCase())
+        signIn(ME.toLowerCase())
         const wasDisabled = ec.artifactExecution.authzDisabled()
         ec.artifactExecution.enableAuthz()
         const post = (transition, parameters) => {
@@ -101,7 +107,7 @@ feature("the selection marks the user's own rows read, Mark all read leaves an a
             return {selected, afterSelected, all, afterAll, refused, approved, decided: ["SPEC_MN_3", "SPEC_MN_4"].map(viewed)}
         } finally {
             if (wasDisabled) ec.artifactExecution.disableAuthz()
-            login("john.doe")
+            signIn("john.doe")
         }
     },
     then({selected, afterSelected, all, afterAll, refused, approved, decided}) {

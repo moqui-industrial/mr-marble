@@ -41,9 +41,15 @@ function person(partyId) {
         currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394", passwordHashType: "SHA", emailAddress: partyId.toLowerCase() + "@example.com"})
 }
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         if (one("mantle.party.Party", {partyId: ME})) return
         person(ME)
         person(OTHER)
@@ -65,13 +71,13 @@ spec({
             statusId: "InvoiceIncoming", currencyUomId: "USD", description: "theirs"})
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     }
 })
 
 feature("a post naming another party's records changes none of them", {
     when() {
-        login(ME.toLowerCase())
+        signIn(ME.toLowerCase())
         const removed = request("apps/my/User/ContactInfo/removeContactInfo", {partyId: OTHER, contactMechId: ids.email}, "post")
         const stored = request("apps/my/User/ContactInfo/UpdateContactInfo/storeContactInfo", {partyId: OTHER,
             emailContactMechId: ids.email, emailContactMechPurposeId: "EmailPrimary", emailAddress: "spec.stolen@example.com"}, "post")
@@ -112,7 +118,7 @@ feature("a post naming another party's records changes none of them", {
 
 feature("another party's message and request content are not shown", {
     when() {
-        login(ME.toLowerCase())
+        signIn(ME.toLowerCase())
         const message = request("apps/my/User/Messages/EditMessage", {communicationEventId: ids.message}, null)
         const download = request("apps/my/User/Request/EditRequest/downloadContent", {requestId: ids.myRequest, requestContentId: ids.content}, null)
         return {message, download}
@@ -140,7 +146,7 @@ feature("an event the user organizes opens in EventDetail; another party's event
                     statusId: "WeaaAssigned"})
             }
         })
-        login(ME.toLowerCase())
+        signIn(ME.toLowerCase())
         const mine = request("apps/my/User/Calendar/EventDetail", {workEffortId: "SPEC_MAR_EVT_ME"}, null)
         const theirs = request("apps/my/User/Calendar/EventDetail", {workEffortId: "SPEC_MAR_EVT_OTHER"}, null)
         const renamed = request("apps/my/User/Calendar/EventDetail/updateEvent", {workEffortId: "SPEC_MAR_EVT_OTHER", workEffortName: "stolen"}, "post")
@@ -174,10 +180,10 @@ feature("a confidential issue's task is not in My Tasks or Task Detail for a non
             make("mantle.smithy.SmithyIssue", {repositoryId, issueNumber: 1, workEffortId: task, confidential: "Y", reporterPartyId: OTHER})
             make("mantle.work.effort.WorkEffortParty", {workEffortId: task, partyId: ME, roleTypeId: "Assignee", statusId: "WeptAssigned", fromDate: 0})
         })
-        login(ME.toLowerCase())
+        signIn(ME.toLowerCase())
         const list = request("apps/my/User/Task/MyTasks", {}, null)
         const detail = request("apps/my/User/Task/TaskDetail", {workEffortId: task}, null)
-        login("john.doe")
+        signIn("john.doe")
         return {list, detail}
     },
     then({list, detail}) {
@@ -197,11 +203,11 @@ feature("My Requests lists the user's own requests and no HR case", {
                 requestName: "Spec HR case"})
             make("mantle.request.RequestParty", {requestId: "SPEC_MAR_REQ_HR", partyId: ME, roleTypeId: "Customer", fromDate: 0})
         }
-        login(ME.toLowerCase())
+        signIn(ME.toLowerCase())
         try {
             return request("apps/my/User/Request/MyRequests", {}, null)
         } finally {
-            login("john.doe")
+            signIn("john.doe")
         }
     },
     then({errors, output}) {

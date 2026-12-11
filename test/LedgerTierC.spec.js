@@ -13,7 +13,7 @@ let f, ledgerUser, posted, draft, budgetId, invoiceId
 
 // a transition or screen of Marble's as the user, artifact authorization off (the rules are Mantle's, by permission)
 function render(username, path, parameters, method = "post", mode = null) {
-    login(username)
+    signIn(username)
     const wasDisabled = ec.artifactExecution.disableAuthz()
     try {
         let test = ec.screen.makeTest().rootScreen(webroot)
@@ -30,7 +30,7 @@ function render(username, path, parameters, method = "post", mode = null) {
         }
     } finally {
         if (!wasDisabled) ec.artifactExecution.enableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 const one = (entity, key) => settle().lib.one(entity, key)
@@ -40,16 +40,22 @@ const parameterOf = (location, name) =>
 const dayText = days => ec.l10n.format(new Date(Date.now() + days * 86400000), "yyyy-MM-dd")
 const rendered = page => !page.output.includes("Error rendering") && !page.output.includes("Exception in render")
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         ec.artifactExecution.disableAuthz()
         const call = settle().call
         f = settle().fixtures("SPEC_LTC")
         // a member of Marble's Money group: GL posting, finance administration, budgets
         ledgerUser = settle().user(f, "LEDGER", [])
         call("create#moqui.security.UserGroupMember", {userId: ledgerUser, userGroupId: "MarbleErpMoney", fromDate: 0})
-        login(ledgerUser)
+        signIn(ledgerUser)
         const journal = name => p => call("mantle.ledger.JournalServices." + name, Object.assign({organizationPartyId: f.org}, p))
         const entry = description => {
             const acctgTransId = journal("store#DraftEntry")({transactionDate: f.timestamp, description}).acctgTransId
@@ -83,18 +89,18 @@ spec({
         }).budgetId
         call("mantle.other.BudgetServices.store#BudgetItem", {budgetId, glAccountId: "412000000", amount: 500})
         // a customer invoice, posted to receivables (the partner ledger)
-        login(f.users.ar)
+        signIn(f.users.ar)
         invoiceId = settle().invoice(f, "30")
-        login("john.doe")
+        signIn("john.doe")
     },
     setup() {
         ec.artifactExecution.disableAuthz()
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     },
     cleanupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         settle().base.cleanupLocks(f.org)
     }
 })
@@ -294,7 +300,7 @@ feature("GL Accounts' Add lists the assignable accounts and resumes an ended ass
         const choices = term => render(ledgerUser, "OrgSettings/GlAccounts/assignableGlAccounts", {partyId: f.org, term}, "get")
         // 412000000's assignment requires a facility, then ends
         const key = {glAccountId: "412000000", organizationPartyId: f.org}
-        login(ledgerUser)
+        signIn(ledgerUser)
         call(
             "mantle.ledger.AccountServices.store#Assignment",
             Object.assign({}, key, {
@@ -304,7 +310,7 @@ feature("GL Accounts' Add lists the assignable accounts and resumes an ended ass
                 lastUpdatedStamp: stamp(one("mantle.ledger.account.GlAccountOrganization", key))
             })
         )
-        login("john.doe")
+        signIn("john.doe")
         const resumed = render(ledgerUser, "OrgSettings/GlAccounts/createGlAccountOrganization", {
             partyId: f.org,
             organizationPartyId: f.org,

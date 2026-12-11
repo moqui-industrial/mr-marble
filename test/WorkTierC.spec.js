@@ -48,7 +48,7 @@ function act(path, parameters) {
 // as a user with authorization on; the user before comes back after, so a call nested in another user's is that user's again
 function asUser(userId, run) {
     const before = ec.user.username || "john.doe"
-    login(userId.toLowerCase())
+    signIn(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -56,7 +56,7 @@ function asUser(userId, run) {
     } finally {
         ec.message.clearAll()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login(before)
+        signIn(before)
     }
 }
 function person(partyId, userGroupId, orgId) {
@@ -80,9 +80,15 @@ function person(partyId, userGroupId, orgId) {
     })
 }
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         sys(() => {
             for (const [partyId, name, roleTypeId] of [
                 [ORG, "Wt Spec Org", "OrgInternal"],

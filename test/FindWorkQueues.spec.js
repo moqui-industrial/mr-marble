@@ -48,7 +48,7 @@ function act(path, parameters) {
 }
 // as a spec user (the MarbleErpStock or MarbleErpMoney one), with artifact authorization on
 function asUser(userId, run) {
-    login(userId.toLowerCase())
+    signIn(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -56,7 +56,7 @@ function asUser(userId, run) {
     } finally {
         ec.message.clearAll()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 // the spec records a queue finds (makeFind() the queue's find), sorted
@@ -108,9 +108,15 @@ const TASKS = {
 }
 const TASK_IDS = Object.values(TASKS).map(row => row[0])
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         for (const [partyId, name, roleTypeId] of [
             [ORG, "Fwq Spec Org", "OrgInternal"],
             [OTHER_ORG, "Fwq Spec Other Org", "OrgInternal"],
@@ -267,7 +273,7 @@ spec({
             })
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     }
 })
 
@@ -299,13 +305,13 @@ feature("each shipment queue finds its shipments, and each task queue its tasks,
         for (const queue of shipments.shipment.queues)
             shipped[queue.id] = found(() => shipments.shipmentFind(queue.id), "shipmentId", SHIPMENT_IDS)
         // as the worker, whose task is "mine"
-        login(WORKER.toLowerCase())
+        signIn(WORKER.toLowerCase())
         const tasked = {}
         try {
             for (const queue of tasks.QUEUES)
                 tasked[queue.id] = found(() => tasks.taskFind(queue.id, null), "workEffortId", TASK_IDS)
         } finally {
-            login("john.doe")
+            signIn("john.doe")
         }
         return {shipped, tasked}
     },

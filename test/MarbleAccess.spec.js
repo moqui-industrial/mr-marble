@@ -53,7 +53,7 @@ const ids = (entity, field, conditions) =>
     )
 // run as the user with artifact authorization on
 function asUser(userId, run) {
-    login(userId.toLowerCase())
+    signIn(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -61,7 +61,7 @@ function asUser(userId, run) {
     } finally {
         ec.message.clearErrors()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 // an html render of a path under the app root: its status, errors and output
@@ -88,9 +88,15 @@ const permitted = name => ec.artifactExecution.isPermitted(area(name), "AT_XML_S
 // Employees is Party's Find Party, for Setup and not for Stock (or Work)
 const linkShown = name => ec.resource.script("component://mr-marble/template/basic/AreaAccess.js").area(name)
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         for (const [userId, userGroupId] of [
             [FULL, "MarbleErpFull"],
             [LEGACY, "MarbleErpAdmin"],
@@ -175,7 +181,7 @@ spec({
         })
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     }
 })
 

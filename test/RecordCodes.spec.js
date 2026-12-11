@@ -32,7 +32,7 @@ const make = (entity, values) =>
             .call()
     )
 function asSell(run) {
-    login(SELL.toLowerCase())
+    signIn(SELL.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -40,7 +40,7 @@ function asSell(run) {
     } finally {
         ec.message.clearErrors()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 // the urls of Marble's palette group for the text, or null when the group is not in the answer
@@ -64,9 +64,15 @@ const order = (orderId, vendorPartyId, customerPartyId) => {
     make("mantle.order.OrderPart", {orderId, orderPartSeqId: "01", vendorPartyId, customerPartyId, statusId: "OrderPlaced"})
 }
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         make("mantle.party.Party", {partyId: SELL, partyTypeEnumId: "PtyPerson"})
         make("mantle.party.Person", {partyId: SELL, firstName: "Spec", lastName: "Seller"})
         make("moqui.security.UserAccount", {
@@ -112,7 +118,7 @@ spec({
         })
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     }
 })
 

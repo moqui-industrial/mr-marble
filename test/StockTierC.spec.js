@@ -52,7 +52,7 @@ const quantity = value => Number(String(value ?? 0))
 const day = value => ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js").calendarDateText(value)
 // as a user with artifact authorization on
 function asUser(userId, run) {
-    login(userId.toLowerCase())
+    signIn(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -60,7 +60,7 @@ function asUser(userId, run) {
     } finally {
         ec.message.clearErrors()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 // a post to a transition under the app: its errors ("" when it succeeds) and its messages
@@ -156,9 +156,15 @@ function stock(assetId, ownerPartyId, facilityId, more = {}) {
     )
 }
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         system(() => {
             organization(ORG, FACILITY)
             organization(OTHER, OTHER_FACILITY)
@@ -578,7 +584,7 @@ feature("a transfer is made, a line sent and shipped short, then received; anoth
                 operationKey: "spec-st3-tr-2"
             }
             const outsider = asUser(OTHER_STOCK, () => post("Shipment/ShipmentDetail/sendTransferLine", send))
-            login(STOCK.toLowerCase())
+            signIn(STOCK.toLowerCase())
             const sent = postMessages("Shipment/ShipmentDetail/sendTransferLine", send)
             // the second line was not sent: shipping needs Ship short
             const outstanding = post("Shipment/ShipmentDetail/shipTransfer", {shipmentId, operationKey: "spec-st3-tr-3"})
@@ -647,7 +653,7 @@ feature("New Equipment is registered for the user's organization only, and moved
             const equipment = one("mantle.product.asset.Asset", {serialNumber: "ST3-LIFT-1"})
             const move = {assetId: equipment?.assetId, toFacilityId: "SPEC_ST3_FAC2", toLocationSeqId: "PICK1"}
             const outsider = asUser(OTHER_STOCK, () => post("Asset/Asset/MoveAsset/moveEquipment", move))
-            login(STOCK.toLowerCase())
+            signIn(STOCK.toLowerCase())
             const moved = post("Asset/Asset/MoveAsset/moveEquipment", move)
             return {
                 foreign,

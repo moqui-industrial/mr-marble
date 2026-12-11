@@ -39,14 +39,14 @@ function makeUser(userId, permissions, artifactGroups) {
 }
 // run as the user with artifact authorization on, as a browser request is
 function as(userId, run) {
-    login(userId.toLowerCase())
+    signIn(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
         return run()
     } finally {
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 function render(path, parameters) {
@@ -68,10 +68,16 @@ function decision() {
 const duplicatesOf = partyId =>
     Object.keys(sys(() => ec.service.sync().name("mantle.party.DuplicateServices.find#PartyDuplicates").parameters({partyId}).call()).matchingInfoByPartyId || {})
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     stepwise: true,
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         makeUser(PLAIN, [], ["MarbleErpApp", "SimpleScreensParty"])
         makeUser(ADMIN, ["CONTACT_ADMIN"], ["MarbleErpApp", "SimpleScreensParty", "SimpleScreensCustomer", "SimpleScreensSupplier"])
         // two people of one name and one email, so find#PartyDuplicates matches them; the first has a passport
@@ -84,7 +90,7 @@ spec({
         make("mantle.party.PartyIdentification", {partyId: PA, partyIdTypeEnumId: "PtidPassport", idValue: PASSPORT})
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     }
 })
 

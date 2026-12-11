@@ -96,6 +96,9 @@ The regression suite (`test/`):
 Tests disable authz around features, but for `MarbleAccess`, `RecordCodes` and `ListAccess`, which check it. Passing does not establish production
 authorization, organization isolation, CSRF enforcement, every browser interaction or physical printing.
 
+A spec switches users with its own `signIn` (`ec.user.internalLoginUser`), not the testkit's `login`, which checks the
+password and writes the login history on each call (16 ms or more).
+
 ## Client specs
 
 `test/client/` holds specs that run outside the server against a running one, in headless Chromium

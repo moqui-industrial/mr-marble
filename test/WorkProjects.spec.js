@@ -45,7 +45,7 @@ function act(path, parameters) {
     return {errors, messages, text: out.output || ""}
 }
 function asUser(userId, run) {
-    login(userId.toLowerCase())
+    signIn(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -53,13 +53,19 @@ function asUser(userId, run) {
     } finally {
         ec.message.clearAll()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
+}
+
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
 }
 
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         for (const [partyId, name, roleTypeId] of [
             [ORG, "Wp Spec Org", "OrgInternal"],
             [OTHER_ORG, "Wp Spec Other Org", "OrgInternal"],
@@ -139,7 +145,7 @@ spec({
             })
     },
     cleanupSpec() {
-        login("john.doe")
+        signIn("john.doe")
     }
 })
 
@@ -309,7 +315,7 @@ feature("Party Time lists a person's time through find#TimeEntries with its head
             hours: 1,
             comments: "Wp spec hour of no client"
         })
-        login(WORK.toLowerCase())
+        signIn(WORK.toLowerCase())
         try {
             // the one render: the employer filter leaves the entry of no client out
             const page = sys(() =>
@@ -323,7 +329,7 @@ feature("Party Time lists a person's time through find#TimeEntries with its head
             return {page}
         } finally {
             ec.message.clearAll()
-            login("john.doe")
+            signIn("john.doe")
         }
     },
     then({page}) {
