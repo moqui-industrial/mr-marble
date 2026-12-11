@@ -36,28 +36,23 @@ along with this software (see the LICENSE.md file). If not, see
                         defaultSalesChannelEnumId:defaultSalesChannelEnumId, autoApproveDelay:autoApproveDelay,
                         taxGatewayConfigId:taxGatewayConfigId, requireCustomerRole:requireCustomerRole,
                         defaultDisablePromotions:defaultDisablePromotions, defaultDisableShippingCalc:defaultDisableShippingCalc,
-                        defaultDisableTaxCalc:defaultDisableTaxCalc, storeDomain:storeDomain, changeReason:changeReason}"/>
+                        defaultDisableTaxCalc:defaultDisableTaxCalc, storeDomain:storeDomain,
+                        markupOrderShipLabels:markupOrderShipLabels, markupShipmentShipLabels:markupShipmentShipLabels,
+                        shipmentAnyCarrierMethod:shipmentAnyCarrierMethod, insurancePackageThreshold:insurancePackageThreshold,
+                        profileUrlPath:profileUrlPath, wikiSpaceId:wikiSpaceId, systemMessageRemoteId:systemMessageRemoteId,
+                        changeReason:changeReason}"/>
             <!-- the fields that changed, a Y/N field's empty read as N -->
             <script><![CDATA[
                 const text = (value, yesNo) => value == null || value === '' ? (yesNo ? 'N' : '') : String(value)
                 const changed = (names, yesNo = []) => names.some((name) =>
                     context.get(name) != null && text(context.get(name), yesNo.includes(name)) !== text(storeBefore?.[name], yesNo.includes(name)))
                 reservationChanged = changed(['inventoryFacilityId', 'reservationAutoEnumId', 'requireInventory'], ['requireInventory'])
-                otherChanged = changed(['markupOrderShipLabels', 'markupShipmentShipLabels', 'shipmentAnyCarrierMethod', 'insurancePackageThreshold',
-                    'profileUrlPath', 'wikiSpaceId', 'systemMessageRemoteId'], ['markupOrderShipLabels', 'markupShipmentShipLabels', 'shipmentAnyCarrierMethod'])
             ]]></script>
             <if condition="reservationChanged">
                 <service-call name="mantle.facility.WarehousePolicyServices.update#StoreReservation"
                         in-map="{productStoreId:productStoreId, inventoryFacilityId:inventoryFacilityId || null,
                             reservationAutoEnumId:reservationAutoEnumId || null, requireInventory:requireInventory || null,
                             changeReason:changeReason}"/></if>
-            <!-- plain configuration with no Mantle service: labels, insurance, the profile path, the wiki space, the remote -->
-            <if condition="otherChanged">
-                <service-call name="update#mantle.product.store.ProductStore"
-                        in-map="{productStoreId:productStoreId, markupOrderShipLabels:markupOrderShipLabels,
-                            markupShipmentShipLabels:markupShipmentShipLabels, shipmentAnyCarrierMethod:shipmentAnyCarrierMethod,
-                            insurancePackageThreshold:insurancePackageThreshold, profileUrlPath:profileUrlPath, wikiSpaceId:wikiSpaceId,
-                            systemMessageRemoteId:systemMessageRemoteId}"/></if>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="cloneProductStore"><service-call name="mantle.product.StoreServices.clone#ProductStore"/>

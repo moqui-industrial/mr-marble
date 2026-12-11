@@ -23,14 +23,18 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
-    <!-- An association, kept for every type (MR-Upgrade §3). A substitute or spare part goes through Mantle's catalog row
-        writer (the products readable, not itself) and a pick assembly's component through its kit writer (no cycle); Mantle
-        has no service for the other types, which are written directly. endNow ends the row now. -->
+    <!-- An association, kept for every type (MR-Upgrade §3). A substitute, a spare part or a merchandising relation
+        (accessory, add-on, cross-, up- and down-sell, requires, incompatible and the like) goes through Mantle's catalog row
+        writer (the products readable, not itself) and a pick assembly's component through its kit writer (no cycle). The
+        structural types (a variant, a BOM, packaging, a configuration, the manufacturing links) have editors of their own in
+        Mantle (the variant builder, the BOM screens, packaging) and are still written directly here. endNow ends the row now. -->
     <transition name="storeProductAssoc">
         <actions>
             <set field="ending" from="endNow == 'Y'"/>
             <entity-find-one entity-name="mantle.product.Product" value-field="fromProduct"/>
-            <if condition="['PatEquivalent', 'PatReplacement', 'PatSparePart'].includes(productAssocTypeEnumId)"><then>
+            <if condition="['PatEquivalent', 'PatReplacement', 'PatSparePart', 'PatAccessory', 'PatAddOn', 'PatAlsoBought', 'PatCrossSell',
+                    'PatDownSell', 'PatUpsell', 'PatIncompatible', 'PatRequires', 'PatRefurbished', 'PatRepairService',
+                    'PatRevision'].includes(productAssocTypeEnumId)"><then>
                 <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                         in-map="{kind:'association', operation:(ending ? 'expire' : null), productId:productId, toProductId:toProductId,
                             productAssocTypeEnumId:productAssocTypeEnumId, fromDate:fromDate, quantity:quantity, sequenceNum:sequenceNum}"/>

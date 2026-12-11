@@ -2,8 +2,9 @@
 // ADMIN, sees the category tree (each place of a category, a category under two parents twice) and moves one place with
 // the other kept, is refused a move that makes a cycle, ends an edge, and deletes an unused category from Edit Category
 // while a used one is refused; previews a product's variant combinations and makes the chosen one, whose id the builder
-// then shows. The rules are Mantle's (mr-mantle test/product/CategoryTree, ProductVariants, VariantAccess); this checks the
-// screens' wiring. Artifact authorization is on for the user's requests.
+// then shows; generates a product's SKU by its organization's policy and removes it and a unit dimension through Mantle.
+// The rules are Mantle's (mr-mantle test/product/CategoryTree, ProductVariants, VariantAccess); this checks the
+// screens' wiring (mr-mantle CatalogRowRemovals for the removals). Artifact authorization is on for the user's requests.
 // Run: ./moq test mr-marble --spec CatalogTierC
 const webroot = "component://webroot/screen/webroot.xml"
 const ORG = "SPEC_CTC_ORG",
@@ -107,6 +108,32 @@ spec({
                     parentProductCategoryId: "SPEC_CTC_" + parent,
                     fromDate: since
                 })
+            // a product whose SKUs the organization's policy makes ("SP-" and the id), with a unit dimension
+            make("mantle.product.Product", {
+                productId: "SPEC_CTC_PART",
+                productName: "Spec part",
+                productTypeEnumId: "PtAsset",
+                amountUomId: "OTH_ea",
+                ownerPartyId: ORG
+            })
+            make("mantle.product.ProductIdentifierPolicy", {
+                productIdentifierPolicyId: "SPEC_CTC_SKU",
+                organizationPartyId: ORG,
+                productIdTypeEnumId: "PidtSku",
+                fromDate: since,
+                enabled: "Y",
+                format: "Code128",
+                uniquenessScope: "global",
+                generationRule: "internal",
+                prefix: "SP-"
+            })
+            make("mantle.product.ProductUomDimension", {
+                productUomDimensionId: "SPEC_CTC_DIM",
+                productId: "SPEC_CTC_PART",
+                uomDimensionTypeId: "Weight",
+                value: 2,
+                uomId: "WT_kg"
+            })
             // a virtual product with two selectable sizes
             make("mantle.product.Product", {
                 productId: "SPEC_CTC_TEE",
@@ -221,5 +248,49 @@ feature("the variant builder previews the combinations and makes the chosen one,
         page.output.includes("Variants of SPEC_CTC_TEE")
         page.output.includes("SPEC_CTC_TEE_S")
         page.output.includes("Make variants")
+    }
+})
+
+feature("Edit Product generates an identifier by the policy, and removes it and a unit dimension through Mantle", {
+    when() {
+        return asSetup(() => {
+            const generated = post("Catalog/Product/EditProduct/generateIdentifier", {
+                productId: "SPEC_CTC_PART",
+                productIdTypeEnumId: "PidtSku"
+            })
+            const ident = one("mantle.product.ProductIdentification", {
+                productId: "SPEC_CTC_PART",
+                productIdTypeEnumId: "PidtSku"
+            })
+            // a type the organization assigns by hand: nothing generated
+            const again = post("Catalog/Product/EditProduct/generateIdentifier", {
+                productId: "SPEC_CTC_PART",
+                productIdTypeEnumId: "PidtUpca"
+            })
+            const removed = post("Catalog/Product/EditProduct/deleteProductIdentification", {
+                productId: "SPEC_CTC_PART",
+                productIdTypeEnumId: "PidtSku"
+            })
+            const dimension = post("Catalog/Product/EditProduct/deleteProductUomDimension", {
+                productId: "SPEC_CTC_PART",
+                productUomDimensionId: "SPEC_CTC_DIM"
+            })
+            return {
+                generated,
+                ident,
+                again,
+                removed,
+                dimension,
+                after: one("mantle.product.ProductIdentification", {productId: "SPEC_CTC_PART", productIdTypeEnumId: "PidtSku"}),
+                dimensionAfter: one("mantle.product.ProductUomDimension", {productUomDimensionId: "SPEC_CTC_DIM"})
+            }
+        })
+    },
+    then({generated, ident, again, removed, dimension, after, dimensionAfter}) {
+        generated == ""
+        ident.idValue == "SP-SPEC_CTC_PART"
+        again.includes("No identifier generated") && again.includes("manual")
+        removed == "" && dimension == ""
+        after == null && dimensionAfter == null
     }
 })
