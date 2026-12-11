@@ -75,14 +75,14 @@ One letter is one action, the same on every record that has it. These letters me
 | `u` | Undo the last step | Un-approve (order), Revise (quote, back to a draft), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction) |
 | `U` | Reinstate | Reinstate (a cancelled invoice) |
 | `x` | Cancel or close | Close (order, budget, period), Withdraw (quote), Cancel (invoice, payment, return, shipment, production order, budget draft), Discontinue (product), End (recurring order, agreement) |
-| `X` | Cancel for good | Cancel with payments (invoice), Cancel with invoices (payment), Decline (quote, the customer's), Obsolete (product) |
+| `X` | Cancel for good | Cancel with payments (invoice), Cancel with invoices (payment), Decline (quote, the customer's), Obsolete (product), Scrap (asset) |
 | `h` | Hold | Hold (order, bill, asset, production order), Pause (recurring order) |
 | `r` | Release a hold | Release (order, bill), Release hold (asset), Release credit hold (customer), Resume (production order, recurring order) |
 | `p` | PDF or print | PDF (order, invoice), Statement PDF, Check PDF, RMA, Pick |
 | `l` | Email | Email (order), Past due email (invoice), Email RMA (return) |
 | `S` | Send | Send (invoice, quote, a purchase order to its supplier), Deliver (payment) |
 | `i` | Invoice from it | Invoice (order), Draft bill (receipt), Bill project |
-| `d` | Ship | Shipment (order), Ship (shipment) |
+| `d` | Ship | Shipment (order), Ship (shipment), Ship transfer (transfer) |
 | `w` | Receive | Receive (order), Receive all (receipt), Open receipt (Receive Purchase) |
 | `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview) |
 | `R` | Reverse | Reverse (transaction), Refund (payment), Credit memo (invoice) |
@@ -107,7 +107,7 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `G` | Generate fiscal periods | Start (production order) | | |
 | `H` | Add party (agreement) | Change holder (asset) | | |
 | `I` | Assign to organization (GL account) | New meter reading (asset) | | Reassign (task) |
-| `K` | Confirm (payment cleared), Acknowledgement (purchase order, the supplier's) | | | |
+| `K` | Confirm (payment cleared), Acknowledgement (purchase order, the supplier's) | Refresh tracking (shipment) | | |
 | `M` | Resend confirmation (order) | Short pick (shipment) | | Move to project (task) |
 | `O` | Decide exception (return) | | | |
 | `P` | Place (order), Propose (quote), Post (transaction), Make now (recurring order: the due order, where Place never shows) | New run (BOM) | | |
@@ -115,7 +115,7 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `T` | Terms (supplier), Credit limit (customer), Add term (agreement) | TX entries (asset) | | Make task (request) |
 | `V` | Void (payment) | Validate (BOM), Preview Picklists | | |
 | `W` | Apply to the original (credit memo) | Weigh (pack) | | Clock in (task) |
-| `Y` | Record payment (invoice) | | | |
+| `Y` | Record payment (invoice) | Record delivery (shipment) | | |
 
 The keys a client keeps for itself are never an action's: `c`, `e`, `f`, `g`, `j`, `k`, `n`, `N`, `o`, `s`, `v`, `?`,
 `[`, `]`, the digits and the terminal's symbols. `moqui lint --screens` reports a key on a screen that would never act.

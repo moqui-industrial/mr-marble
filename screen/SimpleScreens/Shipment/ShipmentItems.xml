@@ -129,8 +129,10 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
             </widgets></section>
+            <!-- a shipped outgoing shipment with packages is delivered by Record delivery (template/shipment/ShipmentShip.xml,
+                record#PackageDelivery, with its evidence), not set Delivered -->
             <section name="DeliverShipmentSection" condition="(anyReceived &amp;&amp; ['ShipScheduled', 'ShipPacked', 'ShipShipped'].includes(shipment.statusId)) ||
-                    (isOutgoing &amp;&amp; ['ShipPacked', 'ShipShipped'].includes(shipment.statusId))"><widgets>
+                    (isOutgoing &amp;&amp; (shipment.statusId == 'ShipPacked' || (shipment.statusId == 'ShipShipped' &amp;&amp; !shipmentPackageList?.length)))"><widgets>
                 <container-dialog id="SetDeliveredDialog" button-text="Set Delivered">
                     <label text="Set as Delivered and generate invoice for order items if needed?" condition="isIncoming" type="p"/>
                     <label text="Set as Delivered?" condition="isOutgoing" type="p"/>
