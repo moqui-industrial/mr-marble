@@ -9,15 +9,17 @@ returns on Sell's Return screens. The inventory and activities were checked agai
 
 Only Supplier's routes are in this file's inventory. The others are in their owning files, which list these codes on their
 rows: Find Order, Order Detail and its Promise dialog, and Find and Edit Return in [Sell](ui-review-sell.md); Receive
-Purchase and Shipment Detail in [Stock](ui-review-stock.md); Edit Invoice in [Money](ui-review-money.md); the New purchase
+Purchase, POs to receive and Shipment Detail in [Stock](ui-review-stock.md); Edit Invoice and Received, not billed in
+[Money](ui-review-money.md); the New purchase
 order and New supplier quick creates in [Shell](ui-review-shell.md).
 
 - **Actors.** `marble.buy` (`MarbleErpBuy`: purchase orders, suppliers, supplier returns; no Shipment or Accounting
   screens); `odw.buy`, the Buy user of [OrderLeadTaskFixtures](../test/acceptance/OrderLeadTaskFixtures.spec.js);
   `marble.stock` to receive (`STOCK_RECEIVE`; Shipment screens, no Order screens); `marble.money` for the bill
   (`PAYABLE_EDIT`; Accounting screens, no Shipment or Supplier screens); `marble.full`, the one demo user who both opens these
-  screens and holds `SUPPLIER_TERMS_EDIT`, `CONTACT_ADMIN`, the payables reads and the whole receive-to-bill path (Money and
-  Setup hold some of them but open no Supplier screen); `marble.sell` for the side refusals.
+  screens and holds `SUPPLIER_TERMS_EDIT`, `CONTACT_ADMIN` and the payables reads (Money and Setup hold some of them but open
+  no Supplier screen); since Dec 11 Stock receives and Money bills a receipt from their own screens; `marble.sell` for the
+  side refusals.
 - **Records.** Supplier `ZiddlemanInc` (Ziddleman & Sons Suppliers Inc., approved for Retail, self-billing N) with its
   purchase prices of `DEMO_1_1` and others in Mantle's demo catalog; from mr-boss's demo data, Halvorsen Metals
   (`BOSS_PUR_SUP_BLOCKED`, a purchase block for Retail from November 1, 2026, with its reason) and Northwind Packaging
@@ -88,20 +90,23 @@ order and New supplier quick creates in [Shell](ui-review-shell.md).
 
 - **Start.** `marble.buy`, `marble.stock` and `marble.full`; the approved or sent order of BUY-01. This walks Stock's
   Receive Purchase and Shipment Detail.
-- **Actions.** As `marble.buy`, on Order Detail Receive `w` is offered (Mantle takes `PURCHASE_ORDER_EDIT`): note what it
-  opens, since the Shipment screens are not Buy's. As `marble.full`, follow Receive `w` from the order once (the only demo
-  user with the whole path). As `marble.stock`, who has no Order screens, open
-  `Shipment/ReceivePurchase?orderId=<id>&orderPartSeqId=01` by URL, as ReceivePurchaseBrowser does: the part's lines, what was
-  received, its receipts; Start receipt with Enter opens Shipment Detail on the receipt. On the
+- **Actions.** As `marble.buy`, Order Detail of the order: Receive is not offered, since the Shipment screens are not Buy's
+  (built Dec 11). As `marble.full`, follow Receive `w` from the order once. As `marble.stock`, who has no Order screens,
+  Find Shipment's POs to receive queue (`Shipment/PurchasesToReceive`) and the order's row, which opens
+  `Shipment/ReceivePurchase?orderId=<id>&orderPartSeqId=01`: the part's lines, what was received, its receipts; Start
+  receipt with Enter opens Shipment Detail on the receipt. On the
   entry row receive part of the line (accepted, and some rejected with a reason; a lot, an expiry, a location), Enter, then
   more. Finish receipt `F` with something due: backorder the rest with a reason. On a second order, Receive all `w`.
-- **Expected result.** After each Enter the line shows accepted, rejected and due and the cursor is back on the product;
-  the finished receipt is delivered and the backorder is due on the order's next receipt.
+- **Expected result.** The order is in POs to receive while a line is left to receive; Order Detail offers Receive to
+  `marble.full` and not to `marble.buy`. After each Enter the line shows accepted, rejected and due and the cursor is back
+  on the product; the finished receipt is delivered and the backorder is due on the order's next receipt, the order staying
+  in POs to receive until nothing is left.
 - **Recovery.** An over-receipt is refused by name (`OVER_RECEIPT`) with nothing posted; Start receipt again opens the same
   receipt, never a second; a rejected quantity without a reason is refused; as `marble.stock`, the other organization's order
   is not found.
-- **Keys.** `w`, Enter, `F`; `w` again for Receive all.
-- **Terminal.** ReceivePurchaseWalk's steps by hand at 132 × 43; Shipment Detail of the receipt at 80 × 24.
+- **Keys.** `w` (Full, on the order), Enter on a POs to receive row, Enter, `F`; `w` again for Receive all.
+- **Terminal.** ReceivePurchaseWalk's steps by hand at 132 × 43, from POs to receive; Shipment Detail of the receipt at
+  80 × 24.
 
 ### BUY-06 — Bill the receipt
 
@@ -114,13 +119,19 @@ order and New supplier quick creates in [Shell](ui-review-shell.md).
   delivery again.
 - **Actions.** As `marble.buy`, read PO to bill. Without the flag, Mantle billed the supplier on delivery: as `marble.money`,
   find the bill on Find Invoice and open it in Edit Invoice; as `marble.full`, the receipt's bill link. With the flag, as
-  `marble.full` (Stock's screen and `PAYABLE_EDIT`), Draft bill `i` on the receipt makes the bill from what was received;
-  `marble.money` opens it from Find Invoice.
-- **Expected result.** The bill's lines are the accepted quantities at the order's prices; the order leaves PO to bill.
-- **Recovery.** `marble.stock`'s Draft bill is refused by Mantle (no `PAYABLE_EDIT`); a second Draft bill is refused
-  (`SOURCE_ALREADY_INVOICED`); `marble.buy` has no Accounting screens: note how the bill link answers it.
-- **Keys.** `i`; `[` and `]` on PO to bill.
-- **Terminal.** The receipt's other row (the bill link or Draft bill) at 132 × 43.
+  `marble.money`, Find Invoice's Received, not billed queue (`Accounting/Invoice/ReceiptsToBill`) lists the receipt: its
+  Bill makes the bill from what was received and opens it in Edit Invoice; on a second receipt, Find Invoice's New ▸ Bill a
+  receipt, the receipt chosen. As `marble.full` (Stock's screen and `PAYABLE_EDIT`), Draft bill `i` on the receipt does the
+  same from Shipment Detail.
+- **Expected result.** The bill's lines are the accepted quantities at the order's prices; the receipt leaves Received, not
+  billed and the order leaves PO to bill.
+- **Recovery.** `marble.stock`'s Draft bill is refused by Mantle (no `PAYABLE_EDIT`); a second bill of the receipt is
+  refused (Bill a receipt names it as not a delivered receipt with stock to bill; Draft bill, `SOURCE_ALREADY_INVOICED`);
+  another organization's receipt is not listed and its Bill refused; `marble.buy` has no Accounting screens: note how the
+  bill link answers it.
+- **Keys.** `i`; `[` and `]` on PO to bill; Enter in the Bill a receipt dialog.
+- **Terminal.** The receipt's other row (the bill link or Draft bill) at 132 × 43; Received, not billed and the Bill a
+  receipt dialog at 80 × 24.
 
 ### BUY-07 — Keep a supplier's buying profile and terms
 
@@ -220,7 +231,7 @@ Every screen file under Supplier is reached by a route above; none is in the unr
 | Spec | Covers | Does not cover |
 | --- | --- | --- |
 | [OrderHoldWalk](../test/acceptance/client/OrderHoldWalk.spec.js) (acceptance) | BUY-03 in Chromium as a Buy user | The terminal, the hold types offered, the refusals |
-| [ReceivePurchase](../test/ReceivePurchase.spec.js) (regression) | The receipt from the order, a line, an over-receipt refused, Receive all, one qvt render of the receipt, another organization's order | Finish receipt in a client, the bill |
+| [ReceivePurchase](../test/ReceivePurchase.spec.js) (regression) | The receipt from the order, a line, an over-receipt refused, Receive all, one qvt render of the receipt, another organization's order; POs to receive (the order listed, another organization's not, gone once received), Order Detail's Receive for Stock and not Buy, a Money user's Bill of the delivered receipt, a second bill and another organization's receipt refused | Finish receipt in a client, the queues as seen |
 | [ReceivePurchaseWalk](../test/acceptance/ReceivePurchaseWalk.spec.js), [ReceivePurchaseBrowser](../test/acceptance/client/ReceivePurchaseBrowser.spec.js) (acceptance) | BUY-05 in the terminal's render (start, a line, a short receipt backordered) and in Chromium (the entry loop) | Rejections, lots and locations, Buy's own view of Receive |
 | [SellRecords](../test/SellRecords.spec.js) (regression) | The acknowledgement and a line's promise, the PO unacknowledged queue | Any client |
 | [PartyReturnRecords](../test/PartyReturnRecords.spec.js), [PartyDuplicates](../test/PartyDuplicates.spec.js) (regression) | Find Supplier's create with a likely duplicate; Find Duplicates under Edit Supplier | The buying profile, terms and prices in a client |
@@ -234,7 +245,7 @@ Every screen file under Supplier is reached by a route above; none is in the unr
 | A purchase agreement keeps its direct edit, Buy's alone | Left |
 | Draft bill only on a receipt Mantle did not bill on delivery | Decided ([impl-receiving](impl-receiving.md)); kept |
 | `_openDialog=BuyingProfileDialog` not opening the dialog in the browser | Left ([impl-parties](impl-parties.md)); BUY-07 records it |
-| The receive path split across groups: Buy is offered Receive on Order Detail but cannot open Stock's screen; Stock opens Receive Purchase but has no Order screens to reach it from (only by URL); Money bills but opens no receipt; only Full has the whole path | Decided Dec 11, to build: Stock reaches Receive Purchase from its own Shipment screens (a list of purchase orders to receive), Order Detail shows Receive only to a user who may open the receipt screen, and Money drafts a receipt's bill from Accounting (Find Invoice's New menu, a Received, not billed queue). Until built, BUY-05 and BUY-06 record what each meets |
+| The receive path split across groups: Buy is offered Receive on Order Detail but cannot open Stock's screen; Stock opens Receive Purchase but has no Order screens to reach it from (only by URL); Money bills but opens no receipt; only Full has the whole path | Decided Dec 11. Built Dec 11 ([impl-d11-paths](impl-d11-paths.md)): Find Shipment's POs to receive (`Shipment/PurchasesToReceive`) takes Stock to Receive Purchase; Order Detail shows Receive only to a user who also opens the Shipment screens; Find Invoice's New ▸ Bill a receipt and its Received, not billed queue (`Accounting/Invoice/ReceiptsToBill`, each receipt with Bill) draft a receipt's bill through `create#InvoiceFromSource` for Money. BUY-05 and BUY-06 walk them |
 
 ## 5. Coverage and findings
 

@@ -13,7 +13,7 @@ This guide holds what the area files share. The method is the framework's
 | [Buy](ui-review-buy.md) | Supplier, and Buy's branches of Order, receiving, bills and supplier returns | `marble.buy` | BUY |
 | [Stock](ui-review-stock.md) | Asset, Facility, Shipment, Shipping, the handheld screens | `marble.stock` | STK |
 | [Make](ui-review-make.md) | Manufacturing | `marble.make` | MAK |
-| [Money](ui-review-money.md) | Accounting with its bank lines, bank files and statements (a party's financial info is under Customer, Supplier and Party, which Money does not open) | `marble.money` | MNY |
+| [Money](ui-review-money.md) | Accounting with its bank lines, bank files and statements, and a party's financial info (also under Customer, Supplier and Party) | `marble.money` | MNY |
 | [Work](ui-review-work.md) | Project, Task, Request, HumanRes, Wiki, Survey | `marble.work` | WRK |
 | [Setup](ui-review-setup.md) | Catalog, Party, Gateway | `marble.setup` | SET |
 | [My Account](ui-review-my-account.md) | `/qapps/my` | a group member | MYA |
