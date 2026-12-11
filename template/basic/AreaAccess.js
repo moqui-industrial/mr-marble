@@ -1,0 +1,20 @@
+// Whether the user may open a part of Marble, for a screen that links another area's screen and shows the link, or a
+// heading or separator beside it, only to a user who may follow it (the home's flow map, the HR dashboard's Employees).
+// The screens are under the app's grants, which are inheritable for every group, so the area is asked of the user's own
+// grants (isPermittedOwn: its artifact group, SimpleScreens<Area>, granted on the area's screen and inherited by the screens
+// under it); the whole app is open to the groups granted all of it (MarbleErpAll: full access, its deprecated twin, ADMIN).
+const WHOLE_APP = ["ADMIN", "MarbleErpFull", "MarbleErpAdmin"]
+
+function wholeApp() {
+    return WHOLE_APP.some(group => ec.user.isInGroup(group))
+}
+// Whether the user may open the screen at location.
+function opens(location) {
+    return wholeApp() || ec.artifactExecution.isPermittedOwn(location, "AT_XML_SCREEN", "view")
+}
+// Whether the user may open the area (Party, HumanRes) and the screens under it.
+function area(name) {
+    return opens("component://mr-marble/screen/SimpleScreens/" + name + ".xml")
+}
+
+;({wholeApp, opens, area})

@@ -17,16 +17,12 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- the areas the user may open: a link to another is left out by its authorization, so a heading or a separator beside
         it is shown only with what it heads or separates (a group member's home has no "Sales" with nothing under it, and
-        no lone " - ", which the terminal draws on a line of its own). The home's own grant is inheritable for every group,
-        so an area is asked of the user's own grants (its artifact group), and the whole app is open to the groups granted
-        all of it (MarbleErpAll: full access, its deprecated twin, and ADMIN). -->
+        no lone " - ", which the terminal draws on a line of its own). Asked of the user's own grants (AreaAccess.js). -->
     <actions>
         <script>
-            const wholeApp = ['ADMIN', 'MarbleErpFull', 'MarbleErpAdmin'].some((group) => ec.user.isInGroup(group))
-            const screenOpen = (location) => wholeApp || ec.artifactExecution.isPermittedOwn(location, 'AT_XML_SCREEN', 'view')
-            homeCan = Object.fromEntries(['Order', 'Request', 'HumanRes', 'Party', 'Catalog', 'Asset', 'Wiki', 'SimpleReport']
-                .map((area) => [area, screenOpen('component://mr-marble/screen/SimpleScreens/' + area + '.xml')]))
-            homeCan.QuickViewReport = screenOpen('component://mr-marble/screen/SimpleScreens/SimpleReport/QuickViewReport.xml')
+            const areaAccess = ec.resource.script('component://mr-marble/template/basic/AreaAccess.js')
+            homeCan = Object.fromEntries(['Order', 'Request', 'HumanRes', 'Party', 'Catalog', 'Asset', 'Wiki', 'Accounting']
+                .map((area) => [area, areaAccess.area(area)]))
         </script>
     </actions>
     <widgets>
@@ -99,10 +95,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <container style="diagram-sequence-actor"><link text="Customers" url="../Customer" link-type="anchor"/></container>
 
-            <container style="diagram-sequence-item">
-                <container><link text="Marketing" url="../Marketing" link-type="anchor"/></container>
-                <container style="fa left" type="i"/>
-            </container>
+            <label text="&amp;nbsp;" encode="false" type="p" style="gt-xs hidden-xs"/>
 
             <label text="&amp;nbsp;" encode="false" type="div"/>
             <container style="diagram-sequence-item">
@@ -251,14 +244,12 @@ along with this software (see the LICENSE.md file). If not, see
             <label text="&amp;nbsp;" encode="false" type="div"/>
             <container style="diagram-sequence-item">
                 <link text="Accounting" url="../Accounting" link-type="anchor" style="text-strong"/>
-                <label text=" - "/>
-                <link text="Reports" url="../Accounting/Reports" link-type="anchor"/>
+                <label text=" - " condition="homeCan.Accounting"/>
+                <link text="Financial Reports" url="../Accounting/Reports" link-type="anchor"/>
             </container>
-            <container style="text-center">
-                <link url="../QuickViewReport" text="Custom Reports" link-type="anchor"/>
-                <label text=" - " condition="homeCan.QuickViewReport &amp;&amp; homeCan.SimpleReport"/>
-                <link url="../SimpleReport" text="Report Builder" link-type="anchor"/>
-            </container>
+            <!-- the report screens (D8): dashboards, Explore and scheduled reports; the old Custom Reports and Report Builder
+                stay at their addresses, out of the menu and the home -->
+            <container style="text-center"><link url="../Reports" text="Reports" link-type="anchor"/></container>
 
         </row-col><row-col sm="4">
 
