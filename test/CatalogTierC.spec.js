@@ -1,8 +1,9 @@
 // Catalog and stores, tier C (plan/MR-Upgrade.md §6.6 C, §6.7 C, plan/impl-r3-catalog.md): a MarbleErpSetup user, not in
 // ADMIN, sees the category tree (each place of a category, a category under two parents twice) and moves one place with
 // the other kept, is refused a move that makes a cycle, ends an edge, and deletes an unused category from Edit Category
-// while a used one is refused. The rules are Mantle's (mr-mantle test/product/CategoryTree); this checks the screens'
-// wiring. Artifact authorization is on for the user's requests.
+// while a used one is refused; previews a product's variant combinations and makes the chosen one, whose id the builder
+// then shows. The rules are Mantle's (mr-mantle test/product/CategoryTree, ProductVariants, VariantAccess); this checks the
+// screens' wiring. Artifact authorization is on for the user's requests.
 // Run: ./moq test mr-marble --spec CatalogTierC
 const webroot = "component://webroot/screen/webroot.xml"
 const ORG = "SPEC_CTC_ORG",
@@ -106,6 +107,29 @@ spec({
                     parentProductCategoryId: "SPEC_CTC_" + parent,
                     fromDate: since
                 })
+            // a virtual product with two selectable sizes
+            make("mantle.product.Product", {
+                productId: "SPEC_CTC_TEE",
+                productName: "Spec tee",
+                productTypeEnumId: "PtVirtual",
+                amountUomId: "OTH_ea",
+                ownerPartyId: ORG
+            })
+            for (const size of ["S", "L"]) {
+                make("mantle.product.feature.ProductFeature", {
+                    productFeatureId: "SPEC_CTC_" + size,
+                    productFeatureTypeEnumId: "PftSize",
+                    description: "Size " + size,
+                    abbrev: size,
+                    ownerPartyId: ORG
+                })
+                make("mantle.product.feature.ProductFeatureAppl", {
+                    productId: "SPEC_CTC_TEE",
+                    productFeatureId: "SPEC_CTC_" + size,
+                    applTypeEnumId: "PfatSelectable",
+                    fromDate: since
+                })
+            }
         })
     }
 })
@@ -163,5 +187,39 @@ feature("the category tree shows each place, a place moves with the other kept, 
         usedDelete.includes("CATEGORY_USED")
         unusedDelete == ""
         unused == null
+    }
+})
+
+feature("the variant builder previews the combinations and makes the chosen one, then shows its id", {
+    when() {
+        return asSetup(() => {
+            const builder = ec.resource.script("component://mr-marble/template/product/VariantBuilder.js")
+            const before = system(() => builder.preview({productId: "SPEC_CTC_TEE"}))
+            const small = before.rows.find(row => row.comboKey === "SPEC_CTC_S")
+            const stale = post("Catalog/Product/VariantBuilder/createVariants", {
+                keep: JSON.stringify({productId: "SPEC_CTC_TEE"}),
+                selectedCombos: small.comboKey,
+                previewRevision: "stale"
+            })
+            const made = post("Catalog/Product/VariantBuilder/createVariants", {
+                keep: JSON.stringify({productId: "SPEC_CTC_TEE"}),
+                selectedCombos: small.comboKey,
+                previewRevision: before.previewRevision
+            })
+            const page = render("Catalog/Product/VariantBuilder", {productId: "SPEC_CTC_TEE"}, "qvt")
+            return {before, small, stale, made, page, variant: one("mantle.product.Product", {productId: "SPEC_CTC_TEE_S"})}
+        })
+    },
+    then({before, small, stale, made, page, variant}) {
+        before.error == null
+        before.totalCount == 2
+        small.proposedProductId == "SPEC_CTC_TEE_S" && small.existingProductId == null
+        stale.includes("preview again")
+        made == ""
+        variant.statusId == "PrdDraft" && variant.ownerPartyId == ORG
+        page.errors == ""
+        page.output.includes("Variants of SPEC_CTC_TEE")
+        page.output.includes("SPEC_CTC_TEE_S")
+        page.output.includes("Make variants")
     }
 })

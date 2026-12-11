@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- The variant builder (plan/MR-Upgrade.md §6.6 C), from a product's Associated tab: Mantle's preview#VariantProducts lists
+    the combinations of the product's selectable features, a page at a time, each with the id it would get, the variant that
+    already has it, or why it cannot be made; the chosen rows are made by create#VariantProducts at the preview's revision
+    (a feature or policy change since is refused: preview again), each on its own, and the page then shows the ids. Mantle
+    checks the catalog authority over the product's owner and the organization's variant policy (its copy allowlist,
+    category copying and batch limit). -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Variants" default-menu-include="false">
+
+    <parameter name="productId" required="true"/>
+    <parameter name="productTypeEnumId"/>
+    <parameter name="productFeatureGroupIds"/>
+    <parameter name="copyCategoryMembers"/>
+    <parameter name="pageIndex"/>
+
+    <transition name="editProduct"><default-response url="../EditProduct"/></transition>
+    <transition name="editAssocs"><default-response url="../EditAssocs"/></transition>
+    <!-- the chosen combinations ("+"-joined feature ids), each made in a transaction of its own; each one's result a message -->
+    <transition name="createVariants">
+        <parameter name="selectedCombos"/>
+        <actions><script><![CDATA[
+            const variants = ec.resource.script('component://mr-marble/template/product/VariantBuilder.js')
+            keptParams = variants.kept(context)
+            variants.create(context)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="." parameter-map="keptParams"/>
+    </transition>
+
+    <actions>
+        <entity-find-one entity-name="mantle.product.Product" value-field="product"/>
+        <if condition="product == null"><return error="true" message="Product not found with ID ${productId}"/></if>
+        <set field="built" from="ec.resource.script('component://mr-marble/template/product/VariantBuilder.js').preview(context)"/>
+        <set field="comboRows" from="built.rows"/>
+        <set field="keepJson" from="JSON.stringify(ec.resource.script('component://mr-marble/template/product/VariantBuilder.js').kept(context))"/>
+        <entity-find entity-name="mantle.product.feature.ProductFeatureGroup" list="groupList">
+            <econdition field-name="productFeatureGroupId" operator="in" from="built.groupIds"/>
+            <order-by field-name="description"/></entity-find>
+    </actions>
+    <widgets>
+        <label text="Variants of ${product.pseudoId || productId} · ${product.productName || ''} · ${built.totalCount} combinations${built.totalCount ? ' · ' + built.existingCount + ' made on this page' : ''}"
+                type="h5" style="m-record-band"/>
+        <label text="${built.error}" type="p" style="text-negative" condition="built.error"/>
+        <container id="VariantActions" style="m-action-row">
+            <link url="editAssocs" text="Associated" link-type="anchor-button" parameter-map="{productId:productId}"/>
+            <link url="." text="Previous page" link-type="anchor-button" condition="built.pageIndex &gt; 0"
+                    parameter-map="{productId:productId, productTypeEnumId:built.productTypeEnumId, productFeatureGroupIds:productFeatureGroupIds,
+                        copyCategoryMembers:copyCategoryMembers, pageIndex:built.pageIndex - 1}"/>
+            <link url="." text="Next page" link-type="anchor-button" condition="(built.pageIndex + 1) * built.pageSize &lt; built.totalCount"
+                    parameter-map="{productId:productId, productTypeEnumId:built.productTypeEnumId, productFeatureGroupIds:productFeatureGroupIds,
+                        copyCategoryMembers:copyCategoryMembers, pageIndex:built.pageIndex + 1}"/>
+        </container>
+
+        <!-- what the variants are: their type, the feature groups to combine, category copying where the policy allows it -->
+        <form-single name="VariantOptions" transition="." focus-field="productTypeEnumId">
+            <field name="productId"><default-field><hidden/></default-field></field>
+            <field name="productTypeEnumId" from="built.productTypeEnumId"><default-field title="Variant type">
+                <drop-down><entity-options key="${enumId}" text="${description}">
+                    <entity-find entity-name="moqui.basic.Enumeration">
+                        <econdition field-name="enumTypeId" value="ProductType"/>
+                        <econdition field-name="enumId" operator="not-equals" value="PtVirtual"/>
+                        <order-by field-name="description"/></entity-find></entity-options></drop-down>
+            </default-field></field>
+            <field name="productFeatureGroupIds"><default-field title="Feature groups" tooltip="Every group of the product's categories when none is chosen">
+                <drop-down allow-multiple="true" allow-empty="true">
+                    <list-options list="groupList" key="${productFeatureGroupId}" text="${description} [${productFeatureGroupId}]"/></drop-down>
+            </default-field></field>
+            <field name="copyCategoryMembers"><conditional-field title="Copy categories" condition="built.categoryCopyAllowed">
+                <check><option key="true" text=" "/></check></conditional-field><default-field><ignored/></default-field></field>
+            <field name="submitButton"><default-field title="Preview"><submit/></default-field></field>
+        </form-single>
+
+        <form-list name="VariantCombos" list="comboRows" skip-form="true" paginate="false">
+            <row-selection id-field="comboKey" parameter="selectedCombos" list-mode="true">
+                <action><form-single name="CreateSelected" transition="createVariants">
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="previewRevision" from="built.previewRevision"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Make variants"><submit/></default-field></field>
+                </form-single></action>
+            </row-selection>
+            <field name="combination"><default-field title="Combination"><display/></default-field></field>
+            <field name="proposedProductId"><default-field title="New ID"><display text="${existingProductId ? '' : proposedProductId}"/></default-field></field>
+            <field name="existingProductId"><default-field title="Variant">
+                <link url="editProduct" text="${existingProductId}" link-type="anchor" parameter-map="{productId:existingProductId}"
+                        condition="existingProductId"/></default-field></field>
+            <field name="featureExtra" align="right"><default-field title="Extra"><display format="#,##0.00"/></default-field></field>
+            <field name="reason"><default-field title="Why not"><display/></default-field></field>
+        </form-list>
+    </widgets>
+</screen>
