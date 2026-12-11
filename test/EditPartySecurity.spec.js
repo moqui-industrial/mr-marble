@@ -150,9 +150,18 @@ feature("Edit Party converts a party with a user account to an organization only
         make("mantle.party.Party", {partyId: "SPEC_EPS_CONV", partyTypeEnumId: "PtyPerson"})
         make("mantle.party.Person", {partyId: "SPEC_EPS_CONV", firstName: "Spec", lastName: "Converted"})
         make("moqui.security.UserAccount", {userId: "SPEC_EPS_CONV", username: "spec.eps.conv", partyId: "SPEC_EPS_CONV"})
-        const type = () => sys(() => ec.entity.find("mantle.party.Party").condition("partyId", "SPEC_EPS_CONV").useCache(false).one().partyTypeEnumId)
-        const convert = extra => post(PLAIN.toLowerCase(), "convertPartyToOrganization",
-            Object.assign({partyId: "SPEC_EPS_CONV", organizationName: "Spec Converted"}, extra))
+        const type = () =>
+            sys(
+                () =>
+                    ec.entity.find("mantle.party.Party").condition("partyId", "SPEC_EPS_CONV").useCache(false).one()
+                        .partyTypeEnumId
+            )
+        const convert = extra =>
+            post(
+                PLAIN.toLowerCase(),
+                "convertPartyToOrganization",
+                Object.assign({partyId: "SPEC_EPS_CONV", organizationName: "Spec Converted"}, extra)
+            )
         const unasked = convert({})
         const afterUnasked = type()
         const asked = convert({convertUserAccount: "Y"})
