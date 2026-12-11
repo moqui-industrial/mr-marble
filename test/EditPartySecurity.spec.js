@@ -2,7 +2,8 @@
 // EditSupplier): a party's identifications are read and written through Accounting's services, never a tax identification,
 // every value masked, changes only by a receivables or payables editor of an organization the party is a customer or
 // supplier of (template/party/PartyIdentifications.js; plans/archive/Security-Review.md SEC-BAP-140).
-// The account's sign-in form and its enable and disable links show only to ADMIN_IDENTITY_MANAGE (SEC-ADM-89). One html
+// The account's sign-in form and its enable and disable links show only to ADMIN_IDENTITY_MANAGE (SEC-ADM-89). Converting a
+// party with a user account says so and takes a second yes (decided Dec 11). One html
 // render of Edit Party, by a user who holds none of these; the transitions posted as each user.
 // Run: ./moq test mr-marble --spec EditPartySecurity
 const PARTY = "SPEC_EPS_PARTY"
@@ -125,6 +126,8 @@ feature("Edit Party shows identifications masked and no tax one; only a receivab
         !output.includes("disableUserAccount") && !output.includes("enableUserAccount")
         !output.includes("UpdateUserAccount")
         output.includes("changed by an account administrator")
+        // the party has a user account: Convert To Organization says so and asks again (decided Dec 11)
+        output.includes("has the user account spec.eps.party, which stays with it") && output.includes("convertUserAccount")
         plainChange.includes("PERMISSION_DENIED")
         plainSsn.idValue == SSN
         arList.map(row => row.partyIdTypeEnumId) == ["PtidPassport"]
@@ -137,6 +140,28 @@ feature("Edit Party shows identifications masked and no tax one; only a receivab
         arStale.includes("STALE_REVISION")
         passport.idValue == "P11112222"
         ssn.idValue == SSN
+    }
+})
+
+// a party with a user account is converted only when asked again, its account staying with it (decided Dec 11; Mantle's
+// convert services unchanged): refused without the check, converted with it
+feature("Edit Party converts a party with a user account to an organization only when asked again", {
+    when() {
+        make("mantle.party.Party", {partyId: "SPEC_EPS_CONV", partyTypeEnumId: "PtyPerson"})
+        make("mantle.party.Person", {partyId: "SPEC_EPS_CONV", firstName: "Spec", lastName: "Converted"})
+        make("moqui.security.UserAccount", {userId: "SPEC_EPS_CONV", username: "spec.eps.conv", partyId: "SPEC_EPS_CONV"})
+        const type = () => sys(() => ec.entity.find("mantle.party.Party").condition("partyId", "SPEC_EPS_CONV").useCache(false).one().partyTypeEnumId)
+        const convert = extra => post(PLAIN.toLowerCase(), "convertPartyToOrganization",
+            Object.assign({partyId: "SPEC_EPS_CONV", organizationName: "Spec Converted"}, extra))
+        const unasked = convert({})
+        const afterUnasked = type()
+        const asked = convert({convertUserAccount: "Y"})
+        return {unasked, afterUnasked, asked, after: type(), account: account("SPEC_EPS_CONV")}
+    },
+    then({unasked, afterUnasked, asked, after, account}) {
+        unasked.includes("USER_ACCOUNT_CONFIRM") && afterUnasked == "PtyPerson"
+        asked == "" && after == "PtyOrganization"
+        account.partyId == "SPEC_EPS_CONV"
     }
 })
 
