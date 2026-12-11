@@ -177,9 +177,10 @@ time a party's tabs list.
 - **Start.** `marble.setup`; a disposable organization entered as a person by mistake, and the reverse.
 - **Actions.** Edit Party: Convert To Organization on the first, Convert To Person on the second.
 - **Expected result.** The party keeps its id, roles, contact information and notes; the band shows the new kind.
-- **Recovery.** Convert a person with a user account to an organization: the services check no user account and ask only
-  "Are you sure?", so it converts and the account stays on the organization (decided Dec 11, to build: the dialog says the
-  party has a user account and asks again; the services stay as they are). Cancel the dialog: nothing changed.
+- **Recovery.** Convert a person with a user account (`marble.sell`'s party, `MARBLE_DEMO_SELL`) to an organization: the
+  dialog says the party has the user account and that it stays with it, and asks again with its check (Convert with its
+  user account); without the check it is refused (`USER_ACCOUNT_CONFIRM`) and nothing changes; with it the party converts
+  and keeps the account (Mantle's services are unchanged). Cancel the dialog: nothing changed.
 - **Keys.** The dialogs' Enter, Esc.
 - **Terminal.** Edit Party with each dialog at 80 × 24.
 
@@ -349,7 +350,7 @@ References, not coverage:
 | [CatalogPrices](../test/CatalogPrices.spec.js) | a stale correction refused, a change from a date, the bulk change reviewed and applied, Edit Product in qvt with Activate, a discontinued product in Find Product, the category and feature group writes | supplier prices' run, the margin, the terminal |
 | [CatalogTierC](../test/CatalogTierC.spec.js) | the tree (one qvt render) and a move, an unused category deleted, the variant builder and a variant made, Generate by policy, removals, another organization's legacy dimension refused | the drag, the cycle and stale refusals (Mantle's specs) |
 | [PartyDuplicates](../test/PartyDuplicates.spec.js) | Find Duplicates under the three mounts, Compare, Not a duplicate and Undo with and without the permission, no flag written on open | Merge's result on the screens |
-| [EditPartySecurity](../test/EditPartySecurity.spec.js) | masked identifications and their editor, group membership by Admin's rules, the parent relationship | contact information, roles by kind |
+| [EditPartySecurity](../test/EditPartySecurity.spec.js) | masked identifications and their editor, group membership by Admin's rules, the parent relationship; the conversion's user account warning, refused without its check and taken with it | contact information, roles by kind, Convert To Person |
 | [MarbleAccess](../test/MarbleAccess.spec.js), [PaymentMethodFiles](../test/PaymentMethodFiles.spec.js), [PaymentMethodForm](../test/PaymentMethodForm.spec.js) | gateways refused to Setup; bank files refused to Setup and another organization; numbers masked | the screens' layout |
 | mr-mantle [ProductLifecycleMoves](../../mr-mantle/test/product/ProductLifecycleMoves.spec.js), [CategoryTree](../../mr-mantle/test/product/CategoryTree.spec.js), [VariantAccess](../../mr-mantle/test/product/VariantAccess.spec.js), [CatalogRowRemovals](../../mr-mantle/test/product/CatalogRowRemovals.spec.js), [CatalogMasters](../../mr-mantle/test/product/CatalogMasters.spec.js), [Contacts](../../mr-mantle/test/party/Contacts.spec.js), [PartyNotes](../../mr-mantle/test/party/PartyNotes.spec.js) | the services' rules and refusals | Marble's screens |
 
@@ -364,6 +365,7 @@ The terminal passes of [impl-catalog](impl-catalog.md), [impl-r3-catalog](impl-r
 | The category tree's Move in the terminal's tree view | Deferred: a framework need (`view-tree` row actions); Move is in the list view |
 | A rental's meters and maintenance read only | Confirmed (Dec 9) |
 | `store#PartySetting` checks the value only | Left by decision ([MR-Upgrade](MR-Upgrade.md) §11, Returns and parties) |
+| Converting a party with a user account warned of nothing (SET-10) | Built Dec 11: the dialogs say so and the conversion takes a second yes; Mantle's services unchanged ([impl-d11-rest](impl-d11-rest.md)) |
 
 ## 5. Coverage and findings
 

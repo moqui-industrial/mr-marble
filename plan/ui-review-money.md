@@ -21,7 +21,8 @@ three Accounting reports are Sell's mounts.
   _EDIT, PAYABLE_VIEW, _EDIT and _IMPORT, PAYMENT_VIEW, _EDIT, PAYMENT_RUN_APPROVE, PAYMENT_HOLD_RELEASE,
   INVOICE_APPROVE, INVOICE_HOLD, INVOICE_HOLD_RELEASE, INVOICE_MATCH, BANK_RECONCILE, BUDGET_EDIT, BUDGET_APPROVE,
   BUDGET_OVERRIDE, FISCAL_CLOSE, CUSTOMER_CREDIT_VIEW, CREDIT_HOLD_RELEASE, RETURN_CREDIT_APPROVE, SUPPLIER_TERMS_EDIT,
-  TAX_STATEMENT_EDIT, PRODUCT_COST_VIEW, PRODUCTION_COST_POST, SALES_REPORT_VIEW, COMMERCE_VIEW; the Accounting screens.
+  TAX_STATEMENT_EDIT, PRODUCT_COST_VIEW, PRODUCTION_COST_POST, SALES_REPORT_VIEW, COMMERCE_VIEW; the Accounting screens,
+  and Sell's Return screens to settle returns (MNY-05).
   It holds no ACCOUNTING_POSTED_EDIT, FISCAL_REOPEN or GL_POST_CLOSED.
 - **Holder for the paired refusals.** `marble.full`: ACCOUNTING_POSTED_EDIT (the posted-ledger tools, Re-post, Cancel
   with payments of a posted invoice) and FISCAL_REOPEN.
@@ -121,17 +122,23 @@ three Accounting reports are Sell's mounts.
   Record payment, `p` PDF, `l` Past due email, `z` Audit log.
 - **Terminal.** Finalize and Send at 132 × 43; Edit Invoice's band and lines at 80 × 24.
 
-### MNY-05 — Credit an invoice and apply the credit
+### MNY-05 — Credit an invoice and apply the credit; settle a customer return
 
-- **Start.** `marble.money`, a finalized receivable of MNY-04 with an amount still open.
+- **Start.** `marble.money`, a finalized receivable of MNY-04 with an amount still open; for the return, SEL-12's customer
+  return, authorized by `marble.sell` and received, with `returnSettlementRequired` Y as SEL-12 prepares it.
 - **Actions.** Credit memo on it: part of its total, split over its lines; on the new credit, Apply to the original;
-  Find Invoice's Credits queue; on another invoice, Adjust.
+  Find Invoice's Credits queue; on another invoice, Adjust. Then Returns › Find Return's To settle queue, the return's
+  Edit Return: Settle `A`, its preview (credit, refund and replacement, each line's remedy and amount), Settle as previewed.
 - **Expected result.** The credit is linked to its original and capped at what the earlier credits leave; Apply reduces
-  the original's balance by the smaller of the two balances unless less is entered.
+  the original's balance by the smaller of the two balances unless less is entered. The settled return's credit memo is in
+  the Credits queue, its refund on the original payment, and the return leaves To settle.
 - **Recovery.** A credit over the cap is refused; Credit memo is not offered on a draft; Credit memo sent twice answers
-  the first.
-- **Keys.** `R` Credit memo, `W` Apply to the original, `J` Adjust.
-- **Terminal.** The Credit memo dialog at 132 × 43.
+  the first. On Edit Return Money is offered Settle and none of the return's side's actions (Authorize, Cancel, Close
+  remainder, RMA, Update, the lines' changes); Find Return offers it no New. Settle sent twice answers the first; after a
+  change to the return the stale preview is refused (`RECEIPT_CHANGED`). The preview of a credit without receipt needs a
+  reason and, where the organization allows no self approval, is refused (`SELF_APPROVAL_DENIED`).
+- **Keys.** `R` Credit memo, `W` Apply to the original, `J` Adjust; `A` Settle.
+- **Terminal.** The Credit memo dialog at 132 × 43; Edit Return's Settle dialog at 132 × 43.
 
 ### MNY-06 — Send invoices in a batch and customer statements; read a party's financial info
 
@@ -495,7 +502,7 @@ Design-only candidates:
 | MNY-02 — Hold a bill and ask for its release | pending | |
 | MNY-03 — Apply a payment across invoices | pending | |
 | MNY-04 — Finalize, send, cancel and reinstate a customer invoice | pending | |
-| MNY-05 — Credit an invoice and apply the credit | pending | |
+| MNY-05 — Credit an invoice and apply the credit; settle a customer return | pending | |
 | MNY-06 — Send invoices in a batch and customer statements; read a party's financial info | pending | |
 | MNY-07 — Move payments through their states and deliver checks | pending | |
 | MNY-08 — Enter, post and reverse journal entries | pending | |
