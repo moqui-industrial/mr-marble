@@ -50,19 +50,33 @@ along with this software (see the LICENSE.md file). If not, see
                     const part = cut > 0 ? key.slice(cut + 1) : null
                     return `Order ${cut > 0 ? key.slice(0, cut) : key}${part && part != '01' ? ':' + part : ''}`
                 }
+                // a base of Sales' recurrence is its schedule: it ends by its End on Order Detail (a reason, at its revision), never by
+                // a status of the selection (OrderRecurrence.isBase)
+                const recurrence = ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js')
+                const screens = ec.resource.script('component://mr-marble/template/order/OrderScreens.js')
+                const baseKeys = keys.filter(key => {
+                    const orderId = key.split(':')[0].split('@')[0]
+                    const header = ec.entity.find('mantle.order.OrderHeader').condition('orderId', orderId).one()
+                    const part = header ? ec.entity.find('mantle.order.OrderPart').condition('orderId', orderId).orderBy('orderPartSeqId').list()[0] : null
+                    return !!part && recurrence.isBase(header, screens.kindOf(header, part))
+                })
+                const refusedRows = baseKeys.map(key => ({label: label(key), ok: false, message: 'a recurring order: use its End on Order Detail'}))
+                const batchKeys = keys.filter(key => !baseKeys.includes(key))
                 if (!keys.length) {
                     ec.message.addMessage('Nothing selected', 'warning')
+                } else if (!batchKeys.length) {
+                    selection.report(refusedRows, verb)
                 } else {
                     const out = ec.service.sync().name('mantle.order.OrderServices.apply#OrderBatch').parameters({
-                        operation: selectedAction, orderKeys: keys, holdTypeEnumId, holdComment, releaseComment,
+                        operation: selectedAction, orderKeys: batchKeys, holdTypeEnumId, holdComment, releaseComment,
                         operationKey: operationKey || ec.resource.script('component://mr-marble/template/order/OrderScreens.js').formKey('MOB')
                     }).call()
                     if (!ec.message.hasError()) {
                         // another organization's part answers as not found; an approval the credit check turned into a hold is refused
                         const reasonText = row => row.reasonCode == 'ORDER_UNAVAILABLE' ? 'not found' : (row.message || row.reasonCode || '')
                         const creditHeld = row => selectedAction == 'approve' && row.outcome == 'held'
-                        selection.report(Array.from(out?.results || []).map(row => ({label: label(row.key), ok: row.ok && !creditHeld(row),
-                            message: row.ok ? (creditHeld(row) ? 'held for credit' : '') : reasonText(row)})), verb)
+                        selection.report(refusedRows.concat(Array.from(out?.results || []).map(row => ({label: label(row.key), ok: row.ok && !creditHeld(row),
+                            message: row.ok ? (creditHeld(row) ? 'held for credit' : '') : reasonText(row)}))), verb)
                     }
                 }
                 ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindOrder')
@@ -151,7 +165,7 @@ along with this software (see the LICENSE.md file). If not, see
         <script>
             const orderQueues = ec.resource.script('component://mr-marble/template/order/OrderQueues.js')
             queueLinks = orderQueues.queueLinks(formListFindId)
-            orderListCondition = orderQueues.condition({orderType, onlyLate, notBilled, notPlaced, quickFilter})
+            orderListCondition = orderQueues.condition({orderType, onlyLate, notBilled, notPlaced, onlyRecurring, notAcknowledged, orderPurposeEnumId, quickFilter})
         </script>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
         <!-- the selection's Hold: the hold types the user may place (Manual, Change; Purchase is refused on a sales order by
@@ -290,7 +304,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition field-name="productId" operator="in" from="findProductId" ignore-if-empty="true"/>
                 <econdition field-name="quantity" operator="greater-equals" from="findQuantity_from" ignore-if-empty="true"/>
                 <econdition field-name="quantity" operator="less-equals" from="findQuantity_thru" ignore-if-empty="true"/>
-                <econdition field-name="recurCronExpression" operator="is-not-null" ignore="onlyRecurring != 'true'"/>
                 <!-- late, delivered not billed, the quick filter (template/order/OrderQueues.js) -->
                 <econdition-object field="orderListCondition"/>
                 <having-econditions>
@@ -411,6 +424,10 @@ along with this software (see the LICENSE.md file). If not, see
             </header-field></field>
             <field name="notPlaced"><header-field title="Placed">
                 <check><option key="true" text="Not placed yet"/></check>
+            </header-field></field>
+            <!-- a purchase order the supplier has not acknowledged at its revision (§6.3 C, OrderQueues.condition) -->
+            <field name="notAcknowledged"><header-field title="Acknowledged">
+                <check><option key="true" text="Not acknowledged by the supplier"/></check>
             </header-field></field>
             <!-- a quote (its queues, round 2 tier B) or a direct sales order, by the order's purpose -->
             <field name="orderPurposeEnumId"><header-field title="Purpose"><drop-down allow-empty="true">
