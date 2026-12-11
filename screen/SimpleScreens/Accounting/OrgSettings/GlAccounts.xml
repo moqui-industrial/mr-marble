@@ -42,6 +42,28 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
+    <!-- Add's choices: any chart account by id, code (as shown, with the mask's separators) or name, assigned to the organization
+        or not (Mantle's store#Assignment refuses one it may not take); under Org Settings, whose checks need the screen's
+        partyId, which the shared search would also filter by -->
+    <transition name="assignableGlAccounts" read-only="true">
+        <parameter name="term"/>
+        <actions>
+            <set field="term" from="String(term ?? '').trim()"/>
+            <set field="codeTerm" from="term.replace(/[^0-9A-Za-z]/g, '')"/>
+            <entity-find entity-name="mantle.ledger.account.GlAccount" list="accountList" limit="30">
+                <econditions combine="or">
+                    <econdition field-name="glAccountId" operator="like" value="%${term}%" ignore-case="true"/>
+                    <econdition field-name="accountCode" operator="like" value="%${codeTerm}%" ignore-case="true" ignore="!codeTerm"/>
+                    <econdition field-name="accountName" operator="like" value="%${term}%" ignore-case="true"/>
+                </econditions>
+                <select-field field-name="glAccountId,accountCode,accountName"/>
+                <order-by field-name="accountCode"/>
+            </entity-find>
+            <script>ec.web.sendJsonResponse({options:Array.from(accountList).map((row) =&gt; ({value:row.glAccountId,
+                label:ec.resource.expand('GlAccountNameTemplate', '', row.getMap())}))})</script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
 
     <actions>
         <set field="organizationPartyId" from="partyId"/>
@@ -70,13 +92,12 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="partyId"><default-field><hidden/></default-field></field>
                 <field name="organizationPartyId"><default-field><hidden/></default-field></field>
                 <field name="glAccountId"><default-field title="GL Account"><drop-down allow-empty="true">
-                    <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"
-                            parameter-map="{organizationPartyId:'', partyId:''}"/>
+                    <dynamic-options transition="assignableGlAccounts" server-search="true" min-length="0"/>
                 </drop-down></default-field></field>
                 <field name="fromDate"><default-field title="From" tooltip="Empty for now, or the date the account had"><date-time/></default-field></field>
-                <field name="facilityRequired"><default-field title="Lines need a facility">
+                <field name="facilityRequired"><default-field title="Needs facility">
                     <drop-down><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
-                <field name="costCenterRequired"><default-field title="Lines need a cost centre">
+                <field name="costCenterRequired"><default-field title="Needs cost centre">
                     <drop-down><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
                 <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
                 <field name="submitButton"><default-field title="Add"><submit/></default-field></field>

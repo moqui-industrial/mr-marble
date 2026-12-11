@@ -267,3 +267,15 @@ feature("Find Transaction's selection reviews each entry, shows its findings, th
         trans.isPosted == "Y" && trans.changeReason == "Spec post from the list"
     }
 })
+
+// Org Settings › GL Accounts' Add listed no account: its search posted an empty partyId, which Org Settings refuses (an
+// organization the user works in); its own choices take the screen's organization and list any chart account
+feature("GL Accounts' Add lists chart accounts under the screen's organization, assigned to it or not", {
+    when() {
+        return render(ledgerUser, "OrgSettings/GlAccounts/assignableGlAccounts", {partyId: f.org, term: "412-000"}, "get")
+    },
+    then(choices) {
+        choices.errors == ""
+        choices.output.includes('"412000000"')
+    }
+})
