@@ -11,9 +11,9 @@ assert. Do not remove a dependency without replacing its fixtures.
 ```sh
 moqui test mr-mantle mr-marble --keep --junit <dir>                       # the regression suite on a fresh fixture
 ./moq test mr-marble --spec OrderRoleFilters
-./moq test mr-marble --spec ScreenReport -D mrss_screen_report=<file.md>
+./moq test mr-marble -D mrss_screen_report=<file.md> --acceptance --spec ScreenReport
 ./moq accept mr-mantle mr-marble                                          # the acceptance suite: the sweeps
-moqui test mr-mantle mr-marble --acceptance --spec MarbleScreens          # one sweep and its flow specs
+moqui test mr-mantle mr-marble --acceptance --spec SimpleScreensRender    # one sweep and its flow specs
 ```
 
 **Do not use `--db existing` against valuable data**: specs create orders, payments, messages, tasks, time entries and
@@ -23,16 +23,19 @@ and mr-marble.
 
 ## Server specs
 
-The acceptance suite (`acceptance/`) holds the screen sweeps:
+The acceptance suite (`acceptance/`) holds the screen sweeps, one per app per mode (`docs/Build-Test.md` in MR Moqui,
+Rendering screens in tests), and the targeted renders and fixtures beside them:
 
-- `MyAccountScreens`: worker renders and real message, event, task and time-entry transitions; single-use
-  authentication codes.
-- `SimpleScreensRender`: every parameter-free screen, then populated customer, supplier, party, catalog, order,
-  shipment, asset, invoice, payment, financial-account and financial-report screens; search and autocomplete JSON;
-  SalesSummary over flow data (dated January 2 of next year so this year's orders count in any time zone). Print
-  content is checked through the legacy `renderMode=xsl-fo` alias and the HTML-print replacements.
-- `MarbleScreens`: the Marble ERP dashboard and Organization screen, every parameter-free mounted page, and populated
-  pages. Tests restore the user's active-organization preference.
+- `MyAccountScreens`: My Account's sweep: worker renders and real message, event, task and time-entry transitions;
+  single-use authentication codes.
+- `SimpleScreensRender`: Marble's html sweep, under Marble's own root (`marble.xml`, `/apps/marble`): the dashboard and
+  Organization screen, every parameter-free screen but its listed exclusions (each with its reason), then populated
+  customer, supplier, party, catalog, store, order, shipment, asset, invoice, payment, financial-account, budget,
+  posting-default and financial-report screens; search and autocomplete JSON; SalesSummary over flow data (dated January
+  2 of next year so this year's orders count in any time zone); wiki versions; Marble's stored search links. Print
+  content is checked through the legacy `renderMode=xsl-fo` alias and the HTML-print replacements. The SimpleScreens
+  screens Marble does not mount (Vendor, Search, QuickLookup) are not rendered. It restores the user's
+  active-organization preference.
 - `GitScreens`: the git screens of projects and tasks, My Account's Git Access and the tools repository detail (needs
   the `git` feature).
 - `MoneyWalkData`: the organization, Money users and records of the money walks below (also the client suite's fixture).
@@ -86,8 +89,9 @@ The regression suite (`test/`):
   `replace#ProductPrice`, a correction with a stale revision is refused, Find Product's Change prices is reviewed with
   nothing changed and applied row by row on Price Change, a draft is activated from Edit Product (one qvt render), and a
   product with no status past its discontinuation date is Discontinued in Find Product.
-- `ScreenReport`: lists every screen with whether a sweep, a targeted spec or the browser smoke reaches it, and its
-  companion files; ignored unless `mrss_screen_report` names the file. The checklist in `../plan/MIGRATION-STATUS.md` is
+- `ScreenReport` (in `acceptance/`): lists every screen with whether the Marble sweep's discovery reaches it (or excludes
+  it, or Marble does not mount it), a targeted spec or the browser smoke, and its companion files; ignored unless
+  `mrss_screen_report` names the file. The checklist in `../plan/MIGRATION-STATUS.md` is
   ticked by hand.
 
 Tests disable authz around features, but for `MarbleAccess`, `RecordCodes` and `ListAccess`, which check it. Passing does not establish production
