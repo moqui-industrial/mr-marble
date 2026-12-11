@@ -34,7 +34,8 @@ reason: no billing recipient, an invalid address), and a second submit answers t
 `store#Account` with a reason and the stamp, the dated assignments with their required dimensions through
 `store#Assignment`. Added: Org Settings › GL Accounts' Add takes the from date and the required dimensions, and its list
 shows the from date and them. Fixed on the way: Add's account choices failed to load (they posted an empty `partyId`,
-which Org Settings' organization check refuses); Add has its own choices now (`assignableGlAccounts`).
+which Org Settings' organization check refuses); Add has its own choices now (`assignableGlAccounts`, after review the
+accounts Mantle lets the organization assign).
 
 **§6.11 C, reports.**
 - Reports › Trial Balance (`Reports/TrialBalance.xml`): `FinanceReportServices.run#TrialBalance` over a fiscal period or
@@ -99,9 +100,30 @@ that never acts.
   kinds (products, categories, party defaults, maintenance expense, variance reasons) have no Marble tab, as before.
 - The mapping tabs read their rows directly (Marble's own finds, D1) and are not paged by `get#PostingDefaults`.
 
+## After review
+
+- GL Accounts' Add: an ended assignment added again keeps the dimensions it required unless the dialog chooses others
+  (the dimension drop-downs may be left empty); before, it wrote No over them.
+- GL Accounts' Add lists only the accounts `store#Assignment` takes (`requireAssignableAccount`): those assigned to the
+  organization's chain or the standard chart (`DefaultSettings`), never another organization's own chart, with the codes
+  as the chart's mask shows them.
+- Statements' preview shows Mantle's refusal (no `RECEIVABLE_EDIT`, over 500 statements) instead of "no open balance"
+  (`LedgerReports.run`).
+- Trial Balance's comparison period must be of the organization's chain (its own or one it rolls up to); another's is named
+  as not the organization's and nothing runs.
+- A mapping tab's Add (and Add From Missing) of a key mapped already says so ("change it in its row") instead of a stale
+  revision.
+- The statement review passes no header choice when the form gives none, so Mantle's default (a header row) applies.
+- Find Transaction's review: its texts through l10n, "Post 1 entry" or "Post n entries" with the key `P` (as Edit
+  Transaction's Post), and a review that expired or whose entry changed says so in Findings.
+- Tests: Statements' one html render is now the reader's refusal (the send's results name the statement); LedgerTierC's
+  GL Accounts feature checks the assignable choices (another organization's account left out) and the resumed
+  dimension, and the mappings feature an Add of a mapped key; the missing type is read from the one render (one Mantle
+  call less).
+
 ## Tests
 
-- mr-marble `test/LedgerTierC.spec.js` (new, regression, 5 features, 1.5 s): preferences' posting controls saved and kept
+- mr-marble `test/LedgerTierC.spec.js` (new, regression, 5 features, 1.6 s): preferences' posting controls saved and kept
   by a partial save, a bad tolerance refused; Missing Mappings' html render and Map (refused without a reason), a mapping
   tab's stale revision refused and the current one saved; the trial balance with a comparison, the partner ledger and
   a budget's variance (one html render each); Find Transaction's review (a posted entry refused), its html render with
@@ -113,11 +135,12 @@ that never acts.
   one render, commits (the line made).
 - `LedgerRecords` (the mapping tab posts a reason) and `FindWorkQueues` (the selection's action is Review) adjusted.
 - mr-mantle `AccountingControls`: an asset mapping keeps its transaction types and refuses another kind of value; 37 of 37.
-- mr-marble's whole regression suite on this worktree: 161 features, 152 passed, 9 skipped: `FindOrderQueues` and
-  `OrderDetailActions` fail in setup alone too, as this worktree has no mr-boss and their setup reads BOSS's demo
-  products and invoices (not touched here). Feature time 19.8 s of 22 at a load average near 4.
-- `moqui lint --screens`: as the base (141 flagged sites, 1564 extension anchors, no key that never acts, nothing of
-  Marble's in the TUI worklist).
+- mr-marble's whole regression suite on this worktree, with a detached mr-boss worktree for BOSS's demo data that
+  `FindOrderQueues` and `OrderDetailActions` read (without it they fail in setup): 162 of 162, feature time 20.8 s of 22
+  at a load average near 5, after review.
+- `moqui lint --screens`: mr-marble's lines as the base but one: GL Accounts' Add choices format the codes with
+  `StringUtilities.masker` (a static-class site, as `getGlAccountListPaginated` and the screen's own actions have); no
+  extension anchor added, no key that never acts, nothing of Marble's in the TUI worklist.
 - Terminal (`moqui tui`, as `marble.money` on the worktree's demo data, 132 × 43 and 80 × 24): Statements (a zero
   statement), Missing Mappings, Accounting Preferences, each mapping tab, Trial Balance with a comparison, Partner Ledger,
   a budget's Variance, Bank Lines with a CSV statement reviewed and committed (`A`, confirmed), Find Transaction's

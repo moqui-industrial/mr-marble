@@ -145,12 +145,13 @@ feature("Accounting Preferences saves the posting controls with a reason; a save
 
 feature("Missing Mappings lists Mantle's missing defaults and maps one with a reason; a mapping tab posts its revision", {
     when() {
-        login(ledgerUser)
-        const missing = Array.from(
-            settle().call("mantle.ledger.SetupServices.get#PostingDefaults", {organizationPartyId: f.org}).missingMappings ?? []
-        ).find(row => row.mappingKind == "type")
-        login("john.doe")
         const page = render(ledgerUser, "OrgSettings/PostingDefaults", {partyId: f.org}, "get", "html")
+        // the first missing account type, from its Map dialog's hidden key
+        const typeId = (page.output.match(/<input[^>]*name="glAccountTypeEnumId"[^>]*value="([^"]+)"/) ??
+            page.output.match(/<input[^>]*value="([^"]+)"[^>]*name="glAccountTypeEnumId"/) ??
+            [])[1]
+        const typeEnum = typeId ? one("moqui.basic.Enumeration", {enumId: typeId}) : null
+        const missing = typeEnum ? {mappingKey: typeId, description: typeEnum.description} : null
         const map = reason =>
             render(ledgerUser, "OrgSettings/PostingDefaults/mapDefault", {
                 partyId: f.org,
@@ -179,9 +180,12 @@ feature("Missing Mappings lists Mantle's missing defaults and maps one with a re
             })
         const stale = store(String(Number(shown) - 1000), "412000000")
         const current = store(shown, "412000000")
-        return {missing, page, noReason, mapped, stale, current, mapping: row()}
+        // an Add of the key now mapped (no revision posted) is sent to its row
+        const added = store("", "111100000")
+        return {missing, page, noReason, mapped, stale, current, added, mapping: row()}
     },
-    then({missing, page, noReason, mapped, stale, current, mapping}) {
+    then({missing, page, noReason, mapped, stale, current, added, mapping}) {
+        added.errors.includes("exists already")
         missing != null
         page.errors == "" && rendered(page)
         page.output.includes(missing.description) && page.output.includes("Map")
@@ -261,21 +265,63 @@ feature("Find Transaction's selection reviews each entry, shows its findings, th
         reviewed.messages.includes("Transaction " + posted + " not reviewed: it is posted")
         postReviewIds != "" && !postReviewIds.includes(",")
         page.errors == "" && rendered(page)
-        page.output.includes("Posting review") && page.output.includes("Ready") && page.output.includes("Post 1 entries")
+        page.output.includes("Posting review") && page.output.includes("Ready") && page.output.includes("Post 1 entry")
         noReason.messages.includes("not posted") && noReason.messages.includes("CHANGE_REASON_REQUIRED")
         done.messages.includes("Transaction " + draft + " posted")
         trans.isPosted == "Y" && trans.changeReason == "Spec post from the list"
     }
 })
 
-// Org Settings › GL Accounts' Add listed no account: its search posted an empty partyId, which Org Settings refuses (an
-// organization the user works in); its own choices take the screen's organization and list any chart account
-feature("GL Accounts' Add lists chart accounts under the screen's organization, assigned to it or not", {
+// Org Settings › GL Accounts' Add: its choices listed no account (an empty partyId, refused by Org Settings) and then every
+// chart account; now the accounts the organization may assign itself (its chain's and the standard chart's), never another
+// organization's own. An ended assignment added again keeps the dimensions it required when the dialog leaves them empty.
+feature("GL Accounts' Add lists the assignable accounts and resumes an ended assignment with its dimensions", {
     when() {
-        return render(ledgerUser, "OrgSettings/GlAccounts/assignableGlAccounts", {partyId: f.org, term: "412-000"}, "get")
+        const call = settle().call
+        call("create#mantle.ledger.account.GlAccount", {
+            glAccountId: "SPEC_LTC_OWN",
+            accountCode: "999777000",
+            accountName: "Spec other chart",
+            glAccountClassEnumId: "OFFICE_EXPENSE"
+        })
+        // an account of another organization's own chart
+        call("create#mantle.party.Party", {partyId: "SPEC_LTC_OTHER", partyTypeEnumId: "PtyOrganization"})
+        call("create#mantle.ledger.account.GlAccountOrganization", {
+            glAccountId: "SPEC_LTC_OWN",
+            organizationPartyId: "SPEC_LTC_OTHER",
+            fromDate: 0
+        })
+        const choices = term => render(ledgerUser, "OrgSettings/GlAccounts/assignableGlAccounts", {partyId: f.org, term}, "get")
+        // 412000000's assignment requires a facility, then ends
+        const key = {glAccountId: "412000000", organizationPartyId: f.org}
+        login(ledgerUser)
+        call(
+            "mantle.ledger.AccountServices.store#Assignment",
+            Object.assign({}, key, {
+                facilityRequired: "Y",
+                thruDate: ec.user.nowTimestamp,
+                changeReason: "Spec end",
+                lastUpdatedStamp: stamp(one("mantle.ledger.account.GlAccountOrganization", key))
+            })
+        )
+        login("john.doe")
+        const resumed = render(ledgerUser, "OrgSettings/GlAccounts/createGlAccountOrganization", {
+            partyId: f.org,
+            organizationPartyId: f.org,
+            glAccountId: "412000000",
+            changeReason: "Spec resume"
+        })
+        return {
+            own: choices("412-000"),
+            other: choices("Spec other chart"),
+            resumed,
+            assignment: one("mantle.ledger.account.GlAccountOrganization", key)
+        }
     },
-    then(choices) {
-        choices.errors == ""
-        choices.output.includes('"412000000"')
+    then({own, other, resumed, assignment}) {
+        own.errors == "" && own.output.includes('"412000000"')
+        other.errors == "" && !other.output.includes("SPEC_LTC_OWN")
+        resumed.errors == ""
+        assignment.thruDate == null && assignment.facilityRequired == "Y"
     }
 })

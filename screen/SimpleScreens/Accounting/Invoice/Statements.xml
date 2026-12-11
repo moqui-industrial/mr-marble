@@ -72,13 +72,15 @@ along with this software (see the LICENSE.md file). If not, see
                 .defaultOrganization(organizations.scope)"/>
             <set field="organizationPartyId" from="organizationIds.includes(activeOrganization) ? activeOrganization : (organizationIds[0] ?? null)"/>
         </if>
-        <set field="statements" from="{}"/>
+        <!-- the preview, or Mantle's refusal shown on it (no RECEIVABLE_EDIT in the organization, too many statements) -->
+        <set field="preview" from="{out:{}, error:null}"/>
         <if condition="organizationPartyId &amp;&amp; showStatements == 'Y'">
-            <service-call name="mantle.account.CollectionServices.get#Statements" out-map="statements" transaction="force-new" ignore-error="true"
-                    in-map="{organizationPartyId:organizationPartyId, customerPartyIdList:(customerPartyId ? [customerPartyId] : null),
-                        currencyUomId:currencyUomId || null, asOfDate:asOfDate || null, includeZeroBalance:includeZeroBalance == 'Y'}"/>
+            <set field="preview" from="ec.resource.script('component://mr-marble/template/account/LedgerReports.js')
+                .run('mantle.account.CollectionServices.get#Statements', {organizationPartyId:organizationPartyId,
+                    customerPartyIdList:(customerPartyId ? [customerPartyId] : null), currencyUomId:currencyUomId || null,
+                    asOfDate:asOfDate || null, includeZeroBalance:includeZeroBalance == 'Y'})"/>
         </if>
-        <set field="statementRows" from="Array.from(statements?.statementRows ?? []).map((row) =&gt; Object.assign({}, row,
+        <set field="statementRows" from="Array.from(preview.out.statementRows ?? []).map((row) =&gt; Object.assign({}, row,
             {recipientsText:Array.from(row.recipients ?? []).join(', ')}))"/>
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="organizationDetail">
             <field-map field-name="partyId" from="organizationPartyId"/></entity-find-one>
@@ -135,7 +137,8 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section>
                 <link url="findInvoice" text="Invoices" link-type="anchor" parameter-map="{toPartyId:customerPartyId}" condition="customerPartyId"/>
             </container>
-            <label text="No customer has an open balance for this selection." condition="!statementRows.length"/>
+            <label text="${preview.error}" style="text-negative" condition="preview.error"/>
+            <label text="No customer has an open balance for this selection." condition="!preview.error &amp;&amp; !statementRows.length"/>
             <section name="StatementListSection" condition="statementRows.length"><widgets>
             <form-list name="StatementList" list="statementRows" skip-form="true" paginate="false" row-open-field="customerPartyId">
                 <field name="customerPartyId"><default-field title="Customer">

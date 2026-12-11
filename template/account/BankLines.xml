@@ -81,7 +81,7 @@ along with this software (see the LICENSE.md file). If not, see
                     statementText:(statementFile ? null : statementText || null),
                     dateColumn:dateColumn || null, amountColumn:amountColumn || null, debitColumn:debitColumn || null,
                     creditColumn:creditColumn || null, descriptionColumn:descriptionColumn || null, memoColumn:memoColumn || null,
-                    referenceColumn:referenceColumn || null, dateFormat:dateFormat || 'yyyy-MM-dd', hasHeader:hasHeader || 'N',
+                    referenceColumn:referenceColumn || null, dateFormat:dateFormat || 'yyyy-MM-dd', hasHeader:hasHeader || null,
                     delimiter:delimiter || ','}"/>
         <!-- the review's id alone: neither the file's text nor its mapping goes back in the page's address -->
         <default-response url="." parameter-map="{statementImportId:reviewed.statementImportId, statementText:'', statementFile:'',
@@ -93,7 +93,7 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <service-call name="mantle.account.ReconciliationServices.commit#StatementImport" out-map="committed"
                     in-map="{statementImportId:statementImportId}"/>
-            <message type="success">${committed.alreadyCommitted ? 'Committed before: ' : 'Imported: '}${committed.committedCount} new lines, ${committed.duplicateCount} duplicates, ${committed.rejectedCount} rejected, ${committed.failedCount} failed</message>
+            <message type="success">${ec.l10n.localize(committed.alreadyCommitted ? 'Committed before' : 'Imported')}: ${committed.committedCount} ${ec.l10n.localize('new lines')}, ${committed.duplicateCount} ${ec.l10n.localize('duplicates')}, ${committed.rejectedCount} ${ec.l10n.localize('rejected')}, ${committed.failedCount} ${ec.l10n.localize('failed')}</message>
         </actions>
         <default-response url="."/>
     </transition>

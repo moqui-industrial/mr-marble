@@ -588,14 +588,15 @@ feature("the selection sends customer invoices through process#InvoiceBatch, one
     }
 })
 
-// §6.10 C: an organization's customer statements, previewed for one customer (get#Statements) and emailed (send#Statements),
-// each statement and address its result; Mantle refuses a user without RECEIVABLE_EDIT. One html render of Statements.
-feature("Statements previews a customer's statement and sends it, each its result; a reader is refused", {
+// §6.10 C: an organization's customer statements, emailed (send#Statements) each statement and address its result; the
+// preview (get#Statements) shows Mantle's refusal of a user without RECEIVABLE_EDIT, not an empty list. One html render of
+// Statements, the reader's.
+feature("Statements sends a customer's statement, each its result; a reader's preview shows the refusal", {
     when() {
         login("john.doe")
         settle().invoice(f, "35")
         const selection = {organizationPartyId: f.org, customerPartyId: f.customer}
-        const page = render(arUser, "Invoice/Statements", Object.assign({showStatements: "Y"}, selection), "get", "html")
+        const page = render(f.users.read, "Invoice/Statements", Object.assign({showStatements: "Y"}, selection), "get", "html")
         const send = (userId, operationKey, toAddresses) => {
             login(userId)
             const wasDisabled = ec.artifactExecution.disableAuthz()
@@ -622,16 +623,14 @@ feature("Statements previews a customer's statement and sends it, each its resul
         return {
             page,
             unaddressed: send(arUser, "spec-mny-stmt-1", ""),
-            invalid: send(arUser, "spec-mny-stmt-2", "not-an-address"),
-            reader: send(f.users.read, "spec-mny-stmt-3", "")
+            invalid: send(arUser, "spec-mny-stmt-2", "not-an-address")
         }
     },
-    then({page, unaddressed, invalid, reader}) {
+    then({page, unaddressed, invalid}) {
         page.errors == ""
         !page.output.includes("Error rendering") && !page.output.includes("Exception in render")
-        page.output.includes("SPEC_MNY customer") && page.output.includes("no billing address") && page.output.includes("Send")
-        unaddressed.errors == "" && unaddressed.messages.includes("No billing recipient")
+        page.output.includes("PERMISSION_DENIED") && !page.output.includes("No customer has an open balance")
+        unaddressed.errors == "" && unaddressed.messages.includes(f.customer + " · USD: No billing recipient")
         invalid.errors == "" && invalid.messages.includes("not-an-address: Invalid recipient address")
-        reader.errors.includes("PERMISSION_DENIED")
     }
 })

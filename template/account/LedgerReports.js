@@ -14,11 +14,18 @@ function run(serviceName, parameters) {
 }
 
 // A period's days as report dates: from its first day's start to the start of the day after its last, as Mantle's reports
-// take a period; null for no period or one not found.
-function periodDates(timePeriodId) {
+// take a period; null for no period; {error} for one not found or not of the organization's chain (its own or one it rolls
+// up to, as Mantle's reports take a period).
+function periodDates(timePeriodId, organizationPartyId) {
     if (!timePeriodId) return null
     const period = ec.entity.find("mantle.party.time.TimePeriod").condition("timePeriodId", timePeriodId).one()
-    if (period == null) return null
+    const chain = organizationPartyId
+        ? ec.resource
+              .script("component://mr-mantle/service/mantle/ledger/AccountingPolicy.js")
+              .organizationChain(organizationPartyId)
+        : []
+    if (period == null || !chain.includes(period.partyId))
+        return {error: "The period " + timePeriodId + " is not one of the organization's"}
     const dayText = value => ec.l10n.format(value, "yyyy-MM-dd")
     const dayStart = text => ec.l10n.parseTimestamp(text + " 00:00:00", "yyyy-MM-dd HH:mm:ss")
     const [y, m, d] = dayText(period.thruDate).split("-").map(Number)

@@ -21,14 +21,22 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- each mapping through Mantle's store#PostingDefault (finance administration in the organization, an account it may
         post to), with a reason and the revision of the mapping the page showed: one changed since is refused -->
-    <transition name="storeConfig"><service-call name="mantle.ledger.SetupServices.store#PostingDefault"
-            in-map="{organizationPartyId:organizationPartyId, mappingKind:'invoice', mapping:context, changeReason:changeReason,
-                lastUpdatedStamp:lastUpdatedStamp || null}"/>
-        <default-response url="."/></transition>
-    <transition name="updateConfig"><service-call name="mantle.ledger.SetupServices.store#PostingDefault"
-            in-map="{organizationPartyId:organizationPartyId, mappingKind:'invoice', mapping:context, changeReason:changeReason,
-                lastUpdatedStamp:lastUpdatedStamp || null}"/>
-        <default-response url="."/></transition>
+    <transition name="storeConfig"><actions>
+            <!-- a new one (no revision posted) of a key mapped already is edited in its row, not added again -->
+            <if condition="!lastUpdatedStamp &amp;&amp; ec.resource.script('component://mr-marble/template/account/PostingDefaults.js').exists('invoice', organizationPartyId, context)">
+                <return error="true" message="This mapping exists already: change it in its row"/></if>
+            <service-call name="mantle.ledger.SetupServices.store#PostingDefault"
+                in-map="{organizationPartyId:organizationPartyId, mappingKind:'invoice', mapping:context, changeReason:changeReason,
+                    lastUpdatedStamp:lastUpdatedStamp || null}"/>
+        </actions><default-response url="."/></transition>
+    <transition name="updateConfig"><actions>
+            <!-- a new one (no revision posted) of a key mapped already is edited in its row, not added again -->
+            <if condition="!lastUpdatedStamp &amp;&amp; ec.resource.script('component://mr-marble/template/account/PostingDefaults.js').exists('invoice', organizationPartyId, context)">
+                <return error="true" message="This mapping exists already: change it in its row"/></if>
+            <service-call name="mantle.ledger.SetupServices.store#PostingDefault"
+                in-map="{organizationPartyId:organizationPartyId, mappingKind:'invoice', mapping:context, changeReason:changeReason,
+                    lastUpdatedStamp:lastUpdatedStamp || null}"/>
+        </actions><default-response url="."/></transition>
 
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
 

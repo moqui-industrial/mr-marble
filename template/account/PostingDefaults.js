@@ -31,4 +31,18 @@ function stamps(kind, organizationPartyId) {
     return Object.fromEntries(Array.from(list).map(row => [keyOf(kind, row), String(Number(row.lastUpdatedStamp))]))
 }
 
-;({kinds, keyOf, stamps})
+// Whether the organization has a mapping of the kind with the key of values (an asset mapping's key is its own id, so a new
+// one never has).
+function exists(kind, organizationPartyId, values) {
+    const [entity, keyFields] = kinds[kind]
+    if (keyFields.some(field => !values[field])) return false
+    const condition = Object.fromEntries(keyFields.map(field => [field, values[field]]))
+    return (
+        ec.entity
+            .find("mantle.ledger.config." + entity)
+            .condition(Object.assign({organizationPartyId}, condition))
+            .count() > 0
+    )
+}
+
+;({kinds, keyOf, stamps, exists})

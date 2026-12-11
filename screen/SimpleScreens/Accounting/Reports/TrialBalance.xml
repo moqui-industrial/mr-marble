@@ -38,8 +38,9 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="!organizationOptions.some((option) =&gt; option.partyId == organizationPartyId)">
             <set field="organizationPartyId" from="activeOrgId &amp;&amp; organizationOptions.some((option) =&gt; option.partyId == activeOrgId)
                 ? activeOrgId : (organizationOptions[0]?.partyId ?? null)"/></if>
-        <set field="comparePeriod" from="ledgerReports.periodDates(compareTimePeriodId)"/>
-        <set field="report" from="{out:{}, error:null}"/>
+        <set field="comparePeriod" from="ledgerReports.periodDates(compareTimePeriodId, organizationPartyId)"/>
+        <set field="report" from="{out:{}, error:comparePeriod?.error ?? null}"/>
+        <if condition="comparePeriod?.error"><set field="comparePeriod" from="null"/><set field="runReport" value="N"/></if>
         <if condition="runReport == 'Y' &amp;&amp; organizationPartyId">
             <set field="report" from="ledgerReports.run('mantle.ledger.FinanceReportServices.run#TrialBalance',
                 {organizationPartyId:organizationPartyId, timePeriodId:timePeriodId || null,

@@ -121,13 +121,16 @@ along with this software (see the LICENSE.md file). If not, see
                         .selectField('amountUomId,description').one()
                     postReviews.push({previewId, acctgTransId: review.acctgTransId, amountUomId: trans?.amountUomId,
                         description: trans?.description, debitTotal: out?.debitTotal, creditTotal: out?.creditTotal, valid: !!out?.valid,
-                        readyText: out?.valid ? 'Ready' : 'Not ready',
-                        findingsText: Array.from(out?.findings ?? []).map((row) => [row.code, row.message].filter((part) => part).join(': ')).join('; ')})
+                        readyText: ec.l10n.localize(out?.valid ? 'Ready' : 'Not ready'),
+                        // a review that is no longer valid names why; one that expired or whose entry changed has no finding of its own
+                        findingsText: Array.from(out?.findings ?? []).map((row) => [row.code, row.message].filter((part) => part).join(': ')).join('; ')
+                            || (out?.valid ? '' : ec.l10n.localize('The review expired or the entry changed since: review it again'))})
                 }
             ]]></script>
         </if>
         <set field="readyReviewIds" from="postReviews.filter((row) =&gt; row.valid).map((row) =&gt; row.previewId).join(',')"/>
         <set field="readyCount" from="postReviews.filter((row) =&gt; row.valid).length"/>
+        <set field="postButtonText" from="readyCount == 1 ? ec.l10n.localize('Post 1 entry') : ec.l10n.localize('Post') + ' ' + readyCount + ' ' + ec.l10n.localize('entries')"/>
         <set field="postOperationKey" from="ec.user.randomString(24)"/>
     </actions>
     <widgets>
@@ -210,7 +213,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="operationKey" from="postOperationKey"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
-                    <field name="submitButton"><default-field title="Post ${readyCount} entries"><submit/></default-field></field>
+                    <field name="submitButton"><default-field title="${postButtonText}"><submit shortcut="P"/></default-field></field>
                     <field-layout><field-row-big><field-ref name="changeReason"/><field-ref name="submitButton"/></field-row-big></field-layout>
                 </form-single>
             </widgets><fail-widgets>
