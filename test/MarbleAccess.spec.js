@@ -411,6 +411,70 @@ feature("a MarbleErpSell user opens Sell's areas and is refused a Money screen",
     }
 })
 
+// Reports (D8, data/ZmeMarbleErpSetupReportsData.xml): the framework's report screens under Marble, Sell's and Stock's (and Full's),
+// with scheduling for oneself by the member's own grant; what a member reads is each dataset's own grant, which an inherited screen grant does not give: Sell the sales datasets, Stock
+// the inventory, neither the other's, the costs, a telemetry dataset or BOSS's. The one render of Reports' dashboard list: its
+// links stay under Marble (reportLinks), never Tools' own Dashboards app.
+feature("Reports: Sell and Stock open them and read their own datasets by their own grants; Buy has none", {
+    when() {
+        const dataset = id => ec.artifactExecution.isPermittedOwn("org.moqui.report.dataset." + id, "AT_SERVICE", "view")
+        const datasets = () =>
+            [
+                "mantle-sales-orders",
+                "mantle-sales-lines",
+                "mantle-inventory",
+                "mantle-sales-items",
+                "otel_logs",
+                "boss-commerce-checkouts"
+            ]
+                .filter(dataset)
+                .join(",")
+        // the delivery screens offer scheduling by the member's own grant of the operations
+        const schedules = () =>
+            ["store#Schedule", "list#Schedules"].every(name =>
+                ec.artifactExecution.isPermittedOwn("org.moqui.report.ReportServices." + name, "AT_SERVICE", "view")
+            )
+        return {
+            // under the webroot, so the mount's links (//marble/...) resolve as in the app
+            sell: asUser(SELL, () => {
+                const list = ec.screen
+                    .makeTest()
+                    .rootScreen("component://webroot/screen/webroot.xml")
+                    .renderMode("html")
+                    .render("apps/marble/Reports/Dashboards", {}, null)
+                return {
+                    reports: permitted("Reports"),
+                    datasets: datasets(),
+                    list: {
+                        status: list.status,
+                        errors: Array.from(list.errorMessages || []).join(" | "),
+                        output: String(list.output || "")
+                    }
+                }
+            }),
+            stock: asUser(STOCK, () => ({reports: permitted("Reports"), datasets: datasets(), schedules: schedules()})),
+            buy: asUser(BUY, () => ({reports: permitted("Reports"), datasets: datasets(), schedules: schedules()})),
+            full: asUser(FULL, () => ({reports: permitted("Reports"), datasets: datasets()}))
+        }
+    },
+    then({sell, stock, buy, full}) {
+        sell.reports && stock.reports && full.reports
+        !buy.reports
+        sell.datasets == "mantle-sales-orders,mantle-sales-lines"
+        stock.datasets == "mantle-inventory"
+        buy.datasets == ""
+        stock.schedules && !buy.schedules
+        full.datasets == "mantle-sales-orders,mantle-sales-lines,mantle-inventory,mantle-sales-items"
+        sell.list.status == 200
+        sell.list.errors == ""
+        // Mantle's shipped Sales dashboard is listed; New and Explore go to Marble's own screens
+        sell.list.output.includes("Sales")
+        sell.list.output.includes('href="/apps/marble/Reports/DashboardEditor?definitionType=dashboard"')
+        sell.list.output.includes('href="/apps/marble/Reports/Explore"')
+        !sell.list.output.includes("/apps/dashboards/")
+    }
+})
+
 feature(
     "each Marble group's bundle carries exactly its grants and artifacts; the posted-ledger tools are Full's, never Money's; compact by default",
     {
