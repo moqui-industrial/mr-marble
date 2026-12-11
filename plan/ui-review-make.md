@@ -217,20 +217,23 @@ Design-only candidates:
 
 | Activity | Current status | Result, evidence and finding |
 | --- | --- | --- |
-| MAK-01 — Find, edit and release a BOM | pending | |
-| MAK-02 — Make a BOM from legacy components and acknowledge its import | pending | |
-| MAK-03 — Make a production order and move it through its gates | pending | |
-| MAK-04 — Issue material, return what is unused and receive the output | pending | |
-| MAK-05 — Backflush a production order from its preview | pending | |
-| MAK-06 — Run a legacy run beside the production orders | pending | |
-| MAK-07 — Work the run queues and the selection | pending | |
-| MAK-S — Supporting inspection | pending | |
+| MAK-01 — Find, edit and release a BOM | exercised / partial | Validated the released pilot BOM; browser displayed Ready to release. Cross-org role entered the BOM route with no record content; edits, new BOM and release still open. [Browser](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/MAK-03-browser.txt), [terminal](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/MAK-01-foreign.txt). |
+| MAK-02 — Make a BOM from legacy components and acknowledge its import | exercised / partial | Seed DEMO_3_1 import refused because of missing quantity unit. The equivalent Each/Piece fixture imported one line, added no duplicate on repeat, and released. The seeded acknowledgement branch and legacy run entry remain. MAK-UI-001. [Browser](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/MAK-02-browser.txt). |
+| MAK-03 — Make a production order and move it through its gates | exercised / partial | Created 100022 from the pilot BOM; Released, Started, Held with reason and Resumed, checking the five history entries. Unrelease, Cancel, equipment/person and stale/foreign checks remain. [Browser](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/MAK-03-browser.txt). |
+| MAK-04 — Issue material, return what is unused and receive the output | exercised / partial | Issued and returned material, received one output, released its Stock hold and completed run 100022 after resolving unreported operations. Quality-gated fixture, over-issue refusal and terminal transaction remain. [Browser](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/MAK-04-browser.txt), [Pick PDF](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/MAK-S-Pick.pdf). |
+| MAK-05 — Backflush a production order from its preview | exercised / partial | Preview named both East Warehouse lots, stale Confirm refused, and fresh Confirm posted exactly the four new issues with no material left. After posting, sampled the Backflush dialog at both terminal widths. Duplicate-submit, manual-policy and pre-post terminal paths remain. [Browser](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/MAK-05-browser.txt), [terminal](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/MAK-05-terminal.txt). |
+| MAK-06 — Run a legacy run beside the production orders | exercised / partial | Opened the legacy run and its Run Products tab at both terminal widths. Legacy changes and paired production-order checks remain. [Terminal](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/MAK-06-terminal.txt). |
+| MAK-07 — Work the run queues and the selection | exercised / partial | Opened both queues with their counts and focused the in-progress run through the terminal’s find and selection path, including 80 × 24. Batch writes and dashboard refusal remain. [Terminal](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/MAK-07-terminal.txt). |
+| MAK-S — Supporting inspection | inspected | Downloaded and opened the Pick PDF for 100022, and sampled plain HTML Find Run. Production and legacy dialog coverage is partial. [Pick PDF](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/MAK-S-Pick.pdf), [HTML sample](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/html-samples.txt). |
 
-No findings yet.
+**MAK-UI-001 · P2 · open.** `marble.make` chose seeded DEMO_3_1 in From legacy components and supplied a reason at 1280 × 720 light. It refused Choose a quantity or duration unit. The form contains no unit option. The seed’s amount unit is missing. The same form succeeded on a disposable Each/Piece product and component and did not duplicate its line. [Evidence](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/MAK-02-browser.txt). Owning layer: Marble legacy import form and Mantle BOM services.
 
 ## 6. Batch record
 
-No batch yet. Each batch records its date, the revisions (mr-marble, mr-mantle, mr-boss, framework), the runtime and
-port, the users, the records prepared (the backflush policy, the component stock, the legacy run of DEMO_3_1,
-`spec_rpw_stock`'s Make membership), the activities run, the evidence directory, the findings opened and what is blocked
-or left.
+**2026-12-11 · CST · first batch.** Framework `19c45bbee`, mr-marble `f1aa0173`, mr-mantle `b6ae85af`, mr-boss `2a8ff28e`.
+Disposable runtime `target/ui-review/marble-review-uhf1swot`, SSH `127.0.0.1:58659`. Actors `marble.make` and disposable `spec_rpw_stock` with temporary Make membership. Measured browser 1280 × 720 light, terminal 132 × 43 and 80 × 24. MAK-01, MAK-03, MAK-06 and MAK-07 partially exercised. Browser `stock-make.localhost:8190`.
+[Evidence](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/make/).
+
+**2026-12-11 · CST · second batch.** Same runtime and revisions. Measured the Make tab at 1280 × 720 light. Legacy import failed for the original seed and succeeded with the equivalent Each/Piece fixtures 100001/100002, yielding released BOM 100000. Completed 100022 after resolving the output hold through Stock and closing its unreported operations. MAK-UI-001 opened. The Pick PDF was a curl transfer and opened locally.
+
+**2026-12-11 · CST · third batch.** Same revisions and runtime. Coordinator prepared the East Warehouse Backflush policy. Stock staged two lots and other materials at E0101. Make’s 100026 was released and started, stale preview refused, and fresh preview posted its material issues. Evidence in MAK-05.
