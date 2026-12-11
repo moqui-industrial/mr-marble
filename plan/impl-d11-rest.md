@@ -27,11 +27,12 @@ and is still never offered Settle (its preview is refused for want of a receivab
   and `create#ReturnShipment`. These opened to Money with the grant (and were already open to Buy on customer returns, Sell
   on supplier returns, and any REST caller). **Mantle gained** `ReturnHeaders.js` `requirePersonWrite`, asked by each of them
   for a person's call (`EntityLib.personCall`), as `requirePersonStatus` reads the side: a customer return takes
-  `SUPPORT_CASE_EDIT` or `RETURN_AUTHORIZE` in its vendor organization (or, for a new return and its lines, is its customer's
-  own, the legacy self-service); any other takes `SUPPLIER_RETURN_AUTHORIZE`, or while open `PURCHASE_ORDER_EDIT`, in its
-  organization; either takes a receiver's or quality disposer's (`STOCK_RECEIVE`, `QUALITY_DISPOSE`) in the return's facility
-  of the user's organizations, which BOSS Warehouse's new return, items and return shipment need. Another organization's
-  return is not found. Mantle's own callers (the approval and receipt rules, `save#ReturnItem`, `returnAndResell#Shipment`)
+  `SUPPORT_CASE_EDIT` or `RETURN_AUTHORIZE` in its vendor organization (or, for a new return and its lines while it is open,
+  Created or Requested, is its customer's own, the legacy self-service); any other takes `SUPPLIER_RETURN_AUTHORIZE`, or while
+  open `PURCHASE_ORDER_EDIT`, in its organization; either takes a receiver's or quality disposer's (`STOCK_RECEIVE`,
+  `QUALITY_DISPOSE`) in the return's facility of the user's organizations, which BOSS Warehouse's new return, items and return
+  shipment need; a new return made so must be the facility's own organization's (a customer return's vendor, a supplier
+  return's customer), so a receiver makes none for another organization. Another organization's return is not found. Mantle's own callers (the approval and receipt rules, `save#ReturnItem`, `returnAndResell#Shipment`)
   and calls with no user are unchanged. Marble's own refusal of these is gone, as Mantle's reaches the user; the screens
   offer them only to the side (`ReturnRecord.js` `sideActor`): Find Return's New menu by kind, the Add From Orders tab (left
   out of the menu for a user of neither side) and its add form, and the lines' changes and Process item responses, Receive
@@ -86,7 +87,10 @@ Account's.
 - mr-mantle regression: ReturnPolicies' new feature, the legacy writes by side: a receivables and payables editor refused
   `create#Return`, `create#ReturnShipment` and `process#ReturnItemResponses`, Buy refused a customer return's
   `create#Return`, the customer return's authorizer and the supplier return's buyer each making their own, another
-  organization's refused as not found.
+  organization's refused as not found; and, after the recheck, a receiver as BOSS Warehouse calls it (a new return of the
+  facility's organization, `add#OrderItemToReturn` and `create#ReturnShipment` on it), a new return for another organization
+  through the receiver's own facility and another organization's return both not found, the customer's own change of a line
+  of an approved return refused.
 - mr-marble regression: MarbleAccess (the Full home's Reports and Financial Reports links and no hidden report screen or
   Marketing link; Money's Return grant, its bundle equal to its grants; the Party link shown to Setup and not Stock, folded
   into existing features), PartyReturnRecords (Money's one html render of Edit Return, authorized, offers Settle, no side
@@ -104,6 +108,11 @@ Account's.
   about 0.15 s: the conversion feature 0.10 s and PartyReturnRecords' return feature at its old time (0.52 s warm, the
   authorization set on the rows, as `authorize#Return` with its stored RMA alone cost 0.75 s), MarbleAccess's checks
   folded into its features.
+- After the recheck of mr-mantle: ReturnPolicies 12 features, and the return specs together, 173 features in 21 specs
+  (mr-mantle ReturnPolicies, ReturnToResponseBasicFlow, AccountingReturns, PurchaseReturns, ShipmentReturnMisc,
+  WarehouseShipping, WarehouseReturns; mr-marble PartyReturnRecords; mr-boss AccountingAccessWrites, AccountingAccessChoices,
+  PurchasingRecordAccess, PurchasingReturns, CustomerServiceReturns, CustomerServiceRecordAccess, WarehouseReturns,
+  MarbleRecordPanels), all passed.
 - Before review: the acceptance specs whose comments changed, each alone: SimpleScreensRender 162 features passed (9 specs
   with its `dependsOn`), ScreenReport 1 passed (its report names no Vendor screen).
 - `moqui lint --screens`: no new finding; the deleted screens' and the home's findings are gone (172 flagged sites of 174),
