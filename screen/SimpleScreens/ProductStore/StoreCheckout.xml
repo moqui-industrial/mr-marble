@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A store's checkout and readiness (plan/MR-Upgrade.md §6.7 C), all Mantle's StoreAdminServices: what the store still needs
+    before it sells (check#StoreReadiness: each finding blocking or a warning, with what fixes it); its local ship rates
+    (get#CheckoutSettings, a rate added or ended through store#StoreShippingRate with its reason) and the simulator
+    (simulate#StoreShipping: what each ship option charges a sample cart to a sample address); the tax preview
+    (preview#StoreTax: each authority's rate and tax on a sample sale); and the change history of its fields and bindings
+    (get#Store's history). The previews write nothing. COMMERCE_VIEW to read, COMMERCE_STORE_EDIT to change a rate. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Checkout" default-menu-index="7">
+
+    <parameter name="productStoreId" required="true"/>
+    <!-- the simulator's and the tax preview's sample -->
+    <parameter name="simCountryGeoId"/><parameter name="simStateGeoId"/><parameter name="simPostalCodeGeoId"/>
+    <parameter name="simAmount"/><parameter name="simWeight"/><parameter name="simWeightUomId"/>
+    <parameter name="taxGeoId"/><parameter name="taxAmount"/><parameter name="taxQuantity"/><parameter name="taxShipping"/>
+
+    <transition name="storeRate">
+        <service-call name="mantle.product.StoreAdminServices.store#StoreShippingRate"
+                in-map="{productStoreId:productStoreId, geoId:geoId || null, carrierPartyId:carrierPartyId || null,
+                    shipmentMethodEnumId:shipmentMethodEnumId || null, fromWeight:fromWeight || null, thruWeight:thruWeight || null,
+                    weightUomId:weightUomId || null, fromAmount:fromAmount || null, thruAmount:thruAmount || null,
+                    shippingAmount:shippingAmount, currencyUomId:currencyUomId || null, description:description || null,
+                    fromDate:fromDate || null, changeReason:changeReason || null}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="endRate">
+        <service-call name="mantle.product.StoreAdminServices.store#StoreShippingRate"
+                in-map="{productStoreId:productStoreId, shippingRateId:shippingRateId, end:true, changeReason:changeReason}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="checkoutOptions" read-only="true">
+        <actions><script><![CDATA[
+            const out = ec.service.sync().name('mantle.product.StoreAdminServices.find#CheckoutOptions')
+                .parameters({productStoreId, choice, term: term || null}).call() || {}
+            ec.web.sendJsonResponse(Array.from(out.options || []))
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+
+    <actions>
+        <set field="checkout" from="ec.resource.script('component://mr-marble/template/product/StoreCheckout.js').read(context)"/>
+        <set field="findingRows" from="checkout.findings"/>
+        <set field="rateRows" from="checkout.rates"/>
+        <set field="quoteRows" from="checkout.quotes"/>
+        <set field="taxRows" from="checkout.taxRows"/>
+        <set field="historyRows" from="checkout.history"/>
+    </actions>
+    <widgets>
+        <label text="Store ${productStoreId} · ${checkout.ready ? 'ready to sell' : (checkout.blocking + ' to fix before it sells')}${checkout.warnings ? ' · ' + checkout.warnings + ' warnings' : ''}"
+                type="h5" style="m-record-band"/>
+        <label text="${checkout.error}" type="p" style="text-negative" condition="checkout.error"/>
+
+        <container-box id="ReadinessBox"><box-header title="Readiness"/><box-body>
+            <form-list name="ReadinessList" list="findingRows" skip-form="true" paginate="false">
+                <field name="area"><default-field title="Area"><display/></default-field></field>
+                <field name="label"><default-field title="Check"><display/></default-field></field>
+                <field name="stateText"><default-field title="State"><display/></default-field></field>
+                <field name="message"><default-field title="Finding"><display/></default-field></field>
+                <field name="fix"><default-field title="Fix in"><display/></default-field></field>
+            </form-list>
+        </box-body></container-box>
+
+        <container-box id="RatesBox"><box-header title="Local ship rates ${rateRows.length}"/><box-toolbar>
+            <container-dialog id="AddRateDialog" button-text="Add Rate" condition="checkout.canEdit">
+                <form-single name="AddRateForm" transition="storeRate">
+                    <field name="productStoreId"><default-field><hidden/></default-field></field>
+                    <field name="geoId"><default-field title="Zone" tooltip="A country, state or zone; empty for anywhere">
+                        <drop-down allow-empty="true"><dynamic-options transition="checkoutOptions" server-search="true" min-length="0"
+                                parameter-map="{productStoreId:productStoreId, choice:'geos'}"/></drop-down></default-field></field>
+                    <field name="carrierPartyId"><default-field title="Carrier">
+                        <drop-down allow-empty="true"><dynamic-options transition="checkoutOptions" min-length="0"
+                                parameter-map="{productStoreId:productStoreId, choice:'carriers'}"/></drop-down></default-field></field>
+                    <field name="shipmentMethodEnumId"><default-field title="Method">
+                        <drop-down allow-empty="true"><dynamic-options transition="checkoutOptions" min-length="0"
+                                parameter-map="{productStoreId:productStoreId, choice:'methods'}"/></drop-down></default-field></field>
+                    <field name="fromWeight"><default-field title="Weight from"><text-line size="6"/></default-field></field>
+                    <field name="thruWeight"><default-field title="Weight to"><text-line size="6"/></default-field></field>
+                    <field name="weightUomId"><default-field title="Weight unit">
+                        <drop-down allow-empty="true"><dynamic-options transition="checkoutOptions" min-length="0"
+                                parameter-map="{productStoreId:productStoreId, choice:'weightUoms'}"/></drop-down></default-field></field>
+                    <field name="fromAmount"><default-field title="Value from"><text-line size="8"/></default-field></field>
+                    <field name="thruAmount"><default-field title="Value to"><text-line size="8"/></default-field></field>
+                    <field name="shippingAmount"><default-field title="Charge"><text-line size="8"/></default-field></field>
+                    <field name="description"><default-field title="Description"><text-line size="30"/></default-field></field>
+                    <field name="fromDate"><default-field title="From" tooltip="Now when empty"><date-time/></default-field></field>
+                    <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                    <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </box-toolbar><box-body>
+            <form-list name="RatesList" list="rateRows" skip-form="true" paginate="false">
+                <field name="zoneText"><default-field title="Zone"><display/></default-field></field>
+                <field name="methodText"><default-field title="Carrier, method"><display/></default-field></field>
+                <field name="bandText"><default-field title="Applies to"><display/></default-field></field>
+                <field name="shippingAmount" align="right"><default-field title="Charge"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="datesText"><default-field title="Dates"><display/></default-field></field>
+                <field name="rowActions"><default-field title="">
+                    <container-dialog id="EndRateDialog" button-text="End" condition="checkout.canEdit &amp;&amp; !ended"
+                            title="End the rate ${zoneText}, ${methodText}">
+                        <form-single name="EndRateForm" transition="endRate">
+                            <field name="productStoreId"><default-field><hidden/></default-field></field>
+                            <field name="shippingRateId"><default-field><hidden/></default-field></field>
+                            <field name="changeReason" from="null"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                            <field name="submitButton"><default-field title="End"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </default-field></field>
+            </form-list>
+        </box-body></container-box>
+
+        <container-box id="SimulatorBox"><box-header title="Ship rate simulator"/><box-body>
+            <form-single name="SimulateForm" transition=".">
+                <field name="productStoreId"><default-field><hidden/></default-field></field>
+                <field name="simCountryGeoId"><default-field title="Country">
+                    <drop-down allow-empty="true"><dynamic-options transition="checkoutOptions" server-search="true" min-length="0"
+                            parameter-map="{productStoreId:productStoreId, choice:'geos'}"/></drop-down></default-field></field>
+                <field name="simStateGeoId"><default-field title="State">
+                    <drop-down allow-empty="true"><dynamic-options transition="checkoutOptions" server-search="true" min-length="0"
+                            parameter-map="{productStoreId:productStoreId, choice:'geos'}"/></drop-down></default-field></field>
+                <field name="simPostalCodeGeoId"><default-field title="Postal code geo"><text-line size="12"/></default-field></field>
+                <field name="simAmount"><default-field title="Cart value"><text-line size="8"/></default-field></field>
+                <field name="simWeight"><default-field title="Weight"><text-line size="6"/></default-field></field>
+                <field name="simWeightUomId"><default-field title="Weight unit">
+                    <drop-down allow-empty="true"><dynamic-options transition="checkoutOptions" min-length="0"
+                            parameter-map="{productStoreId:productStoreId, choice:'weightUoms'}"/></drop-down></default-field></field>
+                <field name="submitButton"><default-field title="Simulate"><submit/></default-field></field>
+            </form-single>
+            <form-list name="QuotesList" list="quoteRows" skip-form="true" paginate="false">
+                <field name="label"><default-field title="Ship option"><display/></default-field></field>
+                <field name="availableText"><default-field title="Delivers"><display/></default-field></field>
+                <field name="amountText" align="right"><default-field title="Charge"><display/></default-field></field>
+                <field name="ruleText"><default-field title="By"><display/></default-field></field>
+            </form-list>
+        </box-body></container-box>
+
+        <container-box id="TaxPreviewBox"><box-header title="Tax preview"/><box-body>
+            <form-single name="TaxPreviewForm" transition=".">
+                <field name="productStoreId"><default-field><hidden/></default-field></field>
+                <field name="taxGeoId"><default-field title="Destination">
+                    <drop-down allow-empty="true"><dynamic-options transition="checkoutOptions" server-search="true" min-length="0"
+                            parameter-map="{productStoreId:productStoreId, choice:'geos'}"/></drop-down></default-field></field>
+                <field name="taxAmount"><default-field title="Amount"><text-line size="8"/></default-field></field>
+                <field name="taxQuantity"><default-field title="Quantity"><text-line size="5"/></default-field></field>
+                <field name="taxShipping"><default-field title="Shipping"><text-line size="8"/></default-field></field>
+                <field name="submitButton"><default-field title="Preview tax"><submit/></default-field></field>
+            </form-single>
+            <label text="${checkout.taxText}" type="p" condition="checkout.taxText"/>
+            <form-list name="TaxRowsList" list="taxRows" skip-form="true" paginate="false">
+                <field name="authorityText"><default-field title="Authority"><display/></default-field></field>
+                <field name="rateText" align="right"><default-field title="Rate"><display/></default-field></field>
+                <field name="baseText" align="right"><default-field title="Base"><display/></default-field></field>
+                <field name="taxText" align="right"><default-field title="Tax"><display/></default-field></field>
+            </form-list>
+        </box-body></container-box>
+
+        <container-box id="StoreHistoryBox" initial="closed"><box-header title="History ${historyRows.length}"/><box-body>
+            <form-list name="StoreHistoryList" list="historyRows" skip-form="true" paginate="false">
+                <field name="changedDateText"><default-field title="Date"><display/></default-field></field>
+                <field name="userText"><default-field title="User"><display/></default-field></field>
+                <field name="fieldText"><default-field title="Field"><display/></default-field></field>
+                <field name="oldValueText"><default-field title="From"><display/></default-field></field>
+                <field name="newValueText"><default-field title="To"><display/></default-field></field>
+                <field name="changeReason"><default-field title="Reason"><display/></default-field></field>
+            </form-list>
+        </box-body></container-box>
+    </widgets>
+</screen>

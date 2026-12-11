@@ -3,12 +3,14 @@
 // the other kept, is refused a move that makes a cycle, ends an edge, and deletes an unused category from Edit Category
 // while a used one is refused; previews a product's variant combinations and makes the chosen one, whose id the builder
 // then shows; generates a product's SKU by its organization's policy and removes it and a unit dimension through Mantle.
-// The rules are Mantle's (mr-mantle test/product/CategoryTree, ProductVariants, VariantAccess); this checks the
+// A Sell user previews a batch of a promotion's codes and makes it (a second Make answers the first), and reads a store's
+// readiness, ship rate simulation and tax preview on its Checkout tab. The rules are Mantle's (mr-mantle test/product/CategoryTree, ProductVariants, VariantAccess); this checks the
 // screens' wiring (mr-mantle CatalogRowRemovals for the removals). Artifact authorization is on for the user's requests.
 // Run: ./moq test mr-marble --spec CatalogTierC
 const webroot = "component://webroot/screen/webroot.xml"
 const ORG = "SPEC_CTC_ORG",
-    SETUP = "SPEC_CTC_SETUP"
+    SETUP = "SPEC_CTC_SETUP",
+    SELL = "SPEC_CTC_SELL"
 const since = "2000-01-01T00:00:00Z"
 const state = {}
 
@@ -30,9 +32,9 @@ const make = (entity, values) =>
     )
 const rows = (entity, conditions) => system(() => Array.from(ec.entity.find(entity).condition(conditions).useCache(false).list()))
 const one = (entity, conditions) => rows(entity, conditions)[0] || null
-// as the setup user with artifact authorization on
-function asSetup(run) {
-    login(SETUP.toLowerCase())
+// as the setup user (or another) with artifact authorization on
+function asSetup(run, user = SETUP) {
+    login(user.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -87,6 +89,37 @@ spec({
                 toPartyId: ORG,
                 relationshipTypeEnumId: "PrtAgent",
                 toRoleTypeId: "OrgInternal",
+                fromDate: since
+            })
+            // a Sell user of the organization, whose are the stores and promotions
+            make("mantle.party.Party", {partyId: SELL, partyTypeEnumId: "PtyPerson"})
+            make("mantle.party.Person", {partyId: SELL, firstName: "Spec", lastName: "Sell"})
+            make("moqui.security.UserAccount", {
+                userId: SELL,
+                username: SELL.toLowerCase(),
+                partyId: SELL,
+                currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+                passwordHashType: "SHA"
+            })
+            make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpSell", userId: SELL, fromDate: since})
+            make("mantle.party.PartyRelationship", {
+                fromPartyId: SELL,
+                toPartyId: ORG,
+                relationshipTypeEnumId: "PrtAgent",
+                toRoleTypeId: "OrgInternal",
+                fromDate: since
+            })
+            make("mantle.product.store.ProductStore", {
+                productStoreId: "SPEC_CTC_STORE",
+                storeName: "Spec CTC store",
+                organizationPartyId: ORG,
+                defaultCurrencyUomId: "USD"
+            })
+            make("mantle.product.store.ProductStorePromotion", {
+                storePromotionId: "SPEC_CTC_PROMO",
+                productStoreId: "SPEC_CTC_STORE",
+                itemDescription: "Spec CTC promotion",
+                serviceRegisterId: "FlatDiscount",
                 fromDate: since
             })
             // a tree: TOP over A and B, the child under both; an unused category
@@ -292,5 +325,46 @@ feature("Edit Product generates an identifier by the policy, and removes it and 
         again.includes("No identifier generated") && again.includes("manual")
         removed == "" && dimension == ""
         after == null && dimensionAfter == null
+    }
+})
+
+feature("a promotion's codes are previewed and made once; a store's Checkout reads its readiness, a simulation and its tax", {
+    when() {
+        return asSetup(() => {
+            const batch = ec.resource.script("component://mr-marble/template/product/PromoCodeBatch.js")
+            const form = {productStoreId: "SPEC_CTC_STORE", storePromotionId: "SPEC_CTC_PROMO", count: "3", prefix: "SPCTC"}
+            const previewed = system(() => batch.preview(form))
+            const codesBefore = rows("mantle.product.store.ProductStorePromoCode", {storePromotionId: "SPEC_CTC_PROMO"}).length
+            const make = () =>
+                post(
+                    "ProductStore/Promotion/PromoCode/GenerateCodes/makeCodes",
+                    Object.assign({operationKey: previewed.operationKey}, form)
+                )
+            const made = make()
+            const again = make()
+            const checkout = render(
+                "ProductStore/StoreCheckout",
+                {productStoreId: "SPEC_CTC_STORE", simAmount: "20", simCountryGeoId: "USA", taxGeoId: "USA", taxAmount: "100"},
+                "qvt"
+            )
+            return {
+                previewed,
+                codesBefore,
+                made,
+                again,
+                codes: rows("mantle.product.store.ProductStorePromoCode", {storePromotionId: "SPEC_CTC_PROMO"}),
+                checkout
+            }
+        }, SELL)
+    },
+    then({previewed, codesBefore, made, again, codes, checkout}) {
+        previewed.previewed == true && previewed.makeCount == 3 && previewed.codes.length == 3
+        codesBefore == 0
+        made == "" && again == ""
+        codes.length == 3 && codes.every(row => row.promoCode.startsWith("SPCTC"))
+        checkout.errors == ""
+        !checkout.output.includes("Error rendering")
+        checkout.output.includes("ReadinessBox") && checkout.output.includes("to fix before it sells")
+        checkout.output.includes("SimulatorBox") && checkout.output.includes("TaxPreviewBox")
     }
 })
