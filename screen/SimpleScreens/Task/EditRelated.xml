@@ -18,12 +18,13 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="workEffortId" required="true"/>
 
-    <!-- a dependency through Mantle's add#TaskDependency and remove#TaskDependency (the loop and tree checks; MR-Upgrade §6.1);
+    <!-- a dependency through Mantle's add#TaskDependency and remove#TaskDependency (the loop and tree checks; MR-Upgrade §6.1), with
+        its lag in working days (§6.12 C: 0 or more; adding a dependency that is there already sets its lag);
         another relation, which Mantle has no service of, by one who may change the task (get#TaskAccess) -->
     <transition name="addRelated">
         <actions><script><![CDATA[
             if (workEffortAssocTypeEnumId === 'WeatDependsOn') ec.service.sync().name('mantle.work.TaskServices.add#TaskDependency')
-                    .parameters({workEffortId: fromWorkEffortId, toWorkEffortId: toWorkEffortId}).call()
+                    .parameters({workEffortId: fromWorkEffortId, toWorkEffortId: toWorkEffortId, lagDays: (ec.web.parameters.lagDays ?? '') === '' ? null : ec.web.parameters.lagDays}).call()
             else if (ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(fromWorkEffortId))
                 ec.service.sync().name('create#mantle.work.effort.WorkEffortAssoc').parameters({workEffortId: fromWorkEffortId, toWorkEffortId: toWorkEffortId,
                     workEffortAssocTypeEnumId: workEffortAssocTypeEnumId, fromDate: ec.user.nowTimestamp}).call()
@@ -92,6 +93,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </drop-down>
                     </default-field></field>
 
+                    <field name="lagDays"><default-field title="Lag days" tooltip="For a dependency: working days after the other ends"><text-line size="4"/></default-field></field>
                     <field name="submitButton"><default-field title="Add Related"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
@@ -121,6 +123,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </entity-options>
                     </drop-down></default-field></field>
 
+                    <field name="lagDays"><default-field title="Lag days" tooltip="For a dependency: working days after the other ends"><text-line size="4"/></default-field></field>
                     <field name="submitButton"><default-field title="Add Related"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
@@ -138,6 +141,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <link text="${toWorkEffortId}" url="taskSummary" link-type="anchor"><parameter name="workEffortId" from="toWorkEffortId"/></link>
             </default-field></field>
             <field name="workEffortName"><default-field title="To Name"><display/></default-field></field>
+            <field name="lagDays"><default-field title="Lag days"><display text="${workEffortAssocTypeEnumId == 'WeatDependsOn' ? (lagDays ?? 0) : ''}"/></default-field></field>
             <field name="fromDate"><default-field title="At"><display/></default-field></field>
 
             <field name="submitButton"><default-field title="Delete"><submit/></default-field></field>
@@ -152,6 +156,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <link text="${fromWorkEffortId}" url="taskSummary" link-type="anchor"><parameter name="workEffortId" from="fromWorkEffortId"/></link>
             </default-field></field>
             <field name="workEffortName"><default-field title="From Name"><display/></default-field></field>
+            <field name="lagDays"><default-field title="Lag days"><display text="${workEffortAssocTypeEnumId == 'WeatDependsOn' ? (lagDays ?? 0) : ''}"/></default-field></field>
             <field name="workEffortAssocTypeEnumId">
                 <default-field title="Type"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>

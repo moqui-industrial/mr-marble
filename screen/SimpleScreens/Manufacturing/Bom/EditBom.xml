@@ -20,7 +20,9 @@ along with this software (see the LICENSE.md file). If not, see
     Validate (V) lists what the release would refuse (validate#BomDraft: a consumed component, units that convert, scrap and
     shares in range, no cycle now or at a later release); Release (R, release#BomDraft: METHOD_APPROVE) starts the changes from
     now or a later date. New Run (P) opens a production order from the released BOM. Editing needs METHOD_EDIT, reading any
-    METHOD_* permission, and the BOM's organization must be one of the user's. -->
+    METHOD_* permission, and the BOM's organization must be one of the user's. A BOM made from legacy associations
+    (import#LegacyBom, §6.9 C) with components that did not go names them; Acknowledge (A, store#Bom acknowledgeImportIssues,
+    with a reason) lets it release. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="BOM" default-menu-index="2">
 
@@ -34,6 +36,11 @@ along with this software (see the LICENSE.md file). If not, see
                     context[name] !== '').map(name =&gt; [name, context[name]]))"/>
             <service-call name="mantle.product.BomServices.store#Bom" in-map="given"/>
         </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="acknowledgeImport">
+        <service-call name="mantle.product.BomServices.store#Bom"
+                in-map="{productBomId:productBomId, expectedRevision:expectedRevision, acknowledgeImportIssues:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="storeItem">
@@ -75,6 +82,10 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="validationFindings" from="Array.from(validation?.findings || [])"/>
             </if>
             <set field="released" from="releaseRows.length &gt; 0"/>
+            <!-- the legacy import's components that did not go, until acknowledged -->
+            <set field="importIssues" from="bom.legacyImportComplete == 'N' ? (() =&gt; { try { return Array.from(JSON.parse(bom.legacyImportIssuesJson || '[]')) }
+                    catch (err) { return [] } })() : []"/>
+            <set field="importIssueText" from="importIssues.map(row =&gt; row.recordId + ': ' + row.message).join('; ')"/>
             <script><![CDATA[
                 const unit = bom.quantityUomId ? ec.entity.find('moqui.basic.Uom').condition('uomId', bom.quantityUomId).useCache(true).one() : null
                 bandText = ['BOM ' + bom.productBomId, (detail.product?.pseudoId || bom.productId) + ': ' + (detail.product?.productName || ''),
@@ -137,8 +148,18 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
+                <container-dialog id="AcknowledgeImportDialog" button-text="Acknowledge import" shortcut="A" condition="canEdit &amp;&amp; bom.legacyImportComplete == 'N'">
+                    <label text="The legacy import left out: ${importIssueText || 'components not named'}" type="p"/>
+                    <form-single name="AcknowledgeImportForm" transition="acknowledgeImport">
+                        <field name="productBomId"><default-field><hidden/></default-field></field>
+                        <field name="expectedRevision"><default-field><hidden/></default-field></field>
+                        <field name="changeReason" from="null"><default-field title="Reason"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Acknowledge"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
                 <link url="editProduct" text="Product" link-type="anchor-button" parameter-map="{productId:bom.productId}"/>
             </container>
+            <label text="Legacy import left out: ${importIssueText}" type="p" style="text-warning" condition="importIssueText"/>
 
             <!-- what Validate found -->
             <section name="ValidationSection" condition="validateDraft == 'Y'"><widgets>

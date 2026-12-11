@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- The Backflush dialog of a production order (Edit Run's O, MR-Upgrade §6.9 C; template/work/ProductionOrder.xml), loaded when it
+    opens: Mantle's preview#ProductionBackflush (each material line's remaining quantity with the lots and assets it issues from,
+    what is short, the run's consumption policy and issue point, and the findings that stop it; a refused preview says why), and
+    Confirm backflush (backflush#ProductionMaterials at the preview's key and this render's operation key: every line issued, or
+    none when the stock or the run changed since the preview, PREVIEW_CHANGED; a second post answers the first). -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false" standalone="true">
+
+    <parameter name="workEffortId" required="true"/>
+
+    <transition name="backflushMaterials">
+        <actions>
+            <service-call name="mantle.work.ProductionServices.backflush#ProductionMaterials" out-map="flushed"
+                    in-map="{operationKey:operationKey + ':backflush', workEffortId:workEffortId, previewKey:previewKey}"/>
+            <message type="success">Backflushed run ${workEffortId}: ${flushed.result.issuedCount} issue(s)</message>
+        </actions>
+        <default-response url=".."/><error-response url=".."/>
+    </transition>
+
+    <actions>
+        <script><![CDATA[
+            ec.message.pushErrors()
+            try {
+                backflush = ec.service.sync().name('mantle.work.ProductionServices.preview#ProductionBackflush').parameters({workEffortId})
+                    .requireNewTransaction(true).call() || {}
+                if (ec.message.hasError()) backflush = {findings: [{message: ec.message.errors.join(' ')}]}
+            } catch (err) {
+                backflush = {findings: [{message: String(err?.message ?? err)}]}
+            } finally {
+                ec.message.clearErrors()
+                ec.message.popErrors()
+            }
+            backflushRows = Array.from(backflush.lineRows || [])
+            backflushFindings = Array.from(backflush.findings || []).map(row => row.message).join('; ')
+            backflushKey = 'bf-' + ec.user.randomString(24)
+        ]]></script>
+    </actions>
+    <widgets>
+        <label text="${backflush.consumptionText ?? ''}${backflush.issuePointText ? ' · ' + backflush.issuePointText : ''}" type="p"/>
+        <form-list name="BackflushPreview" list="backflushRows" skip-form="true" paginate="false">
+            <field name="productName"><default-field title="Material"><display/></default-field></field>
+            <field name="quantity" align="right"><default-field title="Issues"><display/></default-field></field>
+            <field name="pickText"><default-field title="From"><display/></default-field></field>
+            <field name="short" align="right"><default-field title="Short"><display style="text-negative"/></default-field></field>
+        </form-list>
+        <label text="${backflushFindings}" type="p" style="text-negative" condition="backflushFindings"/>
+        <section name="BackflushConfirm" condition="backflush.canConfirm"><widgets>
+            <form-single name="BackflushForm" transition="backflushMaterials">
+                <field name="workEffortId"><default-field><hidden/></default-field></field>
+                <field name="previewKey" from="backflush.previewKey"><default-field><hidden/></default-field></field>
+                <field name="operationKey" from="backflushKey"><default-field><hidden/></default-field></field>
+                <field name="submitButton"><default-field title="Confirm backflush"><submit/></default-field></field>
+            </form-single>
+        </widgets></section>
+    </widgets>
+</screen>

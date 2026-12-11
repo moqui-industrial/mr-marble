@@ -17,7 +17,9 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- Rates through mantle.humanres.RateServices (MR-Upgrade §6.1): a client billing or contractor's rate for one who manages
         money (check#Money), an employee's pay rate with PAYROLL_EDIT and never one's own (get#PayRateAccess), a costing rate by
-        finance administration; a rate ends (its thru date now) rather than being deleted, so the time it priced keeps it -->
+        finance administration; a rate ends (its thru date now) rather than being deleted, so the time it priced keeps it.
+        Which rate (MR-Upgrade §6.12 C): the client and worker rate a person's time on a project or task finds on a day
+        (find#RateAmount) and why, behind the same checks (template/work/RateWhich.js) -->
     <transition name="createRateAmount"><service-call name="mantle.humanres.RateServices.create#RateAmount" in-map="context"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="updateRateAmount"><service-call name="mantle.humanres.RateServices.update#RateAmount" in-map="context"/>
@@ -73,6 +75,25 @@ along with this software (see the LICENSE.md file). If not, see
             rateProjectList = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectList()
         ]]></script>
         
+        <!-- Which rate, asked from its dialog: the answer above the list -->
+        <if condition="whichAsked == 'Y'">
+            <set field="whichAnswer" from="null"/><set field="whichRefusal" from="null"/>
+            <script><![CDATA[
+                ec.message.pushErrors()
+                try {
+                    whichAnswer = ec.resource.script('component://mr-marble/template/work/RateWhich.js').which({partyId: whichPartyId,
+                        workEffortId: whichTaskId?.trim() || whichProjectId || null, workTypeEnumId: whichWorkTypeEnumId, onDate: whichDate,
+                        rateTypeEnumId: whichRateTypeEnumId, rateCurrencyUomId: whichCurrencyUomId})
+                    whichRefusal = ec.message.hasError() ? ec.message.errors.join(' ') : null
+                } catch (err) {
+                    whichAnswer = null
+                    whichRefusal = String(err?.message ?? err)
+                } finally {
+                    ec.message.clearErrors()
+                    ec.message.popErrors()
+                }
+            ]]></script>
+        </if>
         <entity-find entity-name="mantle.ledger.config.PartyAcctgPreference" list="partyAcctgPreferenceList"/>
         <set field="currencyUomIdList" from="[]"/>
         <iterate list="partyAcctgPreferenceList" entry="partyAcctgPreference">
@@ -123,6 +144,39 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="submitButton"><default-field title="Create Rate Amount"><submit/></default-field></field>
             </form-single>
         </container-dialog>
+
+        <container-dialog id="WhichRateDialog" button-text="Which rate" condition="ratePurposes.length">
+            <form-single name="WhichRateForm" transition="." focus-field="whichPartyId">
+                <field name="whichAsked" from="'Y'"><default-field><hidden/></default-field></field>
+                <field name="whichPartyId"><default-field title="Person">
+                    <drop-down allow-empty="true"><dynamic-options transition="getPersonList" server-search="true" min-length="2"/></drop-down>
+                </default-field></field>
+                <field name="whichProjectId"><default-field title="Project"><drop-down allow-empty="true">
+                    <list-options list="rateProjectList" key="${workEffortId}" text="${workEffortId} - ${workEffortName}"/>
+                </drop-down></default-field></field>
+                <field name="whichTaskId"><default-field title="Task" tooltip="A task's id, for its own rates"><text-line size="14"/></default-field></field>
+                <field name="whichWorkTypeEnumId"><default-field title="Work type">
+                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                        <set field="enumTypeId" value="WorkType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                </default-field></field>
+                <field name="whichDate"><default-field title="On" tooltip="Today when empty"><date-time type="date" format="yyyy-MM-dd"/></default-field></field>
+                <field name="whichRateTypeEnumId"><default-field title="Type">
+                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                        <set field="enumTypeId" value="RateType"/><set field="noCurrentSelectedKey" value="RatpStandard"/></widget-template-include>
+                </default-field></field>
+                <field name="whichCurrencyUomId"><default-field title="Currency">
+                    <drop-down><list-options list="currencyUomIdList"/></drop-down></default-field></field>
+                <field name="submitButton"><default-field title="Find the rate"><submit/></default-field></field>
+            </form-single>
+        </container-dialog>
+        <section name="WhichRateAnswer" condition="whichAsked == 'Y'"><widgets>
+            <container id="WhichRateBox" style="m-record-band">
+                <label text="${whichRefusal}" type="p" style="text-negative" condition="whichRefusal"/>
+                <label text="Client rate: ${whichAnswer.client.text}${whichAnswer.client.why ? ' · ' + whichAnswer.client.why : ''}" type="p" condition="whichAnswer"/>
+                <label text="Worker rate: ${whichAnswer.worker.text}${whichAnswer.worker.why ? ' · ' + whichAnswer.worker.why : ''}" type="p" condition="whichAnswer"/>
+                <label text="${whichAnswer.note}" type="p" style="text-grey" condition="whichAnswer"/>
+            </container>
+        </widgets></section>
 
         <!-- One line a row (MR-Upgrade §5.3): one field a column; the rest in the column picker -->
         <form-list name="EditRateAmounts" list="rateAmountList" transition="updateRateAmount" multi="true" select-columns="true">
