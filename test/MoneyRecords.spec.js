@@ -374,7 +374,7 @@ feature("Edit Invoice shows the header band, the status bar's move and the actio
 
 // round 2 tier B (plan/impl-r2-tierb.md): a bill's hold and release, a linked credit applied to its original, the invoice batch
 
-feature("a bill is held with its reason, released by another user with a comment, and the selection holds only bills", {
+feature("a bill is held, its release asked by its holder and made by another user; the selection holds only bills", {
     when() {
         login("john.doe")
         const bill = settle().invoice(f, "40", "payable")
@@ -393,6 +393,14 @@ feature("a bill is held with its reason, released by another user with a comment
             invoiceHoldId: held[0]?.invoiceHoldId,
             releaseComment: "Mine"
         })
+        // the holder may not release it: the release is asked for (request#HoldRelease), recorded on the hold
+        const ask = render(holdUser, "Invoice/EditInvoice/requestHoldRelease", {
+            invoiceId: bill,
+            organizationPartyId: f.org,
+            invoiceHoldId: held[0]?.invoiceHoldId,
+            releaseRequestNote: "Supplier corrected the price"
+        })
+        const asked = settle().lib.one("mantle.account.invoice.InvoiceHold", {invoiceHoldId: held[0]?.invoiceHoldId})
         const release = render(releaseUser, "Invoice/EditInvoice/releaseInvoiceHold", {
             invoiceId: bill,
             organizationPartyId: f.org,
@@ -433,15 +441,21 @@ feature("a bill is held with its reason, released by another user with a comment
             hold,
             held,
             releaseOwn,
+            ask,
+            asked,
             release,
             selection,
             after: settle().lib.one("mantle.account.invoice.InvoiceHold", {invoiceHoldId: held[0]?.invoiceHoldId}),
             secondHolds: settle().lib.rows("mantle.account.invoice.InvoiceHold", {invoiceId: second}).length
         }
     },
-    then({bill, second, receivable, hold, held, releaseOwn, release, selection, after, secondHolds}) {
+    then({bill, second, receivable, hold, held, releaseOwn, ask, asked, release, selection, after, secondHolds}) {
         hold.errors == "" && held.length == 1 && held[0].holdComment == "Spec review"
         releaseOwn.errors.includes("HOLD_RELEASE_SELF")
+        ask.errors == "" &&
+            asked.releaseRequestedByUserId == holdUser &&
+            asked.releaseRequestNote == "Supplier corrected the price"
+        asked.releasedDate == null
         release.errors == "" && after.releasedDate != null && after.releaseComment == "Reviewed"
         selection.errors == "" && secondHolds == 1
         selection.messages.includes(`Invoice ${second} held`)
@@ -535,6 +549,7 @@ feature("the selection sends customer invoices through process#InvoiceBatch, one
                         selectedInvoiceIds: [sent, unaddressed, bill, other].join(","),
                         selectedAction: "send",
                         operationKey: "spec-mny-send",
+                        note: "Spec run message",
                         keep: "{}"
                     },
                     "post"
@@ -553,9 +568,12 @@ feature("the selection sends customer invoices through process#InvoiceBatch, one
             operationType: "InvoiceBatch",
             userId: arUser
         })
-        return {sent, unaddressed, bill, other, printed, batches, sentStatus: invoiceRow(sent).statusId}
+        // the run's own message, in the email sent (MR-Upgrade §11, the batch's message)
+        const emails = settle().lib.rows("moqui.basic.email.EmailMessage", {toAddresses: "billing@spec-mny.example.test"})
+        return {sent, unaddressed, bill, other, printed, batches, sentStatus: invoiceRow(sent).statusId, emails}
     },
-    then({sent, unaddressed, bill, other, printed, batches, sentStatus}) {
+    then({sent, unaddressed, bill, other, printed, batches, sentStatus, emails}) {
+        emails.length == 1 && String(emails[0].bodyText ?? "").includes("Spec run message")
         printed.errors == ""
         // the reviewed stamp is the invoice's: it is sent
         printed.messages.includes(`Invoice ${sent} sent`) && sentStatus == "InvoiceSent"
@@ -567,5 +585,53 @@ feature("the selection sends customer invoices through process#InvoiceBatch, one
         batches.length == 1 && batches[0].organizationPartyId == f.org
         // nothing printed, so no list of PDFs
         !printed.location.includes("printedBatches")
+    }
+})
+
+// §6.10 C: an organization's customer statements, previewed for one customer (get#Statements) and emailed (send#Statements),
+// each statement and address its result; Mantle refuses a user without RECEIVABLE_EDIT. One html render of Statements.
+feature("Statements previews a customer's statement and sends it, each its result; a reader is refused", {
+    when() {
+        login("john.doe")
+        settle().invoice(f, "35")
+        const selection = {organizationPartyId: f.org, customerPartyId: f.customer}
+        const page = render(arUser, "Invoice/Statements", Object.assign({showStatements: "Y"}, selection), "get", "html")
+        const send = (userId, operationKey, toAddresses) => {
+            login(userId)
+            const wasDisabled = ec.artifactExecution.disableAuthz()
+            try {
+                const out = ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .render(
+                        base + "Invoice/Statements/sendStatements",
+                        Object.assign({operationKey, toAddresses}, selection),
+                        "post"
+                    )
+                const result = {
+                    errors: Array.from(out.errorMessages || []).join(" | "),
+                    messages: Array.from(ec.message.messages || []).join(" | ")
+                }
+                ec.message.clearAll()
+                return result
+            } finally {
+                if (!wasDisabled) ec.artifactExecution.enableAuthz()
+                login("john.doe")
+            }
+        }
+        return {
+            page,
+            unaddressed: send(arUser, "spec-mny-stmt-1", ""),
+            invalid: send(arUser, "spec-mny-stmt-2", "not-an-address"),
+            reader: send(f.users.read, "spec-mny-stmt-3", "")
+        }
+    },
+    then({page, unaddressed, invalid, reader}) {
+        page.errors == ""
+        !page.output.includes("Error rendering") && !page.output.includes("Exception in render")
+        page.output.includes("SPEC_MNY customer") && page.output.includes("no billing address") && page.output.includes("Send")
+        unaddressed.errors == "" && unaddressed.messages.includes("No billing recipient")
+        invalid.errors == "" && invalid.messages.includes("not-an-address: Invalid recipient address")
+        reader.errors.includes("PERMISSION_DENIED")
     }
 })

@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Customer statements (plan/MR-Upgrade.md §6.10 C): an organization's statements for one customer or for every customer
+    with an open balance, previewed one line a statement (Mantle's CollectionServices.get#Statements: unpaid, unapplied and
+    the balance due by customer and currency, with the billing addresses each goes to), then emailed (send#Statements: each
+    statement as its PDF, to its customer's billing addresses or the addresses given, each address its result; an operation
+    key of the render, so a second submit answers the first send). Both need RECEIVABLE_EDIT in the organization, which
+    Mantle checks; the organization is one of the user's. Reached from Find Invoice's Reports and a party's Financial Info. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Statements" default-menu-include="false">
+
+    <parameter name="organizationPartyId"/>
+    <parameter name="customerPartyId"/>
+    <parameter name="currencyUomId"/>
+    <parameter name="asOfDate"/>
+    <parameter name="includeZeroBalance"/>
+    <parameter name="showStatements"/>
+
+    <transition name="editParty"><default-response url="//${appRoot}/Party/FinancialInfo"/></transition>
+    <transition name="findInvoice"><default-response url="../FindInvoice"/></transition>
+    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
+    <transition name="receivableStatement">
+        <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Accounting/Invoice/ReceivableStatement" url-type="plain">
+            <parameter name="renderMode" value="xsl-fo"/><parameter name="pageNoLimit" value="true"/>
+            <parameter name="toPartyId"/><parameter name="fromPartyId"/><parameter name="asOfDate"/>
+            <parameter name="filename" value="Statement-${toPartyId}-${asOfDate || ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd')}.pdf"/>
+        </default-response>
+    </transition>
+    <!-- each statement emailed with its PDF; a statement with no address and an address that fails are named, the others sent -->
+    <transition name="sendStatements">
+        <actions>
+            <service-call name="mantle.account.CollectionServices.send#Statements" out-map="delivery"
+                    in-map="{organizationPartyId:organizationPartyId, customerPartyIdList:(customerPartyId ? [customerPartyId] : null),
+                        currencyUomId:currencyUomId || null, asOfDate:asOfDate || null, includeZeroBalance:includeZeroBalance == 'Y',
+                        toAddresses:toAddresses || null,
+                        operationKey:ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
+                            .rowOperationKey('st:', operationKey, [organizationPartyId, customerPartyId, currencyUomId, asOfDate].join('|'), 'send')}"/>
+            <iterate list="delivery.results ?? []" entry="result">
+                <set field="resultName" from="[result.customerPartyId, result.currencyUomId, result.recipient].filter((part) =&gt; part).join(' · ')"/>
+                <if condition="result.status == 'failed'"><then>
+                    <message type="warning">${resultName}: ${result.errorMessage || 'Not sent'}</message>
+                </then><else>
+                    <message type="success">${resultName}: ${result.status == 'queued' ? 'Queued' : 'Sent'}</message>
+                </else></if>
+            </iterate>
+            <if condition="delivery.alreadyApplied"><message type="info">These statements were sent before; nothing was sent again</message></if>
+            <if condition="!(delivery.results ?? []).length"><message type="info">No statement to send for this selection</message></if>
+        </actions>
+        <default-response url="."><parameter name="showStatements" value="Y"/></default-response>
+        <error-response url="."/>
+    </transition>
+
+    <actions>
+        <!-- the organization: the one asked for when it is the user's, else the active one, else the user's first -->
+        <set field="organizations" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizations()"/>
+        <set field="organizationOptions" from="organizations.options"/>
+        <set field="organizationIds" from="organizationOptions.map((option) =&gt; option.partyId)"/>
+        <if condition="!organizationIds.includes(organizationPartyId)">
+            <set field="activeOrganization" from="ec.resource.script('component://mr-mantle/service/mantle/facility/FacilityScope.js')
+                .defaultOrganization(organizations.scope)"/>
+            <set field="organizationPartyId" from="organizationIds.includes(activeOrganization) ? activeOrganization : (organizationIds[0] ?? null)"/>
+        </if>
+        <set field="statements" from="{}"/>
+        <if condition="organizationPartyId &amp;&amp; showStatements == 'Y'">
+            <service-call name="mantle.account.CollectionServices.get#Statements" out-map="statements" transaction="force-new" ignore-error="true"
+                    in-map="{organizationPartyId:organizationPartyId, customerPartyIdList:(customerPartyId ? [customerPartyId] : null),
+                        currencyUomId:currencyUomId || null, asOfDate:asOfDate || null, includeZeroBalance:includeZeroBalance == 'Y'}"/>
+        </if>
+        <set field="statementRows" from="Array.from(statements?.statementRows ?? []).map((row) =&gt; Object.assign({}, row,
+            {recipientsText:Array.from(row.recipients ?? []).join(', ')}))"/>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="organizationDetail">
+            <field-map field-name="partyId" from="organizationPartyId"/></entity-find-one>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="customerDetail">
+            <field-map field-name="partyId" from="customerPartyId"/></entity-find-one>
+        <!-- the send's operation key, one per render -->
+        <set field="operationKey" from="ec.user.randomString(24)"/>
+    </actions>
+    <widgets>
+        <!-- ===== the header band and the selection ===== -->
+        <container id="StatementsHeader" style="m-record-header">
+            <label type="h6" text="Statements · ${organizationDetail ? ec.resource.expand('PartyNameTemplate', '', organizationDetail) : ec.l10n.localize('no organization')} · ${customerDetail ? ec.resource.expand('PartyNameTemplate', '', customerDetail) : ec.l10n.localize('every customer with an open balance')}${showStatements == 'Y' ? ' · ' + statementRows.length + ' ' + ec.l10n.localize('statements') : ''}"/>
+        </container>
+        <form-single name="StatementOptions" transition=".">
+            <field name="showStatements" from="'Y'"><default-field><hidden/></default-field></field>
+            <field name="organizationPartyId"><default-field title="Organization">
+                <drop-down><list-options list="organizationOptions" key="${partyId}" text="${name}"/></drop-down></default-field></field>
+            <field name="customerPartyId"><default-field title="Customer" tooltip="Empty for every customer with an open balance">
+                <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"
+                        parameter-map="{roleTypeId:'Customer'}"/></drop-down></default-field></field>
+            <field name="currencyUomId"><default-field title="Currency">
+                <drop-down allow-empty="true"><entity-options key="${uomId}" text="${uomId}">
+                    <entity-find entity-name="moqui.basic.Uom" cache="true">
+                        <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/><order-by field-name="uomId"/></entity-find>
+                </entity-options></drop-down></default-field></field>
+            <field name="asOfDate"><default-field title="As of" tooltip="The aging is as of this day; the balances are today's">
+                <date-time type="date"/></default-field></field>
+            <field name="includeZeroBalance"><default-field title="Zero balances">
+                <check><option key="Y" text="Include"/></check></default-field></field>
+            <field name="submitButton"><default-field title="Preview"><submit/></default-field></field>
+            <field-layout><field-row-big><field-ref name="organizationPartyId"/><field-ref name="customerPartyId"/>
+                <field-ref name="currencyUomId"/><field-ref name="asOfDate"/><field-ref name="includeZeroBalance"/>
+                <field-ref name="submitButton"/></field-row-big></field-layout>
+        </form-single>
+
+        <section name="StatementPreview" condition="showStatements == 'Y'"><widgets>
+            <!-- ===== the actions: send what the preview shows ===== -->
+            <container id="StatementsActions" style="row items-center q-gutter-xs m-record-actions">
+                <section name="SendSection" condition="statementRows.length"><widgets>
+                    <container-dialog id="SendStatementsDialog" button-text="Send" shortcut="S">
+                        <form-single name="SendStatementsForm" transition="sendStatements">
+                            <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                            <field name="customerPartyId"><default-field><hidden/></default-field></field>
+                            <field name="currencyUomId"><default-field><hidden/></default-field></field>
+                            <field name="asOfDate"><default-field><hidden/></default-field></field>
+                            <field name="includeZeroBalance"><default-field><hidden/></default-field></field>
+                            <field name="operationKey"><default-field><hidden/></default-field></field>
+                            <field name="toAddresses"><default-field title="Send to" tooltip="Empty for each customer's billing addresses">
+                                <text-line size="50"/></default-field></field>
+                            <field name="submitButton"><default-field title="Send ${statementRows.length} statements">
+                                <submit confirmation="Email these statements now?"/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </widgets></section>
+                <link url="findInvoice" text="Invoices" link-type="anchor" parameter-map="{toPartyId:customerPartyId}" condition="customerPartyId"/>
+            </container>
+            <label text="No customer has an open balance for this selection." condition="!statementRows.length"/>
+            <section name="StatementListSection" condition="statementRows.length"><widgets>
+            <form-list name="StatementList" list="statementRows" skip-form="true" paginate="false" row-open-field="customerPartyId">
+                <field name="customerPartyId"><default-field title="Customer">
+                    <link url="editParty" text="${customerName}" link-type="anchor"
+                            parameter-map="{partyId:customerPartyId, organizationPartyId:organizationPartyId}"/></default-field></field>
+                <field name="currencyUomId"><default-field title="Currency"><display/></default-field></field>
+                <field name="unpaidTotal" align="right"><default-field title="Unpaid"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="unappliedTotal" align="right"><default-field title="Unapplied"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="closingBalance" align="right"><default-field title="Balance due"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="invoiceCount" from="Array.from(invoiceRows ?? []).length" align="right"><default-field title="Invoices"><display/></default-field></field>
+                <field name="recipientsText"><default-field title="Sent to"><display text="${recipientsText || ec.l10n.localize('no billing address')}"/></default-field></field>
+                <field name="pdfLink"><default-field title="">
+                    <link url="receivableStatement" text="PDF" link-type="anchor" target-window="_blank"
+                            parameter-map="{toPartyId:customerPartyId, fromPartyId:organizationPartyId, asOfDate:asOfDate}"/></default-field></field>
+            </form-list>
+            </widgets></section>
+        </widgets></section>
+    </widgets>
+</screen>
