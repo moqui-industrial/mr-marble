@@ -40,7 +40,7 @@ const serve = (name, values) => system(() => ec.service.sync().name(name).parame
 const rows = (entity, conditions) => system(() => Array.from(ec.entity.find(entity).condition(conditions).useCache(false).list()))
 const one = (entity, conditions) => rows(entity, conditions)[0] || null
 function asUser(userId, run) {
-    login(userId.toLowerCase())
+    signIn(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -48,7 +48,7 @@ function asUser(userId, run) {
     } finally {
         ec.message.clearAll()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 // a post to a transition under the app: its errors ("" when it succeeds) and its messages
@@ -73,10 +73,16 @@ function product(productId, ownerPartyId) {
     })
 }
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     dependsOn: ["StockRecords"],
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         system(() => {
             product(LEGACY, ORG)
             product(FOREIGN, OTHER)

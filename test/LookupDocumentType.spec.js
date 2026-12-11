@@ -27,19 +27,25 @@ function lookup(path, parameters) {
     }
 }
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         sys(() => ec.service.sync().name("org.moqui.EntityServices.process#DataFeedPending").call())
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     }
 })
 
 feature("a party lookup answers parties and a product lookup products, whatever documentType the request names", {
     when() {
-        login("john.doe")
+        signIn("john.doe")
         const products = lookup("apps/marble/Asset/Asset/FindSummary/getProductList", {term: "Demo"})
         const parties = lookup("apps/marble/Asset/Asset/FindSummary/searchPartyList", {term: "Ziziwork"})
         const partiesAsProducts = lookup("apps/marble/Asset/Asset/FindSummary/searchPartyList", {term: "Demo", documentType: "MantleProduct"})
@@ -60,7 +66,7 @@ feature("a party lookup answers parties and a product lookup products, whatever 
 // render in the regression suite, html.
 feature("Quick Search offers the general search's types, not messages or wiki pages", {
     when() {
-        login("john.doe")
+        signIn("john.doe")
         const out = ec.screen.makeTest().rootScreen(webroot).renderMode("html").render("apps/marble/QuickSearch", {}, "get")
         ec.message.clearErrors()
         return {status: out.status, output: String(out.output || "")}

@@ -22,7 +22,7 @@ const users = {}
 
 // a transition or screen of Marble's as the user, artifact authorization off (the rules are Mantle's, by permission)
 function render(username, path, parameters, method = "post", mode = null) {
-    login(username)
+    signIn(username)
     const wasDisabled = ec.artifactExecution.disableAuthz()
     try {
         let test = ec.screen.makeTest().rootScreen(webroot)
@@ -37,7 +37,7 @@ function render(username, path, parameters, method = "post", mode = null) {
         }
     } finally {
         if (!wasDisabled) ec.artifactExecution.enableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 // a user of the organization in a spec-local group holding the permissions
@@ -67,7 +67,7 @@ function user(kind, permissions) {
 }
 // a placed sales order of the organization: the lines [productId, quantity, unitAmount]
 function order(customerPartyId, lines) {
-    login("john.doe")
+    signIn("john.doe")
     const made = svc("mantle.order.OrderServices.create#Order", {
         vendorPartyId: f.org,
         customerPartyId,
@@ -87,9 +87,15 @@ function order(customerPartyId, lines) {
     return made
 }
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         ec.artifactExecution.disableAuthz()
         f = helper().fixtures(prefix)
         svc("create#mantle.facility.Facility", {facilityId: facility, facilityTypeEnumId: "FcTpWarehouse", ownerPartyId: f.org})
@@ -117,10 +123,10 @@ spec({
         ec.artifactExecution.disableAuthz()
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     },
     cleanupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         helper().cleanupLocks(f.org)
     }
 })
@@ -216,7 +222,7 @@ feature("a return from a sale over what is left of a line is refused; within it 
 
 feature("Edit Customer's Release releases an order's credit hold through release#CreditHold", {
     when() {
-        login(users.credit)
+        signIn(users.credit)
         svc("mantle.account.CreditServices.store#Policy", {
             organizationPartyId: f.org,
             customerPartyId: f.customer,
@@ -253,7 +259,7 @@ feature("Edit Customer's Release releases an order's credit hold through release
 
 feature("Find Supplier's create shows a likely duplicate and creates the supplier only when asked again", {
     when() {
-        login("john.doe")
+        signIn("john.doe")
         const existing = prefix + "_BRIGHT"
         svc("create#mantle.party.Party", {partyId: existing, partyTypeEnumId: "PtyOrganization", ownerPartyId: f.org})
         svc("create#mantle.party.Organization", {partyId: existing, organizationName: "Spec Brightline Supply"})
@@ -283,7 +289,7 @@ feature("Find Supplier's create shows a likely duplicate and creates the supplie
 
 feature("Find Customer's create names a likely duplicate first; Edit Party's notes and role removal go through Mantle", {
     when() {
-        login("john.doe")
+        signIn("john.doe")
         const existing = prefix + "_ACME"
         svc("create#mantle.party.Party", {partyId: existing, partyTypeEnumId: "PtyOrganization", ownerPartyId: f.org})
         svc("create#mantle.party.Organization", {partyId: existing, organizationName: "Spec Acmeline Retail"})

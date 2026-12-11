@@ -47,7 +47,7 @@ const sum = (list, field) => list.reduce((total, row) => total + Number(String(r
 // as the stock user with artifact authorization on
 const asStock = run => asUser(STOCK, run)
 function asUser(userId, run) {
-    login(userId.toLowerCase())
+    signIn(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -55,7 +55,7 @@ function asUser(userId, run) {
     } finally {
         ec.message.clearErrors()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 // a post to a transition under the app: its errors ("" when it succeeds)
@@ -69,9 +69,15 @@ function post(path, parameters) {
     return errors
 }
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         system(() => {
             for (const [partyId, roleTypeId] of [
                 [ORG, "OrgInternal"],

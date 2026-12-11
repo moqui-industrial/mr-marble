@@ -16,7 +16,7 @@ let f, ledgerUser, approver, adminUser, entry, budget, period
 
 // a transition or screen of Marble's as the user, artifact authorization off (the rules are Mantle's, by permission)
 function render(username, path, parameters, method = "post") {
-    login(username)
+    signIn(username)
     const wasDisabled = ec.artifactExecution.disableAuthz()
     try {
         const result = ec.screen
@@ -32,7 +32,7 @@ function render(username, path, parameters, method = "post") {
         }
     } finally {
         if (!wasDisabled) ec.artifactExecution.enableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 const one = (entity, key) => settle().lib.one(entity, key)
@@ -51,9 +51,15 @@ function lastMonth() {
     return {from: text(first), thru: text(last), noon: ec.l10n.parseTimestamp(mid + " 12:00:00", "yyyy-MM-dd HH:mm:ss")}
 }
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         ec.artifactExecution.disableAuthz()
         const call = settle().call
         f = settle().fixtures("SPEC_LDG")
@@ -91,7 +97,7 @@ spec({
         approver = settle().user(f, "BAPPROVE", ["ACCOUNTING_VIEW", "BUDGET_APPROVE"])
         adminUser = settle().user(f, "FINADMIN", ["ACCOUNTING_VIEW", "ACCOUNTING_ADMIN"])
 
-        login(ledgerUser)
+        signIn(ledgerUser)
         const journal = name => p => call("mantle.ledger.JournalServices." + name, Object.assign({organizationPartyId: f.org}, p))
         // a draft entry of two lines; its first line changed after the page was shown
         const acctgTransId = journal("store#DraftEntry")({
@@ -131,9 +137,9 @@ spec({
             description: "Spec budget"
         }).budgetId
         call("mantle.other.BudgetServices.store#BudgetItem", {budgetId, glAccountId: "412000000", amount: 1000})
-        login(approver)
+        signIn(approver)
         call("mantle.other.BudgetServices.change#BudgetState", {budgetId, action: "approve"})
-        login(ledgerUser)
+        signIn(ledgerUser)
         call("mantle.other.BudgetServices.revise#Budget", {
             budgetId,
             lastRevisionSeqId: "000",
@@ -145,29 +151,29 @@ spec({
 
         // last month's period with an unposted entry in it
         const month = lastMonth()
-        login("john.doe")
+        signIn("john.doe")
         const timePeriodId = call("mantle.party.TimeServices.create#TimePeriod", {
             partyId: f.org,
             timePeriodTypeId: "FiscalMonth",
             fromDate: month.from,
             thruDate: month.thru
         }).timePeriodId
-        login(ledgerUser)
+        signIn(ledgerUser)
         const draftId = journal("store#DraftEntry")({
             transactionDate: month.noon,
             description: "Spec unposted entry"
         }).acctgTransId
         period = {timePeriodId, draftId}
-        login("john.doe")
+        signIn("john.doe")
     },
     setup() {
         ec.artifactExecution.disableAuthz()
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     },
     cleanupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         settle().base.cleanupLocks(f.org)
     }
 })
@@ -312,7 +318,7 @@ feature("Find Journal's batch goes through store#Batch at its revision and posts
             glJournalName: "Spec stale",
             lastUpdatedStamp: String(Number(journal.lastUpdatedStamp) - 1000)
         })
-        login(ledgerUser)
+        signIn(ledgerUser)
         const call = (name, p) =>
             settle().call("mantle.ledger.JournalServices." + name, Object.assign({organizationPartyId: f.org}, p))
         const acctgTransId = call("store#DraftEntry", {
@@ -331,7 +337,7 @@ feature("Find Journal's batch goes through store#Batch at its revision and posts
                 amount: "30",
                 description: "Spec batch line"
             })
-        login("john.doe")
+        signIn("john.doe")
         const reviewed = render(ledgerUser, "FindJournal/reviewGlJournal", {glJournalId, organizationPartyId: f.org})
         const previewId = parameterOf(reviewed.location, "batchPreviewId")
         const posted = render(ledgerUser, "FindJournal/postGlJournal", {
@@ -363,7 +369,7 @@ feature("Find Journal's batch goes through store#Batch at its revision and posts
 
 // as the user with artifact authorization on, so the user's organizations filter what the screens read
 function asUser(username, run) {
-    login(username)
+    signIn(username)
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -371,7 +377,7 @@ function asUser(username, run) {
     } finally {
         ec.message.clearAll()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 

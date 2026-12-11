@@ -13,7 +13,7 @@ let f, arUser, apUser, payUser, otherOrgUser, holdUser, releaseUser
 
 // a transition or screen of Marble's as the user, artifact authorization off (the rules are Mantle's, by permission)
 function render(username, path, parameters, method = "post", mode = null) {
-    login(username)
+    signIn(username)
     const wasDisabled = ec.artifactExecution.disableAuthz()
     try {
         let test = ec.screen.makeTest().rootScreen(webroot)
@@ -28,14 +28,20 @@ function render(username, path, parameters, method = "post", mode = null) {
         }
     } finally {
         if (!wasDisabled) ec.artifactExecution.enableAuthz()
-        login("john.doe")
+        signIn("john.doe")
     }
 }
 const invoiceRow = invoiceId => settle().lib.one("mantle.account.invoice.Invoice", {invoiceId})
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         ec.artifactExecution.disableAuthz()
         f = settle().fixtures("SPEC_MNY")
         // a receivables clerk who also approves (a write-off is issued as a credit), and an AP clerk who imports bills
@@ -65,17 +71,17 @@ spec({
         ec.artifactExecution.disableAuthz()
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     },
     cleanupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         settle().base.cleanupLocks(f.org)
     }
 })
 
 feature("Edit Invoice's status change posts the page's revision: a stale page is refused, the current one finalizes", {
     when() {
-        login(f.users.ar)
+        signIn(f.users.ar)
         const draft = settle().base.draft(f)
         const shown = String(Number(draft.lastUpdatedStamp))
         // the draft changes after the page was shown
@@ -176,7 +182,7 @@ feature(
 
 feature("Edit Payment's settlement applies one payment across two invoices with a write-off in one confirm", {
     when() {
-        login(arUser)
+        signIn(arUser)
         const first = settle().invoice(f, "100")
         const second = settle().invoice(f, "100")
         const paymentId = settle().payment(f, "150")
@@ -259,7 +265,7 @@ feature("Edit Payment's settlement applies one payment across two invoices with 
 // tested there (AccountingPaymentLifecycle, MoneyGuards).
 feature("Edit Payment and Bulk Checks change a payment's status through Mantle's payment lifecycle and guarded cancel", {
     when() {
-        login(payUser)
+        signIn(payUser)
         const proposed = settle().payment(f, "30", "receivable", {statusId: "PmntProposed"})
         const version = paymentId =>
             String(Number(settle().lib.one("mantle.account.payment.Payment", {paymentId}).lastUpdatedStamp))
@@ -327,7 +333,7 @@ feature("Edit Payment and Bulk Checks change a payment's status through Mantle's
 // issued detail) is left out for its time, about 0.8 s; Mantle's rules are tested there (AccountingInternalTransfers).
 feature("Find Payment's transfer between two of the organization's accounts is reviewed, the review opened to confirm", {
     when() {
-        login("john.doe")
+        signIn("john.doe")
         const call = settle().call
         // the organization's operating account and a reserve account with its own cash account
         call("create#mantle.ledger.account.GlAccount", {
@@ -381,7 +387,7 @@ feature("Find Payment's transfer between two of the organization's accounts is r
 // edit permission in the user's organization (MoneyGuards tests the rule)
 feature("an issued invoice's line is changed by the organization's clerk and refused to another organization's", {
     when() {
-        login(arUser)
+        signIn(arUser)
         const invoiceId = settle().invoice(f, "45")
         const line = settle().lib.rows("mantle.account.invoice.InvoiceItem", {invoiceId})[0]
         const edit = (user, description) =>
@@ -404,7 +410,7 @@ feature("an issued invoice's line is changed by the organization's clerk and ref
 
 feature("Edit Invoice shows the header band, the status bar's move and the actions the user may take, no posted-ledger tool", {
     when() {
-        login(arUser)
+        signIn(arUser)
         const invoiceId = settle().invoice(f, "40")
         return render(arUser, "Invoice/EditInvoice", {invoiceId}, "get", "html")
     },
@@ -432,7 +438,7 @@ feature("Edit Invoice shows the header band, the status bar's move and the actio
 
 feature("a bill is held, its release asked by its holder and made by another user; the selection holds only bills", {
     when() {
-        login("john.doe")
+        signIn("john.doe")
         const bill = settle().invoice(f, "40", "payable")
         const second = settle().invoice(f, "45", "payable")
         const receivable = settle().invoice(f, "50")
@@ -463,7 +469,7 @@ feature("a bill is held, its release asked by its holder and made by another use
             invoiceHoldId: held[0]?.invoiceHoldId,
             releaseComment: "Reviewed"
         })
-        login(holdUser)
+        signIn(holdUser)
         const wasDisabled = ec.artifactExecution.disableAuthz()
         let selection
         try {
@@ -488,7 +494,7 @@ feature("a bill is held, its release asked by its holder and made by another use
             ec.message.clearAll()
         } finally {
             if (!wasDisabled) ec.artifactExecution.enableAuthz()
-            login("john.doe")
+            signIn("john.doe")
         }
         return {
             bill,
@@ -521,7 +527,7 @@ feature("a bill is held, its release asked by its holder and made by another use
 
 feature("a credit memo is linked to an issued invoice and applied to it through apply#InvoiceCredit", {
     when() {
-        login("john.doe")
+        signIn("john.doe")
         const original = settle().invoice(f, "100")
         const made = render(arUser, "Invoice/EditInvoice/createCreditMemo", {
             originalInvoiceId: original,
@@ -533,7 +539,7 @@ feature("a credit memo is linked to an issued invoice and applied to it through 
         })
         const credit = settle().lib.rows("mantle.account.invoice.Invoice", {creditForInvoiceId: original})[0]
         // a linked customer credit is issued by an approver who did not draft it
-        login(f.users.approve)
+        signIn(f.users.approve)
         settle().call("mantle.account.InvoiceServices.change#InvoiceState", {
             organizationPartyId: f.org,
             invoiceId: credit?.invoiceId,
@@ -541,7 +547,7 @@ feature("a credit memo is linked to an issued invoice and applied to it through 
             lastUpdatedStamp: credit?.lastUpdatedStamp,
             operationKey: "spec-mny-cm-final"
         })
-        login("john.doe")
+        signIn("john.doe")
         const applied = render(arUser, "Invoice/EditInvoice/applyCredit", {
             invoiceId: credit?.invoiceId,
             toInvoiceId: original,
@@ -569,7 +575,7 @@ feature("a credit memo is linked to an issued invoice and applied to it through 
 // PDFs reads get#InvoiceBatchResult, Mantle's)
 feature("the selection sends customer invoices through process#InvoiceBatch, one call an organization, each its result", {
     when() {
-        login("john.doe")
+        signIn("john.doe")
         // the customer's billing address, so its invoice is sent; one with none is refused by Mantle for itself
         const billingCustomer = "SPEC_MNY_BILLTO"
         settle().call("create#mantle.party.Party", {partyId: billingCustomer, partyTypeEnumId: "PtyOrganization"})
@@ -592,7 +598,7 @@ feature("the selection sends customer invoices through process#InvoiceBatch, one
             invoiceDate: f.timestamp,
             currencyUomId: "USD"
         }).invoiceId
-        login(arUser)
+        signIn(arUser)
         const wasDisabled = ec.artifactExecution.disableAuthz()
         let printed
         try {
@@ -618,7 +624,7 @@ feature("the selection sends customer invoices through process#InvoiceBatch, one
             ec.message.clearAll()
         } finally {
             if (!wasDisabled) ec.artifactExecution.enableAuthz()
-            login("john.doe")
+            signIn("john.doe")
         }
         const batches = settle().lib.rows("mantle.ledger.transaction.PostingOperation", {
             operationType: "InvoiceBatch",
@@ -649,12 +655,12 @@ feature("the selection sends customer invoices through process#InvoiceBatch, one
 // Statements, the reader's.
 feature("Statements sends a customer's statement, each its result; a reader's preview shows the refusal", {
     when() {
-        login("john.doe")
+        signIn("john.doe")
         settle().invoice(f, "35")
         const selection = {organizationPartyId: f.org, customerPartyId: f.customer}
         const page = render(f.users.read, "Invoice/Statements", Object.assign({showStatements: "Y"}, selection), "get", "html")
         const send = (userId, operationKey, toAddresses) => {
-            login(userId)
+            signIn(userId)
             const wasDisabled = ec.artifactExecution.disableAuthz()
             try {
                 const out = ec.screen
@@ -673,7 +679,7 @@ feature("Statements sends a customer's statement, each its result; a reader's pr
                 return result
             } finally {
                 if (!wasDisabled) ec.artifactExecution.enableAuthz()
-                login("john.doe")
+                signIn("john.doe")
             }
         }
         return {

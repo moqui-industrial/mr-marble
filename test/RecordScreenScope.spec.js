@@ -20,9 +20,15 @@ function sys(run) {
 const make = (entity, values) => sys(() => ec.service.sync().name("create#" + entity).parameters(values).call())
 const request = () => sys(() => ec.entity.find("mantle.request.Request").condition("requestId", REQUEST).useCache(false).one())
 
+// a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
+// or more a call and much of these features' time; the checks run as the same user, groups and permissions
+function signIn(username) {
+    if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+}
+
 spec({
     setupSpec() {
-        login("john.doe")
+        signIn("john.doe")
         make("mantle.party.Party", {partyId: PLAIN, partyTypeEnumId: "PtyPerson"})
         make("mantle.party.Person", {partyId: PLAIN, firstName: "Spec", lastName: "Plain"})
         make("moqui.security.UserAccount", {userId: PLAIN, username: "spec.rss.plain", partyId: PLAIN,
@@ -41,13 +47,13 @@ spec({
         make("mantle.work.maintenance.MaintenanceWorkOrder", {workEffortId: WORK_ORDER})
     },
     cleanup() {
-        login("john.doe")
+        signIn("john.doe")
     }
 })
 
 feature("a maintenance request outside the user's Maintenance reach is neither opened nor changed in Marble's request screens (SEC-DAT-98)", {
     when() {
-        login("spec.rss.plain")
+        signIn("spec.rss.plain")
         const rendered = sys(() => ec.screen.makeTest().rootScreen(root).renderMode("html").render("Request/EditRequest", {requestId: REQUEST}, null))
         const output = String(rendered.output || "")
         ec.message.clearErrors()
@@ -55,7 +61,7 @@ feature("a maintenance request outside the user's Maintenance reach is neither o
             {requestId: REQUEST, requestName: "SPECRSS changed"}, "post"))
         const postErrors = Array.from(posted.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
         ec.message.clearErrors()
-        login("john.doe")
+        signIn("john.doe")
         const admin = sys(() => ec.resource.script("component://mr-mantle/service/mantle/search/SearchScope.js")
             .hitHidden("MantleRequest", request(), ec.user.userAccount?.partyId || null))
         return {output, postErrors, admin, name: request().requestName}
@@ -74,7 +80,7 @@ feature("a maintenance request outside the user's Maintenance reach is neither o
 feature("an HR case is in no request list, is not opened or changed, and no one puts themselves on it; a hidden work order the same (SEC-DAT-98)", {
     when() {
         const asPlain = (path, parameters, method = "post") => {
-            login("spec.rss.plain")
+            signIn("spec.rss.plain")
             try {
                 const out = sys(() => ec.screen.makeTest().rootScreen(root).renderMode(method ? null : "html")
                     .render(path, parameters, method))
@@ -82,7 +88,7 @@ feature("an HR case is in no request list, is not opened or changed, and no one 
                 ec.message.clearErrors()
                 return {output: String(out.output || ""), errors}
             } finally {
-                login("john.doe")
+                signIn("john.doe")
             }
         }
         const list = asPlain("Request/FindRequest", {requestName: "SPECRSS", requestName_op: "contains"}, null)
@@ -138,14 +144,14 @@ feature("an HR case and a hidden work order are in no Party tab, Add to Request 
         make("mantle.work.effort.WorkEffortParty", {workEffortId: "SPEC_RSS_WO2", partyId: "SPEC_RSS_OTHER", roleTypeId: "Assignee",
             statusId: "WeptAssigned", fromDate: now})
         const render = (path, parameters) => {
-            login("spec.rss.plain")
+            signIn("spec.rss.plain")
             try {
                 const out = sys(() => ec.screen.makeTest().rootScreen(root).renderMode("html").render(path, parameters, null))
                 const errors = Array.from(out.errorMessages || []).join(" | ")
                 ec.message.clearErrors()
                 return {output: String(out.output || ""), errors}
             } finally {
-                login("john.doe")
+                signIn("john.doe")
             }
         }
         return {
