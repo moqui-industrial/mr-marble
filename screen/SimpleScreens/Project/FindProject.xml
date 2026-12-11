@@ -23,6 +23,44 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a project's unbilled time and its Bill project dialog (ProjectTimeEntries.xml, create#ProjectInvoice) -->
     <transition name="billProject"><default-response url="../ProjectTimeEntries"/></transition>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
+    <!-- the selected projects held or closed (MR-Upgrade §6.12 C), each by itself with its result (ListSelection.run): a project the
+        user does not see is not found, one whose status flow has no such move is refused as Edit Project's status bar would not
+        offer it, one the user does not manage is refused (get#ProjectAccess manage, as Edit Project asks), and update#Project
+        moves the rest; the find is kept -->
+    <transition name="actOnSelected">
+        <parameter name="selectedProjectIds"/><parameter name="selectedAction"/><parameter name="keep"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const toStatusId = {hold: 'WeOnHold', close: 'WeClosed'}[selectedAction]
+            const verb = {hold: 'held', close: 'closed'}[selectedAction] || 'changed'
+            const visibleCondition = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectCondition()
+            const items = []
+            for (const workEffortId of selection.keys(selectedProjectIds)) {
+                const label = `Project ${workEffortId}`
+                if (!toStatusId) { items.push({label, refused: `no action ${selectedAction}`}); continue }
+                let find = ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', workEffortId).condition('workEffortTypeEnumId', 'WetProject')
+                if (visibleCondition) find = find.condition(visibleCondition)
+                const project = find.one()
+                if (project == null) { items.push({label, refused: 'not found'}); continue }
+                const moves = ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId', project.statusFlowId || 'Default')
+                    .condition('statusId', project.statusId).condition('toStatusId', toStatusId).useCache(true).count()
+                if (!moves) { items.push({label, refused: `it is ${selection.statusText(project.statusId)}`}); continue }
+                ec.message.pushErrors()
+                let refusal = null
+                try {
+                    ec.service.sync().name('mantle.work.ProjectServices.get#ProjectAccess').parameters({workEffortId, need: 'manage'}).call()
+                    if (ec.message.hasError()) refusal = ec.message.errors.join(' ')
+                } finally { ec.message.clearErrors(); ec.message.popErrors() }
+                if (refusal) { items.push({label, refused: refusal}); continue }
+                items.push({label, service: 'mantle.work.ProjectServices.update#Project', parameters: {workEffortId, statusId: toStatusId}})
+            }
+            selection.run(items, verb)
+            ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindProject')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
 
     <actions>
         <!-- the queues (saved finds) with their counts on the first render, and the quick filter (MR-Upgrade §5.3) -->
@@ -47,6 +85,8 @@ along with this software (see the LICENSE.md file). If not, see
             projectUnbilledCondition = workQueues.unbilledCondition({unbilledTime, readyToBill}, money)
             unbilledShown = unbilledTime == 'true' || readyToBill == 'true'
             billShown = unbilledShown && money
+            keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
+            projectFigureCache = {}
         ]]></script>
     </actions>
     <widgets>
@@ -94,8 +134,8 @@ along with this software (see the LICENSE.md file). If not, see
             </container>
         </row-col></container-row>
 
-        <!-- One line a row (MR-Upgrade §5.3); no selection: a project's status is changed on Edit Project by a direct
-            WorkEffort update (§6.12 C brings hold and close) -->
+        <!-- One line a row (MR-Upgrade §5.3), with each project's client, manager, health, tasks done and hours of its budget
+            (§6.12 C); the selected projects held or closed (actOnSelected) -->
         <form-list name="ListProjects" list="projectList" skip-form="true" header-dialog="true" saved-finds="true" select-columns="true"
                 row-open-field="workEffortId">
             <entity-find entity-name="mantle.work.effort.WorkEffort" list="projectList">
@@ -106,8 +146,28 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition-object field="projectUnbilledCondition"/>
             </entity-find>
             <row-actions>
+                <!-- each listed project's client, manager, health, tasks done and hours of budget, read once for the page's projects
+                    (template/work/ProjectFigures.js), never for the queues' counts -->
+                <set field="rowFigures" from="ec.resource.script('component://mr-marble/template/work/ProjectFigures.js').row(projectFigureCache, workEffortId, projectList)"/>
                 <set field="rowUnbilled" from="unbilledShown ? ec.resource.script('component://mr-marble/template/work/WorkQueues.js').projectUnbilled(workEffortId, billShown) : null"/>
             </row-actions>
+            <!-- the selected projects, each on its own with its result (actOnSelected); the find is kept -->
+            <row-selection id-field="workEffortId" parameter="selectedProjectIds" list-mode="true">
+                <action>
+                    <form-single name="HoldProjectSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'hold'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="submitButton"><default-field title="Hold"><submit/></default-field></field>
+                    </form-single>
+                </action>
+                <action>
+                    <form-single name="CloseProjectSelected" transition="actOnSelected">
+                        <field name="selectedAction" from="'close'"><default-field><hidden/></default-field></field>
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="submitButton"><default-field title="Close"><submit/></default-field></field>
+                    </form-single>
+                </action>
+            </row-selection>
 
             <field name="workEffortId" print-width="12" print-width-type="characters">
                 <header-field title="Project" show-order-by="case-insensitive"><text-find/></header-field>
@@ -129,6 +189,11 @@ along with this software (see the LICENSE.md file). If not, see
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.StatusItem" also-hidden="false"/></default-field>
             </field>
+            <field name="clientName" from="rowFigures.client"><default-field title="Client"><display also-hidden="false"/></default-field></field>
+            <field name="managerName" from="rowFigures.manager"><default-field title="Manager"><display also-hidden="false"/></default-field></field>
+            <field name="health" from="rowFigures.health"><default-field title="Health"><display also-hidden="false"/></default-field></field>
+            <field name="progress" from="rowFigures.progress" align="right"><default-field title="Tasks done"><display also-hidden="false"/></default-field></field>
+            <field name="hoursBudget" from="rowFigures.hours" align="right"><default-field title="Hours of budget"><display also-hidden="false"/></default-field></field>
             <field name="purposeEnumId">
                 <header-field title="Purpose">
                     <drop-down allow-empty="true">
@@ -167,6 +232,11 @@ along with this software (see the LICENSE.md file). If not, see
                 <column><field-ref name="workEffortId"/></column>
                 <column><field-ref name="workEffortName"/></column>
                 <column><field-ref name="statusId"/></column>
+                <column><field-ref name="clientName"/></column>
+                <column><field-ref name="managerName"/></column>
+                <column><field-ref name="health"/></column>
+                <column><field-ref name="progress"/></column>
+                <column><field-ref name="hoursBudget"/></column>
                 <column><field-ref name="estimatedCompletionDate"/></column>
                 <column><field-ref name="priority"/></column>
                 <column><field-ref name="purposeEnumId"/></column>

@@ -753,12 +753,14 @@ Dec 9, 2026. Each batch's note in this folder has what it built, decided and lef
 | 3 Orders and money | Order Detail and Edit Invoice/Payment as one-page records; holds with reasons and release; purpose-bound order verbs (D10) and `apply#OrderBatch`; price reasons and provenance; the order-change proposal (D2); invoice status through `change#InvoiceState`, bill entry, settlement across invoices; receiving from the order with the entry row, ship with readiness, pick, Un-Ship (`SHIPMENT_UNSHIP`), stock moves and adjustments through WTS | [impl-orders](impl-orders.md), [impl-money](impl-money.md), [impl-receiving](impl-receiving.md) |
 | 4 Terminal | The worklist cleared in the merged areas, stacked list columns flattened, entry loops checked; one key scheme across the records; skills for the lead tasks | [impl-terminal](impl-terminal.md), [impl-docs](impl-docs.md) |
 | 5 The other areas | Returns with ceilings and settlement, customer credit, the supplier profile, prices, terms and duplicate find; prices through `PriceServices`, the bulk price change and the product lifecycle; journal entries, GL accounts, period close, budgets, preferences and bank lines through Mantle; assets scoped and their status actions, shipping tier B, BOMs and production orders beside legacy runs (D6); projects, tasks, requests, time and My Account through Mantle's access rules, Find Task's views (D13) | [impl-parties](impl-parties.md), [impl-catalog](impl-catalog.md), [impl-ledger](impl-ledger.md), [impl-stock](impl-stock.md), [impl-projects](impl-projects.md) |
-| 6 Later | Not started: the C ports, the report builder mount (D8), the conversation and files (D4) | |
+| 6 Later | Started: §6.5 C duplicates (Find Duplicates with Merge or its refusal, Not a duplicate and Undo, Compare; the not-a-duplicate guard in Mantle; the dialog reads only, with Check again, Dec 10). Not started: the other C ports, the report builder mount (D8), the conversation and files (D4) | [impl-parties](impl-parties.md) |
 
 Moved to Mantle under 6.14: the product lifecycle, the supplier duplicate find, the task and project access checks and
 the project billing services, and the generic order batch (new). Added in Mantle on the way: `unship#Shipment`,
 `change#StockStatus(es)`, `update#Budget`, `update#ReturnHeader`, `update#Container`, `submit#ExpenseInvoice`,
-`get#InvoiceCapabilities`, and `change#InvoiceState`'s `cancelWithPayments` and `reinstate`.
+`get#InvoiceCapabilities`, and `change#InvoiceState`'s `cancelWithPayments` and `reinstate`. With §6.5 C (Dec 10): who may
+mark two parties not duplicates or undo it, BOSS Commons' rule, is now checked in Mantle's `mark#`/`unmark#PartyNotDuplicate`
+(`PartyMerge.js` `guardNotDuplicate`), and `check#PartyMerge` reports it (`notDuplicateAllowed`).
 
 ### Left
 
@@ -803,7 +805,7 @@ the project billing services, and the generic order batch (new). Added in Mantle
   Edit Container's Pick & Move and a load's equipment statuses keep the legacy services; Pack Shipment's packages keep a
   return label each beside the whole shipment's.
 - **Returns and parties.** Return exceptions are only decided here; Find Return's Approve without a policy is refused;
-  agreements and duplicates side by side (C). `store#PartySetting` checks the value only, though its removal is
+  agreements (C). Duplicates side by side are done ([impl-parties](impl-parties.md), §6.5 C). `store#PartySetting` checks the value only, though its removal is
   `CONTACT_ADMIN`'s: BOSS Insights stores an organization's analytics settings through it for holders of
   `INSIGHTS_SETTINGS_EDIT`, who need not hold a party permission, so a person check by party permission would refuse
   them, and one by setting type would put Insights' permission in Mantle.

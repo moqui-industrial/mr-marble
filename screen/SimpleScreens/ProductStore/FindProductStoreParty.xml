@@ -21,12 +21,13 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- Store staff through Mantle's store#StoreParty (a person who works for the store's organization; a current staff row
         limits that person to their stores); Mantle writes no other role's row, so a customer's or another role's row is
-        written directly -->
+        written directly, after Mantle's check that the user edits the store (COMMERCE_STORE_EDIT, its organization) -->
     <transition name="createProductStoreParty">
         <actions><if condition="roleTypeId == 'StoreStaff'"><then>
             <service-call name="mantle.product.StoreAdminServices.store#StoreParty"
                     in-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate, thruDate:thruDate}"/>
         </then><else>
+            <script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').store(productStoreId)</script>
             <service-call name="create#mantle.product.store.ProductStoreParty"
                     in-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate || ec.user.nowTimestamp,
                         thruDate:thruDate, sequenceNum:sequenceNum}"/>
@@ -37,6 +38,7 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="mantle.product.StoreAdminServices.store#StoreParty"
                     in-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate, thruDate:thruDate}"/>
         </then><else>
+            <script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').store(productStoreId)</script>
             <service-call name="update#mantle.product.store.ProductStoreParty"
                     in-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate,
                         thruDate:thruDate, sequenceNum:sequenceNum}"/>
@@ -47,6 +49,7 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="mantle.product.StoreAdminServices.store#StoreParty"
                     in-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate, end:true}"/>
         </then><else>
+            <script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').store(productStoreId)</script>
             <service-call name="update#mantle.product.store.ProductStoreParty"
                     in-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate,
                         thruDate:ec.user.nowTimestamp}"/>

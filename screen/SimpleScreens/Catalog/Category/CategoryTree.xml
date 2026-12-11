@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- The category tree (plan/MR-Upgrade.md §6.6 C): each place of a category under its current parents, a category under two
+    parents twice, read by template/product/CategoryTree.js over the user's catalog scope. In the browser a row is dragged to
+    another parent or among its siblings (confirmed); each row's Move… does the same from a form, as the terminal's tree has
+    no moves. Both are Mantle's move#CategoryParent, which refuses a cycle, a place that changed since the tree was read, and a
+    category or parent outside the user's catalog edit authority; the category's other parents are kept. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false" default-menu-title="Category Tree">
+
+    <parameter name="parentOccurrenceId"/>
+
+    <transition name="editCategory"><default-response url="../EditCategory"/></transition>
+    <transition name="findCategory"><default-response url="../FindCategory"/></transition>
+    <transition-include name="getCategoryList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
+
+    <!-- a drag in the browser: the row's place, its new parent's place (parentOccurrenceId) and the sibling before it -->
+    <transition name="moveCategory" method="post">
+        <actions><script><![CDATA[
+            const moved = {productCategoryId, occurrenceId, originalParentProductCategoryId: originalParentProductCategoryId || null,
+                fromDate: fromDate || null, parentOccurrenceId: parentOccurrenceId || null}
+            // a place among siblings only under a parent: the top level is sorted by name, so a drop there only moves it there
+            if (parentOccurrenceId) moved.previousSiblingId = previousSiblingId || ''
+            ec.service.sync().name('mantle.product.CatalogRecordServices.move#CategoryParent').parameters(moved).call()
+            ec.web.sendJsonResponse(ec.message.hasError() ? {} : {messageInfos: [{type: 'success',
+                message: ec.resource.expand('Category ${productCategoryId} moved', '', {productCategoryId})}]})
+        ]]></script></actions>
+        <default-response type="none"/>
+    </transition>
+    <!-- a row's Move…: to another parent (none: to the top), from a date -->
+    <transition name="moveToParent">
+        <service-call name="mantle.product.CatalogRecordServices.move#CategoryParent"
+                in-map="{productCategoryId:productCategoryId, occurrenceId:occurrenceId,
+                    originalParentProductCategoryId:originalParentProductCategoryId || null, fromDate:fromDate || null,
+                    parentProductCategoryId:newParentProductCategoryId || null, effectiveDate:effectiveDate || null}"/>
+        <default-response url="."/><error-response url="."/></transition>
+
+    <actions>
+        <set field="treeScript" from="ec.resource.script('component://mr-marble/template/product/CategoryTree.js')"/>
+        <set field="categoryRows" from="treeScript.rows({parentOccurrenceId})"/>
+        <set field="canMove" from="treeScript.mayEdit()"/>
+        <set field="placementCount" from="categoryRows.length"/>
+        <set field="categoryCount" from="new Set(categoryRows.map(row =&gt; row.productCategoryId)).size"/>
+    </actions>
+    <widgets>
+        <container id="CategoryTreeHeader" style="row items-center no-wrap">
+            <label text="Categories · ${categoryCount} categories in ${placementCount} places" type="h5" style="m-record-band"/>
+            <link url="findCategory" text="Find categories" link-type="anchor-button" btn-type="default"/>
+        </container>
+
+        <form-list name="CategoryTreeList" list="categoryRows" skip-form="true" paginate="false" views="tree,list"
+                row-open-field="pseudoId">
+            <view-tree parent-field="parentOccurrenceId" key-fields="occurrenceId,productCategoryId,originalParentProductCategoryId,fromDate"
+                    child-count-field="childCount" rollup-fields="productCount" transition="moveCategory" confirm-move="true"
+                    move-condition="canMove"/>
+            <field name="occurrenceId"><default-field><hidden/></default-field></field>
+            <field name="parentOccurrenceId"><default-field><hidden/></default-field></field>
+            <field name="categoryName"><default-field title="Category">
+                <link url="editCategory" text="${categoryName || productCategoryId}" link-type="anchor"
+                        parameter-map="{productCategoryId:productCategoryId}"/></default-field></field>
+            <field name="pseudoId"><default-field title="ID">
+                <link url="editCategory" text="${pseudoId}" link-type="anchor" parameter-map="{productCategoryId:productCategoryId}"/>
+            </default-field></field>
+            <field name="parentName"><default-field title="Under"><display/></default-field></field>
+            <field name="productCategoryTypeEnumId"><default-field title="Type">
+                <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+            <field name="productCount"><default-field title="Products"><display/></default-field></field>
+            <field name="rowActions"><default-field title="">
+                <container-dialog id="MoveCategoryDialog" button-text="Move" condition="canMove"
+                        title="Move ${categoryName || productCategoryId}; its other parents stay">
+                    <form-single name="MoveCategoryForm" transition="moveToParent">
+                        <field name="productCategoryId"><default-field><hidden/></default-field></field>
+                        <field name="occurrenceId"><default-field><hidden/></default-field></field>
+                        <field name="originalParentProductCategoryId"><default-field><hidden/></default-field></field>
+                        <field name="fromDate"><default-field><hidden/></default-field></field>
+                        <field name="newParentProductCategoryId" from="null"><default-field title="New parent"
+                                tooltip="Empty: a top-level category">
+                            <drop-down allow-empty="true"><dynamic-options transition="getCategoryList" server-search="true" min-length="0"/></drop-down>
+                        </default-field></field>
+                        <field name="effectiveDate" from="null"><default-field title="From" tooltip="Empty: now"><date-time/></default-field></field>
+                        <field name="submitButton"><default-field title="Move"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </default-field></field>
+        </form-list>
+    </widgets>
+</screen>

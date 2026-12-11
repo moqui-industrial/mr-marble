@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a 
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- An expense claim (MR-Upgrade §6.12 C), as Mantle's humanres.ExpenseServices.get#Claim shows it to the user (its claimant, their
+    manager, an expense manager of the employer, an approver of its step; anyone else is answered "not available"): the header
+    band, the actions of the step waiting for the user (decide#Claim at the claim's revision: Approve a; Return u, back to the
+    claimant to correct, and Refuse X, its invoice cancelled, each with a reason that is its confirmation), the fields as text,
+    and the lines, each with its receipt (get#ClaimReceipt). -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Expense Claim" default-menu-include="false">
+
+    <parameter name="invoiceId" required="true"/>
+
+    <transition name="decideClaim">
+        <actions>
+            <if condition="decision != 'approve' &amp;&amp; !reason?.trim()"><return error="true" message="Give the reason"/></if>
+            <service-call name="mantle.humanres.ExpenseServices.decide#Claim" out-map="decided"
+                    in-map="{invoiceId:invoiceId, decision:decision, reason:reason?.trim() || null, sourceRevision:sourceRevision || null}"/>
+            <message type="success">Claim ${invoiceId}: ${decided.statusText}</message>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="downloadReceipt" read-only="true">
+        <parameter name="invoiceContentId" required="true"/>
+        <actions>
+            <service-call name="mantle.humanres.ExpenseServices.get#ClaimReceipt" in-map="{invoiceId:invoiceId, invoiceContentId:invoiceContentId}" out-map="receipt"/>
+            <script>ec.web.sendResourceResponse(receipt.location, !!receipt.inline, receipt.fileName)</script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="findClaims"><default-response url="../FindExpenseClaim"/></transition>
+
+    <actions>
+        <script><![CDATA[
+            ec.message.pushErrors()
+            try {
+                detail = ec.service.sync().name('mantle.humanres.ExpenseServices.get#Claim').parameters({invoiceId}).requireNewTransaction(true).call()
+                claimRefusal = ec.message.hasError() ? ec.message.errors.join(' ') : null
+            } catch (err) {
+                detail = null
+                claimRefusal = String(err?.message ?? err)
+            } finally {
+                ec.message.clearErrors()
+                ec.message.popErrors()
+            }
+            claim = claimRefusal ? null : detail?.claim
+            lineList = Array.from(detail?.lines || [])
+            claimBand = claim ? ['Expense claim ' + invoiceId, claim.stageText, claim.personName, claim.organizationName, claim.totalText,
+                detail.receiptsMissing ? detail.receiptsMissing + ' line(s) without a receipt' : null].filter(Boolean).join(' · ') : ''
+        ]]></script>
+    </actions>
+    <widgets>
+        <section name="ClaimFound" condition="claim"><widgets>
+            <context record-entity="mantle.account.invoice.Invoice" record-id="${invoiceId}" title="Expense claim ${invoiceId}: ${claim.personName}"/>
+            <label text="${claimBand}" type="h5" style="m-record-band"/>
+            <container id="ClaimActions" style="m-action-row">
+                <link url="decideClaim" text="Approve" link-type="hidden-form" shortcut="a" condition="detail.canDecide"
+                        parameter-map="{invoiceId:invoiceId, decision:'approve', sourceRevision:claim.revision}"/>
+                <container-dialog id="ReturnClaimDialog" button-text="Return" shortcut="u" condition="detail.canDecide">
+                    <form-single name="ReturnClaimForm" transition="decideClaim" focus-field="reason">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="decision" from="'return'"><default-field><hidden/></default-field></field>
+                        <field name="sourceRevision" from="claim.revision"><default-field><hidden/></default-field></field>
+                        <field name="reason"><default-field title="What to correct"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Return"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <container-dialog id="RefuseClaimDialog" button-text="Refuse" shortcut="X" condition="detail.canDecide">
+                    <form-single name="RefuseClaimForm" transition="decideClaim" focus-field="reason">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="decision" from="'refuse'"><default-field><hidden/></default-field></field>
+                        <field name="sourceRevision" from="claim.revision"><default-field><hidden/></default-field></field>
+                        <field name="reason"><default-field title="Reason"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Refuse"><submit type="danger"/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </container>
+
+            <form-single name="ClaimInfo" map="claim">
+                <field name="purpose"><default-field title="Purpose"><display/></default-field></field>
+                <field name="projectName"><default-field title="Project"><display/></default-field></field>
+                <field name="invoiceDateText"><default-field title="Date"><display/></default-field></field>
+                <field name="departmentName"><default-field title="Department"><display/></default-field></field>
+                <field name="submittedDateText"><default-field title="Submitted"><display/></default-field></field>
+                <field name="financeStatusText"><default-field title="Finance"><display/></default-field></field>
+                <field name="decisionReason"><default-field title="Reason"><display/></default-field></field>
+                <field name="unpaidText"><default-field title="Unpaid"><display/></default-field></field>
+                <field-layout>
+                    <field-row><field-ref name="purpose"/><field-ref name="invoiceDateText"/><field-ref name="financeStatusText"/></field-row>
+                    <field-row><field-ref name="projectName"/><field-ref name="submittedDateText"/><field-ref name="unpaidText"/></field-row>
+                    <field-row><field-ref name="departmentName"/><field-ref name="decisionReason"/></field-row>
+                </field-layout>
+            </form-single>
+
+            <form-list name="ClaimLines" list="lineList" skip-form="true" paginate="false">
+                <field name="invoiceItemSeqId"><default-field title="#"><display/></default-field></field>
+                <field name="itemTypeText"><default-field title="Type"><display/></default-field></field>
+                <field name="description"><default-field title="Description"><display/></default-field></field>
+                <field name="itemDateText"><default-field title="Day"><display/></default-field></field>
+                <field name="merchantName"><default-field title="Merchant"><display/></default-field></field>
+                <field name="lineTotalText" align="right"><default-field title="Amount"><display/></default-field></field>
+                <field name="taxText" align="right"><default-field title="Tax"><display/></default-field></field>
+                <field name="receipt">
+                    <conditional-field title="Receipt" condition="receiptContentId">
+                        <link url="downloadReceipt" text="${receiptName || 'Receipt'}" link-type="anchor" target-window="_blank"
+                                parameter-map="{invoiceId:invoiceId, invoiceContentId:receiptContentId}"/></conditional-field>
+                    <default-field title="Receipt"><display text="none" also-hidden="false"/></default-field>
+                </field>
+            </form-list>
+        </widgets><fail-widgets>
+            <label text="Expense claim ${invoiceId} is not available" type="p" style="text-warning"/>
+            <label text="${claimRefusal}" type="p" style="text-grey" condition="claimRefusal &amp;&amp; !claimRefusal.includes('RECORD_UNAVAILABLE')"/>
+            <link url="findClaims" text="Expense Claims"/>
+        </fail-widgets></section>
+    </widgets>
+</screen>

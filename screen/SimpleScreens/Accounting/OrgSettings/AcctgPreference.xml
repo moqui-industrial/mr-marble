@@ -20,14 +20,19 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editAcctgPreferences"><default-response url="."/></transition>
     <!-- the preferences through Mantle's store#Preferences (finance administration, ACCOUNTING_ADMIN): the fields of this form
         as settings, with a reason and the revision the page showed, so a stale page is refused; Mantle turns self approval on
-        only for a holder of ACCOUNTING_SELF_APPROVAL (SEC-BOS-06), and this form does not set it -->
+        only for a holder of ACCOUNTING_SELF_APPROVAL (SEC-BOS-06), and this form does not set it. The posting controls
+        (§6.11 C): the posting guard, the account dimensions it requires, a customer invoice's approval before it is
+        finalized and the write-off tolerance (an amount Mantle checks; empty for none) -->
     <transition name="updatePartyAcctgPreference">
         <actions>
             <set field="settings" from="Object.fromEntries(['settlementTermId', 'hourlyTimePeriodTypeId', 'salaryTimePeriodTypeId',
                 'errorGlJournalId', 'realTimeGlSummary', 'taxClassificationEnumId', 'taxFormEnumId', 'employerClassEnumId',
                 'payrollTaxFormEnumId'].map((field) =&gt; [field, context[field] || null])
-                .filter(([field, value]) =&gt; field !== 'errorGlJournalId' || value))"/>
-            <!-- an empty error journal is left out, so a save never clears it (Mantle would make a new one) -->
+                .filter(([field, value]) =&gt; field !== 'errorGlJournalId' || value)
+                .concat(['postingGuardEnabled', 'requiredLedgerDimensionsEnabled', 'invoiceApprovalRequired', 'writeOffToleranceAmount']
+                    .filter((field) =&gt; context[field] != null).map((field) =&gt; [field, context[field] || null])))"/>
+            <!-- an empty error journal is left out, so a save never clears it (Mantle would make a new one); a posting control
+                the request does not carry is left as it is, and an empty tolerance clears it -->
             <service-call name="mantle.ledger.SetupServices.store#Preferences"
                     in-map="{organizationPartyId:organizationPartyId, settings:settings, changeReason:changeReason,
                         lastUpdatedStamp:lastUpdatedStamp}"/>
@@ -102,6 +107,19 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="realTimeGlSummary"><default-field title="Per-Transaction GL Summary"
                             tooltip="Defaults to N. If set to Y then Organization and Org/TimePeriod summaries are updated with each AcctgTrans post instead of with a timed job.">
                         <radio no-current-selected-key="N"><option key="Y"/><option key="N"/></radio></default-field></field>
+
+                    <field name="postingGuardEnabled"><default-field title="Posting guard"
+                            tooltip="Each entry is checked before it posts (open period, posting accounts, balance); one that fails waits in the error journal">
+                        <drop-down no-current-selected-key="N"><option key="Y" text="Enabled"/><option key="N" text="Disabled"/></drop-down></default-field></field>
+                    <field name="requiredLedgerDimensionsEnabled"><default-field title="Required dimensions"
+                            tooltip="A line needs the facility and cost centre its account's assignment requires">
+                        <drop-down no-current-selected-key="N"><option key="Y" text="Enabled"/><option key="N" text="Disabled"/></drop-down></default-field></field>
+                    <field name="invoiceApprovalRequired"><default-field title="Invoice approval"
+                            tooltip="A customer invoice is approved before it is finalized (a bill always is)">
+                        <drop-down no-current-selected-key="N"><option key="Y" text="Required"/><option key="N" text="Not required"/></drop-down></default-field></field>
+                    <field name="writeOffToleranceAmount"><default-field title="Write-off tolerance"
+                            tooltip="The largest write-off or linked credit, in the base currency, made without an approver; empty or 0 for none">
+                        <text-line size="12" format="0.00"/></default-field></field>
 
                     <field name="taxClassificationEnumId"><default-field title="Tax Classification">
                         <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">

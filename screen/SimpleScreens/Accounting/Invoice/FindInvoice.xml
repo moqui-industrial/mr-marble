@@ -46,13 +46,14 @@ along with this software (see the LICENSE.md file). If not, see
         - Hold, a bill not cancelled or paid: hold#Invoice with its reason and comment (INVOICE_HOLD in the organization);
         - Send and Print, customer invoices: one process#InvoiceBatch for each organization of the selection (RECEIVABLE_EDIT,
           each invoice on its own, each its result), Send finalizing a draft and mailing its PDF to the customer's billing
-          addresses, Print making each one's PDF, listed after the list to download (get#InvoiceBatchResult).
+          addresses with the run's own message (note, in each email), Print making each one's PDF, listed after the list to download (get#InvoiceBatchResult).
         Each is given the invoice's lastUpdatedStamp as read here, so the guard is against a change during the action, not
         since the list was shown; finalize and approve post the invoice's total as it is then. Those two take an operation
         key made from the list's render key (operationKey), the invoice and the action (AccountQueues.rowOperationKey). -->
     <transition name="actOnSelected">
         <parameter name="selectedInvoiceIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <parameter name="operationKey"/><parameter name="changeReason"/><parameter name="holdReasonEnumId"/><parameter name="holdComment"/>
+        <parameter name="note"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
             const accountQueues = ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
@@ -140,6 +141,7 @@ along with this software (see the LICENSE.md file). If not, see
                         try {
                             out = ec.service.sync().name(invoiceServices + 'process#InvoiceBatch').parameters({organizationPartyId,
                                 invoiceIdList: list.map(one => one.invoiceId), action: selectedAction, operationKey: batchKey,
+                                note: selectedAction === 'send' ? (String(note ?? '').trim() || null) : null,
                                 sourceVersions: Object.fromEntries(list.map(one => [one.invoiceId, String(Number(one.lastUpdatedStamp))]))})
                                 .requireNewTransaction(true).call()
                             if (ec.message.hasError()) throw new Error(ec.message.errors.join(' '))
@@ -422,6 +424,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="submitButton"><default-field title="Download PDF"><submit/></default-field></field>
                         </form-single>
                     </container-dialog>
+                    <link url="../Statements" text="Customer statements"/>
                     <link url="../Aging" text="Aging"/>
                     <link url="../../Reports/InvoiceAgingDetail" text="Invoice Aging Detail"/>
                 </button-menu>
@@ -502,6 +505,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="selectedAction" from="'send'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
+                    <field name="note"><default-field title="Message" tooltip="In each invoice's email, above the invoice"><text-line size="40"/></default-field></field>
                     <field name="submitButton"><default-field title="Send"><submit confirmation="Send the selected customer invoices to their billing addresses?"/></default-field></field>
                 </form-single></action>
                 <action><form-single name="PrintSelected" transition="actOnSelected">

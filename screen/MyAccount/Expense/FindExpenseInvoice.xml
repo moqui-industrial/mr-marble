@@ -26,6 +26,15 @@ along with this software (see the LICENSE.md file). If not, see
                 workEffortId:workEffortId, invoiceDate:invoiceDate, description:description}"/>
         <default-response url="../EditExpenseInvoice"/>
     </transition>
+    <!-- the user's own expense claim (MR-Upgrade §6.12 C): create#ProjectExpenseInvoice with expenseClaim, under one of their current
+        employments (PEOPLE_SELF_SERVICE; Mantle's rules: the claimant's own, a project they work on) -->
+    <transition name="createClaim">
+        <service-call name="mantle.account.InvoiceServices.create#ProjectExpenseInvoice" out-map="createdClaim"
+                in-map="{fromPartyId:ec.user.userAccount?.partyId, expenseClaim:true, partyRelationshipId:partyRelationshipId,
+                    workEffortId:workEffortId || null, purpose:purpose || null, operationKey:operationKey}"/>
+        <default-response url="../EditExpenseInvoice" parameter-map="{invoiceId:createdClaim.invoiceId}"/>
+        <error-response url="."/>
+    </transition>
     <transition name="createProjectInvoiceItems">
         <actions>
             <set field="userPartyId" from="ec.user.userAccount?.partyId"/>
@@ -47,6 +56,27 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
         </entity-find>
 
+        <!-- an employee's own claims: offered with a current employment and PEOPLE_SELF_SERVICE (get#ClaimOffer, get#ClaimOptions) -->
+        <service-call name="mantle.humanres.ExpenseServices.get#ClaimOffer" out-map="claimOffer" transaction="force-new" ignore-error="true"/>
+        <if condition="claimOffer?.offer"><service-call name="mantle.humanres.ExpenseServices.get#ClaimOptions" out-map="claimOptions"
+                transaction="force-new"/></if>
+        <set field="claimEmployments" from="Array.from(claimOptions?.employments || [])"/>
+        <set field="claimProjects" from="Array.from(claimOptions?.projects || [])"/>
+        <!-- each of the user's claims at its stage as Mantle words it (find#Claims mine) -->
+        <script><![CDATA[
+            claimStages = {}
+            ec.message.pushErrors()
+            try {
+                const mine = ec.service.sync().name('mantle.humanres.ExpenseServices.find#Claims').parameters({mine: true, pageSize: 200})
+                    .requireNewTransaction(true).call() || {}
+                if (!ec.message.hasError()) for (const row of Array.from(mine.claims || [])) claimStages[row.invoiceId] = row.stageText
+            } catch (err) {
+                claimStages = {}
+            } finally {
+                ec.message.clearErrors()
+                ec.message.popErrors()
+            }
+        ]]></script>
         <entity-find entity-name="mantle.account.invoice.Invoice" list="invoiceList">
             <econdition field-name="invoiceTypeEnumId" value="InvoiceSales"/>
             <econdition field-name="fromPartyId" from="partyId"/>
@@ -57,6 +87,17 @@ along with this software (see the LICENSE.md file). If not, see
         </filter-map-list>
     </actions>
     <widgets>
+        <container-dialog id="NewClaimDialog" button-text="New Expense Claim" condition="claimEmployments.length">
+            <form-single name="NewClaimForm" transition="createClaim" focus-field="purpose">
+                <field name="operationKey" from="'mxc-' + ec.user.randomString(24)"><default-field><hidden/></default-field></field>
+                <field name="partyRelationshipId" from="claimEmployments[0]?.partyRelationshipId"><default-field title="Employer"><drop-down>
+                    <list-options list="claimEmployments" key="${partyRelationshipId}" text="${organizationName}"/></drop-down></default-field></field>
+                <field name="workEffortId"><default-field title="Project"><drop-down allow-empty="true">
+                    <list-options list="claimProjects" key="${workEffortId}" text="${projectName}"/></drop-down></default-field></field>
+                <field name="purpose"><default-field title="Purpose"><text-line size="50"/></default-field></field>
+                <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+            </form-single>
+        </container-dialog>
         <section name="HasProjectsSection" condition="(myProjectList?.length > 0)">
             <widgets>
                 <container-dialog id="CreateInvoiceDialog" button-text="Create Expense Invoice">
@@ -123,6 +164,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="currencyUomId"><default-field title="Currency">
                 <display-entity entity-name="moqui.basic.Uom" key-field-name="uomId" text="${description}" also-hidden="true"/>
             </default-field></field>
+            <field name="claimStage" from="claimStages[invoiceId] ?? ''"><default-field title="Claim"><display also-hidden="false"/></default-field></field>
             <field name="statusId"><header-field show-order-by="true"/>
                 <default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem" also-hidden="false"/></default-field>
             </field>

@@ -28,20 +28,19 @@ along with this software (see the LICENSE.md file). If not, see
         </if>
     </always-actions>
 
-    <!-- only what the screen offers: its description while the invoice is incoming; submit or cancel it through Mantle's
-        humanres.ExpenseServices.submit#ExpenseInvoice (an expense claim by submit#Claim and decide#Claim, a project expense invoice
-        by its own person while a draft), not a direct status write, which an employee could not take on to finance's approval
-        (request#PayableApproval needs PAYABLE_EDIT) -->
+    <!-- only what the screen offers, through Mantle's humanres.ExpenseServices (MR-Upgrade D5, §6.12 C): the description by
+        store#ExpenseInvoice (an expense claim's by store#Claim at its revision, a project expense invoice's while it is a draft),
+        Submit and Cancel by submit#ExpenseInvoice (a claim by submit#Claim and decide#Claim cancel), and a waiting claim's
+        Withdraw by decide#Claim; never a direct write, which an employee could not take on to finance's approval -->
     <transition name="updateInvoice">
-        <actions>
-            <if condition="invoice.statusId != 'InvoiceIncoming'"><return error="true" message="Invoice #${invoiceId} is no longer open for changes"/></if>
-            <if condition="description != null">
-                <service-call name="update#mantle.account.invoice.Invoice" in-map="{invoiceId:invoiceId, description:description}"/></if>
-        </actions>
+        <service-call name="mantle.humanres.ExpenseServices.store#ExpenseInvoice"
+                in-map="{invoiceId:invoiceId, description:description, revision:revision || null}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="submitInvoice"><service-call name="mantle.humanres.ExpenseServices.submit#ExpenseInvoice" in-map="{invoiceId:invoiceId, action:'submit'}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="cancelInvoice"><service-call name="mantle.humanres.ExpenseServices.submit#ExpenseInvoice" in-map="{invoiceId:invoiceId, action:'cancel'}"/>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="withdrawClaim"><service-call name="mantle.humanres.ExpenseServices.decide#Claim" in-map="{invoiceId:invoiceId, decision:'withdraw'}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="createProjectInvoiceItems">
         <actions>
@@ -52,6 +51,19 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <actions>
         <service-call name="mantle.account.InvoiceServices.get#InvoiceTotal" in-map="{invoiceId:invoiceId}" out-map="context"/>
+        <!-- an expense claim reads as Mantle shows it to the claimant (get#Claim: its stage, the decider's reason, what may be done) -->
+        <entity-find-count entity-name="mantle.humanres.expense.ExpenseClaim" count-field="claimCount"><econdition field-name="invoiceId"/></entity-find-count>
+        <if condition="claimCount"><service-call name="mantle.humanres.ExpenseServices.get#Claim" in-map="{invoiceId:invoiceId}" out-map="claimInfo"
+                transaction="force-new"/></if>
+        <set field="isClaim" from="claimCount &gt; 0"/>
+        <set field="canEdit" from="isClaim ? !!claimInfo?.canEdit : invoice.statusId == 'InvoiceIncoming'"/>
+        <set field="canSubmit" from="isClaim ? !!claimInfo?.canSubmit : (invoice.statusId == 'InvoiceIncoming' &amp;&amp; !toDecimal(invoiceTotal ?? 0).isZero())"/>
+        <set field="canCancel" from="isClaim ? !!claimInfo?.canCancel : invoice.statusId == 'InvoiceIncoming'"/>
+        <set field="canWithdraw" from="isClaim &amp;&amp; !!claimInfo?.canWithdraw"/>
+        <entity-find-one entity-name="moqui.basic.StatusItem" value-field="invoiceStatus" cache="true"><field-map field-name="statusId" from="invoice.statusId"/></entity-find-one>
+        <set field="expenseBand" from="[(isClaim ? 'Expense claim ' : 'Expense invoice ') + invoiceId, isClaim ? claimInfo?.claim?.stageText : invoiceStatus?.description,
+                ec.l10n.formatCurrency(invoiceTotal ?? 0, invoice.currencyUomId), isClaim &amp;&amp; claimInfo?.claim?.decisionReason ? 'reason: ' + claimInfo.claim.decisionReason : null,
+                isClaim &amp;&amp; claimInfo?.receiptsMissing ? claimInfo.receiptsMissing + ' line(s) without a receipt' : null].filter(Boolean).join(' · ')"/>
 
         <entity-find entity-name="mantle.work.effort.WorkEffortAndParty" list="myProjectList">
             <date-filter/><econdition field-name="partyId"/>
@@ -60,12 +72,13 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
     <widgets>
         <context record-entity="mantle.account.invoice.Invoice" record-id="${invoiceId}" title="Expense invoice ${invoiceId}"/>
-        <section name="SubmitInvoiceSection" condition="invoice.statusId == 'InvoiceIncoming' &amp;&amp; !toDecimal(invoiceTotal ?? 0).isZero()"><widgets>
-            <link url="submitInvoice" text="Submit Invoice" link-type="hidden-form" parameter-map="{invoiceId:invoiceId}"/>
-        </widgets></section>
-        <section name="CancelInvoiceSection" condition="invoice.statusId == 'InvoiceIncoming'"><widgets>
-            <link url="cancelInvoice" text="Cancel Invoice" link-type="hidden-form" parameter-map="{invoiceId:invoiceId}" confirmation="Cancel invoice ${invoiceId}?"/>
-            <container-dialog id="WorkerInvoiceDialog" button-text="Invoice Time" width="700">
+        <label text="${expenseBand}" type="h5" style="m-record-band"/>
+        <container id="ExpenseActions" style="m-action-row">
+            <link url="submitInvoice" text="Submit" link-type="hidden-form" shortcut="S" parameter-map="{invoiceId:invoiceId}" condition="canSubmit"/>
+            <link url="withdrawClaim" text="Withdraw" link-type="hidden-form" shortcut="u" parameter-map="{invoiceId:invoiceId}" condition="canWithdraw"/>
+            <link url="cancelInvoice" text="Cancel" link-type="hidden-form" shortcut="x" parameter-map="{invoiceId:invoiceId}" condition="canCancel"
+                    confirmation="Cancel ${isClaim ? 'claim' : 'invoice'} ${invoiceId}?"/>
+            <container-dialog id="WorkerInvoiceDialog" button-text="Invoice Time" width="700" condition="!isClaim &amp;&amp; invoice.statusId == 'InvoiceIncoming'">
                 <form-single name="WorkerInvoice" transition="createProjectInvoiceItems">
                     <field name="workerPartyId" from="partyId"><default-field><hidden/></default-field></field>
                     <field name="ratePurposeEnumId"><default-field><hidden default-value="RaprVendor"/></default-field></field>
@@ -79,7 +92,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="submitButton"><default-field title="Invoice Time"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
-        </widgets></section>
+        </container>
 
         <form-single name="EditInvoice" transition="updateInvoice" map="invoice">
             <field name="rootWorkEffortId"><default-field title="Project">
@@ -104,12 +117,13 @@ along with this software (see the LICENSE.md file). If not, see
             </default-field></field> -->
             <field name="statusId"><default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem" also-hidden="false"/></default-field></field>
 
+            <field name="revision" from="claimInfo?.claim?.revision"><default-field><hidden/></default-field></field>
             <field name="description">
-                <conditional-field condition="invoice.statusId == 'InvoiceIncoming'"><text-line size="60"/></conditional-field>
+                <conditional-field condition="canEdit"><text-line size="60"/></conditional-field>
                 <default-field><display/></default-field>
             </field>
             <field name="submitButton">
-                <conditional-field condition="invoice.statusId == 'InvoiceIncoming'" title="Update Invoice"><submit/></conditional-field>
+                <conditional-field condition="canEdit" title="Update"><submit/></conditional-field>
                 <default-field><ignored/></default-field>
             </field>
         </form-single>

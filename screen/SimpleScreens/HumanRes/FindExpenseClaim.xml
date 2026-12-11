@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a 
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Expense claims (MR-Upgrade §6.12 C): the claims the user reads through Mantle's humanres.ExpenseServices.find#Claims (their own,
+    their reports' with PEOPLE_TEAM_VIEW, their employers' with PEOPLE_EXPENSE_MANAGE, and those waiting for their decision with
+    PEOPLE_REQUEST_APPROVE), one line a row with the queues To decide, Waiting, Returned and Approved; the selected claims
+    approved (decide#Claim approve, each by itself with its result: Mantle refuses one the user does not decide); a row opens
+    the claim, where it is approved, returned or refused with a reason. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Expense Claims" default-menu-index="8">
+
+    <transition name="editClaim"><default-response url="../EditExpenseClaim"/></transition>
+    <transition name="actOnSelected">
+        <parameter name="selectedInvoiceIds"/><parameter name="keep"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const items = selection.keys(selectedInvoiceIds).map(invoiceId => ({label: `Claim ${invoiceId}`,
+                service: 'mantle.humanres.ExpenseServices.decide#Claim', parameters: {invoiceId, decision: 'approve'}}))
+            selection.run(items, 'approved')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/>
+        <error-response url="."/>
+    </transition>
+
+    <actions>
+        <script><![CDATA[
+            const queues = [{id: 'toDecide', label: 'To decide', p: {toDecide: true}}, {id: 'EcsSubmitted', label: 'Waiting', p: {stage: 'EcsSubmitted'}},
+                {id: 'EcsReturned', label: 'Returned', p: {stage: 'EcsReturned'}}, {id: 'approved', label: 'Approved', p: {stage: 'approved'}},
+                {id: 'all', label: 'All', p: {}}]
+            const activeQueue = queue || 'toDecide'
+            const findClaims = p => {
+                ec.message.pushErrors()
+                try {
+                    const out = ec.service.sync().name('mantle.humanres.ExpenseServices.find#Claims').parameters(p).requireNewTransaction(true).call() || {}
+                    return ec.message.hasError() ? {refusal: ec.message.errors.join(' ')} : out
+                } catch (err) {
+                    return {refusal: String(err?.message ?? err)}
+                } finally {
+                    ec.message.clearErrors()
+                    ec.message.popErrors()
+                }
+            }
+            queueLinks = queues.map(q => ({id: q.id, label: q.label, active: q.id === activeQueue,
+                count: q.id === 'all' ? null : findClaims(Object.assign({pageSize: 1}, q.p)).claimsCount ?? null}))
+            const found = findClaims(Object.assign({pageSize: 100}, (queues.find(q => q.id === activeQueue) || queues[0]).p))
+            claimRefusal = found.refusal || null
+            claimList = Array.from(found.claims || [])
+            keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
+        ]]></script>
+    </actions>
+    <widgets>
+        <container id="ClaimQueues" style="row">
+            <section-iterate name="ClaimQueueLinks" list="queueLinks" entry="queueLink"><widgets>
+                <link url="." text="${queueLink.label}${queueLink.count == null ? '' : ' ' + queueLink.count}" parameter-map="{queue:queueLink.id}"
+                        btn-type="primary" condition="queueLink.active"/>
+                <link url="." text="${queueLink.label}${queueLink.count == null ? '' : ' ' + queueLink.count}" parameter-map="{queue:queueLink.id}"
+                        btn-type="default" condition="!queueLink.active"/>
+            </widgets></section-iterate>
+        </container>
+        <label text="${claimRefusal}" type="p" style="text-negative" condition="claimRefusal"/>
+
+        <form-list name="ClaimList" list="claimList" skip-form="true" paginate="false" row-open-field="invoiceId">
+            <row-selection id-field="invoiceId" parameter="selectedInvoiceIds" list-mode="true">
+                <action>
+                    <form-single name="ApproveClaimsSelected" transition="actOnSelected">
+                        <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                        <field name="submitButton"><default-field title="Approve"><submit/></default-field></field>
+                    </form-single>
+                </action>
+            </row-selection>
+            <field name="invoiceId"><default-field title="Claim"><link url="editClaim" text="${invoiceId}" link-type="anchor"/></default-field></field>
+            <field name="stageText"><default-field title="Stage"><display/></default-field></field>
+            <field name="personName"><default-field title="Person"><display/></default-field></field>
+            <field name="organizationName"><default-field title="Employer"><display/></default-field></field>
+            <field name="totalText" align="right"><default-field title="Total"><display/></default-field></field>
+            <field name="invoiceDateText"><default-field title="Date"><display/></default-field></field>
+            <field name="purpose"><default-field title="Purpose"><display/></default-field></field>
+            <field name="projectName"><default-field title="Project"><display/></default-field></field>
+            <field name="decideText" from="toDecide ? 'yours' : ''"><default-field title="To decide"><display also-hidden="false"/></default-field></field>
+        </form-list>
+    </widgets>
+</screen>

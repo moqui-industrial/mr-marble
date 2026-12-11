@@ -1,0 +1,373 @@
+// Catalog and stores, tier C (plan/MR-Upgrade.md §6.6 C, §6.7 C, plan/impl-r3-catalog.md): a MarbleErpSetup user, not in
+// ADMIN, sees the category tree (each place of a category, a category under two parents twice) and moves one place with
+// the other kept, and deletes an unused category from Edit Category; previews a product's variant combinations and makes
+// the chosen one, whose id the builder then shows; generates a product's SKU by its organization's policy and removes it
+// and a unit dimension through Mantle, and is refused a legacy dimension of another organization's product. A Sell user
+// previews a batch of a promotion's codes and makes it (a second Make answers the first), and reads a store's readiness,
+// ship rate simulation and tax preview on its Checkout tab. The rules and their refusals are Mantle's (mr-mantle
+// test/product/CategoryTree, ProductVariants, VariantAccess, CatalogRowRemovals); this checks the screens' wiring.
+// Artifact authorization is on for the user's requests.
+// Run: ./moq test mr-marble --spec CatalogTierC
+const webroot = "component://webroot/screen/webroot.xml"
+const ORG = "SPEC_CTC_ORG",
+    SETUP = "SPEC_CTC_SETUP",
+    SELL = "SPEC_CTC_SELL"
+const since = "2000-01-01T00:00:00Z"
+const state = {}
+
+function system(run) {
+    const wasDisabled = ec.artifactExecution.disableAuthz()
+    try {
+        return run()
+    } finally {
+        if (!wasDisabled) ec.artifactExecution.enableAuthz()
+    }
+}
+const make = (entity, values) =>
+    system(() =>
+        ec.service
+            .sync()
+            .name("create#" + entity)
+            .parameters(values)
+            .call()
+    )
+const rows = (entity, conditions) => system(() => Array.from(ec.entity.find(entity).condition(conditions).useCache(false).list()))
+const one = (entity, conditions) => rows(entity, conditions)[0] || null
+// as the setup user (or another) with artifact authorization on
+function asSetup(run, user = SETUP) {
+    login(user.toLowerCase())
+    const wasDisabled = ec.artifactExecution.authzDisabled()
+    ec.artifactExecution.enableAuthz()
+    try {
+        return run()
+    } finally {
+        ec.message.clearErrors()
+        if (wasDisabled) ec.artifactExecution.disableAuthz()
+        login("john.doe")
+    }
+}
+// a post to a transition under the app: its errors ("" when it succeeds)
+function post(path, parameters) {
+    const out = ec.screen
+        .makeTest()
+        .rootScreen(webroot)
+        .render("apps/marble/" + path, parameters, "post")
+    const errors = Array.from(out.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
+    ec.message.clearErrors()
+    return errors
+}
+// one render in a mode: its output and errors
+function render(path, parameters, mode) {
+    const out = ec.screen
+        .makeTest()
+        .rootScreen(webroot)
+        .renderMode(mode)
+        .render("apps/marble/" + path, Object.assign({lastStandalone: "true"}, parameters), null)
+    const errors = Array.from(out.errorMessages || []).join(" | ")
+    ec.message.clearErrors()
+    return {output: String(out.output || ""), errors}
+}
+
+spec({
+    setupSpec() {
+        login("john.doe")
+        system(() => {
+            make("mantle.party.Party", {partyId: ORG, partyTypeEnumId: "PtyOrganization"})
+            make("mantle.party.Organization", {partyId: ORG, organizationName: "Spec catalog C org"})
+            make("mantle.party.PartyRole", {partyId: ORG, roleTypeId: "OrgInternal"})
+            make("mantle.party.Party", {partyId: SETUP, partyTypeEnumId: "PtyPerson"})
+            make("mantle.party.Person", {partyId: SETUP, firstName: "Spec", lastName: "Setup"})
+            make("moqui.security.UserAccount", {
+                userId: SETUP,
+                username: SETUP.toLowerCase(),
+                partyId: SETUP,
+                currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+                passwordHashType: "SHA"
+            })
+            make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpSetup", userId: SETUP, fromDate: since})
+            make("mantle.party.PartyRelationship", {
+                fromPartyId: SETUP,
+                toPartyId: ORG,
+                relationshipTypeEnumId: "PrtAgent",
+                toRoleTypeId: "OrgInternal",
+                fromDate: since
+            })
+            // a Sell user of the organization, whose are the stores and promotions
+            make("mantle.party.Party", {partyId: SELL, partyTypeEnumId: "PtyPerson"})
+            make("mantle.party.Person", {partyId: SELL, firstName: "Spec", lastName: "Sell"})
+            make("moqui.security.UserAccount", {
+                userId: SELL,
+                username: SELL.toLowerCase(),
+                partyId: SELL,
+                currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+                passwordHashType: "SHA"
+            })
+            make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpSell", userId: SELL, fromDate: since})
+            make("mantle.party.PartyRelationship", {
+                fromPartyId: SELL,
+                toPartyId: ORG,
+                relationshipTypeEnumId: "PrtAgent",
+                toRoleTypeId: "OrgInternal",
+                fromDate: since
+            })
+            make("mantle.product.store.ProductStore", {
+                productStoreId: "SPEC_CTC_STORE",
+                storeName: "Spec CTC store",
+                organizationPartyId: ORG,
+                defaultCurrencyUomId: "USD"
+            })
+            make("mantle.product.store.ProductStorePromotion", {
+                storePromotionId: "SPEC_CTC_PROMO",
+                productStoreId: "SPEC_CTC_STORE",
+                itemDescription: "Spec CTC promotion",
+                serviceRegisterId: "FlatDiscount",
+                fromDate: since
+            })
+            // a tree: TOP over A and B, the child under both; an unused category
+            for (const id of ["TOP", "A", "B", "CHILD", "UNUSED"])
+                make("mantle.product.category.ProductCategory", {
+                    productCategoryId: "SPEC_CTC_" + id,
+                    categoryName: "Spec CTC " + id,
+                    productCategoryTypeEnumId: "PctCatalog",
+                    ownerPartyId: ORG
+                })
+            for (const [child, parent] of [
+                ["A", "TOP"],
+                ["B", "TOP"],
+                ["CHILD", "A"],
+                ["CHILD", "B"]
+            ])
+                make("mantle.product.category.ProductCategoryRollup", {
+                    productCategoryId: "SPEC_CTC_" + child,
+                    parentProductCategoryId: "SPEC_CTC_" + parent,
+                    fromDate: since
+                })
+            // a product whose SKUs the organization's policy makes ("SP-" and the id), with a unit dimension
+            make("mantle.product.Product", {
+                productId: "SPEC_CTC_PART",
+                productName: "Spec part",
+                productTypeEnumId: "PtAsset",
+                amountUomId: "OTH_ea",
+                ownerPartyId: ORG
+            })
+            make("mantle.product.ProductIdentifierPolicy", {
+                productIdentifierPolicyId: "SPEC_CTC_SKU",
+                organizationPartyId: ORG,
+                productIdTypeEnumId: "PidtSku",
+                fromDate: since,
+                enabled: "Y",
+                format: "Code128",
+                uniquenessScope: "global",
+                generationRule: "internal",
+                prefix: "SP-"
+            })
+            make("mantle.product.ProductUomDimension", {
+                productUomDimensionId: "SPEC_CTC_DIM",
+                productId: "SPEC_CTC_PART",
+                uomDimensionTypeId: "Weight",
+                value: 2,
+                uomId: "WT_kg"
+            })
+            // another organization's product
+            make("mantle.party.Party", {partyId: "SPEC_CTC_ORG_B", partyTypeEnumId: "PtyOrganization"})
+            make("mantle.party.PartyRole", {partyId: "SPEC_CTC_ORG_B", roleTypeId: "OrgInternal"})
+            make("mantle.product.Product", {
+                productId: "SPEC_CTC_THEIRS",
+                productName: "Spec theirs",
+                productTypeEnumId: "PtAsset",
+                ownerPartyId: "SPEC_CTC_ORG_B"
+            })
+            // a virtual product with two selectable sizes
+            make("mantle.product.Product", {
+                productId: "SPEC_CTC_TEE",
+                productName: "Spec tee",
+                productTypeEnumId: "PtVirtual",
+                amountUomId: "OTH_ea",
+                ownerPartyId: ORG
+            })
+            for (const size of ["S", "L"]) {
+                make("mantle.product.feature.ProductFeature", {
+                    productFeatureId: "SPEC_CTC_" + size,
+                    productFeatureTypeEnumId: "PftSize",
+                    description: "Size " + size,
+                    abbrev: size,
+                    ownerPartyId: ORG
+                })
+                make("mantle.product.feature.ProductFeatureAppl", {
+                    productId: "SPEC_CTC_TEE",
+                    productFeatureId: "SPEC_CTC_" + size,
+                    applTypeEnumId: "PfatSelectable",
+                    fromDate: since
+                })
+            }
+        })
+    }
+})
+
+feature("the category tree shows each place, a place moves with the other kept, and an unused category is deleted", {
+    when() {
+        return asSetup(() => {
+            const tree = render("Catalog/Category/CategoryTree", {}, "qvt")
+            const places = ec.resource
+                .script("component://mr-marble/template/product/CategoryTree.js")
+                .rows({})
+                .filter(row => row.productCategoryId.startsWith("SPEC_CTC_"))
+            const underA = places.find(
+                row => row.productCategoryId === "SPEC_CTC_CHILD" && row.originalParentProductCategoryId === "SPEC_CTC_A"
+            )
+            // the child's place under A moves to the top category; its place under B stays
+            const moved = post("Catalog/Category/CategoryTree/moveToParent", {
+                productCategoryId: underA.productCategoryId,
+                occurrenceId: underA.occurrenceId,
+                originalParentProductCategoryId: underA.originalParentProductCategoryId,
+                fromDate: String(Number(underA.fromDate)),
+                newParentProductCategoryId: "SPEC_CTC_TOP"
+            })
+            const unusedDelete = post("Catalog/Category/EditCategory/deleteCategory", {productCategoryId: "SPEC_CTC_UNUSED"})
+            return {
+                tree,
+                places,
+                moved,
+                unusedDelete,
+                edges: rows("mantle.product.category.ProductCategoryRollup", {productCategoryId: "SPEC_CTC_CHILD"}),
+                unused: one("mantle.product.category.ProductCategory", {productCategoryId: "SPEC_CTC_UNUSED"})
+            }
+        })
+    },
+    then({tree, places, moved, unusedDelete, edges, unused}) {
+        tree.errors == ""
+        !tree.output.includes("Error rendering")
+        tree.output.includes("Spec CTC CHILD")
+        tree.output.includes("MoveCategoryDialog")
+        places.filter(row => row.productCategoryId === "SPEC_CTC_CHILD").length == 2
+        places.find(row => row.productCategoryId === "SPEC_CTC_TOP").childCount == 2
+        moved == ""
+        edges.some(row => row.parentProductCategoryId === "SPEC_CTC_A" && row.thruDate != null)
+        edges.some(row => row.parentProductCategoryId === "SPEC_CTC_B" && row.thruDate == null)
+        edges.some(row => row.parentProductCategoryId === "SPEC_CTC_TOP" && row.thruDate == null)
+        unusedDelete == ""
+        unused == null
+    }
+})
+
+feature("the variant builder previews the combinations and makes the chosen one, then shows its id", {
+    when() {
+        return asSetup(() => {
+            const builder = ec.resource.script("component://mr-marble/template/product/VariantBuilder.js")
+            const before = system(() => builder.preview({productId: "SPEC_CTC_TEE"}))
+            const small = before.rows.find(row => row.comboKey === "SPEC_CTC_S")
+            const made = post("Catalog/Product/VariantBuilder/createVariants", {
+                keep: JSON.stringify({productId: "SPEC_CTC_TEE"}),
+                selectedCombos: small.comboKey,
+                previewRevision: before.previewRevision
+            })
+            const page = render("Catalog/Product/VariantBuilder", {productId: "SPEC_CTC_TEE"}, "qvt")
+            return {before, small, made, page, variant: one("mantle.product.Product", {productId: "SPEC_CTC_TEE_S"})}
+        })
+    },
+    then({before, small, made, page, variant}) {
+        before.error == null
+        before.totalCount == 2
+        small.proposedProductId == "SPEC_CTC_TEE_S" && small.existingProductId == null
+        made == ""
+        variant.statusId == "PrdDraft" && variant.ownerPartyId == ORG
+        page.errors == ""
+        page.output.includes("Variants of SPEC_CTC_TEE")
+        page.output.includes("SPEC_CTC_TEE_S")
+        page.output.includes("Make variants")
+    }
+})
+
+feature("Edit Product generates an identifier by the policy, removes it and a unit dimension, refuses another's product", {
+    when() {
+        return asSetup(() => {
+            const generated = post("Catalog/Product/EditProduct/generateIdentifier", {
+                productId: "SPEC_CTC_PART",
+                productIdTypeEnumId: "PidtSku"
+            })
+            const ident = one("mantle.product.ProductIdentification", {
+                productId: "SPEC_CTC_PART",
+                productIdTypeEnumId: "PidtSku"
+            })
+            // a type the organization assigns by hand: nothing generated
+            const again = post("Catalog/Product/EditProduct/generateIdentifier", {
+                productId: "SPEC_CTC_PART",
+                productIdTypeEnumId: "PidtUpca"
+            })
+            const removed = post("Catalog/Product/EditProduct/deleteProductIdentification", {
+                productId: "SPEC_CTC_PART",
+                productIdTypeEnumId: "PidtSku"
+            })
+            const dimension = post("Catalog/Product/EditProduct/deleteProductUomDimension", {
+                productId: "SPEC_CTC_PART",
+                productUomDimensionId: "SPEC_CTC_DIM"
+            })
+            // a legacy dimension, written directly, only of a product the user may change
+            const otherLegacy = post("Catalog/Product/EditProduct/createProductDimension", {
+                productId: "SPEC_CTC_THEIRS",
+                dimensionTypeId: "ShippingWeight",
+                value: "1"
+            })
+            return {
+                otherLegacy,
+                otherLegacyRows: rows("mantle.product.ProductDimension", {productId: "SPEC_CTC_THEIRS"}).length,
+                generated,
+                ident,
+                again,
+                removed,
+                dimension,
+                after: one("mantle.product.ProductIdentification", {productId: "SPEC_CTC_PART", productIdTypeEnumId: "PidtSku"}),
+                dimensionAfter: one("mantle.product.ProductUomDimension", {productUomDimensionId: "SPEC_CTC_DIM"})
+            }
+        })
+    },
+    then({generated, ident, again, removed, dimension, otherLegacy, otherLegacyRows, after, dimensionAfter}) {
+        generated == ""
+        ident.idValue == "SP-SPEC_CTC_PART"
+        again.includes("No identifier generated") && again.includes("manual")
+        removed == "" && dimension == ""
+        after == null && dimensionAfter == null
+        otherLegacy.includes("not available") && otherLegacyRows == 0
+    }
+})
+
+feature("a promotion's codes are previewed and made once; a store's Checkout reads its readiness, a simulation and its tax", {
+    when() {
+        return asSetup(() => {
+            const batch = ec.resource.script("component://mr-marble/template/product/PromoCodeBatch.js")
+            const form = {productStoreId: "SPEC_CTC_STORE", storePromotionId: "SPEC_CTC_PROMO", count: "3", prefix: "SPCTC"}
+            const previewed = system(() => batch.preview(form))
+            const codesBefore = rows("mantle.product.store.ProductStorePromoCode", {storePromotionId: "SPEC_CTC_PROMO"}).length
+            const make = () =>
+                post(
+                    "ProductStore/Promotion/PromoCode/GenerateCodes/makeCodes",
+                    Object.assign({operationKey: previewed.operationKey}, form)
+                )
+            const made = make()
+            const again = make()
+            const checkout = render(
+                "ProductStore/StoreCheckout",
+                {productStoreId: "SPEC_CTC_STORE", simAmount: "20", simCountryGeoId: "USA", taxGeoId: "USA", taxAmount: "100"},
+                "qvt"
+            )
+            return {
+                previewed,
+                codesBefore,
+                made,
+                again,
+                codes: rows("mantle.product.store.ProductStorePromoCode", {storePromotionId: "SPEC_CTC_PROMO"}),
+                checkout
+            }
+        }, SELL)
+    },
+    then({previewed, codesBefore, made, again, codes, checkout}) {
+        previewed.previewed == true && previewed.makeCount == 3 && previewed.codes.length == 3
+        codesBefore == 0
+        made == "" && again == ""
+        codes.length == 3 && codes.every(row => row.promoCode.startsWith("SPCTC"))
+        checkout.errors == ""
+        !checkout.output.includes("Error rendering")
+        checkout.output.includes("ReadinessBox") && checkout.output.includes("to fix before it sells")
+        checkout.output.includes("SimulatorBox") && checkout.output.includes("TaxPreviewBox")
+    }
+})

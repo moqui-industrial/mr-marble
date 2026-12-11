@@ -18,7 +18,7 @@ along with this software (see the LICENSE.md file). If not, see
     prices as lines (component://mr-marble/template/product/ProductPrices.xml), then the side boxes, closed, with their counts.
     The lifecycle moves are Mantle's transition#ProductStatus (an activation runs the catalog checks and names what fails) and
     delete#UnusedDraft. Identifiers, features, unit dimensions, meters and maintenance are written through Mantle's catalog
-    services; legacy dimensions, facility locations and the deletes Mantle has no service for are written directly. -->
+    services, their removals too; legacy dimensions are written directly after Mantle's catalog edit check of the product. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Product" default-menu-index="1">
 
@@ -47,14 +47,24 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="expirePrice" location="component://mr-marble/template/product/ProductPrices.xml"/>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
-    <!-- identifiers through Mantle's store#ProductIdentifier (the type's format and uniqueness checked); a delete is direct -->
+    <!-- identifiers through Mantle's store#ProductIdentifier (the type's format and uniqueness checked), removed through its
+        catalog row writer (audit-logged); Check and Generate are its validate#ProductIdentifier, for a value as typed or the
+        one the organization's identifier policy makes (plan/MR-Upgrade.md §6.6 C), Generate then assigning it -->
     <transition name="storeProductIdentification">
         <service-call name="mantle.product.ProductServices.store#ProductIdentifier"
                 in-map="{productId:productId, productIdTypeEnumId:productIdTypeEnumId, idValue:idValue}"/>
         <default-response url="."/></transition>
     <transition name="deleteProductIdentification">
         <parameter name="productIdTypeEnumId"/>
-        <service-call name="delete#mantle.product.ProductIdentification"/><default-response url="."/></transition>
+        <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+                in-map="{kind:'identifier', operation:'delete', productId:productId, productIdTypeEnumId:productIdTypeEnumId}"/>
+        <default-response url="."/></transition>
+    <transition name="checkIdentifier">
+        <actions><script>ec.resource.script('component://mr-marble/template/product/ProductIdentifiers.js').check(context)</script></actions>
+        <default-response url="."/><error-response url="."/></transition>
+    <transition name="generateIdentifier">
+        <actions><script>ec.resource.script('component://mr-marble/template/product/ProductIdentifiers.js').generate(context)</script></actions>
+        <default-response url="."/><error-response url="."/></transition>
 
     <transition name="storeProductOtherIdentification"><parameter name="idValue" required="true"/>
         <service-call name="mantle.product.ProductServices.store#ProductIdentifier"
@@ -63,7 +73,9 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="deleteProductOtherIdentification">
         <parameter name="productOtherIdentId"/><parameter name="productIdTypeEnumId"/>
-        <service-call name="delete#mantle.product.ProductOtherIdentification"/><default-response url="."/></transition>
+        <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+                in-map="{kind:'otherIdentifier', operation:'delete', productId:productId, productOtherIdentId:productOtherIdentId}"/>
+        <default-response url="."/></transition>
     <transition name="generateUrlSlugOtherIdent">
         <service-call name="mantle.product.StoreServices.generate#UrlSlugFromProductName"/>
         <default-response url="."/></transition>
@@ -85,18 +97,22 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="editFeature"><default-response url="../../Feature/EditFeature"/></transition>
 
-    <transition name="createProductDimension"><service-call name="create#mantle.product.ProductDimension"/>
+    <transition name="createProductDimension"><actions><script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').product(productId)</script>
+        <service-call name="create#mantle.product.ProductDimension"/></actions>
         <default-response url="."/></transition>
-    <transition name="updateProductDimension"><service-call name="update#mantle.product.ProductDimension"/>
+    <transition name="updateProductDimension"><actions><script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').product(productId)</script>
+        <service-call name="update#mantle.product.ProductDimension"/></actions>
         <default-response url="."/></transition>
-    <transition name="deleteProductDimension"><service-call name="delete#mantle.product.ProductDimension"/>
+    <transition name="deleteProductDimension"><actions><script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').product(productId)</script>
+        <service-call name="delete#mantle.product.ProductDimension"/></actions>
         <default-response url="."/></transition>
     <transition name="storeProductUomDimension">
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                 in-map="{kind:'dimension', productId:productId, productUomDimensionId:productUomDimensionId, uomDimensionTypeId:uomDimensionTypeId,
                     value:value, uomId:uomId}"/>
         <default-response url="."/></transition>
-    <transition name="deleteProductUomDimension"><service-call name="delete#mantle.product.ProductUomDimension"/>
+    <transition name="deleteProductUomDimension"><service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+            in-map="{kind:'dimension', operation:'delete', productId:productId, productUomDimensionId:productUomDimensionId}"/>
         <default-response url="."/></transition>
 
     <!-- a product's place in a facility location through Mantle's warehouse policy (STOCK_POLICY_PLAN or _MANAGE, an open
@@ -109,13 +125,14 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
 
     <!-- meters and maintenance defaults through Mantle's catalog row writer (an equipment product, a positive interval, a
-        maintenance procedure as the template, the interval meter on this product); a delete is direct -->
+        maintenance procedure as the template, the interval meter on this product); a removal too, refused while in use -->
     <transition name="storeProductMeter">
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                 in-map="{kind:'meter', productId:productId, productMeterId:productMeterId, productMeterTypeId:productMeterTypeId,
                     meterUomId:meterUomId, meterName:meterName}"/>
         <default-response url="."/></transition>
-    <transition name="deleteProductMeter"><service-call name="delete#mantle.product.maintenance.ProductMeter"/>
+    <transition name="deleteProductMeter"><service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+            in-map="{kind:'meter', operation:'delete', productId:productId, productMeterId:productMeterId}"/>
         <default-response url="."/></transition>
     <transition name="storeProductMaintenance">
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
@@ -123,7 +140,8 @@ along with this software (see the LICENSE.md file). If not, see
                     maintenanceTypeEnumId:maintenanceTypeEnumId, description:description, intervalQuantity:intervalQuantity,
                     intervalProductMeterId:intervalProductMeterId, intervalUomId:intervalUomId, repeatCount:repeatCount}"/>
         <default-response url="."/></transition>
-    <transition name="deleteProductMaintenance"><service-call name="delete#mantle.product.maintenance.ProductMaintenance"/>
+    <transition name="deleteProductMaintenance"><service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+            in-map="{kind:'maintenance', operation:'delete', productId:productId, productMaintenanceId:productMaintenanceId}"/>
         <default-response url="."/></transition>
 
     <transition-include name="getFeatureList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
@@ -372,6 +390,26 @@ along with this software (see the LICENSE.md file). If not, see
                     </default-field></field>
                     <field name="idValue"><default-field><text-line size="20"/></default-field></field>
                     <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="CheckIdentifierDialog" button-text="Check">
+                <form-single name="CheckIdentifierForm" transition="checkIdentifier">
+                    <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="productIdTypeEnumId" from="null"><default-field title="ID Type">
+                        <drop-down><list-options list="productIdentificationTypeList" key="${enumId}" text="${description}"/></drop-down>
+                    </default-field></field>
+                    <field name="idValue" from="null"><default-field title="Value"><text-line size="20"/></default-field></field>
+                    <field name="submitButton"><default-field title="Check"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="GenerateIdentifierDialog" button-text="Generate">
+                <form-single name="GenerateIdentifierForm" transition="generateIdentifier">
+                    <field name="productId"><default-field><hidden/></default-field></field>
+                    <field name="productIdTypeEnumId" from="null"><default-field title="ID Type"
+                            tooltip="Made by the organization's identifier policy for the type, where it generates">
+                        <drop-down><list-options list="productIdentificationTypeList.filter(it => !productIdTypeEnumIds.includes(it.enumId))" key="${enumId}" text="${description}"/></drop-down>
+                    </default-field></field>
+                    <field name="submitButton"><default-field title="Generate and assign"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
         </box-toolbar><box-body>
@@ -711,7 +749,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                     <field name="submitButton"><conditional-field title="Update" condition="isMaintainable"><submit/></conditional-field><default-field><ignored/></default-field></field>
                     <field name="deleteButton"><conditional-field title="" condition="isMaintainable"><link url="deleteProductMeter" confirmation="Remove meter?"
-                            icon="fa fa-trash" btn-type="danger" parameter-map="{productMeterId:productMeterId}"/></conditional-field><default-field><ignored/></default-field></field>
+                            icon="fa fa-trash" btn-type="danger" parameter-map="{productId:productId, productMeterId:productMeterId}"/></conditional-field><default-field><ignored/></default-field></field>
                 </form-list>
             </box-body-nopad></container-box>
         </widgets></section>
@@ -787,7 +825,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                     <field name="submitButton"><conditional-field title="Update" condition="isMaintainable"><submit/></conditional-field><default-field><ignored/></default-field></field>
                     <field name="deleteButton"><conditional-field title="" condition="isMaintainable"><link url="deleteProductMaintenance" confirmation="Remove scheduled maintenance?"
-                            icon="fa fa-trash" btn-type="danger" parameter-map="{productMaintenanceId:productMaintenanceId}"/></conditional-field><default-field><ignored/></default-field></field>
+                            icon="fa fa-trash" btn-type="danger" parameter-map="{productId:productId, productMaintenanceId:productMaintenanceId}"/></conditional-field><default-field><ignored/></default-field></field>
                 </form-list>
             </box-body-nopad></container-box>
         </widgets></section>

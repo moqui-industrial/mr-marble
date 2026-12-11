@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A budget's variance (plan/MR-Upgrade.md §6.11 C): Mantle's BudgetReportServices.run#BudgetVariance, for each account its
+    budget as of a revision (the last by default; a draft's current amounts), what is committed (open reservations) and the
+    actual (posted), over the budget's period or one of its sub periods, with what remains (budget less actual and
+    committed) and the variance with its percent. One line an account, an account over budget marked; report read
+    (ACCOUNTING_VIEW) in the budget's organization, which Mantle checks. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-index="14" default-menu-title="Variance">
+
+    <parameter name="budgetId" required="true"/>
+    <parameter name="timePeriodId"/>
+    <parameter name="revisionSeqId"/>
+
+    <transition name="editGlAccount"><default-response url="../../GlAccount/EditGlAccount"/></transition>
+
+    <actions>
+        <!-- in the budget's own organization, whatever the active one -->
+        <entity-find-one entity-name="mantle.other.budget.BudgetAndTimePeriod" value-field="budgetRow"/>
+        <set field="report" from="ec.resource.script('component://mr-marble/template/account/LedgerReports.js')
+            .run('mantle.other.BudgetReportServices.run#BudgetVariance', {budgetId:budgetId, organizationPartyId:budgetRow?.partyId ?? null,
+                timePeriodId:timePeriodId || null, revisionSeqId:revisionSeqId || null})"/>
+        <set field="variance" from="report.out"/>
+        <set field="varianceRows" from="Array.from(variance.varianceRows ?? []).map((row) =&gt; Object.assign({}, row,
+            {currencyUomId:variance.currencyUomId, variancePercentText:(row.variancePercent == null ? '' :
+                ec.l10n.format(row.variancePercent, '#,##0.0') + '%'), overText:(row.overBudget ? ec.l10n.localize('Over') : '')}))"/>
+        <set field="periodOptions" from="Array.from(variance.subTimePeriodList ?? [])"/>
+        <set field="revisionText" from="variance.isDraft ? ec.l10n.localize('draft amounts') :
+            (variance.revisionSeqId ? ec.l10n.localize('revision') + ' ' + variance.revisionSeqId + (variance.revisionDateText ? ' of ' + variance.revisionDateText : '') : '')"/>
+    </actions>
+    <widgets>
+        <context record-entity="mantle.other.budget.Budget" record-id="${budgetId}" title="Budget ${budgetId} variance"/>
+        <label type="h6" style="m-record-band" text="Variance · budget ${budgetId}${variance.budget?.description ? ' ' + variance.budget.description : ''} · ${variance.periodName ?? ''}${revisionText ? ' · ' + revisionText : ''} · ${ec.l10n.localize('remaining')} ${variance.totalRemaining != null ? ec.l10n.formatCurrency(variance.totalRemaining, variance.currencyUomId) : ''}"/>
+        <form-single name="VarianceOptions" transition=".">
+            <field name="budgetId"><default-field><hidden/></default-field></field>
+            <field name="timePeriodId"><default-field title="Period" tooltip="Empty for the budget's whole period">
+                <drop-down allow-empty="true"><list-options list="periodOptions" key="${timePeriodId}" text="${periodName ?? timePeriodId}"/></drop-down>
+            </default-field></field>
+            <field name="revisionSeqId"><default-field title="Revision" tooltip="Empty for the last"><text-line size="5"/></default-field></field>
+            <field name="submitButton"><default-field title="Run"><submit/></default-field></field>
+            <field-layout><field-row><field-ref name="timePeriodId"/><field-ref name="revisionSeqId"/><field-ref name="submitButton"/></field-row></field-layout>
+        </form-single>
+        <label text="${report.error}" style="text-negative" condition="report.error"/>
+        <label text="No accounts in this budget." condition="!report.error &amp;&amp; !varianceRows.length"/>
+
+        <section name="VarianceRowsSection" condition="varianceRows.length"><widgets>
+            <form-list name="VarianceList" list="varianceRows" skip-form="true" paginate="false" row-open-field="glAccountId"
+                    show-csv-button="true" show-xlsx-button="true">
+                <field name="glAccountId"><default-field title="Account">
+                    <link url="editGlAccount" text="${accountCode} ${accountName}" link-type="anchor" parameter-map="{glAccountId:glAccountId}"/></default-field></field>
+                <field name="approvedAmount" align="right" show-total="true"><default-field title="Budget"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="committedAmount" align="right" show-total="true"><default-field title="Committed"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="actualAmount" align="right" show-total="true"><default-field title="Actual"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="remainingAmount" align="right" show-total="true"><default-field title="Remaining"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="varianceAmount" align="right"><default-field title="Variance"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="variancePercentText" align="right"><default-field title="%"><display/></default-field></field>
+                <field name="overText"><default-field title="Over"><display style="text-negative"/></default-field></field>
+            </form-list>
+        </widgets></section>
+    </widgets>
+</screen>

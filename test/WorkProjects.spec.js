@@ -335,7 +335,7 @@ feature("Party Time lists a person's time through find#TimeEntries with its head
 
 // the cross-project unbilled queues of Find Project (template/work/WorkQueues.js, plan/impl-r2-stock.md): To bill finds the project
 // whose approved billable time is on no client invoice (the entry without a rate is left after the bill above), counted on its
-// link, with its ready hours and the Bill link; another organization's user finds none. One html render.
+// link, with its ready hours and the Bill link, its client and health (§6.12 C); another organization's user finds none. One html render.
 feature(
     "Find Project's To bill queue finds the project with approved time not invoiced, and not for another organization's user",
     {
@@ -373,6 +373,9 @@ feature(
             page.text.includes("Wp spec project")
             page.text.includes("To bill 1")
             page.text.includes("BillProjectDialog")
+            // each listed project's client and health (get#ProjectStats, MR-Upgrade §6.12 C)
+            page.text.includes("Wp Spec Client")
+            page.text.includes("On track")
             outsider == 0
         }
     }

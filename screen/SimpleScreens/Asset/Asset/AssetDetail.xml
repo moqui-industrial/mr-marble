@@ -81,6 +81,18 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
+    <!-- Scrap (X, §6.8 C): the asset's free stock, or part of it, out of stock through WarehouseTaskServices.scrap#Asset with a
+        scrap reason (STOCK_ADJUST, the user's facilities; never quarantined stock, whose inspection disposes it, and never what
+        is reserved), first moved to a morgue location of its facility when one is chosen; one operation key a render -->
+    <transition name="scrapAsset">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.scrap#Asset" out-map="scrapped"
+                    in-map="{operationKey:'scrap:' + operationKey, assetId:assetId, quantity:quantity || null,
+                        varianceReasonEnumId:varianceReasonEnumId, toLocationSeqId:toLocationSeqId || null, comments:comments || null}"/>
+            <message type="success">${scrapped.result.alreadyApplied ? 'Already scrapped' : 'Scrapped'} ${scrapped.result.quantity} of asset ${assetId}</message>
+        </actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
     <transition name="checkAssetReservations"><service-call name="mantle.product.AssetServices.check#AssetReservations"/>
         <default-response url="."/></transition>
 
@@ -102,6 +114,14 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="operationKey" from="ec.user.randomString(24)"/>
         <set field="expectedLastUpdatedStamp" from="asset.lastUpdatedStamp"/>
         <set field="canPostedEdit" from="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
+        <!-- Scrap's reasons (a scrap, expired or damaged reason) and the facility's morgue locations -->
+        <set field="canScrap" from="isStock &amp;&amp; ['AstAvailable', 'AstOnHold', 'AstDefective'].includes(asset.statusId)
+                &amp;&amp; toDecimal(asset.quantityOnHandTotal ?? 0).compare(0) &gt; 0"/>
+        <set field="scrapReasonList" from="canScrap ? Array.from(ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId', 'InventoryVarianceReason')
+                .orderBy('sequenceNum,description').useCache(true).list()).filter(reason =&gt; reason.enumCode == 'scrap' || reason.enumId == 'InVrDamaged') : []"/>
+        <set field="morgueLocationList" from="canScrap &amp;&amp; asset.facilityId ? Array.from(ec.entity.find('mantle.facility.FacilityLocation')
+                .condition('facilityId', asset.facilityId).condition('locationTypeEnumId', 'FltMorgue').orderBy('locationSeqId').list())
+                .filter(location =&gt; location.thruDate == null) : []"/>
         <script><![CDATA[
             const quantity = value => ec.l10n.format(value ?? 0, '#,##0.###')
             const unitText = product?.['Amount#moqui.basic.Uom']?.description || 'each'
@@ -124,7 +144,7 @@ along with this software (see the LICENSE.md file). If not, see
         <label text="${bandText}" type="h5" style="m-record-band"/>
 
         <!-- the actions, grouped and all visible, each with its key: status (h Hold, r Release hold, q Quarantine), then
-            stock (m Move, J Adjust), then other (E Edit, t TX entries, z Audit) -->
+            stock (m Move, J Adjust, X Scrap; equipment's m Move), then other (E Edit, t TX entries, z Audit) -->
         <container id="AssetStatusActions" style="m-action-row">
             <container-dialog id="HoldDialog" button-text="Hold" shortcut="h" condition="isStock &amp;&amp; asset.statusId == 'AstAvailable'">
                 <form-single name="HoldAsset" transition="changeStatus">
@@ -151,11 +171,26 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="submitButton"><default-field title="Quarantine"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
-            <link url="moveAsset" text="Move" shortcut="m" condition="isStock &amp;&amp; toDecimal(asset.quantityOnHandTotal ?? 0).compare(0) &gt; 0"
+            <!-- stock moves within its facility, equipment to another facility of the user's (the Move tab) -->
+            <link url="moveAsset" text="Move" shortcut="m" condition="!isStock || toDecimal(asset.quantityOnHandTotal ?? 0).compare(0) &gt; 0"
                     parameter-map="{assetId:assetId}"/>
             <link url="adjustStock" text="Adjust" shortcut="J" condition="isStock &amp;&amp; asset.productId &amp;&amp; asset.facilityId"
                     parameter-map="{productId:asset.productId, facilityId:asset.facilityId, locationSeqId:asset.locationSeqId,
                         lotId:asset.lotId, ownerPartyId:asset.ownerPartyId, assetPoolId:asset.assetPoolId, statusId:asset.statusId}"/>
+            <container-dialog id="ScrapDialog" button-text="Scrap" shortcut="X" condition="canScrap">
+                <label text="Out of stock for good, posted by the reason. Reserved stock is not scrapped." type="p"/>
+                <form-single name="ScrapAsset" transition="scrapAsset" focus-field="varianceReasonEnumId">
+                    <field name="assetId"><default-field><hidden/></default-field></field>
+                    <field name="operationKey"><default-field><hidden/></default-field></field>
+                    <field name="varianceReasonEnumId">
+                        <default-field title="Reason"><drop-down allow-empty="true"><list-options list="scrapReasonList" key="${enumId}" text="${description}"/></drop-down></default-field></field>
+                    <field name="quantity"><default-field title="Quantity" tooltip="All on hand when empty"><text-line size="8"/></default-field></field>
+                    <field name="toLocationSeqId"><conditional-field title="Morgue location" condition="morgueLocationList.length"><drop-down allow-empty="true">
+                        <list-options list="morgueLocationList" key="${locationSeqId}" text="${description || locationSeqId}"/></drop-down></conditional-field></field>
+                    <field name="comments"><default-field title="Comments"><text-line size="40"/></default-field></field>
+                    <field name="submitButton"><default-field title="Scrap"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
         </container>
         <container id="AssetOtherActions" style="m-action-row">
             <container-dialog id="EditAssetDialog" button-text="Edit" shortcut="E">

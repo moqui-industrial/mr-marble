@@ -67,6 +67,41 @@ duplicate search into Mantle) and the §5.4 record pass on Edit Return, Edit Cus
 Audit log as on invoices; new: `E` Decide exception, `C` Close remainder, `L` Credit limit, `r` Release credit hold (as
 Order Detail's Release), `B` Buying profile, `T` Terms, `D` Find duplicates.
 
+## Duplicates side by side (6.5 C, Dec 10)
+
+- **Find Duplicates** (`Party/EditParty/FindDuplicates.xml`, the `D` dialog of Edit Party, Edit Customer and Edit Supplier):
+  one row for each party Mantle's `find#PartyDuplicateMatches` matches and the user may see (Marble's record scope applied), with what
+  matched (email, phone and name, address and name, birth date, identification masked, a name's likeness) and:
+  - Compare;
+  - **Merge into this party** only where `check#PartyMerge` allows it, else its refusal message in the row;
+  - **Not a duplicate** with a comment (`mark#PartyNotDuplicate`).
+
+  Below, the pairs already marked not duplicates (`get#PartyNotDuplicates`): who decided, when, the comment, Compare and
+  **Undo** (`unmark#PartyNotDuplicate`). Not a duplicate and Undo show by `check#PartyMerge`'s `notDuplicateAllowed`. The rows
+  are built in `template/party/PartyDuplicates.js`. A party's link opens Edit Party under all three screens (it opened the
+  mounting record before, which fails for a party without that role).
+
+  The dialog reads only (Dec 10, through Dev Assist): `find#PartyDuplicateMatches` finds the matches and changes nothing, so
+  opening it writes no flag and an agent's read-only screen session can show it. **Check again** (`refreshDuplicateFlags`)
+  sets the party's and its matches' duplicate flags (`find#PartyDuplicates`) and returns to the record, whose "Duplicates
+  found" warning then follows. Mantle's nightly `check#AllPartyDuplicates` also checks again a party flagged Y, so a stale
+  flag clears (the job stays paused by default).
+- **Compare** (`FindDuplicates/Compare.xml`, a dialog from a row, so under all three mounts): the two parties side by side,
+  read only. It shows kind, id, name, birth date, owner, roles, emails, phones, addresses and identifications, each row marked
+  same or differs, and whether the other may be merged into this one. Identifications are Accounting's masked ones
+  (`PartyIdentifications.js`), shown only to a receivables or payables editor of the party.
+- **The guard, in Mantle** (the user's call: the rule belongs with the service it protects, as §6.14 moves such rules).
+  `mark#` and `unmark#PartyNotDuplicate` refuse with `PERMISSION_DENIED` anyone but:
+  - a call with no user;
+  - a contact administrator (`CONTACT_ADMIN`);
+  - a Sales manager or administrator the merge guards admit as `sales` for the pair
+    (`mantle/party/PartyMerge.js` `guardNotDuplicate`, `salesDecides`).
+
+  This is BOSS Commons' rule (`ironstone.commons.ContactServices.mark#NotDuplicate`, which keeps its own check). Before, any
+  caller of the Mantle services could mark or undo a pair.
+- **Also fixed in Mantle**: `find#PostalAddresses` with a `toPartyId` filtered on a trust level its view does not have
+  (`PartyContactMechPostalAddressOnly`); it reads `PartyContactMechPostalAddress`, which has it.
+
 ## Decisions
 
 - A customer return's lines are read-only once it is authorized (Mantle's `save#ReturnItem` takes open returns only); before,
@@ -78,6 +113,15 @@ Order Detail's Release), `B` Buying profile, `T` Terms, `D` Find duplicates.
   user may not read never reaches the list; an error on one row leaves the others.
 - Edit Supplier's buyer is the organization's: a current Buyer-to-Supplier relationship of one of its people (agents,
   employees, members), as `store#SupplierBuyer` filters.
+- Not a duplicate and Undo (6.5 C, Dec 10, the user's calls):
+  - The guard is in Mantle's services for every caller, Undo the same as Mark.
+  - A call with no user passes, but a person's call with authorization disabled does not: the decision is recorded under the
+    user's id. Merge's guard lets both through as the system.
+  - A Sales manager passes when either direction of the merge would admit them as Sales; BOSS asks one direction.
+  - A Sales manager is judged as the user whether or not authorization is disabled (`salesDecides`). Merge's own check answers
+    "system" when authorization is disabled.
+- The not-a-duplicate pairs are listed under the party in Find Duplicates, not in a scan of all pairs: Marble has no
+  duplicates queue (BOSS Commons' Duplicates is that).
 
 ## Left
 
@@ -86,7 +130,7 @@ Order Detail's Release), `B` Buying profile, `T` Terms, `D` Find duplicates.
 - Find Return's Approve of a customer return without a policy is refused (a manual review needs a reason the selection
   cannot ask); Edit Return's Authorize takes one.
 - Find Customer's create of a customer is unchanged (§6.5 asks the duplicate check for suppliers only).
-- Agreements and duplicates side by side (6.5 C).
+- Agreements (6.5 C). Duplicates side by side are done (above).
 - `B` opens Buying profile with Shift+B (`moqui.keymap.screenBindings()` lists `Shift+b`); the first try had sent a lowercase
   `b`. `_openDialog=BuyingProfileDialog` in the URL did not open the dialog in the browser client; Settle's
   credit-without-receipt preview link relies on `_openDialog` and was not checked there. The screens were not ticked Validated: the browser check covered Edit Return, Edit Customer, Edit Supplier with
@@ -113,3 +157,26 @@ Order Detail's Release), `B` Buying profile, `T` Terms, `D` Find duplicates.
   Edit Supplier, Supplier Prices, Find Supplier with candidates, Financial Info), the Settle dialog in `--agent`; in the
   browser client as a `MarbleErpSell` user (Edit Return, the RMA print, Edit Customer: credit shown, no Credit limit) and a
   `MarbleErpBuy` user (Edit Supplier, the Buying profile dialog saved, Prices).
+
+Duplicates (6.5 C, Dec 10):
+
+- mr-marble `test/PartyDuplicates.spec.js` (new, regression, authorization on). 4 features, passed (4 of 4):
+  - Find Duplicates under Edit Party, Edit Customer and Edit Supplier lists the matching party. A user without a party
+    permission sees the merge refusal and no Not a duplicate; a contact admin sees Merge and Not a duplicate.
+  - Compare under Edit Customer, the passport not shown.
+  - Not a duplicate refused for the plain user; the contact admin's, with its comment, leaves the pair out of
+    `find#PartyDuplicates` and lists it with Undo.
+  - Undo refused for the plain user; the contact admin's makes the pair a duplicate again.
+- mr-marble `EditPartySecurity`: 6 passed.
+- mr-mantle `test/party/Contacts.spec.js` (two new features): 14 of 14 passed.
+  - A user who is neither a contact admin nor a Sales merger is refused mark and undo, and `notDuplicateAllowed` is false.
+  - A Sales manager marks and undoes a pair of their organization's accounts; another organization's Sales manager is
+    refused both. Run with authorization disabled, as the spec runs.
+- mr-boss `ContactsDuplicates`: 52 of 52 passed, after the guard change.
+- Not run after the guard change: mr-mantle `SalesAccounts`, the merge guards' own spec. `PartyMerge.js` `admits` took an
+  option that defaults to its old behavior.
+- `moqui lint --screens`: nothing reported for the new screens. Looked at in the browser as John Doe: Find Duplicates on
+  JoeDist with Compare and Not a duplicate, no errors in the log.
+- Not covered by a spec: a Sales manager's call with authorization on. The terminal render of Find Duplicates was not
+  looked at: the assistant's read-only screen tool refuses it, because `find#PartyDuplicates` updates the parties'
+  duplicate flags while the page loads.

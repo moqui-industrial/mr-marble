@@ -69,10 +69,34 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="." parameter-map="{fitId:null, noReconcileReason:null, moquiFormName:null, submitButton:null}"/>
     </transition>
 
-    <transition name="uploadOfxVersion1"><service-call name="mantle.ext.account.OfxServices.upload#OfxVersion1"/>
-        <default-response url="."/></transition>
-    <transition name="uploadBaiVersion2"><service-call name="mantle.ext.account.BaiServices.upload#BaiVersion2"/>
-        <default-response url="."/></transition>
+    <!-- A statement file imported with a review before commit (plan/MR-Upgrade.md §6.11 C): Mantle's review#StatementImport reads
+        a BAI2, OFX or CSV file (a CSV with its column mapping) and keeps each row as new, a duplicate or rejected with its
+        error, nothing stored as a line yet; the page comes back with the review (get#StatementImport), and Commit is
+        commit#StatementImport, each new row a line in its own transaction, one that fails named. Both need bank
+        reconciliation for the bank account (check#BankAccess reconcile). The upload is the browser's; the review and the
+        commit are in the terminal too. -->
+    <transition name="reviewStatementImport">
+        <service-call name="mantle.account.ReconciliationServices.review#StatementImport" out-map="reviewed"
+                in-map="{paymentMethodId:paymentMethodId, formatEnumId:formatEnumId, statementFile:statementFile,
+                    statementText:(statementFile ? null : statementText || null),
+                    dateColumn:dateColumn || null, amountColumn:amountColumn || null, debitColumn:debitColumn || null,
+                    creditColumn:creditColumn || null, descriptionColumn:descriptionColumn || null, memoColumn:memoColumn || null,
+                    referenceColumn:referenceColumn || null, dateFormat:dateFormat || 'yyyy-MM-dd', hasHeader:hasHeader || null,
+                    delimiter:delimiter || ','}"/>
+        <!-- the review's id alone: neither the file's text nor its mapping goes back in the page's address -->
+        <default-response url="." parameter-map="{statementImportId:reviewed.statementImportId, statementText:'', statementFile:'',
+                formatEnumId:'', dateColumn:'', amountColumn:'', debitColumn:'', creditColumn:'', descriptionColumn:'',
+                memoColumn:'', referenceColumn:'', dateFormat:'', hasHeader:'', delimiter:'', moquiFormName:'', submitButton:''}"/>
+        <error-response url="." parameter-map="{statementText:'', statementFile:''}"/>
+    </transition>
+    <transition name="commitStatementImport">
+        <actions>
+            <service-call name="mantle.account.ReconciliationServices.commit#StatementImport" out-map="committed"
+                    in-map="{statementImportId:statementImportId}"/>
+            <message type="success">${ec.l10n.localize(committed.alreadyCommitted ? 'Committed before' : 'Imported')}: ${committed.committedCount} ${ec.l10n.localize('new lines')}, ${committed.duplicateCount} ${ec.l10n.localize('duplicates')}, ${committed.rejectedCount} ${ec.l10n.localize('rejected')}, ${committed.failedCount} ${ec.l10n.localize('failed')}</message>
+        </actions>
+        <default-response url="."/>
+    </transition>
 
     <widgets>
         <section name="BankLinesSection"><actions>
@@ -83,7 +107,57 @@ along with this software (see the LICENSE.md file). If not, see
                     <field-map field-name="roleTypeId" value="OrgInternal"/>
                 </entity-find-one>
                 <if condition="ownerOrgRole == null"><return error="true" message="Transactions only available for payment methods owned by an Internal Organization"/></if>
+                <!-- a statement import under review (the one just reviewed, or one chosen), and the bank's imports waiting -->
+                <set field="statementReview" from="null"/>
+                <if condition="statementImportId">
+                    <service-call name="mantle.account.ReconciliationServices.get#StatementImport" out-map="statementReview"
+                            in-map="{statementImportId:statementImportId}" transaction="force-new" ignore-error="true"/>
+                    <if condition="statementReview?.statementImport?.paymentMethodId != paymentMethod?.paymentMethodId">
+                        <set field="statementReview" from="null"/></if>
+                </if>
+                <entity-find entity-name="mantle.account.method.StatementImport" list="waitingImportList" limit="10">
+                    <econdition field-name="paymentMethodId" from="paymentMethod?.paymentMethodId"/>
+                    <econdition field-name="statusId" value="SimReview"/>
+                    <order-by field-name="-createdDate"/></entity-find>
+                <set field="waitingImportCount" from="Array.from(waitingImportList ?? []).length"/>
         </actions><widgets>
+                <section name="StatementReview" condition="statementReview != null"><widgets>
+                    <label type="h6" style="m-record-band" text="Statement import ${statementImportId} · ${statementReview.statementImport.formatText} · ${statementReview.statementImport.statusText} · ${statementReview.statementImport.fileName ?? ''} · ${statementReview.statementImport.statementFromDateText} to ${statementReview.statementImport.statementThruDateText} · ${statementReview.statementImport.newCount} new, ${statementReview.statementImport.duplicateCount} duplicates, ${statementReview.statementImport.rejectedCount} rejected"/>
+                    <section-iterate name="StatementWarnings" list="statementReview.warnings ?? []" entry="warning"><widgets>
+                        <label text="${warning}" style="text-warning"/></widgets></section-iterate>
+                    <container id="StatementReviewActions" style="row items-center q-gutter-xs m-record-actions">
+                        <link url="commitStatementImport" text="Commit ${statementReview.statementImport.newCount} new lines" shortcut="A"
+                                condition="statementReview.canCommit" confirmation="Add the new lines of this statement to the bank account?"
+                                parameter-map="{partyId:partyId, paymentMethodId:paymentMethod?.paymentMethodId, statementImportId:statementImportId}"/>
+                        <link url="." text="Close the review" link-type="anchor"
+                                parameter-map="{partyId:partyId, paymentMethodId:paymentMethod?.paymentMethodId, statementImportId:''}"/>
+                    </container>
+                    <form-list name="StatementImportRows" list="statementReview.importRows" skip-form="true" paginate="false">
+                        <field name="statusText"><default-field title="Row"><display/></default-field></field>
+                        <field name="sourceRow" align="right"><default-field title="#"><display/></default-field></field>
+                        <field name="postedDateText"><default-field title="Date"><display/></default-field></field>
+                        <field name="transAmount" align="right"><default-field title="Amount">
+                            <display currency-unit-field="paymentMethod?.currencyUomId"/></default-field></field>
+                        <field name="transName"><default-field title="Description"><display/></default-field></field>
+                        <field name="refNumber"><default-field title="Reference"><display text="${refNumber ?? checkNumber ?? ''}"/></default-field></field>
+                        <field name="fitId"><default-field title="FIT ID"><display/></default-field></field>
+                        <field name="error"><default-field title="Error"><display style="text-negative"/></default-field></field>
+                    </form-list>
+                </widgets></section>
+                <section name="WaitingImports" condition="statementReview == null &amp;&amp; waitingImportCount"><widgets>
+                    <label text="Statement imports waiting for review" type="strong"/>
+                    <form-list name="WaitingImportList" list="waitingImportList" skip-form="true" paginate="false" row-open-field="statementImportId">
+                        <field name="statementImportId"><default-field title="Import">
+                            <link url="." text="${statementImportId}" link-type="anchor"
+                                    parameter-map="{partyId:partyId, paymentMethodId:paymentMethodId, statementImportId:statementImportId}"/></default-field></field>
+                        <field name="fileName"><default-field title="File"><display/></default-field></field>
+                        <field name="createdDate"><default-field title="Reviewed"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
+                        <field name="newCount" align="right"><default-field title="New"><display/></default-field></field>
+                        <field name="duplicateCount" align="right"><default-field title="Duplicates"><display/></default-field></field>
+                        <field name="rejectedCount" align="right"><default-field title="Rejected"><display/></default-field></field>
+                    </form-list>
+                </widgets></section>
+
                 <container-dialog id="AddTransDialog" button-text="Add Transaction">
                     <form-single name="AddTransForm" transition="createPaymentMethodTrans">
                         <field name="partyId"><default-field><hidden/></default-field></field>
@@ -106,20 +180,28 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-                <container-dialog id="UploadOfxV1Dialog" button-text="Upload OFX V1 (or QFX)">
-                    <form-single name="UploadOfxV1Form" transition="uploadOfxVersion1">
+                <container-dialog id="ImportStatementDialog" button-text="Import statement">
+                    <form-single name="ImportStatementForm" transition="reviewStatementImport">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="paymentMethodId"><default-field><hidden/></default-field></field>
-                        <field name="ofxFile"><default-field><file/></default-field></field>
-                        <field name="submitButton"><default-field title="Upload"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
-                <container-dialog id="UploadBaiV2Dialog" button-text="Upload BAI V2">
-                    <form-single name="UploadBaiV2Form" transition="uploadBaiVersion2">
-                        <field name="partyId"><default-field><hidden/></default-field></field>
-                        <field name="paymentMethodId"><default-field><hidden/></default-field></field>
-                        <field name="baiFile"><default-field><file/></default-field></field>
-                        <field name="submitButton"><default-field title="Upload"><submit/></default-field></field>
+                        <field name="formatEnumId"><default-field title="Format">
+                            <drop-down no-current-selected-key="SifBai2"><option key="SifBai2" text="BAI2"/>
+                                <option key="SifOfx" text="OFX or QFX"/><option key="SifCsv" text="CSV, with its columns below"/></drop-down></default-field></field>
+                        <field name="statementFile"><default-field title="File"><file/></default-field></field>
+                        <field name="dateColumn"><default-field title="Date column" tooltip="CSV: a column's name, or its number from 1">
+                            <text-line size="12"/></default-field></field>
+                        <field name="dateFormat"><default-field title="Date format"><text-line size="12" default-value="yyyy-MM-dd"/></default-field></field>
+                        <field name="amountColumn"><default-field title="Amount column" tooltip="CSV: signed amounts, or Debit and Credit columns">
+                            <text-line size="12"/></default-field></field>
+                        <field name="debitColumn"><default-field title="Debit column"><text-line size="12"/></default-field></field>
+                        <field name="creditColumn"><default-field title="Credit column"><text-line size="12"/></default-field></field>
+                        <field name="descriptionColumn"><default-field title="Description column"><text-line size="12"/></default-field></field>
+                        <field name="memoColumn"><default-field title="Memo column"><text-line size="12"/></default-field></field>
+                        <field name="referenceColumn"><default-field title="Reference column"><text-line size="12"/></default-field></field>
+                        <field name="hasHeader"><default-field title="First row">
+                            <drop-down no-current-selected-key="Y"><option key="Y" text="Column names"/><option key="N" text="A line"/></drop-down></default-field></field>
+                        <field name="delimiter"><default-field title="Delimiter"><text-line size="2" default-value=","/></default-field></field>
+                        <field name="submitButton"><default-field title="Review"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
                 <container-dialog id="AutoMatchReconcileDialog" button-text="Auto Match and Reconcile">

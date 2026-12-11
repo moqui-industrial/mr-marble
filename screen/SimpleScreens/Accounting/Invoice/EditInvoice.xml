@@ -15,7 +15,7 @@ along with this software (see the LICENSE.md file). If not, see
 <!-- An invoice or bill on one page (plan/MR-Upgrade.md §5.4): a header band (kind, id, status, parties, total, paid and
     unpaid), the status bar, the actions in one row by group with their keys (status: Cancel x, Cancel with payments X, Resume u, Reinstate U, Send S;
     documents: PDF p, Past due email l; make: Credit memo R, Adjust J, Record payment Y, Apply A, Apply to the original W, New bill b;
-    a bill's Hold h and Release r; other:
+    a bill's Hold h, Release r and Ask for release H; other:
     Audit z), the header fields, the lines edited in the row, and the side boxes collapsed to a line with their counts.
     Status changes go through Mantle's change#InvoiceState with the invoice's lastUpdatedStamp and an operation key, so
     a stale page, a closed period, a missing approval or a self-approval is refused there; Approve and Finalize state
@@ -155,6 +155,12 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.account.InvoiceServices.release#InvoiceHold"
                 in-map="{invoiceHoldId:invoiceHoldId, organizationPartyId:organizationPartyId, releaseComment:releaseComment}"/>
         <default-response url="."/></transition>
+    <!-- a hold the user may not release (placed by themselves, or no INVOICE_HOLD_RELEASE): its release asked for with a note
+        (request#HoldRelease: recorded on the hold, and the organization's releasers notified) -->
+    <transition name="requestHoldRelease"><parameter name="invoiceHoldId"/><parameter name="releaseRequestNote"/>
+        <service-call name="mantle.account.InvoiceServices.request#HoldRelease"
+                in-map="{invoiceHoldId:invoiceHoldId, organizationPartyId:organizationPartyId, releaseRequestNote:releaseRequestNote}"/>
+        <default-response url="."/></transition>
 
     <transition name="recordPayment"><service-call name="mantle.account.PaymentServices.create#InvoicePayment"/>
         <default-response url="."/></transition>
@@ -254,6 +260,7 @@ along with this software (see the LICENSE.md file). If not, see
         </if>
         <set field="openInvoiceHolds" from="Array.from(holdsOut?.holdRows ?? []).filter(row =&gt; row.isOpen)"/>
         <set field="releasableInvoiceHolds" from="openInvoiceHolds.filter(row =&gt; row.canRelease)"/>
+        <set field="requestableInvoiceHolds" from="openInvoiceHolds.filter(row =&gt; !row.canRelease &amp;&amp; row.canRequestRelease)"/>
         <set field="canHoldInvoice" from="!!holdsOut?.payableCapabilities?.canHold"/>
         <set field="invoiceHoldReasons" from="ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId', 'InvoiceHoldReason').orderBy('sequenceNum').useCache(true).list()"/>
         <!-- what a new linked credit may still take: the total less the credits not cancelled (Mantle's cap, CREDIT_EXCEEDS_INVOICE) -->
@@ -410,6 +417,19 @@ along with this software (see the LICENSE.md file). If not, see
                         </drop-down></default-field></field>
                         <field name="releaseComment"><default-field title="Comment" required="true"><text-line size="50"/></default-field></field>
                         <field name="submitButton"><default-field title="Release"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </widgets></section>
+            <section name="RequestHoldReleaseSection" condition="requestableInvoiceHolds.length"><widgets>
+                <container-dialog id="RequestHoldReleaseDialog" button-text="Ask for release" shortcut="H">
+                    <form-single name="RequestHoldReleaseForm" transition="requestHoldRelease" focus-field="releaseRequestNote">
+                        <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="invoiceHoldId" from="requestableInvoiceHolds[0]?.invoiceHoldId"><default-field title="Hold"><drop-down allow-empty="false">
+                            <list-options list="requestableInvoiceHolds" key="${invoiceHoldId}" text="${reasonText}${holdComment ? ': ' + holdComment : ''} (${placedByName})"/>
+                        </drop-down></default-field></field>
+                        <field name="releaseRequestNote"><default-field title="Note" tooltip="What was resolved, for the releaser"><text-line size="50"/></default-field></field>
+                        <field name="submitButton"><default-field title="Ask for release"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>

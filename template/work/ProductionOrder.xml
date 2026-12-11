@@ -24,7 +24,9 @@ along with this software (see the LICENSE.md file). If not, see
       within the line's remaining and allowance);
     - the issued material with Return unused (return#UnusedMaterial: into its asset, or a location; at its original cost);
     - the output (get#ProductionOrder) with Receive (receive#ProductionOutput: at the run's frozen standard cost, into
-      quarantine with an inspection where the policy says so).
+      quarantine with an inspection where the policy says so);
+    - a backflush (O, MR-Upgrade §6.9 C) where the run's production policy backflushes: its dialog is
+      Run/EditRun/BackflushPreview.xml, the preview and its confirmation.
     Every form carries the render's operation key, so a double submit answers the first. The include needs workEffortId. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
     <!-- New Run from a released BOM (MR-Upgrade D6, §6.9 B): a draft production order through
@@ -67,6 +69,28 @@ along with this software (see the LICENSE.md file). If not, see
             ]]></script>
         </actions>
         <default-response type="none"/>
+    </transition>
+    <!-- a BOM from a product's legacy manufacturing associations (MR-Upgrade D6, §6.9 C; Find BOMs and a legacy run's Edit Run):
+        mantle.product.BomServices.import#LegacyBom (METHOD_EDIT in the method organization, the facility's owner when a run
+        names one; its MAIN BOM made or kept, each active PatMfgBom association a draft consumed line once; a component that
+        will not go is named and left, and the BOM waits for its issues to be acknowledged before release); a pick kit keeps its
+        kit components and nothing is imported -->
+    <transition name="importLegacyBom">
+        <actions>
+            <if condition="!organizationPartyId &amp;&amp; facilityId">
+                <entity-find-one entity-name="mantle.facility.Facility" value-field="bomFacility"/>
+                <set field="organizationPartyId" from="bomFacility ? ec.resource.script('component://mr-mantle/service/mantle/facility/FacilityScope.js')
+                        .facilityOrganization(bomFacility) : null"/>
+            </if>
+            <service-call name="mantle.product.BomServices.import#LegacyBom" out-map="imported"
+                    in-map="{productId:productId, organizationPartyId:organizationPartyId || null, changeReason:changeReason}"/>
+            <if condition="imported?.skipped"><return error="true" message="Product ${productId} is a pick kit: it keeps its kit components and nothing was imported"/></if>
+            <set field="productBomId" from="imported?.productBom?.productBomId"/>
+            <message type="success">BOM ${productBomId}: ${Array.from(imported?.importedItemIds || []).length} component(s) imported as changes to release</message>
+            <iterate list="imported.findings || []" entry="finding"><message type="warning">${finding.recordId}: ${finding.message}</message></iterate>
+        </actions>
+        <default-response url="//${appRoot}/Manufacturing/Bom/EditBom" parameter-map="{productBomId:productBomId}"/>
+        <error-response url="."/>
     </transition>
     <transition name="transitionRun">
         <actions>
@@ -131,6 +155,9 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="issuanceRows" from="Array.from(order?.issuances || [])"/>
             <set field="receiptRows" from="Array.from(order?.receipts || [])"/>
             <set field="historyRows" from="Array.from(lifecycle?.history || [])"/>
+            <!-- the backflush preview, for one who issues a released run whose policy backflushes -->
+            <set field="backflushShown" from="!!(materials?.canIssue &amp;&amp; materials?.policy?.backflush &amp;&amp;
+                    ['WeApproved', 'WeInProgress'].includes(run?.statusId))"/>
         </actions><widgets>
             <section name="ProductionOrderFound" condition="run"><widgets>
                 <!-- the header band: the kind, id, status, what it makes, how much is in, its method and revision -->
@@ -181,6 +208,9 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
                     <link url="transitionRun" text="Unrelease" shortcut="u" condition="act.unrelease?.allowed &amp;&amp; act.unrelease?.permitted"
                             parameter-map="{workEffortId:workEffortId, runAction:'unrelease', expectedRevision:run.revision, operationKey:runKey}"/>
+                    <!-- the preview loads with the dialog (Run/EditRun/BackflushPreview.xml), not with every render -->
+                    <dynamic-dialog id="BackflushDialog" button-text="Backflush" shortcut="O" transition="BackflushPreview"
+                            condition="backflushShown" parameter-map="{workEffortId:workEffortId}"/>
                     <container-dialog id="CancelRunDialog" button-text="Cancel" shortcut="x" condition="act.cancel?.allowed &amp;&amp; act.cancel?.permitted">
                         <form-single name="CancelRunForm" transition="transitionRun">
                             <field name="workEffortId"><default-field><hidden/></default-field></field>

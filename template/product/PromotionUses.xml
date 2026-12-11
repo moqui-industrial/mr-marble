@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A promotion's or a code's redemptions (plan/MR-Upgrade.md §6.7 C), included by Edit Promotion and Edit Promo Code: the
+    orders placed or later that used it, from Mantle's find#PromotionUses (COMMERCE_VIEW and the store's scope), most recent
+    first, with the uses and the discount; usesPromoCodeId names the code, else the promotion's every code. A refusal is
+    shown, not read as no uses. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
+    <widgets>
+        <section name="UsesSection">
+            <actions>
+                <script><![CDATA[
+                    ec.message.pushErrors()
+                    try {
+                        usesOut = ec.service.sync().name('mantle.product.StorePromotionServices.find#PromotionUses')
+                            .parameters(usesPromoCodeId ? {promoCodeId: usesPromoCodeId, pageSize: 50}
+                                : {storePromotionId: storePromotionId, pageSize: 50}).call() || {}
+                        usesError = ec.message.hasError() ? ec.message.errors.join(' ') : null
+                    } catch (err) {
+                        usesOut = {}
+                        usesError = String(err?.message ?? err)
+                    } finally {
+                        ec.message.clearErrors()
+                        ec.message.popErrors()
+                    }
+                    usesList = Array.from(usesOut.uses || [])
+                ]]></script>
+            </actions>
+            <widgets>
+                <container-box id="${usesPromoCodeId ? 'CodeUsesBox' : 'PromotionUsesBox'}" initial="closed">
+                    <box-header title="Redemptions ${usesOut.useCount ?? 0} in ${usesOut.orderCount ?? 0} orders"/>
+                    <box-body>
+                        <label text="${usesError}" type="p" style="text-negative" condition="usesError"/>
+                        <form-list name="PromotionUsesList" list="usesList" skip-form="true" paginate="false">
+                            <field name="orderId"><default-field title="Order">
+                                <link url="//${appRoot}/Order/OrderDetail" text="${orderName || orderId}" link-type="anchor"
+                                        parameter-map="{orderId:orderId}"/></default-field></field>
+                            <field name="promoCodeId"><default-field title="Code"><display-entity entity-name="mantle.product.store.ProductStorePromoCode" text="${promoCode}"/></default-field></field>
+                            <field name="placedDateText"><default-field title="Placed"><display/></default-field></field>
+                            <field name="customerName"><default-field title="Customer"><display/></default-field></field>
+                            <field name="useCount" align="right"><default-field title="Uses"><display/></default-field></field>
+                            <field name="discount" align="right"><default-field title="Discount"><display currency-unit-field="currencyUomId"/></default-field></field>
+                            <field name="statusText"><default-field title="Status"><display/></default-field></field>
+                        </form-list>
+                    </box-body>
+                </container-box>
+            </widgets>
+        </section>
+    </widgets>
+</screen>

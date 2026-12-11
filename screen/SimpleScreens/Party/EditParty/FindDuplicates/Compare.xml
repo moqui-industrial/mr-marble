@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a 
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- Two parties side by side before deciding (MR-Upgrade.md §6.5 C), opened from a row of Find Duplicates under Edit Party, Edit
+    Customer and Edit Supplier: kind, id, name, birth date, owner, roles, emails, phones, addresses and identifications (Accounting's
+    masked ones, to a receivables or payables editor only), each row marked when the two differ, and whether the other party may be
+    merged into this one (check#PartyMerge). Read only: Merge and Not a duplicate are on the row. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Compare" default-menu-include="false" standalone="true">
+
+    <parameter name="partyId" required="true"/>
+    <parameter name="otherPartyId" required="true"/>
+
+    <actions>
+        <set field="pair" from="ec.resource.script('component://mr-marble/template/party/PartyDuplicates.js').compare(partyId, otherPartyId)"/>
+        <set field="compareRows" from="pair.rows || []"/>
+    </actions>
+    <widgets>
+        <label text="${pair.error}" type="p" style="text-warning" condition="!pair.found"/>
+        <section name="CompareFound" condition="pair.found"><widgets>
+            <label text="${pair.mergeText}" type="p" style="${pair.mergeAllowed ? 'text-positive' : 'text-warning'}"/>
+            <form-list name="CompareList" list="compareRows" skip-form="true" paginate="false">
+                <field name="label"><default-field title=""><display/></default-field></field>
+                <field name="leftText"><default-field title="${pair.leftTitle}"><display/></default-field></field>
+                <field name="rightText"><default-field title="${pair.rightTitle}"><display/></default-field></field>
+                <field name="sameText"><default-field title=""><display/></default-field></field>
+                <form-list-column><field-ref name="label"/></form-list-column>
+                <form-list-column><field-ref name="leftText"/></form-list-column>
+                <form-list-column><field-ref name="rightText"/></form-list-column>
+                <form-list-column><field-ref name="sameText"/></form-list-column>
+            </form-list>
+        </widgets></section>
+    </widgets>
+</screen>

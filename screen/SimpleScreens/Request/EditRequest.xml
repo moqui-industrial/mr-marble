@@ -50,6 +50,45 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/></transition>
 
+    <!-- Resolve (C, MR-Upgrade §6.12 C): Completed with a resolution, chosen, and a note, which goes on the request's conversation
+        (update#Request, whose status flow refuses a move it does not have, then add#RequestComment) -->
+    <transition name="resolveRequest">
+        <actions>
+            <if condition="!requestResolutionEnumId || requestResolutionEnumId == 'RrUnresolved'"><return error="true" message="Choose the resolution"/></if>
+            <if condition="!resolutionNote?.trim()"><return error="true" message="Write the resolution note"/></if>
+            <service-call name="mantle.request.RequestServices.update#Request"
+                    in-map="{requestId:requestId, statusId:'ReqCompleted', requestResolutionEnumId:requestResolutionEnumId}"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <service-call name="mantle.request.RequestServices.add#RequestComment" in-map="{requestId:requestId, body:resolutionNote.trim()}"/>
+        </actions>
+        <default-response url="."/><error-response url="."/></transition>
+    <!-- Convert to project (P, §6.12 C): a new project of the request, for one who manages projects (PROJECT_MANAGE), its name and
+        description the request's unless given, its client the request's customer, its vendor and owner the organization chosen
+        (create#Project), then the request is the project's and In Progress (convert#RequestToProject, which refuses a closed
+        request, an RFQ and a support case, and the project goes with it) -->
+    <transition name="convertToProject">
+        <actions>
+            <if condition="!ec.user.hasPermission('PROJECT_MANAGE') &amp;&amp; !ec.user.isInGroup('ADMIN')">
+                <return error="true" message="Only one who manages projects makes a project of a request"/></if>
+            <entity-find-one entity-name="mantle.request.Request" value-field="convertRequest"/>
+            <if condition="convertRequest == null"><return error="true" message="Request ${requestId} is not available"/></if>
+            <entity-find entity-name="mantle.request.RequestParty" list="convertCustomers">
+                <date-filter/><econdition field-name="requestId"/><econdition field-name="roleTypeId" value="Customer"/></entity-find>
+            <if condition="vendorPartyId &amp;&amp; !Array.from(ec.user.context.userOrgIds || []).includes(vendorPartyId)">
+                <return error="true" message="Choose one of your organizations"/></if>
+            <service-call name="mantle.work.ProjectServices.create#Project" out-map="convertedProject"
+                    in-map="{workEffortId:projectId, workEffortName:projectName || convertRequest.requestName || requestId,
+                        description:convertRequest.description ? String(convertRequest.description).substring(0, 4000) : null,
+                        clientPartyId:convertCustomers?.[0]?.partyId || null, vendorPartyId:vendorPartyId || null,
+                        ownerPartyId:vendorPartyId || null}"/>
+            <if condition="ec.message.hasError()"><return/></if>
+            <service-call name="mantle.request.RequestServices.convert#RequestToProject"
+                    in-map="{requestId:requestId, workEffortId:convertedProject.workEffortId}"/>
+            <set field="rootWorkEffortId" from="convertedProject.workEffortId"/>
+        </actions>
+        <default-response url="../../Project/EditProject" parameter-map="{workEffortId:rootWorkEffortId}"/>
+        <error-response url="."/></transition>
+
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <transition name="createNote"><service-call name="create#mantle.request.RequestNote"/><default-response url="."/></transition>
@@ -106,6 +145,7 @@ along with this software (see the LICENSE.md file). If not, see
                 request?.responseRequiredDate ? ec.l10n.localize('due') + ' ' + ec.l10n.format(request.responseRequiredDate, 'yyyy-MM-dd') : null].filter(Boolean).join(' · ')
         ]]></script>
         <set field="requestProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectList()"/>
+        <set field="canConvertProject" from="ec.user.hasPermission('PROJECT_MANAGE') || ec.user.isInGroup('ADMIN')"/>
         <!-- the Parties box's count, before its list (found inside the box) is read -->
         <entity-find-count entity-name="mantle.request.RequestParty" count-field="requestPartyCount">
             <date-filter/><econdition field-name="requestId"/></entity-find-count>
@@ -127,6 +167,36 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="assignToPartyId"><default-field title="Assign to">
                         <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
                     <field name="submitButton"><default-field title="Make task"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="ResolveDialog" button-text="Resolve" shortcut="C" condition="requestNextIds.includes('ReqCompleted')">
+                <form-single name="ResolveForm" transition="resolveRequest" focus-field="requestResolutionEnumId">
+                    <field name="requestId"><default-field><hidden/></default-field></field>
+                    <field name="requestResolutionEnumId" from="null"><default-field title="Resolution"><drop-down allow-empty="true">
+                        <entity-options key="${enumId}" text="${description}">
+                            <entity-find entity-name="moqui.basic.Enumeration" cache="true">
+                                <econdition field-name="enumTypeId" value="RequestResolution"/>
+                                <econdition field-name="enumId" operator="not-equals" value="RrUnresolved"/>
+                                <order-by field-name="description"/></entity-find></entity-options>
+                    </drop-down></default-field></field>
+                    <field name="resolutionNote"><default-field title="Note"><text-area rows="4" cols="60"/></default-field></field>
+                    <field name="submitButton"><default-field title="Resolve"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="ConvertProjectDialog" button-text="Convert to project" shortcut="P"
+                    condition="canConvertProject &amp;&amp; !['ReqCompleted', 'ReqCancelled'].includes(request?.statusId)">
+                <form-single name="ConvertProjectForm" transition="convertToProject" focus-field="projectId">
+                    <field name="requestId"><default-field><hidden/></default-field></field>
+                    <field name="projectId"><default-field title="Project ID" tooltip="Letters and digits, 1 to 8"><text-line size="8" maxlength="8"/></default-field></field>
+                    <field name="projectName" from="request?.requestName"><default-field title="Name"><text-line size="40"/></default-field></field>
+                    <field name="vendorPartyId" from="ec.user.context.activeOrgId"><default-field title="Organization"><drop-down allow-empty="true">
+                        <entity-options key="${partyId}" text="PartyNameTemplate">
+                            <entity-find entity-name="mantle.party.PartyDetailAndRole">
+                                <econdition field-name="roleTypeId" value="OrgInternal"/>
+                                <econdition field-name="partyId" operator="in" from="ec.user.context.userOrgIds || []"/>
+                                <order-by field-name="organizationName"/></entity-find></entity-options>
+                    </drop-down></default-field></field>
+                    <field name="submitButton"><default-field title="Make project"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
         </container>

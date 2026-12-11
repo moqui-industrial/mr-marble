@@ -12,15 +12,56 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- The user's own notifications (plan/MR-Upgrade.md §6.13), read and changed through the framework's NotificationServices only:
+    get#UserNotifications (the user's rows, newest first, with each one's approval), mark#NotificationsViewed (the selected ones,
+    or all of them but the approvals waiting, which are decided, not read), and approve#NotificationMessage and
+    refuse#NotificationMessage, whose decision is final for the message (the topic's own services decide, as the user). Unread
+    by default; the approvals waiting as their own queue. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Notifications" default-menu-index="1">
     <parameter name="showViewed" required="false"/>
+    <parameter name="approvals" required="false"/>
+    <parameter name="pageIndex" required="false"/>
 
-    <transition name="viewed">
-        <service-call name="update#moqui.security.user.NotificationMessageUser"
-                in-map="Object.assign({}, context, {userId:ec.user.userId, viewedDate:ec.user.nowTimestamp})"/>
-        <default-response url="."/>
+    <!-- the selected rows, each on its own with its result: an approval waiting is decided, not read (as Mark all read leaves
+        it), and a row that is not the user's, or is read already, is refused with that word -->
+    <transition name="markViewed">
+        <parameter name="selectedIds"/><parameter name="keep"/>
+        <actions><script><![CDATA[
+            const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
+            const approvalTopics = Array.from(ec.entity.find('moqui.security.user.NotificationTopic').useCache(true).disableAuthz().list())
+                    .filter((row) => row.approveServiceName).map((row) => row.topic)
+            const items = []
+            for (const id of selection.keys(selectedIds)) {
+                const row = ec.entity.find('moqui.security.user.NotificationMessageByUser')
+                        .condition({notificationMessageId: id, userId: ec.user.userId}).disableAuthz().one()
+                const label = row?.titleText ? `"${row.titleText}"` : `Notification ${id}`
+                if (row == null) items.push({label, refused: 'not found'})
+                else if (row.viewedDate) items.push({label, refused: 'read already'})
+                else if (approvalTopics.includes(row.topic)) items.push({label, refused: 'an approval is decided, not read'})
+                else items.push({label, service: 'org.moqui.ui.NotificationServices.mark#NotificationsViewed',
+                    parameters: {notificationMessageId: id}, check: (out) => out.viewedCount ? null : 'not marked'})
+            }
+            selection.run(items, 'marked read')
+            keptParams = selection.kept(keep)
+        ]]></script></actions>
+        <default-response url="." parameter-map="keptParams"/><error-response url="."/>
+    </transition>
+    <transition name="markAllViewed">
+        <service-call name="org.moqui.ui.NotificationServices.mark#NotificationsViewed" out-map="marked"/>
+        <actions><message>${marked?.viewedCount || 0} marked read</message></actions>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <transition name="approve">
+        <service-call name="org.moqui.ui.NotificationServices.approve#NotificationMessage" in-map="{notificationMessageId:notificationMessageId}"/>
+        <default-response url="."/><error-response url="."/>
+    </transition>
+    <!-- the reason is the confirmation; required where the topic says so (the service refuses without one) -->
+    <transition name="refuse">
+        <service-call name="org.moqui.ui.NotificationServices.refuse#NotificationMessage"
+                in-map="{notificationMessageId:notificationMessageId, reason:reason || null}"/>
+        <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="topicSubscriptions">
         <!-- The caller's own choices only: the form's rows (topic_N with its two choices), or one topic posted plainly.
@@ -51,69 +92,89 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
     </transition>
     <actions>
-        <entity-find entity-name="moqui.security.user.NotificationMessageByUser" list="notificationList">
-            <search-form-inputs default-order-by="-sentDate"/>
-            <econdition field-name="userId" from="ec.user.userId"/>
-            <econdition field-name="viewedDate" from="null" ignore="showViewed == 'true'"/>
-        </entity-find>
+        <service-call name="org.moqui.ui.NotificationServices.get#UserNotifications" out-map="found"
+                in-map="{inboxEnumId:'all', viewed:(showViewed == 'true' || approvals == 'true') ? null : 'N', approvals:approvals == 'true',
+                    pageIndex:(pageIndex ? Number(pageIndex) : 0), pageSize:50}"/>
+        <set field="notificationList" from="found.notificationList || []"/>
+        <set field="notificationListCount" from="found.notificationListCount"/>
+        <set field="notificationListPageIndex" from="found.notificationListPageIndex"/>
+        <set field="notificationListPageSize" from="found.notificationListPageSize"/>
+        <set field="notificationListPageMaxIndex" from="found.notificationListPageMaxIndex"/>
+        <set field="unreadCount" from="(found.unreadCounts?.NinNotifications || 0) + (found.unreadCounts?.NinUpdates || 0)"/>
+        <set field="approvalCount" from="found.approvalCount || 0"/>
+        <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
         <entity-find entity-name="moqui.security.user.NotificationTopic" list="notificationTopicList">
             <econdition field-name="isPrivate" value="N" or-null="true"/>
             <order-by field-name="description"/></entity-find>
     </actions>
     <widgets>
-        <container-dialog id="TopicUserDialog" button-text="Topic Subscriptions">
-            <form-list name="NotificationTopicList" list="notificationTopicList" transition="topicSubscriptions" multi="true">
-                <row-actions>
-                    <entity-find-one entity-name="moqui.security.user.NotificationTopicUser" value-field="notTopicUser">
-                        <field-map field-name="topic"/><field-map field-name="userId" from="ec.user.userId"/></entity-find-one>
-                </row-actions>
-                <field name="topic"><default-field><hidden/></default-field></field>
-                <field name="description"><default-field><display/></default-field></field>
-                <field name="receiveNotifications" from="notTopicUser?.receiveNotifications || receiveNotifications || 'Y'"><default-field title="Receive">
-                    <radio><option key="Y"/><option key="N"/></radio>
-                </default-field></field>
-                <field name="emailNotifications" from="notTopicUser?.emailNotifications || emailNotifications || 'N'">
-                    <conditional-field condition="emailTemplateId"><radio><option key="Y"/><option key="N"/></radio></conditional-field>
-                    <default-field title="Email"><display text=""/></default-field>
-                </field>
-                <field name="submitButton"><default-field><submit text="Update"/></default-field></field>
-            </form-list>
-        </container-dialog>
-        <form-list name="NotificationList" list="notificationList" transition="viewed" multi="true" header-dialog="true">
-            <field name="_useRowSubmit"><default-field><hidden default-value="true"/></default-field></field>
-            <field name="_rowSubmit"><header-field title="Select"/>
-                <conditional-field condition="viewedDate"><display text=" "/></conditional-field>
-                <default-field title="Select"><check no-current-selected-key="true" no-wrapper="true"><option key="true" text=" "/></check></default-field>
-            </field>
-
-            <field name="titleText">
-                <header-field title="Message" show-order-by="true"/>
-                <conditional-field condition="linkText"><link url="${linkText}" text="${titleText}" link-type="anchor" style="${typeString ? 'text-' + typeString : ''}"/></conditional-field>
-                <default-field><label text="${titleText}" style="${typeString ? 'text-' + typeString : ''}"/></default-field>
-            </field>
+        <!-- the queues, then the actions of the whole list (MR-Upgrade §5.3) -->
+        <container id="NotificationQueues" style="row items-center">
+            <link url="." text="Unread ${unreadCount}" parameter-map="{showViewed:null, approvals:null}"
+                    btn-type="${showViewed != 'true' &amp;&amp; approvals != 'true' ? 'primary' : 'default'}"/>
+            <link url="." text="Approvals ${approvalCount}" parameter-map="{showViewed:null, approvals:'true'}"
+                    btn-type="${approvals == 'true' ? 'primary' : 'default'}"/>
+            <link url="." text="All" parameter-map="{showViewed:'true', approvals:null}"
+                    btn-type="${showViewed == 'true' &amp;&amp; approvals != 'true' ? 'primary' : 'default'}"/>
+            <link url="markAllViewed" text="Mark all read" link-type="hidden-form" shortcut="M" condition="unreadCount &gt; approvalCount"/>
+            <container-dialog id="TopicUserDialog" button-text="Topic Subscriptions">
+                <form-list name="NotificationTopicList" list="notificationTopicList" transition="topicSubscriptions" multi="true">
+                    <row-actions>
+                        <entity-find-one entity-name="moqui.security.user.NotificationTopicUser" value-field="notTopicUser">
+                            <field-map field-name="topic"/><field-map field-name="userId" from="ec.user.userId"/></entity-find-one>
+                    </row-actions>
+                    <field name="topic"><default-field><hidden/></default-field></field>
+                    <field name="description"><default-field><display/></default-field></field>
+                    <field name="receiveNotifications" from="notTopicUser?.receiveNotifications || receiveNotifications || 'Y'"><default-field title="Receive">
+                        <radio><option key="Y"/><option key="N"/></radio>
+                    </default-field></field>
+                    <field name="emailNotifications" from="notTopicUser?.emailNotifications || emailNotifications || 'N'">
+                        <conditional-field condition="emailTemplateId"><radio><option key="Y"/><option key="N"/></radio></conditional-field>
+                        <default-field title="Email"><display text=""/></default-field>
+                    </field>
+                    <field name="submitButton"><default-field><submit text="Update"/></default-field></field>
+                </form-list>
+            </container-dialog>
+        </container>
+        <form-list name="NotificationList" list="notificationList" skip-form="true" paginate="true">
+            <!-- the unread rows a selection marks read; an approval waiting is decided on its row -->
+            <row-selection id-field="notificationMessageId" parameter="selectedIds" list-mode="true">
+                <action><form-single name="MarkSelectedViewed" transition="markViewed">
+                    <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Mark read"><submit/></default-field></field>
+                </form-single></action>
+            </row-selection>
             <field name="notificationMessageId"><default-field title="ID"><hidden/></default-field></field>
-            <field name="topic">
-                <header-field show-order-by="true"><drop-down allow-empty="true">
-                    <list-options list="notificationTopicList" key="${topic}" text="${description}"/>
-                </drop-down></header-field>
-                <default-field><display-entity entity-name="moqui.security.user.NotificationTopic" text="${description}" also-hidden="false"/></default-field>
+            <field name="titleText">
+                <conditional-field condition="linkText"><link url="${linkText}" url-type="plain" text="${titleText}" link-type="anchor" style="${typeString ? 'text-' + typeString : ''}"/></conditional-field>
+                <default-field title="Message"><label text="${titleText}" style="${typeString ? 'text-' + typeString : ''}"/></default-field>
             </field>
-            <field name="sentDate"><header-field title="Sent" show-order-by="true"><date-period allow-empty="true"/></header-field>
-                <default-field><display also-hidden="false"/></default-field></field>
-            <field name="userSentDate"><header-field title="Notified" show-order-by="true"><date-period allow-empty="true"/></header-field>
-                <default-field><display also-hidden="false"/></default-field></field>
-            <field name="viewedDate">
-                <header-field title="Viewed" show-order-by="true">
-                    <date-period allow-empty="true"/>
-                    <link url="." text="Show Viewed" link-type="anchor" condition="showViewed != 'true'" parameter-map="{showViewed:'true'}"/>
-                    <link url="." text="Hide Viewed" link-type="anchor" condition="showViewed == 'true'" parameter-map="{showViewed:'false'}"/>
-                </header-field>
-                <default-field><display also-hidden="false"/></default-field></field>
-
-            <field name="submitButton"><header-field><submit text="Find"/></header-field>
-                <conditional-field condition="viewedDate"><display text=" "/></conditional-field>
-                <default-field><submit text="Mark Viewed"/></default-field>
-            </field>
+            <field name="topicDescription"><default-field title="Topic"><display text="${topicDescription || topic}"/></default-field></field>
+            <field name="actorName"><default-field title="From"><display/></default-field></field>
+            <field name="sentDate"><default-field title="Sent"><display text="${sentDate ? ec.l10n.format(sentDate, 'yyyy-MM-dd HH:mm') : ''}"/></default-field></field>
+            <field name="viewedDate"><default-field title="Read"><display text="${viewedDate ? ec.l10n.format(viewedDate, 'yyyy-MM-dd HH:mm') : ''}"/></default-field></field>
+            <field name="decide"><default-field title="">
+                <!-- an approval waiting: Approve, and Refuse with its reason -->
+                <!-- the decision is final for the message, so it asks first -->
+                <link url="approve" text="Approve" link-type="hidden-form" btn-type="success" condition="canApprove &amp;&amp; !viewedDate"
+                        confirmation="Approve: ${titleText}?"
+                        parameter-map="{notificationMessageId:notificationMessageId}"/>
+                <container-dialog id="RefuseDialog" button-text="Refuse" condition="canRefuse &amp;&amp; !viewedDate">
+                    <form-single name="RefuseForm" transition="refuse">
+                        <field name="notificationMessageId"><default-field><hidden/></default-field></field>
+                        <field name="reason"><default-field title="Reason"><text-line size="60"/></default-field></field>
+                        <field name="submitButton"><default-field title="Refuse"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+            </default-field></field>
+            <columns>
+                <column><field-ref name="titleText"/></column>
+                <column><field-ref name="topicDescription"/></column>
+                <column><field-ref name="actorName"/></column>
+                <column><field-ref name="sentDate"/></column>
+                <column><field-ref name="viewedDate"/></column>
+                <column><field-ref name="decide"/></column>
+            </columns>
         </form-list>
     </widgets>
 </screen>

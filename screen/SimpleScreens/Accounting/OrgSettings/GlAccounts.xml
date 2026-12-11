@@ -23,12 +23,15 @@ along with this software (see the LICENSE.md file). If not, see
         organization; an account of another organization's own chart is refused): Add starts one, End ends it today -->
     <transition name="createGlAccountOrganization">
         <actions>
-            <!-- an assignment that ended is resumed: its revision posted back, its end cleared -->
+            <!-- an assignment that ended is resumed: its revision posted back, its end cleared, and its required dimensions kept
+                unless the dialog chose others -->
             <entity-find-one entity-name="mantle.ledger.account.GlAccountOrganization" value-field="oldAssignment">
                 <field-map field-name="glAccountId"/><field-map field-name="organizationPartyId"/></entity-find-one>
             <service-call name="mantle.ledger.AccountServices.store#Assignment"
                     in-map="{organizationPartyId:organizationPartyId, glAccountId:glAccountId,
-                        fromDate:oldAssignment?.fromDate ?? ec.user.nowTimestamp, thruDate:null, changeReason:changeReason,
+                        fromDate:fromDate || (oldAssignment?.fromDate ?? ec.user.nowTimestamp), thruDate:null,
+                        facilityRequired:facilityRequired || oldAssignment?.facilityRequired || 'N',
+                        costCenterRequired:costCenterRequired || oldAssignment?.costCenterRequired || 'N', changeReason:changeReason,
                         lastUpdatedStamp:oldAssignment ? String(Number(oldAssignment.lastUpdatedStamp)) : null}"/>
         </actions>
         <default-response url="."/>
@@ -41,6 +44,38 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
+    <!-- Add's choices: the accounts the organization may assign itself, as Mantle's store#Assignment allows them
+        (AccountingPolicy.js requireAssignableAccount): those of its own chain (assigned to it or an organization it rolls up
+        to) or of the standard chart (DefaultSettings), never another organization's own; by id, code (as shown, with the
+        mask's separators) or name. Under Org Settings, whose checks need the screen's partyId, which the shared search would
+        also filter by -->
+    <transition name="assignableGlAccounts" read-only="true">
+        <parameter name="term"/>
+        <actions>
+            <set field="term" from="String(term ?? '').trim()"/>
+            <set field="codeTerm" from="term.replace(/[^0-9A-Za-z]/g, '')"/>
+            <set field="chartOrganizationIds" from="ec.resource.script('component://mr-mantle/service/mantle/ledger/AccountingPolicy.js')
+                .organizationChain(partyId).concat(['DefaultSettings'])"/>
+            <service-call name="mantle.ledger.LedgerServices.find#PartyAcctgPreference" out-map="preferenceOut"
+                    in-map="{organizationPartyId:partyId}"/>
+            <set field="glAccountCodeMask" from="preferenceOut.partyAcctgPreference?.glAccountCodeMask || ec.user.getPreference('GlAccountCodeMask')"/>
+            <!-- the codes as the chart shows them, as getGlAccountListPaginated does -->
+            <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/>
+            <entity-find entity-name="mantle.ledger.account.GlAccountAndOrganization" list="accountList" limit="30" distinct="true">
+                <econdition field-name="organizationPartyId" operator="in" from="chartOrganizationIds"/>
+                <econditions combine="or">
+                    <econdition field-name="glAccountId" operator="like" value="%${term}%" ignore-case="true"/>
+                    <econdition field-name="accountCode" operator="like" value="%${codeTerm}%" ignore-case="true" ignore="!codeTerm"/>
+                    <econdition field-name="accountName" operator="like" value="%${term}%" ignore-case="true"/>
+                </econditions>
+                <select-field field-name="glAccountId,accountCode,accountName"/>
+                <order-by field-name="accountCode"/>
+            </entity-find>
+            <script>ec.web.sendJsonResponse({options:Array.from(accountList).map((row) =&gt; ({value:row.glAccountId,
+                label:ec.resource.expand('GlAccountNameTemplate', '', row.getMap())}))})</script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
 
     <actions>
         <set field="organizationPartyId" from="partyId"/>
@@ -69,9 +104,13 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="partyId"><default-field><hidden/></default-field></field>
                 <field name="organizationPartyId"><default-field><hidden/></default-field></field>
                 <field name="glAccountId"><default-field title="GL Account"><drop-down allow-empty="true">
-                    <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"
-                            parameter-map="{organizationPartyId:'', partyId:''}"/>
+                    <dynamic-options transition="assignableGlAccounts" server-search="true" min-length="0"/>
                 </drop-down></default-field></field>
+                <field name="fromDate"><default-field title="From" tooltip="Empty for now, or the date the account had"><date-time/></default-field></field>
+                <field name="facilityRequired"><default-field title="Needs facility" tooltip="Empty: as the account had it, else No">
+                    <drop-down allow-empty="true"><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
+                <field name="costCenterRequired"><default-field title="Needs cost centre" tooltip="Empty: as the account had it, else No">
+                    <drop-down allow-empty="true"><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
                 <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
                 <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
             </form-single>
@@ -107,7 +146,10 @@ along with this software (see the LICENSE.md file). If not, see
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>
+            <field name="fromDate"><default-field title="From"><display format="yyyy-MM-dd"/></default-field></field>
             <field name="thruDate"><default-field title="Ended"><display format="yyyy-MM-dd"/></default-field></field>
+            <field name="facilityRequired"><default-field title="Facility"><display text="${facilityRequired == 'Y' ? 'Required' : ''}"/></default-field></field>
+            <field name="costCenterRequired"><default-field title="Cost centre"><display text="${costCenterRequired == 'Y' ? 'Required' : ''}"/></default-field></field>
             <field name="postedBalance"><default-field><display currency-unit-field="partyAcctgPreference?.baseCurrencyUomId"/></default-field></field>
             <field name="submitButton">
                 <header-field title="Find"><submit/></header-field>

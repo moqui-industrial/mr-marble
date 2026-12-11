@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A purchase order line's promise from its supplier (plan/MR-Upgrade.md §6.3 C, plan/impl-r3-sell.md): the date and quantity
+    the supplier promises, beside the date asked for, recorded through record#Acknowledgement for the line alone at the order's
+    revision (template/order/PurchaseAcknowledgement.js), once that revision is acknowledged (Mantle would record a promise alone
+    as the revision's acceptance); the revision's acknowledgement stays as recorded. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false" standalone="true">
+
+    <parameter name="orderId" required="true"/>
+    <parameter name="orderItemSeqId" required="true"/>
+
+    <transition name="recordPromise"><parameter name="orderRevision"/><parameter name="promisedDate"/><parameter name="promisedQuantity"/>
+        <actions><script>ec.resource.script('component://mr-marble/template/order/PurchaseAcknowledgement.js').record(context)</script></actions>
+        <default-response url=".."/><error-response url=".."/></transition>
+
+    <actions>
+        <entity-find-one entity-name="mantle.order.OrderHeader" value-field="orderHeader"/>
+        <entity-find-one entity-name="mantle.order.OrderItem" value-field="orderItem"/>
+    </actions>
+    <widgets>
+        <form-single name="PromiseForm" transition="recordPromise" map="orderItem" focus-field="promisedDate">
+            <field name="orderId"><default-field><hidden/></default-field></field>
+            <field name="orderItemSeqId"><default-field><hidden/></default-field></field>
+            <field name="orderRevision" from="orderHeader?.orderRevision"><default-field><hidden/></default-field></field>
+            <field name="lineText" from="orderItemSeqId"><default-field title="Line">
+                <display text="${orderItemSeqId} · ${orderItem?.productId ?? ''} · ${orderItem?.itemDescription ?? ''}"/></default-field></field>
+            <field name="quantity"><default-field title="Ordered"><display format="#,##0.###"/></default-field></field>
+            <field name="requiredByDate"><conditional-field title="Asked for" condition="requiredByDate"><display format="yyyy-MM-dd"/></conditional-field></field>
+            <field name="promisedDate"><default-field title="Promised date"><date-time type="date"/></default-field></field>
+            <field name="promisedQuantity"><default-field title="Promised quantity" tooltip="Empty: as ordered"><text-line size="8"/></default-field></field>
+            <field name="submitButton"><default-field title="Record"><submit/></default-field></field>
+        </form-single>
+    </widgets>
+</screen>

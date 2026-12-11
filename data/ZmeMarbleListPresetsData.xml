@@ -58,6 +58,16 @@ along with this software (see the LICENSE.md file). If not, see
         <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
         <userGroups userGroupId="MarbleErpSell"/><userGroups userGroupId="MarbleErpBuy"/>
     </moqui.screen.form.FormListFind>
+    <!-- recurring sales orders (§6.2 C, plan/impl-r3-sell.md): the approved orders with a cadence, Sales' bases and those made
+        recurring in place -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_ORD_RECUR" description="Recurring" orderByField="-entryDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Sales"/>
+        <fields fieldName="partStatusId" fieldValue="OrderApproved"/>
+        <fields fieldName="onlyRecurring" fieldValue="true"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpSell"/>
+    </moqui.screen.form.FormListFind>
     <moqui.screen.form.FormListFind formListFindId="MARBLE_PO_APPROVE" description="PO to approve" orderByField="placedDate"
             formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
         <fields fieldName="orderType" fieldValue="Purchase"/>
@@ -77,6 +87,15 @@ along with this software (see the LICENSE.md file). If not, see
         <fields fieldName="orderType" fieldValue="Purchase"/>
         <fields fieldName="partStatusId" fieldOperator="in" fieldValue="OrderApproved,OrderSent"/>
         <fields fieldName="onlyLate" fieldValue="true"/>
+        <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
+        <userGroups userGroupId="MarbleErpBuy"/>
+    </moqui.screen.form.FormListFind>
+    <!-- sent purchase orders the supplier has not acknowledged at their current revision (§6.3 C), the oldest first -->
+    <moqui.screen.form.FormListFind formListFindId="MARBLE_PO_UNACK" description="PO unacknowledged" orderByField="placedDate"
+            formLocation="component://mr-marble/screen/SimpleScreens/Order/FindOrder.xml.form_list$OrderList">
+        <fields fieldName="orderType" fieldValue="Purchase"/>
+        <fields fieldName="partStatusId" fieldOperator="in" fieldValue="OrderSent,OrderProcessing"/>
+        <fields fieldName="notAcknowledged" fieldValue="true"/>
         <userGroups userGroupId="ADMIN"/><userGroups userGroupId="MarbleErpFull"/>
         <userGroups userGroupId="MarbleErpBuy"/>
     </moqui.screen.form.FormListFind>
