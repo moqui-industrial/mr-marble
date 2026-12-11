@@ -1,0 +1,29 @@
+// The ledger reports that are Mantle's (screen/SimpleScreens/Accounting/Reports TrialBalance and PartnerLedger,
+// Budget/BudgetVariance; plan/MR-Upgrade.md §6.11 C): each is run when asked, and a refusal (no report read in the
+// organization, a period of another one) is shown on the report rather than ending its render. CC0 plus patent grant.
+
+// Run a report service: its out-parameters, or the error it was refused with (the errors are cleared, so the page renders).
+function run(serviceName, parameters) {
+    const out = ec.service.sync().name(serviceName).parameters(parameters).call()
+    if (ec.message.hasError()) {
+        const error = ec.message.getErrorsString()
+        ec.message.clearErrors()
+        return {out: {}, error}
+    }
+    return {out: out ?? {}, error: null}
+}
+
+// A period's days as report dates: from its first day's start to the start of the day after its last, as Mantle's reports
+// take a period; null for no period or one not found.
+function periodDates(timePeriodId) {
+    if (!timePeriodId) return null
+    const period = ec.entity.find("mantle.party.time.TimePeriod").condition("timePeriodId", timePeriodId).one()
+    if (period == null) return null
+    const dayText = value => ec.l10n.format(value, "yyyy-MM-dd")
+    const dayStart = text => ec.l10n.parseTimestamp(text + " 00:00:00", "yyyy-MM-dd HH:mm:ss")
+    const [y, m, d] = dayText(period.thruDate).split("-").map(Number)
+    const after = new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10)
+    return {fromDate: dayStart(dayText(period.fromDate)), thruDate: dayStart(after), periodName: period.periodName}
+}
+
+;({run, periodDates})

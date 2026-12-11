@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- The trial balance (plan/MR-Upgrade.md §6.11 C): Mantle's FinanceReportServices.run#TrialBalance, an organization's posted
+    balances by account and currency over a fiscal period or between two days (a closed period from its stored summaries),
+    and with a comparison period (or days) each account's ending then and the change. One line an account; report read
+    (ACCOUNTING_VIEW) in the organization, which Mantle checks, and a refusal shown on the report. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Trial Balance" default-menu-include="false">
+
+    <parameter name="organizationPartyId"/>
+    <parameter name="timePeriodId"/>
+    <parameter name="fromDate"/>
+    <parameter name="thruDate"/>
+    <parameter name="compareTimePeriodId"/>
+    <parameter name="compareFromDate"/>
+    <parameter name="compareThruDate"/>
+    <parameter name="amountUomId"/>
+    <parameter name="runReport"/>
+
+    <transition name="editGlAccount"><default-response url="../../GlAccount/EditGlAccount"/></transition>
+    <transition-include name="getTimePeriodList" location="component://mr-marble/template/party/PartyTransitions.xml"/>
+
+    <actions>
+        <set field="ledgerReports" from="ec.resource.script('component://mr-marble/template/account/LedgerReports.js')"/>
+        <set field="organizationOptions" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizations().options"/>
+        <if condition="!organizationOptions.some((option) =&gt; option.partyId == organizationPartyId)">
+            <set field="organizationPartyId" from="activeOrgId &amp;&amp; organizationOptions.some((option) =&gt; option.partyId == activeOrgId)
+                ? activeOrgId : (organizationOptions[0]?.partyId ?? null)"/></if>
+        <set field="comparePeriod" from="ledgerReports.periodDates(compareTimePeriodId)"/>
+        <set field="report" from="{out:{}, error:null}"/>
+        <if condition="runReport == 'Y' &amp;&amp; organizationPartyId">
+            <set field="report" from="ledgerReports.run('mantle.ledger.FinanceReportServices.run#TrialBalance',
+                {organizationPartyId:organizationPartyId, timePeriodId:timePeriodId || null,
+                    fromDate:(timePeriodId ? null : fromDate || null), thruDate:(timePeriodId ? null : thruDate || null),
+                    compareFromDate:comparePeriod?.fromDate ?? (compareFromDate || null),
+                    compareThruDate:comparePeriod?.thruDate ?? (compareThruDate || null), amountUomId:amountUomId || null})"/>
+        </if>
+        <set field="compared" from="!!(comparePeriod || (compareFromDate &amp;&amp; compareThruDate))"/>
+        <set field="reportRows" from="Array.from(report.out.reportRows ?? []).map((row) =&gt; Object.assign({}, row))"/>
+        <!-- the account codes, as the chart shows them -->
+        <set field="accountIds" from="reportRows.map((row) =&gt; row.glAccountId)"/>
+        <entity-find entity-name="mantle.ledger.account.GlAccount" list="accountList">
+            <econdition field-name="glAccountId" operator="in" from="accountIds"/><select-field field-name="glAccountId,accountCode"/></entity-find>
+        <set field="accountCodes" from="Object.fromEntries(Array.from(accountList).map((row) =&gt; [row.glAccountId, row.accountCode]))"/>
+        <script>for (const row of reportRows) row.accountCode = accountCodes[row.glAccountId] ?? row.glAccountId
+            reportRows.sort((a, b) =&gt; String(a.accountCode).localeCompare(String(b.accountCode)))</script>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="organizationDetail">
+            <field-map field-name="partyId" from="organizationPartyId"/></entity-find-one>
+        <entity-find-one entity-name="mantle.party.time.TimePeriod" value-field="period"/>
+    </actions>
+    <widgets>
+        <label type="h6" style="m-record-band" text="Trial balance · ${organizationDetail ? ec.resource.expand('PartyNameTemplate', '', organizationDetail) : ''}${period ? ' · ' + (period.periodName ?? timePeriodId) : (fromDate || thruDate ? ' · ' + (fromDate ?? '') + ' to ' + (thruDate ?? '') : '')}${comparePeriod ? ' · ' + ec.l10n.localize('compared with') + ' ' + (comparePeriod.periodName ?? compareTimePeriodId) : ''}${runReport == 'Y' ? ' · ' + reportRows.length + ' ' + ec.l10n.localize('accounts') : ''}"/>
+        <form-single name="TrialBalanceOptions" transition=".">
+            <field name="runReport" from="'Y'"><default-field><hidden/></default-field></field>
+            <field name="organizationPartyId"><default-field title="Organization">
+                <drop-down><list-options list="organizationOptions" key="${partyId}" text="${name}"/></drop-down></default-field></field>
+            <field name="timePeriodId"><default-field title="Period" tooltip="A fiscal period, or the days below">
+                <drop-down allow-empty="true"><dynamic-options transition="getTimePeriodList" server-search="true" min-length="0"
+                        parameter-map="{timePeriodTypeId:'FiscalYear,FiscalQuarter,FiscalMonth'}">
+                    <depends-on field="organizationPartyId" parameter="partyId"/></dynamic-options></drop-down></default-field></field>
+            <field name="fromDate"><default-field title="From"><date-time type="date"/></default-field></field>
+            <field name="thruDate"><default-field title="Before"><date-time type="date"/></default-field></field>
+            <field name="compareTimePeriodId"><default-field title="Compare with" tooltip="A fiscal period, or the days below">
+                <drop-down allow-empty="true"><dynamic-options transition="getTimePeriodList" server-search="true" min-length="0"
+                        parameter-map="{timePeriodTypeId:'FiscalYear,FiscalQuarter,FiscalMonth'}">
+                    <depends-on field="organizationPartyId" parameter="partyId"/></dynamic-options></drop-down></default-field></field>
+            <field name="compareFromDate"><default-field title="Compare from"><date-time type="date"/></default-field></field>
+            <field name="compareThruDate"><default-field title="Compare before"><date-time type="date"/></default-field></field>
+            <field name="amountUomId"><default-field title="Currency">
+                <drop-down allow-empty="true"><entity-options key="${uomId}" text="${uomId}">
+                    <entity-find entity-name="moqui.basic.Uom" cache="true">
+                        <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/><order-by field-name="uomId"/></entity-find>
+                </entity-options></drop-down></default-field></field>
+            <field name="submitButton"><default-field title="Run"><submit/></default-field></field>
+            <field-layout>
+                <field-row><field-ref name="organizationPartyId"/><field-ref name="timePeriodId"/><field-ref name="compareTimePeriodId"/></field-row>
+                <field-row><field-ref name="fromDate"/><field-ref name="thruDate"/><field-ref name="amountUomId"/></field-row>
+                <field-row><field-ref name="compareFromDate"/><field-ref name="compareThruDate"/><field-ref name="submitButton"/></field-row>
+            </field-layout>
+        </form-single>
+        <label text="${report.error}" style="text-negative" condition="report.error"/>
+        <label text="No posted entries for this selection." condition="runReport == 'Y' &amp;&amp; !report.error &amp;&amp; !reportRows.length"/>
+
+        <section name="TrialBalanceRows" condition="reportRows.length"><widgets>
+            <form-list name="TrialBalanceList" list="reportRows" skip-form="true" paginate="false" row-open-field="glAccountId"
+                    show-csv-button="true" show-xlsx-button="true">
+                <field name="glAccountId"><default-field title="Account">
+                    <link url="editGlAccount" text="${accountCode} ${accountName ?? ''}" link-type="anchor"
+                            parameter-map="{glAccountId:glAccountId}"/></default-field></field>
+                <field name="amountUomId"><default-field title="Currency"><display/></default-field></field>
+                <field name="beginning" align="right"><default-field title="Beginning"><display currency-unit-field="amountUomId"/></default-field></field>
+                <field name="debits" align="right" show-total="true"><default-field title="Debits"><display currency-unit-field="amountUomId"/></default-field></field>
+                <field name="credits" align="right" show-total="true"><default-field title="Credits"><display currency-unit-field="amountUomId"/></default-field></field>
+                <field name="ending" align="right"><default-field title="Ending"><display currency-unit-field="amountUomId"/></default-field></field>
+                <field name="comparisonEnding" align="right" hide="!compared"><default-field title="Compared ending">
+                    <display currency-unit-field="amountUomId"/></default-field></field>
+                <field name="change" align="right" hide="!compared"><default-field title="Change"><display currency-unit-field="amountUomId"/></default-field></field>
+            </form-list>
+        </widgets></section>
+    </widgets>
+</screen>

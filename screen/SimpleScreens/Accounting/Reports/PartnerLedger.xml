@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- The partner ledger (plan/MR-Upgrade.md §6.11 C): Mantle's LedgerReportServices.run#PartnerLedger, each customer's (or
+    supplier's) movements on the organization's receivable (or payable) accounts in a fiscal period or between two days, by
+    book day: an opening line, each entry naming its invoice, payment or journal entry, and a closing line with the
+    debits, credits and balance. Over 5,000 lines Mantle names it and leaves the balances out. Report read
+    (ACCOUNTING_VIEW) in the organization, which Mantle checks, and a refusal shown on the report. -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Partner Ledger" default-menu-include="false">
+
+    <parameter name="organizationPartyId"/>
+    <parameter name="invoiceType"/>
+    <parameter name="partyId"/>
+    <parameter name="timePeriodId"/>
+    <parameter name="fromDate"/>
+    <parameter name="thruDate"/>
+    <parameter name="amountUomId"/>
+    <parameter name="runReport"/>
+
+    <transition name="editInvoice"><default-response url="../../Invoice/EditInvoice"/></transition>
+    <transition name="editPayment"><default-response url="../../Payment/EditPayment"/></transition>
+    <transition name="editTransaction"><default-response url="../../Transaction/EditTransaction"/></transition>
+    <transition name="financialInfo"><default-response url="//${appRoot}/Party/FinancialInfo"/></transition>
+    <transition-include name="getTimePeriodList" location="component://mr-marble/template/party/PartyTransitions.xml"/>
+    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
+
+    <actions>
+        <set field="ledgerReports" from="ec.resource.script('component://mr-marble/template/account/LedgerReports.js')"/>
+        <set field="organizationOptions" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizations().options"/>
+        <if condition="!organizationOptions.some((option) =&gt; option.partyId == organizationPartyId)">
+            <set field="organizationPartyId" from="activeOrgId &amp;&amp; organizationOptions.some((option) =&gt; option.partyId == activeOrgId)
+                ? activeOrgId : (organizationOptions[0]?.partyId ?? null)"/></if>
+        <set field="invoiceType" from="invoiceType == 'payable' ? 'payable' : 'receivable'"/>
+        <set field="report" from="{out:{}, error:null}"/>
+        <if condition="runReport == 'Y' &amp;&amp; organizationPartyId">
+            <set field="report" from="ledgerReports.run('mantle.ledger.LedgerReportServices.run#PartnerLedger',
+                {organizationPartyId:organizationPartyId, invoiceType:invoiceType, partyId:partyId || null,
+                    timePeriodId:timePeriodId || null, fromDate:(timePeriodId ? null : fromDate || null),
+                    thruDate:(timePeriodId ? null : thruDate || null), amountUomId:amountUomId || null})"/>
+        </if>
+        <set field="reportRows" from="Array.from(report.out.reportRows ?? []).map((row) =&gt; Object.assign({}, row,
+            {sourceText:(row.sourceId ? row.sourceId : '')}))"/>
+        <set field="partyCount" from="Array.from(report.out.partyRows ?? []).length"/>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="organizationDetail">
+            <field-map field-name="partyId" from="organizationPartyId"/></entity-find-one>
+        <entity-find-one entity-name="mantle.party.time.TimePeriod" value-field="period"/>
+    </actions>
+    <widgets>
+        <label type="h6" style="m-record-band" text="Partner ledger · ${invoiceType == 'payable' ? ec.l10n.localize('Payable') : ec.l10n.localize('Receivable')} · ${organizationDetail ? ec.resource.expand('PartyNameTemplate', '', organizationDetail) : ''}${period ? ' · ' + (period.periodName ?? timePeriodId) : (fromDate || thruDate ? ' · ' + (fromDate ?? '') + ' to ' + (thruDate ?? '') : '')}${runReport == 'Y' ? ' · ' + partyCount + ' ' + ec.l10n.localize('parties') : ''}"/>
+        <form-single name="PartnerLedgerOptions" transition=".">
+            <field name="runReport" from="'Y'"><default-field><hidden/></default-field></field>
+            <field name="organizationPartyId"><default-field title="Organization">
+                <drop-down><list-options list="organizationOptions" key="${partyId}" text="${name}"/></drop-down></default-field></field>
+            <field name="invoiceType"><default-field title="Side">
+                <drop-down><option key="receivable" text="Customers (receivable)"/><option key="payable" text="Suppliers (payable)"/></drop-down>
+            </default-field></field>
+            <field name="partyId"><default-field title="Party" tooltip="Empty for every party">
+                <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down>
+            </default-field></field>
+            <field name="timePeriodId"><default-field title="Period" tooltip="A fiscal period, or the days below">
+                <drop-down allow-empty="true"><dynamic-options transition="getTimePeriodList" server-search="true" min-length="0"
+                        parameter-map="{timePeriodTypeId:'FiscalYear,FiscalQuarter,FiscalMonth'}">
+                    <depends-on field="organizationPartyId" parameter="partyId"/></dynamic-options></drop-down></default-field></field>
+            <field name="fromDate"><default-field title="From"><date-time type="date"/></default-field></field>
+            <field name="thruDate"><default-field title="Before"><date-time type="date"/></default-field></field>
+            <field name="amountUomId"><default-field title="Currency">
+                <drop-down allow-empty="true"><entity-options key="${uomId}" text="${uomId}">
+                    <entity-find entity-name="moqui.basic.Uom" cache="true">
+                        <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/><order-by field-name="uomId"/></entity-find>
+                </entity-options></drop-down></default-field></field>
+            <field name="submitButton"><default-field title="Run"><submit/></default-field></field>
+            <field-layout>
+                <field-row><field-ref name="organizationPartyId"/><field-ref name="invoiceType"/><field-ref name="partyId"/></field-row>
+                <field-row><field-ref name="timePeriodId"/><field-ref name="fromDate"/><field-ref name="thruDate"/></field-row>
+                <field-row><field-ref name="amountUomId"/><field-ref name="submitButton"/></field-row>
+            </field-layout>
+        </form-single>
+        <label text="${report.error}" style="text-negative" condition="report.error"/>
+        <label text="Over 5,000 lines: the balances are left out. ${report.out.incompleteReason ?? ''}" style="text-warning"
+                condition="runReport == 'Y' &amp;&amp; report.out.complete == false"/>
+        <label text="No movements for this selection." condition="runReport == 'Y' &amp;&amp; !report.error &amp;&amp; !reportRows.length"/>
+
+        <section name="PartnerLedgerRows" condition="reportRows.length"><widgets>
+            <form-list name="PartnerLedgerList" list="reportRows" skip-form="true" paginate="false" show-csv-button="true" show-xlsx-button="true">
+                <field name="partyName"><default-field title="Party">
+                    <link url="financialInfo" text="${partyName}" link-type="anchor" condition="partyId"
+                            parameter-map="{partyId:partyId, organizationPartyId:organizationPartyId}"/></default-field></field>
+                <field name="amountUomId"><default-field title="Currency"><display/></default-field></field>
+                <field name="bookDay"><default-field title="Day"><display/></default-field></field>
+                <field name="sourceText"><default-field title="Document">
+                    <link url="editInvoice" text="${sourceText}" link-type="anchor" condition="sourceKind == 'invoices' || sourceKind == 'bills'"
+                            parameter-map="{invoiceId:sourceId}"/>
+                    <link url="editPayment" text="${sourceText}" link-type="anchor" condition="sourceKind == 'payments'"
+                            parameter-map="{paymentId:sourceId}"/>
+                    <link url="editTransaction" text="${sourceText}" link-type="anchor" condition="sourceKind == 'journals'"
+                            parameter-map="{acctgTransId:sourceId}"/>
+                </default-field></field>
+                <field name="description"><default-field title="Description"><display/></default-field></field>
+                <field name="debit" align="right"><default-field title="Debit"><display currency-unit-field="amountUomId"/></default-field></field>
+                <field name="credit" align="right"><default-field title="Credit"><display currency-unit-field="amountUomId"/></default-field></field>
+                <field name="balance" align="right"><default-field title="Balance"><display currency-unit-field="amountUomId"/></default-field></field>
+            </form-list>
+        </widgets></section>
+    </widgets>
+</screen>
