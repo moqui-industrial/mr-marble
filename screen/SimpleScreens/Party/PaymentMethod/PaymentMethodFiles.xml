@@ -27,7 +27,10 @@ along with this software (see the LICENSE.md file). If not, see
         denied the screen (MarbleBankFiles, data/ZmeMarbleErpSetupPermissionData.xml); Full and ADMIN reach it through the app
         root, and Money through Accounting › Payments › Bank Files. -->
     <always-actions>
-        <script>ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js').requireRead(paymentMethodId)</script>
+        <set field="bankAccess" from="ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js')
+                .requireRead(paymentMethodId)"/>
+        <!-- what each file's own actions need (fileOf, and Mantle's file generation, check it again) -->
+        <set field="canActOnFiles" from="!!bankAccess?.canRunApprove"/>
         <!-- here, not in actions, as the list's own request (actions/FileList) runs its row-actions without the screen's actions -->
         <entity-find entity-name="mantle.account.method.PaymentMethodFileType" list="allMethodFileTypeList">
             <econdition field-name="paymentMethodId"/></entity-find>

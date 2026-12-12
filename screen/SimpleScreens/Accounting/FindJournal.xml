@@ -98,13 +98,15 @@ along with this software (see the LICENSE.md file). If not, see
                         btn-type="default" condition="!queue.active"/>
             </widgets></section-iterate>
         </container>
+        <!-- an error journal is the organization's own (its accounting setup makes it, the posting guard fills it), never one
+            made or chosen here: Mantle's store#Batch refuses the type (JOURNAL_TYPE_INVALID) -->
         <container-dialog id="CreateTxDialog" button-text="New Journal">
             <form-single name="CreateGlJournal" transition="createGlJournal">
                 <field name="glJournalName"><default-field title="Journal Name"><text-line size="40"/></default-field></field>
 
                 <field name="glJournalTypeEnumId"><default-field title="Type">
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="GlJournalType"/></widget-template-include>
+                        <set field="enumTypeId" value="GlJournalType"/><set field="excludeEnumId" value="GLJRNL_ERROR"/></widget-template-include>
                 </default-field></field>
                 <field name="organizationPartyId"><default-field title="Organization"><drop-down>
                     <entity-options key="${partyId}" text="${organizationName||''}${firstName||''} ${lastName||''} [${pseudoId}]">
@@ -149,9 +151,11 @@ along with this software (see the LICENSE.md file). If not, see
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                         <set field="enumTypeId" value="GlJournalType"/><set field="allowEmpty" value="true"/></widget-template-include>
                 </header-field>
+                <conditional-field condition="glJournalTypeEnumId == 'GLJRNL_ERROR'">
+                    <display-entity entity-name="moqui.basic.Enumeration"/></conditional-field>
                 <default-field>
                     <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="GlJournalType"/></widget-template-include>
+                        <set field="enumTypeId" value="GlJournalType"/><set field="excludeEnumId" value="GLJRNL_ERROR"/></widget-template-include>
                 </default-field>
             </field>
 

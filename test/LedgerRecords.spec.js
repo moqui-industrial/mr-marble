@@ -7,7 +7,8 @@
 // One html render of Edit Transaction (the review in the Post dialog, no posted-ledger tool without
 // ACCOUNTING_POSTED_EDIT) and one of the Close dialog. The Money user works in two organizations with none active, so a
 // transition that did not post the record's own organization would be refused ORGANIZATION_REQUIRED; the records are
-// made through Mantle's services in setupSpec, and the features post the screens' transitions.
+// made through Mantle's services in setupSpec, and the features post the screens' transitions. One html render of Find
+// Journal: New Journal offers no error journal.
 // Run: ./moq test mr-marble --spec LedgerRecords
 const settle = () => ec.resource.script("component://mr-mantle/test/account/AccountingSettlementFixtures.js")
 const webroot = "component://webroot/screen/webroot.xml"
@@ -346,7 +347,16 @@ feature("Find Journal's batch goes through store#Batch at its revision and posts
             previewId,
             changeReason: "Spec batch post"
         })
+        // the organization's own error journal is not a type to make: not offered by New Journal, refused when posted
+        const errorType = render(ledgerUser, "FindJournal/createGlJournal", {
+            organizationPartyId: f.org,
+            glJournalName: "Spec error batch",
+            glJournalTypeEnumId: "GLJRNL_ERROR"
+        })
+        const page = render(ledgerUser, "FindJournal", {organizationPartyId: f.org}, "get").output
         return {
+            errorType,
+            newForm: (/<form name="CreateGlJournal"[\s\S]*?<\/form>/.exec(page) || [""])[0],
             made,
             stale,
             reviewed,
@@ -356,7 +366,10 @@ feature("Find Journal's batch goes through store#Batch at its revision and posts
             trans: one("mantle.ledger.transaction.AcctgTrans", {acctgTransId})
         }
     },
-    then({made, stale, reviewed, previewId, posted, journal, trans}) {
+    then({errorType, newForm, made, stale, reviewed, previewId, posted, journal, trans}) {
+        errorType.errors.includes("JOURNAL_TYPE_INVALID")
+        newForm.includes("GLJRNL_MANUAL")
+        !newForm.includes("GLJRNL_ERROR")
         made.errors == ""
         stale.errors.includes("STALE_REVISION")
         reviewed.errors == "" && previewId != ""
@@ -432,7 +445,7 @@ feature("Edit GL Account lists only the user's organizations' assignments; Org S
     }
 })
 
-feature("the GL account search finds an account by its code as shown, with the mask's separators", {
+feature("a GL account is found by its code as shown, with the mask's separators, in the choosers, the find and the palette", {
     when() {
         const search = term =>
             render(
@@ -441,10 +454,33 @@ feature("the GL account search finds an account by its code as shown, with the m
                 {term, organizationPartyId: "SPEC_LDG_SECOND"},
                 "get"
             )
-        return {masked: search("111-100"), plain: search("111100")}
+        // Find GL Account's quick filter, as its list's condition
+        const listFind = ec.resource.script("component://mr-marble/template/basic/ListFind.js")
+        const quick = text =>
+            Array.from(
+                ec.entity
+                    .find("mantle.ledger.account.GlAccount")
+                    .condition(listFind.quickCondition(text, ["accountCode", "accountName"], [], ["accountCode"]))
+                    .list()
+            ).map(row => row.glAccountId)
+        const palette = asUser(ledgerUser, () =>
+            ec.artifactExecution.runAsUser("component://mr-marble/screen/marble.xml", () =>
+                ec.service.sync().name("marble.ShellServices.search#RecordCodes").parameters({text: "gl 111-100-000"}).call()
+            )
+        )
+        return {
+            masked: search("111-100"),
+            plain: search("111100"),
+            quickMasked: quick("111-100-000"),
+            quickNone: quick("999-999-999-9"),
+            palette: JSON.stringify(palette)
+        }
     },
-    then({masked, plain}) {
+    then({masked, plain, quickMasked, quickNone, palette}) {
         masked.output.includes('"111100000"')
         plain.output.includes('"111100000"')
+        quickMasked == ["111100000"]
+        quickNone == []
+        palette.includes("EditGlAccount?glAccountId=111100000")
     }
 })

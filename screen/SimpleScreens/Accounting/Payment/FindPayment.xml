@@ -17,8 +17,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-include="false">
 
     <transition name="editPayment"><default-response url="../EditPayment"/></transition>
-    <transition name="createPayment"><service-call name="mantle.account.PaymentServices.create#Payment"/>
-        <default-response url="../EditPayment"/></transition>
+    <transition-include name="createPayment" location="component://mr-marble/template/account/AccountTransitions.xml"/>
     <!-- The selected payments (row-selection, MR-Upgrade §5.3): each on its own, with a message for each; a payment not in a
         status the action starts from is refused here. Mantle's payment lifecycle is two steps by contract: the review
         (preview#PaymentState, given the payment's current version) and its confirmation (change#PaymentState, with the
@@ -177,7 +176,9 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
                     <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
                 </form-single>
-                <button-menu text="New" icon="sym_o_add">
+                <!-- each entry writes: only for who may make a payment (createPayment, and Mantle's internal transfers) -->
+                <button-menu text="New" icon="sym_o_add"
+                        condition="ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js').has('PAYMENT_EDIT')">
                     <container-dialog id="NewInPaymentDialog" button-text="New Incoming Payment">
                         <form-single name="NewInPaymentForm" transition="createPayment">
                             <field name="fromPartyId"><default-field title="From">

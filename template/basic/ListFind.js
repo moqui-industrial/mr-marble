@@ -67,13 +67,22 @@ function partyIdsMatching(text) {
         .map(row => row.partyId)
 }
 
+// A code given as it is shown, with separators (110-000-000), without them (110000000); null when it has none or no digit
+function plainCode(text) {
+    const given = String(text ?? "").trim()
+    return /[0-9]/.test(given) && /[^0-9A-Za-z]/.test(given) ? given.replace(/[^0-9A-Za-z]/g, "") : null
+}
+
 // The quick filter's condition, null with no text: the text anywhere in one of idFields (ignoring case, its % and _ as
-// themselves), or one of partyFields a party whose name or id has every word of it (the first 200 such parties)
-function quickCondition(text, idFields, partyFields) {
+// themselves), or one of partyFields a party whose name or id has every word of it (the first 200 such parties), or, for a
+// code given with separators, one of codeFields, stored without them, with the plain code anywhere in it
+function quickCondition(text, idFields, partyFields, codeFields) {
     const given = String(text ?? "").trim()
     if (!given) return null
     const like = likeAnywhere(given)
     const any = (idFields || []).map(field => cf.makeCondition(field, "like", like, false, true))
+    const code = codeFields?.length ? plainCode(given) : null
+    if (code) for (const field of codeFields) any.push(cf.makeCondition(field, "like", likeAnywhere(code), false, true))
     const partyIds = partyFields?.length ? partyIdsMatching(given) : []
     if (partyIds.length) for (const field of partyFields) any.push(cf.makeCondition(field, "in", partyIds))
     return cf.makeCondition(any, "or")
@@ -177,6 +186,7 @@ function forgetCounts(cacheName) {
     sharedWithUser,
     findParameters,
     partyIdsMatching,
+    plainCode,
     quickCondition,
     queueFind,
     queueLinks,

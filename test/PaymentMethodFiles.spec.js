@@ -86,6 +86,7 @@ spec({
             currencyUomId: "USD",
             description: "Spec operating account"
         })
+        make("mantle.account.method.BankAccount", {paymentMethodId: BANK, bankName: "Spec bank", nachaImmedDest: "111000025"})
         make("mantle.account.method.PaymentMethodFile", {
             paymentMethodFileId: FILE,
             paymentMethodId: BANK,
@@ -158,6 +159,9 @@ feature("a bank's payment files: Setup and another organization's users are refu
         !otherDownload.output.includes(SECRET) && otherDownload.errors != ""
         otherCancel.errors != "" && cancelled != "Y"
         ownScreen.errors == "" && ownScreen.output.includes(FILE)
+        // a payment run approver's actions: the generation, and each file's cancel and download
+        ownScreen.output.includes("GenerateNachaFileDialog")
+        ownScreen.output.includes("cancelFile") && ownScreen.output.includes("downloadFileText")
         ownDownload.errors == "" && ownDownload.output.includes(SECRET)
     }
 })
@@ -175,6 +179,8 @@ feature("a file of another payment method, a reader without payment run approval
     then({otherFile, readerScreen, readerDownload, listOther, listOwn}) {
         !otherFile.output.includes(SECRET2) && otherFile.errors.includes("BANK_FILE_UNAVAILABLE")
         readerScreen.errors == "" && readerScreen.output.includes(FILE)
+        !readerScreen.output.includes("GenerateNachaFileDialog")
+        !readerScreen.output.includes("cancelFile") && !readerScreen.output.includes("downloadFileText")
         !readerDownload.output.includes(SECRET) && readerDownload.errors != ""
         !listOther.output.includes(FILE) && listOther.errors != ""
         listOwn.output.includes(FILE)

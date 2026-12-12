@@ -16,5 +16,11 @@ function opens(location) {
 function area(name) {
     return opens("component://mr-marble/screen/SimpleScreens/" + name + ".xml")
 }
+// Whether the user may read the sales summaries (Mantle's SalesReportServices, for one with no store named): Accounting's
+// readers and the holders of the sales reports (plan/impl-access.md).
+function salesReports() {
+    const access = ec.resource.script("component://mr-mantle/service/mantle/product/ProductAccess.js")
+    return access.has("ACCOUNTING_VIEW") || access.has("SALES_REPORT_VIEW")
+}
 
-;({wholeApp, opens, area})
+;({wholeApp, opens, area, salesReports})

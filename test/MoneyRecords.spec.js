@@ -4,12 +4,12 @@
 // already recorded is refused at entry; Edit Payment's settlement dialog previews one payment across two invoices with a
 // write-off and applies the review it showed. The rules are Mantle's and tested there; these check the screens' wiring.
 // One html render of Edit Invoice carries the page's checks: the header band, the status bar's move, the actions by
-// capability, and no posted-ledger tool for a user without ACCOUNTING_POSTED_EDIT.
+// capability, and no posted-ledger tool for a user without ACCOUNTING_POSTED_EDIT. One of Find Payment, as a payment reader.
 // Run: ./moq test mr-marble --spec MoneyRecords
 const settle = () => ec.resource.script("component://mr-mantle/test/account/AccountingSettlementFixtures.js")
 const webroot = "component://webroot/screen/webroot.xml"
 const base = "apps/marble/Accounting/"
-let f, arUser, apUser, payUser, otherOrgUser, holdUser, releaseUser
+let f, arUser, apUser, payUser, payReader, otherOrgUser, holdUser, releaseUser
 
 // a transition or screen of Marble's as the user, artifact authorization off (the rules are Mantle's, by permission)
 function render(username, path, parameters, method = "post", mode = null) {
@@ -63,6 +63,7 @@ spec({
             "PAYABLE_VIEW",
             "ACCOUNTING_POSTED_EDIT"
         ])
+        payReader = settle().user(f, "PAYREAD", ["PAYMENT_VIEW", "ACCOUNTING_VIEW"])
         // a bill's hold placed by an AP clerk who may release holds but not their own, released by another user (round 2 tier B)
         holdUser = settle().user(f, "HOLD", ["INVOICE_HOLD", "INVOICE_HOLD_RELEASE", "PAYABLE_EDIT", "PAYABLE_VIEW"])
         releaseUser = settle().user(f, "RELEASE", ["INVOICE_HOLD_RELEASE", "PAYABLE_VIEW"])
@@ -324,6 +325,49 @@ feature("Edit Payment and Bulk Checks change a payment's status through Mantle's
         cancelled.errors == "" && proposed == "PmntCancelled"
         check == "PmntPromised" && (messages + delivered.errors).includes("not delivered")
         withInvoices.errors == "" && posted == "PmntVoid" && paid == "InvoiceCancelled"
+    }
+})
+
+// New payments by hand are PAYMENT_EDIT's (Mantle's create#Payment, which orders and returns call too, does not ask it): a
+// reader is offered no New menu and refused the write, of Find Payment and the quick create alike (one transition)
+feature("a payment is made by hand by a holder of payment edit only, and a reader is not offered it", {
+    when() {
+        const made = () =>
+            settle().lib.rows("mantle.account.payment.Payment", {fromPartyId: f.customer, comments: "Spec by hand"})
+        const create = (username, path) =>
+            render(username, path + "/createPayment", {
+                fromPartyId: f.customer,
+                toPartyId: f.org,
+                amount: "12.50",
+                paymentInstrumentEnumId: "PiCompanyCheck",
+                paymentTypeEnumId: "PtInvoicePayment",
+                comments: "Spec by hand"
+            })
+        const refused = create(payReader, "Payment/FindPayment")
+        const refusedQuick = create(payReader, "apps/marble/QuickCreate/NewIncomingPayment")
+        const refusedRows = made().length
+        const created = create(payUser, "Payment/FindPayment")
+        return {
+            refused,
+            refusedQuick,
+            refusedRows,
+            created,
+            rows: made(),
+            list: render(payReader, "Payment/FindPayment", {quickFilter: "SPEC_MNY_NONE"}, "get", "html"),
+            // a system administrator holds it without the permission's own grant
+            byAdmin: create("john.doe", "Payment/FindPayment").errors
+        }
+    },
+    then({refused, refusedQuick, refusedRows, created, rows, list, byAdmin}) {
+        byAdmin == ""
+        refused.errors.includes("Payment edit authority is required")
+        refusedQuick.errors.includes("Payment edit authority is required")
+        refusedRows == 0
+        created.errors == "" && rows.length == 1
+        toDecimal(rows[0].amount).compare(toDecimal("12.5")) == 0
+        created.location.includes("/Accounting/Payment/EditPayment") && created.location.includes(rows[0].paymentId)
+        list.errors == "" && list.output.includes("PaymentQueues")
+        !list.output.includes("NewInPaymentDialog") && !list.output.includes("TransferDialog")
     }
 })
 

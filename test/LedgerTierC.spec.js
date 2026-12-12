@@ -281,7 +281,8 @@ feature("Find Transaction's selection reviews each entry, shows its findings, th
 // Org Settings › GL Accounts' Add: its choices listed no account (an empty partyId, refused by Org Settings) and then every
 // chart account; now the accounts the organization may assign itself (its chain's and the standard chart's), never another
 // organization's own. An ended assignment added again keeps the dimensions it required when the dialog leaves them empty.
-feature("GL Accounts' Add lists the assignable accounts and resumes an ended assignment with its dimensions", {
+// A posting mapping's choices (getGlAccountListPaginated with onlyPostingAllowed) are the accounts the mapping may take.
+feature("GL Accounts' Add lists the assignable accounts and resumes an ended one; a mapping's choices are what it may take", {
     when() {
         const call = settle().call
         call("create#mantle.ledger.account.GlAccount", {
@@ -311,6 +312,33 @@ feature("GL Accounts' Add lists the assignable accounts and resumes an ended ass
             })
         )
         signIn("john.doe")
+        // Missing Mappings' choices by an account's id, with one ended, one unassigned: what the save accepts
+        const posting = (term, more) =>
+            render(
+                ledgerUser,
+                "OrgSettings/PostingDefaults/getGlAccountListPaginated",
+                Object.assign({partyId: f.org, organizationPartyId: f.org, onlyPostingAllowed: "true", term}, more),
+                "get"
+            ).output
+        const offered = {
+            assigned: posting("111100000"),
+            listed: posting("1111"),
+            unassigned: posting("SPEC_LTC_OWN"),
+            unassignedListed: posting("Spec other chart"),
+            ended: posting("412000000"),
+            endedListed: posting("412"),
+            // the value a row holds keeps its label; an entry dated before the end may still use the account
+            endedCurrent: posting("412000000", {currentGlAccountId: "412000000"}),
+            endedBefore: posting("412000000", {asOfDate: String(Number(ec.user.nowTimestamp) - 60000)})
+        }
+        const unassignedMap = render(ledgerUser, "OrgSettings/PostingDefaults/mapDefault", {
+            partyId: f.org,
+            organizationPartyId: f.org,
+            mappingKind: "type",
+            glAccountTypeEnumId: "GatCash",
+            glAccountId: "SPEC_LTC_OWN",
+            changeReason: "Spec map unassigned"
+        })
         const resumed = render(ledgerUser, "OrgSettings/GlAccounts/createGlAccountOrganization", {
             partyId: f.org,
             organizationPartyId: f.org,
@@ -320,13 +348,20 @@ feature("GL Accounts' Add lists the assignable accounts and resumes an ended ass
         return {
             own: choices("412-000"),
             other: choices("Spec other chart"),
+            offered,
+            unassignedMap,
             resumed,
             assignment: one("mantle.ledger.account.GlAccountOrganization", key)
         }
     },
-    then({own, other, resumed, assignment}) {
+    then({own, other, offered, unassignedMap, resumed, assignment}) {
         own.errors == "" && own.output.includes('"412000000"')
         other.errors == "" && !other.output.includes("SPEC_LTC_OWN")
+        offered.assigned.includes('"111100000"') && offered.listed.includes('"111100000"')
+        !offered.unassigned.includes("SPEC_LTC_OWN") && !offered.unassignedListed.includes("SPEC_LTC_OWN")
+        !offered.ended.includes('"412000000"') && !offered.endedListed.includes('"412000000"')
+        offered.endedCurrent.includes('"412000000"') && offered.endedBefore.includes('"412000000"')
+        unassignedMap.errors.includes("ACCOUNT_UNAVAILABLE")
         resumed.errors == ""
         assignment.thruDate == null && assignment.facilityRequired == "Y"
     }

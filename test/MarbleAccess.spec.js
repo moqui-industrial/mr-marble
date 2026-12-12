@@ -86,6 +86,7 @@ function findUnder(location, entityName, field, values) {
 const permitted = name => ec.artifactExecution.isPermitted(area(name), "AT_XML_SCREEN", "AUTHZA_VIEW")
 // whether a link to the area shows, asked of the user's own grants (template/basic/AreaAccess.js): the HR dashboard's
 // Employees is Party's Find Party, for Setup and not for Stock (or Work)
+const salesReports = () => ec.resource.script("component://mr-marble/template/basic/AreaAccess.js").salesReports()
 const linkShown = name => ec.resource.script("component://mr-marble/template/basic/AreaAccess.js").area(name)
 
 // a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
@@ -397,12 +398,13 @@ feature("a MarbleErpBuy user opens orders, suppliers and returns, and is refused
             order: permitted("Order"),
             supplier: permitted("Supplier"),
             returns: permitted("Return"),
-            customer: permitted("Customer")
+            customer: permitted("Customer"),
+            salesReports: salesReports()
         }))
     },
-    then({order, supplier, returns, customer}) {
+    then({order, supplier, returns, customer, salesReports}) {
         order && supplier && returns
-        !customer
+        !customer && !salesReports
     }
 })
 
@@ -413,10 +415,14 @@ feature("a MarbleErpSell user opens Sell's areas and is refused a Money screen",
             customer: permitted("Customer"),
             accounting: permitted("Accounting"),
             invoices: render("Accounting/Invoice/FindInvoice"),
-            postedEdit: ec.user.hasPermission("ACCOUNTING_POSTED_EDIT")
+            postedEdit: ec.user.hasPermission("ACCOUNTING_POSTED_EDIT"),
+            // Find Order's Sales Summary Charts, refused to Sell by Mantle: no link (AreaAccess.js), where Full has it
+            salesReports: salesReports(),
+            fullSalesReports: asUser(FULL, salesReports)
         }))
     },
-    then({order, customer, accounting, invoices, postedEdit}) {
+    then({order, customer, accounting, invoices, postedEdit, salesReports, fullSalesReports}) {
+        !salesReports && fullSalesReports
         order
         customer
         !accounting
