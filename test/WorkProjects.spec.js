@@ -240,6 +240,33 @@ feature(
     }
 )
 
+feature("Project Summary draws the bar of an hours budget, and none for an estimate there is not", {
+    when() {
+        make("mantle.work.effort.WorkEffort", {
+            workEffortId: "SPEC_WP_BUDGET",
+            workEffortTypeEnumId: "WetProject",
+            workEffortName: "Wp spec budget",
+            statusId: "WeInProgress",
+            visibilityEnumId: "WevGeneral",
+            ownerPartyId: ORG,
+            totalTimeAllowed: 10
+        })
+        return asUser(WORK, () => {
+            const out = ec.screen
+                .makeTest()
+                .rootScreen(webroot)
+                .renderMode("tui")
+                .render("apps/marble/Project/ProjectSummary", {workEffortId: "SPEC_WP_BUDGET", lastStandalone: "true"}, null)
+            return {output: String(out.output || ""), errors: Array.from(out.errorMessages || []).join(" | ")}
+        })
+    },
+    then({output, errors}) {
+        errors == ""
+        output.includes("Hrs Budget") && output.includes("Within the hours budget")
+        !output.includes("Hrs Est") && !output.includes("Within the estimate")
+    }
+})
+
 feature("Task Summary's timer: the Work user starts it on the task and stops it; one runs for each person", {
     when() {
         return asUser(WORK, () => {
