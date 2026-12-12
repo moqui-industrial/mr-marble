@@ -77,10 +77,11 @@ function report(rows, verb) {
     const results = Array.from(rows || []).map(row => ({
         label: row.label,
         ok: !!row.ok,
-        message: row.ok ? "" : row.message || ""
+        message: row.ok ? "" : row.message || "",
+        note: row.ok ? row.note || "" : ""
     }))
     for (const result of results) {
-        if (result.ok) ec.message.addMessage(`${result.label} ${verb}`, "success")
+        if (result.ok) ec.message.addMessage(`${result.label} ${verb}${result.note ? " " + result.note : ""}`, "success")
         else ec.message.addMessage(`${result.label} not ${verb}: ${result.message}`, "warning")
     }
     if (!results.length) ec.message.addMessage("Nothing selected", "warning")

@@ -290,7 +290,22 @@ function act(selectedAction, parts, extra = {}) {
 
 feature("an action on the selected order parts reports each one's result, Send only a purchase order's, a part alone", {
     when() {
-        return {
+        const capture = ec.factory.getTool("MailCapture")
+        // the supplier's order address; Retail, which buys, has its own in the demo data
+        make("mantle.party.contact.ContactMech", {
+            contactMechId: "SPEC_FOQ_EM",
+            contactMechTypeEnumId: "CmtEmailAddress",
+            infoString: "orders@foqspec.example.com"
+        })
+        make("mantle.party.contact.PartyContactMech", {
+            partyId: SUPPLIER,
+            contactMechId: "SPEC_FOQ_EM",
+            contactMechPurposeId: "EmailOrder",
+            fromDate: 0
+        })
+        capture.enable()
+        capture.clear()
+        const done = {
             approve: act("approve", [ORDERS.placed + ":01", ORDERS.completed + ":01"]),
             send: act("send", [ORDERS.toShip + ":01", ORDERS.poSoon + ":01"]),
             hold: act("hold", [TWO + ":01"], {holdTypeEnumId: "OhtManual", holdComment: "Spec hold of one part"}),
@@ -299,17 +314,21 @@ feature("an action on the selected order parts reports each one's result, Send o
             toShip: status(ORDERS.toShip),
             poSoon: status(ORDERS.poSoon),
             twoFirst: status(TWO, "01"),
-            twoSecond: status(TWO, "02")
+            twoSecond: status(TWO, "02"),
+            mails: capture.count()
         }
+        capture.reset()
+        return done
     },
-    then({approve, send, hold, placed, completed, toShip, poSoon, twoFirst, twoSecond}) {
+    then({mails, approve, send, hold, placed, completed, toShip, poSoon, twoFirst, twoSecond}) {
         approve.errors == "" && send.errors == "" && hold.errors == ""
         approve.messages.includes(`Order ${ORDERS.placed} approved`)
         approve.messages.includes(`Order ${ORDERS.completed} not approved: it is Completed`)
         placed == "OrderApproved"
         completed == "OrderCompleted"
         send.messages.includes(`Order ${ORDERS.toShip} not sent: not a purchase order`)
-        send.messages.includes(`Order ${ORDERS.poSoon} sent`)
+        // emailed to the supplier, which the result names (BUY-UI-007)
+        send.messages.includes(`Order ${ORDERS.poSoon} sent to orders@foqspec.example.com`) && mails == 1
         toShip == "OrderApproved"
         poSoon == "OrderSent"
         hold.messages.includes(`Order ${TWO} held`)

@@ -378,7 +378,12 @@ along with this software (see the LICENSE.md file). If not, see
                 mayEdit &amp;&amp; !isQuote &amp;&amp; orderStatusId == 'OrderApproved' &amp;&amp; firstPartInfo?.isCustomerInternalOrg ? 'OrderSent' : null].filter(Boolean)"/>
         <set field="approveAsks" from="mayApprove &amp;&amp; !!(approveWarnings?.length || approveDecides.length)"/>
         <set field="orderStatusConfirm" from="orderStatusMoves.includes('OrderSent') || approveAsks"/>
-        <set field="orderStatusTitle" from="'order ' + orderId + (approveAsks &amp;&amp; approveWarnings?.length ? ' with these warnings: ' + Array.from(approveWarnings).join(' · ') : '')
+        <!-- Send emails the order: its question names the supplier's addresses -->
+        <set field="orderSendTo" from="orderStatusMoves.includes('OrderSent')
+                ? ec.resource.script('component://mr-marble/template/order/OrderScreens.js').sendRecipients(firstPartInfo.orderPart.vendorPartyId) : []"/>
+        <set field="orderStatusTitle" from="'order ' + orderId
+                + (orderStatusMoves.includes('OrderSent') ? (orderSendTo.length ? ' by email to ' + orderSendTo.join(', ') : ' (its supplier has no email address)') : '')
+                + (approveAsks &amp;&amp; approveWarnings?.length ? ' with these warnings: ' + Array.from(approveWarnings).join(' · ') : '')
                 + (approveAsks &amp;&amp; approveDecides.length ? '. Approving decides: ' + approveDecides.join(' · ') : '')"/>
         <!-- D2: a sales order placed or later changes by a proposal where the direct edit is closed (approved, picked, billed) -->
         <!-- a line is closed to the direct edit once any of it is shipped or billed (Mantle's update#OrderItem keeps a shipped

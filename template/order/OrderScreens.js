@@ -415,8 +415,15 @@ function act(operation, p) {
             "Order " + orderId + " is held for credit, not approved" + (out.message ? ": " + out.message : ""),
             "warning"
         )
+    else if (operation === "send") ec.message.addMessage("Order " + orderId + " sent " + out.message, "success")
     else if (out.message) ec.message.addMessage(out.message, "warning")
     return out
+}
+// Whom Send emails a purchase order to: the supplier's order addresses, else its primary ones, as send#PurchaseOrder does
+function sendRecipients(supplierPartyId) {
+    return ec.resource
+        .script("component://mr-mantle/service/mantle/order/PurchaseOrderDocuments.js")
+        .recipientsOf(supplierPartyId)
 }
 const place = p => act("place", p)
 const approve = p => act(p.uncomplete === "true" || p.uncomplete === true ? "uncomplete" : "approve", p)
@@ -773,6 +780,7 @@ function shipmentsOf(orderId) {
     SALES_PURPOSE,
     QUOTE_PURPOSE,
     formKey,
+    sendRecipients,
     kindOf,
     band,
     partAccess,

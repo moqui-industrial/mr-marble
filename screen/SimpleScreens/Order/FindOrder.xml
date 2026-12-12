@@ -76,7 +76,8 @@ along with this software (see the LICENSE.md file). If not, see
                         const reasonText = row => row.reasonCode == 'ORDER_UNAVAILABLE' ? 'not found' : (row.message || row.reasonCode || '')
                         const creditHeld = row => selectedAction == 'approve' && row.outcome == 'held'
                         selection.report(refusedRows.concat(Array.from(out?.results || []).map(row => ({label: label(row.key), ok: row.ok && !creditHeld(row),
-                            message: row.ok ? (creditHeld(row) ? 'held for credit' : '') : reasonText(row)}))), verb)
+                            message: row.ok ? (creditHeld(row) ? 'held for credit' : '') : reasonText(row),
+                            note: row.outcome == 'sent' ? row.message : ''}))), verb)
                     }
                 }
                 ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindOrder')
@@ -385,7 +386,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="selectedAction" from="'send'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="batchKey + '-S'"><default-field><hidden/></default-field></field>
-                    <field name="submitButton"><default-field title="Send"><submit/></default-field></field>
+                    <field name="submitButton"><default-field title="Send"><submit
+                            confirmation="Email the selected purchase orders to their suppliers?"/></default-field></field>
                 </form-single></action>
                 <action><form-single name="CompleteSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'complete'"><default-field><hidden/></default-field></field>
