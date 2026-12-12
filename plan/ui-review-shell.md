@@ -171,7 +171,9 @@ screen's own content goes to its file; a finding on how the shell reached it sta
   `ZiddlemanInc`, return 55700.
 - **Actions.** As the Sell and BOSS user, open Order Detail 55500 and its closed Conversation and files box: post a message
   in Chatter (no Log note tab there), add a file in RecordFiles and download it; add a note in Marble's Notes box and find it
-  in the timeline. Repeat on Edit Customer and Edit Return. As the Full and BOSS user, open the box on the other eight
+  in the timeline. Repeat on Edit Return. On Edit Customer post a message and a note; the Files panel there lists files with
+  no upload, as a party's files are a contact administrator's (BOSS `check#ContactAccess`, decided Nov 13, 2026), and a
+  customer file is attached in Marble's Content box. As the Full and BOSS user, open the box on the other eight
   extended screens: Edit Supplier (Sell has no Supplier screens), Edit Invoice, Edit Payment, Shipment Detail, Edit Party,
   Edit Product, Edit Project, Task Summary.
 - **Expected result.** Each panel is the record's; the downloaded file has the same bytes; Marble's note shows once in the
@@ -338,7 +340,7 @@ From the inventory's unreached list and [impl-r3-close](impl-r3-close.md). None 
 
 **SHL-UI-002 · P2 · fixed and retested.** The ordinary ID search displayed the status and total of a fixture order outside the Buy and Sell users’ organizations. The palette already applied the OrderPart scope. Mantle’s ID lookup now requires a visible part when an OrderPart filter applies. The shared Order Display Info service also refuses an order when that filter leaves no visible part. The regression verifies a local empty-item draft still opens. On the restarted loopback fixture, Buy and Sell retained permitted order cards and omitted the restricted card and link. John retained the positive restricted-fixture control. [Focused UniversalSearch](../../mr-mantle/test/search/UniversalSearch.spec.js), [10 regression features passed](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-3/shell/SHL-06-universal-search-regression-retest.txt), [live browser role comparison](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-3/shell/SHL-06-fixed-scope-live-results.json)
 
-**SHL-UI-003 · P3 · open.** On Edit Customer for CustJqp, the same Sell + BOSS fixture actor who can upload to order 55500 and return 55700 sees Customer Files, but cannot upload. The prior capability response returned `visible: true` and `canUpload: false`, and the round-three view still offered no upload control. SHL-09 requires exercising a customer upload under this actor. [Prior curl capability and return download](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/shell/SHL-09-curl-customer-and-return.json), [current customer view](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-3/shell/SHL-09-customer-files-capability.json).
+**SHL-UI-003 · P3 · closed, the activity corrected.** On Edit Customer for CustJqp, the same Sell + BOSS fixture actor who can upload to order 55500 and return 55700 sees Customer Files, but cannot upload. The prior capability response returned `visible: true` and `canUpload: false`, and the round-three view still offered no upload control. SHL-09 requires exercising a customer upload under this actor. [Prior curl capability and return download](../../../../../plans/ui-refinement-evidence/2026-12-11-marble/shell/SHL-09-curl-customer-and-return.json), [current customer view](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-3/shell/SHL-09-customer-files-capability.json). **Triage (Dec 11):** intended. A party's files in BOSS's panel are a contact administrator's (check#ContactAccess, the decision of Nov 13, 2026); the upload service refuses others too, so the panel is right. SHL-09 corrected.
 
 ## 6. Batch record
 

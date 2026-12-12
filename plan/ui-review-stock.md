@@ -192,7 +192,7 @@ shipment's address dialog mounts.
 - **Recovery.** Ship transfer with a line not sent in full is refused unless Ship short is chosen (OUTSTANDING);
   `spec_rpw_stock` does not find the transfer; a rejection without a reason is refused. The older transfer keeps its
   item boxes and pick lines; a line added to an open transfer goes through the Items tab (§4); the subcontract dispatch
-  shows no false To send.
+  shows what is left to send (2 of `BOSS_WH_SHIP_SUB`, none moved yet); what `dispatch#SubcontractStock` moved counts as sent.
 - **Keys.** `d` Ship transfer; a line's Send and Receive are row actions (F10 in the terminal).
 - **Terminal.** The legs at 132 × 43; the Transfer lines box at 80 × 24.
 
@@ -221,12 +221,12 @@ shipment's address dialog mounts.
   30 days to prepare (New Lot, then stock received into it with STK-10's Receive Direct), since the demo has none.
 - **Actions.** Lots' Expired and Expiring queues and the Expiry filter (expired, within 30 days, none). Correct a lot:
   extend its expiry with a reason, then change only its manufacturer. Scrap stock of the prepared lot once it is expired
-  or as the expiring one; then of `BOSS_WH_LOT_B`, whose stock is all quarantined or in the morgue. Find Asset's Expired
+  or as the expiring one; then of `BOSS_WH_LOT_B`, whose stock is one quarantined and one morgue asset. Find Asset's Expired
   and Expiring queues, Only stock on hand and the Expires column.
 - **Expected result.** Only the fields filled change; Scrap stock scraps each asset of the lot with stock on hand that
   the user finds, whole, each with its result; the queues count lots with stock on hand.
-- **Recovery.** A correction without a reason is refused; `BOSS_WH_LOT_B`'s Scrap stock refuses each of its assets with
-  the reason (quarantined or morgue stock), so the success is the prepared lot's; the Expiring filter takes today and
+- **Recovery.** A correction without a reason is refused; `BOSS_WH_LOT_B`'s Scrap stock scraps its morgue asset (stock awaiting
+  scrap) and refuses the quarantined one with HELD_STOCK (its inspection's disposition scraps it); the Expiring filter takes today and
   the 30th day, not the 31st; `spec_rpw_stock`'s Lots list shows no Ziziwork lot.
 - **Keys.** `lo BOSS_WH_LOT_B`; Correct and Scrap stock are row actions with no key (a lot is a list row).
 - **Terminal.** Lots and its Correct dialog at 132 × 43 and 80 × 24.
@@ -572,7 +572,7 @@ Design-only candidates (MR-Upgrade §11 Left and the batches' notes):
 
 **STK-UI-005 · P2 · open.** The second-organization Stock fixture opened the Move screen for the Retail forklift. The terminal showed a null-asset `productId` render error and an empty form without actionable controls. Show the normal scoped not-found state for this path. Owning layer: Marble asset Move screen. [Evidence](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-2/stock/STK-13-asset-move-foreign.json).
 
-**STK-UI-006 · P1 · fixed in Marble and regression-tested.** Before the fix, the second-organization Stock actor opened the Retail facility record and its tab navigation. The common Facility screen now checks the facility’s owner or nearest owning ancestor through Mantle; Find Facility uses Mantle’s scoped facility IDs for rows and queue counts. The Retail holder’s live list and record passed. The 11-feature StockRecords regression passed, including the second-organization Locations refusal. Automatic approval review blocked the live location batch before execution, so the paired live Locations check remains unverified. [Before fix](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-2/stock/STK-14-foreign-facility.json), [Retest](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-2/stock/STK-14-facility-scope-retest.md).
+**STK-UI-006 · P1 · fixed in Marble and regression-tested.** Before the fix, the second-organization Stock actor opened the Retail facility record and its tab navigation. The common Facility screen now checks the facility’s owner or nearest owning ancestor through Mantle; Find Facility uses Mantle’s scoped facility IDs for rows and queue counts. The Retail holder’s live list and record passed. The 11-feature StockRecords regression passed, including the second-organization Locations refusal. Automatic approval review blocked the live location batch before execution, so the paired live Locations check remains unverified. [Before fix](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-2/stock/STK-14-foreign-facility.json), [Retest](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-2/stock/STK-14-facility-scope-retest.md). **Refinement batch 5 (mr-marble c16f14ce):** New Facility made an owner-less facility its maker could then not open; it goes through Mantle's store#Facility with the user's organization as the owner. Guarded by StockRecords.
 
 **STK-UI-007 · P3 · open.** The Stock activity expects the morgue asset of BOSS_WH_LOT_B to refuse scrap. The synthetic morgue record had two on hand and zero available to promise. Mantle documents AstMorgue as stock awaiting scrap. Reasoned lot scrap posted that asset and refused the quarantined asset with HELD_STOCK. Reconcile the activity expectation with the stock status rule. [Expired lot evidence](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-3/stock/STK-09-quarantined-scrap-refusal.json).
 
