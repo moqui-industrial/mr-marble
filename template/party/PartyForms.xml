@@ -89,26 +89,19 @@ along with this software (see the LICENSE.md file). If not, see
                     ec.web.sendJsonResponse(outList)
                 </script>
             </then><else>
-                <!-- if we have activeOrgId or filterOrgIds see if user has active org or user org filters -->
+                <!-- the active organization, for restrictActiveOrg -->
                 <set field="activeOrgId" from="ec.user.context?.activeOrgId"/>
-                <set field="filterOrgIds" from="ec.user.context?.filterOrgIds"/>
-                <set field="findFilters" from="ec.artifactExecution.getFindFiltersForUser('mantle.party.Party')"/>
-                <!-- every filter set of the user's authorization, in no set order: the organization set need not be the first
-                    (MANTLE_PRIVATE_CONTACT and others beside it), so it is looked for among them all (SEC-DAT-86) -->
-                <set field="entityFilterSetIds" from="Array.from(findFilters || []).map(filter =&gt; filter.entityFilterSetId)"/>
-                <!-- <log level="warn" message="Doing party search with activeOrgId ${activeOrgId} filterOrgIds ${filterOrgIds} entityFilterSetId ${entityFilterSetId}"/> -->
-
                 <script><![CDATA[
                     let termSb = '(' + elasticQueryAutoWildcard(term, false) + ')'
                     if (roleTypeId) termSb += ' AND roles.roleTypeId:(' + roleTypeId.replaceAll(',', ' OR ') + ')'
                     if (partyTypeEnumId) termSb += ' AND (partyTypeEnumId:' + partyTypeEnumId + ')'
                     if (includeDisabled !== 'true') termSb += ' AND (NOT disabled:Y)'
                     if (activeOrgId && restrictActiveOrg === 'true') termSb += ' AND (partyId:' + activeOrgId + ')'
-                    // the organization limit is a trusted filter, not query text a term could close and widen (SEC-DAT-81)
-                    let ownerPartyIds = null
-                    if (entityFilterSetIds.includes('MANTLE_USER_ORG')) ownerPartyIds = (filterOrgIds || []).concat(['_NA_'])
-                    else if (entityFilterSetIds.includes('MANTLE_ACTIVE_ORG') && activeOrgId) ownerPartyIds = [activeOrgId, '_NA_']
-                    searchFilter = ownerPartyIds ? {field: {name: 'ownerPartyId', op: 'in', values: ownerPartyIds}} : null
+                    // the organizations a party find is held to (SearchScope.js) and shared parties (_NA_), as a trusted filter,
+                    // not query text a term could close and widen (SEC-DAT-81)
+                    const orgIds = ec.resource.script('component://mr-mantle/service/mantle/search/SearchScope.js')
+                            .findOrganizations('mantle.party.Party')
+                    searchFilter = orgIds ? {field: {name: 'ownerPartyId', op: 'in', values: orgIds.concat(['_NA_'])}} : null
                 ]]></script>
                 <!-- <log level="warn" message="Doing party search with queryString [${termSb.toString()}], indexName:${indexName}, documentType:${documentType}"/> -->
                 <service-call name="org.moqui.search.SearchServices.search#DataDocuments" out-map="context"
