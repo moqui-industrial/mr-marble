@@ -253,3 +253,5 @@ batches 6 to 8 took the open findings (Money and Sell; Setup, Stock and Buy; Wor
 commits are in each finding. Live retests ran on `target/ui-review/marble-review-c5823wha` (HTTP 8190, stopped after).
 
 **2026-12-11 · CST · round 4.** Approved the legacy run, saved resources, exercised the legacy input/output and their refusal, and read the resulting consumed and produced assets. Verified distinct production controls on BOSS_MFG_RUN_Q. [Legacy round 4 evidence](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-4/make/MAK-06-legacy-status.json), [Production companion](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-4/make/MAK-06-q-state.json).
+
+**2026-12-12 · CST · refinement of round 4.** The production run’s guard was passed by the find screen’s name after a transition; it now reads the screen opened (mr-marble ec088599, MAK-UI-005). Guarded by StockRecords.
