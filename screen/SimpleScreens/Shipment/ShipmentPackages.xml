@@ -120,7 +120,15 @@ along with this software (see the LICENSE.md file). If not, see
                     ((shipment.statusId == 'ShipScheduled' &amp;&amp; hasNoItems) || (['ShipPacked', 'ShipShipped'].includes(shipment.statusId)))"><actions>
                     <set field="labelsTransition" from="isOutgoing &amp;&amp; !isTransfer &amp;&amp; shipment.statusId == 'ShipPacked' ? 'requestLabels' : 'requestShipmentLabels'"/>
                     <set field="labelsParameters" from="{shipmentId:shipmentId, operationKey:'labels-' + ec.user.randomString(24)}"/>
+                    <!-- requests with no answer from a gateway that cannot be asked: sent again only by a person (sendAgain) -->
+                    <set field="sendAgainPackages" from="labelsTransition != 'requestLabels' ? [] :
+                            ec.resource.script('component://mr-mantle/service/mantle/shipment/Shipping.js').sendAgainPackages(shipmentId)"/>
                 </actions><widgets>
+                    <container-dialog id="SendLabelsAgainDialog" button-text="Send Again" type="warning" condition="sendAgainPackages.length">
+                        <label text="The label request of package ${sendAgainPackages.join(', ')} got no answer, and its gateway cannot be asked whether it sold one. Check with the carrier first: sending again may buy a second label." style="text-warning" type="p"/>
+                        <link url="requestLabels" text="Send the request again"
+                                parameter-map="Object.assign({}, labelsParameters, {sendAgain:'Y'})"/>
+                    </container-dialog>
                     <link url="${labelsTransition}" text="Get Labels" parameter-map="labelsParameters" condition="destContactMechValid"/>
                     <container-dialog id="RequestLabelsDialog" button-text="Get Labels" type="warning" condition="!destContactMechValid">
                         <label text="Warning: destination address is incomplete or invalid according to address validation." style="text-warning"/>

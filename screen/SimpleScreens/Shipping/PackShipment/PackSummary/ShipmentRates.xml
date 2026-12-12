@@ -33,6 +33,8 @@ along with this software (see the LICENSE.md file). If not, see
                     for (const row of Array.from(labeled?.result?.packages || [])) {
                         const label = `Package ${row.shipmentPackageSeqId}${kind}`
                         if (row.state === 'done' || row.state === 'skipped') { done++; ec.message.addMessage(`${label}: label ${row.trackingCode || ''}`.trim(), 'success') }
+                        else if (row.reasonCode === 'SEND_AGAIN_REQUIRED')
+                            ec.message.addMessage(`${label}: an earlier request got no answer and its gateway cannot be asked; Send Again, on the shipment's Packages, sends it again`, 'warning')
                         else if (row.state === 'unknown' || row.state === 'pending')
                             ec.message.addMessage(`${label}: no answer yet (${row.reasonCode || row.state}); asked again before any new label is bought`, 'warning')
                         else ec.message.addMessage(`${label}: ${row.reasonCode || ''} ${row.message || ''}`.trim(), 'warning')
