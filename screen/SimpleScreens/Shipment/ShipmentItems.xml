@@ -379,13 +379,13 @@ along with this software (see the LICENSE.md file). If not, see
                                         <entity-find-one entity-name="mantle.product.asset.AssetLotAndMfgParty" value-field="assetLot">
                                             <field-map field-name="assetId" from="existingRes.assetId"/></entity-find-one>
                                     </actions><widgets>
-                                        <section name="ComponentProductSection" condition="assetLot.productId != sid.productId"><actions>
+                                        <section name="ComponentProductSection" condition="assetLot?.productId &amp;&amp; assetLot.productId != sid.productId"><actions>
                                             <entity-find-one entity-name="mantle.product.Product" value-field="componentProduct" cache="true">
                                                 <field-map field-name="productId" from="assetLot.productId"/></entity-find-one>
                                         </actions><widgets>
-                                            <container><label text="${ec.l10n.localize('Component')}: " type="strong"/>
+                                            <container><label text="${ec.l10n.localize('Component')}: " type="strong" condition="componentProduct?.productId"/>
                                                 <link url="editProduct" text="ProductNameTemplate" text-map="componentProduct"
-                                                        link-type="anchor" parameter-map="{productId:componentProduct.productId}"/>
+                                                        link-type="anchor" condition="componentProduct?.productId" parameter-map="{productId:componentProduct.productId}"/>
                                             </container>
                                         </widgets></section>
                                         <container>

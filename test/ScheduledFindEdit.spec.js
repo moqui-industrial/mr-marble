@@ -4,6 +4,8 @@
 // Run: ./moq test mr-marble --spec ScheduledFindEdit
 const webroot = "component://webroot/screen/webroot.xml"
 const SCHEDULED = "SPEC_SSF_EDIT"
+const OTHER_FIND = "SPEC_SSF_OTHER"
+const OTHER_USER = "SPEC_SSF_OWNER"
 
 function sys(run) {
     const wasDisabled = ec.artifactExecution.disableAuthz()
@@ -13,19 +15,48 @@ function sys(run) {
         if (!wasDisabled) ec.artifactExecution.enableAuthz()
     }
 }
-const remove = () => sys(() => ec.entity.find("moqui.screen.ScreenScheduled").condition("screenScheduledId", SCHEDULED).deleteAll())
+function remove() {
+    sys(() => {
+        for (const screenScheduledId of [SCHEDULED, OTHER_FIND]) {
+            ec.entity.find("moqui.screen.ScreenScheduled").condition("screenScheduledId", screenScheduledId).deleteAll()
+        }
+        ec.entity.find("moqui.security.UserAccount").condition("userId", OTHER_USER).deleteAll()
+    })
+}
 const row = () => sys(() => ec.entity.find("moqui.screen.ScreenScheduled").condition("screenScheduledId", SCHEDULED).one())
 
 spec({
     setupSpec() {
         login("john.doe")
         remove()
-        sys(() => ec.service.sync().name("create#moqui.screen.ScreenScheduled").parameters({ screenScheduledId: SCHEDULED,
-            screenPath: "marble/Order/FindOrder", renderMode: "csv", cronExpression: "0 0 6 ? * *", userId: ec.user.userId,
-            emailSubject: "Spec orders" }).call())
+        sys(() => {
+            ec.service.sync().name("create#moqui.security.UserAccount")
+                .parameters({ userId: OTHER_USER, username: OTHER_USER.toLowerCase() }).call()
+            for (const [screenScheduledId, userId, emailSubject] of [
+                [SCHEDULED, ec.user.userId, "Spec orders"],
+                [OTHER_FIND, OTHER_USER, "Other user's scheduled subject"],
+            ]) {
+                ec.service.sync().name("create#moqui.screen.ScreenScheduled").parameters({ screenScheduledId, userId,
+                    screenPath: "marble/Order/FindOrder", renderMode: "csv", cronExpression: "0 0 6 ? * *",
+                    emailSubject }).call()
+            }
+        })
     },
     cleanupSpec() {
         remove()
+    },
+})
+
+feature("another owner's scheduled find is unavailable in My Account", {
+    when() {
+        const rendered = ec.screen.makeTest().rootScreen(webroot).render("apps/my/User/ScheduledFinds/EditScheduledFind",
+            { screenScheduledId: OTHER_FIND }, null)
+        ec.message.clearErrors()
+        return { errors: Array.from(rendered.errorMessages || []).join(" "), output: String(rendered.output || "") }
+    },
+    then({ errors, output }) {
+        errors.includes("Scheduled find is not available")
+        !output.includes("Other user's scheduled subject")
     },
 })
 

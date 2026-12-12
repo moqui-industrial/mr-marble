@@ -93,10 +93,14 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the queues (saved finds) with their counts on the first render, and the quick filter (MR-Upgrade §5.3) -->
         <script><![CDATA[
             const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            runScopeCondition = ec.resource.script('component://mr-marble/template/work/RunScope.js').condition()
             queueLinks = listFind.queueLinks(
                 [{id: 'MARBLE_RUN_START', label: 'To start'}, {id: 'MARBLE_RUN_PROGRESS', label: 'In progress'}], formListFindId,
                 (id) => listFind.queueFind('mantle.work.effort.WorkEffortProductionRunFind', id, {keyFields: 'workEffortId',
-                    more: (p, find) => find.condition('purposeEnumId', 'WepProductionRun')}).count(), {cacheName: 'FindRun'})
+                    more: (p, find) => {
+                        find.condition('purposeEnumId', 'WepProductionRun')
+                        return runScopeCondition ? find.condition(runScopeCondition) : find
+                    }}).count(), {cacheName: 'FindRun'})
             runListCondition = listFind.quickCondition(quickFilter, ['workEffortId', 'workEffortName'], [])
             newRunKey = 'mpo-' + ec.user.randomString(24)
             selectionOperationKey = 'runs-' + ec.user.randomString(24)
@@ -170,6 +174,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <search-form-inputs default-order-by="estimatedStartDate,workEffortId">
                             <default-parameters statusId="${quickFilter ? '' : 'WeInPlanning,WeApproved,WeInProgress,WeOnHold'}" statusId_op="in"/></search-form-inputs>
                         <econdition field-name="purposeEnumId" value="WepProductionRun"/>
+                        <econdition-object field="runScopeCondition"/>
                         <econdition-object field="runListCondition"/>
                         <econdition field-name="consumeTypeEnumId" value="WeptConsume" ignore="!consumeProductId"/>
                         <econdition field-name="produceTypeEnumId" value="WeptProduce" ignore="!produceProductId"/>

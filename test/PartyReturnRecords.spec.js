@@ -175,8 +175,8 @@ feature("a return from a sale over what is left of a line is refused; within it 
             : {errors: "none"}
         const requested = returnId ? one("mantle.order.return.ReturnHeader", {returnId}).statusId : null
         // authorized (its rows as authorize#Return leaves them; that service, with its stored RMA, is Mantle's to test), then
-        // settled by Money: the customer return's record as Money, previewing a credit without receipt (nothing is received),
-        // offers Settle and none of the side's actions; no supplier's RMA field (a supplier return's alone; round 2's validation)
+        // the customer return's record as Money has nothing received. Settle still offers the receiptless preview,
+        // and no supplier's RMA field or customer-return authorizer's actions.
         if (returnId)
             for (const row of [
                 ec.entity.find("mantle.order.return.ReturnHeader").condition({returnId}).one(),
@@ -184,7 +184,7 @@ feature("a return from a sale over what is left of a line is refused; within it 
             ])
                 row.set("statusId", "ReturnApproved").update()
         const record = returnId
-            ? render(users.money, "Return/EditReturn", {returnId, settleReceiptless: "true"}, null, "html")
+            ? render(users.money, "Return/EditReturn", {returnId}, null, "html")
             : {output: "", errors: "none"}
         // the header form, read only for Money: no Update and no field to change (update#ReturnHeader is the side's)
         record.header = (/<form name="UpdateReturn"[\s\S]*?<\/form>/.exec(record.output) || [""])[0]
@@ -207,6 +207,7 @@ feature("a return from a sale over what is left of a line is refused; within it 
         record.errors == ""
         record.output.includes(header.returnId) && !record.output.includes("Supplier RMA")
         record.output.includes("SettleReturnDialog") && !record.output.includes("CancelReturnDialog")
+        record.output.includes("Preview a credit without receipt")
         record.header.includes('action="/apps/marble/Return/EditReturn/updateReturn"')
         !record.header.includes('type="submit"') && !record.header.includes("<select")
         added.errors.includes("QUANTITY_EXCEEDS_ELIGIBLE")

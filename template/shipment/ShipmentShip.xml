@@ -14,11 +14,11 @@ along with this software (see the LICENSE.md file). If not, see
 -->
 <!-- Ship, tracking and Un-Ship for Shipment Detail, Shipment Packages and Pack Shipment (MR-Upgrade §6.1, §6.8 A, §3 Kept:
     Un-Ship):
-    - shipShipment: a sales shipment ships through mantle.shipment.WarehouseTaskServices.ship#OutgoingShipment, only when
+    - shipShipment: by the shipment's type (ShipRoute.js): a sales shipment ships through mantle.shipment.WarehouseTaskServices.ship#OutgoingShipment, only when
       ready: the dialog lists each blocker get#ShipReadiness names (tracking on every package, the package totals, an
       inspection hold, expired stock) and offers Ship only when there is none; the service checks them again. An incoming
-      shipment (the supplier's dispatch) and a transfer keep Mantle's ship#Shipment, which ship#OutgoingShipment refuses
-      (a transfer ships through Transfers, a supplier return through Returns);
+      shipment (the supplier's dispatch) and a transfer keep Mantle's ship#Shipment. A supplier return ships through
+      ship#SupplierReturn, which checks issued quantities and advances the return for settlement;
     - recordTracking: a carrier's tracking code and cost entered by hand on a packed shipment with no gateway label
       (record#ManualTracking);
     - unshipShipment: Shipped back to Packed, or an outgoing shipment Delivered back to Shipped (unship#Shipment, which
@@ -37,15 +37,17 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="shipShipment">
         <actions>
             <entity-find-one entity-name="mantle.shipment.Shipment" value-field="shipShipmentValue"/>
-            <set field="guardedShip" from="shipShipmentValue != null &amp;&amp;
-                    !(['ShpTpPurchase', 'ShpTpSalesReturn', 'ShpTpDrop', 'ShpTpTransfer', 'ShpTpPurchaseReturn',
-                        'ShpTpIncoming'].includes(shipShipmentValue.shipmentTypeEnumId))"/>
-            <if condition="guardedShip"><then>
+            <set field="shipRoute" from="ec.resource.script('component://mr-marble/template/shipment/ShipRoute.js').route(shipShipmentValue)"/>
+            <if condition="shipRoute == 'outgoing'"><then>
                 <service-call name="mantle.shipment.WarehouseTaskServices.ship#OutgoingShipment" out-map="shipped"
                         in-map="{operationKey:operationKey, shipmentId:shipmentId, actualStartDate:actualStartDate || null}"/>
                 <message type="success">${shipped.result.alreadyApplied ? 'Already shipped' : 'Shipped'} ${shipmentId}${
                         shipped.result.trackingCodes?.length ? ', tracking ' + shipped.result.trackingCodes.join(', ') : ''}</message>
-            </then><else>
+            </then><else-if condition="shipRoute == 'supplierReturn'">
+                <service-call name="mantle.shipment.WarehouseTaskServices.ship#SupplierReturn" out-map="shipped"
+                        in-map="{operationKey:operationKey, shipmentId:shipmentId, actualStartDate:actualStartDate || null}"/>
+                <message type="success">${shipped.result.alreadyApplied ? 'Already shipped' : 'Shipped'} ${shipmentId}</message>
+            </else-if><else>
                 <service-call name="mantle.shipment.ShipmentServices.ship#Shipment"
                         in-map="{shipmentId:shipmentId, actualStartDate:actualStartDate || null}"/>
             </else></if>
@@ -135,7 +137,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <default-field title=""><display text=" "/></default-field></field>
                 </form-single>
             </container-dialog>
-            <!-- an incoming shipment the supplier dispatched, or a transfer: Mantle's status change, as before -->
+            <!-- Set Shipped records supplier dispatches, transfers and supplier returns. -->
             <container-dialog id="SetShippedDialog" button-text="Set Shipped"
                     condition="!guardedShip &amp;&amp; ((isIncoming &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked', 'ShipPacked'].includes(shipment.statusId)) ||
                         ((isOutgoing || isTransfer) &amp;&amp; shipment.statusId == 'ShipPacked'))">

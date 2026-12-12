@@ -3,12 +3,15 @@
 // - a MarbleErpStock user holds the selected assets on Find Asset: their own organization's is held, another organization's
 //   asset posted by hand is "not found" (MARBLE_USER_ORG's asset filter, by owner or facility) and unchanged; another party's
 //   stock and owner-less stock in the user's facility are found; the held asset's record renders once in qvt;
+// - a MarbleErpStock user lists and makes facilities of their organization, opens their own record, and gets "not found" for another
+//   organization's tab; a production run opens in its own organization only;
 // - a MarbleErpMake user makes a BOM on Find BOMs, adds a component on Edit BOM, releases it, and makes a production order from
 //   it on Find Run, which Edit Run shows as a production order (rendered once in qvt); a legacy issue on it is refused, and
 //   its free material stock is the organization's own available stock;
 // - the picklist preview of Bulk Create Picklists names a held order with its reason (ORDER_HELD);
 // - a pick line's row picks its own line with no scan (the scan row asks for one);
 // - Shipment Packages draws a package's details as a display form (label and value on a line), rendered once in tui;
+// - Shipment Detail ships issued supplier returns and advances their return and item together;
 // - an asset pool and its store are written through Mantle's pool services, a store already in the pool refused by name.
 // The rules are Mantle's (mr-mantle test/shipment/StockStatus, test/work/ProductionOrders, the BOM and load specs).
 // Run: ./moq test mr-marble --spec StockRecords
@@ -82,7 +85,12 @@ function organization(partyId, facilityId) {
     make("mantle.party.Party", {partyId, partyTypeEnumId: "PtyOrganization"})
     make("mantle.party.Organization", {partyId, organizationName: "Spec " + partyId})
     make("mantle.party.PartyRole", {partyId, roleTypeId: "OrgInternal"})
-    make("mantle.facility.Facility", {facilityId, facilityTypeEnumId: "FcTpWarehouse", ownerPartyId: partyId})
+    make("mantle.facility.Facility", {
+        facilityId,
+        facilityName: "Stock fixture " + facilityId,
+        facilityTypeEnumId: "FcTpWarehouse",
+        ownerPartyId: partyId
+    })
     make("mantle.facility.FacilityLocation", {facilityId, locationSeqId: "PICK1", locationTypeEnumId: "FltPick"})
 }
 function user(partyId, userGroupId, organizationPartyId = ORG) {
@@ -231,6 +239,43 @@ feature("Find Asset holds the user's own asset and not another organization's; s
     }
 })
 
+feature("Stock finds and makes its own facilities and cannot open another organization's facility tab", {
+    when() {
+        return asUser(STOCK, () => {
+            const create = (facilityName, ownerPartyId) =>
+                post("Facility/FindFacility/createFacility", {
+                    facilityName,
+                    ownerPartyId,
+                    pseudoId: "SPEC_SR_NEW",
+                    facilityTypeEnumId: "FcTpWarehouse"
+                })
+            return {
+                ownerless: create("Spec made ownerless", ""),
+                foreign: create("Spec made foreign", OTHER),
+                refusedRows: rows("mantle.facility.Facility", {pseudoId: "SPEC_SR_NEW"}).length,
+                created: create("Spec made", ORG),
+                createdRow: one("mantle.facility.Facility", {pseudoId: "SPEC_SR_NEW"}),
+                list: render("Facility/FindFacility", {quickFilter: "Stock fixture"}, "qvt"),
+                own: render("Facility/EditFacility", {facilityId: FACILITY}, "qvt"),
+                other: render("Facility/EditFacilityLocations", {facilityId: OTHER_FACILITY}, "qvt")
+            }
+        })
+    },
+    then({ownerless, foreign, refusedRows, created, createdRow, list, own, other}) {
+        ownerless.includes("OWNER_REQUIRED")
+        foreign.includes("OWNER_UNAVAILABLE")
+        refusedRows == 0
+        created == "" && createdRow.ownerPartyId == ORG && createdRow.facilityName == "Spec made"
+        list.errors == ""
+        list.output.includes("Stock fixture " + FACILITY)
+        !list.output.includes("Stock fixture " + OTHER_FACILITY)
+        own.errors == ""
+        own.output.includes("Stock fixture " + FACILITY)
+        other.errors.includes("Facility not found")
+        !other.output.includes("PICK1")
+    }
+})
+
 feature("a BOM made, given a component and released becomes a production order on Find Run", {
     when() {
         return asUser(MAKE, () => {
@@ -281,6 +326,19 @@ feature("a BOM made, given a component and released becomes a production order o
             const view = run
                 ? render("Manufacturing/Run/EditRun", {workEffortId: run.workEffortId}, "qvt")
                 : {output: "", errors: ""}
+            // One Run list read includes a local legacy run and excludes an order from a different organization.
+            const ownLegacyRunName = "Scoped legacy production run " + run.workEffortId
+            make("mantle.work.effort.WorkEffort", {
+                workEffortTypeEnumId: "WetTask",
+                purposeEnumId: "WepProductionRun",
+                statusId: "WeInPlanning",
+                facilityId: OTHER_FACILITY,
+                workEffortName: ownLegacyRunName
+            })
+            const [scopedRunList, scopedRun] = asUser(OTHER_MAKE, () => [
+                render("Manufacturing/Run/FindRun", {quickFilter: run.workEffortId}, "qvt"),
+                render("Manufacturing/Run/EditRun", {workEffortId: run.workEffortId}, "html")
+            ])
             // the BOM's record, released, validated again: one qvt render with every check of the screen
             const bom = render("Manufacturing/Bom/EditBom", {productBomId, validateDraft: "Y"}, "qvt")
             return {
@@ -295,11 +353,30 @@ feature("a BOM made, given a component and released becomes a production order o
                 issuances,
                 materials,
                 view,
+                scopedRunList,
+                scopedRun,
+                ownLegacyRunName,
                 bom
             }
         })
     },
-    then({created, productBomId, added, released, ordered, run, lines, legacyIssue, issuances, materials, view, bom}) {
+    then({
+        created,
+        productBomId,
+        added,
+        released,
+        ordered,
+        run,
+        lines,
+        legacyIssue,
+        issuances,
+        materials,
+        view,
+        scopedRunList,
+        scopedRun,
+        ownLegacyRunName,
+        bom
+    }) {
         created == ""
         !!productBomId
         added == ""
@@ -314,6 +391,11 @@ feature("a BOM made, given a component and released becomes a production order o
         view.output.includes("Production order " + run?.workEffortId)
         view.output.includes("Stock spec " + RM)
         !view.output.includes("Error rendering")
+        scopedRunList.errors == ""
+        scopedRunList.output.includes(ownLegacyRunName)
+        !scopedRunList.output.includes(run.workEffortName)
+        // its record by id: not found, its name not shown
+        scopedRun.errors.includes("Production run not found") && !scopedRun.output.includes(run.workEffortName)
         bom.errors == ""
         bom.output.includes("BOM " + productBomId)
         bom.output.includes("Ready to release")
@@ -545,6 +627,92 @@ feature("the selected counts, picklists and runs: own changed, another organizat
         !!order && runs.errors == "" && runs.messages.includes(`Run ${order.workEffortId} cancelled`)
         runs.messages.includes(`Run ${ids.legacy} not cancelled: a legacy run`)
         orderStatus == "WeCancelled" && legacyStatus == "WeInPlanning"
+    }
+})
+
+feature("Set Shipped advances a supplier return after its stock was issued and keeps the entered date", {
+    when() {
+        const returnId = "SPEC_SR_RETURN",
+            shipmentId = "SPEC_SR_RETURN_SHIP",
+            shipmentItemSourceId = "SPEC_SR_RETURN_SRC"
+        const returnItemSeqId = "01",
+            actualStartDate = "2025-01-15T12:00:00Z"
+        make("mantle.order.return.ReturnHeader", {
+            returnId,
+            statusId: "ReturnApproved",
+            customerPartyId: ORG,
+            vendorPartyId: "SPEC_SR_CUST",
+            facilityId: FACILITY,
+            currencyUomId: "USD"
+        })
+        make("mantle.order.return.ReturnItem", {
+            returnId,
+            returnItemSeqId,
+            statusId: "ReturnApproved",
+            productId: RM,
+            returnQuantity: 1
+        })
+        make("mantle.shipment.Shipment", {
+            shipmentId,
+            shipmentTypeEnumId: "ShpTpPurchaseReturn",
+            statusId: "ShipPacked",
+            fromPartyId: ORG,
+            toPartyId: "SPEC_SR_CUST"
+        })
+        make("mantle.shipment.ShipmentRouteSegment", {shipmentId, shipmentRouteSegmentSeqId: "01", originFacilityId: FACILITY})
+        make("mantle.shipment.ShipmentItem", {shipmentId, productId: RM, quantity: 1})
+        make("mantle.shipment.ShipmentItemSource", {
+            shipmentItemSourceId,
+            shipmentId,
+            productId: RM,
+            returnId,
+            returnItemSeqId,
+            quantity: 1
+        })
+        const ship = () =>
+            asUser(STOCK, () =>
+                post("Shipment/ShipmentDetail/shipShipment", {
+                    shipmentId,
+                    actualStartDate,
+                    operationKey: "spec-sr-ship-return"
+                })
+            )
+        const beforeIssue = ship()
+        const beforeShipment = one("mantle.shipment.Shipment", {shipmentId})
+        system(() =>
+            ec.entity
+                .makeValue("mantle.product.issuance.AssetIssuance")
+                .setAll({
+                    assetIssuanceId: "SPEC_SR_RETURN_ISS",
+                    assetId: "SPEC_SR_A2",
+                    productId: RM,
+                    shipmentId,
+                    shipmentItemSourceId,
+                    returnId,
+                    returnItemSeqId,
+                    facilityId: FACILITY,
+                    quantity: 1
+                })
+                .create()
+        )
+        const shipped = ship(),
+            repeat = ship()
+        return {
+            beforeIssue,
+            beforeStatus: beforeShipment.statusId,
+            shipped,
+            repeat,
+            shipment: one("mantle.shipment.Shipment", {shipmentId}),
+            header: one("mantle.order.return.ReturnHeader", {returnId}),
+            line: one("mantle.order.return.ReturnItem", {returnId, returnItemSeqId}),
+            route: one("mantle.shipment.ShipmentRouteSegment", {shipmentId, shipmentRouteSegmentSeqId: "01"})
+        }
+    },
+    then({beforeIssue, beforeStatus, shipped, repeat, shipment, header, line, route}) {
+        beforeIssue.includes("OUTSTANDING") && beforeStatus == "ShipPacked"
+        shipped == "" && repeat == ""
+        shipment.statusId == "ShipShipped" && header.statusId == "ReturnShipped" && line.statusId == "ReturnShipped"
+        ec.l10n.format(route.actualStartDate, "yyyy-MM-dd HH:mm:ss", null, "UTC") == "2025-01-15 12:00:00"
     }
 })
 
@@ -861,7 +1029,7 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
         started.includes("LEGACY_RUN") && statusId == run.statusId
         legacyKind == false && linedKind == true
         linedLegacyEdit.includes("PRODUCTION_ORDER") && linedName == "Spec lined work order"
-        outsider.equipment != "" && outsider.update.includes("RECORD_UNAVAILABLE")
+        outsider.equipment.includes("Production run not found") && outsider.update.includes("Production run not found")
         renamed == "" && moved.includes("FIELD_FIXED") && bomSet.includes("FIELD_FIXED")
         after.workEffortName == "Spec legacy line run renamed" && after.facilityId == FACILITY && after.productBomId == null
     }

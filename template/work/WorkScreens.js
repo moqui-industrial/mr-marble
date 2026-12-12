@@ -62,6 +62,21 @@ function taskCondition(vis) {
     return parts.length ? cf.makeCondition(parts, "and") : null
 }
 
+function projectTaskList(projectId) {
+    if (!projectId) return []
+    const seen = visible()
+    if (!projectList(seen).some(project => project.workEffortId === projectId)) return []
+    const filter = taskCondition(seen)
+    const find = ec.entity
+        .find("mantle.work.effort.WorkEffort")
+        .condition({rootWorkEffortId: projectId, workEffortTypeEnumId: "WetTask"})
+        .condition("statusId", "not-in", ["WeClosed", "WeCancelled"])
+        .selectField("workEffortId,workEffortName")
+        .orderBy("workEffortId")
+    if (filter) find.condition(filter)
+    return Array.from(find.list()).map(row => ({value: row.workEffortId, label: `${row.workEffortId}: ${row.workEffortName}`}))
+}
+
 // What the user may do with a task: get#TaskAccess by the rule of its project when it has one (answers only)
 function access(workEffortId, rootWorkEffortId) {
     ec.message.pushErrors()
@@ -178,6 +193,7 @@ function commentHtml(commEvent) {
     projectList,
     projectCondition,
     taskCondition,
+    projectTaskList,
     access,
     requireUpdate,
     statusFlow,

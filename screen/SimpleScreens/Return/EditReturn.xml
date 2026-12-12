@@ -170,7 +170,15 @@ along with this software (see the LICENSE.md file). If not, see
                     ignore-error="true" in-map="{returnId:returnId, receiptless:settleReceiptless == 'true',
                         reason:(settleReceiptless == 'true' ? 'Credit without receipt' : null)}"/>
         </if>
-        <set field="settleShown" from="!!settlement?.previewVersion &amp;&amp; !['RETURN_SETTLEMENT_OFF', 'NOTHING_TO_SETTLE'].includes(settlement.reasonCode)"/>
+        <set field="canPreviewReceiptless" from="customerReturn &amp;&amp; ec.user.hasPermission('RECEIVABLE_EDIT')
+            &amp;&amp; ec.user.hasPermission('RETURN_CREDIT_APPROVE')"/>
+        <!-- Keep the receiptless preview reachable when the ordinary preview has no received lines. -->
+        <if condition="settleReceiptless != 'true' &amp;&amp; canPreviewReceiptless &amp;&amp; settlement?.reasonCode == 'NOTHING_TO_SETTLE'">
+            <service-call name="mantle.order.ReturnServices.preview#ReturnSettlement" out-map="receiptlessSettlement" transaction="force-new"
+                    ignore-error="true" in-map="{returnId:returnId, receiptless:true, reason:'Credit without receipt'}"/>
+        </if>
+        <set field="settleShown" from="[settlement, receiptlessSettlement].some(preview =&gt;
+            !!preview?.previewVersion &amp;&amp; !['RETURN_SETTLEMENT_OFF', 'NOTHING_TO_SETTLE'].includes(preview.reasonCode))"/>
         <set field="settleLineList" from="Array.from(settlement?.lineRows ?? [])"/>
 
         <!-- what the user may do here; Mantle checks each again. A return's actions are its side's: a customer return's for
@@ -329,7 +337,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <display currency-unit-field="settlement.currencyUomId"/></default-field></field>
                     </form-list>
                     <link url="." text="${settleReceiptless == 'true' ? 'Preview what was received' : 'Preview a credit without receipt'}"
-                            link-type="anchor" condition="customerReturn &amp;&amp; ec.user.hasPermission('RETURN_CREDIT_APPROVE')"
+                            link-type="anchor" condition="canPreviewReceiptless"
                             parameter-map="{returnId:returnId, settleReceiptless:(settleReceiptless == 'true' ? '' : 'true'), _openDialog:'SettleReturnDialog'}"/>
                     <form-single name="SettleReturn" transition="settleReturn">
                         <field name="returnId"><default-field><hidden/></default-field></field>

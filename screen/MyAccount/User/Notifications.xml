@@ -146,6 +146,12 @@ along with this software (see the LICENSE.md file). If not, see
             </row-selection>
             <field name="notificationMessageId"><default-field title="ID"><hidden/></default-field></field>
             <field name="titleText">
+                <!-- Commons resolves this URL in a normal browser GET before redirecting to the authorized record. -->
+                <conditional-field condition="sri.getRenderMode() == 'qvt' &amp;&amp; linkText?.startsWith('/apps/Commons/openRecord?')">
+                    <render-mode><text type="qvt"><![CDATA[
+                        <a v-pre data-browser-navigation class="m-link-text ${WebUtilities.encodeHtml(typeString ? 'text-' + typeString : '')}" href="${WebUtilities.encodeHtml(linkText)}">${WebUtilities.encodeHtml(titleText)}</a>
+                    ]]></text></render-mode>
+                </conditional-field>
                 <conditional-field condition="linkText"><link url="${linkText}" url-type="plain" text="${titleText}" link-type="anchor" style="${typeString ? 'text-' + typeString : ''}"/></conditional-field>
                 <default-field title="Message"><label text="${titleText}" style="${typeString ? 'text-' + typeString : ''}"/></default-field>
             </field>

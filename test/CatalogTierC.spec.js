@@ -309,12 +309,28 @@ feature("Edit Product generates an identifier by the policy, removes it and a un
                 productUomDimensionId: "SPEC_CTC_DIM"
             })
             // a legacy dimension, written directly, only of a product the user may change
+            const legacyKey = {productId: "SPEC_CTC_PART", dimensionTypeId: "Depth"}
+            const ownLegacy = post("Catalog/Product/EditProduct/createProductDimension", {
+                ...legacyKey,
+                value: "14.75",
+                valueUomId: "LEN_cm"
+            })
+            const ownLegacyRow = one("mantle.product.ProductDimension", legacyKey)
+            const legacyUpdated = post("Catalog/Product/EditProduct/updateProductDimension", {...legacyKey, value: "15.5"})
+            const legacyUpdatedRow = one("mantle.product.ProductDimension", legacyKey)
+            const legacyDeleted = post("Catalog/Product/EditProduct/deleteProductDimension", legacyKey)
             const otherLegacy = post("Catalog/Product/EditProduct/createProductDimension", {
                 productId: "SPEC_CTC_THEIRS",
                 dimensionTypeId: "ShippingWeight",
                 value: "1"
             })
             return {
+                ownLegacy,
+                ownLegacyRow,
+                legacyUpdated,
+                legacyUpdatedRow,
+                legacyDeleted,
+                legacyDeletedRow: one("mantle.product.ProductDimension", legacyKey),
                 otherLegacy,
                 otherLegacyRows: rows("mantle.product.ProductDimension", {productId: "SPEC_CTC_THEIRS"}).length,
                 generated,
@@ -327,12 +343,31 @@ feature("Edit Product generates an identifier by the policy, removes it and a un
             }
         })
     },
-    then({generated, ident, again, removed, dimension, otherLegacy, otherLegacyRows, after, dimensionAfter}) {
+    then({
+        generated,
+        ident,
+        again,
+        removed,
+        dimension,
+        ownLegacy,
+        ownLegacyRow,
+        legacyUpdated,
+        legacyUpdatedRow,
+        legacyDeleted,
+        legacyDeletedRow,
+        otherLegacy,
+        otherLegacyRows,
+        after,
+        dimensionAfter
+    }) {
         generated == ""
         ident.idValue == "SP-SPEC_CTC_PART"
         again.includes("No identifier generated") && again.includes("manual")
         removed == "" && dimension == ""
         after == null && dimensionAfter == null
+        ownLegacy == "" && String(ownLegacyRow?.value) == "14.75" && ownLegacyRow?.valueUomId == "LEN_cm"
+        legacyUpdated == "" && String(legacyUpdatedRow?.value) == "15.5"
+        legacyDeleted == "" && legacyDeletedRow == null
         otherLegacy.includes("not available") && otherLegacyRows == 0
     }
 })

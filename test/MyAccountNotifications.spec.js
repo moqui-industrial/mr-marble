@@ -9,6 +9,7 @@ const OTHER = "SPEC_MN_OTHER"
 const PLAIN = "SPEC_MN_PLAIN"
 const APPROVAL = "SPEC_MN_APPROVAL"
 const NOOP = "org.moqui.impl.BasicServices.noop"
+const COMMONS_LINK = "/apps/Commons/openRecord?recordEntityName=mantle.humanres.expense.ExpenseClaim&id=SPEC_MN_CLAIM"
 // id: [topic, recipient]
 const MESSAGES = {
     SPEC_MN_1: [PLAIN, ME],
@@ -72,13 +73,32 @@ spec({
                 notificationMessageId: id,
                 topic,
                 sentDate: ec.user.nowTimestamp,
-                titleText: "Spec " + id
+                titleText: "Spec " + id,
+                linkText: id === "SPEC_MN_3" ? COMMONS_LINK : null
             })
             make("moqui.security.user.NotificationMessageUser", {notificationMessageId: id, userId})
         }
     },
     cleanup() {
         signIn("john.doe")
+    }
+})
+
+feature("a Commons record resolution link keeps its browser navigation in QVT", {
+    when() {
+        signIn(ME.toLowerCase())
+        const rendered = ec.screen
+            .makeTest()
+            .rootScreen(webroot)
+            .renderMode("qvt")
+            .withStaticData()
+            .render("apps/my/User/Notifications", {lastStandalone: "true"}, null)
+        return {output: String(rendered.output || ""), errors: Array.from(rendered.errorMessages || [])}
+    },
+    then({output, errors}) {
+        errors.length == 0
+        output.includes("data-browser-navigation")
+        output.includes('href="' + COMMONS_LINK.replace("&", "&amp;") + '"')
     }
 })
 

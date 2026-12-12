@@ -20,8 +20,22 @@ along with this software (see the LICENSE.md file). If not, see
         finance administration; a rate ends (its thru date now) rather than being deleted, so the time it priced keeps it.
         Which rate (MR-Upgrade §6.12 C): the client and worker rate a person's time on a project or task finds on a day
         (find#RateAmount) and why, behind the same checks (template/work/RateWhich.js) -->
-    <transition name="createRateAmount"><service-call name="mantle.humanres.RateServices.create#RateAmount" in-map="context"/>
+    <transition name="createRateAmount">
+        <actions>
+            <if condition="taskWorkEffortId">
+                <set field="rateTasks" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectTaskList(workEffortId)"/>
+                <if condition="!rateTasks.some((task) =&gt; task.value === taskWorkEffortId)">
+                    <return error="true" message="Choose a task available in the selected project"/>
+                </if>
+                <set field="workEffortId" from="taskWorkEffortId"/>
+            </if>
+            <service-call name="mantle.humanres.RateServices.create#RateAmount" in-map="context"/>
+        </actions>
         <default-response url="."/><error-response url="."/></transition>
+    <transition name="getRateTasks" read-only="true">
+        <actions><script>ec.web.sendJsonResponse(ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectTaskList(workEffortId))</script></actions>
+        <default-response type="none"/>
+    </transition>
     <transition name="updateRateAmount"><service-call name="mantle.humanres.RateServices.update#RateAmount" in-map="context"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="endRateAmount">
@@ -118,6 +132,9 @@ along with this software (see the LICENSE.md file). If not, see
 
                 <field name="workEffortId"><default-field title="Project"><drop-down allow-empty="true">
                     <list-options list="rateProjectList" key="${workEffortId}" text="${workEffortId} - ${workEffortName}"/>
+                </drop-down></default-field></field>
+                <field name="taskWorkEffortId"><default-field title="Task"><drop-down allow-empty="true">
+                    <dynamic-options transition="getRateTasks"><depends-on field="workEffortId"/></dynamic-options>
                 </drop-down></default-field></field>
                 <field name="partyId"><default-field title="Person">
                     <drop-down><dynamic-options transition="getPersonList" server-search="true" min-length="2"/></drop-down>

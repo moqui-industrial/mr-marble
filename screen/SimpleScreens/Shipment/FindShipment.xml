@@ -52,26 +52,31 @@ along with this software (see the LICENSE.md file). If not, see
         for (by the type: incoming, outgoing, or a transfer, which is neither): Ship an incoming one not yet shipped or an
         outgoing one or a transfer packed; Deliver an outgoing one packed or shipped; Receive All an incoming one scheduled,
         packed or shipped; Cancel any not delivered, rejected or cancelled. A shipment found by hand that the user may not see
-        (the screen's filters) is refused as not found. The services are Shipment Detail's (ship#, deliver#,
-        receive#EntireShipment, cancel#Shipment). Pack is left to the record: Shipment Detail offers it only once items are
+        (the screen's filters) is refused as not found. The services are Shipment Detail's: Ship by the
+        shipment's type (template/shipment/ShipRoute.js: a sales shipment only when ready, a supplier return with its return),
+        Receive All of a purchase receipt through receive#ExpectedShipment, deliver#Shipment and cancel#Shipment; a customer
+        return is received on its record. Pack is left to the record: Shipment Detail offers it only once items are
         packed, and reduces the others to what was packed. -->
     <transition name="actOnSelected">
         <parameter name="selectedShipmentIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
             const shipmentQueues = ec.resource.script('component://mr-marble/template/shipment/ShipmentQueues.js')
+            const shipRoute = ec.resource.script('component://mr-marble/template/shipment/ShipRoute.js')
             const shipmentServices = 'mantle.shipment.ShipmentServices.'
             const NOT_DONE = ['ShipInput', 'ShipScheduled', 'ShipPicked', 'ShipPacked', 'ShipShipped']
             // the statuses an action starts from for a direction (In, Out, or '' for a transfer or a drop), null where not offered
             const ACTIONS = {
-                ship: {verb: 'shipped', service: shipmentServices + 'ship#Shipment',
+                ship: {verb: 'shipped', service: shipRoute.service, keyed: true,
                     from: (dir) => (dir === 'In' ? ['ShipInput', 'ShipScheduled', 'ShipPicked', 'ShipPacked'] : ['ShipPacked'])},
-                deliver: {verb: 'delivered', service: shipmentServices + 'deliver#Shipment',
+                deliver: {verb: 'delivered', service: () => shipmentServices + 'deliver#Shipment',
                     from: (dir) => (dir === 'Out' ? ['ShipPacked', 'ShipShipped'] : null), kind: 'an outgoing shipment'},
-                receive: {verb: 'received', service: shipmentServices + 'receive#EntireShipment',
+                receive: {verb: 'received', keyed: true, parameters: {confirmed: true},
+                    service: (shipment) => (shipment.shipmentTypeEnumId === 'ShpTpPurchase'
+                        ? 'mantle.shipment.WarehouseTaskServices.receive#ExpectedShipment' : shipmentServices + 'receive#EntireShipment'),
                     from: (dir) => (dir === 'In' ? ['ShipScheduled', 'ShipPacked', 'ShipShipped'] : null), kind: 'an incoming shipment'},
                 // Mantle's cancel#Shipment refuses a shipped one without SHIPMENT_UNSHIP, by name in the row's result
-                cancel: {verb: 'cancelled', service: shipmentServices + 'cancel#Shipment', from: () => NOT_DONE}
+                cancel: {verb: 'cancelled', service: () => shipmentServices + 'cancel#Shipment', from: () => NOT_DONE}
             }
             const action = ACTIONS[selectedAction]
             if (action == null) {
@@ -91,7 +96,11 @@ along with this software (see the LICENSE.md file). If not, see
                     else if (selectedAction === 'deliver' && shipment.statusId === 'ShipShipped' && ec.entity
                             .find('mantle.shipment.ShipmentPackage').condition('shipmentId', shipmentId).count() > 0)
                         items.push({label, refused: 'it has packages: record their delivery on the shipment'})
-                    else items.push({label, service: action.service, parameters: {shipmentId}})
+                    // a return's goods go into quarantine for their inspection, line by line, on its record
+                    else if (selectedAction === 'receive' && shipment.shipmentTypeEnumId === 'ShpTpSalesReturn')
+                        items.push({label, refused: 'it is a return: receive it on its page'})
+                    else items.push({label, service: action.service(shipment), parameters: Object.assign({shipmentId}, action.parameters,
+                        action.keyed ? {operationKey: `${selectedAction}:${shipmentId}:${ec.user.randomString(12)}`} : null)})
                 }
                 selection.run(items, action.verb)
             }
