@@ -17,11 +17,13 @@ along with this software (see the LICENSE.md file). If not, see
     <subscreens default-item="FindSummary"/>
     <always-actions>
         <!-- an asset's record and tabs open only for a user who finds the asset (the app's entity filter: one of their
-            organizations', or one in their facilities); on the find screens assetId is a find field -->
+            organizations', or one in their facilities); on the find screens assetId is a find field. The find screen is the one
+            opened, the first name below Asset: its name further on, after a transition, is the request's own text -->
         <script><![CDATA[
             const findScreens = ['FindSummary', 'FindAsset', 'SelectAsset']
             const pathNames = Array.from(sri.getScreenUrlInfo().fullPathNameList || []).map(String)
-            if (assetId && !findScreens.some(name => pathNames.includes(name))) {
+            const opened = pathNames.slice(pathNames.indexOf('Asset')).find(name => name !== 'Asset')
+            if (assetId && !findScreens.includes(opened)) {
                 asset = ec.entity.find('mantle.product.asset.Asset').condition('assetId', assetId).one()
                 if (!asset) throw Object.assign(new Error('Asset not found'), {moquiErrorKind: 'NotFound'})
             }

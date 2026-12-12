@@ -9,8 +9,11 @@
 //   it on Find Run, which Edit Run shows as a production order (rendered once in qvt); a legacy issue on it is refused, and
 //   its free material stock is the organization's own available stock;
 // - the picklist preview of Bulk Create Picklists names a held order with its reason (ORDER_HELD);
+// - Find Picklist lists and counts the user's picklists, one with no shipment yet and one elsewhere with a shipment of theirs
+//   among them, and another organization's is not listed, opened, printed or changed (template/shipment/Picklists.js);
 // - a pick line's row picks its own line with no scan (the scan row asks for one);
-// - Shipment Packages draws a package's details as a display form (label and value on a line), rendered once in tui;
+// - Shipment Packages draws a package's details as a display form (label and value on a line), with who received a package
+//   whose delivery was recorded by hand, rendered once in tui;
 // - Shipment Detail ships issued supplier returns and advances their return and item together;
 // - an asset pool and its store are written through Mantle's pool services, a store already in the pool refused by name.
 // The rules are Mantle's (mr-mantle test/shipment/StockStatus, test/work/ProductionOrders, the BOM and load specs).
@@ -452,6 +455,11 @@ feature("the asset's calendar, tabs and maintenance open for the user's own asse
             otherTabs: ["DetailHistory", "AssetParties", "MoveAsset"].map(
                 tab => render("Asset/Asset/" + tab, {assetId: "SPEC_SR_B1"}, "html").errors
             ),
+            // a find screen's name after a transition does not pass for the find screen
+            otherExtraPath: post("Asset/Asset/AssetDetail/updateMetadata/FindAsset", {
+                assetId: "SPEC_SR_B1",
+                assetName: "Renamed by another"
+            }),
             ownTab: render("Asset/Asset/MoveAsset", {assetId: "SPEC_SR_A2"}, "html"),
             // another asset's maintenance posted under the user's own asset
             otherMaintenance: post("Asset/Asset/AssetMaintenance/EditAssetMaintenance/updateAssetMaintenance", {
@@ -463,10 +471,11 @@ feature("the asset's calendar, tabs and maintenance open for the user's own asse
             find: render("Asset/Asset/FindAsset", {assetId: "SPEC_SR_A", assetId_op: "contains"}, "html")
         }))
     },
-    then({own, other, otherTabs, ownTab, otherMaintenance, find}) {
+    then({own, other, otherTabs, otherExtraPath, ownTab, otherMaintenance, find}) {
         own.output.includes("Spec booking SPEC_SR_A2")
         other.errors.includes("Asset not found") && !other.output.includes("Spec booking")
         otherTabs.every(errors => errors.includes("Asset not found"))
+        otherExtraPath.includes("Asset not found")
         ownTab.errors == "" && ownTab.output.includes("Move Asset SPEC_SR_A2")
         otherMaintenance.includes("Maintenance not found")
         one("mantle.product.maintenance.AssetMaintenance", {assetMaintenanceId: "SPEC_SR_B1_MT"}).comments == "As entered"
@@ -576,8 +585,23 @@ feature("the selected counts, picklists and runs: own changed, another organizat
                 ownLoad: load(FACILITY),
                 otherLoad: load(OTHER_FACILITY),
                 heldLoad: load(FACILITY),
+                // another organization's facility, with a shipment of the user's organization on it
+                mixedLoad: load(OTHER_FACILITY),
                 legacy
             }
+        })
+        make("mantle.shipment.Shipment", {
+            shipmentId: "SPEC_SR_MIXED",
+            shipmentTypeEnumId: "ShpTpSales",
+            statusId: "ShipScheduled",
+            fromPartyId: ORG,
+            toPartyId: "SPEC_SR_CUST",
+            shipWorkEffortId: ids.mixedLoad
+        })
+        make("mantle.shipment.ShipmentRouteSegment", {
+            shipmentId: "SPEC_SR_MIXED",
+            shipmentRouteSegmentSeqId: "01",
+            originFacilityId: FACILITY
         })
         // the production order the BOM feature above made from FIN's BOM, not any run with a BOM id (another feature's run names
         // an unreleased SPEC_SR_ANY, which reads as legacy, and in a full run the rows come in another order)
@@ -597,6 +621,27 @@ feature("the selected counts, picklists and runs: own changed, another organizat
                 selectedAction: "start"
             })
         )
+        // the picklists the user sees (STK-UI-012, STK-UI-013): the list and its queue counts, a picklist with no shipment among
+        // them; and by id, on its screens (the print's too) and their transitions, a row's id of a list posted whole too
+        const picklists = asUser(STOCK, () => ({
+            find: render("Shipping/Picklist/FindPicklist", {quickFilter: "Spec load"}, "html"),
+            mixed: render("Shipping/Picklist/PicklistDetail", {workEffortId: ids.mixedLoad}, "html"),
+            other: ["PicklistDetail", "AddShipment", "ShipmentLoadPick"].map(
+                name => render("Shipping/Picklist/" + name, {workEffortId: ids.otherLoad}, "html").errors
+            ),
+            otherClose: post("Shipping/Picklist/PicklistDetail/closeShipmentLoadShip", {workEffortId: ids.otherLoad}),
+            // the find screen's name after the transition does not pass for the find screen
+            otherExtraPath: post("Shipping/Picklist/PicklistDetail/closeShipmentLoadShip/FindPicklist", {
+                workEffortId: ids.otherLoad
+            }),
+            otherRow: post("Shipping/Picklist/AddShipment/addShipmentToLoad", {
+                _isMulti: "true",
+                workEffortId: ids.heldLoad,
+                workEffortId_0: ids.otherLoad,
+                shipmentId_0: "SPEC_SR_MIXED"
+            }),
+            ownSet: post("Shipping/Picklist/PicklistDetail/setStatusFromShipments", {workEffortId: ids.mixedLoad})
+        }))
         // a user without SHIPMENT_LOAD_EDIT (Make's) is refused a picklist's start
         const nonHolder = asUser(MAKE, () =>
             selected("Shipping/Picklist/FindPicklist/actOnSelected", {selectedPicklistIds: ids.heldLoad, selectedAction: "start"})
@@ -615,6 +660,11 @@ feature("the selected counts, picklists and runs: own changed, another organizat
             order,
             counts,
             loads,
+            picklists,
+            listed: [ids.ownLoad, ids.otherLoad, ids.heldLoad, ids.mixedLoad].filter(id =>
+                picklists.find.output.includes("workEffortId=" + id)
+            ),
+            mixedShipment: one("mantle.shipment.Shipment", {shipmentId: "SPEC_SR_MIXED"}),
             nonHolder,
             runs,
             ownCount: status("mantle.product.asset.PhysicalInventory", "physicalInventoryId", ids.ownCount),
@@ -631,6 +681,9 @@ feature("the selected counts, picklists and runs: own changed, another organizat
         order,
         counts,
         loads,
+        picklists,
+        listed,
+        mixedShipment,
         nonHolder,
         runs,
         ownCount,
@@ -647,6 +700,16 @@ feature("the selected counts, picklists and runs: own changed, another organizat
         loads.errors == "" && loads.messages.includes(`Picklist ${ids.ownLoad} started`)
         loads.messages.includes(`Picklist ${ids.otherLoad} not started`)
         ownLoad == "WeInProgress" && otherLoad == "WeInPlanning"
+        picklists.find.errors == "" && !picklists.find.output.includes("Error rendering")
+        listed.join() == [ids.ownLoad, ids.heldLoad, ids.mixedLoad].join()
+        picklists.find.output.includes("Planned 2") && picklists.find.output.includes("In progress 1")
+        picklists.mixed.errors == "" && !picklists.mixed.output.includes("Error rendering")
+        picklists.mixed.output.includes("SPEC_SR_MIXED")
+        picklists.other.every(errors => errors.includes("Picklist not found"))
+        picklists.otherClose.includes("Picklist not found") && picklists.otherRow.includes("Picklist not found")
+        picklists.otherExtraPath.includes("Picklist not found")
+        mixedShipment.shipWorkEffortId == ids.mixedLoad
+        picklists.ownSet == ""
         heldLoad == "WeInPlanning" &&
             (nonHolder.errors != "" || nonHolder.messages.includes(`Picklist ${ids.heldLoad} not started`))
         !!order && runs.errors == "" && runs.messages.includes(`Run ${order.workEffortId} cancelled`)
@@ -788,7 +851,20 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
                 shipmentId: "SPEC_SR_OUT",
                 shipmentPackageSeqId: "01",
                 shipmentRouteSegmentSeqId: "01",
-                trackingCode: "SPECTRACK1"
+                trackingCode: "SPECTRACK1",
+                // as record#PackageDelivery keeps a delivery recorded by hand (StockTierC)
+                trackingStatusEnumId: "ShTsDelivered",
+                trackingStatusDate: "2025-01-15T12:00:00Z",
+                deliveryRecipientName: "Spec dock clerk",
+                deliveryNote: "Signed slip on file"
+            })
+            // a package with no delivery recorded
+            make("mantle.shipment.ShipmentPackage", {shipmentId: "SPEC_SR_OUT", shipmentPackageSeqId: "02"})
+            make("mantle.shipment.ShipmentPackageRouteSeg", {
+                shipmentId: "SPEC_SR_OUT",
+                shipmentPackageSeqId: "02",
+                shipmentRouteSegmentSeqId: "01",
+                trackingCode: "SPECTRACK2"
             })
         })
         return asUser(STOCK, () => {
@@ -834,6 +910,10 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
         scanPick.includes("Scan the product to pick")
         // the Packages tab's package details: label and value on a line, three a row (round 2's validation)
         packages.errors == "" && packages.output.includes("PackageInfo") && packages.output.includes("SPECTRACK1")
+        // who received the package whose delivery was recorded by hand, when and the note; nothing on the other package
+        packages.output.includes("Spec dock clerk") && packages.output.includes("Signed slip on file")
+        packages.output.includes("2025-01-15")
+        packages.output.includes("SPECTRACK2") && packages.output.split("Received by").length == 2
         errors == ""
         output.includes("Lines 1")
         output.includes("Stock spec " + FIN)
@@ -999,6 +1079,10 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 update: post("Manufacturing/Run/EditRun/updateRun", {
                     workEffortId: run.workEffortId,
                     workEffortName: "Renamed elsewhere"
+                }),
+                extraPath: post("Manufacturing/Run/EditRun/updateRun/FindRun", {
+                    workEffortId: run.workEffortId,
+                    workEffortName: "Renamed elsewhere"
                 })
             }))
             return {
@@ -1055,6 +1139,7 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
         legacyKind == false && linedKind == true
         linedLegacyEdit.includes("PRODUCTION_ORDER") && linedName == "Spec lined work order"
         outsider.equipment.includes("Production run not found") && outsider.update.includes("Production run not found")
+        outsider.extraPath.includes("Production run not found")
         renamed == "" && moved.includes("FIELD_FIXED") && bomSet.includes("FIELD_FIXED")
         after.workEffortName == "Spec legacy line run renamed" && after.facilityId == FACILITY && after.productBomId == null
     }

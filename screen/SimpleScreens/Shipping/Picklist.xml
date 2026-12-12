@@ -16,5 +16,15 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Picklists" default-menu-index="3" menu-image="/ssstatic/images/Picking.png">
 
     <subscreens default-item="FindPicklist"/>
+    <always-actions>
+        <!-- a picklist's record, its add and print screens and their transitions open for the user's own picklists only, by Find
+            Picklist's rule (template/shipment/Picklists.js); on Find Picklist itself workEffortId is a find field. Find Picklist
+            is told by its place in the path: its name elsewhere, as the extra path of a transition, opens nothing -->
+        <script><![CDATA[
+            const pathNames = Array.from(sri.getScreenUrlInfo().fullPathNameList || []).map(String)
+            if (pathNames[pathNames.indexOf('Picklist') + 1] !== 'FindPicklist')
+                ec.resource.script('component://mr-marble/template/shipment/Picklists.js').requirePicklists(workEffortId)
+        ]]></script>
+    </always-actions>
     <widgets><subscreens-panel id="PicklistPanel" type="tab"/></widgets>
 </screen>

@@ -333,6 +333,14 @@ along with this software (see the LICENSE.md file). If not, see
                         <form-single name="PackageInfo">
                             <field name="trackingStatus"><default-field title="Status"><display also-hidden="false"
                                     text="${trackingStatusEnum?.description||'N/A'}${packageRouteSeg.trackingSubStatus ? ' (' + packageRouteSeg.trackingSubStatus + ')' : ''}"/></default-field></field>
+                            <!-- a delivery recorded by hand (recordDelivery): when, who received it and the note given -->
+                            <field name="trackingStatusDate"><conditional-field title="Delivered"
+                                    condition="packageRouteSeg?.deliveryRecipientName || packageRouteSeg?.deliveryNote">
+                                <display also-hidden="false" text="${ec.l10n.format(packageRouteSeg.trackingStatusDate, null)}"/></conditional-field></field>
+                            <field name="deliveryRecipientName"><conditional-field title="Received by" condition="packageRouteSeg?.deliveryRecipientName">
+                                <display also-hidden="false" text="${packageRouteSeg.deliveryRecipientName}"/></conditional-field></field>
+                            <field name="deliveryNote"><conditional-field title="Delivery note" condition="packageRouteSeg?.deliveryNote">
+                                <display also-hidden="false" text="${packageRouteSeg.deliveryNote}"/></conditional-field></field>
                             <field name="boxWeight"><default-field title="Box"><display also-hidden="false" style="text-info"
                                     text="${shipmentBoxType?.description||'N/A'} - ${ec.l10n.format(shipmentPackage.weight, null)||'N/A'} ${weightUom?.description||''}"/></default-field></field>
                             <field name="trackingCode"><default-field title="Tracking"><display also-hidden="false"
@@ -371,6 +379,7 @@ along with this software (see the LICENSE.md file). If not, see
                                         text="${ec.l10n.format(packageRouteSeg?.returnEstimatedAmount, '#,##0.00')}"/></conditional-field></field>
                             <field-layout>
                                 <field-row><field-ref name="trackingStatus"/><field-ref name="boxWeight"/><field-ref name="trackingCode"/></field-row>
+                                <field-row><field-ref name="trackingStatusDate"/><field-ref name="deliveryRecipientName"/><field-ref name="deliveryNote"/></field-row>
                                 <field-row><field-ref name="trackingEta"/><field-ref name="trackingOrigEta"/><field-ref name="gatewayLabelId"/></field-row>
                                 <field-row><field-ref name="estimatedAmount"/><field-ref name="insuredAmount"/><field-ref name="insuranceAmount"/></field-row>
                                 <field-row><field-ref name="gatewayStatus"/><field-ref name="gatewayRefundStatus"/><field-ref name="gatewayRefundId"/></field-row>
