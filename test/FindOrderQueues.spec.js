@@ -235,6 +235,8 @@ feature("Find Order shows the queues with counts, the selection and a quick filt
         output.includes("ApproveSelected") && output.includes("CloseSelected")
         // a row is selected as its order part; the peek's key is the order
         output.includes(`'${ORDERS.placed}:01'`) && output.includes("'keyField':'orderId'")
+        // each New form carries a key of its own render (SHL-UI-004)
+        new Set(output.match(/'createFormKey':'[^']{24}'/g)).size == 3
     }
 })
 

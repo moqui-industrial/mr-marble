@@ -2,7 +2,8 @@
 // wiring is the logic: the Hold dialog holds through hold#Order with its type and reason (and a hold without a reason is
 // refused), the Release dialog releases that hold with its comment and the order is then approved; a row's entered price
 // takes its reason and the entry row adds a line at a price with its reason; Find Order's New dialogs make purpose-bound
-// orders (create#SalesOrder, create#Quote, create#PurchaseOrder; with a store and no seller, the store's organization). One
+// orders (create#SalesOrder, create#Quote, create#PurchaseOrder; with a store and no seller, the store's organization), and
+// one sent twice opens the first order, while one changed in between makes another (SHL-UI-004). One
 // html render of Order Detail (RecordPeek renders it in qvt) carries the header band, the keys of the actions, the open
 // hold, the lines' price source and the entry row, and no legacy Create Return on a sale part. The rules themselves (the
 // hold types' permissions, the organization, the price reason, the batch) are Mantle's and tested there.
@@ -33,12 +34,13 @@ const make = (entity, values) =>
             .call()
     )
 const one = (entity, conditions) => sys(() => ec.entity.find(entity).condition(conditions).useCache(false).one())
-// a post to a transition, with its messages and errors
+// a post to a transition, with its messages and errors and the order it opens
 function post(path, parameters) {
     const out = ec.screen.makeTest().rootScreen(webroot).render(path, parameters, "post")
     const result = {
         errors: Array.from(out.errorMessages || []).join(" | "),
-        messages: Array.from(ec.message.messages || []).join(" | ")
+        messages: Array.from(ec.message.messages || []).join(" | "),
+        orderId: (/[?&]orderId=([^&]+)/.exec(String(out.header("Location") || "")) || [])[1] || null
     }
     ec.message.clearAll()
     return result
@@ -253,32 +255,37 @@ feature("Find Order's New dialogs make a sales order, a quote and a purchase ord
     when() {
         const base = "apps/marble/Order/FindOrder/"
         const created = (path, name = path, fields = null) => {
-            const before = sys(() =>
+            const parameters = fields
+                ? Object.assign({customerPartyId: CUSTOMER, orderName: "ODASPEC " + name}, fields)
+                : {
+                      createFormKey: "ODASPEC" + path,
+                      vendorPartyId: path == "createPurchaseOrder" ? SUPPLIER : SELLER,
+                      customerPartyId: path == "createPurchaseOrder" ? SELLER : CUSTOMER,
+                      orderName: "ODASPEC " + name,
+                      priority: "2"
+                  }
+            const out = post(base + path, parameters)
+            // the same rendered form sent again, and the sales order's changed after going Back
+            const again = fields ? null : post(base + path, parameters)
+            const edited =
+                path == "createSalesOrder" && !fields ? post(base + path, Object.assign({}, parameters, {priority: "3"})) : null
+            const order = out.orderId ? one("mantle.order.OrderHeader", {orderId: out.orderId}) : null
+            const part = order ? one("mantle.order.OrderPart", {orderId: order.orderId, orderPartSeqId: "01"}) : null
+            const made = sys(() =>
                 ec.entity
                     .find("mantle.order.OrderHeader")
                     .condition("orderName", "ODASPEC " + name)
                     .count()
             )
-            const out = post(
-                base + path,
-                fields
-                    ? Object.assign({customerPartyId: CUSTOMER, orderName: "ODASPEC " + name}, fields)
-                    : {
-                          vendorPartyId: path == "createPurchaseOrder" ? SUPPLIER : SELLER,
-                          customerPartyId: path == "createPurchaseOrder" ? SELLER : CUSTOMER,
-                          orderName: "ODASPEC " + name,
-                          priority: "2"
-                      }
-            )
-            const order = sys(
-                () =>
-                    ec.entity
-                        .find("mantle.order.OrderHeader")
-                        .condition("orderName", "ODASPEC " + name)
-                        .list()[0]
-            )
-            const part = order ? one("mantle.order.OrderPart", {orderId: order.orderId, orderPartSeqId: "01"}) : null
-            return {out, before, purpose: order?.orderPurposeEnumId ?? null, status: order?.statusId ?? null, part}
+            return {
+                out,
+                again,
+                edited,
+                made,
+                purpose: order?.orderPurposeEnumId ?? null,
+                status: order?.statusId ?? null,
+                part
+            }
         }
         return {
             sales: created("createSalesOrder"),
@@ -294,6 +301,11 @@ feature("Find Order's New dialogs make a sales order, a quote and a purchase ord
         quote.out.errors == "" && quote.purpose == "OrpSalesQuote"
         purchase.out.errors == "" && purchase.status == "OrderOpen" && purchase.part.customerPartyId == SELLER
         purchase.part.vendorPartyId == SUPPLIER
+        // the form sent twice opens the first order; changed, it makes another
+        sales.again.errors == "" && sales.again.orderId == sales.out.orderId
+        quote.again.errors == "" && quote.again.orderId == quote.out.orderId && quote.made == 1
+        purchase.again.errors == "" && purchase.again.orderId == purchase.out.orderId && purchase.made == 1
+        sales.edited.errors == "" && sales.edited.orderId != null && sales.edited.orderId != sales.out.orderId && sales.made == 2
     }
 })
 
