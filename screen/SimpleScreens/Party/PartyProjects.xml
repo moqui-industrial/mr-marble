@@ -23,7 +23,11 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="addUserAssign">
         <actions><script><![CDATA[
             ec.service.sync().name('mantle.work.ProjectServices.get#ProjectAccess').parameters({workEffortId, need: 'manage'}).call()
-            if (!ec.message.hasError()) ec.service.sync().name('create#mantle.work.effort.WorkEffortParty').parameters(context).call()
+            // Mantle's add (an open project, one role of a kind at a time) starts the role now; its end is set after
+            const added = ec.message.hasError() ? null
+                : ec.service.sync().name('mantle.work.WorkEffortServices.add#WorkEffortParty').parameters(context).call()
+            if (added?.fromDate && thruDate && !ec.message.hasError()) ec.service.sync().name('update#mantle.work.effort.WorkEffortParty')
+                    .parameters({workEffortId, partyId, roleTypeId, fromDate: added.fromDate, thruDate}).call()
         ]]></script></actions>
         <default-response url="."/><error-response url="."/>
     </transition>
@@ -65,8 +69,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </drop-down>
                 </default-field></field>
 
-                <field name="fromDate" from="ec.user.nowTimestamp"><header-field show-order-by="true"/><default-field><date-time/></default-field></field>
-                <field name="thruDate"><header-field show-order-by="true"/><default-field><date-time/></default-field></field>
+                <field name="thruDate"><default-field title="Until"><date-time/></default-field></field>
 
                 <field name="expectationEnumId">
                     <default-field title="Expectation"><drop-down allow-empty="true"><entity-options key="${enumId}" text="${description}">

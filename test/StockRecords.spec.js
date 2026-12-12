@@ -568,9 +568,10 @@ feature("the selected counts, picklists and runs: own changed, another organizat
                     facilityId,
                     assetIds: [facilityId == FACILITY ? "SPEC_SR_A2" : "SPEC_SR_B1"]
                 }).physicalInventoryId
-            const load = facilityId =>
+            const load = (facilityId, ownerPartyId = null) =>
                 serve("mantle.work.ShipmentWorkServices.create#ShipmentLoadShip", {
                     facilityId,
+                    ownerPartyId,
                     workEffortName: "Spec load",
                     estimatedStartDate: ec.user.nowTimestamp
                 }).workEffortId
@@ -587,6 +588,9 @@ feature("the selected counts, picklists and runs: own changed, another organizat
                 heldLoad: load(FACILITY),
                 // another organization's facility, with a shipment of the user's organization on it
                 mixedLoad: load(OTHER_FACILITY),
+                // the user's organization's own, at another's facility; and one to close
+                ownedLoad: load(OTHER_FACILITY, ORG),
+                closeLoad: load(FACILITY),
                 legacy
             }
         })
@@ -640,7 +644,9 @@ feature("the selected counts, picklists and runs: own changed, another organizat
                 workEffortId_0: ids.otherLoad,
                 shipmentId_0: "SPEC_SR_MIXED"
             }),
-            ownSet: post("Shipping/Picklist/PicklistDetail/setStatusFromShipments", {workEffortId: ids.mixedLoad})
+            // seen by its shipment, changed only by who may change its facility's loads
+            mixedClose: post("Shipping/Picklist/PicklistDetail/closeShipmentLoadShip", {workEffortId: ids.mixedLoad}),
+            ownClose: post("Shipping/Picklist/PicklistDetail/closeShipmentLoadShip", {workEffortId: ids.closeLoad})
         }))
         // a user without SHIPMENT_LOAD_EDIT (Make's) is refused a picklist's start
         const nonHolder = asUser(MAKE, () =>
@@ -661,7 +667,8 @@ feature("the selected counts, picklists and runs: own changed, another organizat
             counts,
             loads,
             picklists,
-            listed: [ids.ownLoad, ids.otherLoad, ids.heldLoad, ids.mixedLoad].filter(id =>
+            closed: [ids.mixedLoad, ids.closeLoad].map(id => status("mantle.work.effort.WorkEffort", "workEffortId", id)),
+            listed: [ids.ownLoad, ids.otherLoad, ids.heldLoad, ids.mixedLoad, ids.ownedLoad].filter(id =>
                 picklists.find.output.includes("workEffortId=" + id)
             ),
             mixedShipment: one("mantle.shipment.Shipment", {shipmentId: "SPEC_SR_MIXED"}),
@@ -683,6 +690,7 @@ feature("the selected counts, picklists and runs: own changed, another organizat
         loads,
         picklists,
         listed,
+        closed,
         mixedShipment,
         nonHolder,
         runs,
@@ -701,15 +709,16 @@ feature("the selected counts, picklists and runs: own changed, another organizat
         loads.messages.includes(`Picklist ${ids.otherLoad} not started`)
         ownLoad == "WeInProgress" && otherLoad == "WeInPlanning"
         picklists.find.errors == "" && !picklists.find.output.includes("Error rendering")
-        listed.join() == [ids.ownLoad, ids.heldLoad, ids.mixedLoad].join()
-        picklists.find.output.includes("Planned 2") && picklists.find.output.includes("In progress 1")
+        listed.join() == [ids.ownLoad, ids.heldLoad, ids.mixedLoad, ids.ownedLoad].join()
+        picklists.find.output.includes("Planned 4") && picklists.find.output.includes("In progress 1")
         picklists.mixed.errors == "" && !picklists.mixed.output.includes("Error rendering")
         picklists.mixed.output.includes("SPEC_SR_MIXED")
         picklists.other.every(errors => errors.includes("Picklist not found"))
         picklists.otherClose.includes("Picklist not found") && picklists.otherRow.includes("Picklist not found")
         picklists.otherExtraPath.includes("Picklist not found")
         mixedShipment.shipWorkEffortId == ids.mixedLoad
-        picklists.ownSet == ""
+        picklists.mixedClose != "" && picklists.ownClose == ""
+        closed.join() == "WeInPlanning,WeCancelled"
         heldLoad == "WeInPlanning" &&
             (nonHolder.errors != "" || nonHolder.messages.includes(`Picklist ${ids.heldLoad} not started`))
         !!order && runs.errors == "" && runs.messages.includes(`Run ${order.workEffortId} cancelled`)

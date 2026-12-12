@@ -273,8 +273,7 @@ feature("Edit Party's Projects offers and changes only the projects the user man
                 ...act("apps/marble/Party/PartyProjects/addUserAssign", {
                     partyId: CLIENT,
                     workEffortId: PROJECT,
-                    roleTypeId: "Worker",
-                    fromDate: ec.user.nowTimestamp
+                    roleTypeId: "Worker"
                 }),
                 offered: sys(() =>
                     ec.resource.script("component://mr-marble/template/work/WorkScreens.js").managedProjectList()
