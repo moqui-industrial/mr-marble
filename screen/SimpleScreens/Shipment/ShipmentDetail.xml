@@ -44,9 +44,8 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/><error-response url="."/></transition>
     <transition name="packShipment"><service-call name="mantle.shipment.ShipmentServices.pack#Shipment"/>
         <default-response url="."/></transition>
-    <!-- Ship (MR-Upgrade §6.1, §6.8 A): a sales shipment through the Warehouse posting guard, which ships only when ready
-        and names each blocker (ShipmentShip.xml); an incoming shipment (the supplier's dispatch) and a transfer keep Mantle's
-        ship#Shipment, as ship#OutgoingShipment refuses them (transfers ship through Transfers) -->
+    <!-- Ship (MR-Upgrade §6.1, §6.8 A): sales readiness, supplier-return issuance and status checks, and incoming dispatches
+        through their respective Mantle services (ShipmentShip.xml). -->
     <transition-include name="shipShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
     <transition-include name="recordTracking" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
     <transition-include name="unshipShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
@@ -77,8 +76,9 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="mantle.shipment.ShipmentServices.receive#EntireShipment" in-map="{shipmentId:shipmentId}"/>
         </else></if>
     </actions><default-response url="."/></transition>
-    <!-- a transfer's legs (MR-Upgrade §6.8 C): send a line, ship, receive a line (template/shipment/ShipmentTransfer.xml) -->
+    <!-- a transfer's legs (MR-Upgrade §6.8 C): send a line (or move a subcontract dispatch's), ship, receive a line (template/shipment/ShipmentTransfer.xml) -->
     <transition-include name="sendTransferLine" location="component://mr-marble/template/shipment/ShipmentTransfer.xml"/>
+    <transition-include name="moveTransferLine" location="component://mr-marble/template/shipment/ShipmentTransfer.xml"/>
     <transition-include name="shipTransfer" location="component://mr-marble/template/shipment/ShipmentTransfer.xml"/>
     <transition-include name="receiveTransferLine" location="component://mr-marble/template/shipment/ShipmentTransfer.xml"/>
     <!-- Mantle's cancel#Shipment (template/shipment/ShipmentShip.xml): a shipped one only with SHIPMENT_UNSHIP -->
@@ -334,6 +334,7 @@ along with this software (see the LICENSE.md file). If not, see
             received, what is in transit and what is left to send) -->
         <set field="transferOpen" from="isTransfer &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId)"/>
         <set field="transferKey" from="'transfer-' + ec.user.randomString(24)"/>
+        <set field="subcontractDispatch" from="transferOpen &amp;&amp; !!shipment.subcontractWorkEffortId"/>
         <set field="transferLineList" from="[]"/>
         <set field="transferRejectionList" from="[]"/>
         <if condition="isTransfer">
@@ -860,9 +861,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- TODO: any changes for postalContactMechPurposeId should be done in actions finds and elsewhere too -->
                 <container><dynamic-dialog id="AddPostalInfoOrigin" button-text="Add Origin Address" transition="UpdateContactInfo" width="800"
                         parameter-map="{partyId:fromPartyId, postalContactMechPurposeId:'PostalShippingDest', shipmentId:shipmentId,
-                            shipmentRouteSegmentSeqId:firstRouteSegment.shipmentRouteSegmentSeqId, shipmentSetDest:'true'}"
+                            shipmentRouteSegmentSeqId:firstRouteSegment.shipmentRouteSegmentSeqId, shipmentSetOrigin:'true'}"
                         condition="allowUpdate"/></container>
-                <label text="No shipping address selected" style="text-danger" type="p" condition="!lastRouteSegment.destPostalContactMechId"/>
+                <label text="No shipping address selected" style="text-danger" type="p" condition="!firstRouteSegment.originPostalContactMechId"/>
                 <label text="No shipment method selected" style="text-warning" type="p" condition="!firstRouteSegment.shipmentMethodEnumId"/>
             </widgets></section>
             <section name="ShippedShippingOriginInfo" condition="curOriginPaInfo"><actions>

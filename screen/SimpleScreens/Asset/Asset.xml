@@ -15,9 +15,22 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-index="11" menu-image="/ssstatic/images/Asset.png">
     <subscreens default-item="FindSummary"/>
+    <always-actions>
+        <!-- an asset's record and tabs open only for a user who finds the asset (the app's entity filter: one of their
+            organizations', or one in their facilities); on the find screens assetId is a find field. The find screen is the one
+            opened, the first name below Asset: its name further on, after a transition, is the request's own text -->
+        <script><![CDATA[
+            const findScreens = ['FindSummary', 'FindAsset', 'SelectAsset']
+            const pathNames = Array.from(sri.getScreenUrlInfo().fullPathNameList || []).map(String)
+            const opened = pathNames.slice(pathNames.indexOf('Asset')).find(name => name !== 'Asset')
+            if (assetId && !findScreens.includes(opened)) {
+                asset = ec.entity.find('mantle.product.asset.Asset').condition('assetId', assetId).one()
+                if (!asset) throw Object.assign(new Error('Asset not found'), {moquiErrorKind: 'NotFound'})
+            }
+        ]]></script>
+    </always-actions>
     <actions>
-        <if condition="assetId">
-            <entity-find-one entity-name="mantle.product.asset.Asset" value-field="asset"/>
+        <if condition="asset?.productId">
             <entity-find-one entity-name="mantle.product.Product" value-field="product">
                 <field-map field-name="productId" from="asset.productId"/>
             </entity-find-one>

@@ -57,15 +57,6 @@ along with this software (see the LICENSE.md file). If not, see
                     <script>outList.push({value:pseudoProduct.productId, label:ec.resource.expand("ProductNameTemplate", "", pseudoProduct)})</script></if>
             </else></if>
 
-            <!-- if we have activeOrgId or filterOrgIds see if user has active org or user org filters -->
-            <set field="activeOrgId" from="ec.user.context?.activeOrgId"/>
-            <set field="filterOrgIds" from="ec.user.context?.filterOrgIds"/>
-            <set field="findFilters" from="ec.artifactExecution.getFindFiltersForUser('mantle.product.Product')"/>
-            <!-- every filter set of the user's authorization, in no set order: the organization set need not be the first
-                (MANTLE_PRIVATE_CONTACT and others beside it), so it is looked for among them all (SEC-DAT-86) -->
-            <set field="entityFilterSetIds" from="Array.from(findFilters || []).map(filter =&gt; filter.entityFilterSetId)"/>
-            <!-- <log level="warn" message="Doing product search with activeOrgId ${activeOrgId} filterOrgIds ${filterOrgIds} entityFilterSetId ${entityFilterSetId}"/> -->
-
             <script><![CDATA[
                 let termSb = '(' + elasticQueryAutoWildcard(term, false) + ')'
                 if (productFeatureIds) termSb += ' AND features.productFeatureId:(' + productFeatureIds.split(',').join(' OR ') + ')'
@@ -74,11 +65,11 @@ along with this software (see the LICENSE.md file). If not, see
                 if (productClassEnumId) termSb += ' AND productClassEnumId:' + productClassEnumId
                 if (assetTypeEnumId) termSb += ' AND assetTypeEnumId:' + assetTypeEnumId
                 if (assetClassEnumId) termSb += ' AND assetClassEnumId:' + assetClassEnumId
-                // the organization limit is a trusted filter, not query text a term could close and widen (SEC-DAT-81)
-                let ownerPartyIds = null
-                if (entityFilterSetIds.includes('MANTLE_USER_ORG')) ownerPartyIds = (filterOrgIds || []).slice()
-                else if (entityFilterSetIds.includes('MANTLE_ACTIVE_ORG') && activeOrgId) ownerPartyIds = [activeOrgId, '_NA_']
-                searchFilter = ownerPartyIds ? {field: {name: 'ownerPartyId', op: 'in', values: ownerPartyIds.length ? ownerPartyIds : ['_NONE_']}} : null
+                // the organizations a product find is held to (SearchScope.js) and shared products (_NA_), as a trusted filter,
+                // not query text a term could close and widen (SEC-DAT-81)
+                const orgIds = ec.resource.script('component://mr-mantle/service/mantle/search/SearchScope.js')
+                        .findOrganizations('mantle.product.Product')
+                searchFilter = orgIds ? {field: {name: 'ownerPartyId', op: 'in', values: orgIds.concat(['_NA_'])}} : null
             ]]></script>
             <!-- <log level="warn" message="Doing product search with queryString [${termSb.toString()}], indexName:${indexName}, documentType:${documentType}"/> -->
             <!--
@@ -98,7 +89,13 @@ along with this software (see the LICENSE.md file). If not, see
                         orderByFields:orderByFields, pageIndex:pageIndex, pageSize:(pageSize||20)}"/>
             <!-- <log level="warn" message="Got product search results: ${documentList}"/> -->
             <script>
-                for (const document of documentList) outList.push({value:document._id, label:ec.resource.expand("ProductNameTemplate", "", {productName:document.name,productId:document._id,pseudoId:document.pseudoId})})
+                // a product matched by its id or pseudoId is listed once: first on the first page, not again from the search
+                const exactId = outList[0]?.value
+                if (Number(pageIndex || 0) &gt; 0) outList = []
+                for (const document of documentList) {
+                    if (document._id === exactId) continue
+                    outList.push({value:document._id, label:ec.resource.expand("ProductNameTemplate", "", {productName:document.name,productId:document._id,pseudoId:document.pseudoId})})
+                }
                 if (pageIndex) ec.web.sendJsonResponse({options:outList, pageSize:documentListPageSize, count:documentListCount})
                 else ec.web.sendJsonResponse(outList)
             </script>

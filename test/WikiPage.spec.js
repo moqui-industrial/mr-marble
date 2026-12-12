@@ -155,6 +155,26 @@ feature("a markdown page reaches the terminal as a markdown node with its id and
     }
 })
 
+feature("creating a page with spaces redirects to its screen path", {
+    when() {
+        signIn(WORKER.toLowerCase())
+        const result = ec.screen.makeTest().rootScreen(webroot).render(
+            "apps/marble/Wiki/EditWikiPage/updatePage",
+            {wikiSpaceId: SPACE, parentPath: SPACE, isCreate: "true", wikiType: "md",
+                pageName: "Spec page with spaces", pageText: "Spec page text"},
+            "post"
+        )
+        const target = String(result.header("Location") || "")
+        const errors = Array.from(result.errorMessages || [])
+        ec.message.clearErrors()
+        return {target, errors}
+    },
+    then({target, errors}) {
+        errors.length == 0
+        target.includes(`/wiki/${SPACE}/Spec%20page%20with%20spaces`)
+    }
+})
+
 feature("Move or rename renames a page, Restore version writes an old text back", {
     when() {
         const versions = sys(() => {

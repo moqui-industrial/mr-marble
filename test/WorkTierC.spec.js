@@ -305,3 +305,28 @@ feature(
         }
     }
 )
+
+feature("a task rate saves only against a task in the chosen project", {
+    when() {
+        return asUser(WORK, () => {
+            const path = "apps/marble/HumanRes/EditRateAmounts/createRateAmount"
+            const rate = {
+                taskWorkEffortId: TASK,
+                ratePurposeEnumId: "RaprClient",
+                rateTypeEnumId: "RatpStandard",
+                rateAmount: "179.25",
+                rateCurrencyUomId: "USD"
+            }
+            const mismatched = act(path, {...rate, workEffortId: "WTSPEC2"})
+            const created = act(path, {...rate, workEffortId: PROJECT})
+            return {mismatched, created}
+        })
+    },
+    then({mismatched, created}) {
+        mismatched.errors.includes("Choose a task available in the selected project")
+        created.errors == ""
+        const row = one("mantle.humanres.rate.RateAmount", {workEffortId: TASK, ratePurposeEnumId: "RaprClient"})
+        String(row.rateAmount) == "179.25"
+        count("mantle.humanres.rate.RateAmount", {workEffortId: TASK, ratePurposeEnumId: "RaprClient"}) == 1
+    }
+})

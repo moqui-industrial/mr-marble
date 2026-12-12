@@ -203,6 +203,17 @@ function sellerOf(p) {
     return store?.organizationPartyId || null
 }
 
+// The operation key of a create: the form's key (createFormKey, one for each render) with the values posted, so the same form
+// sent again answers the first order, while one changed after going Back makes another; null with no form key (a script, an
+// old page), which always makes one
+function createKey(p, kind, fields) {
+    const renderKey = text(p.createFormKey)
+    if (!renderKey) return null
+    return ec.resource
+        .script("component://mr-marble/template/account/AccountQueues.js")
+        .rowOperationKey("oc:", renderKey, JSON.stringify(fields.map(field => text(p[field]))), kind)
+}
+
 // A sales order (create#SalesOrder, purpose OrpSalesOrder), its facility when one is chosen (update#SalesOrderFacility) and its
 // priority and delivery date (update#OrderPart)
 function salesOrder(p) {
@@ -212,9 +223,22 @@ function salesOrder(p) {
         productStoreId: text(p.productStoreId),
         otherPartyOrderId: text(p.otherPartyOrderId),
         orderName: text(p.orderName),
-        shipBeforeDate: p.shipBeforeDate || null
+        shipBeforeDate: p.shipBeforeDate || null,
+        operationKey: createKey(p, "salesOrder", [
+            "productStoreId",
+            "vendorPartyId",
+            "facilityId",
+            "customerPartyId",
+            "otherPartyOrderId",
+            "orderName",
+            "priority",
+            "shipBeforeDate",
+            "estimatedDeliveryDate"
+        ])
     })
     if (failed() || !created.orderId) return null
+    // the same form sent again: the first order as it is now, its facility and part fields written by the first
+    if (created.alreadyApplied) return created.orderId
     const part = ec.entity
         .find("mantle.order.OrderPart")
         .condition({orderId: created.orderId, orderPartSeqId: created.orderPartSeqId})
@@ -239,7 +263,15 @@ function quote(p) {
         productStoreId: text(p.productStoreId),
         otherPartyOrderId: text(p.otherPartyOrderId),
         orderName: text(p.orderName),
-        validThruDate: p.validThruDate || null
+        validThruDate: p.validThruDate || null,
+        operationKey: createKey(p, "quote", [
+            "productStoreId",
+            "vendorPartyId",
+            "customerPartyId",
+            "otherPartyOrderId",
+            "orderName",
+            "validThruDate"
+        ])
     })
     return failed() || !created.orderId ? null : created.orderId
 }
@@ -250,9 +282,19 @@ function purchaseOrder(p) {
         organizationPartyId: text(p.customerPartyId),
         vendorPartyId: text(p.vendorPartyId),
         facilityId: text(p.facilityId),
-        orderName: text(p.orderName)
+        orderName: text(p.orderName),
+        operationKey: createKey(p, "purchaseOrder", [
+            "vendorPartyId",
+            "customerPartyId",
+            "facilityId",
+            "orderName",
+            "shipBeforeDate",
+            "estimatedDeliveryDate"
+        ])
     })
     if (failed() || !created.orderId) return null
+    // the same form sent again: the first order as it is now, its dates written and its supplier warned of by the first
+    if (created.alreadyApplied) return created.orderId
     if (created.supplierResult === "Warn" && created.supplierMessage) ec.message.addMessage(created.supplierMessage, "warning")
     if (p.estimatedDeliveryDate) {
         service("mantle.order.PurchaseServices.update#PurchaseOrder", {
@@ -373,8 +415,15 @@ function act(operation, p) {
             "Order " + orderId + " is held for credit, not approved" + (out.message ? ": " + out.message : ""),
             "warning"
         )
+    else if (operation === "send") ec.message.addMessage("Order " + orderId + " sent " + out.message, "success")
     else if (out.message) ec.message.addMessage(out.message, "warning")
     return out
+}
+// Whom Send emails a purchase order to: the supplier's order addresses, else its primary ones, as send#PurchaseOrder does
+function sendRecipients(supplierPartyId) {
+    return ec.resource
+        .script("component://mr-mantle/service/mantle/order/PurchaseOrderDocuments.js")
+        .recipientsOf(supplierPartyId)
 }
 const place = p => act("place", p)
 const approve = p => act(p.uncomplete === "true" || p.uncomplete === true ? "uncomplete" : "approve", p)
@@ -731,6 +780,7 @@ function shipmentsOf(orderId) {
     SALES_PURPOSE,
     QUOTE_PURPOSE,
     formKey,
+    sendRecipients,
     kindOf,
     band,
     partAccess,

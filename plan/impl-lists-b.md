@@ -71,8 +71,8 @@ counts alike. Held bills and unassigned tasks are `EXISTS` subqueries (constant 
   `MANTLE_ACTIVE_ORG`, and `update#Asset` checks no Mantle permission, so a Stock user could change another
   organization's asset by posting its id. Find Asset has no selection actions and its queues no counts until the Stock
   record batch adds the scoping.
-- Ship and Receive All on Find Shipment call `ship#Shipment` and `receive#EntireShipment`, Shipment Detail's; they move
-  to WTS (`ship#OutgoingShipment`, `receive#ShipmentStock`) with the record screen (the receiving batch).
+- Done Dec 11, 2026: Ship and Receive All on Find Shipment use the record screen's services, by the shipment's type
+  (`template/shipment/ShipRoute.js`; `receive#ExpectedShipment` for a purchase receipt; a customer return on its page).
 - Find Task's own selection actions (Assign, Update) do not forget the queue counts (up to a minute old).
 - A payment's validate succeeds only with its payment methods reviewed (the lifecycle's rule); the spec's draft is
   reported either way. The posting paths are Mantle's and tested there.

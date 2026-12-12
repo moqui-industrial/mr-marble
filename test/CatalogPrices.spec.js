@@ -4,7 +4,8 @@
 // posted with a stale revision, changes two products' prices by a percent through a review that changes nothing until Apply,
 // then each row on its own, and activates a draft from Edit Product, rendered once in qvt with its header band, lifecycle,
 // actions and price lines; Find Product reads a product with no status past its sales discontinuation date as Discontinued.
-// The rules are Mantle's (mr-mantle test/product/ProductPricePolicy, ProductPriceLists,
+// The Audit log shows the prices' changes with their reasons, a supplier price's only to its readers, and a price's dialogs
+// start with no reason. The rules are Mantle's (mr-mantle test/product/ProductPricePolicy, ProductPriceLists,
 // ProductLifecycleMoves); this checks the screens' wiring. Artifact authorization is on for the user's requests.
 // Run: ./moq test mr-marble --spec CatalogPrices
 const webroot = "component://webroot/screen/webroot.xml"
@@ -13,7 +14,8 @@ const ORG = "SPEC_CP_ORG",
     P1 = "SPEC_CP_P1",
     P2 = "SPEC_CP_P2",
     DRAFT = "SPEC_CP_DRAFT",
-    OLD = "SPEC_CP_OLD"
+    OLD = "SPEC_CP_OLD",
+    SELLER = "SPEC_CP_SELLER"
 const since = "2000-01-01T00:00:00Z"
 const state = {}
 
@@ -110,23 +112,34 @@ spec({
                 ownerPartyId: ORG,
                 salesDiscontinuationDate: since
             })
-            make("mantle.party.Party", {partyId: SETUP, partyTypeEnumId: "PtyPerson"})
-            make("mantle.party.Person", {partyId: SETUP, firstName: "Spec", lastName: "Setup"})
-            make("moqui.security.UserAccount", {
-                userId: SETUP,
-                username: SETUP.toLowerCase(),
-                partyId: SETUP,
-                currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
-                passwordHashType: "SHA"
-            })
+            make("mantle.party.Party", {partyId: "SPEC_CP_SUPP", partyTypeEnumId: "PtyOrganization", ownerPartyId: ORG})
+            // the setup user, and one who reads sales prices and no supplier price
+            for (const userId of [SETUP, SELLER]) {
+                make("mantle.party.Party", {partyId: userId, partyTypeEnumId: "PtyPerson"})
+                make("mantle.party.Person", {partyId: userId, firstName: "Spec", lastName: userId})
+                make("moqui.security.UserAccount", {
+                    userId,
+                    username: userId.toLowerCase(),
+                    partyId: userId,
+                    currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+                    passwordHashType: "SHA"
+                })
+                make("mantle.party.PartyRelationship", {
+                    fromPartyId: userId,
+                    toPartyId: ORG,
+                    relationshipTypeEnumId: "PrtAgent",
+                    toRoleTypeId: "OrgInternal",
+                    fromDate: since
+                })
+            }
             make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpSetup", userId: SETUP, fromDate: since})
-            make("mantle.party.PartyRelationship", {
-                fromPartyId: SETUP,
-                toPartyId: ORG,
-                relationshipTypeEnumId: "PrtAgent",
-                toRoleTypeId: "OrgInternal",
+            make("moqui.security.UserGroup", {userGroupId: "SPEC_CP_PRICES", description: "Spec sales prices"})
+            make("moqui.security.UserGroupPermission", {
+                userGroupId: "SPEC_CP_PRICES",
+                userPermissionId: "PRICE_VIEW",
                 fromDate: since
             })
+            make("moqui.security.UserGroupMember", {userGroupId: "SPEC_CP_PRICES", userId: SELLER, fromDate: since})
         })
     }
 })
@@ -156,10 +169,84 @@ feature("a price changes from a date with its reason, and a correction posted wi
             const successor = rows("mantle.product.ProductPrice", {productId: P1}).find(
                 row => row.productPriceId !== productPriceId
             )
-            return {stale, afterStale, changed, old, successor, at}
+            // the product's Audit log: its prices' changes with their reasons, a supplier price's only with its view permission
+            system(() => {
+                make("mantle.product.ProductPrice", {
+                    productId: P1,
+                    vendorPartyId: "SPEC_CP_SUPP",
+                    customerPartyId: ORG,
+                    priceTypeEnumId: "PptList",
+                    pricePurposeEnumId: "PppPurchase",
+                    priceUomId: "USD",
+                    minQuantity: 1,
+                    price: 7,
+                    fromDate: since
+                })
+            })
+            const audit = ec.screen
+                .makeTest()
+                .rootScreen(webroot)
+                .renderMode("html")
+                .render("apps/marble/Catalog/Product/EditProduct/AuditLog", {productId: P1, lastStandalone: "true"}, null)
+            const auditErrors = Array.from(audit.errorMessages || []).join(" | ")
+            const auditRecords = () =>
+                system(() => ec.resource.script("component://mr-marble/template/product/ProductAudit.js").rows(P1)).map(
+                    row => row.recordText
+                )
+            const withSupplier = auditRecords()
+            // the new price is one row, its amount, dated in the user's zone
+            const successorLogs = system(() =>
+                ec.resource.script("component://mr-marble/template/product/ProductAudit.js").rows(P1)
+            ).filter(row => row.pkPrimaryValue === successor.productPriceId)
+            make("mantle.product.Product", {
+                productId: "SPEC_CP_OTHER",
+                productTypeEnumId: "PtAsset",
+                ownerPartyId: "ORG_ZIZI_RETAIL"
+            })
+            const otherAudit = ec.screen
+                .makeTest()
+                .rootScreen(webroot)
+                .renderMode("html")
+                .render(
+                    "apps/marble/Catalog/Product/EditProduct/AuditLog",
+                    {productId: "SPEC_CP_OTHER", lastStandalone: "true"},
+                    null
+                )
+            const otherAuditErrors = Array.from(otherAudit.errorMessages || []).join(" | ")
+            ec.message.clearErrors()
+            signIn(SELLER.toLowerCase())
+            const withoutSupplier = auditRecords()
+            signIn(SETUP.toLowerCase())
+            return {
+                stale,
+                afterStale,
+                changed,
+                old,
+                successor,
+                at,
+                auditErrors,
+                otherAuditErrors,
+                auditOutput: String(audit.output || ""),
+                withSupplier,
+                withoutSupplier,
+                successorLogs
+            }
         })
     },
-    then({stale, afterStale, changed, old, successor, at}) {
+    then({
+        stale,
+        afterStale,
+        changed,
+        old,
+        successor,
+        at,
+        auditErrors,
+        otherAuditErrors,
+        auditOutput,
+        withSupplier,
+        withoutSupplier,
+        successorLogs
+    }) {
         stale.includes("Price changed; reload")
         afterStale == "10"
         changed == ""
@@ -168,6 +255,12 @@ feature("a price changes from a date with its reason, and a correction posted wi
         Number(successor.fromDate) == at
         String(successor.price) == "12"
         successor.changeReason == "Supplier increase"
+        auditErrors == "" && auditOutput.includes("Supplier increase")
+        otherAuditErrors.includes("Product not found")
+        successorLogs.map(row => [row.changedFieldName, row.newText]) == [["price", "12"]]
+        successorLogs[0].changedText.match(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/) != null
+        withSupplier.some(text => text.startsWith("Supplier price"))
+        withoutSupplier.some(text => text.startsWith("Price")) && !withoutSupplier.some(text => text.startsWith("Supplier price"))
     }
 })
 
@@ -210,6 +303,18 @@ feature("a bulk price change is reviewed with nothing changed, then applied to e
 
 feature("Edit Product shows the header band, lifecycle, actions and price lines, and activates a draft", {
     when() {
+        // a price whose last change kept a reason, for the row's dialogs
+        make("mantle.product.ProductPrice", {
+            productId: DRAFT,
+            vendorPartyId: ORG,
+            priceTypeEnumId: "PptList",
+            pricePurposeEnumId: "PppPurchase",
+            priceUomId: "USD",
+            minQuantity: 1,
+            price: 30,
+            fromDate: since,
+            changeReason: "Spec stored reason"
+        })
         return asSetup(() => {
             const out = ec.screen
                 .makeTest()
@@ -241,6 +346,8 @@ feature("Edit Product shows the header band, lifecycle, actions and price lines,
         output.includes('data-shortcut="a"') || output.includes('shortcut="a"')
         output.includes("NewSalesPrice")
         output.includes("NewSupplierPriceDialog")
+        // the stored reason of the price's last change is not offered as the next change's
+        output.includes("ChangePrice_") && output.includes("EndPrice_") && !output.includes("Spec stored reason")
         activated == ""
         status == "PrdActive"
     }

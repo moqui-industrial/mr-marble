@@ -97,6 +97,7 @@ const SHIPMENTS = {
     old: ["SPEC_FWQ_SHP_OLD", "ShpTpSales", "ShipInput", ORG, CUSTOMER, {entryDate: at(-800)}],
     inSoon: ["SPEC_FWQ_SHP_IN_SOON", "ShpTpPurchase", "ShipShipped", SUPPLIER, ORG, {estimatedArrivalDate: at(2)}],
     inLater: ["SPEC_FWQ_SHP_IN_LATER", "ShpTpPurchase", "ShipShipped", SUPPLIER, ORG, {estimatedArrivalDate: at(30)}],
+    returned: ["SPEC_FWQ_SHP_RETURN", "ShpTpSalesReturn", "ShipShipped", CUSTOMER, ORG],
     otherOrg: ["SPEC_FWQ_SHP_OTHER", "ShpTpSales", "ShipInput", OTHER_ORG, CUSTOMER]
 }
 const SHIPMENT_IDS = Object.values(SHIPMENTS).map(row => row[0])
@@ -224,7 +225,7 @@ spec({
                 )
             )
             // a route segment, which Find Shipment's view joins
-            const incoming = shipmentTypeEnumId === "ShpTpPurchase"
+            const incoming = ["ShpTpPurchase", "ShpTpSalesReturn"].includes(shipmentTypeEnumId)
             make("mantle.shipment.ShipmentRouteSegment", {
                 shipmentId,
                 shipmentRouteSegmentSeqId: "01",
@@ -390,10 +391,19 @@ feature(
                     selectedShipmentIds: SHIPMENTS.inSoon[0],
                     selectedAction: "deliver"
                 })
-                return {output, cancel, deliver}
+                // by the record screen's services: a packed sales shipment only when ready, a return received on its page
+                const ship = act("apps/marble/Shipment/FindShipment/actOnSelected", {
+                    selectedShipmentIds: SHIPMENTS.ship[0],
+                    selectedAction: "ship"
+                })
+                const receive = act("apps/marble/Shipment/FindShipment/actOnSelected", {
+                    selectedShipmentIds: SHIPMENTS.returned[0],
+                    selectedAction: "receive"
+                })
+                return {output, cancel, deliver, ship, receive}
             })
         },
-        then({output, cancel, deliver}) {
+        then({output, cancel, deliver, ship, receive}) {
             // the organization's three to pick, not the other organization's; its shipment in the list, not the other's
             // the count alone, not the start of a larger one
             ;/To pick 3(?!\d)/.test(output)
@@ -408,6 +418,9 @@ feature(
             statusOf("mantle.shipment.Shipment", "shipmentId", SHIPMENTS.pick[0]) == "ShipCancelled"
             statusOf("mantle.shipment.Shipment", "shipmentId", SHIPMENTS.otherOrg[0]) == "ShipInput"
             deliver.messages.includes(`Shipment ${SHIPMENTS.inSoon[0]} not delivered: it is not an outgoing shipment`)
+            ship.messages.some(message => message.includes(SHIPMENTS.ship[0]) && message.includes("NO_PACKAGES"))
+            statusOf("mantle.shipment.Shipment", "shipmentId", SHIPMENTS.ship[0]) == "ShipPacked"
+            receive.messages.includes(`Shipment ${SHIPMENTS.returned[0]} not received: it is a return: receive it on its page`)
         }
     }
 )

@@ -3,12 +3,18 @@
 // - a MarbleErpStock user holds the selected assets on Find Asset: their own organization's is held, another organization's
 //   asset posted by hand is "not found" (MARBLE_USER_ORG's asset filter, by owner or facility) and unchanged; another party's
 //   stock and owner-less stock in the user's facility are found; the held asset's record renders once in qvt;
+// - a MarbleErpStock user lists and makes facilities of their organization, opens their own record, and gets "not found" for another
+//   organization's tab; a production run and an asset's tabs open in their own organization only;
 // - a MarbleErpMake user makes a BOM on Find BOMs, adds a component on Edit BOM, releases it, and makes a production order from
 //   it on Find Run, which Edit Run shows as a production order (rendered once in qvt); a legacy issue on it is refused, and
 //   its free material stock is the organization's own available stock;
 // - the picklist preview of Bulk Create Picklists names a held order with its reason (ORDER_HELD);
+// - Find Picklist lists and counts the user's picklists, one with no shipment yet and one elsewhere with a shipment of theirs
+//   among them, and another organization's is not listed, opened, printed or changed (template/shipment/Picklists.js);
 // - a pick line's row picks its own line with no scan (the scan row asks for one);
-// - Shipment Packages draws a package's details as a display form (label and value on a line), rendered once in tui;
+// - Shipment Packages draws a package's details as a display form (label and value on a line), with who received a package
+//   whose delivery was recorded by hand, rendered once in tui;
+// - Shipment Detail ships issued supplier returns and advances their return and item together;
 // - an asset pool and its store are written through Mantle's pool services, a store already in the pool refused by name.
 // The rules are Mantle's (mr-mantle test/shipment/StockStatus, test/work/ProductionOrders, the BOM and load specs).
 // Run: ./moq test mr-marble --spec StockRecords
@@ -82,7 +88,12 @@ function organization(partyId, facilityId) {
     make("mantle.party.Party", {partyId, partyTypeEnumId: "PtyOrganization"})
     make("mantle.party.Organization", {partyId, organizationName: "Spec " + partyId})
     make("mantle.party.PartyRole", {partyId, roleTypeId: "OrgInternal"})
-    make("mantle.facility.Facility", {facilityId, facilityTypeEnumId: "FcTpWarehouse", ownerPartyId: partyId})
+    make("mantle.facility.Facility", {
+        facilityId,
+        facilityName: "Stock fixture " + facilityId,
+        facilityTypeEnumId: "FcTpWarehouse",
+        ownerPartyId: partyId
+    })
     make("mantle.facility.FacilityLocation", {facilityId, locationSeqId: "PICK1", locationTypeEnumId: "FltPick"})
 }
 function user(partyId, userGroupId, organizationPartyId = ORG) {
@@ -231,6 +242,43 @@ feature("Find Asset holds the user's own asset and not another organization's; s
     }
 })
 
+feature("Stock finds and makes its own facilities and cannot open another organization's facility tab", {
+    when() {
+        return asUser(STOCK, () => {
+            const create = (facilityName, ownerPartyId) =>
+                post("Facility/FindFacility/createFacility", {
+                    facilityName,
+                    ownerPartyId,
+                    pseudoId: "SPEC_SR_NEW",
+                    facilityTypeEnumId: "FcTpWarehouse"
+                })
+            return {
+                ownerless: create("Spec made ownerless", ""),
+                foreign: create("Spec made foreign", OTHER),
+                refusedRows: rows("mantle.facility.Facility", {pseudoId: "SPEC_SR_NEW"}).length,
+                created: create("Spec made", ORG),
+                createdRow: one("mantle.facility.Facility", {pseudoId: "SPEC_SR_NEW"}),
+                list: render("Facility/FindFacility", {quickFilter: "Stock fixture"}, "qvt"),
+                own: render("Facility/EditFacility", {facilityId: FACILITY}, "qvt"),
+                other: render("Facility/EditFacilityLocations", {facilityId: OTHER_FACILITY}, "qvt")
+            }
+        })
+    },
+    then({ownerless, foreign, refusedRows, created, createdRow, list, own, other}) {
+        ownerless.includes("OWNER_REQUIRED")
+        foreign.includes("OWNER_UNAVAILABLE")
+        refusedRows == 0
+        created == "" && createdRow.ownerPartyId == ORG && createdRow.facilityName == "Spec made"
+        list.errors == ""
+        list.output.includes("Stock fixture " + FACILITY)
+        !list.output.includes("Stock fixture " + OTHER_FACILITY)
+        own.errors == ""
+        own.output.includes("Stock fixture " + FACILITY)
+        other.errors.includes("Facility not found")
+        !other.output.includes("PICK1")
+    }
+})
+
 feature("a BOM made, given a component and released becomes a production order on Find Run", {
     when() {
         return asUser(MAKE, () => {
@@ -281,6 +329,19 @@ feature("a BOM made, given a component and released becomes a production order o
             const view = run
                 ? render("Manufacturing/Run/EditRun", {workEffortId: run.workEffortId}, "qvt")
                 : {output: "", errors: ""}
+            // One Run list read includes a local legacy run and excludes an order from a different organization.
+            const ownLegacyRunName = "Scoped legacy production run " + run.workEffortId
+            make("mantle.work.effort.WorkEffort", {
+                workEffortTypeEnumId: "WetTask",
+                purposeEnumId: "WepProductionRun",
+                statusId: "WeInPlanning",
+                facilityId: OTHER_FACILITY,
+                workEffortName: ownLegacyRunName
+            })
+            const [scopedRunList, scopedRun] = asUser(OTHER_MAKE, () => [
+                render("Manufacturing/Run/FindRun", {quickFilter: run.workEffortId}, "qvt"),
+                render("Manufacturing/Run/EditRun", {workEffortId: run.workEffortId}, "html")
+            ])
             // the BOM's record, released, validated again: one qvt render with every check of the screen
             const bom = render("Manufacturing/Bom/EditBom", {productBomId, validateDraft: "Y"}, "qvt")
             return {
@@ -295,11 +356,30 @@ feature("a BOM made, given a component and released becomes a production order o
                 issuances,
                 materials,
                 view,
+                scopedRunList,
+                scopedRun,
+                ownLegacyRunName,
                 bom
             }
         })
     },
-    then({created, productBomId, added, released, ordered, run, lines, legacyIssue, issuances, materials, view, bom}) {
+    then({
+        created,
+        productBomId,
+        added,
+        released,
+        ordered,
+        run,
+        lines,
+        legacyIssue,
+        issuances,
+        materials,
+        view,
+        scopedRunList,
+        scopedRun,
+        ownLegacyRunName,
+        bom
+    }) {
         created == ""
         !!productBomId
         added == ""
@@ -314,6 +394,11 @@ feature("a BOM made, given a component and released becomes a production order o
         view.output.includes("Production order " + run?.workEffortId)
         view.output.includes("Stock spec " + RM)
         !view.output.includes("Error rendering")
+        scopedRunList.errors == ""
+        scopedRunList.output.includes(ownLegacyRunName)
+        !scopedRunList.output.includes(run.workEffortName)
+        // its record by id: not found, its name not shown
+        scopedRun.errors.includes("Production run not found") && !scopedRun.output.includes(run.workEffortName)
         bom.errors == ""
         bom.output.includes("BOM " + productBomId)
         bom.output.includes("Ready to release")
@@ -340,7 +425,7 @@ feature("the picklist preview names a held order with its reason", {
 
 // the terminal's asset calendar (AssetCalendar.xml events): a transition runs none of the screen's actions, so it finds the
 // asset as the user itself; another organization's asset answers no events, the user's own its event
-feature("the asset calendar's events answer the user's own asset and not another organization's", {
+feature("the asset's calendar, tabs and maintenance open for the user's own asset and not another organization's", {
     when() {
         system(() => {
             for (const assetId of ["SPEC_SR_A2", "SPEC_SR_B1"]) {
@@ -356,14 +441,45 @@ feature("the asset calendar's events answer the user's own asset and not another
                 make("mantle.work.effort.WorkEffortAssetAssign", {workEffortId, assetId, fromDate: since})
             }
         })
+        system(() => {
+            make("mantle.product.maintenance.AssetMaintenance", {
+                assetMaintenanceId: "SPEC_SR_B1_MT",
+                assetId: "SPEC_SR_B1",
+                comments: "As entered"
+            })
+        })
         return asUser(STOCK, () => ({
             own: render("Asset/Asset/AssetCalendar/events", {assetId: "SPEC_SR_A2"}, "html"),
-            other: render("Asset/Asset/AssetCalendar/events", {assetId: "SPEC_SR_B1"}, "html")
+            other: render("Asset/Asset/AssetCalendar/events", {assetId: "SPEC_SR_B1"}, "html"),
+            // the record's tabs that read by the asset's id: its movements, its holders
+            otherTabs: ["DetailHistory", "AssetParties", "MoveAsset"].map(
+                tab => render("Asset/Asset/" + tab, {assetId: "SPEC_SR_B1"}, "html").errors
+            ),
+            // a find screen's name after a transition does not pass for the find screen
+            otherExtraPath: post("Asset/Asset/AssetDetail/updateMetadata/FindAsset", {
+                assetId: "SPEC_SR_B1",
+                assetName: "Renamed by another"
+            }),
+            ownTab: render("Asset/Asset/MoveAsset", {assetId: "SPEC_SR_A2"}, "html"),
+            // another asset's maintenance posted under the user's own asset
+            otherMaintenance: post("Asset/Asset/AssetMaintenance/EditAssetMaintenance/updateAssetMaintenance", {
+                assetId: "SPEC_SR_A2",
+                assetMaintenanceId: "SPEC_SR_B1_MT",
+                comments: "Changed"
+            }),
+            // on Find Asset the id is a find field, a part of one too
+            find: render("Asset/Asset/FindAsset", {assetId: "SPEC_SR_A", assetId_op: "contains"}, "html")
         }))
     },
-    then({own, other}) {
+    then({own, other, otherTabs, otherExtraPath, ownTab, otherMaintenance, find}) {
         own.output.includes("Spec booking SPEC_SR_A2")
-        JSON.parse(other.output).events.length == 0
+        other.errors.includes("Asset not found") && !other.output.includes("Spec booking")
+        otherTabs.every(errors => errors.includes("Asset not found"))
+        otherExtraPath.includes("Asset not found")
+        ownTab.errors == "" && ownTab.output.includes("Move Asset SPEC_SR_A2")
+        otherMaintenance.includes("Maintenance not found")
+        one("mantle.product.maintenance.AssetMaintenance", {assetMaintenanceId: "SPEC_SR_B1_MT"}).comments == "As entered"
+        find.errors == ""
     }
 })
 
@@ -452,9 +568,10 @@ feature("the selected counts, picklists and runs: own changed, another organizat
                     facilityId,
                     assetIds: [facilityId == FACILITY ? "SPEC_SR_A2" : "SPEC_SR_B1"]
                 }).physicalInventoryId
-            const load = facilityId =>
+            const load = (facilityId, ownerPartyId = null) =>
                 serve("mantle.work.ShipmentWorkServices.create#ShipmentLoadShip", {
                     facilityId,
+                    ownerPartyId,
                     workEffortName: "Spec load",
                     estimatedStartDate: ec.user.nowTimestamp
                 }).workEffortId
@@ -469,8 +586,26 @@ feature("the selected counts, picklists and runs: own changed, another organizat
                 ownLoad: load(FACILITY),
                 otherLoad: load(OTHER_FACILITY),
                 heldLoad: load(FACILITY),
+                // another organization's facility, with a shipment of the user's organization on it
+                mixedLoad: load(OTHER_FACILITY),
+                // the user's organization's own, at another's facility; and one to close
+                ownedLoad: load(OTHER_FACILITY, ORG),
+                closeLoad: load(FACILITY),
                 legacy
             }
+        })
+        make("mantle.shipment.Shipment", {
+            shipmentId: "SPEC_SR_MIXED",
+            shipmentTypeEnumId: "ShpTpSales",
+            statusId: "ShipScheduled",
+            fromPartyId: ORG,
+            toPartyId: "SPEC_SR_CUST",
+            shipWorkEffortId: ids.mixedLoad
+        })
+        make("mantle.shipment.ShipmentRouteSegment", {
+            shipmentId: "SPEC_SR_MIXED",
+            shipmentRouteSegmentSeqId: "01",
+            originFacilityId: FACILITY
         })
         // the production order the BOM feature above made from FIN's BOM, not any run with a BOM id (another feature's run names
         // an unreleased SPEC_SR_ANY, which reads as legacy, and in a full run the rows come in another order)
@@ -490,6 +625,29 @@ feature("the selected counts, picklists and runs: own changed, another organizat
                 selectedAction: "start"
             })
         )
+        // the picklists the user sees (STK-UI-012, STK-UI-013): the list and its queue counts, a picklist with no shipment among
+        // them; and by id, on its screens (the print's too) and their transitions, a row's id of a list posted whole too
+        const picklists = asUser(STOCK, () => ({
+            find: render("Shipping/Picklist/FindPicklist", {quickFilter: "Spec load"}, "html"),
+            mixed: render("Shipping/Picklist/PicklistDetail", {workEffortId: ids.mixedLoad}, "html"),
+            other: ["PicklistDetail", "AddShipment", "ShipmentLoadPick"].map(
+                name => render("Shipping/Picklist/" + name, {workEffortId: ids.otherLoad}, "html").errors
+            ),
+            otherClose: post("Shipping/Picklist/PicklistDetail/closeShipmentLoadShip", {workEffortId: ids.otherLoad}),
+            // the find screen's name after the transition does not pass for the find screen
+            otherExtraPath: post("Shipping/Picklist/PicklistDetail/closeShipmentLoadShip/FindPicklist", {
+                workEffortId: ids.otherLoad
+            }),
+            otherRow: post("Shipping/Picklist/AddShipment/addShipmentToLoad", {
+                _isMulti: "true",
+                workEffortId: ids.heldLoad,
+                workEffortId_0: ids.otherLoad,
+                shipmentId_0: "SPEC_SR_MIXED"
+            }),
+            // seen by its shipment, changed only by who may change its facility's loads
+            mixedClose: post("Shipping/Picklist/PicklistDetail/closeShipmentLoadShip", {workEffortId: ids.mixedLoad}),
+            ownClose: post("Shipping/Picklist/PicklistDetail/closeShipmentLoadShip", {workEffortId: ids.closeLoad})
+        }))
         // a user without SHIPMENT_LOAD_EDIT (Make's) is refused a picklist's start
         const nonHolder = asUser(MAKE, () =>
             selected("Shipping/Picklist/FindPicklist/actOnSelected", {selectedPicklistIds: ids.heldLoad, selectedAction: "start"})
@@ -508,6 +666,12 @@ feature("the selected counts, picklists and runs: own changed, another organizat
             order,
             counts,
             loads,
+            picklists,
+            closed: [ids.mixedLoad, ids.closeLoad].map(id => status("mantle.work.effort.WorkEffort", "workEffortId", id)),
+            listed: [ids.ownLoad, ids.otherLoad, ids.heldLoad, ids.mixedLoad, ids.ownedLoad].filter(id =>
+                picklists.find.output.includes("workEffortId=" + id)
+            ),
+            mixedShipment: one("mantle.shipment.Shipment", {shipmentId: "SPEC_SR_MIXED"}),
             nonHolder,
             runs,
             ownCount: status("mantle.product.asset.PhysicalInventory", "physicalInventoryId", ids.ownCount),
@@ -524,6 +688,10 @@ feature("the selected counts, picklists and runs: own changed, another organizat
         order,
         counts,
         loads,
+        picklists,
+        listed,
+        closed,
+        mixedShipment,
         nonHolder,
         runs,
         ownCount,
@@ -540,11 +708,108 @@ feature("the selected counts, picklists and runs: own changed, another organizat
         loads.errors == "" && loads.messages.includes(`Picklist ${ids.ownLoad} started`)
         loads.messages.includes(`Picklist ${ids.otherLoad} not started`)
         ownLoad == "WeInProgress" && otherLoad == "WeInPlanning"
+        picklists.find.errors == "" && !picklists.find.output.includes("Error rendering")
+        listed.join() == [ids.ownLoad, ids.heldLoad, ids.mixedLoad, ids.ownedLoad].join()
+        picklists.find.output.includes("Planned 4") && picklists.find.output.includes("In progress 1")
+        picklists.mixed.errors == "" && !picklists.mixed.output.includes("Error rendering")
+        picklists.mixed.output.includes("SPEC_SR_MIXED")
+        picklists.other.every(errors => errors.includes("Picklist not found"))
+        picklists.otherClose.includes("Picklist not found") && picklists.otherRow.includes("Picklist not found")
+        picklists.otherExtraPath.includes("Picklist not found")
+        mixedShipment.shipWorkEffortId == ids.mixedLoad
+        picklists.mixedClose != "" && picklists.ownClose == ""
+        closed.join() == "WeInPlanning,WeCancelled"
         heldLoad == "WeInPlanning" &&
             (nonHolder.errors != "" || nonHolder.messages.includes(`Picklist ${ids.heldLoad} not started`))
         !!order && runs.errors == "" && runs.messages.includes(`Run ${order.workEffortId} cancelled`)
         runs.messages.includes(`Run ${ids.legacy} not cancelled: a legacy run`)
         orderStatus == "WeCancelled" && legacyStatus == "WeInPlanning"
+    }
+})
+
+feature("Set Shipped advances a supplier return after its stock was issued and keeps the entered date", {
+    when() {
+        const returnId = "SPEC_SR_RETURN",
+            shipmentId = "SPEC_SR_RETURN_SHIP",
+            shipmentItemSourceId = "SPEC_SR_RETURN_SRC"
+        const returnItemSeqId = "01",
+            actualStartDate = "2025-01-15T12:00:00Z"
+        make("mantle.order.return.ReturnHeader", {
+            returnId,
+            statusId: "ReturnApproved",
+            customerPartyId: ORG,
+            vendorPartyId: "SPEC_SR_CUST",
+            facilityId: FACILITY,
+            currencyUomId: "USD"
+        })
+        make("mantle.order.return.ReturnItem", {
+            returnId,
+            returnItemSeqId,
+            statusId: "ReturnApproved",
+            productId: RM,
+            returnQuantity: 1
+        })
+        make("mantle.shipment.Shipment", {
+            shipmentId,
+            shipmentTypeEnumId: "ShpTpPurchaseReturn",
+            statusId: "ShipPacked",
+            fromPartyId: ORG,
+            toPartyId: "SPEC_SR_CUST"
+        })
+        make("mantle.shipment.ShipmentRouteSegment", {shipmentId, shipmentRouteSegmentSeqId: "01", originFacilityId: FACILITY})
+        make("mantle.shipment.ShipmentItem", {shipmentId, productId: RM, quantity: 1})
+        make("mantle.shipment.ShipmentItemSource", {
+            shipmentItemSourceId,
+            shipmentId,
+            productId: RM,
+            returnId,
+            returnItemSeqId,
+            quantity: 1
+        })
+        const ship = () =>
+            asUser(STOCK, () =>
+                post("Shipment/ShipmentDetail/shipShipment", {
+                    shipmentId,
+                    actualStartDate,
+                    operationKey: "spec-sr-ship-return"
+                })
+            )
+        const beforeIssue = ship()
+        const beforeShipment = one("mantle.shipment.Shipment", {shipmentId})
+        system(() =>
+            ec.entity
+                .makeValue("mantle.product.issuance.AssetIssuance")
+                .setAll({
+                    assetIssuanceId: "SPEC_SR_RETURN_ISS",
+                    assetId: "SPEC_SR_A2",
+                    productId: RM,
+                    shipmentId,
+                    shipmentItemSourceId,
+                    returnId,
+                    returnItemSeqId,
+                    facilityId: FACILITY,
+                    quantity: 1
+                })
+                .create()
+        )
+        const shipped = ship(),
+            repeat = ship()
+        return {
+            beforeIssue,
+            beforeStatus: beforeShipment.statusId,
+            shipped,
+            repeat,
+            shipment: one("mantle.shipment.Shipment", {shipmentId}),
+            header: one("mantle.order.return.ReturnHeader", {returnId}),
+            line: one("mantle.order.return.ReturnItem", {returnId, returnItemSeqId}),
+            route: one("mantle.shipment.ShipmentRouteSegment", {shipmentId, shipmentRouteSegmentSeqId: "01"})
+        }
+    },
+    then({beforeIssue, beforeStatus, shipped, repeat, shipment, header, line, route}) {
+        beforeIssue.includes("OUTSTANDING") && beforeStatus == "ShipPacked"
+        shipped == "" && repeat == ""
+        shipment.statusId == "ShipShipped" && header.statusId == "ReturnShipped" && line.statusId == "ReturnShipped"
+        ec.l10n.format(route.actualStartDate, "yyyy-MM-dd HH:mm:ss", null, "UTC") == "2025-01-15 12:00:00"
     }
 })
 
@@ -595,7 +860,20 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
                 shipmentId: "SPEC_SR_OUT",
                 shipmentPackageSeqId: "01",
                 shipmentRouteSegmentSeqId: "01",
-                trackingCode: "SPECTRACK1"
+                trackingCode: "SPECTRACK1",
+                // as record#PackageDelivery keeps a delivery recorded by hand (StockTierC)
+                trackingStatusEnumId: "ShTsDelivered",
+                trackingStatusDate: "2025-01-15T12:00:00Z",
+                deliveryRecipientName: "Spec dock clerk",
+                deliveryNote: "Signed slip on file"
+            })
+            // a package with no delivery recorded
+            make("mantle.shipment.ShipmentPackage", {shipmentId: "SPEC_SR_OUT", shipmentPackageSeqId: "02"})
+            make("mantle.shipment.ShipmentPackageRouteSeg", {
+                shipmentId: "SPEC_SR_OUT",
+                shipmentPackageSeqId: "02",
+                shipmentRouteSegmentSeqId: "01",
+                trackingCode: "SPECTRACK2"
             })
         })
         return asUser(STOCK, () => {
@@ -641,6 +919,10 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
         scanPick.includes("Scan the product to pick")
         // the Packages tab's package details: label and value on a line, three a row (round 2's validation)
         packages.errors == "" && packages.output.includes("PackageInfo") && packages.output.includes("SPECTRACK1")
+        // who received the package whose delivery was recorded by hand, when and the note; nothing on the other package
+        packages.output.includes("Spec dock clerk") && packages.output.includes("Signed slip on file")
+        packages.output.includes("2025-01-15")
+        packages.output.includes("SPECTRACK2") && packages.output.split("Received by").length == 2
         errors == ""
         output.includes("Lines 1")
         output.includes("Stock spec " + FIN)
@@ -806,6 +1088,10 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 update: post("Manufacturing/Run/EditRun/updateRun", {
                     workEffortId: run.workEffortId,
                     workEffortName: "Renamed elsewhere"
+                }),
+                extraPath: post("Manufacturing/Run/EditRun/updateRun/FindRun", {
+                    workEffortId: run.workEffortId,
+                    workEffortName: "Renamed elsewhere"
                 })
             }))
             return {
@@ -861,7 +1147,8 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
         started.includes("LEGACY_RUN") && statusId == run.statusId
         legacyKind == false && linedKind == true
         linedLegacyEdit.includes("PRODUCTION_ORDER") && linedName == "Spec lined work order"
-        outsider.equipment != "" && outsider.update.includes("RECORD_UNAVAILABLE")
+        outsider.equipment.includes("Production run not found") && outsider.update.includes("Production run not found")
+        outsider.extraPath.includes("Production run not found")
         renamed == "" && moved.includes("FIELD_FIXED") && bomSet.includes("FIELD_FIXED")
         after.workEffortName == "Spec legacy line run renamed" && after.facilityId == FACILITY && after.productBomId == null
     }

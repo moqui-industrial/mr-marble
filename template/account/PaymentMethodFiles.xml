@@ -19,7 +19,8 @@ along with this software (see the LICENSE.md file). If not, see
     in, bank or accounting read authority); and finds the file types (allMethodFileTypeList). Party's screen requires the
     payment method; Bank Files without one is its choice of bank accounts, where a file's action is refused by fileOf
     (BANK_FILE_UNAVAILABLE) and the list finds no file. A file's own actions (send, cancel, download) need a payment run
-    approver's authority (fileOf: check#BankAccess runApprove) and only a file of the payment method. Setup is denied both
+    approver's authority (fileOf: check#BankAccess runApprove) and only a file of the payment method; they and the
+    generation show only to one (canActOnFiles, set in the screen's always-actions). Setup is denied both
     screens (MarbleBankFiles, data/ZmeMarbleErpSetupPermissionData.xml). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
     <transition name="findPayment"><default-response url="//${appRoot}/Accounting/Payment/FindPayment"/></transition>
@@ -49,7 +50,7 @@ along with this software (see the LICENSE.md file). If not, see
         <section name="PaymentMethodFilesSection"><actions>
             <entity-find-one entity-name="mantle.account.method.BankAccount" value-field="bankAccount"/>
         </actions><widgets>
-            <section name="GenerateNachaSection" condition="bankAccount?.nachaImmedDest"><widgets>
+            <section name="GenerateNachaSection" condition="canActOnFiles &amp;&amp; bankAccount?.nachaImmedDest"><widgets>
                 <container-dialog id="GenerateNachaFileDialog" button-text="Generate NACHA File">
                     <form-single name="GenerateNachaFile" transition="generateNachaFile">
                         <field name="paymentMethodId"><default-field><hidden/></default-field></field>
@@ -77,7 +78,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
             </widgets></section>
-            <section name="GeneratePosPaySection" condition="bankAccount?.posPayFormatEnumId"><widgets>
+            <section name="GeneratePosPaySection" condition="canActOnFiles &amp;&amp; bankAccount?.posPayFormatEnumId"><widgets>
                 <container-dialog id="GeneratePosPayFileDialog" button-text="Generate Pos. Pay File">
                     <form-single name="GeneratePosPayFile" transition="generatePosPayFile">
                         <field name="paymentMethodId"><default-field><hidden/></default-field></field>
@@ -132,12 +133,12 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="isCancelled">
                     <conditional-field condition="isCancelled != 'Y'">
                         <link url="cancelFile" text="Cancel" parameter-map="{paymentMethodFileId:paymentMethodFileId, partyId:partyId}"
-                                confirmation="Remove all payments from this file and cancel?" btn-type="danger"/>
+                                confirmation="Remove all payments from this file and cancel?" btn-type="danger" condition="canActOnFiles"/>
                     </conditional-field>
                     <default-field title=""><display text="Cancelled"/></default-field>
                 </field>
                 <field name="messages">
-                    <conditional-field condition="canSendSystemMessage &amp;&amp; isCancelled != 'Y'">
+                    <conditional-field condition="canActOnFiles &amp;&amp; canSendSystemMessage &amp;&amp; isCancelled != 'Y'">
                         <link url="sendSystemMessage" text="Send to Bank" parameter-map="{paymentMethodFileId:paymentMethodFileId}"/>
                     </conditional-field>
                     <conditional-field condition="(existingMessageList?.length > 0)">
@@ -145,7 +146,8 @@ along with this software (see the LICENSE.md file). If not, see
                     </conditional-field>
                 </field>
                 <field name="downloadButton"><header-field title="Find"><submit/></header-field>
-                    <default-field title=""><link url="downloadFileText" text="Download File ${paymentMethodFileId}"/></default-field></field>
+                    <default-field title=""><link url="downloadFileText" text="Download File ${paymentMethodFileId}"
+                            condition="canActOnFiles"/></default-field></field>
             </form-list>
         </widgets></section>
     </widgets>

@@ -60,7 +60,10 @@ along with this software (see the LICENSE.md file). If not, see
             <script><![CDATA[
                 for (const row of Array.from(labeled?.result?.packages || [])) {
                     const label = `Package ${row.shipmentPackageSeqId}`
-                    if (row.state === 'done' || row.state === 'skipped') ec.message.addMessage(`${label}: label ${row.trackingCode || ''}`.trim(), 'success')
+                    if (row.reasonCode === 'LABEL_EXISTS') ec.message.addMessage(`${label}: it has its label already`, 'info')
+                    else if (row.state === 'done' || row.state === 'skipped') ec.message.addMessage(`${label}: label ${row.trackingCode || ''}`.trim(), 'success')
+                    else if (row.reasonCode === 'SEND_AGAIN_REQUIRED')
+                        ec.message.addMessage(`${label}: an earlier request got no answer and its gateway cannot be asked; Send Again, on the shipment's Packages, sends it again`, 'warning')
                     else if (row.state === 'unknown' || row.state === 'pending')
                         ec.message.addMessage(`${label}: no answer yet (${row.reasonCode || row.state}); asked again before any new label is bought`, 'warning')
                     else ec.message.addMessage(`${label}: ${row.reasonCode || ''} ${row.message || ''}`.trim(), 'warning')
@@ -133,8 +136,8 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the return labels of the whole shipment, every package's at once (request#PackageLabels with returnLabels Y and no
             package), on a packed outgoing shipment whose labels are bought and a package of which has no return label -->
         <section name="ReturnLabelsSection"><actions>
-            <set field="returnLabelsMissing" from="Array.from(packageRouteSegList || []).some(row =&gt; (row.gatewayLabelId || row.labelUrl || row.trackingCode)
-                    &amp;&amp; !(row.returnTrackingCode || row.returnGatewayLabelId || row.returnLabelUrl))"/>
+            <set field="returnLabelsMissing" from="Array.from(packageRouteSegList || []).some(row =&gt; !row.gatewayRefundStatus
+                    &amp;&amp; (row.gatewayLabelId || row.labelUrl || row.trackingCode) &amp;&amp; !(row.returnTrackingCode || row.returnGatewayLabelId || row.returnLabelUrl))"/>
             <set field="returnLabelKey" from="'retlabels-' + ec.user.randomString(24)"/>
         </actions><widgets>
             <container-dialog id="ReturnLabelsDialog" button-text="Return Labels"

@@ -53,5 +53,7 @@ feature("Purchase quick create resolves warehouse choices for its customer organ
         status == 200 && errors == ""
         output.includes('"optionsUrl":"/apps/marble/QuickCreate/NewPurchaseOrder/getWhFacilitiesByOwner"')
         output.includes('"dependsOn":{"customerPartyId":"customerPartyId"}')
+        // the key of the form it extends, so one sent twice opens the first order (SHL-UI-004)
+        /"name":"createFormKey".{0,80}"value":"[^"]{24}"/.test(output)
     }
 })

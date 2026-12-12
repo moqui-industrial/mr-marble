@@ -16,9 +16,19 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-index="10" menu-image="/ssstatic/images/Facility.png">
 
     <subscreens default-item="FindFacility"/>
-    <actions>
-        <entity-find-one entity-name="mantle.facility.Facility" value-field="facility"/>
-    </actions>
+    <always-actions>
+        <!-- The record and its tabs share the same organization scope. -->
+        <script><![CDATA[
+            const recordId = facilityId || facilityId_0
+            if (recordId) {
+                const facilityScope = ec.resource.script('component://mr-mantle/service/mantle/facility/FacilityScope.js')
+                const scope = facilityScope.scope()
+                facility = ec.entity.find('mantle.facility.Facility').condition('facilityId', recordId).one()
+                if (!facility || (!scope.allOrganizations && !facilityScope.ownsFacility(scope, facility)))
+                    throw Object.assign(new Error('Facility not found'), {moquiErrorKind: 'NotFound'})
+            }
+        ]]></script>
+    </always-actions>
     <widgets>
         <!-- the record for the shell, here so that each of the record's tabs has it -->
         <section name="RecordContext" condition="facility"><widgets>

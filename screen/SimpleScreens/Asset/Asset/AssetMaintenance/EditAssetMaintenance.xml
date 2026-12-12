@@ -18,6 +18,16 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="assetId" required="true"/>
     <parameter name="assetMaintenanceId" required="true"/>
 
+    <always-actions>
+        <!-- the maintenance is the asset's, and the asset one the user finds: an id of another asset's is not changed or shown -->
+        <script><![CDATA[
+            const ownMaintenance = ec.entity.find('mantle.product.maintenance.AssetMaintenance').condition('assetMaintenanceId', assetMaintenanceId).one()
+            if (!ownMaintenance || (assetId && ownMaintenance.assetId !== assetId) ||
+                    !ec.entity.find('mantle.product.asset.Asset').condition('assetId', ownMaintenance.assetId).one())
+                throw Object.assign(new Error('Maintenance not found'), {moquiErrorKind: 'NotFound'})
+        ]]></script>
+    </always-actions>
+
     <transition name="updateAssetMaintenance"><service-call name="update#mantle.product.maintenance.AssetMaintenance"/>
         <default-response url="."/></transition>
 

@@ -48,11 +48,28 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
+    <!-- A new payment by hand, of Find Payment, Bulk Checks and the two quick creates: for a holder of PAYMENT_EDIT (or a
+        system administrator), which Mantle's create#Payment, called by its orders, returns and portals too, does not ask -->
+    <transition name="createPayment">
+        <actions>
+            <if condition="!ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js').has('PAYMENT_EDIT')">
+                <return error="true" message="PERMISSION_DENIED: Payment edit authority is required"/></if>
+            <service-call name="mantle.account.PaymentServices.create#Payment" in-map="ec.web.parameters" out-map="context"/>
+        </actions>
+        <default-response url="//${appRoot}/Accounting/Payment/EditPayment"/>
+        <error-response url="."/>
+    </transition>
     <!-- NOTE: getOrgGlAccountList deprecated, use getGlAccountList with organizationPartyId parameter -->
+    <!-- The accounts by id, code (as shown, with the mask's separators) or name. With onlyPostingAllowed and an organization,
+        those a posting of it may use on the date, as Mantle's save checks them (PostingAccounts.js): asOfDate, the milliseconds
+        of the entry's own date, else now. currentGlAccountId is the value a field holds already, whose label is answered
+        even when the account may no longer be chosen. -->
     <transition name="getGlAccountListPaginated">
         <parameter name="organizationPartyId"/>
         <parameter name="invoiceId"/>
         <parameter name="onlyPostingAllowed"/>
+        <parameter name="asOfDate"/>
+        <parameter name="currentGlAccountId"/>
         <parameter name="pageIndex"/>
         <parameter name="pageSize"/>
         <parameter name="term"/>
@@ -88,14 +105,23 @@ along with this software (see the LICENSE.md file). If not, see
                 </if>
             </if>
 
+            <set field="postingAccounts" from="onlyPostingAllowed == 'true' &amp;&amp; organizationPartyId
+                ? ec.resource.script('component://mr-marble/template/account/PostingAccounts.js') : null"/>
+            <set field="postingDate" from="postingAccounts?.dateOf(asOfDate)"/>
             <entity-find-one entity-name="mantle.ledger.account.GlAccount" value-field="glAccount" cache="true">
                 <field-map field-name="glAccountId" from="term"/></entity-find-one>
             <if condition="glAccount"><then>
-                <set field="glaList" from="[glAccount]"/>
+                <set field="glaList" from="!postingAccounts || term == currentGlAccountId ||
+                    postingAccounts.usable(organizationPartyId, glAccount, postingDate) ? [glAccount] : []"/>
             </then><else>
-                <entity-find entity-name="mantle.ledger.account.GlAccountAndOrganization" list="glaList" cache="false">
-                    <search-form-inputs default-order-by="accountCode" skip-fields="disallowPosting"/>
-                    <!-- <econdition field-name="organizationPartyId" ignore-if-empty="true"/> -->
+                <set field="postingScope" from="postingAccounts?.scope(organizationPartyId, postingDate)"/>
+                <set field="skipFields" from="postingScope ? 'disallowPosting,organizationPartyId,partyId' : 'disallowPosting'"/>
+                <entity-find entity-name="mantle.ledger.account.GlAccountAndOrganization" list="glaList" cache="false" distinct="true">
+                    <search-form-inputs default-order-by="accountCode" skip-fields="${skipFields}"/>
+                    <date-filter valid-date="postingDate" ignore="!postingScope"/>
+                    <econdition field-name="organizationPartyId" operator="in" from="postingScope?.organizationPartyIds" ignore="!postingScope"/>
+                    <econdition field-name="glAccountId" operator="not-in" from="postingScope?.endedAccountIds"
+                            ignore="!postingScope?.endedAccountIds.length"/>
                     <econdition field-name="disallowPosting" value="N" or-null="true" ignore="onlyPostingAllowed != 'true'"/>
                     <econditions combine="or">
                         <econdition field-name="glAccountId" operator="like" value="%${term}%" ignore-case="true"/>

@@ -13,6 +13,7 @@
 // - Transfers: New Transfer on Find Shipment (create#Transfer), a line sent from a named asset (issue#TransferStock), another
 //   organization's user refused, shipped short of the line not sent (ship#Transfer), then received at the destination
 //   (receive#TransferStock), delivering it, each leg's answer checked;
+//   a subcontract dispatch's line moved straight to the other facility (dispatch#SubcontractStock), a plain transfer's refused;
 // - Equipment: New Equipment on Find Asset registered through store#MaintenanceEquipment (another organization as owner
 //   refused) and moved to another facility of the user's from its Move tab (move#MaintenanceEquipment), another
 //   organization's user refused.
@@ -429,6 +430,13 @@ feature("a facility's product levels and a location level go through the policy 
         products.output.includes("Up to maximum")
         products.output.includes("Location levels")
         products.output.includes("Remove")
+        const stampInputs = Array.from(
+            products.output.matchAll(
+                /<input[^>]*id="(?:EditProductFacility|EditLocationLevel|RemoveLocationLevel)_lastUpdatedStamp(?:_\d+)?"[^>]*>/g
+            )
+        )
+        stampInputs.length === 3
+        stampInputs.every(([input]) => /value="[^"]+"/.test(input))
     }
 })
 
@@ -636,6 +644,65 @@ feature("a transfer is made, a line sent and shipped short, then received; anoth
     }
 })
 
+feature("a subcontract dispatch's line moves straight to the other facility, with nothing in transit", {
+    when() {
+        // the dispatch as its production order's work makes it (create#Transfer's subcontract keys are Mantle's to check)
+        make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_ST3_SUB", workEffortTypeEnumId: "WetTask"})
+        stock("SPEC_ST3_T2", ORG, FACILITY)
+        return asUser(STOCK, () => {
+            const created = post("Shipment/FindShipment/createTransfer", {
+                operationKey: "spec-st3-sub-1",
+                originFacilityId: FACILITY,
+                destinationFacilityId: "SPEC_ST3_FAC2",
+                productId1: RM,
+                quantity1: "2"
+            })
+            const line = rows("mantle.shipment.ShipmentItemSource", {productId: RM, quantity: 2}).find(
+                row => one("mantle.shipment.Shipment", {shipmentId: row.shipmentId}).shipmentTypeEnumId == "ShpTpTransfer"
+            )
+            const shipmentId = line.shipmentId
+            const move = {
+                shipmentId,
+                shipmentItemSourceId: line.shipmentItemSourceId,
+                moveAssetId: "SPEC_ST3_T2",
+                moveToLocationSeqId: "PICK1",
+                operationKey: "spec-st3-sub-2"
+            }
+            const plain = post("Shipment/ShipmentDetail/moveTransferLine", move)
+            system(() =>
+                ec.entity
+                    .find("mantle.shipment.Shipment")
+                    .condition({shipmentId})
+                    .one()
+                    .set("subcontractWorkEffortId", "SPEC_ST3_SUB")
+                    .update()
+            )
+            const page = render("Shipment/ShipmentDetail", {shipmentId}, "qvt")
+            const moved = postMessages("Shipment/ShipmentDetail/moveTransferLine", move)
+            return {
+                created,
+                plain,
+                page,
+                moved,
+                status: one("mantle.shipment.Shipment", {shipmentId}).statusId,
+                issued: rows("mantle.product.issuance.AssetIssuance", {shipmentId}).length,
+                left: quantity(one("mantle.product.asset.Asset", {assetId: "SPEC_ST3_T2"}).quantityOnHandTotal)
+            }
+        })
+    },
+    then({created, plain, page, moved, status, issued, left}) {
+        created == ""
+        plain.includes("NOT_SUBCONTRACT")
+        page.errors == "" &&
+            page.output.includes("MoveTransferLine_") &&
+            page.output.includes("Send") &&
+            !page.output.includes("Error rendering")
+        moved.errors == ""
+        moved.messages.includes("Moved 2 of " + RM + " to SPEC_ST3_FAC2 PICK1; the dispatch is delivered")
+        status == "ShipDelivered" && issued == 0 && left == 3
+    }
+})
+
 feature("New Equipment is registered for the user's organization only, and moved to another of its facilities", {
     when() {
         return asUser(STOCK, () => {
@@ -673,7 +740,7 @@ feature("New Equipment is registered for the user's organization only, and moved
         equipment.ownerPartyId == ORG
         equipment.statusId == "AstInUse"
         equipment.assetTypeEnumId == "AstTpEquipment"
-        outsider.includes("RECORD_UNAVAILABLE")
+        outsider.includes("Asset not found")
         moved == ""
         after.facilityId == "SPEC_ST3_FAC2"
         after.locationSeqId == "PICK1"

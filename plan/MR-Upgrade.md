@@ -923,6 +923,10 @@ built) but the three marked **Changed (Dec 9)**.
     the keyed buttons, since a bar's buttons now take keys (fw4) and the bar is where a record's stages are; Un-approve
     (also a move to Placed, and a bar keys one move per status) and the dialogs stay buttons. The questions follow §5.1:
     Send asks, Approve only with approval warnings or rules it decides, Place never ([impl-r2-adopt](impl-r2-adopt.md)).
+  - **Decided (Dec 12, UI review BUY-UI-007): Send emails the purchase order's PDF to its supplier**
+    (`OrderServices.send#PurchaseOrder`, as §6.3 says), on the record and on Find Order's selection, which asks too; before, it
+    only marked the order Sent. A supplier with no order or primary email address is refused and the order stays Approved, and the
+    buying organization needs an address to send from.
 - **Money.** **Confirmed (Dec 9):** Uncancel is Reinstate (`change#InvoiceState` `reinstate`, with a reason); cancel
   with payments is a new guarded action; a selection's stale guard is read when it runs; Draft bill is offered to all
   and refused by Mantle without `PAYABLE_EDIT`. **Changed (Dec 9):** a payment's status goes through Mantle's lifecycle

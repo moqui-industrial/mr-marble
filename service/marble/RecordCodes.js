@@ -24,6 +24,7 @@
 // of the Marble groups), and a kind is answered only when the user may open its area of the app (Order, Accounting,
 // ...): a record of another organization, or of an area the user is not given, is no row.
 
+const listFind = ec.resource.script("component://mr-marble/template/basic/ListFind.js")
 const BASE = "/qapps/marble/"
 const AREA = area => "component://mr-marble/screen/SimpleScreens/" + area + ".xml"
 const QUICK_SEARCH = "component://mr-marble/screen/SimpleScreens/QuickSearch.xml"
@@ -271,6 +272,7 @@ const CODES = {
         icon: "sym_o_account_tree",
         entity: "mantle.ledger.account.GlAccount",
         ids: ["glAccountId", "accountCode"],
+        plainIds: ["accountCode"],
         name: "accountName",
         record: "Accounting/GlAccount/EditGlAccount",
         param: "glAccountId",
@@ -581,13 +583,18 @@ function recordRow(code, row) {
     return {title: recordTitle(code, row), subtitle: recordSubtitle(code, row), icon: code.icon, url: recordUrl(code, row)}
 }
 
-// The records of the code whose id (or another id field of it) is the value, that the user may see.
+// The records of the code whose id (or another id field of it) is the value, that the user may see; one of its plainIds is
+// also found by the value as it is shown, with separators (a GL account's 110-000-000).
 function recordsById(code, value, state) {
     const found = []
     const seen = new Set()
     for (const field of code.ids) {
+        const plain = code.plainIds?.includes(field) ? listFind.plainCode(value) : null
         const rows = tolerant(code.label + " by " + field, () => {
-            const find = ec.entity.find(code.entity).condition(field, value).limit(5)
+            const find = ec.entity
+                .find(code.entity)
+                .condition(field, "in", plain ? [value, plain] : [value])
+                .limit(5)
             if (code.where) find.condition(code.where)
             return Array.from(find.list())
         })

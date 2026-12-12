@@ -18,11 +18,16 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="findFacility"><default-response url="."/></transition>
     <transition name="editFacility"><default-response url="../EditFacility"/></transition>
 
+    <!-- a new facility through Mantle's store#Facility (FACILITY_EDIT, a name, an owner among the user's internal organizations,
+        so its maker finds it again); its ID, which that service does not take, through update#Facility, as on Edit Facility -->
     <transition name="createFacility">
         <actions>
-            <!-- a facility is found by its name: an empty one is refused, here as in the dialog -->
-            <if condition="!String(facilityName || '').trim()"><return error="true" message="Enter the facility name"/></if>
-            <service-call name="create#mantle.facility.Facility" in-map="context" out-map="context"/>
+            <service-call name="mantle.facility.FacilityServices.store#Facility" out-map="stored"
+                    in-map="{facilityName:facilityName, facilityTypeEnumId:facilityTypeEnumId, ownerPartyId:ownerPartyId}"/>
+            <set field="facilityId" from="stored.facilityId"/>
+            <if condition="pseudoId">
+                <service-call name="mantle.facility.FacilityServices.update#Facility" in-map="{facilityId:facilityId, pseudoId:pseudoId}"/>
+            </if>
         </actions>
         <default-response url="../EditFacility"/><error-response url="."/></transition>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
@@ -31,13 +36,20 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the queues (saved finds) with their counts, and the quick filter (MR-Upgrade §5.3) -->
         <script><![CDATA[
             const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            const facilityScope = ec.resource.script('component://mr-mantle/service/mantle/facility/FacilityScope.js')
+            const scope = facilityScope.scope()
+            const facilityIds = Array.from(ec.user.context.filterFacilityIds || [])
+            const scopeFind = find => scope.allOrganizations ? find : find.condition('facilityId', 'in', facilityIds)
             queueLinks = listFind.queueLinks([{id: 'MARBLE_FAC_WAREHOUSE', label: 'Warehouses'}, {id: 'MARBLE_FAC_PRODUCTION', label: 'Plants and lines'},
                     {id: 'MARBLE_FAC_STORE', label: 'Retail stores'}], formListFindId,
-                (id) => listFind.queueFind('mantle.facility.Facility', id, {keyFields: 'facilityId'}).count(), {cacheName: 'FindFacility'})
+                (id) => scopeFind(listFind.queueFind('mantle.facility.Facility', id, {keyFields: 'facilityId'})).count(), {cacheName: 'FindFacility'})
             facilityListCondition = listFind.quickCondition(quickFilter, ['facilityId', 'pseudoId', 'facilityName'], ['ownerPartyId'])
+            facilityIdsInScope = scope.allOrganizations ? null : facilityIds
+            newFacilityOwnerId = facilityScope.defaultOrganization(scope)
         ]]></script>
         <entity-find entity-name="mantle.facility.Facility" list="facilityList">
             <search-form-inputs default-order-by="facilityName"/>
+            <econdition field-name="facilityId" operator="in" from="facilityIdsInScope" ignore="facilityIdsInScope == null"/>
             <econdition-object field="facilityListCondition"/>
         </entity-find>
     </actions>
@@ -67,7 +79,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                                 <set field="enumTypeId" value="FacilityType"/><set field="noCurrentSelectedKey" value="FcTpWarehouse"/></widget-template-include>
                         </default-field></field>
-                        <field name="ownerPartyId"><default-field title="Owner"><drop-down>
+                        <field name="ownerPartyId" from="newFacilityOwnerId"><default-field title="Owner" required="true"><drop-down>
                             <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
 
                         <field name="submitButton"><default-field title="Create"><submit/></default-field></field>

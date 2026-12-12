@@ -120,7 +120,8 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="weightUom" from="shipmentPackage.weightUom"/>
             <set field="shipmentPackageContentList" from="allShipmentPackageContentList.filter(it => it.shipmentPackageSeqId == shipmentPackage.shipmentPackageSeqId)"/>
             <set field="packageRouteSeg" from="packageRouteSegList.find(it => it.shipmentPackageSeqId == shipmentPackage.shipmentPackageSeqId &amp;&amp; it.shipmentRouteSegmentSeqId == firstRouteSegment.shipmentRouteSegmentSeqId)"/>
-            <set field="hasLabel" from="packageRouteSeg.gatewayLabelId || packageRouteSeg.labelImage != null || packageRouteSeg.labelUrl"/>
+            <set field="hasLabel" from="!packageRouteSeg.gatewayRefundStatus &amp;&amp;
+                    (packageRouteSeg.gatewayLabelId || packageRouteSeg.labelImage != null || packageRouteSeg.labelUrl)"/>
             <set field="hasReturnLabel" from="packageRouteSeg.returnTrackingCode || packageRouteSeg.returnGatewayLabelId || packageRouteSeg.returnLabelImage != null || packageRouteSeg.returnLabelUrl"/>
             <set field="trackingStatusEnum" from="packageRouteSeg?.trackingStatusEnum"/>
             <set field="returnTrackingStatusEnum" from="packageRouteSeg?.returnTrackingStatusEnum"/>
@@ -200,12 +201,12 @@ along with this software (see the LICENSE.md file). If not, see
                         parameter-map="{shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackage.shipmentPackageSeqId}"/>
 
                 <link url="${packageRouteSeg.labelUrl}" text="Label" url-type="plain" target-window="_blank"
-                        btn-type="info" icon="fa fa-download" condition="packageRouteSeg?.labelUrl"/>
+                        btn-type="info" icon="fa fa-download" condition="hasLabel &amp;&amp; packageRouteSeg?.labelUrl"/>
                 <link url="getShipmentLabel" text="Label" target-window="_blank" btn-type="info" icon="fa fa-download"
-                        condition="packageRouteSeg?.labelImage"
+                        condition="hasLabel &amp;&amp; packageRouteSeg?.labelImage"
                         parameter-map="{shipmentId:shipmentId, shipmentPackageSeqId:packageRouteSeg.shipmentPackageSeqId, shipmentRouteSegmentSeqId:packageRouteSeg.shipmentRouteSegmentSeqId}"/>
                 <!-- TODO qvt -->
-                <section name="QzPrintLabelSection" condition="packageRouteSeg?.labelUrl || packageRouteSeg?.labelImage"><widgets><render-mode>
+                <section name="QzPrintLabelSection" condition="hasLabel &amp;&amp; (packageRouteSeg?.labelUrl || packageRouteSeg?.labelImage)"><widgets><render-mode>
                     <text type="vuet"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlLabel('${getShipmentLabelPath}?shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}')"><i class="fa fa-print"></i> Label</button>]]></text></render-mode></widgets></section>
 
                 <link url="${packageRouteSeg.returnLabelUrl}" text="Ret Label" url-type="plain" target-window="_blank"
@@ -218,7 +219,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <text type="vuet"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlLabel('${getShipmentLabelPath}?retLabel=true&shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}')"><i class="fa fa-print"></i> Ret Lbl</button>]]></text></render-mode></widgets></section>
 
                 <container-dialog id="PrintLabelDialog" button-text="Net Print" type="success"
-                        condition="(packageRouteSeg?.labelUrl || packageRouteSeg?.labelImage != null) &amp;&amp; (networkPrinterList?.length > 0)">
+                        condition="(hasLabel || hasReturnLabel) &amp;&amp; (packageRouteSeg?.labelUrl || packageRouteSeg?.labelImage != null || packageRouteSeg?.returnLabelUrl || packageRouteSeg?.returnLabelImage != null) &amp;&amp; (networkPrinterList?.length > 0)">
                     <form-single name="PrintShipmentLabel" transition="printShipmentLabels" pass-through-parameters="true">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
                         <field name="shipmentPackageSeqId" from="shipmentPackage.shipmentPackageSeqId">

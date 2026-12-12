@@ -18,34 +18,46 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="partyId" required="true"/>
 
-    <!-- a party is put on a project only that the user's organizations' rules admit (SEC-DAT-98) -->
-    <transition name="addUserAssign"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').taskHidden(workEffortId)</expression></condition>
-        <service-call name="create#WorkEffortParty" in-map="context"/>
-        <default-response url="."/>
+    <!-- a party is put on a project, or its role there changed, by one who manages the project, as the project's own people are
+        (Project/EditUsers: get#ProjectAccess need manage, which answers a project the user does not see as not available) -->
+    <transition name="addUserAssign">
+        <actions><script><![CDATA[
+            ec.service.sync().name('mantle.work.ProjectServices.get#ProjectAccess').parameters({workEffortId, need: 'manage'}).call()
+            // Mantle's add (an open project, one role of a kind at a time) starts the role now; its end is set after
+            const added = ec.message.hasError() ? null
+                : ec.service.sync().name('mantle.work.WorkEffortServices.add#WorkEffortParty').parameters(context).call()
+            if (added?.fromDate && thruDate && !ec.message.hasError()) ec.service.sync().name('update#mantle.work.effort.WorkEffortParty')
+                    .parameters({workEffortId, partyId, roleTypeId, fromDate: added.fromDate, thruDate}).call()
+        ]]></script></actions>
+        <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="updateUserAssign"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').taskHidden(workEffortId)</expression></condition>
-        <service-call name="update#WorkEffortParty" in-map="context"/>
-        <default-response url="."/>
+    <transition name="updateUserAssign">
+        <actions><script><![CDATA[
+            ec.service.sync().name('mantle.work.ProjectServices.get#ProjectAccess').parameters({workEffortId, need: 'manage'}).call()
+            if (!ec.message.hasError()) ec.service.sync().name('update#mantle.work.effort.WorkEffortParty').parameters(context).call()
+        ]]></script></actions>
+        <default-response url="."/><error-response url="."/>
     </transition>
     <transition name="editProject"><default-response url="../../Project/EditProject"/></transition>
 
     <actions>
+        <set field="workScreens" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js')"/>
+        <set field="visibleProjects" from="workScreens.visible()"/>
+        <set field="projectOptions" from="workScreens.managedProjectList(visibleProjects)"/>
+        <set field="projectCondition" from="workScreens.projectCondition(visibleProjects)"/>
         <entity-find entity-name="WorkEffortAndParty" list="weapList">
             <econdition field-name="partyId"/>
             <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
+            <econdition-object field="projectCondition"/>
         </entity-find>
     </actions>
     <widgets>
-        <container-dialog id="AddUserAssignDialog" button-text="Add Project Assignment">
+        <container-dialog id="AddUserAssignDialog" button-text="Add Project Assignment" condition="projectOptions.length">
             <form-single name="AddUserAssignForm" transition="addUserAssign">
                 <field name="partyId"><default-field><hidden/></default-field></field>
 
                 <field name="workEffortId"><default-field title="Project"><drop-down>
-                    <entity-options key="${workEffortId}" text="${workEffortId} - ${workEffortName}">
-                        <entity-find entity-name="WorkEffort">
-                            <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
-                        </entity-find>
-                    </entity-options>
+                    <list-options list="projectOptions" key="${workEffortId}" text="${workEffortId} - ${workEffortName}"/>
                 </drop-down></default-field></field>
 
                 <field name="roleTypeId"><default-field title="Role">
@@ -57,8 +69,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </drop-down>
                 </default-field></field>
 
-                <field name="fromDate" from="ec.user.nowTimestamp"><header-field show-order-by="true"/><default-field><date-time/></default-field></field>
-                <field name="thruDate"><header-field show-order-by="true"/><default-field><date-time/></default-field></field>
+                <field name="thruDate"><default-field title="Until"><date-time/></default-field></field>
 
                 <field name="expectationEnumId">
                     <default-field title="Expectation"><drop-down allow-empty="true"><entity-options key="${enumId}" text="${description}">

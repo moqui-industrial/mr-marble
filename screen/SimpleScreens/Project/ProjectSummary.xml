@@ -95,23 +95,26 @@ along with this software (see the LICENSE.md file). If not, see
                         style="label ${pstats.projectDanger ? 'label-danger' : (pstats.projectWarning ? 'label-warning' : 'label-success')}"/>
             </box-toolbar><box-body>
                 <container-row><row-col lg="7"><container style="shaded-area">
-                    <container-row><row-col sm="2">
-                        <label text="Hrs Est" type="strong"/>
-                    </row-col><row-col sm="7">
-                        <render-mode><text type="html,vuet" template="true"><![CDATA[
-                            <div class="progress middle">
-                                <div class="progress-bar <#if pstats.actualPlusRemainingOverEstimated>progress-bar-danger<#else>progress-bar-success</#if>" style="width: ${estimatedCompletePercentString}%;" aria-valuenow="${estimatedCompletePercentString}" aria-valuemin="0" aria-valuemax="100"></div>
-                                <div class="progress-bar progress-bar-info" style="width: ${estimatedRemainingPercentString}%;" aria-valuenow="${estimatedRemainingPercentString}" aria-valuemin="0" aria-valuemax="100"></div>
-                            </div>
-                            ]]></text><text type="qvt" template="true"><![CDATA[
-                                <q-linear-progress size="xl" class="q-mt-xs" :value="${toNumber(pstats.estimatedCompletePercent)/100}" :buffer="${toNumber(pstats.estimatedRemainingPercent)/100}"
-                                    color="<#if pstats.actualPlusRemainingOverEstimated>negative<#else>positive</#if>" track-color="info"/>
-                            ]]></text><text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(estimatedBarText + ' ' + estimatedCompletePercentString + '% done, ' + estimatedRemainingPercentString + '% left')}}]]></text></render-mode>
-                    </row-col><row-col sm="3">
-                        <label text="${ec.l10n.format(pstats.estimatedCompletePercent, '00.00')}%"/>
-                        <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<i class="fa <#if pstats.actualPlusRemainingOverEstimated>fa-exclamation-circle text-danger<#else>fa-check-circle text-success</#if>"></i>]]></text>
-                            <text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(pstats.actualPlusRemainingOverEstimated ? 'Over the estimate' : 'Within the estimate')}}]]></text></render-mode>
-                    </row-col></container-row>
+                    <!-- no estimate: nothing to be within, so no bar (get#ProjectStats answers 0% then) -->
+                    <section name="EstimateGraphs" condition="toNumber(project.estimatedWorkTime)"><widgets>
+                        <container-row><row-col sm="2">
+                            <label text="Hrs Est" type="strong"/>
+                        </row-col><row-col sm="7">
+                            <render-mode><text type="html,vuet" template="true"><![CDATA[
+                                <div class="progress middle">
+                                    <div class="progress-bar <#if pstats.actualPlusRemainingOverEstimated>progress-bar-danger<#else>progress-bar-success</#if>" style="width: ${estimatedCompletePercentString}%;" aria-valuenow="${estimatedCompletePercentString}" aria-valuemin="0" aria-valuemax="100"></div>
+                                    <div class="progress-bar progress-bar-info" style="width: ${estimatedRemainingPercentString}%;" aria-valuenow="${estimatedRemainingPercentString}" aria-valuemin="0" aria-valuemax="100"></div>
+                                </div>
+                                ]]></text><text type="qvt" template="true"><![CDATA[
+                                    <q-linear-progress size="xl" class="q-mt-xs" :value="${toNumber(pstats.estimatedCompletePercent)/100}" :buffer="${toNumber(pstats.estimatedRemainingPercent)/100}"
+                                        color="<#if pstats.actualPlusRemainingOverEstimated>negative<#else>positive</#if>" track-color="info"/>
+                                ]]></text><text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(estimatedBarText + ' ' + estimatedCompletePercentString + '% done, ' + estimatedRemainingPercentString + '% left')}}]]></text></render-mode>
+                        </row-col><row-col sm="3">
+                            <label text="${ec.l10n.format(pstats.estimatedCompletePercent, '00.00')}%"/>
+                            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<i class="fa <#if pstats.actualPlusRemainingOverEstimated>fa-exclamation-circle text-danger<#else>fa-check-circle text-success</#if>"></i>]]></text>
+                                <text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(pstats.actualPlusRemainingOverEstimated ? 'Over the estimate' : 'Within the estimate')}}]]></text></render-mode>
+                        </row-col></container-row>
+                    </widgets></section>
                     <section name="TimeBudgetGraphs" condition="toNumber(project.totalTimeAllowed)"><widgets>
                         <container-row><row-col sm="2">
                             <label text="Hrs Budget" type="strong"/>
@@ -145,23 +148,25 @@ along with this software (see the LICENSE.md file). If not, see
                             <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<i class="fa <#if pstats.clientActualOverBudget>fa-exclamation-circle text-danger<#else>fa-check-circle text-success</#if>"></i>]]></text>
                                 <text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(pstats.clientActualOverBudget ? 'Over the cost budget' : 'Within the cost budget')}}]]></text></render-mode>
                         </row-col></container-row>
-                        <container-row><row-col sm="2">
-                            <label text="P-CB Gap" type="strong"/>
-                        </row-col><row-col sm="7">
-                            <render-mode><text type="html,vuet" template="true"><![CDATA[
-                                <div class="progress xs" style="height:6px;"><div class="progress-bar <#if pstats.estimatedCompleteOverBudget>progress-bar-warning<#else>progress-bar-success</#if>" style="width: ${estimatedCompletePercentString}%;" aria-valuenow="${estimatedCompletePercentString}" aria-valuemin="0" aria-valuemax="100"></div></div>
-                                <div class="progress xs" style="height:6px;"><div class="progress-bar <#if pstats.estimatedCompleteOverBudget>progress-bar-warning<#else>progress-bar-success</#if>" style="width: ${clientBudgetUsedPercentString}%;" aria-valuenow="${clientBudgetUsedPercentString}" aria-valuemin="0" aria-valuemax="100"></div></div>
-                                ]]></text><text type="qvt" template="true"><![CDATA[
-                                    <q-linear-progress size="sm" class="q-mt-xs" :value="${toNumber(pstats.estimatedCompletePercent)/100}"
-                                        color="<#if pstats.estimatedCompleteOverBudget>negative<#else>positive</#if>"/>
-                                    <q-linear-progress size="sm" class="q-mt-xs" :value="${toNumber(pstats.clientBudgetUsedPercent)/100}"
-                                        color="<#if pstats.estimatedCompleteOverBudget>negative<#else>positive</#if>"/>
-                                ]]></text><text type="tui"><![CDATA[[{"t":"text","text":${JSON.stringify(estimatedCompleteBarText + ' ' + estimatedCompletePercentString + '% done')}},{"t":"text","text":${JSON.stringify(clientBudgetBarText + ' ' + clientBudgetUsedPercentString + '% of the budget used')}}]]]></text></render-mode>
-                        </row-col><row-col sm="3">
-                            <label text="${ec.l10n.format(pstats.estimatedCompleteBudgetPercentGap, '00.00')}%"/>
-                            <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<i class="fa <#if pstats.estimatedCompleteOverBudget>fa-exclamation-circle text-warning<#else>fa-check-circle text-success</#if>"></i>]]></text>
-                                <text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(pstats.estimatedCompleteOverBudget ? 'Budget used ahead of the work done' : 'Work done ahead of the budget used')}}]]></text></render-mode>
-                        </row-col></container-row>
+                        <section name="EstimateGapGraph" condition="toNumber(project.estimatedWorkTime)"><widgets>
+                            <container-row><row-col sm="2">
+                                <label text="P-CB Gap" type="strong"/>
+                            </row-col><row-col sm="7">
+                                <render-mode><text type="html,vuet" template="true"><![CDATA[
+                                    <div class="progress xs" style="height:6px;"><div class="progress-bar <#if pstats.estimatedCompleteOverBudget>progress-bar-warning<#else>progress-bar-success</#if>" style="width: ${estimatedCompletePercentString}%;" aria-valuenow="${estimatedCompletePercentString}" aria-valuemin="0" aria-valuemax="100"></div></div>
+                                    <div class="progress xs" style="height:6px;"><div class="progress-bar <#if pstats.estimatedCompleteOverBudget>progress-bar-warning<#else>progress-bar-success</#if>" style="width: ${clientBudgetUsedPercentString}%;" aria-valuenow="${clientBudgetUsedPercentString}" aria-valuemin="0" aria-valuemax="100"></div></div>
+                                    ]]></text><text type="qvt" template="true"><![CDATA[
+                                        <q-linear-progress size="sm" class="q-mt-xs" :value="${toNumber(pstats.estimatedCompletePercent)/100}"
+                                            color="<#if pstats.estimatedCompleteOverBudget>negative<#else>positive</#if>"/>
+                                        <q-linear-progress size="sm" class="q-mt-xs" :value="${toNumber(pstats.clientBudgetUsedPercent)/100}"
+                                            color="<#if pstats.estimatedCompleteOverBudget>negative<#else>positive</#if>"/>
+                                    ]]></text><text type="tui"><![CDATA[[{"t":"text","text":${JSON.stringify(estimatedCompleteBarText + ' ' + estimatedCompletePercentString + '% done')}},{"t":"text","text":${JSON.stringify(clientBudgetBarText + ' ' + clientBudgetUsedPercentString + '% of the budget used')}}]]]></text></render-mode>
+                            </row-col><row-col sm="3">
+                                <label text="${ec.l10n.format(pstats.estimatedCompleteBudgetPercentGap, '00.00')}%"/>
+                                <render-mode><text type="html,vuet,qvt" template="true"><![CDATA[<i class="fa <#if pstats.estimatedCompleteOverBudget>fa-exclamation-circle text-warning<#else>fa-check-circle text-success</#if>"></i>]]></text>
+                                    <text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(pstats.estimatedCompleteOverBudget ? 'Budget used ahead of the work done' : 'Work done ahead of the budget used')}}]]></text></render-mode>
+                            </row-col></container-row>
+                        </widgets></section>
                     </widgets></section>
                     <container-row>
                         <row-col sm="4"><label text="Estimate ${ec.l10n.format(project.estimatedWorkTime, '#.#')} hrs" type="strong"/></row-col>

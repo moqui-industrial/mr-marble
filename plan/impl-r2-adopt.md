@@ -37,7 +37,7 @@ mr-moqui's round 2 framework batch built (`plans/archive/MR-Upgrade-Framework.md
   offers one move at a time (Place and Approve together only on a hold with none open), so both are the move's, as
   expressions: `confirm="${orderStatusConfirm}"` is true while Send is offered or Approve has approval warnings or rules it
   decides; Place never asks (Place Warnings is its guard). The title names those warnings and rules only while Approve
-  asks ("Approve: order X with these warnings: ...?"); Send asks "Send: order X?". The qvt and tui renderers expand
+  asks ("Approve: order X with these warnings: ...?"); Send asks "Send: order X by email to ...?". The qvt and tui renderers expand
   `confirm` (the server-static one does not, and Order Detail is not static). **The XSD does not:** `status-bar@confirm`
   is `boolean`, not `boolean-expandable`, so a schema-validating editor flags it; `lint --screens` does not check it.
   On the hold with none open, a Place beside an Approve that asks asks too.

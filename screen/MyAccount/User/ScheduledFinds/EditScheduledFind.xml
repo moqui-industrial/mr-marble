@@ -17,13 +17,16 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="screenScheduledId" required="true"/>
 
+    <always-actions>
+        <entity-find-one entity-name="moqui.screen.ScreenScheduled" value-field="screenScheduled"/>
+        <if condition="screenScheduled == null || screenScheduled.userId != ec.user.userId">
+            <return error="true" message="Scheduled find is not available"/>
+        </if>
+    </always-actions>
+
     <transition name="updateScreenScheduled">
         <parameter name="screenScheduledId"/>
         <actions>
-            <entity-find-one entity-name="moqui.screen.ScreenScheduled" value-field="screenScheduled"/>
-            <if condition="screenScheduled == null"><return error="true" message="Scheduled Find not found with ID ${screenScheduledId}"/></if>
-            <if condition="screenScheduled.userId != ec.user.userId">
-                <return error="true" message="Scheduled Find with ID ${screenScheduledId} belongs to a different user"/></if>
             <if condition="cronSelected"><set field="cronExpression" from="cronSelected"/></if>
             <script>
                 if (cronExpression) {
@@ -44,7 +47,6 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <actions>
-        <entity-find-one entity-name="moqui.screen.ScreenScheduled" value-field="screenScheduled"/>
         <set field="cronDescription" from="screenScheduled?.cronExpression ? ec.service.getCronDescription(screenScheduled.cronExpression, ec.user.getLocale(), true) : null"/>
     </actions>
     <widgets>

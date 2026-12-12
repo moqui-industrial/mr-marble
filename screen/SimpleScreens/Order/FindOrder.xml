@@ -76,7 +76,8 @@ along with this software (see the LICENSE.md file). If not, see
                         const reasonText = row => row.reasonCode == 'ORDER_UNAVAILABLE' ? 'not found' : (row.message || row.reasonCode || '')
                         const creditHeld = row => selectedAction == 'approve' && row.outcome == 'held'
                         selection.report(refusedRows.concat(Array.from(out?.results || []).map(row => ({label: label(row.key), ok: row.ok && !creditHeld(row),
-                            message: row.ok ? (creditHeld(row) ? 'held for credit' : '') : reasonText(row)}))), verb)
+                            message: row.ok ? (creditHeld(row) ? 'held for credit' : '') : reasonText(row),
+                            note: row.outcome == 'sent' ? row.message : ''}))), verb)
                     }
                 }
                 ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindOrder')
@@ -193,6 +194,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <button-menu text="New" icon="sym_o_add">
                     <container-dialog id="CreateSalesOrderDialog" button-text="Sales Order">
                         <form-single name="CreateSalesOrder" transition="createSalesOrder">
+                            <!-- one key for each render: this form sent again opens the first order (OrderScreens.js createKey) -->
+                            <field name="createFormKey" from="ec.user.randomString(24)"><default-field><hidden/></default-field></field>
                             <field name="productStoreId" from="productStoreId || defaultProductStoreId"><default-field title="Store">
                                 <drop-down allow-empty="true">
                                     <entity-options key="${productStoreId}" text="${productStoreId}: ${storeName}">
@@ -223,6 +226,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
                     <container-dialog id="CreateQuoteDialog" button-text="Quote">
                         <form-single name="CreateQuote" transition="createQuote">
+                            <field name="createFormKey" from="ec.user.randomString(24)"><default-field><hidden/></default-field></field>
                             <field name="productStoreId" from="productStoreId || defaultProductStoreId"><default-field title="Store">
                                 <drop-down allow-empty="true">
                                     <entity-options key="${productStoreId}" text="${productStoreId}: ${storeName}">
@@ -245,6 +249,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
                     <container-dialog id="CreatePurchaseOrderDialog" button-text="Purchase Order">
                         <form-single name="CreatePurchaseOrder" transition="createPurchaseOrder">
+                            <field name="createFormKey" from="ec.user.randomString(24)"><default-field><hidden/></default-field></field>
                             <field name="vendorPartyId"><default-field title="Supplier"><drop-down allow-empty="true">
                                 <dynamic-options transition="searchPartyList" server-search="true" min-length="0" parameter-map="{roleTypeId:vendorRole}"/>
                             </drop-down></default-field></field>
@@ -272,7 +277,8 @@ along with this software (see the LICENSE.md file). If not, see
                 </button-menu>
                 <button-menu text="Reports" icon="sym_o_bar_chart" btn-type="default">
                     <link url="../SalesAnalysis" text="Sales Analysis Report" parameter-map="{customerPartyId:customerPartyId}"/>
-                    <link url="../SalesSummary" text="Sales Summary Charts" parameter-map="{customerPartyIds:customerPartyId}"/>
+                    <link url="../SalesSummary" text="Sales Summary Charts" parameter-map="{customerPartyIds:customerPartyId}"
+                            condition="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').salesReports()"/>
                     <link url="../OrderIssuedInvoiced" text="Issued and Invoiced Report" parameter-map="{customerPartyId:customerPartyId}"/>
                 </button-menu>
             </container>
@@ -380,7 +386,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="selectedAction" from="'send'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="batchKey + '-S'"><default-field><hidden/></default-field></field>
-                    <field name="submitButton"><default-field title="Send"><submit/></default-field></field>
+                    <field name="submitButton"><default-field title="Send"><submit
+                            confirmation="Email the selected purchase orders to their suppliers?"/></default-field></field>
                 </form-single></action>
                 <action><form-single name="CompleteSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'complete'"><default-field><hidden/></default-field></field>

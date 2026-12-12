@@ -27,8 +27,8 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- The selected picklists (row-selection, MR-Upgrade §5.3), each through Mantle's change#ShipmentLoadStatus in a
         transaction of its own with a message for each: Start, Hold, Complete (confirmed: a completed load can no longer change)
         and Cancel (a reason, kept with the audited status) along the status flow. Each is found as
-        the user first and given the load's lastUpdatedStamp as read here, so the guard is against a change during the action;
-        Mantle checks SHIPMENT_LOAD_EDIT, the facility scope, the flow and the load's shipments
+        the user first (by the list's own rule, Picklists.js) and given the load's lastUpdatedStamp as read here, so the guard
+        is against a change during the action; Mantle checks SHIPMENT_LOAD_EDIT, the facility scope, the flow and the load's shipments
         (check#ShipmentLoadStatusChange). -->
     <transition name="actOnSelected">
         <parameter name="selectedPicklistIds"/><parameter name="selectedAction"/><parameter name="keep"/><parameter name="reason"/>
@@ -41,10 +41,11 @@ along with this software (see the LICENSE.md file). If not, see
                 cancel: {verb: 'cancelled', statusId: 'WeCancelled', from: ['WeInPlanning', 'WeApproved', 'WeInProgress', 'WeOnHold']}
             }
             const action = ACTIONS[selectedAction]
+            const ownIds = ec.resource.script('component://mr-marble/template/shipment/Picklists.js').visibleIds(selection.keys(selectedPicklistIds))
             if (action == null) ec.message.addError(`No action ${selectedAction} on picklists`)
             else if (selectedAction == 'cancel' && !String(reason ?? '').trim()) ec.message.addError('Give the reason to cancel')
             else selection.run(selection.byStatus(selectedPicklistIds, {entityName: 'mantle.work.effort.WorkEffort', idField: 'workEffortId',
-                label: (id) => `Picklist ${id}`, from: action.from,
+                label: (id) => `Picklist ${id}`, from: action.from, hidden: (id) => !ownIds.includes(id),
                 service: 'mantle.work.ShipmentWorkServices.change#ShipmentLoadStatus',
                 parameters: (load) => ({workEffortId: load.workEffortId, statusId: action.statusId, lastUpdatedStamp: load.lastUpdatedStamp,
                     reason: selectedAction == 'cancel' ? reason : null})}), action.verb)
@@ -63,10 +64,15 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the queues (saved finds) with their counts, and the quick filter (MR-Upgrade §5.3) -->
         <script><![CDATA[
             const listFind = ec.resource.script('component://mr-marble/template/basic/ListFind.js')
+            // the user's picklists (Picklists.js): the condition of the counts and the list, whose finds run with authorization off
+            picklistScopeCondition = ec.resource.script('component://mr-marble/template/shipment/Picklists.js').condition()
             queueLinks = listFind.queueLinks([{id: 'MARBLE_PKL_PLANNED', label: 'Planned'}, {id: 'MARBLE_PKL_PROGRESS', label: 'In progress'},
                     {id: 'MARBLE_PKL_HELD', label: 'On hold'}], formListFindId,
                 (id) => listFind.queueFind('mantle.work.effort.WorkEffortShipmentLoadFind', id, {keyFields: 'workEffortId',
-                    more: (p, find) => find.condition('purposeEnumId', 'WepShipmentShip')}).count(), {cacheName: 'FindPicklist'})
+                    more: (p, find) => {
+                        find.condition('purposeEnumId', 'WepShipmentShip')
+                        return picklistScopeCondition ? find.condition(picklistScopeCondition) : find
+                    }}).disableAuthz().count(), {cacheName: 'FindPicklist'})
             picklistListCondition = listFind.quickCondition(quickFilter, ['workEffortId', 'workEffortName', 'shipmentId'],
                 ['partyId', 'shipToPartyId'])
             keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
@@ -133,14 +139,17 @@ along with this software (see the LICENSE.md file). If not, see
             line each; the linked lists in the column picker -->
         <form-list name="PicklistList" list="picklistList" skip-form="true" header-dialog="true" select-columns="true" saved-finds="true"
                 row-open-field="workEffortId">
-            <entity-find entity-name="mantle.work.effort.WorkEffortShipmentLoadFind" list="picklistList" use-clone="true" distinct="true">
+            <!-- authorization off for picklistScopeCondition in its place: the organization filters drop a picklist with no
+                shipment (Picklists.js) -->
+            <entity-find entity-name="mantle.work.effort.WorkEffortShipmentLoadFind" list="picklistList" use-clone="true" distinct="true"
+                    disable-authz="true">
                 <!-- the quick filter finds in every status -->
                 <search-form-inputs default-order-by="estimatedStartDate">
                     <default-parameters statusId="${quickFilter ? '' : 'WeInPlanning,WeApproved,WeInProgress,WeOnHold'}" statusId_op="in"/></search-form-inputs>
                 <econdition field-name="purposeEnumId" value="WepShipmentShip"/>
+                <econdition-object field="picklistScopeCondition"/>
                 <econdition-object field="picklistListCondition"/>
-                <!-- NOTE: select facilityOwnerPartyId for user org filtering -->
-                <select-field field-name="workEffortId,workEffortName,facilityOwnerPartyId"/>
+                <select-field field-name="workEffortId,workEffortName"/>
             </entity-find>
             <row-actions>
                 <entity-find entity-name="mantle.work.effort.WorkEffortAndPartyDetail" list="weapdList">

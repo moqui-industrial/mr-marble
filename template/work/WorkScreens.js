@@ -38,6 +38,17 @@ function projectList(vis) {
     return Array.from(find.list()).map(row => row.getMap())
 }
 
+// The projects whose people the user may change (get#ProjectAccess canManage): every one for ADMIN, the visible ones for a
+// holder of PROJECT_MANAGE, else those the user manages
+function managedProjectList(vis) {
+    const seen = vis || visible()
+    if (seen.info.isClient) return []
+    const projects = projectList(seen)
+    return seen.all || ec.user.hasPermission("PROJECT_MANAGE")
+        ? projects
+        : projects.filter(project => seen.managed.includes(project.workEffortId))
+}
+
 // A find of projects: the visible ones (field: the project's id field)
 function projectCondition(vis, field = "workEffortId") {
     const seen = vis || visible()
@@ -60,6 +71,21 @@ function taskCondition(vis) {
         parts.push(cf.makeCondition(open, "or"))
     }
     return parts.length ? cf.makeCondition(parts, "and") : null
+}
+
+function projectTaskList(projectId) {
+    if (!projectId) return []
+    const seen = visible()
+    if (!projectList(seen).some(project => project.workEffortId === projectId)) return []
+    const filter = taskCondition(seen)
+    const find = ec.entity
+        .find("mantle.work.effort.WorkEffort")
+        .condition({rootWorkEffortId: projectId, workEffortTypeEnumId: "WetTask"})
+        .condition("statusId", "not-in", ["WeClosed", "WeCancelled"])
+        .selectField("workEffortId,workEffortName")
+        .orderBy("workEffortId")
+    if (filter) find.condition(filter)
+    return Array.from(find.list()).map(row => ({value: row.workEffortId, label: `${row.workEffortId}: ${row.workEffortName}`}))
 }
 
 // What the user may do with a task: get#TaskAccess by the rule of its project when it has one (answers only)
@@ -176,8 +202,10 @@ function commentHtml(commEvent) {
 ;({
     visible,
     projectList,
+    managedProjectList,
     projectCondition,
     taskCondition,
+    projectTaskList,
     access,
     requireUpdate,
     statusFlow,
