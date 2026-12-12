@@ -194,6 +194,10 @@ feature("a price changes from a date with its reason, and a correction posted wi
                     row => row.recordText
                 )
             const withSupplier = auditRecords()
+            // the new price is one row, its amount, dated in the user's zone
+            const successorLogs = system(() =>
+                ec.resource.script("component://mr-marble/template/product/ProductAudit.js").rows(P1)
+            ).filter(row => row.pkPrimaryValue === successor.productPriceId)
             make("mantle.product.Product", {
                 productId: "SPEC_CP_OTHER",
                 productTypeEnumId: "PtAsset",
@@ -224,7 +228,8 @@ feature("a price changes from a date with its reason, and a correction posted wi
                 otherAuditErrors,
                 auditOutput: String(audit.output || ""),
                 withSupplier,
-                withoutSupplier
+                withoutSupplier,
+                successorLogs
             }
         })
     },
@@ -239,7 +244,8 @@ feature("a price changes from a date with its reason, and a correction posted wi
         otherAuditErrors,
         auditOutput,
         withSupplier,
-        withoutSupplier
+        withoutSupplier,
+        successorLogs
     }) {
         stale.includes("Price changed; reload")
         afterStale == "10"
@@ -251,6 +257,8 @@ feature("a price changes from a date with its reason, and a correction posted wi
         successor.changeReason == "Supplier increase"
         auditErrors == "" && auditOutput.includes("Supplier increase")
         otherAuditErrors.includes("Product not found")
+        successorLogs.map(row => [row.changedFieldName, row.newText]) == [["price", "12"]]
+        successorLogs[0].changedText.match(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/) != null
         withSupplier.some(text => text.startsWith("Supplier price"))
         withoutSupplier.some(text => text.startsWith("Price")) && !withoutSupplier.some(text => text.startsWith("Supplier price"))
     }

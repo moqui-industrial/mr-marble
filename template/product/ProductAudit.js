@@ -5,6 +5,7 @@
 const PRODUCT = "mantle.product.Product"
 const PRICE = "mantle.product.ProductPrice"
 const LIMIT = 200
+const CREATION_MILLIS = 1000
 
 const logsOf = (changedEntityName, ids) =>
     ids.length
@@ -52,26 +53,39 @@ function priceText(price) {
     return parts.filter(Boolean).join(" ")
 }
 
+// A value as the record shows it: a date and time in the user's zone
+function valueText(log, text) {
+    if (/^\d{4}-\d\d-\d\dT[\d:.]+Z$/.test(String(text ?? ""))) return ec.l10n.format(new Date(text), "yyyy-MM-dd HH:mm")
+    return ec.entity.formatFieldString(log.changedEntityName, log.changedFieldName, text)
+}
+
 function rows(productId) {
     // the audit log itself is no one's: only a product the user finds (the app's entity filter) answers
     if (!ec.entity.find(PRODUCT).condition("productId", productId).one())
         throw Object.assign(new Error("Product not found"), {moquiErrorKind: "NotFound"})
     const prices = readablePrices(productId)
     const priceLogs = logsOf(PRICE, Array.from(prices.keys()))
-    // a price's creation writes every field it was given: its amount alone says it
-    const moment = log => log.pkPrimaryValue + "/" + Number(log.changedDate)
-    const created = new Set(
-        priceLogs.filter(log => log.changedFieldName === "price" && log.oldValueText == null).map(log => moment(log))
-    )
+    // a price's creation writes a row for each field it was given, a moment apart: its amount alone says it
+    const createdAt = new Map()
+    for (const log of priceLogs)
+        if (log.changedFieldName === "price" && log.oldValueText == null)
+            createdAt.set(log.pkPrimaryValue, Number(log.changedDate))
+    const ofCreation = log =>
+        log.changedFieldName !== "price" &&
+        log.oldValueText == null &&
+        Math.abs(Number(log.changedDate) - (createdAt.get(log.pkPrimaryValue) ?? -Infinity)) < CREATION_MILLIS
     return logsOf(PRODUCT, [productId])
-        .concat(
-            priceLogs.filter(log => log.changedFieldName === "price" || log.oldValueText != null || !created.has(moment(log)))
-        )
+        .concat(priceLogs.filter(log => !ofCreation(log)))
         .sort((a, b) => Number(b.changedDate) - Number(a.changedDate))
         .slice(0, LIMIT)
         .map(log => {
             const price = log.changedEntityName === PRICE ? prices.get(log.pkPrimaryValue) : null
-            return Object.assign({}, log.getMap(), {recordText: price ? priceText(price) : ec.l10n.localize("Product")})
+            return Object.assign({}, log.getMap(), {
+                changedText: ec.l10n.format(log.changedDate, "yyyy-MM-dd HH:mm:ss"),
+                oldText: valueText(log, log.oldValueText),
+                newText: valueText(log, log.newValueText),
+                recordText: price ? priceText(price) : ec.l10n.localize("Product")
+            })
         })
 }
 
