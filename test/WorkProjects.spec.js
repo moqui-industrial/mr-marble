@@ -240,6 +240,65 @@ feature(
     }
 )
 
+feature("Edit Party's Projects offers and changes only the projects the user manages", {
+    when() {
+        const SETUP = "SPEC_WP_SETUP"
+        make("mantle.party.Party", {partyId: SETUP, partyTypeEnumId: "PtyPerson"})
+        make("mantle.party.Person", {partyId: SETUP, firstName: "Setup", lastName: "Wp Spec"})
+        make("moqui.security.UserAccount", {
+            userId: SETUP,
+            username: SETUP.toLowerCase(),
+            partyId: SETUP,
+            currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+            passwordHashType: "SHA"
+        })
+        make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpSetup", userId: SETUP, fromDate: 0})
+        make("mantle.party.PartyRelationship", {
+            relationshipTypeEnumId: "PrtEmployee",
+            fromPartyId: SETUP,
+            fromRoleTypeId: "Employee",
+            toPartyId: ORG,
+            toRoleTypeId: "OrgInternal",
+            fromDate: 0
+        })
+        const roles = () =>
+            sys(() =>
+                ec.entity
+                    .find("mantle.work.effort.WorkEffortParty")
+                    .condition({workEffortId: PROJECT, partyId: CLIENT, roleTypeId: "Worker"})
+                    .count()
+            )
+        const assign = () =>
+            asUser(SETUP, () => ({
+                ...act("apps/marble/Party/PartyProjects/addUserAssign", {
+                    partyId: CLIENT,
+                    workEffortId: PROJECT,
+                    roleTypeId: "Worker",
+                    fromDate: ec.user.nowTimestamp
+                }),
+                offered: sys(() =>
+                    ec.resource.script("component://mr-marble/template/work/WorkScreens.js").managedProjectList()
+                ).map(project => project.workEffortId)
+            }))
+        const before = assign()
+        const afterBefore = roles()
+        make("mantle.work.effort.WorkEffortParty", {
+            workEffortId: PROJECT,
+            partyId: SETUP,
+            roleTypeId: "ProjectManager",
+            fromDate: 0
+        })
+        const managing = assign()
+        return {before, afterBefore, managing, afterManaging: roles()}
+    },
+    then({before, afterBefore, managing, afterManaging}) {
+        before.errors != "" && afterBefore == 0
+        !before.offered.includes(PROJECT)
+        managing.errors == "" && afterManaging == 1
+        managing.offered.join(",") == PROJECT
+    }
+})
+
 feature("Project Summary draws the bar of an hours budget, and none for an estimate there is not", {
     when() {
         make("mantle.work.effort.WorkEffort", {

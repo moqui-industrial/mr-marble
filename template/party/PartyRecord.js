@@ -77,4 +77,13 @@ function refuseCustomerDuplicates(p) {
                 ". Open it, or check Create anyway."
         )
 }
-;({organizations, organizationFor, refuseCustomerDuplicates})
+
+// The organizations of the user's (userOrgList) a new sales account may be for: those of their Sales scope when they may edit
+// accounts (SalesAccess.js, as create#Account checks), else none.
+function salesAccountOrganizations(userOrgList) {
+    const sales = ec.resource.script("component://mr-mantle/service/mantle/sales/SalesAccess.js")
+    const scope = sales.scope()
+    if (!scope.capabilities.accountEdit) return []
+    return Array.from(userOrgList ?? []).filter(org => sales.covers(scope, org.partyId))
+}
+;({organizations, organizationFor, refuseCustomerDuplicates, salesAccountOrganizations})

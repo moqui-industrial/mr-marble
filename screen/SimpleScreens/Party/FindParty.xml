@@ -261,9 +261,14 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
 
-                    <container-dialog id="CreateAccountDialog" button-text="Sales Account (Organization Customer)">
+                    <container-dialog id="CreateAccountDialog" button-text="Sales Account (Organization Customer)"
+                            condition="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').salesAccountOrganizations(userOrgList).length">
                         <form-single name="CreateAccountForm" transition="createAccount">
                             <field name="organizationName"><default-field><text-line size="60"/></default-field></field>
+                            <field name="organizationPartyId" from="activeOrgId"><default-field title="Organization">
+                                <drop-down required-manual-select="true">
+                                    <list-options list="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').salesAccountOrganizations(userOrgList)" key="${partyId}" text="PartyNameTemplate"/>
+                                </drop-down></default-field></field>
                             <field name="parentAccountPartyId"><default-field title="Parent Sales Account"><drop-down allow-empty="true">
                                 <dynamic-options transition="searchPartyList" server-search="true" min-length="2" parameter-map="{roleTypeId:'Account'}"/>
                             </drop-down></default-field></field>

@@ -430,6 +430,13 @@ feature("a facility's product levels and a location level go through the policy 
         products.output.includes("Up to maximum")
         products.output.includes("Location levels")
         products.output.includes("Remove")
+        const stampInputs = Array.from(
+            products.output.matchAll(
+                /<input[^>]*id="(?:EditProductFacility|EditLocationLevel|RemoveLocationLevel)_lastUpdatedStamp(?:_\d+)?"[^>]*>/g
+            )
+        )
+        stampInputs.length === 3
+        stampInputs.every(([input]) => /value="[^"]+"/.test(input))
     }
 })
 

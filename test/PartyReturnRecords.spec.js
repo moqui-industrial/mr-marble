@@ -309,6 +309,16 @@ feature("Find Customer's create names a likely duplicate first; Edit Party's not
         svc("create#mantle.party.PartyRole", {partyId: existing, roleTypeId: "Customer"})
         svc("create#mantle.party.PartyRole", {partyId: existing, roleTypeId: "Supplier"})
         const named = () => rows("mantle.party.Organization", {organizationName: "Spec Acmeline Retail"}).length
+        // whom the New Sales Account dialog offers: the organizations of the user's Sales scope, none without one
+        const offered = username => {
+            signIn(username)
+            const script = ec.resource.script("component://mr-marble/template/party/PartyRecord.js")
+            const found = script.salesAccountOrganizations([{partyId: f.org}, {partyId: "ORG_ZIZI_CORP"}])
+            signIn("john.doe")
+            return Array.from(found)
+                .map(org => org.partyId)
+                .join(",")
+        }
         const create = extra =>
             render(
                 users.sales,
@@ -325,6 +335,8 @@ feature("Find Customer's create names a likely duplicate first; Edit Party's not
             roleTypeId: "Customer"
         })
         return {
+            salesOffered: offered(users.sales),
+            buyerOffered: offered(users.buyer),
             duplicate,
             afterDuplicate,
             anyway,
@@ -335,7 +347,8 @@ feature("Find Customer's create names a likely duplicate first; Edit Party's not
             roles: rows("mantle.party.PartyRole", {partyId: existing}).map(row => row.roleTypeId)
         }
     },
-    then({duplicate, afterDuplicate, anyway, afterAnyway, note, notes, roleRemoved, roles}) {
+    then({salesOffered, buyerOffered, duplicate, afterDuplicate, anyway, afterAnyway, note, notes, roleRemoved, roles}) {
+        salesOffered == f.org && buyerOffered == ""
         duplicate.errors.includes("DUPLICATE_POSSIBLE") && duplicate.errors.includes("Spec Acmeline Retail")
         afterDuplicate == 1
         anyway.errors == ""

@@ -454,6 +454,10 @@ feature("Reports: Sell and Stock open them and read their own datasets by their 
             ["store#Schedule", "list#Schedules"].every(name =>
                 ec.artifactExecution.isPermittedOwn("org.moqui.report.ReportServices." + name, "AT_SERVICE", "view")
             )
+        const sharing = ownerId =>
+            ec.resource
+                .script("component://tools/template/ReportShare.js")
+                .state({id: "spec-marble-dashboard", type: "dashboard", ownerId, version: 1}, ["dashboard"])
         return {
             // under the webroot, so the mount's links (//marble/...) resolve as in the app
             sell: asUser(SELL, () => {
@@ -465,6 +469,10 @@ feature("Reports: Sell and Stock open them and read their own datasets by their 
                 return {
                     reports: permitted("Reports"),
                     datasets: datasets(),
+                    shareGroups: sharing(ec.user.userId)
+                        .groups.map(group => group.value)
+                        .join(","),
+                    canShareAnother: sharing(FULL).shareable,
                     list: {
                         status: list.status,
                         errors: Array.from(list.errorMessages || []).join(" | "),
@@ -476,9 +484,17 @@ feature("Reports: Sell and Stock open them and read their own datasets by their 
                 reports: permitted("Reports"),
                 datasets: datasets(),
                 schedules: schedules(),
+                shareGroups: sharing(ec.user.userId)
+                    .groups.map(group => group.value)
+                    .join(","),
                 party: linkShown("Party")
             })),
-            buy: asUser(BUY, () => ({reports: permitted("Reports"), datasets: datasets(), schedules: schedules()})),
+            buy: asUser(BUY, () => ({
+                reports: permitted("Reports"),
+                datasets: datasets(),
+                schedules: schedules(),
+                mayShare: sharing(ec.user.userId).shareable
+            })),
             full: asUser(FULL, () => ({reports: permitted("Reports"), datasets: datasets()}))
         }
     },
@@ -489,6 +505,9 @@ feature("Reports: Sell and Stock open them and read their own datasets by their 
         stock.datasets == "mantle-inventory"
         buy.datasets == ""
         stock.schedules && !buy.schedules
+        sell.shareGroups.split(",").includes("MarbleErpSell") && !sell.shareGroups.split(",").includes("MarbleErpStock")
+        stock.shareGroups.split(",").includes("MarbleErpStock") && !stock.shareGroups.split(",").includes("MarbleErpSell")
+        !sell.canShareAnother && !buy.mayShare
         // the HR dashboard's Employees link is not Stock's (AreaAccess.js; Setup's in the gateway feature)
         !stock.party
         full.datasets == "mantle-sales-orders,mantle-sales-lines,mantle-inventory,mantle-sales-items"

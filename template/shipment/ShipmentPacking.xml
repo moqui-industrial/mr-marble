@@ -133,8 +133,8 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the return labels of the whole shipment, every package's at once (request#PackageLabels with returnLabels Y and no
             package), on a packed outgoing shipment whose labels are bought and a package of which has no return label -->
         <section name="ReturnLabelsSection"><actions>
-            <set field="returnLabelsMissing" from="Array.from(packageRouteSegList || []).some(row =&gt; (row.gatewayLabelId || row.labelUrl || row.trackingCode)
-                    &amp;&amp; !(row.returnTrackingCode || row.returnGatewayLabelId || row.returnLabelUrl))"/>
+            <set field="returnLabelsMissing" from="Array.from(packageRouteSegList || []).some(row =&gt; !row.gatewayRefundStatus
+                    &amp;&amp; (row.gatewayLabelId || row.labelUrl || row.trackingCode) &amp;&amp; !(row.returnTrackingCode || row.returnGatewayLabelId || row.returnLabelUrl))"/>
             <set field="returnLabelKey" from="'retlabels-' + ec.user.randomString(24)"/>
         </actions><widgets>
             <container-dialog id="ReturnLabelsDialog" button-text="Return Labels"

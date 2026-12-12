@@ -38,6 +38,17 @@ function projectList(vis) {
     return Array.from(find.list()).map(row => row.getMap())
 }
 
+// The projects whose people the user may change (get#ProjectAccess canManage): every one for ADMIN, the visible ones for a
+// holder of PROJECT_MANAGE, else those the user manages
+function managedProjectList(vis) {
+    const seen = vis || visible()
+    if (seen.info.isClient) return []
+    const projects = projectList(seen)
+    return seen.all || ec.user.hasPermission("PROJECT_MANAGE")
+        ? projects
+        : projects.filter(project => seen.managed.includes(project.workEffortId))
+}
+
 // A find of projects: the visible ones (field: the project's id field)
 function projectCondition(vis, field = "workEffortId") {
     const seen = vis || visible()
@@ -191,6 +202,7 @@ function commentHtml(commEvent) {
 ;({
     visible,
     projectList,
+    managedProjectList,
     projectCondition,
     taskCondition,
     projectTaskList,
