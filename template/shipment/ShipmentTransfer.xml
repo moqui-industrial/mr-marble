@@ -23,6 +23,10 @@ along with this software (see the LICENSE.md file). If not, see
     - receiveTransferLine: a line received at the destination (receive#TransferStock: STOCK_RECEIVE, the destination among
       the user's facilities, at most what is in transit, a rejection with its reason, the receipt step's location or the one
       given; the transfer is delivered when nothing is left in transit). Receive Entire Shipment receives every line's rest.
+    - moveTransferLine: a subcontract dispatch's line (or its unused components on the way back) moved straight to a location of
+      the other facility, with nothing in transit (dispatch#SubcontractStock: STOCK_MOVE, both facilities among the user's, at
+      most what is left to send; the stock keeps its owner and cost and nothing posts); the dispatch is delivered once every
+      line went this way. Send and Ship are its other route.
     A transfer packed on the Pack screen before this keeps Mantle's Set Shipped (template/shipment/ShipmentShip.xml). Each form
     carries the operation key of its render (transferKey). -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
@@ -33,6 +37,17 @@ along with this software (see the LICENSE.md file). If not, see
                         assetId:assetId || null, quantity:sendQuantity || null}"/>
             <message type="success">${sent.result.alreadyApplied ? 'Already sent' : 'Sent'} ${sent.result.quantity} of ${sent.result.productId}; ${sent.result.remainingQuantity} left to send${
                     sent.result.warnings?.length ? ' (' + sent.result.warnings.map(warning =&gt; warning.message || warning.code).join('; ') + ')' : ''}</message>
+        </actions>
+        <default-response url="."/>
+        <error-response url="."/>
+    </transition>
+    <transition name="moveTransferLine">
+        <actions>
+            <service-call name="mantle.shipment.WarehouseTaskServices.dispatch#SubcontractStock" out-map="moved"
+                    in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentItemSourceId:shipmentItemSourceId,
+                        assetId:moveAssetId, quantity:moveQuantity || null, toLocationSeqId:moveToLocationSeqId}"/>
+            <message type="success">${moved.result.alreadyApplied ? 'Already moved' : 'Moved'} ${moved.result.quantity} of ${moved.result.productId} to ${moved.result.toFacilityId} ${moved.result.toLocationSeqId}${
+                    moved.result.delivered ? '; the dispatch is delivered' : ''}</message>
         </actions>
         <default-response url="."/>
         <error-response url="."/>
@@ -97,8 +112,26 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="sendQuantity"><conditional-field condition="toSend &gt; 0" title="Quantity" tooltip="Empty: what is left to send">
                             <text-line size="5"/></conditional-field>
                             <default-field title="Quantity"><display text=" "/></default-field></field>
-                        <field name="sendButton"><conditional-field condition="toSend &gt; 0" title=""><submit text="Send"/></conditional-field>
-                            <default-field title=""><display text=" "/></default-field></field>
+                        <field name="sendButton"><conditional-field condition="toSend &gt; 0" title="">
+                            <submit text="Send"/>
+                            <container-dialog id="MoveTransferLine_${shipmentItemSourceId}" button-text="Move" condition="subcontractDispatch" title="Move straight to ${destinationFacility?.facilityName || destinationFacilityId}">
+                                <label text="The stock stays the organization's, at the other facility, with nothing in transit." type="p"/>
+                                <form-single name="MoveTransferLine_${shipmentItemSourceId}" transition="moveTransferLine" focus-field="moveAssetId"
+                                        map="{shipmentId:shipmentId, shipmentItemSourceId:shipmentItemSourceId}">
+                                    <field name="shipmentId"><default-field><hidden/></default-field></field>
+                                    <field name="shipmentItemSourceId"><default-field><hidden/></default-field></field>
+                                    <field name="operationKey" from="transferKey + '/move/' + shipmentItemSourceId"><default-field><hidden/></default-field></field>
+                                    <field name="moveAssetId"><default-field title="Asset" required="true">
+                                        <drop-down><dynamic-options transition="getAssetList" server-search="true" min-length="0"
+                                                parameter-map="{productId:productId, facilityId:originFacilityId, excludeZeroQoh:'true'}"/></drop-down></default-field></field>
+                                    <field name="moveQuantity"><default-field title="Quantity" tooltip="Empty: what is left to send"><text-line size="6"/></default-field></field>
+                                    <field name="moveToLocationSeqId"><default-field title="To location" required="true">
+                                        <drop-down><dynamic-options transition="getLocationList" server-search="true" min-length="0"
+                                                parameter-map="{facilityId:destinationFacilityId}"/></drop-down></default-field></field>
+                                    <field name="submitButton"><default-field title="Move"><submit/></default-field></field>
+                                </form-single>
+                            </container-dialog>
+                        </conditional-field><default-field title=""><display text=" "/></default-field></field>
                     </form-list>
                 </widgets></section>
                 <section name="TransferReceiveSection" condition="!transferOpen"><widgets>

@@ -4,7 +4,7 @@
 //   asset posted by hand is "not found" (MARBLE_USER_ORG's asset filter, by owner or facility) and unchanged; another party's
 //   stock and owner-less stock in the user's facility are found; the held asset's record renders once in qvt;
 // - a MarbleErpStock user lists and makes facilities of their organization, opens their own record, and gets "not found" for another
-//   organization's tab; a production run opens in its own organization only;
+//   organization's tab; a production run and an asset's tabs open in their own organization only;
 // - a MarbleErpMake user makes a BOM on Find BOMs, adds a component on Edit BOM, releases it, and makes a production order from
 //   it on Find Run, which Edit Run shows as a production order (rendered once in qvt); a legacy issue on it is refused, and
 //   its free material stock is the organization's own available stock;
@@ -422,7 +422,7 @@ feature("the picklist preview names a held order with its reason", {
 
 // the terminal's asset calendar (AssetCalendar.xml events): a transition runs none of the screen's actions, so it finds the
 // asset as the user itself; another organization's asset answers no events, the user's own its event
-feature("the asset calendar's events answer the user's own asset and not another organization's", {
+feature("the asset's calendar, tabs and maintenance open for the user's own asset and not another organization's", {
     when() {
         system(() => {
             for (const assetId of ["SPEC_SR_A2", "SPEC_SR_B1"]) {
@@ -438,14 +438,39 @@ feature("the asset calendar's events answer the user's own asset and not another
                 make("mantle.work.effort.WorkEffortAssetAssign", {workEffortId, assetId, fromDate: since})
             }
         })
+        system(() => {
+            make("mantle.product.maintenance.AssetMaintenance", {
+                assetMaintenanceId: "SPEC_SR_B1_MT",
+                assetId: "SPEC_SR_B1",
+                comments: "As entered"
+            })
+        })
         return asUser(STOCK, () => ({
             own: render("Asset/Asset/AssetCalendar/events", {assetId: "SPEC_SR_A2"}, "html"),
-            other: render("Asset/Asset/AssetCalendar/events", {assetId: "SPEC_SR_B1"}, "html")
+            other: render("Asset/Asset/AssetCalendar/events", {assetId: "SPEC_SR_B1"}, "html"),
+            // the record's tabs that read by the asset's id: its movements, its holders
+            otherTabs: ["DetailHistory", "AssetParties", "MoveAsset"].map(
+                tab => render("Asset/Asset/" + tab, {assetId: "SPEC_SR_B1"}, "html").errors
+            ),
+            ownTab: render("Asset/Asset/MoveAsset", {assetId: "SPEC_SR_A2"}, "html"),
+            // another asset's maintenance posted under the user's own asset
+            otherMaintenance: post("Asset/Asset/AssetMaintenance/EditAssetMaintenance/updateAssetMaintenance", {
+                assetId: "SPEC_SR_A2",
+                assetMaintenanceId: "SPEC_SR_B1_MT",
+                comments: "Changed"
+            }),
+            // on Find Asset the id is a find field, a part of one too
+            find: render("Asset/Asset/FindAsset", {assetId: "SPEC_SR_A", assetId_op: "contains"}, "html")
         }))
     },
-    then({own, other}) {
+    then({own, other, otherTabs, ownTab, otherMaintenance, find}) {
         own.output.includes("Spec booking SPEC_SR_A2")
-        JSON.parse(other.output).events.length == 0
+        other.errors.includes("Asset not found") && !other.output.includes("Spec booking")
+        otherTabs.every(errors => errors.includes("Asset not found"))
+        ownTab.errors == "" && ownTab.output.includes("Move Asset SPEC_SR_A2")
+        otherMaintenance.includes("Maintenance not found")
+        one("mantle.product.maintenance.AssetMaintenance", {assetMaintenanceId: "SPEC_SR_B1_MT"}).comments == "As entered"
+        find.errors == ""
     }
 })
 

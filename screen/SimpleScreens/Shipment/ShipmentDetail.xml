@@ -76,8 +76,9 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="mantle.shipment.ShipmentServices.receive#EntireShipment" in-map="{shipmentId:shipmentId}"/>
         </else></if>
     </actions><default-response url="."/></transition>
-    <!-- a transfer's legs (MR-Upgrade §6.8 C): send a line, ship, receive a line (template/shipment/ShipmentTransfer.xml) -->
+    <!-- a transfer's legs (MR-Upgrade §6.8 C): send a line (or move a subcontract dispatch's), ship, receive a line (template/shipment/ShipmentTransfer.xml) -->
     <transition-include name="sendTransferLine" location="component://mr-marble/template/shipment/ShipmentTransfer.xml"/>
+    <transition-include name="moveTransferLine" location="component://mr-marble/template/shipment/ShipmentTransfer.xml"/>
     <transition-include name="shipTransfer" location="component://mr-marble/template/shipment/ShipmentTransfer.xml"/>
     <transition-include name="receiveTransferLine" location="component://mr-marble/template/shipment/ShipmentTransfer.xml"/>
     <!-- Mantle's cancel#Shipment (template/shipment/ShipmentShip.xml): a shipped one only with SHIPMENT_UNSHIP -->
@@ -333,6 +334,7 @@ along with this software (see the LICENSE.md file). If not, see
             received, what is in transit and what is left to send) -->
         <set field="transferOpen" from="isTransfer &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId)"/>
         <set field="transferKey" from="'transfer-' + ec.user.randomString(24)"/>
+        <set field="subcontractDispatch" from="transferOpen &amp;&amp; !!shipment.subcontractWorkEffortId"/>
         <set field="transferLineList" from="[]"/>
         <set field="transferRejectionList" from="[]"/>
         <if condition="isTransfer">

@@ -86,8 +86,8 @@ wrote any owner and status; and equipment moves to another facility of the user'
 
 - Lots: the list of a lot's past corrections (BOSS reads them through `ironstone...get#LotCorrections`); the audit log has them.
 - Transfers: a line added to an open transfer is still the Items tab's `create#ShipmentItem` (Mantle has no transfer-line
-  service); a subcontract dispatch (`dispatch#SubcontractStock`) is not ported; while a transfer is open its pick lines and its
-  Transfer lines both show.
+  service); while a transfer is open its pick lines and its Transfer lines both show. A subcontract dispatch's direct move
+  (`dispatch#SubcontractStock`) was added Dec 11, 2026: Move beside Send on its lines.
 - Package Tracking: after a row's Record delivery the list comes back with its default find, not the one the user had.
 - An incoming shipment's labels (a customer's return labels) keep the legacy Track Labels (`CarrierServices.track#ShipmentLabels`);
   see After review.
