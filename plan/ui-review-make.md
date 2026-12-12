@@ -247,3 +247,7 @@ Disposable runtime `target/ui-review/marble-review-uhf1swot`, SSH `127.0.0.1:586
 Checked the existing workflow through its legacy Edit Run entry, fixed MAK-UI-002, and verified the repeat and release. The final StockRecords run passed 11 features.
 
 Created and released a new independently named method for MAK-01 without changing the pilot’s method.
+
+**2026-12-11 · CST · refinement of rounds 2 and 3.** Batch 5 corrected the uncommitted fixes and the same causes beside them;
+batches 6 to 8 took the open findings (Money and Sell; Setup, Stock and Buy; Work, My Account, Shell and the framework). The
+commits are in each finding. Live retests ran on `target/ui-review/marble-review-c5823wha` (HTTP 8190, stopped after).
