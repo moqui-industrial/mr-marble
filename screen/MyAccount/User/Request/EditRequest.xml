@@ -84,8 +84,8 @@ along with this software (see the LICENSE.md file). If not, see
             <date-filter/><econdition field-name="requestId"/><econdition field-name="roleTypeId" value="Assignee"/></entity-find>
         <set field="assignToRp" from="assignToRpList?.[0]"/>
 
-        <entity-find entity-name="mantle.request.RequestNote" list="requestNoteList">
-            <econdition field-name="requestId"/><order-by field-name="-noteDate"/></entity-find>
+        <!-- No RequestNote here: a note is staff's (a service's remark such as "Sender not verified", or a staff screen's),
+            and a party to the request reads the comments (plans/Data-Model-Review.md, fault S2) -->
     </actions>
     <widgets>
         <context record-entity="mantle.request.Request" record-id="${requestId}" title="Request ${requestId}${request?.requestName ? ': ' + request.requestName : ''}"/>
@@ -128,22 +128,6 @@ along with this software (see the LICENSE.md file). If not, see
                     <!-- <field name="receiveNotifications"><default-field title="Notify"><display/></default-field></field> -->
                 </form-list>
             </box-body-nopad></container-box>
-
-            <section name="NotesSection"><widgets>
-                <container-box id="NotesBox"><box-header title="Notes"/><box-body>
-                    <section-iterate name="NoteIterateSection" list="requestNoteList" entry="note"><actions>
-                        <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
-                            <field-map field-name="userId" from="note.userId"/></entity-find-one>
-                        <set field="noteByFirst" from="paua?.firstName || ''"/>
-                        <set field="noteByLast" from="paua?.lastName || ''"/>
-                        <set field="noteByUser" from="paua?.username || note.userId"/>
-                        <set field="noteByWhen" from="ec.l10n.format(note.noteDate, 'yyyy-MM-dd HH:mm')"/>
-                    </actions><widgets>
-                        <label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}" type="strong"/>
-                        <label text="${note.noteText}" type="p"/>
-                    </widgets></section-iterate>
-                </box-body></container-box>
-            </widgets></section>
 
             <section-include name="ContentSection" location="component://mr-marble/screen/SimpleScreens/Request/EditRequest.xml"/>
         </row-col></container-row>

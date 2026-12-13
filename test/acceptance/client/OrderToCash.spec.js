@@ -10,7 +10,7 @@ const password = params.password ?? "moqui"
 // The steps of one iteration with pdf=false (the PDFs need a Chromium on the server); finalize invoice runs only when
 // the invoice is still In Process.
 const STEPS = ["login", "dashboard", "find orders", "create order", "add shipping charge", "place order",
-    "approve order", "ship order", "find shipments", "shipment detail", "pick shipment", "pack item", "pack shipment",
+    "approve order", "ship order", "find shipments", "shipment detail", "pack item", "pack shipment",
     "find invoices", "invoice detail", "record payment", "order to cash"]
 
 spec({

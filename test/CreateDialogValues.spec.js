@@ -3,10 +3,21 @@
 // empty name when the find names one (their fields' from="null"). One qvt render of each, as the shell asks for it. And the
 // purchase quick create offers its warehouses through the choices transition of the form it extends (getWhFacilitiesByOwner,
 // plan/ui-review-buy.md BUY-UI-001; the terminal said "Could not load the choices"): one tui render.
+// The quick creates of one record each (template/basic/CreateOnce.js, plan/ui-review-shell.md SHL-UI-004): a form sent twice
+// opens the first record and says so, one changed in between makes another, and a post with no form key always makes one
+// (what each create service answers is Mantle's, CreateOnce.spec.js). New customer asks for a customer already here first, as
+// Find Customer does.
 // Run: ./moq test mr-marble --spec CreateDialogValues
 const webroot = "component://webroot/screen/webroot.xml"
 
-spec({ setupSpec() { login("john.doe") } })
+spec({
+    setupSpec() { login("john.doe") },
+    // other specs take the first products they find
+    cleanupSpec() {
+        const products = ["SpecOnce", "SpecOnce changed"]
+        ec.entity.find("mantle.product.Product").condition("productName", "in", products).disableAuthz().deleteAll()
+    }
+})
 
 // the initial values of a form-single in a qvt render, as text
 function initialOf(path, parameters, formName) {
@@ -55,5 +66,55 @@ feature("Purchase quick create resolves warehouse choices for its customer organ
         output.includes('"dependsOn":{"customerPartyId":"customerPartyId"}')
         // the key of the form it extends, so one sent twice opens the first order (SHL-UI-004)
         /"name":"createFormKey".{0,80}"value":"[^"]{24}"/.test(output)
+    }
+})
+
+feature("a quick create sent twice opens the first record; a changed one, or one with no form key, makes another", {
+    when() {
+        // a post to a quick create: the record it opens, its messages and its errors
+        const post = (path, parameters, idField) => {
+            const out = ec.screen.makeTest().rootScreen(webroot).render("apps/marble/QuickCreate/" + path, parameters, "post")
+            const result = {
+                id: (new RegExp("[?&]" + idField + "=([^&]+)").exec(String(out.header("Location") || "")) || [])[1] || null,
+                errors: Array.from(out.errorMessages || []).join(" | "),
+                messages: Array.from(ec.message.messages || []).join(" | ")
+            }
+            ec.message.clearAll()
+            return result
+        }
+        const kinds = {
+            task: ["NewTask/createTask", {workEffortName: "SpecOnce"}, "workEffortId", "workEffortName"],
+            project: ["NewProject/createProject", {workEffortName: "SpecOnce"}, "workEffortId", "workEffortName"],
+            request: ["NewRequest/createRequest", {requestName: "SpecOnce"}, "requestId", "requestName"],
+            product: ["NewProduct/createProduct", {productName: "SpecOnce", productTypeEnumId: "PtService"}, "productId", "productName"],
+            invoice: ["NewInvoice/createInvoice", {fromPartyId: "ORG_ZIZI_RETAIL", toPartyId: "CustJqp"}, "invoiceId", "referenceNumber"],
+            payment: [
+                "NewIncomingPayment/createPayment",
+                {fromPartyId: "CustJqp", toPartyId: "ORG_ZIZI_RETAIL", amount: "5"},
+                "paymentId",
+                "comments"
+            ]
+        }
+        const made = {}
+        for (const [kind, [path, values, idField, changes]] of Object.entries(kinds)) {
+            const form = Object.assign({createFormKey: "SPEC_CDV_" + kind}, values)
+            made[kind] = {
+                first: post(path, form, idField),
+                again: post(path, form, idField),
+                changed: post(path, Object.assign({}, form, {[changes]: "SpecOnce changed"}), idField),
+                noKey: post(path, values, idField)
+            }
+        }
+        const customer = values =>
+            post("NewCustomer/createAccount", Object.assign({organizationName: "SpecOnce Buyer", organizationPartyId: "ORG_ZIZI_RETAIL"}, values), "partyId")
+        const anyway = {createAnyway: "Y", createFormKey: "SPEC_CDV_customer"}
+        return {made, customers: [customer({}), customer({}), customer(anyway), customer(anyway)]}
+    },
+    then({made, customers}) {
+        Object.values(made).every(({first}) => !!first.id && first.errors == "" && !first.messages.includes("already sent"))
+        Object.values(made).every(({first, again}) => again.id == first.id && again.messages.includes("already sent"))
+        Object.values(made).every(({first, changed, noKey}) => new Set([first.id, changed.id, noKey.id]).size == 3)
+        !!customers[0].id && !customers[1].id && customers[1].errors.includes("DUPLICATE_POSSIBLE")
+        !!customers[2].id && customers[2].id != customers[0].id && customers[3].id == customers[2].id
     }
 })

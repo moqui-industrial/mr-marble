@@ -82,8 +82,13 @@ regression and acceptance specs are evidence for the reviewer, not a reviewed jo
 - **Users:** the demo users of [ZmeMarbleErpUsersDemoData.xml](../data/ZmeMarbleErpUsersDemoData.xml), one per group,
   password `moqui`: `marble.full`, `marble.sell`, `marble.buy`, `marble.stock`, `marble.make`, `marble.money`,
   `marble.work`, `marble.setup`, each an agent of Ziziwork Industries and its organizations, none in `ADMIN`; and the
-  fixtures' users (`odw.sell`, `odw.approver`, `odw.buy` of OrderLeadTaskFixtures, the `MoneyWalkData` walk users).
+  fixtures' users (`odw.sell`, `odw.approver`, `odw.buy` and `odw.buyer`, who edits purchase orders and approves none, of
+  OrderLeadTaskFixtures, the `MoneyWalkData` walk users).
   `john.doe` (ADMIN) is for setup only, never the actor of an activity.
+- **Mail and texts whose content a step needs** (MYA-09's codes): start
+  [review-sink.py](../test/acceptance/review-sink.py) first, which keeps them in a file on this machine, add
+  `AccountFactorFixtures` to the specs and leave `moqui_conf__email_client__capture_sends` out of the environment. The
+  fixture points every mail server and the texting at the sink and makes `acf.user`; it is skipped with no sink.
 - **Browser:** sign in at `/Login` (the address in the ready file) as the activity's user; Marble is at `/qapps/marble`.
 - **Terminal:** over SSH to the served instance, on the port in the ready file: `ssh -p <port> <user>@127.0.0.1` for the
   terminal apps, or `... agent-apps` for an agent's commands (`docs/ui/TUI.md`, For agents); the password is asked for

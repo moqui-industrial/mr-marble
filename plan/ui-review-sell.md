@@ -422,7 +422,7 @@ list.
 
 **SEL-UI-004 · P3 · fixed and retested.** Email on a sale with no store answered “Saved” and sent nothing. Mantle now says why when a person asks (mr-mantle 55ad56bb). Guarded by StoreEmailOnce. [Answer](../../../../../plans/ui-refinement-evidence/2026-12-12-marble-refinement/sell/SEL-UI-004-email-no-store.json).
 
-**SEL-UI-005 · P3 · open.** Close on an approved sale’s record answers only “Not updating tax for order … in status Approved”, not that the order closed; the same line leads the result of Close on a selection. Owning layer: Mantle’s recalculate on cancel (OrderServices). [Close from the record](../../../../../plans/ui-refinement-evidence/2026-12-12-marble-refinement/sell/SEL-08-close.json).
+**SEL-UI-005 · P3 · fixed and retested.** Close on an approved sale’s record answers only “Not updating tax for order … in status Approved”, not that the order closed; the same line leads the result of Close on a selection. Owning layer: Mantle’s recalculate on cancel (OrderServices). [Close from the record](../../../../../plans/ui-refinement-evidence/2026-12-12-marble-refinement/sell/SEL-08-close.json). **Dec 12 (mr-mantle 235455a1).** With nothing issued, cancelling the order or its part says nothing of the tax it leaves; a partly shipped order still says it. Guarded by StorelessOrderTax. Live: the answer is “Done” and the band reads Cancelled. [Close](../../../../../plans/ui-refinement-evidence/2026-12-12-marble-refinement/sell/SEL-UI-005-close.json).
 
 ## 6. Batch record
 
@@ -436,3 +436,5 @@ batches 6 to 8 took the open findings (Money and Sell; Setup, Stock and Buy; Wor
 commits are in each finding. Live retests ran on `target/ui-review/marble-review-c5823wha` (HTTP 8190, stopped after).
 
 **2026-12-12 · CST · refinement of round 4.** The uncommitted fixes were reviewed, corrected and committed, the open findings fixed, and the steps the earlier rounds’ tool refused run with the user’s permission, all over SSH and curl on disposable runtimes (`target/ui-review/marble-r4refine-*`, loopback, mail kept in memory, stopped after). mr-moqui 170def6c2, mr-mantle 55ad56bb, mr-marble f6e45444; the commits are in each finding.
+
+**2026-12-12 · CST · the items left open.** Retested on `target/ui-review/marble-r4open-*` (loopback, stopped after), with the mail and texts of the server kept by review-sink.py. The commits are in each finding.

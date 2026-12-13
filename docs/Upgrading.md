@@ -33,7 +33,8 @@ before a grant or a queue was added or changed, gets them only by loading the fi
 The first writes the groups' rows as the file has them again: their permissions (among the later ones `SHIPMENT_UNSHIP`,
 `COMMERCE_MERCHANDISE`, `SALES_TEAM_VIEW`; Money's Return screens, where it settles returns), their filter sets (`MARBLE_USER_ORG` with its asset filter) and their
 compact-density preferences; the other two the queues, their fields and the groups they are listed for. Redo an
-administrator's own changes to those groups and queues afterwards. Without them a Marble area user has no queues.
+administrator's own changes to those groups and queues afterwards. Without them a Marble area user has no queues. The
+last file also corrects Find Financial Account's Negative queue, which found nothing before Dec 12, 2026.
 
 Do the seed load and these loads in the same downtime, the server stopped for both. Between them, a `MarbleErpAdmin`
 member would hold the seed load's `PROJECT_VIEW_ALL`, `PROJECT_MANAGE` and `RECORD_NOTE_ADMIN` while the group still

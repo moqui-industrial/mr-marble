@@ -39,7 +39,14 @@ function findParameters(formListFindId) {
         .useCache(true)
         .disableAuthz()
         .list()) {
-        if (field.fieldValue == null || field.fieldValue === "") continue
+        if (field.fieldValue == null || field.fieldValue === "") {
+            // a period or a range, as the framework applies a saved find's (saved_finds.rs)
+            const suffixes = field.fieldPeriod
+                ? {_period: field.fieldPeriod, _poffset: field.fieldPerOffset}
+                : {_from: field.fieldFrom, _thru: field.fieldThru}
+            for (const [suffix, value] of Object.entries(suffixes)) if (value) out[field.fieldName + suffix] = String(value)
+            continue
+        }
         out[field.fieldName] = field.fieldValue
         if (field.fieldOperator && field.fieldOperator !== "equals") out[field.fieldName + "_op"] = field.fieldOperator
         if (field.fieldNot === "Y") out[field.fieldName + "_not"] = "Y"

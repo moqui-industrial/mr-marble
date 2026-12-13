@@ -581,7 +581,7 @@ Design-only candidates:
 
 **MNY-UI-017 · P2 · fixed and retested.** An authorized customer return with zero received under finance settlement hid Settle. Its receiptless preview link was inside the hidden dialog. Marble now makes the authorized preview reachable when it is applicable, using Mantle’s current preview to decide. In the isolated round-three fixture, it showed $6.99 credit, the required reason and the self-approval refusal at both terminal sizes. PartyReturnRecords passed 4/4. [Before](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-3/money/MNY-05-receiptless-finance-preview.json), [live retest](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-3/money/MNY-05-receiptless-finance-retest.json) and [regression](../../../../../plans/ui-refinement-evidence/2026-12-11-marble-round-3/money/MNY-05-receiptless-focused-regression.txt).
 
-**MNY-UI-018 · P3 · open.** Find Financial Account’s Negative queue finds the status Negative Pending Replenishment, which nothing sets: 55700 at −$5.00 stays Active and the queue shows 0. [Queue](../../../../../plans/ui-refinement-evidence/2026-12-12-marble-refinement/money/MNY-13-negative-queue.json).
+**MNY-UI-018 · P3 · fixed and retested.** Find Financial Account’s Negative queue finds the status Negative Pending Replenishment, which nothing sets: 55700 at −$5.00 stays Active and the queue shows 0. [Queue](../../../../../plans/ui-refinement-evidence/2026-12-12-marble-refinement/money/MNY-13-negative-queue.json). **Dec 12 (mr-marble 8056e9ef).** The queue finds the accounts whose balance is below zero, whatever their status. A queue’s count and find also left out a saved find’s range or period; they take it now. Guarded by FindWorkQueues. An older database gets it by loading the queues’ file ([Upgrading](../docs/Upgrading.md)). Live: 55700 adjusted below zero went from Negative 0 to Negative 1. [Queue](../../../../../plans/ui-refinement-evidence/2026-12-12-marble-refinement/money/MNY-UI-018-negative-queue.json).
 
 ## 6. Batch record
 
@@ -604,3 +604,5 @@ batches 6 to 8 took the open findings (Money and Sell; Setup, Stock and Buy; Wor
 commits are in each finding. Live retests ran on `target/ui-review/marble-review-c5823wha` (HTTP 8190, stopped after).
 
 **2026-12-12 · CST · refinement of round 4.** The uncommitted fixes were reviewed, corrected and committed, the open findings fixed, and the steps the earlier rounds’ tool refused run with the user’s permission, all over SSH and curl on disposable runtimes (`target/ui-review/marble-r4refine-*`, loopback, mail kept in memory, stopped after). mr-moqui 170def6c2, mr-mantle 55ad56bb, mr-marble f6e45444; the commits are in each finding.
+
+**2026-12-12 · CST · the items left open.** Retested on `target/ui-review/marble-r4open-*` (loopback, stopped after), with the mail and texts of the server kept by review-sink.py. The commits are in each finding.

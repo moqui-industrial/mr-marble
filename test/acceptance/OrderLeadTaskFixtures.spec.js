@@ -1,6 +1,7 @@
 // The fixtures of the order lead-task walks (MR-Upgrade §7 phase 3, "change an order" and "hold and release"; plan/impl-orders.md):
 // two Sell users and a Buy user of Ziziwork Retail (MarbleErpSell, MarbleErpBuy, each an agent of the organization, password
-// moqui), and the orders they work: a placed sale to hold, release and approve, a placed sale to change directly, an approved
+// moqui), a buyer who edits purchase orders and approves none (ODW_BUY_EDIT, MarbleErpBuy's grants without the approvals:
+// no group of Marble's is that, plan/ui-review-buy.md BUY-03), and the orders they work: a placed sale to hold, release and approve, a placed sale to change directly, an approved
 // sale to change by a proposal, and a placed purchase order to hold and release; the terminal walks have orders of their own. The rows are made only when missing, so the
 // walks may run again on the same server. Run by the client suite's server (test/acceptance/client/suite.js).
 // Run: ./moq accept mr-marble --spec OrderLeadTaskFixtures
@@ -11,8 +12,11 @@ const PASSWORD = "16ac58bbfa332c1c55bd98b53e60720bfa90d394"
 const USERS = {
     ODW_SELL: {username: "odw.sell", group: "MarbleErpSell", name: "Sell walker"},
     ODW_APPROVER: {username: "odw.approver", group: "MarbleErpSell", name: "Sell approver"},
-    ODW_BUY: {username: "odw.buy", group: "MarbleErpBuy", name: "Buy walker"}
+    ODW_BUY: {username: "odw.buy", group: "MarbleErpBuy", name: "Buy walker"},
+    ODW_BUYER: {username: "odw.buyer", group: "ODW_BUY_EDIT", name: "Buy editor"}
 }
+// MarbleErpBuy's permissions ODW_BUY_EDIT does not have
+const APPROVALS = ["PURCHASE_ORDER_APPROVE", "PURCHASE_APPROVE", "PURCHASE_HOLD_RELEASE", "SUPPLIER_RETURN_AUTHORIZE"]
 const ORDERS = {
     ODW_HOLD_SO: {statusId: "OrderPlaced"},
     ODW_EDIT_SO: {statusId: "OrderPlaced"},
@@ -21,16 +25,35 @@ const ORDERS = {
     // the terminal walks' own
     ODW_TUI_HOLD_SO: {statusId: "OrderPlaced"},
     ODW_TUI_EDIT_SO: {statusId: "OrderPlaced"},
-    ODW_TUI_CHANGE_SO: {statusId: "OrderApproved"}
+    ODW_TUI_CHANGE_SO: {statusId: "OrderApproved"},
+    ODW_TUI_HOLD_PO: {statusId: "OrderPlaced", purchase: true}
 }
 
 const call = (name, parameters) => ec.service.sync().name(name).parameters(parameters).disableAuthz().call() || {}
 const exists = (entity, conditions) => ec.entity.find(entity).condition(conditions).disableAuthz().one() != null
 const store = (entity, values) => call("store#" + entity, values)
 
+const rows = (entity, conditions) => Array.from(ec.entity.find(entity).condition(conditions).disableAuthz().list())
+// the Buy editor's group: MarbleErpBuy's authorizations with their filters, and its permissions but the approvals
+function buyEditGroup() {
+    const userGroupId = "ODW_BUY_EDIT"
+    if (exists("moqui.security.UserGroup", {userGroupId})) return
+    store("moqui.security.UserGroup", {userGroupId, description: "Walk: buy, with no approval", groupTypeEnumId: "UgtMarbleErp"})
+    for (const {userPermissionId, fromDate} of rows("moqui.security.UserGroupPermission", {userGroupId: "MarbleErpBuy"}))
+        if (!APPROVALS.includes(userPermissionId))
+            store("moqui.security.UserGroupPermission", {userGroupId, userPermissionId, fromDate})
+    for (const authz of rows("moqui.security.ArtifactAuthz", {userGroupId: "MarbleErpBuy"})) {
+        const artifactAuthzId = authz.artifactAuthzId.replace("MarbleErpBuy", userGroupId)
+        store("moqui.security.ArtifactAuthz", Object.assign({}, authz.getMap(), {artifactAuthzId, userGroupId}))
+        for (const filter of rows("moqui.security.ArtifactAuthzFilter", {artifactAuthzId: authz.artifactAuthzId}))
+            store("moqui.security.ArtifactAuthzFilter", Object.assign({}, filter.getMap(), {artifactAuthzId}))
+    }
+}
+
 spec({
     setupSpec() {
         login("john.doe")
+        buyEditGroup()
         for (const [partyId, user] of Object.entries(USERS)) {
             if (exists("moqui.security.UserAccount", {userId: partyId})) continue
             store("mantle.party.Party", {partyId, partyTypeEnumId: "PtyPerson"})
@@ -105,7 +128,7 @@ feature("the walk users and orders are there", {
         }
     },
     then({users, orders}) {
-        users == 3
-        orders == 7
+        users == 4
+        orders == 8
     }
 })

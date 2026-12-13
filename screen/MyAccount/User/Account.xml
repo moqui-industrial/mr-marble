@@ -109,9 +109,9 @@ along with this software (see the LICENSE.md file). If not, see
         <iterate list="ec.l10n.getAvailableLocales()" entry="lcl"><script>localeStringList.push({locale: lcl.locale, name: lcl.name})</script></iterate>
         <order-map-list list="localeStringList"><order-by field-name="name"/></order-map-list>
 
-        <!-- only show SMS dialog if org.moqui.SmsServices.send#SmsMessage service is NOT from moqui-framework (on classpath) -->
-        <set field="sendSmsLoc" from="ec.service.getServiceDefinition('org.moqui.SmsServices.send#SmsMessage')?.serviceNode?.fileLocation"/>
-        <set field="isSmsActive" from="sendSmsLoc &amp;&amp; !sendSmsLoc.includes('classpath')"/>
+        <!-- a factor by text is offered only when the system has a number to text from -->
+        <service-call name="org.moqui.SmsServices.check#SystemSender" out-map="smsSender"/>
+        <set field="isSmsActive" from="!!smsSender?.available"/>
 
         <!-- the user's own sessions that are signed in now, newest first (never a cookie or token: a visit's key) -->
         <service-call name="org.moqui.admin.IdentityServices.find#Sessions" in-map="{activeOnly:true}" out-map="sessionsOut"/>

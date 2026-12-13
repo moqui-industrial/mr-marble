@@ -15,7 +15,8 @@ const pages = [
         { path: "/apps/SimpleScreens/Order/OrderDetail?orderId=55401", text: "Picker Bot 2000" },
         { path: "/apps/SimpleScreens/Accounting/Invoice/EditInvoice?invoiceId=55400", text: "Payment Sent" },
         { path: "/apps/SimpleScreens/Accounting/Payment/EditPayment?paymentId=55400", text: "Delivered" },
-        { path: "/apps/my/User/Account", text: "Change Password" },
+        // the sign-in of a moment ago is in its own session list (plan/ui-review-my-account.md MYA-UI-009)
+        { path: "/apps/my/User/Account", text: "This session" },
 ]
 
 feature("the flow data pages show their text", {

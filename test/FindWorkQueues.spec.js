@@ -1,5 +1,5 @@
 // The queues and selected-row actions of the money, stock and work finds (MR-Upgrade §5.3, plan/impl-lists-b.md): the
-// invoice queues (template/account/AccountQueues.js), the shipment queues (template/shipment/ShipmentQueues.js) and the task
+// invoice queues (template/account/AccountQueues.js), the Negative financial account queue, the shipment queues (template/shipment/ShipmentQueues.js) and the task
 // queues (template/work/WorkQueues.js) find the right spec records; an action on the selected invoices, payments,
 // shipments, transactions and financial accounts reports each one's result, refuses one of a status or kind the record
 // screen does not offer it for, and refuses another organization's record posted by hand as not found (as a
@@ -260,13 +260,15 @@ spec({
             transactionDate: ec.user.nowTimestamp,
             postedDate: ec.user.nowTimestamp
         })
-        for (const [finAccountId, statusId] of [
-            ["SPEC_FWQ_FA_ACTIVE", "FaActive"],
-            ["SPEC_FWQ_FA_CANCELLED", "FaCancelled"]
+        for (const [finAccountId, statusId, actualBalance] of [
+            ["SPEC_FWQ_FA_ACTIVE", "FaActive", 0],
+            ["SPEC_FWQ_FA_CANCELLED", "FaCancelled", 5],
+            ["SPEC_FWQ_FA_BELOW", "FaActive", -5]
         ])
             make("mantle.account.financial.FinancialAccount", {
                 finAccountId,
                 statusId,
+                actualBalance,
                 organizationPartyId: SELLER,
                 ownerPartyId: CUSTOMER,
                 finAccountName: "Fwq spec " + finAccountId,
@@ -275,6 +277,19 @@ spec({
     },
     cleanup() {
         signIn("john.doe")
+    }
+})
+
+// its status Negative Pending Replenishment is set by nothing (plan/ui-review-money.md MNY-UI-018)
+feature("the Negative queue of financial accounts finds those below zero, whatever their status", {
+    when() {
+        const listFind = ec.resource.script("component://mr-marble/template/basic/ListFind.js")
+        const ids = ["SPEC_FWQ_FA_ACTIVE", "SPEC_FWQ_FA_CANCELLED", "SPEC_FWQ_FA_BELOW"]
+        const account = "mantle.account.financial.FinancialAccount"
+        return {out: found(() => listFind.queueFind(account, "MARBLE_FA_NEGATIVE"), "finAccountId", ids)}
+    },
+    then({out}) {
+        out == ["SPEC_FWQ_FA_BELOW"]
     }
 })
 

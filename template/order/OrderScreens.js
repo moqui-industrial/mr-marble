@@ -138,8 +138,8 @@ function holdTypes(kind, orderId) {
 }
 
 // The open hold reasons of an order, each with its type, part, comment, who placed it and when, and whether the user releases
-// it here (a Credit hold through release#CreditHold with CREDIT_HOLD_RELEASE; the others with the permission their type names, a
-// Manual one also by the approver of its part's side, as release#OrderHold takes it)
+// it here (a Credit hold through release#CreditHold with CREDIT_HOLD_RELEASE; the others as release#OrderHold takes them,
+// PurchaseOrders.js releaseAllowed)
 function openHolds(orderId) {
     const reasons = ec.entity
         .find("mantle.order.OrderHoldReason")
@@ -163,10 +163,7 @@ function openHolds(orderId) {
             placedText:
                 (placedBy?.username || reason.placedByUserId || "") +
                 (reason.placedDate ? " " + ec.l10n.format(reason.placedDate, "yyyy-MM-dd HH:mm") : ""),
-            canRelease:
-                (!!type?.enumCode && ec.user.hasPermission(type.enumCode)) ||
-                (reason.holdTypeEnumId === "OhtManual" &&
-                    !!purchaseOrders().manualHoldAllowed(reason.orderId, reason.orderPartSeqId || null))
+            canRelease: purchaseOrders().releaseAllowed(reason)
         }
     })
 }

@@ -39,9 +39,10 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <script>ec.resource.script('component://mr-marble/template/party/PartyRecord.js').refuseCustomerDuplicates(context)</script>
             <if condition="ec.message.hasError()"><return/></if>
-            <service-call name="mantle.sales.AccountServices.create#Account" in-map="context" out-map="context"/>
+            <service-call name="mantle.sales.AccountServices.create#Account" out-map="context"
+                    in-map="Object.assign({}, context, {operationKey:ec.resource.script('component://mr-marble/template/basic/CreateOnce.js').key('account')})"/>
         </actions>
-        <default-response url="../EditCustomer"/><error-response url="."/>
+        <default-response url="//${appRoot}/Customer/EditCustomer"/><error-response url="."/>
     </transition>
     <transition name="createContact"><service-call name="mantle.sales.AccountServices.create#Contact"/>
         <default-response url="../EditCustomer"/></transition>
@@ -93,6 +94,8 @@ along with this software (see the LICENSE.md file). If not, see
                             condition="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').salesAccountOrganizations(userOrgList).length">
                         <form-single name="CreateAccountForm" transition="createAccount"
                                 extends="component://mr-marble/screen/SimpleScreens/Party/FindParty.xml#CreateAccountForm">
+                            <!-- a form sent again opens the first record (CreateOnce.js) -->
+                            <field name="createFormKey" from="ec.user.randomString(24)"><default-field><hidden/></default-field></field>
                             <field name="createAnyway"><default-field title="Create anyway" tooltip="Even when it may duplicate a customer already here">
                                 <check><option key="Y" text=" "/></check></default-field></field>
                         </form-single>

@@ -54,7 +54,8 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <if condition="!ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js').has('PAYMENT_EDIT')">
                 <return error="true" message="PERMISSION_DENIED: Payment edit authority is required"/></if>
-            <service-call name="mantle.account.PaymentServices.create#Payment" in-map="ec.web.parameters" out-map="context"/>
+            <service-call name="mantle.account.PaymentServices.create#Payment" out-map="context"
+                    in-map="Object.assign({}, ec.web.parameters, {operationKey:ec.resource.script('component://mr-marble/template/basic/CreateOnce.js').key('payment')})"/>
         </actions>
         <default-response url="//${appRoot}/Accounting/Payment/EditPayment"/>
         <error-response url="."/>

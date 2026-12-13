@@ -16,6 +16,7 @@ const ids = {
     invoice: "SPEC_MAR_INV"
 }
 const SECRET = "spec other party's content"
+const STAFF_NOTE = "Spec staff remark: sender not verified"
 
 function sys(run) {
     const wasDisabled = ec.artifactExecution.disableAuthz()
@@ -37,8 +38,15 @@ function request(path, parameters, method) {
 function person(partyId) {
     make("mantle.party.Party", {partyId, partyTypeEnumId: "PtyPerson"})
     make("mantle.party.Person", {partyId, firstName: "Spec", lastName: partyId})
-    make("moqui.security.UserAccount", {userId: partyId, username: partyId.toLowerCase(), partyId, userFullName: "Spec " + partyId,
-        currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394", passwordHashType: "SHA", emailAddress: partyId.toLowerCase() + "@example.com"})
+    make("moqui.security.UserAccount", {
+        userId: partyId,
+        username: partyId.toLowerCase(),
+        partyId,
+        userFullName: "Spec " + partyId,
+        currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+        passwordHashType: "SHA",
+        emailAddress: partyId.toLowerCase() + "@example.com"
+    })
 }
 
 // a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
@@ -55,20 +63,58 @@ spec({
         person(OTHER)
         make("moqui.security.UserGroupMember", {userGroupId: "MY_ACCOUNT_USERS", userId: ME, fromDate: 0})
         // the other party's contact information, message, time entry, request with content, and expense invoice
-        make("mantle.party.contact.ContactMech", {contactMechId: ids.email, contactMechTypeEnumId: "CmtEmailAddress", infoString: "spec.other@example.com"})
-        make("mantle.party.contact.PartyContactMech", {partyId: OTHER, contactMechId: ids.email, contactMechPurposeId: "EmailPrimary", fromDate: 0})
-        make("mantle.party.communication.CommunicationEvent", {communicationEventId: ids.message, communicationEventTypeId: "Message",
-            fromPartyId: OTHER, toPartyId: OTHER, subject: "Spec private subject", body: "Spec private body", statusId: "CeReceived", entryDate: 0})
+        make("mantle.party.contact.ContactMech", {
+            contactMechId: ids.email,
+            contactMechTypeEnumId: "CmtEmailAddress",
+            infoString: "spec.other@example.com"
+        })
+        make("mantle.party.contact.PartyContactMech", {
+            partyId: OTHER,
+            contactMechId: ids.email,
+            contactMechPurposeId: "EmailPrimary",
+            fromDate: 0
+        })
+        make("mantle.party.communication.CommunicationEvent", {
+            communicationEventId: ids.message,
+            communicationEventTypeId: "Message",
+            fromPartyId: OTHER,
+            toPartyId: OTHER,
+            subject: "Spec private subject",
+            body: "Spec private body",
+            statusId: "CeReceived",
+            entryDate: 0
+        })
         make("mantle.work.time.TimeEntry", {timeEntryId: ids.time, partyId: OTHER, fromDate: 0, hours: 2, comments: "theirs"})
-        for (const [requestId, partyId] of [[ids.myRequest, ME], [ids.otherRequest, OTHER]]) {
-            make("mantle.request.Request", {requestId, requestTypeEnumId: "RqtSupport", statusId: "ReqSubmitted", requestName: "Spec " + requestId})
+        for (const [requestId, partyId] of [
+            [ids.myRequest, ME],
+            [ids.otherRequest, OTHER]
+        ]) {
+            make("mantle.request.Request", {
+                requestId,
+                requestTypeEnumId: "RqtSupport",
+                statusId: "ReqSubmitted",
+                requestName: "Spec " + requestId
+            })
             make("mantle.request.RequestParty", {requestId, partyId, roleTypeId: "Customer", fromDate: 0})
         }
         sys(() => ec.resource.getLocationReference("dbresource://SpecMyAccount/content.txt").putText(SECRET))
-        make("mantle.request.RequestContent", {requestContentId: ids.content, requestId: ids.otherRequest,
-            contentLocation: "dbresource://SpecMyAccount/content.txt", description: "theirs"})
-        make("mantle.account.invoice.Invoice", {invoiceId: ids.invoice, invoiceTypeEnumId: "InvoiceSales", fromPartyId: OTHER, toPartyId: OTHER,
-            statusId: "InvoiceIncoming", currencyUomId: "USD", description: "theirs"})
+        make("mantle.request.RequestContent", {
+            requestContentId: ids.content,
+            requestId: ids.otherRequest,
+            contentLocation: "dbresource://SpecMyAccount/content.txt",
+            description: "theirs"
+        })
+        make("mantle.account.invoice.Invoice", {
+            invoiceId: ids.invoice,
+            invoiceTypeEnumId: "InvoiceSales",
+            fromPartyId: OTHER,
+            toPartyId: OTHER,
+            statusId: "InvoiceIncoming",
+            currencyUomId: "USD",
+            description: "theirs"
+        })
+        // a staff remark on the user's own request, as a service writes one
+        make("mantle.request.RequestNote", {requestId: ids.myRequest, noteDate: 0, noteText: STAFF_NOTE})
     },
     cleanup() {
         signIn("john.doe")
@@ -79,24 +125,59 @@ feature("a post naming another party's records changes none of them", {
     when() {
         signIn(ME.toLowerCase())
         const removed = request("apps/my/User/ContactInfo/removeContactInfo", {partyId: OTHER, contactMechId: ids.email}, "post")
-        const stored = request("apps/my/User/ContactInfo/UpdateContactInfo/storeContactInfo", {partyId: OTHER,
-            emailContactMechId: ids.email, emailContactMechPurposeId: "EmailPrimary", emailAddress: "spec.stolen@example.com"}, "post")
-        const message = request("apps/my/User/Messages/EditMessage/updateMessage", {communicationEventId: ids.message, body: "Spec stolen body"}, "post")
-        const timeAsOther = request("apps/my/User/TimeEntries/EditTimeEntry/recordTimeEntry", {partyId: OTHER, timeEntryId: ids.time,
-            hours: "9", comments: "stolen"}, "post")
-        const newTime = request("apps/my/User/TimeEntries/recordTimeEntry", {partyId: OTHER, fromDate: String(Date.now()), hours: "1",
-            comments: "spec my hour"}, "post")
-        const content = request("apps/my/User/Request/EditRequest/updateContent", {requestId: ids.myRequest, requestContentId: ids.content,
-            description: "moved"}, "post")
-        const invoice = request("apps/my/Expense/EditExpenseInvoice/updateInvoice", {invoiceId: ids.invoice, description: "stolen"}, "post")
+        const stored = request(
+            "apps/my/User/ContactInfo/UpdateContactInfo/storeContactInfo",
+            {
+                partyId: OTHER,
+                emailContactMechId: ids.email,
+                emailContactMechPurposeId: "EmailPrimary",
+                emailAddress: "spec.stolen@example.com"
+            },
+            "post"
+        )
+        const message = request(
+            "apps/my/User/Messages/EditMessage/updateMessage",
+            {communicationEventId: ids.message, body: "Spec stolen body"},
+            "post"
+        )
+        const timeAsOther = request(
+            "apps/my/User/TimeEntries/EditTimeEntry/recordTimeEntry",
+            {partyId: OTHER, timeEntryId: ids.time, hours: "9", comments: "stolen"},
+            "post"
+        )
+        const newTime = request(
+            "apps/my/User/TimeEntries/recordTimeEntry",
+            {partyId: OTHER, fromDate: String(Date.now()), hours: "1", comments: "spec my hour"},
+            "post"
+        )
+        const content = request(
+            "apps/my/User/Request/EditRequest/updateContent",
+            {requestId: ids.myRequest, requestContentId: ids.content, description: "moved"},
+            "post"
+        )
+        const invoice = request(
+            "apps/my/Expense/EditExpenseInvoice/updateInvoice",
+            {invoiceId: ids.invoice, description: "stolen"},
+            "post"
+        )
         return {
-            removed, stored, message, timeAsOther, newTime, content, invoice,
+            removed,
+            stored,
+            message,
+            timeAsOther,
+            newTime,
+            content,
+            invoice,
             pcm: one("mantle.party.contact.PartyContactMech", {partyId: OTHER, contactMechId: ids.email}),
             mech: one("mantle.party.contact.ContactMech", {contactMechId: ids.email}),
             event: one("mantle.party.communication.CommunicationEvent", {communicationEventId: ids.message}),
             entry: one("mantle.work.time.TimeEntry", {timeEntryId: ids.time}),
-            otherNew: sys(() => ec.entity.find("mantle.work.time.TimeEntry").condition({partyId: OTHER, comments: "spec my hour"}).count()),
-            myNew: sys(() => ec.entity.find("mantle.work.time.TimeEntry").condition({partyId: ME, comments: "spec my hour"}).count()),
+            otherNew: sys(() =>
+                ec.entity.find("mantle.work.time.TimeEntry").condition({partyId: OTHER, comments: "spec my hour"}).count()
+            ),
+            myNew: sys(() =>
+                ec.entity.find("mantle.work.time.TimeEntry").condition({partyId: ME, comments: "spec my hour"}).count()
+            ),
             requestContent: one("mantle.request.RequestContent", {requestContentId: ids.content}),
             theirInvoice: one("mantle.account.invoice.Invoice", {invoiceId: ids.invoice})
         }
@@ -120,7 +201,11 @@ feature("another party's message and request content are not shown", {
     when() {
         signIn(ME.toLowerCase())
         const message = request("apps/my/User/Messages/EditMessage", {communicationEventId: ids.message}, null)
-        const download = request("apps/my/User/Request/EditRequest/downloadContent", {requestId: ids.myRequest, requestContentId: ids.content}, null)
+        const download = request(
+            "apps/my/User/Request/EditRequest/downloadContent",
+            {requestId: ids.myRequest, requestContentId: ids.content},
+            null
+        )
         return {message, download}
     },
     then({message, download}) {
@@ -131,27 +216,64 @@ feature("another party's message and request content are not shown", {
     }
 })
 
+// a request's notes are staff's: a party to the request reads its comments, never a service's or staff's remark about
+// them (plans/Data-Model-Review.md, fault S2)
+feature("the user's own request page shows no staff note", {
+    when() {
+        signIn(ME.toLowerCase())
+        return request("apps/my/User/Request/EditRequest", {requestId: ids.myRequest}, null)
+    },
+    then(page) {
+        page.status < 400
+        page.output.includes(ids.myRequest)
+        !page.output.includes(STAFF_NOTE)
+    }
+})
+
 feature("the signed-in user's calendar loads their events and due tasks", {
     when() {
         const calendar = "apps/my/User/Calendar/MyCalendar"
         const start = Date.UTC(2026, 11, 11, 18)
         const end = Date.UTC(2026, 11, 11, 19)
-        for (const [suffix, partyId] of [["ME", ME], ["OTHER", OTHER]]) {
-            make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_MAR_CAL_E_" + suffix, workEffortTypeEnumId: "WetEvent",
-                workEffortName: "Calendar event " + suffix, statusId: "WeApproved", ownerPartyId: partyId,
-                estimatedStartDate: start, estimatedCompletionDate: end})
+        for (const [suffix, partyId] of [
+            ["ME", ME],
+            ["OTHER", OTHER]
+        ]) {
+            make("mantle.work.effort.WorkEffort", {
+                workEffortId: "SPEC_MAR_CAL_E_" + suffix,
+                workEffortTypeEnumId: "WetEvent",
+                workEffortName: "Calendar event " + suffix,
+                statusId: "WeApproved",
+                ownerPartyId: partyId,
+                estimatedStartDate: start,
+                estimatedCompletionDate: end
+            })
             const taskId = "SPEC_MAR_CAL_T_" + suffix
-            make("mantle.work.effort.WorkEffort", {workEffortId: taskId, workEffortTypeEnumId: "WetTask",
-                workEffortName: "Calendar task " + suffix, statusId: "WeInPlanning", ownerPartyId: partyId,
-                estimatedStartDate: start, estimatedCompletionDate: end})
-            make("mantle.work.effort.WorkEffortParty", {workEffortId: taskId, partyId,
-                roleTypeId: "Assignee", statusId: "WeptAssigned", fromDate: 0})
+            make("mantle.work.effort.WorkEffort", {
+                workEffortId: taskId,
+                workEffortTypeEnumId: "WetTask",
+                workEffortName: "Calendar task " + suffix,
+                statusId: "WeInPlanning",
+                ownerPartyId: partyId,
+                estimatedStartDate: start,
+                estimatedCompletionDate: end
+            })
+            make("mantle.work.effort.WorkEffortParty", {
+                workEffortId: taskId,
+                partyId,
+                roleTypeId: "Assignee",
+                statusId: "WeptAssigned",
+                fromDate: 0
+            })
         }
         signIn(ME.toLowerCase())
         // another party asked for in the query is not read: the feeds are the signed-in user's (MYA-UI-003)
         const range = {start: "2026-12-10", end: "2026-12-12", partyId: OTHER}
-        return {page: request(calendar, {}, "get"), events: request(calendar + "/getCalendarEvents", range, "get"),
-            tasks: request(calendar + "/getCalendarTasks", range, "get")}
+        return {
+            page: request(calendar, {}, "get"),
+            events: request(calendar + "/getCalendarEvents", range, "get"),
+            tasks: request(calendar + "/getCalendarTasks", range, "get")
+        }
     },
     then({page, events, tasks}) {
         page.status == 200 && page.errors == ""
@@ -168,24 +290,51 @@ feature("the signed-in user's calendar loads their events and due tasks", {
 feature("an event the user organizes opens in EventDetail; another party's event does not", {
     when() {
         sys(() => {
-            for (const [workEffortId, ownerPartyId] of [["SPEC_MAR_EVT_ME", ME], ["SPEC_MAR_EVT_OTHER", OTHER]])
+            for (const [workEffortId, ownerPartyId] of [
+                ["SPEC_MAR_EVT_ME", ME],
+                ["SPEC_MAR_EVT_OTHER", OTHER]
+            ])
                 if (!one("mantle.work.effort.WorkEffort", {workEffortId}))
-                    make("mantle.work.effort.WorkEffort", {workEffortId, workEffortTypeEnumId: "WetEvent", workEffortName: "Spec " + workEffortId,
-                        statusId: "WeInPlanning", ownerPartyId})
+                    make("mantle.work.effort.WorkEffort", {
+                        workEffortId,
+                        workEffortTypeEnumId: "WetEvent",
+                        workEffortName: "Spec " + workEffortId,
+                        statusId: "WeInPlanning",
+                        ownerPartyId
+                    })
             // equipment on the user's event, whose row's status drop-down offers the moves from its own status
             if (!one("mantle.product.asset.Asset", {assetId: "SPEC_MAR_EQUIP"})) {
-                make("mantle.product.asset.Asset", {assetId: "SPEC_MAR_EQUIP", assetTypeEnumId: "AstTpEquipment", assetName: "Spec projector"})
-                make("mantle.work.effort.WorkEffortAssetAssign", {workEffortId: "SPEC_MAR_EVT_ME", assetId: "SPEC_MAR_EQUIP", fromDate: 0,
-                    statusId: "WeaaAssigned"})
+                make("mantle.product.asset.Asset", {
+                    assetId: "SPEC_MAR_EQUIP",
+                    assetTypeEnumId: "AstTpEquipment",
+                    assetName: "Spec projector"
+                })
+                make("mantle.work.effort.WorkEffortAssetAssign", {
+                    workEffortId: "SPEC_MAR_EVT_ME",
+                    assetId: "SPEC_MAR_EQUIP",
+                    fromDate: 0,
+                    statusId: "WeaaAssigned"
+                })
             }
         })
         signIn(ME.toLowerCase())
         const mine = request("apps/my/User/Calendar/EventDetail", {workEffortId: "SPEC_MAR_EVT_ME"}, null)
         const theirs = request("apps/my/User/Calendar/EventDetail", {workEffortId: "SPEC_MAR_EVT_OTHER"}, null)
-        const renamed = request("apps/my/User/Calendar/EventDetail/updateEvent", {workEffortId: "SPEC_MAR_EVT_OTHER", workEffortName: "stolen"}, "post")
+        const renamed = request(
+            "apps/my/User/Calendar/EventDetail/updateEvent",
+            {workEffortId: "SPEC_MAR_EVT_OTHER", workEffortName: "stolen"},
+            "post"
+        )
         // the equipment row's status: its own, with the moves from it (it read an invoice's status, so it offered nothing)
-        const equipmentStatus = (mine.output.match(/<select name="statusId" id="EquipmentList_statusId_0"[^>]*>([\s\S]*?)<\/select>/) || [])[1] || ""
-        return {mine, theirs, renamed, equipmentStatus, other: one("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_MAR_EVT_OTHER"})}
+        const equipmentStatus =
+            (mine.output.match(/<select name="statusId" id="EquipmentList_statusId_0"[^>]*>([\s\S]*?)<\/select>/) || [])[1] || ""
+        return {
+            mine,
+            theirs,
+            renamed,
+            equipmentStatus,
+            other: one("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_MAR_EVT_OTHER"})
+        }
     },
     then({mine, theirs, renamed, equipmentStatus, other}) {
         mine.errors == "" && mine.output.includes("Spec SPEC_MAR_EVT_ME")
@@ -200,18 +349,47 @@ feature("an event the user organizes opens in EventDetail; another party's event
 // wrongly given assignment) shows it to nobody else; adding a non-Owner (check#TaskParty) is Mantle's SmithyConfidential spec
 feature("a confidential issue's task is not in My Tasks or Task Detail for a non-Owner on it", {
     when() {
-        const project = "SPEC_MAR_CONF_PRJ", task = "SPEC_MAR_CONF_TASK", repositoryId = "SPEC_MAR_CONF_REPO"
+        const project = "SPEC_MAR_CONF_PRJ",
+            task = "SPEC_MAR_CONF_TASK",
+            repositoryId = "SPEC_MAR_CONF_REPO"
         sys(() => {
             if (one("mantle.work.effort.WorkEffort", {workEffortId: task})) return
-            make("mantle.work.effort.WorkEffort", {workEffortId: project, workEffortTypeEnumId: "WetProject", workEffortName: "Spec confidential project", statusId: "WeInProgress"})
-            make("mantle.work.effort.WorkEffort", {workEffortId: task, workEffortTypeEnumId: "WetTask", rootWorkEffortId: project,
-                workEffortName: "Spec confidential task", statusId: "WeInProgress"})
+            make("mantle.work.effort.WorkEffort", {
+                workEffortId: project,
+                workEffortTypeEnumId: "WetProject",
+                workEffortName: "Spec confidential project",
+                statusId: "WeInProgress"
+            })
+            make("mantle.work.effort.WorkEffort", {
+                workEffortId: task,
+                workEffortTypeEnumId: "WetTask",
+                rootWorkEffortId: project,
+                workEffortName: "Spec confidential task",
+                statusId: "WeInProgress"
+            })
             make("moqui.resource.GitRepository", {repositoryId, repositoryPath: "specmar/conf"})
             // OTHER owns the repository; ME holds an assignment on its confidential issue's task and is no Owner
-            make("mantle.smithy.SmithyRepository", {repositoryId, ownerPartyId: OTHER, repositoryPath: "specmar/conf", issuesEnabled: "Y",
-                confidentialWorkEffortId: project})
-            make("mantle.smithy.SmithyIssue", {repositoryId, issueNumber: 1, workEffortId: task, confidential: "Y", reporterPartyId: OTHER})
-            make("mantle.work.effort.WorkEffortParty", {workEffortId: task, partyId: ME, roleTypeId: "Assignee", statusId: "WeptAssigned", fromDate: 0})
+            make("mantle.smithy.SmithyRepository", {
+                repositoryId,
+                ownerPartyId: OTHER,
+                repositoryPath: "specmar/conf",
+                issuesEnabled: "Y",
+                confidentialWorkEffortId: project
+            })
+            make("mantle.smithy.SmithyIssue", {
+                repositoryId,
+                issueNumber: 1,
+                workEffortId: task,
+                confidential: "Y",
+                reporterPartyId: OTHER
+            })
+            make("mantle.work.effort.WorkEffortParty", {
+                workEffortId: task,
+                partyId: ME,
+                roleTypeId: "Assignee",
+                statusId: "WeptAssigned",
+                fromDate: 0
+            })
         })
         signIn(ME.toLowerCase())
         const list = request("apps/my/User/Task/MyTasks", {}, null)
@@ -232,8 +410,12 @@ feature("a confidential issue's task is not in My Tasks or Task Detail for a non
 feature("My Requests lists the user's own requests and no HR case", {
     when() {
         if (!one("mantle.request.Request", {requestId: "SPEC_MAR_REQ_HR"})) {
-            make("mantle.request.Request", {requestId: "SPEC_MAR_REQ_HR", requestTypeEnumId: "RqtHrCase", statusId: "ReqSubmitted",
-                requestName: "Spec HR case"})
+            make("mantle.request.Request", {
+                requestId: "SPEC_MAR_REQ_HR",
+                requestTypeEnumId: "RqtHrCase",
+                statusId: "ReqSubmitted",
+                requestName: "Spec HR case"
+            })
             make("mantle.request.RequestParty", {requestId: "SPEC_MAR_REQ_HR", partyId: ME, roleTypeId: "Customer", fromDate: 0})
         }
         signIn(ME.toLowerCase())
