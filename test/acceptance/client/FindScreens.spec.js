@@ -18,7 +18,10 @@ const candidates = files.list("screen/SimpleScreens", /\/Find[^/]+\.xml$/).filte
 }).sort()
 const rowOf = (file) => {
     const xml = files.read(file)
-    const form = (xml.match(/<form-list\b[^>]*\bname="([^"]+)"/) || [])[1] || null
+    // the Find list: the form-list with header-dialog="true" (a screen may have another list before it, as FindPayment's
+    // TransferLedger)
+    const list = (xml.match(/<form-list\b[^>]*header-dialog="true"[^>]*>/) || [])[0] || ""
+    const form = (list.match(/\bname="([^"]+)"/) || [])[1] || null
     const screen = file.replace(/^screen\/SimpleScreens\//, "").replace(/\.xml$/, "")
     return { screen, form, url: "/apps/" + file.replace(/^screen\//, "").replace(/\.xml$/, "") }
 }

@@ -63,7 +63,8 @@ scenario("sales", {
             screen("/dashboard", null, "dashboard")
             screen("/Order/FindOrder", null, "find orders")
 
-            const created = transition(app + "/Order/FindOrder/createOrder", {
+            // the New menu's sales order (Find Order's createSalesOrder, 37b4e65e)
+            const created = transition(app + "/Order/FindOrder/createSalesOrder", {
                 customerPartyId: params.customerPartyId, vendorPartyId: params.vendorPartyId, facilityId: params.facilityId,
             }, "create order")
             const orderId = created.urlParam("orderId")
@@ -97,7 +98,8 @@ scenario("sales", {
             const shipmentDetail = app + "/Shipment/ShipmentDetail"
             screen("/Shipment/FindShipment", null, "find shipments")
             screen("/Shipment/ShipmentDetail", { shipmentId }, "shipment detail")
-            transition(shipmentDetail + "/pickShipment", { shipmentId }, "pick shipment")
+            // packed straight from Input: Shipment Detail picks a line at a time now (5b07c54f), and packing does not wait
+            // for a pick
             transition(shipmentDetail + "/packItem", {
                 shipmentId, productId: params.productId, quantity: String(quantity * orderItems),
             }, "pack item")

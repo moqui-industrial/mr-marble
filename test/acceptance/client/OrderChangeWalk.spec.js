@@ -42,7 +42,7 @@ feature("a Sell user adds a line to a placed sale on the entry row, at a price w
     when() {
         const page = pages["odw.sell"]
         page.goto("/qapps/marble/Order/OrderDetail?orderId=ODW_EDIT_SO").status == 200
-        waitForText(page, "SO ODW_EDIT_SO")
+        waitForText(page, "Order ODW_EDIT_SO")
         choose(page, page, "Product", "ODW_SERVICE_ADD", "ODW_SERVICE_ADD")
         page.getByLabel("Quantity").last().fill("3")
         page.getByLabel("Price", {exact: true}).last().fill("40")
@@ -61,7 +61,7 @@ feature("an approved sale changes by a proposal: proposed, approved by another S
     when() {
         const seller = pages["odw.sell"]
         seller.goto("/qapps/marble/Order/OrderDetail?orderId=ODW_CHANGE_SO").status == 200
-        waitForText(seller, "SO ODW_CHANGE_SO")
+        waitForText(seller, "Order ODW_CHANGE_SO")
         key(seller, "m")
         waitForText(seller, "Propose")
         choose(dialog(seller), seller, "Change", "Price of a line")
@@ -76,7 +76,7 @@ feature("an approved sale changes by a proposal: proposed, approved by another S
         const changePath = "/qapps/marble/Order/OrderDetail?orderId=ODW_CHANGE_SO&changeRequestId=" + changeRequestId
         const approver = pages["odw.approver"]
         approver.goto(changePath).status == 200
-        waitForText(approver, "SO ODW_CHANGE_SO")
+        waitForText(approver, "Order ODW_CHANGE_SO")
         key(approver, "m")
         waitForText(approver, "Approve change")
         dialog(approver)
@@ -84,7 +84,7 @@ feature("an approved sale changes by a proposal: proposed, approved by another S
             .click()
         approver.settle()
         seller.goto(changePath).status == 200
-        waitForText(seller, "SO ODW_CHANGE_SO")
+        waitForText(seller, "Order ODW_CHANGE_SO")
         key(seller, "m")
         waitForText(seller, "Apply change")
         dialog(seller)
