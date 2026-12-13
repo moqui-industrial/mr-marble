@@ -48,6 +48,10 @@ feature("a Sell user adds a line to a placed sale on the entry row, at a price w
         page.getByLabel("Price", {exact: true}).last().fill("40")
         page.getByLabel("Price Reason").last().fill("Browser walk quoted")
         page.getByRole("button", {name: /^Add$/}).last().click()
+        // the line's price source is in a column the lines' list leaves out at this width: its +n control shows it
+        page.waitFor(() => document.body.innerHTML.includes("Browser walk quoted"), {timeout: 30})
+        page.settle()
+        if (page.locator(".m-cols-more").count() > 0) page.locator(".m-cols-more").first().click()
         waitForText(page, "entered: Browser walk quoted")
         return {text: bodyText(page), problems: page.takeProblems().join("; ")}
     },
