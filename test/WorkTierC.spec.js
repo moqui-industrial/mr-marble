@@ -268,6 +268,14 @@ feature(
                     workEffortAssocTypeEnumId: "WeatDependsOn",
                     lagDays: "3"
                 })
+                const period = sys(() => one("mantle.work.effort.WorkEffortAssoc", {workEffortId: TASK, toWorkEffortId: TASK2}))
+                const ended = act("apps/marble/Task/EditRelated/deleteRelated", {
+                    workEffortId: TASK,
+                    fromWorkEffortId: TASK,
+                    toWorkEffortId: TASK2,
+                    workEffortAssocTypeEnumId: "WeatDependsOn",
+                    workEffortAssocId: period.workEffortAssocId
+                })
                 // the multi form's two rows: the expense line saves, the time line is left as it was
                 const updated = act("apps/my/Expense/EditExpenseInvoiceItems/updateInvoiceItem", {
                     invoiceId: "SPEC_WT_EXP",
@@ -277,10 +285,15 @@ feature(
                     invoiceItemSeqId_1: "02",
                     amount_1: "99"
                 })
-                return {which, held, labelled, repeated, shown, related, updated}
+                const nextRule = sys(() => {
+                    call("mantle.work.TaskServices.set#TaskStatus", {workEffortId: TASK, statusId: "WeComplete"})
+                    const next = one("mantle.work.effort.WorkEffortRecurrenceInstance", {seriesWorkEffortId: TASK})
+                    return ec.resource.script("component://mr-marble/template/work/TaskLabels.js").repeatOf(next.workEffortId)
+                })
+                return {which, held, labelled, repeated, shown, related, ended, updated, nextRule}
             })
         },
-        then({which, held, labelled, repeated, shown, related, updated}) {
+        then({which, held, labelled, repeated, shown, related, ended, updated, nextRule}) {
             which.client.rateAmountId == "SPEC_WT_RATE_PRJ"
             which.client.why.includes("the project's rate")
             which.worker.found == false
@@ -293,7 +306,11 @@ feature(
             repeated.errors == ""
             one("mantle.work.effort.WorkEffortRecurrence", {workEffortId: TASK}).rrule == "FREQ=WEEKLY;INTERVAL=2"
             shown.text == "Every 2 weeks"
+            nextRule.text == shown.text + " (series " + TASK + ")"
+            nextRule.seriesWorkEffortId == TASK
             related.errors == ""
+            ended.errors == ""
+            one("mantle.work.effort.WorkEffortAssoc", {workEffortId: TASK, toWorkEffortId: TASK2}).thruDate != null
             Number(String(one("mantle.work.effort.WorkEffortAssoc", {workEffortId: TASK, toWorkEffortId: TASK2}).lagDays)) == 3
             updated.errors == ""
             Number(
