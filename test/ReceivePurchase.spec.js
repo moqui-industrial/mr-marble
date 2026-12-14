@@ -207,19 +207,26 @@ spec({
                     quantityUomId,
                     unitAmount: 4
                 })
-                // a receipt row as the count reads it, written as a row: without its asset and posting
-                ec.entity
-                    .makeValue("mantle.product.receipt.AssetReceipt")
-                    .setAll({
-                        assetReceiptId: orderId,
-                        orderId,
-                        orderItemSeqId: "01",
-                        productId: PRODUCT,
-                        quantityAccepted: accepted,
-                        quantityRejected: rejected,
-                        receivedDate: ec.user.nowTimestamp
-                    })
-                    .create()
+                // a receipt row as the count reads it, written as a row: without its asset and posting, so with the
+                // entity rules off (the stock owner rule wants an asset or a shipment) and its organization given
+                const ecaWasDisabled = ec.artifactExecution.disableEntityEca()
+                try {
+                    ec.entity
+                        .makeValue("mantle.product.receipt.AssetReceipt")
+                        .setAll({
+                            assetReceiptId: orderId,
+                            orderId,
+                            orderItemSeqId: "01",
+                            productId: PRODUCT,
+                            organizationPartyId: ORG,
+                            quantityAccepted: accepted,
+                            quantityRejected: rejected,
+                            receivedDate: ec.user.nowTimestamp
+                        })
+                        .create()
+                } finally {
+                    if (!ecaWasDisabled) ec.artifactExecution.enableEntityEca()
+                }
             }
             // another internal organization's purchase order
             make("mantle.party.Party", {partyId: "SPEC_RP_OTHER", partyTypeEnumId: "PtyOrganization"})
@@ -255,19 +262,25 @@ spec({
                 fromPartyId: SUPPLIER,
                 toPartyId: "SPEC_RP_OTHER"
             })
-            // written as a row: without its asset and posting
-            ec.entity
-                .makeValue("mantle.product.receipt.AssetReceipt")
-                .setAll({
-                    assetReceiptId: "SPEC_RP_OTHER_AR",
-                    shipmentId: "SPEC_RP_OTHER_RCPT",
-                    orderId: "SPEC_RP_OTHER_PO",
-                    orderItemSeqId: "01",
-                    productId: PRODUCT,
-                    quantityAccepted: 1,
-                    receivedDate: ec.user.nowTimestamp
-                })
-                .create()
+            // written as a row: without its asset and posting, so with the entity rules off and its organization given
+            const ecaWasDisabled = ec.artifactExecution.disableEntityEca()
+            try {
+                ec.entity
+                    .makeValue("mantle.product.receipt.AssetReceipt")
+                    .setAll({
+                        assetReceiptId: "SPEC_RP_OTHER_AR",
+                        shipmentId: "SPEC_RP_OTHER_RCPT",
+                        orderId: "SPEC_RP_OTHER_PO",
+                        orderItemSeqId: "01",
+                        productId: PRODUCT,
+                        organizationPartyId: "SPEC_RP_OTHER",
+                        quantityAccepted: 1,
+                        receivedDate: ec.user.nowTimestamp
+                    })
+                    .create()
+            } finally {
+                if (!ecaWasDisabled) ec.artifactExecution.enableEntityEca()
+            }
         })
     }
 })
