@@ -21,14 +21,18 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the store's email of a type from a date through Mantle (a registered template, site paths, copy addresses), ending the
         row it replaces; End ends the row in effect (or withdraws one that starts later) -->
     <transition name="storeStoreEmail"><service-call name="mantle.product.StoreAdminServices.store#StoreEmail"
-            in-map="{productStoreId:productStoreId, emailTypeEnumId:emailTypeEnumId, emailTemplateId:emailTemplateId, fromDate:fromDate,
+            in-map="{productStoreId:productStoreId, productStoreEmailId:(productStoreEmailId || null),
+                expectedRevision:(expectedRevision || null), scheduleRevision:scheduleRevision, emailTypeEnumId:emailTypeEnumId, emailTemplateId:emailTemplateId, fromDate:fromDate,
                 thruDate:thruDate, headerImagePath:headerImagePath, detailLinkPath:detailLinkPath, webOrderBcc:webOrderBcc}"/>
         <default-response url="."/></transition>
     <transition name="endStoreEmail"><service-call name="mantle.product.StoreAdminServices.store#StoreEmail"
-            in-map="{productStoreId:productStoreId, emailTypeEnumId:emailTypeEnumId, fromDate:fromDate, end:true}"/>
+            in-map="{productStoreId:productStoreId, productStoreEmailId:(productStoreEmailId || null),
+                expectedRevision:(expectedRevision || null), scheduleRevision:scheduleRevision, emailTypeEnumId:emailTypeEnumId, fromDate:fromDate, end:true}"/>
         <default-response url="."/></transition>
 
     <actions>
+        <set field="storeRevision" from="ec.resource.script('component://mr-mantle/service/mantle/PeriodGuard.js')
+                .revision(ec.entity.find('mantle.product.store.ProductStoreEmail').condition('productStoreId', productStoreId).list(), 'productStoreEmailId')"/>
         <entity-find entity-name="mantle.product.store.ProductStoreEmail" list="storeEmails">
             <search-form-inputs default-order-by="emailTypeEnumId"/>
             <econdition field-name="productStoreId"/>
@@ -39,6 +43,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container-dialog id="NewStoreEmailDialog" button-text="New Store Email">
             <form-single name="NewStoreEmailForm" transition="storeStoreEmail">
                 <field name="productStoreId"><default-field><hidden/></default-field></field>
+                <field name="scheduleRevision" from="storeRevision"><default-field><hidden/></default-field></field>
                 <field name="emailTypeEnumId"><default-field title="Email Type">
                     <drop-down><entity-options key="${enumId}" text="EnumerationNameTemplate">
                         <entity-find entity-name="moqui.basic.Enumeration">
@@ -62,6 +67,9 @@ along with this software (see the LICENSE.md file). If not, see
 
         <form-list name="StoreEmailsForm" list="storeEmails" header-dialog="true" transition="storeStoreEmail">
             <field name="productStoreId"><default-field><hidden/></default-field></field>
+            <field name="productStoreEmailId"><default-field><hidden/></default-field></field>
+            <field name="scheduleRevision" from="storeRevision"><default-field><hidden/></default-field></field>
+            <field name="expectedRevision" from="Number(lastUpdatedStamp)"><default-field><hidden/></default-field></field>
 
             <field name="emailTypeEnumId">
                 <header-field title="Email Type" show-order-by="true">
@@ -102,7 +110,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="submitButton" align="right"><header-field title="Find"><submit/></header-field><default-field title="Update"><submit/></default-field></field>
             <field name="deleteButton" align="right"><default-field title="">
                 <link url="endStoreEmail" text="End" condition="!thruDate"
-                      parameter-map="{productStoreId:productStoreId, emailTypeEnumId:emailTypeEnumId, fromDate:fromDate}"/>
+                      parameter-map="{productStoreId:productStoreId, emailTypeEnumId:emailTypeEnumId, productStoreEmailId:productStoreEmailId, expectedRevision:Number(lastUpdatedStamp), scheduleRevision:storeRevision}"/>
             </default-field></field>
         </form-list>
     </widgets>
