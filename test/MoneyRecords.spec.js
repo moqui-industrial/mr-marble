@@ -31,7 +31,7 @@ function render(username, path, parameters, method = "post", mode = null) {
         signIn("john.doe")
     }
 }
-const invoiceRow = invoiceId => settle().lib.one("mantle.account.invoice.Invoice", {invoiceId})
+const invoiceRow = invoiceId => settle().lib.one("mantle.account.invoice.InvoiceAndOrganization", {invoiceId})
 
 // a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
 // or more a call and much of these features' time; the checks run as the same user, groups and permissions
@@ -618,7 +618,7 @@ feature("a credit memo is linked, finalized by a separate approver, and applied 
         return {
             made,
             credit,
-            reversedParties: display?.isPayableInvoice === true,
+            reversedParties: display?.invoice?.toPartyId === f.org && display.isPayableInvoice === false,
             bar,
             independentApproval,
             finalized,

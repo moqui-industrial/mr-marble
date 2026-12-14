@@ -40,9 +40,10 @@ feature("two users walk order to cash once each", {
             .map((billing) => billing.invoiceId))
         const shipments = shipmentIds.map((shipmentId) => api(`/shipments/${shipmentId}`))
         const invoices = invoiceIds.map((invoiceId) => api(`/invoices/${invoiceId}`))
-        return { stats, made, orders, shipments, invoices }
+        const receivables = invoices.map((invoice) => api(`/invoices/${invoice.invoiceId}/displayInfo`, {activeOrgId: invoice.fromPartyId}).invoice)
+        return { stats, made, orders, shipments, invoices, receivables }
     },
-    then({ stats, made, orders, shipments, invoices }) {
+    then({ stats, made, orders, shipments, invoices, receivables }) {
         stats.errors == 0
         stats.passed
         STEPS.filter((name) => stats.names[name] == null || stats.names[name].count != 2).length == 0
@@ -53,6 +54,8 @@ feature("two users walk order to cash once each", {
         shipments.length == 2
         shipments.every((shipment) => shipment.statusId == "ShipPacked")
         invoices.length == 2
-        invoices.every((invoice) => invoice.statusId == "InvoicePmtRecvd")
+        invoices.every((invoice) => ["InvoiceFinalized", "InvoiceSent", "InvoiceAcked"].includes(invoice.statusId))
+        receivables.length == 2
+        receivables.every((invoice) => invoice.statusId == "InvoicePmtRecvd")
     },
 })

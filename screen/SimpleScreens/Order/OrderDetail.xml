@@ -775,10 +775,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </box-body></container-box>
                 </widgets></section>
                 <section name="CustomerNotesSection"><actions>
-                    <entity-find entity-name="mantle.party.PartyNote" list="customerNoteList">
-                        <econdition field-name="partyId" from="firstPartInfo?.orderPart?.customerPartyId"/>
-                        <order-by field-name="-noteDate"/>
-                    </entity-find>
+                    <set field="customerNoteList" from="ec.resource.script('component://mr-mantle/service/mantle/party/PartyNotes.js').visibleNotes(firstPartInfo?.orderPart?.customerPartyId)"/>
                 </actions><widgets>
                     <section name="CustomerNotesInner" condition="(customerNoteList?.length > 0)"><widgets>
                         <container-box id="CustomerNotesBox" type="danger"><box-header title="Customer Notes"/><box-body>
@@ -1649,6 +1646,9 @@ along with this software (see the LICENSE.md file). If not, see
                             <form-single name="NewNoteForm" transition="createNote">
                                 <field name="orderId"><default-field><hidden/></default-field></field>
                                 <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
+                                <field name="internalNote"><default-field title="Audience"><drop-down allow-empty="false">
+                                    <option key="Y" text="Internal"/><option key="N" text="Share with external parties"/>
+                                </drop-down></default-field></field>
                                 <field name="submitButton"><default-field title="Add Note"><submit/></default-field></field>
                             </form-single>
                         </container-dialog>
@@ -1666,13 +1666,16 @@ along with this software (see the LICENSE.md file). If not, see
                                 <container-dialog id="UpdateNoteContainer" button-text="Edit Note">
                                     <form-single name="UpdateNoteForm" transition="updateNote" map="note">
                                         <field name="orderId"><default-field><hidden/></default-field></field>
-                                        <field name="noteDate"><default-field><hidden/></default-field></field>
+                                        <field name="communicationEventId"><default-field><hidden/></default-field></field>
                                         <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
+                                        <field name="internalNote"><default-field title="Audience"><drop-down allow-empty="false">
+                                            <option key="Y" text="Internal"/><option key="N" text="Share with external parties"/>
+                                        </drop-down></default-field></field>
                                         <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
                                     </form-single>
                                 </container-dialog>
                                 <link url="deleteNote" text="Delete Note" link-type="hidden-form" confirmation="Delete this note?"
-                                        parameter-map="{orderId:note.orderId, noteDate:note.noteDate}"/>
+                                        parameter-map="{orderId:note.orderId, communicationEventId:note.communicationEventId}"/>
                             </widgets></section>
                             <label text="${note.noteText}" type="p"/>
                         </widgets></section-iterate>

@@ -219,8 +219,8 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
 
-                <link url="findPayment" text="Payments From" parameter-map="{paymentMethodId:paymentMethodId}"/>
-                <link url="findPayment" text="Payments To" parameter-map="{toPaymentMethodId:paymentMethodId}"/>
+                <link url="findPayment" text="Payments From" parameter-map="{eitherPaymentMethodId:paymentMethodId, paymentType:'Outgoing'}"/>
+                <link url="findPayment" text="Payments To" parameter-map="{eitherPaymentMethodId:paymentMethodId, paymentType:'Incoming'}"/>
                 <link url="findPayment" text="Payments Not Rec" parameter-map="{eitherPaymentMethodId:paymentMethodId,
                         onlyNotRec:'Y', statusId:'PmntDelivered,PmntConfirmed', statusId_op:'in'}"/>
                 <link url="findTransactionEntry" text="GL Trans Not Rec" condition="paymentMethod?.glAccountId"
@@ -234,7 +234,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <econdition field-name="paymentId" operator="is-null" ignore="onlyNotRec != 'true'"/>
                         <econdition field-name="acctgTransId" operator="is-null" ignore="onlyNotRec != 'true'"/>
                         <econdition field-name="noReconcile" value="N" or-null="true" ignore="onlyNotRec != 'true'"/>
-                        <select-field field-name="paymentMethodId,fitId,paymentId,acctgTransId,acctgTransEntrySeqId,paymentDepositId,noReconcile,noReconcileReason"/>
+                        <select-field field-name="paymentMethodId,fitId,paymentId,paymentLegId,acctgTransId,acctgTransEntrySeqId,paymentDepositId,noReconcile,noReconcileReason"/>
                     </entity-find>
 
                     <row-actions>
@@ -242,6 +242,8 @@ along with this software (see the LICENSE.md file). If not, see
                             <field-map field-name="enumId" from="transType"/></entity-find-one>
                         <if condition="paymentId">
                             <entity-find-one entity-name="mantle.account.payment.Payment" value-field="payment"/>
+                            <entity-find-one entity-name="mantle.account.payment.PaymentLeg" value-field="paymentLeg">
+                                <field-map field-name="paymentLegId"/></entity-find-one>
                             <if condition="payment.fromPartyId != paymentMethod.ownerPartyId">
                                 <entity-find-one entity-name="mantle.party.PartyDetail" value-field="pmtFromParty">
                                     <field-map field-name="partyId" from="payment.fromPartyId"/></entity-find-one>
@@ -323,6 +325,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="paymentInfo"><default-field>
                         <!-- moved to separate fields: ${ec.l10n.formatCurrency(payment?.amount, payment?.amountUomId)} ${ec.l10n.format(payment?.effectiveDate, 'yyyy-MM-dd')} Ref ${payment?.paymentRefNum ?: 'N/A'} -->
                         <link url="editPayment" text="Payment ${paymentId} ${payment.status?.description}"
+                                parameter-map="{paymentId, paymentOrganizationId:paymentMethod.ownerPartyId, paymentDirection:paymentLeg?.direction}"
                                 link-type="anchor" condition="payment" style="${['PmntDelivered', 'PmntConfirmed'].includes(payment.statusId) ? '' : 'text-danger'}"/>
                         <label text="From ${ec.resource.expand('PartyNameTemplate', null, pmtFromParty)}" condition="pmtFromParty"/>
                         <label text="To ${ec.resource.expand('PartyNameTemplate', null, pmtToParty)}" condition="pmtToParty"/>

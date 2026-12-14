@@ -69,7 +69,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="statusId" from="budget.statusId || 'BudgetDraft'"/>
         <set field="isDraft" from="statusId == 'BudgetDraft'"/>
         <set field="isApproved" from="statusId == 'BudgetApproved'"/>
-        <set field="organizationPartyId" from="budget.partyId"/>
+        <set field="organizationPartyId" from="budget.organizationPartyId"/>
         <set field="lastRevisionSeqId" from="Array.from(amounts?.revisionList ?? []).map((row) =&gt; row.revisionSeqId).pop() ?? ''"/>
         <set field="subTimePeriodList" from="Array.from(amounts?.subTimePeriodList ?? [])"/>
         <set field="revisionList" from="Array.from(amounts?.revisionList ?? [])"/>
@@ -80,7 +80,7 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find-one entity-name="moqui.basic.Enumeration" value-field="typeEnum" cache="true">
             <field-map field-name="enumId" from="budget.budgetTypeEnumId"/></entity-find-one>
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="orgDetail">
-            <field-map field-name="partyId" from="budget.partyId"/></entity-find-one>
+            <field-map field-name="partyId" from="budget.organizationPartyId"/></entity-find-one>
 
         <!-- the lines as of the revision: each account's total line first, then its periods -->
         <script><![CDATA[
@@ -110,7 +110,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- ===== the header band: id, status, type, organization, period, total, revision ===== -->
         <container style="m-record-header">
-            <label type="h6" text="Budget ${budgetId} · ${statusItem?.description ?? statusId} · ${typeEnum?.description ?? ''} · ${orgDetail ? ec.resource.expand('PartyNameTemplate', '', orgDetail) : (budget.partyId ?? '')} · ${budget.periodName ?? budget.timePeriodId ?? ''} · ${ec.l10n.formatCurrency(budgetTotal, budget.currencyUomId)}${lastRevisionSeqId ? ' · rev ' + lastRevisionSeqId : ''}"/>
+            <label type="h6" text="Budget ${budgetId} · ${statusItem?.description ?? statusId} · ${typeEnum?.description ?? ''} · ${orgDetail ? ec.resource.expand('PartyNameTemplate', '', orgDetail) : (budget.organizationPartyId ?? '')} · ${budget.periodName ?? budget.timePeriodId ?? ''} · ${ec.l10n.formatCurrency(budgetTotal, budget.currencyUomId)}${lastRevisionSeqId ? ' · rev ' + lastRevisionSeqId : ''}"/>
         </container>
 
         <!-- ===== the actions, in one row by group: status, make ===== -->
@@ -199,12 +199,12 @@ along with this software (see the LICENSE.md file). If not, see
                 </conditional-field>
                 <default-field title="Type"><display text="${typeEnum?.description ?? ''}" also-hidden="false"/></default-field>
             </field>
-            <field name="partyId"><default-field title="Organization">
-                <display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" also-hidden="false"/></default-field></field>
+            <field name="organizationPartyId"><default-field title="Organization">
+                <display-entity entity-name="mantle.party.PartyDetail" key-field-name="partyId" text="PartyNameTemplate" also-hidden="false"/></default-field></field>
             <field name="timePeriodId">
                 <conditional-field condition="canEdit &amp;&amp; isDraft" title="Period"><drop-down>
                     <dynamic-options transition="getOrgFiscalPeriods" value-field="timePeriodId" label-field="periodName"
-                            parameter-map="{organizationPartyId:partyId, timePeriodTypeId:'FiscalYear'}"/>
+                            parameter-map="{organizationPartyId:organizationPartyId, timePeriodTypeId:'FiscalYear'}"/>
                 </drop-down></conditional-field>
                 <default-field title="Period"><display text="${budget.periodName ?? timePeriodId ?? ''}"/></default-field>
             </field>
@@ -224,7 +224,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><ignored/></default-field>
             </field>
             <field-layout>
-                <field-row><field-ref name="budgetTypeEnumId"/><field-ref name="partyId"/><field-ref name="timePeriodId"/></field-row>
+                <field-row><field-ref name="budgetTypeEnumId"/><field-ref name="organizationPartyId"/><field-ref name="timePeriodId"/></field-row>
                 <field-row><field-ref name="subTimePeriodTypeId"/><field-ref name="currencyUomId"/><field-ref name="description"/></field-row>
                 <field-row><field-ref name="comments"/><field-ref name="submitButton"/></field-row>
             </field-layout>

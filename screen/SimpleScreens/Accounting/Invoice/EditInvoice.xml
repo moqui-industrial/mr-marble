@@ -24,6 +24,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Invoice" default-menu-index="1">
 
     <parameter name="invoiceId" required="true"/>
+    <parameter name="invoiceOrganizationId"/>
     <parameter name="peek"/>
     <parameter name="settlePreviewId"/>
 
@@ -196,8 +197,18 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="downloadContent" read-only="true">
         <parameter name="invoiceId" required="true"/><parameter name="invoiceContentId" required="true"/>
         <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
-        <actions><set field="invoiceContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('invoice', 'mantle.account.invoice.InvoiceContent', 'invoiceId', invoiceId, {invoiceContentId:invoiceContentId})"/>
-            <script>ec.web.sendResourceResponse(invoiceContent.contentLocation)</script></actions>
+        <actions><script><![CDATA[
+            const row = ec.resource.script('component://mr-marble/template/basic/RecordContent.js')
+                .content('invoice', 'mantle.record.RecordContent', 'recordId', invoiceId,
+                    {recordEntityName:'mantle.account.invoice.Invoice', recordContentId:invoiceContentId})
+            const receipt = row.contentTypeEnumId === 'IctReceipt' && (!row.contentUseId || row.importedEvidenceStatus) &&
+                !!ec.entity.find('mantle.humanres.expense.ExpenseClaim').condition('invoiceId', invoiceId).disableAuthz().one()
+            if (receipt || row.isImmutable === 'Y' || row.contentUseId || row.importedEvidenceStatus) {
+                const service = receipt ? 'mantle.humanres.ExpenseServices.get#ClaimReceipt' : 'mantle.account.InvoiceServices.get#IssuedInvoiceFile'
+                const file = ec.service.sync().name(service).parameters({invoiceId, invoiceContentId, organizationPartyId}).call()
+                if (!ec.message.hasError()) ec.web.sendBytesResponse(file.contentBytes, file.contentType || null, false, file.fileName)
+            } else ec.web.sendResourceResponse(row.contentLocation)
+        ]]></script></actions>
         <default-response type="none"/>
     </transition>
 
@@ -234,7 +245,7 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
         <set field="compact" from="peek === 'true'"/>
-        <service-call name="mantle.account.InvoiceServices.get#InvoiceDisplayInfo" in-map="{invoiceId:invoiceId}" out-map="context"/>
+        <service-call name="mantle.account.InvoiceServices.get#InvoiceDisplayInfo" in-map="{invoiceId, activeOrgId:activeOrgId || invoiceOrganizationId}" out-map="context"/>
         <if condition="invoice == null"><return error="true" message="Invoice ${invoiceId} not found"/></if>
         <set field="statusId" from="invoice?.statusId"/>
         <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true"/>
@@ -970,8 +981,10 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
         </row-col><row-col lg="6">
             <section name="ContentSection" condition="!compact"><actions>
-                <entity-find entity-name="mantle.account.invoice.InvoiceContent" list="contentList">
-                    <econdition field-name="invoiceId"/><order-by field-name="-contentDate"/></entity-find>
+                <entity-find entity-name="mantle.record.RecordContent" list="contentList">
+                    <econdition field-name="recordEntityName" value="mantle.account.invoice.Invoice"/>
+                    <econdition field-name="recordId" from="invoiceId"/><date-filter/>
+                    <order-by field-name="-contentDate"/></entity-find>
             </actions><widgets>
                 <container-box id="FilesBox" initial="closed"><box-header title="Files ${contentList.length}"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
@@ -988,17 +1001,22 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
                 </box-toolbar><box-body>
                     <section-iterate name="ContentIterateSection" list="contentList" entry="content"><actions>
+                        <set field="contentMap" from="Object.assign({}, content.getMap(), {invoiceContentId:content.recordContentId, invoiceId:content.recordId})"/>
+                        <set field="isClaimReceipt" from="content.contentTypeEnumId === 'IctReceipt' &amp;&amp; !!ec.entity.find('mantle.humanres.expense.ExpenseClaim').condition('invoiceId', invoiceId).disableAuthz().one()"/>
                         <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
                             <field-map field-name="userId" from="content.userId"/></entity-find-one>
                         <entity-find-one entity-name="moqui.basic.Enumeration" value-field="contentTypeEnum">
                             <field-map field-name="enumId" from="content.contentTypeEnumId"/></entity-find-one>
                     </actions><widgets><container>
-                        <container><label text="${contentTypeEnum?.description||'No Type'}" type="strong"/></container>
-                        <link url="downloadContent" condition="content.contentLocation"
-                                parameter-map="{invoiceContentId:content.invoiceContentId}"
+                        <container><label text="${contentTypeEnum?.description||'No Type'}" type="strong"/>
+                            <label text=" (imported, ${content.importedEvidenceStatus === 'unverified' ? 'not verified' : content.importedEvidenceStatus === 'mismatch' ? 'differs from the original' : 'file missing'})"
+                                    condition="content.importedEvidenceStatus &amp;&amp; content.importedEvidenceStatus !== 'verified'"/></container>
+                        <link url="downloadContent" condition="content.contentLocation &amp;&amp; !['missing', 'mismatch'].includes(content.importedEvidenceStatus)"
+                                parameter-map="{invoiceId:invoiceId, invoiceContentId:content.recordContentId, organizationPartyId:organizationPartyId}"
                                 text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
-                        <container-dialog id="UpdateContentContainer" button-text="Edit Content" condition="content.isImmutable != 'Y'">
-                            <form-single name="UpdateContentForm" transition="updateContent" map="content">
+                        <container-dialog id="UpdateContentContainer" button-text="Edit Content" condition="content.isImmutable != 'Y' &amp;&amp; !content.contentUseId &amp;&amp; !content.importedEvidenceStatus &amp;&amp; !isClaimReceipt">
+                            <form-single name="UpdateContentForm" transition="updateContent"
+                                    map="contentMap">
                                 <field name="invoiceContentId"><default-field><hidden/></default-field></field>
                                 <field name="invoiceId"><default-field><hidden/></default-field></field>
                                 <field name="contentTypeEnumId"><default-field title="Content Type">

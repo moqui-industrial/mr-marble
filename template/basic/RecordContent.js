@@ -103,10 +103,14 @@ function content(kind, entity, parentField, parentId, childKeys) {
     for (const [field, value] of keys) conditions[field] = value
     // a list, and each field compared again: a find whose conditions hold the whole primary key answers the row by its key
     // alone, so the parent's field would not be checked
-    const row = Array.from(ec.entity.find(entity).condition(conditions).useCache(false).list()).find(found =>
+    const query = ec.entity.find(entity).condition(conditions).useCache(false)
+    if (entity === "mantle.record.RecordContent") query.conditionDate("fromDate", "thruDate", ec.user.nowTimestamp)
+    const row = Array.from(query.list()).find(found =>
         Object.entries(conditions).every(([field, value]) => sameKey(found[field], value))
     )
-    if (!row) refused("CONTENT_UNAVAILABLE", "The content is not the record's")
+    // an imported file is served as observed while unverified; one missing or differing from its original is not
+    if (!row || ["missing", "mismatch"].includes(row.importedEvidenceStatus))
+        refused("CONTENT_UNAVAILABLE", "The content is not the record's")
     return row
 }
 
@@ -126,4 +130,22 @@ function wikiBlog(wikiBlogId) {
     return blog
 }
 
-;({requireParent, content, wikiBlog})
+function download(kind, recordEntityName, recordId, recordContentId) {
+    const row = content(kind, "mantle.record.RecordContent", "recordId", recordId, {recordEntityName, recordContentId})
+    if (kind === "payment" && row.contentTypeEnumId === "PctCheckImage") {
+        const access = ec.service.sync().name("mantle.account.PaymentServices.get#PaymentAccess").parameters({paymentId:recordId}).call()
+        if (!access?.canReadCheck) refused("CONTENT_UNAVAILABLE", "The check is not available")
+    }
+    const files = ec.resource.script("component://mr-mantle/service/mantle/record/RecordContent.js")
+    // The parent and file were checked as this user. The backing store is private to the application.
+    const disabled = ec.artifactExecution.disableAuthz()
+    let bytes
+    try {
+        bytes = files.bytes(recordEntityName, recordId, recordContentId)
+    } finally {
+        if (!disabled) ec.artifactExecution.enableAuthz()
+    }
+    ec.web.sendBytesResponse(bytes, null, false, row.contentLocation?.split("/").pop() || "attachment")
+}
+
+;({requireParent, content, download, wikiBlog})

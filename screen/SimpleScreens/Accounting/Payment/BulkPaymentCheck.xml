@@ -80,11 +80,13 @@ along with this software (see the LICENSE.md file). If not, see
         </entity-find>
         <set field="orgPartyIdList" from="orgPrList.map(it => it.partyId)"/>
 
-        <entity-find entity-name="mantle.account.payment.Payment" list="paymentList" use-clone="true">
-            <search-form-inputs default-order-by="paymentRefNum,effectiveDate" paginate="false"/>
-            <econdition field-name="fromPartyId" ignore-if-empty="true"/>
-            <econdition field-name="fromPartyId" operator="in" from="orgPartyIdList" ignore="fromPartyId"/>
+        <entity-find entity-name="mantle.account.payment.PaymentAndOrganization" list="paymentList" use-clone="true">
+            <search-form-inputs default-order-by="paymentRefNum,effectiveDate" paginate="false" skip-fields="paymentMethodId"/>
+            <econdition field-name="legRole" value="outgoing"/>
+            <econdition field-name="legPaymentMethodId" from="paymentMethodId" ignore-if-empty="true"/>
+            <econdition field-name="organizationPartyId" operator="in" from="orgPartyIdList"/>
             <econdition field-name="statusId" operator="in" value="PmntPromised,PmntAuthorized"/>
+            <select-field field-name="organizationPartyId,direction,legPaymentMethodId"/>
         </entity-find>
 
         <if condition="paymentMethodId">
@@ -144,12 +146,13 @@ along with this software (see the LICENSE.md file). If not, see
                 <parameter name="operationKey" from="selectionOperationKey"/></hidden-parameters>
 
             <field name="paymentId"><default-field><hidden/></default-field></field>
-            <field name="paymentMethodIdSave" from="paymentMethodId"><default-field><hidden/></default-field></field>
+            <field name="paymentMethodIdSave" from="legPaymentMethodId"><default-field><hidden/></default-field></field>
 
             <field name="_rowSubmit"><default-field title="Select">
                 <check no-current-selected-key="true"><option key="true" text=" "/></check></default-field></field>
             <field name="paymentLink"><default-field title="Payment">
-                <link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
+                <link url="editPayment" text="${paymentId}" link-type="anchor"
+                        parameter-map="{paymentId, paymentOrganizationId:organizationPartyId, paymentDirection:direction}"/></default-field></field>
             <field name="paymentRefNum" from="paymentRefNum">
                 <header-field title="Check Num" show-order-by="true"><text-line size="8"/></header-field>
                 <default-field><display/></default-field>
@@ -194,7 +197,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </header-field>
                 <default-field><display-entity entity-name="moqui.basic.Enumeration" also-hidden="false"/></default-field>
             </field>
-            <field name="paymentMethodId">
+            <field name="paymentMethodId" from="legPaymentMethodId">
                 <header-field title="From Payment Method">
                     <drop-down allow-empty="true">
                         <entity-options key="${paymentMethodId}" text="PaymentMethodAndTypeTemplate">

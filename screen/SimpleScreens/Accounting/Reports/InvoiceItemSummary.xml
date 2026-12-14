@@ -23,18 +23,15 @@ along with this software (see the LICENSE.md file). If not, see
 
     <actions>
         <set field="invoiceType" from="invoiceType || 'Receivable'"/>
-        <if condition="invoiceType?.toLowerCase() === 'payable'"><then><set field="toRoleTypeId" value="OrgInternal"/></then>
-            <else-if condition="invoiceType?.toLowerCase() === 'receivable'"><set field="fromRoleTypeId" value="OrgInternal"/></else-if></if>
     </actions>
     <widgets>
         <form-list name="InvoiceItemSummary" list="summaryList" skip-form="true" header-dialog="true"
                    saved-finds="true" select-columns="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true">
-            <entity-find entity-name="mantle.account.invoice.InvoiceItemSummary" list="summaryList" use-clone="true">
+            <entity-find entity-name="mantle.account.invoice.InvoiceOrgItemSummary" list="summaryList" use-clone="true">
+                <econdition field-name="direction" from="String(invoiceType).toLowerCase()"/>
                 <search-form-inputs default-order-by="itemTypeEnumId,productId" skip-fields="fromRoleTypeId,toRoleTypeId">
                     <default-parameters statusId="InvoiceApproved,InvoicePmtSent,InvoiceFinalized,InvoiceSent,InvoiceAcked,InvoicePmtRecvd"
                             statusId_op="in" invoiceDate_poffset="-1" invoiceDate_period="month"/></search-form-inputs>
-                <econdition field-name="fromRoleTypeId" ignore-if-empty="true"/>
-                <econdition field-name="toRoleTypeId" ignore-if-empty="true"/>
             </entity-find>
 
             <field name="invoiceType"><header-field title="AR/AP"><radio><option key="Receivable"/><option key="Payable"/></radio></header-field></field>

@@ -65,16 +65,13 @@ function repeatOf(workEffortId) {
     let seriesId = workEffortId
     let rule = ec.entity.find("mantle.work.effort.WorkEffortRecurrence").condition("workEffortId", seriesId).disableAuthz().one()
     if (rule == null) {
-        const link = Array.from(
-            ec.entity
-                .find("mantle.work.effort.WorkEffortAssoc")
-                .condition("toWorkEffortId", workEffortId)
-                .condition("workEffortAssocTypeEnumId", "WeatRecurrenceInstance")
-                .disableAuthz()
-                .list()
-        )[0]
+        const link = ec.entity
+            .find("mantle.work.effort.WorkEffortRecurrenceInstance")
+            .condition("workEffortId", workEffortId)
+            .disableAuthz()
+            .one()
         if (link) {
-            seriesId = link.workEffortId
+            seriesId = link.seriesWorkEffortId
             rule = ec.entity
                 .find("mantle.work.effort.WorkEffortRecurrence")
                 .condition("workEffortId", seriesId)

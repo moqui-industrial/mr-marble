@@ -23,6 +23,12 @@ along with this software (see the LICENSE.md file). If not, see
         another relation, which Mantle has no service of, by one who may change the task (get#TaskAccess) -->
     <transition name="addRelated">
         <actions><script><![CDATA[
+            const type = ec.entity.find('moqui.basic.Enumeration').condition('enumId', workEffortAssocTypeEnumId).one()
+            if (![fromWorkEffortId, toWorkEffortId].includes(workEffortId) ||
+                    (type?.enumId !== 'WeatRelatesTo' && type?.parentEnumId !== 'WeatRelatesTo')) {
+                ec.message.addError(ec.l10n.localize('Choose a task relation'))
+                return
+            }
             if (workEffortAssocTypeEnumId === 'WeatDependsOn') ec.service.sync().name('mantle.work.TaskServices.add#TaskDependency')
                     .parameters({workEffortId: fromWorkEffortId, toWorkEffortId: toWorkEffortId, lagDays: (ec.web.parameters.lagDays ?? '') === '' ? null : ec.web.parameters.lagDays}).call()
             else if (ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(fromWorkEffortId))
@@ -33,11 +39,24 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <transition name="deleteRelated">
         <actions><script><![CDATA[
+            const type = ec.entity.find('moqui.basic.Enumeration').condition('enumId', workEffortAssocTypeEnumId).one()
+            if (![fromWorkEffortId, toWorkEffortId].includes(workEffortId) ||
+                    (type?.enumId !== 'WeatRelatesTo' && type?.parentEnumId !== 'WeatRelatesTo')) {
+                ec.message.addError(ec.l10n.localize('Choose a task relation'))
+                return
+            }
+            const link = ec.entity.find('mantle.work.effort.WorkEffortAssoc')
+                    .condition('workEffortAssocId', workEffortAssocId).condition('workEffortId', fromWorkEffortId)
+                    .condition('toWorkEffortId', toWorkEffortId).condition('workEffortAssocTypeEnumId', workEffortAssocTypeEnumId)
+                    .conditionDate('fromDate', 'thruDate', null).one()
+            if (!workEffortAssocId || !link) {
+                ec.message.addError(ec.l10n.localize('Reload the task relation'))
+                return
+            }
             if (workEffortAssocTypeEnumId === 'WeatDependsOn') ec.service.sync().name('mantle.work.TaskServices.remove#TaskDependency')
-                    .parameters({workEffortId: fromWorkEffortId, toWorkEffortId: toWorkEffortId}).call()
+                    .parameters({workEffortId: fromWorkEffortId, toWorkEffortId, workEffortAssocId}).call()
             else if (ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(fromWorkEffortId))
-                ec.service.sync().name('delete#mantle.work.effort.WorkEffortAssoc').parameters({workEffortId: fromWorkEffortId, toWorkEffortId: toWorkEffortId,
-                    workEffortAssocTypeEnumId: workEffortAssocTypeEnumId, fromDate: fromDate}).call()
+                ec.service.sync().name('update#mantle.work.effort.WorkEffortAssoc').parameters({workEffortAssocId, thruDate: ec.user.nowTimestamp}).call()
         ]]></script></actions>
         <default-response url="."/><error-response url="."/>
     </transition>
@@ -59,10 +78,12 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find entity-name="mantle.work.effort.WorkEffortAssocAndTo" list="relatedToList">
             <econdition field-name="fromWorkEffortId" from="workEffortId"/>
             <econdition field-name="workEffortTypeEnumId" value="WetTask"/>
+            <date-filter/>
         </entity-find>
         <entity-find entity-name="mantle.work.effort.WorkEffortAssocAndFrom" list="relatedFromList">
             <econdition field-name="toWorkEffortId" from="workEffortId"/>
             <econdition field-name="workEffortTypeEnumId" value="WetTask"/>
+            <date-filter/>
         </entity-find>
     </actions>
     <widgets>
@@ -131,6 +152,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <label text="Related From ${workEffortId} - ${task.workEffortName}" type="h2"/>
         <form-list name="DeleteRelatedToForm" list="relatedToList" transition="deleteRelated">
+            <field name="workEffortAssocId"><default-field><hidden/></default-field></field>
             <field name="workEffortId" from="mainWorkEffortId"><default-field><hidden/></default-field></field>
             <field name="fromWorkEffortId"><default-field><hidden/></default-field></field>
 
@@ -149,6 +171,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <label text="Related To ${workEffortId} - ${task.workEffortName}" type="h2"/>
         <form-list name="DeleteRelatedFromForm" list="relatedFromList" transition="deleteRelated">
+            <field name="workEffortAssocId"><default-field><hidden/></default-field></field>
             <field name="workEffortId" from="mainWorkEffortId"><default-field><hidden/></default-field></field>
             <field name="toWorkEffortId"><default-field><hidden/></default-field></field>
 

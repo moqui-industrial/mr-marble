@@ -52,24 +52,30 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="cloneWorkEffort"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"/>
         <default-response url="."/></transition>
 
-    <transition name="createNote"><service-call name="create#mantle.work.effort.WorkEffortNote"/><default-response url="."/></transition>
-    <transition name="updateNote"><service-call name="update#mantle.work.effort.WorkEffortNote"/><default-response url="."/></transition>
+    <transition name="createNote"><service-call name="mantle.party.CommunicationServices.log#RecordNote"
+            in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, body:noteText}"/><default-response url="."/></transition>
+    <transition name="updateNote"><service-call name="mantle.party.CommunicationServices.update#RecordNote"
+            in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, communicationEventId:communicationEventId, body:noteText}"/>
+        <default-response url="."/></transition>
 
     <!-- a run's equipment and people, of either kind, through Mantle (store#ProductionEquipment, store#ProductionParty:
         PRODUCTION_PLAN, or PRODUCTION_SUPERVISE for people; the run's organization, an open run, its revision, the equipment's
         availability and overlap, a person of the organization as supervisor or operator), each with the operation key of the
         form's render and the revision the page read (resourceRevision) -->
     <transition name="storeEquipment"><actions>
-        <service-call name="mantle.work.ProductionServices.store#ProductionEquipment" out-map="stored"
+        <if condition="end == 'true' &amp;&amp; !workEffortAssetAssignId">
+                <return error="true" message="Choose the current equipment assignment"/></if>
+            <service-call name="mantle.work.ProductionServices.store#ProductionEquipment" out-map="stored"
                 in-map="{operationKey:operationKey + ':' + (assetId || '') + (end == 'true' ? ':end' : ''), workEffortId:workEffortId,
-                    expectedRevision:expectedRevision, assetId:assetId, fromDate:fromDate || null, thruDate:thruDate || null,
+                    expectedRevision:expectedRevision, workEffortAssetAssignId:workEffortAssetAssignId || null, assetId:assetId, fromDate:fromDate || null, thruDate:thruDate || null,
                     end:end == 'true', comments:comments || null}"/>
         <message type="success">Equipment ${assetId} ${stored.result.resultCode == 'ENDED' ? 'released from' : 'assigned to'} run ${workEffortId}</message>
     </actions><default-response url="."/><error-response url="."/></transition>
     <transition name="storeParty"><actions>
-        <service-call name="mantle.work.ProductionServices.store#ProductionParty" out-map="stored"
+        <if condition="remove == 'true' &amp;&amp; !workEffortPartyId"><return error="true" message="Choose an assignment to end"/></if>
+            <service-call name="mantle.work.ProductionServices.store#ProductionParty" out-map="stored"
                 in-map="{operationKey:operationKey + ':' + (partyId || '') + ':' + (roleTypeId || '') + (remove == 'true' ? ':remove' : ''),
-                    workEffortId:workEffortId, expectedRevision:expectedRevision, partyId:partyId, roleTypeId:roleTypeId,
+                    workEffortId:workEffortId, expectedRevision:expectedRevision, workEffortPartyId:workEffortPartyId || null, partyId:partyId, roleTypeId:roleTypeId,
                     remove:remove == 'true'}"/>
         <message type="success">${stored.result.resultCode == 'REMOVED' ? 'Removed' : 'Assigned'} ${partyId} on run ${workEffortId}</message>
         <iterate list="stored.result.warnings || []" entry="warning"><message type="warning">${warning}</message></iterate>
@@ -184,8 +190,12 @@ along with this software (see the LICENSE.md file). If not, see
                 <section-include name="StatusChangeAndHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
 
                 <section name="NotesSection"><actions>
-                    <entity-find entity-name="mantle.work.effort.WorkEffortNote" list="noteList">
-                        <econdition field-name="workEffortId"/><order-by field-name="-noteDate"/></entity-find>
+                    <script>
+                    const notes = ec.resource.script('component://mr-mantle/service/mantle/record/RecordNotes.js')
+                    const visible = ec.service.sync().name('mantle.party.CommunicationServices.get#RecordLinkInfo')
+                            .parameters({recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, checkOnly:true}).call()?.recordVisible
+                    noteList = visible ? notes.visibleList('mantle.work.effort.WorkEffort', workEffortId).map(row => ({workEffortId, ...notes.legacy(row)})) : []
+                </script>
                 </actions><widgets>
                     <container-box id="RunNotes"><box-header title="Notes"/><box-toolbar>
                         <container-dialog id="NewNoteDialog" button-text="Add Note">
@@ -210,7 +220,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     <container-dialog id="UpdateNoteContainer" button-text="Edit">
                                         <form-single name="UpdateNoteForm" transition="updateNote" map="note">
                                             <field name="workEffortId"><default-field><hidden/></default-field></field>
-                                            <field name="noteDate"><default-field><hidden/></default-field></field>
+                                            <field name="communicationEventId"><default-field><hidden/></default-field></field>
                                             <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
                                             <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
                                         </form-single>
@@ -254,7 +264,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="comments"><default-field><display/></default-field></field>
                 <field name="endLink"><conditional-field condition="current &amp;&amp; runOpen" title="">
                     <link url="storeEquipment" text="Release" parameter-map="{workEffortId:workEffortId, operationKey:resourceKey,
-                            expectedRevision:resourceRevision, assetId:assetId, end:'true'}"/>
+                            expectedRevision:resourceRevision, assetId:assetId, workEffortAssetAssignId:workEffortAssetAssignId, end:'true'}"/>
                 </conditional-field><default-field title=""><display text=" "/></default-field></field>
             </form-list>
         </box-body-nopad></container-box>
@@ -281,7 +291,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="thruText"><default-field title="Thru"><display/></default-field></field>
                 <field name="removeLink"><conditional-field condition="current &amp;&amp; runOpen" title="">
                     <link url="storeParty" text="Remove" parameter-map="{workEffortId:workEffortId, operationKey:resourceKey,
-                            expectedRevision:resourceRevision, partyId:partyId, roleTypeId:roleTypeId, remove:'true'}"/>
+                            expectedRevision:resourceRevision, partyId:partyId, roleTypeId:roleTypeId, workEffortPartyId:workEffortPartyId, remove:'true'}"/>
                 </conditional-field><default-field title=""><display text=" "/></default-field></field>
             </form-list>
         </box-body-nopad></container-box>

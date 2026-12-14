@@ -30,7 +30,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="moveCategory" method="post">
         <actions><script><![CDATA[
             const moved = {productCategoryId, occurrenceId, originalParentProductCategoryId: originalParentProductCategoryId || null,
-                fromDate: fromDate || null, parentOccurrenceId: parentOccurrenceId || null}
+                productCategoryRollupId: productCategoryRollupId || null, fromDate: fromDate || null, parentOccurrenceId: parentOccurrenceId || null}
             // a place among siblings only under a parent: the top level is sorted by name, so a drop there only moves it there
             if (parentOccurrenceId) moved.previousSiblingId = previousSiblingId || ''
             ec.service.sync().name('mantle.product.CatalogRecordServices.move#CategoryParent').parameters(moved).call()
@@ -43,7 +43,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="moveToParent">
         <service-call name="mantle.product.CatalogRecordServices.move#CategoryParent"
                 in-map="{productCategoryId:productCategoryId, occurrenceId:occurrenceId,
-                    originalParentProductCategoryId:originalParentProductCategoryId || null, fromDate:fromDate || null,
+                    originalParentProductCategoryId:originalParentProductCategoryId || null, productCategoryRollupId:productCategoryRollupId || null, fromDate:fromDate || null,
                     parentProductCategoryId:newParentProductCategoryId || null, effectiveDate:effectiveDate || null}"/>
         <default-response url="."/><error-response url="."/></transition>
 
@@ -62,10 +62,11 @@ along with this software (see the LICENSE.md file). If not, see
 
         <form-list name="CategoryTreeList" list="categoryRows" skip-form="true" paginate="false" views="tree,list"
                 row-open-field="pseudoId">
-            <view-tree parent-field="parentOccurrenceId" key-fields="occurrenceId,productCategoryId,originalParentProductCategoryId,fromDate"
+            <view-tree parent-field="parentOccurrenceId" key-fields="occurrenceId,productCategoryId,originalParentProductCategoryId,productCategoryRollupId"
                     child-count-field="childCount" rollup-fields="productCount" transition="moveCategory" confirm-move="true"
                     move-condition="canMove"/>
             <field name="occurrenceId"><default-field><hidden/></default-field></field>
+            <field name="productCategoryRollupId"><default-field><hidden/></default-field></field>
             <field name="parentOccurrenceId"><default-field><hidden/></default-field></field>
             <field name="categoryName"><default-field title="Category">
                 <link url="editCategory" text="${categoryName || productCategoryId}" link-type="anchor"
@@ -84,7 +85,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="productCategoryId"><default-field><hidden/></default-field></field>
                         <field name="occurrenceId"><default-field><hidden/></default-field></field>
                         <field name="originalParentProductCategoryId"><default-field><hidden/></default-field></field>
-                        <field name="fromDate"><default-field><hidden/></default-field></field>
+                        <field name="productCategoryRollupId"><default-field><hidden/></default-field></field>
                         <field name="newParentProductCategoryId" from="null"><default-field title="New parent"
                                 tooltip="Empty: a top-level category">
                             <drop-down allow-empty="true"><dynamic-options transition="getCategoryList" server-search="true" min-length="0"/></drop-down>

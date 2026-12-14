@@ -97,11 +97,15 @@ along with this software (see the LICENSE.md file). If not, see
                 const items = []
                 for (const invoiceId of selection.keys(selectedInvoiceIds)) {
                     const label = `Invoice ${invoiceId}`
-                    const invoice = ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId', invoiceId)
-                        .selectField('invoiceId,statusId,fromPartyId,toPartyId,lastUpdatedStamp').one()
-                    if (invoice == null) { items.push({label, refused: 'not found'}); continue }
-                    const organizationPartyId = accountQueues.ourParty(invoice.fromPartyId, invoice.toPartyId)
-                    const side = organizationPartyId == null ? null : (organizationPartyId === invoice.fromPartyId ? 'receivable' : 'payable')
+                    const books = Array.from(ec.entity.find('mantle.account.invoice.InvoiceAndOrganization')
+                        .condition('invoiceId', invoiceId).selectField('invoiceId,statusId,direction,organizationPartyId,lastUpdatedStamp').list())
+                    if (books.length !== 1) {
+                        items.push({label, refused: books.length ? 'select one organization first' : 'not found'})
+                        continue
+                    }
+                    const invoice = books[0]
+                    const organizationPartyId = invoice.organizationPartyId
+                    const side = invoice.direction
                     if (action.side && side !== action.side) {
                         items.push({label, refused: action.side === 'payable' ? 'it is not a bill' : 'it is not a customer invoice'})
                         continue
@@ -213,8 +217,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- Bill a receipt's, its own (a second submit answers the first bill) -->
         <set field="receiptBillKey" from="'receipt-bill-' + ec.user.randomString(24)"/>
         <if condition="!invoiceType"><set field="invoiceType" value="Any"/></if>
-        <if condition="String(invoiceType).toLowerCase() == 'payable'"><then><set field="toRoleTypeId" value="OrgInternal"/></then>
-            <else-if condition="String(invoiceType).toLowerCase() == 'receivable'"><set field="fromRoleTypeId" value="OrgInternal"/></else-if></if>
+        <set field="invoiceDirection" from="['payable','receivable'].includes(String(invoiceType).toLowerCase()) ? String(invoiceType).toLowerCase() : null"/>
 
         <!-- NOTE: the way the aging summary is calculated is ugly (would be nice in a separate service) but minimizes runtime
             overhead and maintains compatibility with column selection, etc -->
@@ -234,7 +237,7 @@ along with this software (see the LICENSE.md file). If not, see
         <script>
             const accountQueues = ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
             queueLinks = accountQueues.invoiceLinks(formListFindId)
-            invoiceListCondition = accountQueues.invoiceCondition({onlyUnpaid, onlyOverdue, dueSoon, onlyHeld, quickFilter})
+            invoiceListCondition = accountQueues.invoiceCondition({invoiceTypeEnumId, onlyUnpaid, onlyOverdue, dueSoon, onlyHeld, quickFilter})
             selectionOperationKey = ec.user.randomString(24)
         </script>
         <!-- the PDFs of the user's last print batch, one a line to download (printedBatches, from actOnSelected) -->
@@ -466,21 +469,20 @@ along with this software (see the LICENSE.md file). If not, see
         <form-list name="InvoiceList" list="invoiceList" skip-form="true" header-dialog="true" select-columns="true"
                    saved-finds="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true"
                    row-open-field="invoiceId" peek-url="../EditInvoice">
-            <entity-find entity-name="mantle.account.invoice.InvoiceFindView" list="invoiceList" use-clone="true">
+            <entity-find entity-name="mantle.account.invoice.InvoiceOrgFindView" list="invoiceList" use-clone="true">
                 <!-- the quick filter finds in every status and date -->
                 <search-form-inputs default-order-by="invoiceDate,invoiceId" skip-fields="fromRoleTypeId,toRoleTypeId">
                     <default-parameters statusId="${quickFilter ? '' : 'InvoiceInProcess,InvoiceFinalized,InvoiceSent,InvoiceAcked,InvoiceIncoming,InvoiceReceived,InvoiceApproved'}"
                             statusId_op="in" invoiceDate_poffset="${quickFilter ? '' : '-3'}" invoiceDate_period="${quickFilter ? '' : '30d'}"/></search-form-inputs>
-                <econdition field-name="fromRoleTypeId" ignore-if-empty="true"/>
-                <econdition field-name="toRoleTypeId" ignore-if-empty="true"/>
+                <econdition field-name="direction" from="invoiceDirection" ignore-if-empty="true"/>
                 <!-- unpaid, overdue, due, held, the quick filter (template/account/AccountQueues.js) -->
                 <econdition-object field="invoiceListCondition"/>
-                <select-field field-name="currencyUomId,fromPartyId,toPartyId"/>
+                <select-field field-name="currencyUomId,fromPartyId,toPartyId,organizationPartyId,direction"/>
             </entity-find>
             <row-actions>
                 <!-- AR or AP, and the other party: the customer of a receivable, the supplier of a bill -->
-                <set field="ourPartyId" from="ec.resource.script('component://mr-marble/template/account/AccountQueues.js').ourParty(fromPartyId, toPartyId)"/>
-                <set field="invoiceKind" from="ourPartyId == null ? '' : (ourPartyId == fromPartyId ? 'AR' : 'AP')"/>
+                <set field="ourPartyId" from="organizationPartyId"/>
+                <set field="invoiceKind" from="direction == 'receivable' ? 'AR' : 'AP'"/>
                 <set field="otherPartyId" from="ourPartyId == fromPartyId ? toPartyId : fromPartyId"/>
                 <script><![CDATA[
                 if (!toDecimal(unpaidTotal ?? 0).isZero()) {
@@ -491,11 +493,11 @@ along with this software (see the LICENSE.md file). If not, see
                     const invoiceDateIdx = invoiceDateDays == null ? null : Math.max(0, Math.min(4, Math.trunc(invoiceDateDays / daysPerPeriod)));
                     const dueDateDays = dueDate != null ? Math.trunc((Number(nowTs) - Number(dueDate)) / 86400000) : null;
                     const dueDateIdx = dueDateDays == null ? null : Math.min(5, dueDateDays < 0 ? 0 : Math.trunc(dueDateDays / daysPerPeriod) + 1);
-                    if (['InvoiceInProcess','InvoiceFinalized','InvoiceSent','InvoiceAcked'].includes(statusId)) {
+                    if (direction === 'receivable' && ['InvoiceInProcess','InvoiceFinalized','InvoiceSent','InvoiceAcked'].includes(statusId)) {
                         if (receivableAgingList != null && invoiceDateIdx != null) receivableAgingList[invoiceDateIdx] = toDecimal(receivableAgingList[invoiceDateIdx] ?? 0).add(unpaidTotal);
                         if (receivableDueAgingList != null && dueDateIdx != null) receivableDueAgingList[dueDateIdx] = toDecimal(receivableDueAgingList[dueDateIdx] ?? 0).add(unpaidTotal);
                         if (hasReceivableAging != null) hasReceivableAging.value = true;
-                    } else if (['InvoiceIncoming','InvoiceReceived','InvoiceApproved'].includes(statusId)) {
+                    } else if (direction === 'payable' && ['InvoiceIncoming','InvoiceReceived','InvoiceApproved'].includes(statusId)) {
                         if (payableAgingList != null && invoiceDateIdx != null) payableAgingList[invoiceDateIdx] = toDecimal(payableAgingList[invoiceDateIdx] ?? 0).add(unpaidTotal);
                         if (payableDueAgingList != null && dueDateIdx != null) payableDueAgingList[dueDateIdx] = toDecimal(payableDueAgingList[dueDateIdx] ?? 0).add(unpaidTotal);
                         if (hasPayableAging != null) hasPayableAging.value = true;
@@ -572,7 +574,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="invoiceId" print-width="12" print-width-type="characters">
                 <header-field show-order-by="true" title="Invoice"><text-find hide-options="ignore-case" default-operator="begins"/></header-field>
-                <default-field><link url="editInvoice" text="${invoiceId}" link-type="anchor"/></default-field></field>
+                <default-field><link url="editInvoice" text="${invoiceId}" link-type="anchor" parameter-map="{invoiceId, invoiceOrganizationId:organizationPartyId}"/></default-field></field>
             <field name="invoiceKind" print-width="4" print-width-type="characters"><default-field title="Side"><display/></default-field></field>
             <field name="invoiceTypeEnumId">
                 <header-field title="Type" show-order-by="true">

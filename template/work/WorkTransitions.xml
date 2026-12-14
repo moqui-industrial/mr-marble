@@ -143,7 +143,8 @@ along with this software (see the LICENSE.md file). If not, see
             </entity-find>
             <set field="billFromWep" from="billFromList?.length ? billFromList[0] : null"/>
 
-            <entity-find entity-name="mantle.account.invoice.Invoice" list="invoiceList">
+            <entity-find entity-name="mantle.account.invoice.InvoiceAndOrganization" list="invoiceList">
+                <econdition field-name="direction" value="receivable"/>
                 <econdition field-name="invoiceTypeEnumId" value="InvoiceSales"/>
                 <econdition field-name="statusId" value="InvoiceInProcess"/>
                 <econdition field-name="toPartyId" from="billToWep?.partyId" ignore-if-empty="true"/>
@@ -160,7 +161,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="getOpenVendorInvoicesByFromParty">
         <parameter name="workerPartyId"/>
         <actions>
-            <entity-find entity-name="mantle.account.invoice.Invoice" list="invoiceList">
+            <entity-find entity-name="mantle.account.invoice.InvoiceAndOrganization" list="invoiceList">
+                <econdition field-name="direction" value="payable"/>
                 <econdition field-name="invoiceTypeEnumId" value="InvoiceSales"/>
                 <econdition field-name="statusId" operator="in" value="InvoiceIncoming,InvoiceReceived"/>
                 <econdition field-name="fromPartyId" from="workerPartyId"/>

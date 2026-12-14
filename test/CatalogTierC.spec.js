@@ -214,6 +214,7 @@ feature("the category tree shows each place, a place moves with the other kept, 
     when() {
         return asSetup(() => {
             const tree = render("Catalog/Category/CategoryTree", {}, "qvt")
+            const childPage = render("Catalog/Category/EditCategory", {productCategoryId: "SPEC_CTC_CHILD"}, "qvt")
             const places = ec.resource
                 .script("component://mr-marble/template/product/CategoryTree.js")
                 .rows({})
@@ -226,12 +227,13 @@ feature("the category tree shows each place, a place moves with the other kept, 
                 productCategoryId: underA.productCategoryId,
                 occurrenceId: underA.occurrenceId,
                 originalParentProductCategoryId: underA.originalParentProductCategoryId,
-                fromDate: String(Number(underA.fromDate)),
+                productCategoryRollupId: underA.productCategoryRollupId,
                 newParentProductCategoryId: "SPEC_CTC_TOP"
             })
             const unusedDelete = post("Catalog/Category/EditCategory/deleteCategory", {productCategoryId: "SPEC_CTC_UNUSED"})
             return {
                 tree,
+                childPage, underA,
                 places,
                 moved,
                 unusedDelete,
@@ -240,11 +242,14 @@ feature("the category tree shows each place, a place moves with the other kept, 
             }
         })
     },
-    then({tree, places, moved, unusedDelete, edges, unused}) {
+    then({tree, childPage, underA, places, moved, unusedDelete, edges, unused}) {
         tree.errors == ""
         !tree.output.includes("Error rendering")
         tree.output.includes("Spec CTC CHILD")
         tree.output.includes("MoveCategoryDialog")
+        childPage.errors == ""
+        childPage.output.includes("productCategoryRollupId")
+        childPage.output.includes(underA.productCategoryRollupId)
         places.filter(row => row.productCategoryId === "SPEC_CTC_CHILD").length == 2
         places.find(row => row.productCategoryId === "SPEC_CTC_TOP").childCount == 2
         moved == ""
@@ -410,5 +415,55 @@ feature("a promotion's codes are previewed and made once; a store's Checkout rea
         !checkout.output.includes("Error rendering")
         checkout.output.includes("ReadinessBox") && checkout.output.includes("to fix before it sells")
         checkout.output.includes("SimulatorBox") && checkout.output.includes("TaxPreviewBox")
+    }
+})
+
+feature("store party edits use the selected period and cannot reach a staff role by changing the posted role", {
+    when() {
+        const productStoreId = "SPEC_CTC_STORE", partyId = SETUP
+        const entity = "mantle.product.store.ProductStoreParty"
+        const scope = {productStoreId, partyId, roleTypeId: "CustomerBillTo"}
+        const path = "ProductStore/FindProductStoreParty/"
+        const {productStorePartyId} = make(entity, {...scope, fromDate: since})
+        const staff = make(entity, {productStoreId, partyId: SELL, roleTypeId: "StoreStaff", fromDate: since})
+        return asSetup(() => {
+            const staffScope = {productStoreId, partyId: SELL, roleTypeId: "StoreStaff"}
+            const missing = post(path + "endProductStoreParty", staffScope)
+            const blank = post(path + "endProductStoreParty", {...staffScope, productStorePartyId: ""})
+            const saved = post(path + "updateProductStoreParty", {...scope, productStorePartyId, sequenceNum: "3"})
+            const refused = post(path + "endProductStoreParty", {...scope, partyId: SELL, productStorePartyId: staff.productStorePartyId})
+            const ended = post(path + "endProductStoreParty", {...scope, productStorePartyId})
+            return {missing, blank, saved, refused, ended, party: one(entity, {productStorePartyId}),
+                staffRow: one(entity, {productStorePartyId: staff.productStorePartyId})}
+        }, SELL)
+    },
+    then(r) {
+        r.missing != "" && r.blank != ""
+        r.saved == "" && r.ended == ""
+        r.party.sequenceNum == 3 && r.party.thruDate != null
+        r.refused.includes("RECORD_UNAVAILABLE")
+        r.staffRow.thruDate == null
+    }
+})
+
+feature("the store category form corrects the selected role and refuses a replacement category", {
+    when() {
+        const key = {productStoreId: "SPEC_CTC_STORE", productCategoryId: "SPEC_CTC_A", storeCategoryTypeEnumId: "PsctBrowseRoot"}
+        const entity = "mantle.product.store.ProductStoreCategory"
+        const {productStoreCategoryId} = make(entity, {...key, fromDate: since})
+        const path = "ProductStore/FindProductStoreCategory/"
+        return asSetup(() => {
+            const saved = post(path + "updateStoreCategory", {...key, productStoreCategoryId, sequenceNum: "5"})
+            const refused = post(path + "endStoreCategory", {...key, productStoreCategoryId, productCategoryId: "SPEC_CTC_CHILD"})
+            const row = one(entity, {productStoreCategoryId})
+            const ended = post(path + "endStoreCategory", {...key, productStoreCategoryId})
+            return {saved, refused, ended, row, updated: one(entity, {productStoreCategoryId})}
+        }, SELL)
+    },
+    then(r) {
+        r.saved == "" && r.ended == ""
+        r.refused.includes("RECORD_UNAVAILABLE")
+        r.row.sequenceNum == 5 && r.row.thruDate == null
+        r.updated.thruDate != null
     }
 })

@@ -51,10 +51,11 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="cloneWorkEffort"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"
             in-map="{baseWorkEffortId:workEffortId, clearDates:true, copyAssetAssign:true, copyParty:true}"/><default-response url="."/></transition>
 
-    <transition name="createNote"><service-call name="create#mantle.work.effort.WorkEffortNote"
-            in-map="{workEffortId:workEffortId, noteText:noteText}"/><default-response url="."/></transition>
-    <transition name="updateNote"><service-call name="update#mantle.work.effort.WorkEffortNote"
-            in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId, noteDate:noteDate, noteText:noteText}).filter((entry) =&gt; entry[1] != null))"/><default-response url="."/></transition>
+    <transition name="createNote"><service-call name="mantle.party.CommunicationServices.log#RecordNote"
+            in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, body:noteText}"/><default-response url="."/></transition>
+    <transition name="updateNote"><service-call name="mantle.party.CommunicationServices.update#RecordNote"
+            in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, communicationEventId:communicationEventId, body:noteText}"/>
+        <default-response url="."/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <!-- a party on a confidential issue's task is one of its Owners (check#TaskParty) -->
@@ -78,8 +79,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateAssignment">
         <actions>
             <if condition="!ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(workEffortId)"><return/></if>
-            <service-call name="update#mantle.work.effort.WorkEffortParty"
-                in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate, statusId:statusId, thruDate:thruDate}).filter((entry) =&gt; entry[1] != null))"/>
+            <service-call name="mantle.work.WorkEffortServices.update#WorkEffortParty"
+                in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId, partyId:partyId, roleTypeId:roleTypeId, workEffortPartyId:workEffortPartyId, statusId:statusId, thruDate:thruDate}).filter((entry) =&gt; entry[1] != null))"/>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
     <!-- <transition name="editParty"><default-response url="."/></transition> -->

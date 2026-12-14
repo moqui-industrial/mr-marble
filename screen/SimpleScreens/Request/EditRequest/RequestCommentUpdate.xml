@@ -15,16 +15,15 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" standalone="true">
 
-    <parameter name="requestId"/>
+    <parameter name="requestId" required="true"/>
     <parameter name="communicationEventId"/>
 
+    <always-actions>
+        <set field="communicationEvent" from="ec.resource.script('component://mr-marble/template/party/RequestThread.js').get(requestId, communicationEventId, true)"/>
+    </always-actions>
     <transition name="updateComment"><service-call name="mantle.request.RequestServices.update#RequestComment"/>
         <default-response url=".."/></transition>
 
-    <actions>
-        <entity-find-one entity-name="mantle.party.communication.CommunicationEvent" value-field="communicationEvent">
-            <field-map field-name="communicationEventId"/></entity-find-one>
-    </actions>
     <widgets>
         <form-single name="ReplyCommentForm" transition="updateComment">
             <field name="requestId"><default-field><hidden/></default-field></field>

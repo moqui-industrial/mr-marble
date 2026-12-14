@@ -60,8 +60,8 @@ spec({
             quantity: 2,
             unitAmount: 0
         })
-        make("mantle.order.OrderNote", {orderId: ORDER, noteDate: ec.user.nowTimestamp, noteText: "PEEKSPEC note"})
-        make("mantle.party.PartyNote", {partyId: CUSTOMER, noteDate: ec.user.nowTimestamp, noteText: "PEEKSPEC hold all orders"})
+        ec.resource.script("component://mr-mantle/service/mantle/record/RecordNotes.js").create("mantle.order.OrderHeader", ORDER, {body: "PEEKSPEC note", audienceEnumId: "RecInternal"})
+        ec.resource.script("component://mr-mantle/service/mantle/record/RecordNotes.js").create("mantle.party.Party", CUSTOMER, {body:"PEEKSPEC hold all orders"})
     }
 })
 

@@ -21,11 +21,13 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
     <transition name="addUser">
-        <service-call name="create#mantle.request.RequestParty" in-map="context"/>
+        <service-call name="create#mantle.request.RequestParty"
+                in-map="{requestId, partyId, roleTypeId, fromDate, thruDate, receiveNotifications}"/>
         <default-response url="."/>
     </transition>
     <transition name="updateUser">
-        <service-call name="update#mantle.request.RequestParty" in-map="context"/>
+        <service-call name="mantle.request.RequestServices.update#RequestParty"
+                in-map="{requestPartyId, requestId, partyId, roleTypeId, receiveNotifications, thruDate, clearThruDate:thruDate === ''}"/>
         <default-response url="."/>
     </transition>
 
@@ -71,6 +73,7 @@ along with this software (see the LICENSE.md file). If not, see
             </row-actions>
 
             <field name="requestId"><default-field><hidden/></default-field></field>
+            <field name="requestPartyId"><default-field><hidden/></default-field></field>
             <field name="partyId"><default-field><hidden/></default-field></field>
 
             <field name="pseudoId"><header-field title="ID" show-order-by="case-insensitive"/>
@@ -87,7 +90,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="roleTypeId"><header-field title="Role" show-order-by="true"/>
                 <default-field><display-entity entity-name="RoleType" text="${description}"/></default-field>
             </field>
-            <field name="fromDate"><header-field show-order-by="true"/><default-field><display/></default-field></field>
+            <field name="fromDate"><header-field show-order-by="true"/><default-field><display also-hidden="false"/></default-field></field>
             <field name="thruDate"><header-field show-order-by="true"/><default-field><date-time/></default-field></field>
             <field name="receiveNotifications"><default-field title="Notifications">
                 <drop-down no-current-selected-key="N"><option key="Y"/><option key="N"/></drop-down>

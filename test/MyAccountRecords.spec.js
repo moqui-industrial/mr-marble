@@ -27,7 +27,13 @@ function sys(run) {
     }
 }
 const one = (entity, fields) => sys(() => ec.entity.find(entity).condition(fields).useCache(false).one())
-const make = (entity, values) => sys(() => ec.entity.makeValue(entity).setAll(values).create())
+const make = (entity, values) => sys(() => {
+    if (entity === "mantle.work.effort.WorkEffortParty" || entity === "mantle.work.effort.WorkEffortAssetAssign" ||
+            entity === "mantle.request.RequestParty" || entity === "mantle.record.RecordContent")
+        return call("create#" + entity, values)
+    return ec.entity.makeValue(entity).setAll(values).create()
+})
+const addContact = values => sys(() => call("create#mantle.party.contact.PartyContactMech", values))
 // a request as the signed-in user, authorization on: status, error text and output
 function request(path, parameters, method) {
     const out = ec.screen.makeTest().rootScreen(webroot).render(path, parameters, method)
@@ -68,7 +74,8 @@ spec({
             contactMechTypeEnumId: "CmtEmailAddress",
             infoString: "spec.other@example.com"
         })
-        make("mantle.party.contact.PartyContactMech", {
+        addContact({
+            partyContactMechId: "SPEC_MAR_EMAIL_OTHER",
             partyId: OTHER,
             contactMechId: ids.email,
             contactMechPurposeId: "EmailPrimary",
@@ -98,9 +105,10 @@ spec({
             make("mantle.request.RequestParty", {requestId, partyId, roleTypeId: "Customer", fromDate: 0})
         }
         sys(() => ec.resource.getLocationReference("dbresource://SpecMyAccount/content.txt").putText(SECRET))
-        make("mantle.request.RequestContent", {
-            requestContentId: ids.content,
-            requestId: ids.otherRequest,
+        make("mantle.record.RecordContent", {
+            recordEntityName: "mantle.request.Request",
+            recordContentId: ids.content,
+            recordId: ids.otherRequest,
             contentLocation: "dbresource://SpecMyAccount/content.txt",
             description: "theirs"
         })
@@ -114,7 +122,23 @@ spec({
             description: "theirs"
         })
         // a staff remark on the user's own request, as a service writes one
-        make("mantle.request.RequestNote", {requestId: ids.myRequest, noteDate: 0, noteText: STAFF_NOTE})
+        for (const [id, audienceEnumId, body] of [
+            ["SPEC_STAFF_NOTE", "RecInternal", STAFF_NOTE],
+            ["SPEC_EXT_COMMENT", "RecExternal", "Spec visible response"],
+            ["SPEC_EXT_OTHER", "RecExternal", "Spec addressed elsewhere"]
+        ]) {
+            make("mantle.party.communication.CommunicationEvent", {
+                communicationEventId: id,
+                communicationEventTypeId: "Comment",
+                fromPartyId: OTHER,
+                toPartyId: id === "SPEC_EXT_OTHER" ? OTHER : ME,
+                statusId: "CeSent",
+                entryDate: 0,
+                audienceEnumId,
+                body
+            })
+            make("mantle.request.RequestCommEvent", {requestId: ids.myRequest, communicationEventId: id})
+        }
     },
     cleanup() {
         signIn("john.doe")
@@ -178,7 +202,7 @@ feature("a post naming another party's records changes none of them", {
             myNew: sys(() =>
                 ec.entity.find("mantle.work.time.TimeEntry").condition({partyId: ME, comments: "spec my hour"}).count()
             ),
-            requestContent: one("mantle.request.RequestContent", {requestContentId: ids.content}),
+            requestContent: one("mantle.record.RecordContent", {recordContentId: ids.content}),
             theirInvoice: one("mantle.account.invoice.Invoice", {invoiceId: ids.invoice})
         }
     },
@@ -191,9 +215,40 @@ feature("a post naming another party's records changes none of them", {
         otherNew == 0
         newTime.errors == ""
         myNew == 1
-        requestContent.requestId == ids.otherRequest
+        requestContent.recordId == ids.otherRequest
         requestContent.description == "theirs"
         theirInvoice.description == "theirs"
+    }
+})
+
+feature("a stale or foreign contact period cannot end a current purpose on the same address", {
+    when() {
+        const entity = "mantle.party.contact.PartyContactMech"
+        const scope = {partyId: ME, contactMechId: ids.email, contactMechPurposeId: "EmailPrimary"}
+        addContact({...scope, partyContactMechId: "SPEC_MAR_OLD", fromDate: 0, thruDate: 1000})
+        addContact({...scope, partyContactMechId: "SPEC_MAR_RETURN", fromDate: 1000})
+        signIn(ME.toLowerCase())
+        const form = request("apps/my/User/ContactInfo/UpdateContactInfo", {emailContactMechId: ids.email,
+            emailContactMechPurposeId: "EmailPrimary", emailPartyContactMechId: "SPEC_MAR_RETURN"}, "get")
+        const remove = partyContactMechId => request("apps/my/User/ContactInfo/removeContactInfo",
+            {...scope, partyContactMechId}, "post")
+        const stale = remove("SPEC_MAR_OLD")
+        const foreign = remove("SPEC_MAR_EMAIL_OTHER")
+        const before = one(entity, {partyContactMechId: "SPEC_MAR_RETURN"})
+        const ended = remove("SPEC_MAR_RETURN")
+        return {form, stale, foreign, before, ended, after: one(entity, {partyContactMechId: "SPEC_MAR_RETURN"}),
+            historical: one(entity, {partyContactMechId: "SPEC_MAR_OLD"}), other: one(entity, {partyContactMechId: "SPEC_MAR_EMAIL_OTHER"})}
+    },
+    then(r) {
+        r.form.errors == ""
+        r.form.output.includes("SPEC_MAR_RETURN")
+        r.stale.errors.includes("not yours")
+        r.foreign.errors.includes("not yours")
+        r.before.thruDate == null
+        r.ended.errors == ""
+        r.after.thruDate != null
+        Number(r.historical.thruDate) == 1000
+        r.other.thruDate == null
     }
 })
 
@@ -227,6 +282,8 @@ feature("the user's own request page shows no staff note", {
         page.status < 400
         page.output.includes(ids.myRequest)
         !page.output.includes(STAFF_NOTE)
+        page.output.includes("Spec visible response")
+        !page.output.includes("Spec addressed elsewhere")
     }
 })
 
@@ -430,5 +487,24 @@ feature("My Requests lists the user's own requests and no HR case", {
         output.includes(ids.myRequest)
         !output.includes(ids.otherRequest)
         !output.includes("Spec HR case")
+    }
+})
+
+feature("a customer's upload takes a type the customer's side of the request sees", {
+    when() {
+        signIn(ME.toLowerCase())
+        const path = "apps/my/User/Request/EditRequest/createContent"
+        const untyped = request(path, {requestId: ids.myRequest, description: "spec untyped upload"}, "post")
+        const internal = request(path, {requestId: ids.myRequest, contentTypeEnumId: "RqCntInternal",
+            description: "spec internal upload"}, "post")
+        const rows = sys(() => Array.from(ec.entity.find("mantle.record.RecordContent")
+            .condition({recordEntityName: "mantle.request.Request", recordId: ids.myRequest})
+            .condition("description", "like", "spec % upload").list()))
+        return {untyped, internal, rows}
+    },
+    then({untyped, internal, rows}) {
+        untyped.errors == ""
+        internal.errors.includes("Choose a content type to share")
+        rows.length == 1 && rows[0].contentTypeEnumId == "RqCntUserDefined" && rows[0].audienceEnumId == "RecExternal"
     }
 })

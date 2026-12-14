@@ -295,3 +295,25 @@ feature("Edit Party sets no organization's parent outside Admin's organization r
         after == 0
     }
 })
+
+// removing a membership checks the revision the form showed, so one changed since the page loaded is not ended
+feature("Edit Party removes a group membership only at the revision the form showed", {
+    when() {
+        make("moqui.security.UserGroup", {userGroupId: "SPEC_EPS_STALE", description: "Spec stale removal group"})
+        make("moqui.security.UserGroupMember", {userGroupId: "SPEC_EPS_STALE", userId: PARTY, fromDate: 0})
+        const row = sys(() => ec.entity.find("moqui.security.UserGroupMember")
+            .condition({userGroupId: "SPEC_EPS_STALE", userId: PARTY}).useCache(false).one())
+        const key = {partyId: PARTY, userId: PARTY, userGroupId: "SPEC_EPS_STALE", userGroupMemberId: row.userGroupMemberId}
+        const missing = post("john.doe", "updateUserGroupMember", key)
+        const stale = post("john.doe", "updateUserGroupMember", {...key, memberRevision: String(Number(row.lastUpdatedStamp) - 1000)})
+        const open = sys(() => ec.entity.find("moqui.security.UserGroupMember")
+            .condition({userGroupMemberId: row.userGroupMemberId}).useCache(false).one()).thruDate
+        const removed = post("john.doe", "updateUserGroupMember", {...key, memberRevision: String(Number(row.lastUpdatedStamp))})
+        return {missing, stale, open, removed}
+    },
+    then({missing, stale, open, removed}) {
+        missing.includes("STALE_REVISION") && stale.includes("REVISION_CHANGED")
+        open == null
+        removed == ""
+    }
+})

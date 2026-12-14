@@ -776,22 +776,17 @@ feature("Set Shipped advances a supplier return after its stock was issued and k
             )
         const beforeIssue = ship()
         const beforeShipment = one("mantle.shipment.Shipment", {shipmentId})
-        system(() =>
-            ec.entity
-                .makeValue("mantle.product.issuance.AssetIssuance")
-                .setAll({
-                    assetIssuanceId: "SPEC_SR_RETURN_ISS",
-                    assetId: "SPEC_SR_A2",
-                    productId: RM,
-                    shipmentId,
-                    shipmentItemSourceId,
-                    returnId,
-                    returnItemSeqId,
-                    facilityId: FACILITY,
-                    quantity: 1
-                })
-                .create()
-        )
+        make("mantle.product.issuance.AssetIssuance", {
+            assetIssuanceId: "SPEC_SR_RETURN_ISS",
+            assetId: "SPEC_SR_A2",
+            productId: RM,
+            shipmentId,
+            shipmentItemSourceId,
+            returnId,
+            returnItemSeqId,
+            facilityId: FACILITY,
+            quantity: 1
+        })
         const shipped = ship(),
             repeat = ship()
         return {
@@ -960,7 +955,7 @@ feature("a pool is created and given a store through Mantle; the store again is 
             // Remove ends the membership with its reason (endNow), the row kept for the history
             const removed = post(
                 "Asset/AssetPool/EditAssetPool/deleteAssetPoolStore",
-                Object.assign({}, store, {changeReason: "closed"})
+                Object.assign({}, store, {assetPoolStoreId: stores[0].assetPoolStoreId, changeReason: "closed"})
             )
             const ended = rows("mantle.product.asset.AssetPoolStore", {assetPoolId: pool?.assetPoolId})
             return {created, pool, added, again, stores, removed, ended}
@@ -1037,6 +1032,9 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
             const stale = post("Manufacturing/Run/EditRun/storeEquipment", {
                 workEffortId: run.workEffortId,
                 operationKey: "spec-sr-eq-stale",
+                workEffortAssetAssignId: one("mantle.work.effort.WorkEffortAssetAssign", {
+                    workEffortId: run.workEffortId, assetId: "SPEC_SR_EQ1"
+                }).workEffortAssetAssignId,
                 expectedRevision: 0,
                 assetId: "SPEC_SR_EQ1",
                 end: "true"
@@ -1044,6 +1042,9 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
             const released = post("Manufacturing/Run/EditRun/storeEquipment", {
                 workEffortId: run.workEffortId,
                 operationKey: "spec-sr-eq-end",
+                workEffortAssetAssignId: one("mantle.work.effort.WorkEffortAssetAssign", {
+                    workEffortId: run.workEffortId, assetId: "SPEC_SR_EQ1"
+                }).workEffortAssetAssignId,
                 expectedRevision: revision(),
                 assetId: "SPEC_SR_EQ1",
                 end: "true"

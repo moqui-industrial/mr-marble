@@ -295,6 +295,43 @@ feature(
     }
 )
 
+feature("a Full user sees the shared invoice and payment and only the books and bank leg of their organization", {
+    when() {
+        const invoiceId = "SPEC_MA_SHARED_INVOICE"
+        const paymentId = "SPEC_MA_SHARED_PAYMENT"
+        make("mantle.account.invoice.Invoice", {
+            invoiceId, fromPartyId: ORG_A, toPartyId: ORG_B, invoiceTypeEnumId: "InvoiceSales",
+            statusId: "InvoiceInProcess", invoiceDate: ec.user.nowTimestamp, currencyUomId: "USD"
+        })
+        make("mantle.account.payment.Payment", {
+            paymentId, fromPartyId: ORG_B, toPartyId: ORG_A, paymentTypeEnumId: "PtInvoicePayment",
+            statusId: "PmntProposed", paymentInstrumentEnumId: "PiCash", amount: 10, amountUomId: "USD", effectiveDate: ec.user.nowTimestamp
+        })
+        const books = (name, field, id) => Array.from(
+            ec.entity.find("mantle.account." + name).condition(field, id).selectField("organizationPartyId").list()
+        ).map(row => row.organizationPartyId).sort()
+        const read = () => ({
+            invoice: ec.entity.find("mantle.account.invoice.Invoice").condition("invoiceId", invoiceId).count(),
+            payment: ec.entity.find("mantle.account.payment.Payment").condition("paymentId", paymentId).count(),
+            invoices: books("invoice.InvoiceOrganization", "invoiceId", invoiceId),
+            invoiceList: books("invoice.InvoiceOrgFindView", "invoiceId", invoiceId),
+            payments: books("payment.PaymentOrganization", "paymentId", paymentId),
+            paymentList: books("payment.PaymentOrgFindView", "paymentId", paymentId),
+            legs: books("payment.PaymentLeg", "paymentId", paymentId)
+        })
+        return {all: system(read), own: asUser(FULL, () => {
+            system(() => ec.service.sync().name("mantle.party.PartyServices.setup#UserOrganizationInfo").call())
+            return ec.artifactExecution.runAsUser(root, read)
+        })}
+    },
+    then({all, own}) {
+        own.invoice == 1 && own.payment == 1
+        all.invoices == [ORG_A, ORG_B] && all.payments == [ORG_A, ORG_B] && all.legs == [ORG_A, ORG_B]
+        own.invoices == [ORG_A] && own.invoiceList == [ORG_A]
+        own.payments == [ORG_A] && own.paymentList == [ORG_A] && own.legs == [ORG_A]
+    }
+})
+
 // Find Order's and Find Asset's own views, under the app root as Full and under Asset as Stock: a filter term of an entity a view
 // joins without its field is dropped (OrderPartFindView's Product), and a third party's facility is not filtered
 feature(
@@ -606,7 +643,7 @@ feature(
                 )
             if (JSON.stringify(terms("MANTLE_USER_ORG")) !== JSON.stringify(terms("MARBLE_USER_ORG")))
                 problems.push(
-                    `MARBLE_USER_ORG differs from MANTLE_USER_ORG: ${terms("MANTLE_USER_ORG").filter(term => !terms("MARBLE_USER_ORG").includes(term))}`
+                    `MARBLE_USER_ORG differs from MANTLE_USER_ORG. Missing ${terms("MANTLE_USER_ORG").filter(term => !terms("MARBLE_USER_ORG").includes(term))}. Extra ${terms("MARBLE_USER_ORG").filter(term => !terms("MANTLE_USER_ORG").includes(term))}`
                 )
             const postedEdit = ids("moqui.security.UserGroupPermission", "userGroupId", {
                 userPermissionId: "ACCOUNTING_POSTED_EDIT"

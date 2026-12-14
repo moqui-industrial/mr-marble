@@ -440,8 +440,10 @@ along with this software (see the LICENSE.md file). If not, see
 
         <entity-find entity-name="mantle.facility.Facility" list="facilityList">
             <econdition field-name="facilityTypeEnumId" value="FcTpWarehouse"/><order-by field-name="facilityName"/></entity-find>
-        <entity-find entity-name="mantle.order.OrderNote" list="orderNoteList">
-            <econdition field-name="orderId" operator="in" from="orderIdSet"/><order-by field-name="-noteDate"/></entity-find>
+        <script>
+            const orderNotes = ec.resource.script('component://mr-mantle/service/mantle/order/OrderNotes.js')
+            orderNoteList = Array.from(orderIdSet || []).flatMap(id => orderNotes.list(id)).sort((a,b) => Number(b.noteDate) - Number(a.noteDate))
+        </script>
 
         <set field="shippingPostalAddressList" from="[]"/>
         <if condition="(isOutgoing || isTransfer) &amp;&amp; toPartyId">
@@ -1013,10 +1015,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <section name="CustomerNotesSection" condition="isOutgoing"><actions>
-                <entity-find entity-name="mantle.party.PartyNote" list="customerNoteList">
-                    <econdition field-name="partyId" from="shipment.toPartyId"/>
-                    <order-by field-name="-noteDate"/>
-                </entity-find>
+                <set field="customerNoteList" from="ec.resource.script('component://mr-mantle/service/mantle/party/PartyNotes.js').visibleNotes(shipment.toPartyId)"/>
             </actions><widgets>
                 <section name="CustomerNotesInner" condition="(customerNoteList?.length > 0)"><widgets>
                     <container-box id="ShipmentCustomerNotes" type="danger"><box-header title="Customer Notes"/><box-body>

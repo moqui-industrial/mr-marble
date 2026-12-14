@@ -405,22 +405,130 @@ feature("Catalog's category and feature group writes go through store#CatalogMas
                 productCategoryId,
                 productFeatureGroupId
             })
+            const {productCategoryFeatGrpApplId} = rows("mantle.product.feature.ProductCategoryFeatGrpAppl", {productCategoryId})[0]
+            const corrected = post("Catalog/Category/EditCategory/updateProductCategoryFeatGrpAppl", {
+                productCategoryId, productFeatureGroupId, productCategoryFeatGrpApplId, applTypeEnumId: "PfatSelectable"
+            })
             return {
                 made,
                 stale,
                 renamed,
                 group,
-                linked,
+                linked, corrected, productCategoryFeatGrpApplId,
                 after: one("mantle.product.category.ProductCategory", {productCategoryId}),
                 links: rows("mantle.product.feature.ProductCategoryFeatGrpAppl", {productCategoryId})
             }
         })
     },
-    then({made, stale, renamed, group, linked, after, links}) {
+    then({made, stale, renamed, group, linked, corrected, productCategoryFeatGrpApplId, after, links}) {
         made == "" && group == "" && linked == ""
         stale.includes("STALE_REVISION")
         renamed == ""
         after.categoryName == "Spec CP hand tools" && after.ownerPartyId == ORG
+        corrected == ""
+        links[0].productCategoryFeatGrpApplId == productCategoryFeatGrpApplId && links[0].applTypeEnumId == "PfatSelectable"
         links.length == 1
+    }
+})
+
+feature("the two sides of category membership edit and end the selected period", {
+    when() {
+        return asSetup(() => {
+            const key = {productId: P1, productCategoryId: "SPEC_CP_MEMBERS"}
+            make("mantle.product.category.ProductCategory", {
+                productCategoryId: key.productCategoryId,
+                categoryName: "Spec CP products",
+                ownerPartyId: ORG
+            })
+            const entity = "mantle.product.category.ProductCategoryMember"
+            const created = post("Catalog/Product/EditCategories/storeCategoryMember", {...key, fromDate: since})
+            const {productCategoryMemberId} = rows(entity, key)[0]
+            const fromDate = "2001-01-01T00:00:00Z"
+            const edited = post("Catalog/Category/EditProducts/storeCategoryMember", {...key, productCategoryMemberId, fromDate})
+            const ended = post("Catalog/Product/EditCategories/endCategoryMember", {...key, productCategoryMemberId})
+            return {created, edited, ended, productCategoryMemberId, fromDate, periods: rows(entity, key)}
+        })
+    },
+    then(r) {
+        r.created == "" && r.edited == "" && r.ended == ""
+        r.periods.length == 1
+        r.periods[0].productCategoryMemberId == r.productCategoryMemberId
+        Number(r.periods[0].fromDate) == Date.parse(r.fromDate)
+        r.periods[0].thruDate != null
+    }
+})
+
+feature("both sides of a feature application correct the selected period and end it by ID", {
+    when() {
+        return asSetup(() => {
+            const key = {productId: P1, productFeatureId: "SPEC_CP_FEATURE"}
+            make("mantle.product.feature.ProductFeature", {
+                productFeatureId: key.productFeatureId,
+                description: "Spec CP feature",
+                productFeatureTypeEnumId: "PftColor",
+                ownerPartyId: ORG
+            })
+            const entity = "mantle.product.feature.ProductFeatureAppl"
+            const missing = post("Catalog/Product/EditProduct/updateProductFeatureAppl", {...key, fromDate: since})
+            const blank = post("Catalog/Feature/EditFeature/updateProductFeatureAppl", {...key, productFeatureApplId: ""})
+            const empty = rows(entity, key).length
+            const created = post("Catalog/Feature/EditFeature/createProductFeatureAppl", {...key, fromDate: since})
+            const {productFeatureApplId} = rows(entity, key)[0]
+            const fromDate = "2001-01-01T00:00:00Z"
+            const changed = post("Catalog/Feature/EditFeature/updateProductFeatureAppl", {...key, productFeatureApplId, fromDate})
+            const edited = post("Catalog/Product/EditProduct/updateProductFeatureAppl", {...key, productFeatureApplId, amount: 4})
+            const noEnd = post("Catalog/Product/EditProduct/endProductFeatureAppl", {...key, fromDate})
+            const ended = post("Catalog/Product/EditProduct/endProductFeatureAppl", {...key, productFeatureApplId})
+            return {missing, blank, empty, noEnd, created, changed, edited, ended, productFeatureApplId, fromDate, periods: rows(entity, key)}
+        })
+    },
+    then(r) {
+        r.missing.includes("RECORD_UNAVAILABLE") && r.blank.includes("RECORD_UNAVAILABLE")
+        r.empty === 0 && r.noEnd !== ""
+        r.created == "" && r.edited == "" && r.changed == "" && r.ended == ""
+        r.periods.length == 1
+        r.periods[0].productFeatureApplId == r.productFeatureApplId
+        r.periods[0].amount.toNumber() == 4
+        Number(r.periods[0].fromDate) == Date.parse(r.fromDate)
+        r.periods[0].thruDate != null
+    }
+})
+
+feature("product association edits scope legacy and catalog links to both products, the type and the ID", {
+    when() {
+        return asSetup(() => {
+            const path = "Catalog/Product/EditAssocs/"
+            const entity = "mantle.product.ProductAssoc"
+            const fromDate = "2001-01-01T00:00:00Z"
+            const results = ["PatEquivalent", "PatMfgBom"].map(productAssocTypeEnumId => {
+                const key = {productId: P1, toProductId: P2, productAssocTypeEnumId}
+                const missing = post(path + "updateProductAssoc", {...key, fromDate: since})
+                const created = post(path + "storeProductAssoc", {...key, fromDate: since, quantity: 1})
+                const {productAssocId} = rows(entity, key)[0]
+                const p = {...key, productAssocId}
+                const wrong = post(path + "updateProductAssoc", {...p, toProductId: DRAFT, endNow: "Y"})
+                const changed = post(path + "updateProductAssoc", {...p, fromDate, quantity: 3})
+                const ended = post(path + "updateProductAssoc", {...p, endNow: "Y"})
+                return {missing, created, wrong, changed, ended, productAssocId, periods: rows(entity, key)}
+            })
+            const guarded = ["PatPackagingFor", "PatVariant"].map(productAssocTypeEnumId => {
+                const p = {productId: P2, toProductId: P1, productAssocTypeEnumId}
+                const {productAssocId} = make(entity, {...p, quantity: 1, fromDate: since})
+                const create = post(path + "storeProductAssoc", {...p, quantity: 0, fromDate: since})
+                const edit = post(path + "updateProductAssoc", {...p, quantity: 0, productAssocId})
+                const end = post(path + "updateProductAssoc", {...p, productAssocId, endNow: "Y"})
+                return {create, edit, end, stored: one(entity, {productAssocId})}
+            })
+            return {results, fromDate, guarded}
+        })
+    },
+    then({results, fromDate, guarded}) {
+        guarded.every(r => r.create !== "" && r.edit !== "" && r.end !== "")
+        guarded.every(r => r.stored.quantity.toNumber() === 1 && r.stored.thruDate == null)
+        results.every(r => r.missing !== "" && r.wrong !== "")
+        results.every(r => r.created === "" && r.changed === "" && r.ended === "")
+        results.every(r => r.periods.length === 1 && r.periods[0].productAssocId === r.productAssocId)
+        results.every(r => Number(r.periods[0].fromDate) === Date.parse(fromDate) && r.periods[0].thruDate != null)
+        results.every(r => r.periods[0].quantity.toNumber() === 3)
     }
 })

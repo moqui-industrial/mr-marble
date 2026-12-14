@@ -3,7 +3,7 @@
 // reads over the categories of the user's catalog scope (Mantle's get#CatalogOwnerScope: the active organization's and the
 // shared ones, every one for an administrator) and their current parent edges; the moves are Mantle's move#CategoryParent,
 // which checks again what a row says. An occurrence is the place's path from a root, the format Mantle's move takes: a
-// URI-encoded JSON list of [productCategoryId, the edge's fromDate in epoch millis], the root's with null. CC0 plus patent
+// URI-encoded JSON list of [productCategoryId, productCategoryRollupId], the root's with null. CC0 plus patent
 // grant.
 
 const R = "mantle.product.category.ProductCategoryRollup"
@@ -63,7 +63,8 @@ function rows({parentOccurrenceId} = {}) {
             ownerPartyId: row.ownerPartyId,
             originalParentProductCategoryId: edge?.parentProductCategoryId || null,
             parentName: edge ? byId[edge.parentProductCategoryId].categoryName || edge.parentProductCategoryId : "",
-            fromDate: edge?.fromDate || null,
+            productCategoryRollupId: edge?.productCategoryRollupId || null,
+            fromDate: edge?.fromDate ?? null,
             sequenceNum: edge?.sequenceNum ?? null,
             childCount: (childrenOf[id] || []).length,
             productCount: members[id] || 0,
@@ -76,7 +77,7 @@ function rows({parentOccurrenceId} = {}) {
         if (!all || parts.length > DEPTH_CAP) return
         for (const child of childrenOf[id] || [])
             if (!parts.some(part => part[0] === child.productCategoryId))
-                walk(child.productCategoryId, parts.concat([[child.productCategoryId, ms(child.fromDate)]]), child, true)
+                walk(child.productCategoryId, parts.concat([[child.productCategoryId, child.productCategoryRollupId]]), child, true)
     }
     if (parentOccurrenceId) {
         // one level, under a place whose path is still the tree's
@@ -88,8 +89,13 @@ function rows({parentOccurrenceId} = {}) {
         }
         const last = Array.isArray(parts) && parts.length ? parts[parts.length - 1] : null
         if (!last || !byId[last[0]]) return []
+        const {matchesStep} = ec.resource.script("component://mr-mantle/service/mantle/product/CategoryTree.js")
+        for (let i = 1; i < parts.length; i++) {
+            const links = childrenOf[parts[i - 1][0]] || []
+            if (!links.some(edge => edge.productCategoryId === parts[i][0] && matchesStep(edge, parts[i][1]))) return []
+        }
         for (const child of childrenOf[last[0]] || [])
-            walk(child.productCategoryId, parts.concat([[child.productCategoryId, ms(child.fromDate)]]), child, false)
+            walk(child.productCategoryId, parts.concat([[child.productCategoryId, child.productCategoryRollupId]]), child, false)
         return out
     }
     const roots = Object.keys(byId)

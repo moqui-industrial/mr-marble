@@ -33,15 +33,11 @@ spec({
         make("mantle.party.Person", {partyId: PLAIN, firstName: "Spec", lastName: "Plain"})
         make("moqui.security.UserAccount", {userId: PLAIN, username: "spec.rss.plain", partyId: PLAIN,
             currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394", passwordHashType: "SHA"})
-        make("mantle.request.Request", {requestId: REQUEST, requestTypeEnumId: "RqtMaintenance", statusId: "ReqSubmitted",
+        make("mantle.request.Request", {requestId: REQUEST, organizationPartyId: "ORG_ZIZI_RETAIL", requestTypeEnumId: "RqtMaintenance", statusId: "ReqSubmitted",
             requestName: "SPECRSS pump leak"})
-        make("mantle.request.RequestParty", {requestId: REQUEST, partyId: "ORG_ZIZI_RETAIL", roleTypeId: "OrgInternal",
-            fromDate: ec.user.nowTimestamp})
         // a confidential HR case of the organization (the finding's own scenario), and a maintenance work order
         make("mantle.request.Request", {requestId: HR_CASE, requestTypeEnumId: "RqtHrCase", statusId: "ReqSubmitted",
             requestName: "SPECRSS harassment complaint"})
-        make("mantle.request.RequestParty", {requestId: HR_CASE, partyId: "ORG_ZIZI_RETAIL", roleTypeId: "OrgInternal",
-            fromDate: ec.user.nowTimestamp})
         make("mantle.work.effort.WorkEffort", {workEffortId: WORK_ORDER, workEffortTypeEnumId: "WetTask", statusId: "WeApproved",
             workEffortName: "SPECRSS boiler repair"})
         make("mantle.work.maintenance.MaintenanceWorkOrder", {workEffortId: WORK_ORDER})
@@ -171,5 +167,36 @@ feature("an HR case and a hidden work order are in no Party tab, Add to Request 
         milestone.output.includes("SPECRSS milestone")
         !milestone.output.includes("SPECRSS furnace repair")
         !autocomplete.output.includes("SPECRSS furnace repair")
+    }
+})
+
+feature("request role forms update by the displayed ID and reject an ID belonging to a hidden request", {
+    when() {
+        const party = "mantle.request.RequestParty"
+        const key = {requestId: REQUEST, partyId: PLAIN, roleTypeId: "Watcher"}
+        const hiddenKey = {requestId: HR_CASE, partyId: PLAIN, roleTypeId: "Watcher"}
+        const visible = make(party, {...key, fromDate: 0}).requestPartyId
+        const hidden = make(party, {...hiddenKey, fromDate: 0}).requestPartyId
+        const read = requestPartyId => sys(() => ec.entity.find(party).condition({requestPartyId}).one())
+        const post = (path, params) => {
+            const result = sys(() => ec.screen.makeTest().rootScreen(root).render(path, params, "post"))
+            const errors = Array.from(result.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
+            ec.message.clearErrors()
+            return errors
+        }
+        const form = sys(() => ec.screen.makeTest().rootScreen(root).renderMode("html").render("Request/EditUsers", {requestId: REQUEST}, null))
+        const edit = post("Request/EditUsers/updateUser", {...key, requestPartyId: visible, receiveNotifications: "Y"})
+        const wrong = post("Party/PartyRequests/updateUser", {...key, requestPartyId: hidden, receiveNotifications: "Y"})
+        const missing = post("Request/EditRequest/updateParty", key)
+        const open = read(visible)
+        const ended = post("Request/EditRequest/updateParty", {...key, requestPartyId: visible})
+        return {output: String(form.output || ""), edit, wrong, missing, open, ended, closed: read(visible), untouched: read(hidden)}
+    },
+    then(r) {
+        r.output.includes("requestPartyId") && r.output.includes(r.open.requestPartyId)
+        r.edit === "" && r.open.receiveNotifications === "Y"
+        !!r.wrong && !!r.missing && r.open.thruDate == null
+        r.ended === "" && r.closed.thruDate != null
+        r.untouched.receiveNotifications == null && r.untouched.thruDate == null
     }
 })

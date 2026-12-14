@@ -21,8 +21,6 @@ along with this software (see the LICENSE.md file). If not, see
 
     <actions>
         <set field="invoiceType" from="invoiceType || 'Receivable'"/>
-        <if condition="invoiceType?.toLowerCase() === 'payable'"><then><set field="toRoleTypeId" value="OrgInternal"/></then>
-            <else-if condition="invoiceType?.toLowerCase() === 'receivable'"><set field="fromRoleTypeId" value="OrgInternal"/></else-if></if>
 
         <set field="periodDays" from="parseInt(periodDays || '30', 10)"/>
         <set field="periodDaysBd" from="toDecimal(periodDays)"/>
@@ -54,7 +52,8 @@ along with this software (see the LICENSE.md file). If not, see
 
         <form-list name="InvoiceAgingList" list="invoiceAgingList" skip-form="true" header-dialog="true" saved-finds="true" select-columns="true"
                 show-all-button="true" show-csv-button="true" show-xlsx-button="true">
-            <entity-find entity-name="mantle.account.invoice.InvoicePaymentApplicationSummary" list="invoiceAgingList" use-clone="true">
+            <entity-find entity-name="mantle.account.invoice.InvoiceOrgPaymentApplicationSummary" list="invoiceAgingList" use-clone="true">
+                <econdition field-name="direction" from="String(invoiceType).toLowerCase()"/>
                 <search-form-inputs default-order-by="fromPseudoId,toPseudoId,invoiceId" skip-fields="fromRoleTypeId,toRoleTypeId"/>
                 <!-- IITM sub-select conditions -->
                 <econditions combine="or">
@@ -73,8 +72,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- TPAPP sub-select conditions -->
                 <econdition field-name="toAppliedDate" operator="less-equals" from="asOfTimestamp"/>
                 <!-- main select condition -->
-                <econdition field-name="fromRoleTypeId" ignore-if-empty="true"/>
-                <econdition field-name="toRoleTypeId" ignore-if-empty="true"/>
                 <econditions combine="or">
                     <econdition field-name="itemsTotal" operator="not-equals" to-field-name="totalAmountApplied"/>
                     <econditions>

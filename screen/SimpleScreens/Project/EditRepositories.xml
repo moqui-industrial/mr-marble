@@ -28,10 +28,10 @@ along with this software (see the LICENSE.md file). If not, see
                 contentRepository:contentRepository == 'Y'}"/>
         <default-response url="."/></transition>
     <transition name="removeRepository"><service-call name="mantle.work.GitServices.remove#ProjectRepository"
-            in-map="{workEffortId:rootWorkEffortId, repositoryId:repositoryId}"/>
+            in-map="{workEffortGitRepositoryId:workEffortGitRepositoryId, workEffortId:rootWorkEffortId, repositoryId:repositoryId}"/>
         <default-response url="."/></transition>
     <transition name="removeRef"><service-call name="mantle.work.GitServices.remove#WorkEffortRef"
-            in-map="{workEffortId:rootWorkEffortId, repositoryId:repositoryId, refName:refName}"/>
+            in-map="{workEffortGitRefId:workEffortGitRefId, workEffortId:rootWorkEffortId, repositoryId:repositoryId, refName:refName}"/>
         <default-response url="."/></transition>
     <transition name="gitCommit"><default-response url="../GitCommit"/></transition>
 
@@ -47,7 +47,7 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="urls" from="null"/>
             <script>try { urls = ec.service.sync().name('org.moqui.git.GitServices.get#GitCloneUrls').parameters({repositoryId:link.repositoryId}).call() }
                 finally { ec.message.clearErrors() }</script>
-            <script>repositoryList.push({repositoryId:link.repositoryId, description:repository?.description,
+            <script>repositoryList.push({workEffortGitRepositoryId:link.workEffortGitRepositoryId, repositoryId:link.repositoryId, description:repository?.description,
                 repositoryKind:repository?.repositoryKind || 'local', branch:repository?.branch || 'main',
                 headCommitId:repository?.headCommitId, lastUpdateDate:repository?.lastUpdateDate, fromDate:link.fromDate,
                 httpsUrl:urls?.httpsUrl, sshUrl:urls?.sshUrl})</script>
@@ -55,7 +55,7 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find entity-name="moqui.resource.GitRepository" list="allRepositoryList">
             <select-field field-name="repositoryId,description,repositoryKind"/><order-by field-name="repositoryId"/></entity-find>
         <entity-find entity-name="mantle.work.effort.WorkEffortGitRef" list="refList">
-            <econdition field-name="workEffortId"/><econdition field-name="thruDate" operator="is-null"/>
+            <date-filter from-field-name="linkedDate" thru-field-name="thruDate"/><econdition field-name="workEffortId"/>
             <order-by field-name="-linkedDate"/></entity-find>
     </actions>
     <widgets>
@@ -90,6 +90,7 @@ along with this software (see the LICENSE.md file). If not, see
         </container>
 
         <form-list name="RepositoryList" list="repositoryList" transition="removeRepository">
+            <field name="workEffortGitRepositoryId"><default-field><hidden/></default-field></field>
             <field name="rootWorkEffortId" from="workEffortId"><default-field><hidden/></default-field></field>
             <field name="repositoryId"><default-field title="Repository"><display/></default-field></field>
             <field name="description"><default-field><display/></default-field></field>
@@ -108,6 +109,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <label text="Tags" type="h5"/>
         <form-list name="ProjectRefList" list="refList" transition="removeRef">
+            <field name="workEffortGitRefId"><default-field><hidden/></default-field></field>
             <field name="rootWorkEffortId" from="workEffortId"><default-field><hidden/></default-field></field>
             <field name="repositoryId"><default-field title="Repository"><display/></default-field></field>
             <field name="refName"><default-field title="Tag"><display text="${refName.replace('refs/heads/', '').replace('refs/tags/', '')}"/></default-field></field>

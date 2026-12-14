@@ -88,12 +88,15 @@ along with this software (see the LICENSE.md file). If not, see
         Remove ends it now -->
     <transition name="updateProductFeatureAppl">
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
-                in-map="{kind:'feature', productId:productId, productFeatureId:productFeatureId, fromDate:fromDate, sequenceNum:sequenceNum,
-                    amount:amount, applTypeEnumId:applTypeEnumId}"/>
+                in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context,
+                    'productId,productFeatureApplId,productFeatureId,fromDate,sequenceNum,amount,applTypeEnumId', {kind:'feature', operation:'update'})"/>
         <default-response url="."/></transition>
     <transition name="endProductFeatureAppl">
-        <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
-                in-map="{kind:'feature', operation:'expire', productId:productId, productFeatureId:productFeatureId, fromDate:fromDate}"/>
+        <actions>
+            <script>if (!productFeatureApplId) throw new Error("RECORD_UNAVAILABLE: Select an application to end")</script>
+            <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+                in-map="{kind:'feature', operation:'expire', productId, productFeatureId, productFeatureApplId}"/>
+        </actions>
         <default-response url="."/></transition>
     <transition name="editFeature"><default-response url="../../Feature/EditFeature"/></transition>
 
@@ -508,11 +511,12 @@ along with this software (see the LICENSE.md file). If not, see
             <form-list name="FeaturesForm" list="pfaaList" transition="updateProductFeatureAppl">
                 <entity-find entity-name="mantle.product.feature.ProductFeatureAndAppl" list="pfaaList">
                     <date-filter/><econdition field-name="productId"/>
-                    <select-field field-name="productId,description,abbrev"/>
+                    <select-field field-name="productId,description,abbrev,productFeatureApplId,productFeatureId,fromDate,sequenceNum,amount,applTypeEnumId,typeDescription"/>
                     <order-by field-name="typeDescription,sequenceNum,description"/>
                 </entity-find>
                 <hidden-parameters><parameter name="productId"/></hidden-parameters>
-                <field name="fromDate"><default-field><hidden/></default-field></field>
+                <field name="productFeatureApplId"><default-field><hidden/></default-field></field>
+                <field name="fromDate"><default-field><date-time type="timestamp"/></default-field></field>
 
                 <field name="typeDescription"><default-field title="Type"><display/></default-field></field>
                 <field name="sequenceNum"><default-field title="Seq #"><text-line size="4"/></default-field></field>
@@ -525,7 +529,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                 <field name="removeButton"><default-field title="">
                     <link url="endProductFeatureAppl" icon="fa fa-trash" btn-type="danger"
-                            parameter-map="{productId:productId, productFeatureId:productFeatureId, fromDate:fromDate}"/>
+                            parameter-map="{productId, productFeatureId, productFeatureApplId}"/>
                 </default-field></field>
                 <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
             </form-list>

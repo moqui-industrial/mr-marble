@@ -31,7 +31,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="correctAssetMeter">
         <service-call name="mantle.product.MaintenanceResourceServices.record#MaintenanceMeter"
                 in-map="{assetId:assetId, productMeterId:productMeterId || null, productMeterTypeId:productMeterTypeId || null,
-                    meterValue:meterValue, readingReasonEnumId:'AmrCorrection', correctReadingDate:readingDate, changeReason:changeReason}"/>
+                    meterValue:meterValue, readingReasonEnumId:'AmrCorrection', assetMeterId:assetMeterId, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
 
     <actions>
@@ -62,7 +62,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <form-list name="MeterListForm" list="meterList" skip-form="true" header-dialog="true">
             <entity-find entity-name="mantle.product.maintenance.AssetMeter" list="meterList">
-                <search-form-inputs default-order-by="-readingDate"/>
+                <search-form-inputs default-order-by="-readingDate,assetMeterId"/>
                 <econdition field-name="assetId"/>
             </entity-find>
             <row-actions>
@@ -83,10 +83,10 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="userId"><default-field title="Read By">
                 <display-entity entity-name="mantle.party.PersonAndUserAccount" text="UsernameTemplate"/></default-field></field>
             <field name="correct"><default-field title="">
-                <container-dialog id="CorrectMeter_${ec.l10n.format(readingDate, 'yyyyMMddHHmmss')}" button-text="Correct">
+                <container-dialog id="CorrectMeter_${assetMeterId}" button-text="Correct">
                     <form-single name="CorrectMeterForm" transition="correctAssetMeter">
                         <field name="assetId"><default-field><hidden/></default-field></field>
-                        <field name="readingDate"><default-field><hidden/></default-field></field>
+                        <field name="assetMeterId"><default-field><hidden/></default-field></field>
                         <field name="productMeterId"><default-field><hidden/></default-field></field>
                         <field name="productMeterTypeId"><default-field><hidden/></default-field></field>
                         <field name="meterValue"><default-field title="Value"><text-line size="10"/></default-field></field>

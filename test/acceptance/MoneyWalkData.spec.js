@@ -49,7 +49,8 @@ function walkPayment(paymentId, partyId, amount) {
         statusId: "PmntPromised",
         effectiveDate: f.timestamp
     })
-    call("update#mantle.account.payment.Payment", {paymentId, statusId: "PmntDelivered"})
+    const payment = ec.entity.fastFindOne("mantle.account.payment.Payment", false, false, paymentId)
+    call("update#mantle.account.payment.Payment", {paymentId, lastUpdatedStamp: payment.lastUpdatedStamp, statusId: "PmntDelivered"})
 }
 
 spec({

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-This software is in the public domain under CC0 1.0 Universal plus a 
+This software is in the public domain under CC0 1.0 Universal plus a
 Grant of Patent License.
 
 To the extent possible under law, the author(s) have dedicated all
@@ -37,7 +37,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="assignToMe"><service-call name="mantle.request.RequestServices.replace#RequestParty"
             in-map="{requestId:requestId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateParty"><service-call name="update#mantle.request.RequestParty"/><default-response url="."/></transition>
+    <transition name="updateParty">
+        <service-call name="mantle.request.RequestServices.update#RequestParty" in-map="{requestPartyId, requestId, partyId, roleTypeId, endNow:true}"/>
+        <default-response url="."/>
+    </transition>
     <!-- a task from the request (make#RequestWorkItem), in a project the user works in (get#ProjectAccess), which accepts it -->
     <transition name="makeTask">
         <actions>
@@ -91,20 +94,13 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
-    <transition name="createNote"><service-call name="create#mantle.request.RequestNote"/><default-response url="."/></transition>
-    <!-- a note is changed by its author or a holder of RECORD_NOTE_ADMIN (MR-Upgrade §7: the full group, not ADMIN alone) -->
-    <transition name="updateNote">
-        <actions>
-            <entity-find-one entity-name="mantle.request.RequestNote" value-field="storedNote"/>
-            <if condition="storedNote == null || (storedNote.userId != ec.user.userId &amp;&amp; !ec.user.hasPermission('RECORD_NOTE_ADMIN'))">
-                <return error="true" message="You may change only your own notes"/></if>
-            <service-call name="update#mantle.request.RequestNote" in-map="{requestId:requestId, noteDate:noteDate, noteText:noteText}"/>
-        </actions>
-        <default-response url="."/><error-response url="."/></transition>
-
     <transition name="addComment"><service-call name="mantle.request.RequestServices.add#RequestComment"/>
         <default-response url="."/></transition>
-    <transition name="deleteComment"><service-call name="mantle.request.RequestServices.delete#RequestComment"/>
+    <transition name="deleteComment">
+        <actions>
+            <set field="requestMessage" from="ec.resource.script('component://mr-marble/template/party/RequestThread.js').get(requestId, communicationEventId)"/>
+            <service-call name="mantle.request.RequestServices.delete#RequestComment" in-map="{requestId:requestId, communicationEventId:communicationEventId}"/>
+        </actions>
         <default-response url="."/></transition>
 
     <transition name="createContent"><service-call name="mantle.request.RequestServices.create#RequestContent"/>
@@ -114,8 +110,15 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="downloadContent" read-only="true">
         <parameter name="requestId" required="true"/><parameter name="requestContentId" required="true"/>
         <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
-        <actions><set field="requestContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('request', 'mantle.request.RequestContent', 'requestId', requestId, {requestContentId:requestContentId})"/>
-            <script>ec.web.sendResourceResponse(requestContent.contentLocation)</script></actions>
+        <actions><script><![CDATA[
+            const files = ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
+            ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('request', requestId)
+            const row = files.one('mantle.request.Request', requestId, requestContentId)
+            if (!row || (ec.user.hasPermission('EXTERNAL_USER') && row.audienceEnumId !== 'RecExternal'))
+                throw new Error('CONTENT_UNAVAILABLE: Content is not on this request')
+            ec.web.sendBytesResponse(files.bytes('mantle.request.Request', requestId, requestContentId), null, false,
+                String(row.contentLocation || 'attachment').split('/').pop())
+        ]]></script></actions>
         <default-response type="none"/>
     </transition>
 
@@ -270,8 +273,7 @@ along with this software (see the LICENSE.md file). If not, see
             </form-single>
 
             <section name="CommentsSection"><actions>
-                <entity-find entity-name="mantle.request.RequestCommEventDetail" list="commEventDetailList">
-                    <econdition field-name="requestId"/><order-by field-name="entryDate"/></entity-find>
+                <set field="commEventDetailList" from="ec.resource.script('component://mr-marble/template/party/RequestThread.js').list(requestId)"/>
             </actions><widgets>
                 <container-box id="CommentsBox"><box-header title="Comments"/><box-toolbar>
                     <container-dialog id="AddCommentDialog" button-text="Add Comment">
@@ -290,21 +292,20 @@ along with this software (see the LICENSE.md file). If not, see
                         <entity-find-one entity-name="mantle.party.Person" value-field="fromPerson" cache="true">
                             <field-map field-name="partyId" from="commEventDetail.fromPartyId"/>
                         </entity-find-one>
-                        <entity-find entity-name="mantle.party.communication.CommunicationEvent" list="childCeList">
-                            <econdition field-name="rootCommEventId" from="commEventDetail.communicationEventId"/>
-                            <order-by field-name="entryDate"/>
-                        </entity-find>
+                        <set field="childCeList" from="ec.resource.script('component://mr-marble/template/party/RequestThread.js').list(requestId, commEventDetail.communicationEventId)"/>
                     </actions><widgets>
                         <container style="task-comment">
                             <label text="${commEventDetail.subject}" type="strong" condition="commEventDetail.subject"/>
                             <label text="from ${fromPerson ? fromPerson.firstName + ' ' + fromPerson?.lastName : 'Unknown'}"/>
                             <label text="at ${ec.l10n.format(commEventDetail.entryDate, 'yyyy-MM-dd HH:mm')}"/>
                             <dynamic-dialog id="ReplyCommentContainer${uniqueExtension}" button-text="Reply" transition="RequestCommentReply">
+                                <parameter name="requestId" from="requestId"/>
                                 <parameter name="parentCommEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
                             <!-- a comment is changed by its author (update#RequestComment), deleted by its author or a holder of
                                 RECORD_NOTE_ADMIN (check#RequestComment) -->
                             <dynamic-dialog id="EditCommentContainer${uniqueExtension}" button-text="Edit" transition="RequestCommentUpdate"
                                     condition="commEventDetail.fromPartyId == ec.user.userAccount.partyId">
+                                <parameter name="requestId" from="requestId"/>
                                 <parameter name="communicationEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
                             <link text="Delete" url="deleteComment" parameter-map="{requestId:requestId, communicationEventId:commEventDetail.communicationEventId}"
                                     condition="commEventDetail.fromPartyId == ec.user.userAccount.partyId || ec.user.hasPermission('RECORD_NOTE_ADMIN')"
@@ -353,15 +354,14 @@ along with this software (see the LICENSE.md file). If not, see
                         <date-filter/><econdition field-name="requestId"/><order-by field-name="roleTypeId"/></entity-find>
 
                     <field name="requestId"><default-field><hidden/></default-field></field>
-                    <field name="fromDate"><default-field><hidden/></default-field></field>
-                    <field name="thruDate" from="ec.user.nowTimestamp"><default-field><hidden/></default-field></field>
+                    <field name="requestPartyId"><default-field><hidden/></default-field></field>
 
                     <field name="roleTypeId"><default-field title="Role">
                         <display-entity entity-name="mantle.party.RoleType" text="${description}"/></default-field>
                     </field>
                     <field name="partyId"><default-field title="Name">
                         <link url="editParty" text="PartyNameTemplate" entity-name="mantle.party.PartyDetail" link-type="anchor"/>
-                        <display text=" "/>
+                        <hidden/>
                     </default-field></field>
                     <!-- <field name="username"><default-field><link url="editParty" text="${username}" link-type="anchor" condition="username"/></default-field></field> -->
 
@@ -370,52 +370,27 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-list>
             </box-body-nopad></container-box>
 
-            <section name="NotesSection"><actions>
-                <entity-find entity-name="mantle.request.RequestNote" list="requestNoteList">
-                    <econdition field-name="requestId"/><order-by field-name="-noteDate"/></entity-find>
-            </actions><widgets>
-                <container-box id="NotesBox" initial="closed"><box-header title="Notes (${requestNoteList.length})"/><box-toolbar>
-                    <container-dialog id="NewNoteDialog" button-text="Add Note">
-                        <form-single name="NewNoteForm" transition="createNote">
-                            <field name="requestId"><default-field><hidden/></default-field></field>
-                            <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
-                            <field name="submitButton"><default-field title="Add Note"><submit/></default-field></field>
-                        </form-single>
-                    </container-dialog>
-                </box-toolbar><box-body>
-                    <section-iterate name="NoteIterateSection" list="requestNoteList" entry="note"><actions>
-                        <entity-find-one entity-name="mantle.party.PersonWithUserAccount" value-field="paua">
-                            <field-map field-name="userId" from="note.userId"/></entity-find-one>
-                        <set field="noteByFirst" from="paua?.firstName || ''"/>
-                        <set field="noteByLast" from="paua?.lastName || ''"/>
-                        <set field="noteByUser" from="paua?.username || note.userId"/>
-                        <set field="noteByWhen" from="ec.l10n.format(note.noteDate, 'yyyy-MM-dd HH:mm')"/>
-                    </actions><widgets>
-                        <label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}" type="strong"/>
-                        <section name="UpdateNoteSection" condition="note.userId == ec.user.userId || ec.user.hasPermission('RECORD_NOTE_ADMIN')"><widgets>
-                            <container-dialog id="UpdateNoteContainer" button-text="Edit Note">
-                                <form-single name="UpdateNoteForm" transition="updateNote" map="note">
-                                    <field name="requestId"><default-field><hidden/></default-field></field>
-                                    <field name="noteDate"><default-field><hidden/></default-field></field>
-                                    <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
-                                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                                </form-single>
-                            </container-dialog>
-                        </widgets></section>
-                        <label text="${note.noteText}" type="p"/>
-                    </widgets></section-iterate>
-                </box-body></container-box>
-            </widgets></section>
-
             <section name="ContentSection"><actions>
-                <entity-find entity-name="mantle.request.RequestContent" list="contentList">
-                    <econdition field-name="requestId"/><order-by field-name="-contentDate"/></entity-find>
+                <script><![CDATA[
+                    const files = ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
+                    const query = files.find('mantle.request.Request', requestId)
+                    if (externalRequestFiles || ec.user.hasPermission('EXTERNAL_USER')) query.condition('audienceEnumId', 'RecExternal')
+                    contentList = Array.from(query.orderBy('-contentDate').list(), row =>
+                        ({...row.getMap(), requestId, requestContentId:row.recordContentId}))
+                ]]></script>
             </actions><widgets>
                 <container-box id="ContentBox" initial="closed"><box-header title="Content (${contentList.length})"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="requestId"><default-field><hidden/></default-field></field>
-                            <field name="contentTypeEnumId"><default-field title="Content Type">
+                            <!-- a customer chooses among the types its side of the request sees (RequestContent.js) -->
+                            <field name="contentTypeEnumId"><conditional-field condition="externalRequestFiles || ec.user.hasPermission('EXTERNAL_USER')" title="Content Type">
+                                <drop-down no-current-selected-key="RqCntUserDefined"><entity-options key="${enumId}" text="EnumerationNameTemplate">
+                                    <entity-find entity-name="moqui.basic.Enumeration">
+                                        <econdition field-name="enumTypeId" value="RequestContentType"/>
+                                        <econdition field-name="enumId" operator="in" from="['RqCntUserDefined', 'RqCntDocumentation', 'RqCntStory', 'RqCntImage', 'RqCntCustomerShared']"/>
+                                        <order-by field-name="sequenceNum,description"/></entity-find></entity-options></drop-down>
+                            </conditional-field><default-field title="Content Type">
                                 <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                                     <set field="enumTypeId" value="RequestContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
                             </default-field></field>
@@ -434,13 +409,19 @@ along with this software (see the LICENSE.md file). If not, see
                         <container>
                             <container><label text="${contentTypeEnum?.description||'No Type'}" type="strong"/></container>
                             <link url="downloadContent" condition="content.contentLocation"
-                                    parameter-map="{requestContentId:content.requestContentId}"
+                                    parameter-map="{requestId:requestId, requestContentId:content.requestContentId}"
                                     text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
-                            <container-dialog id="UpdateContentContainer" button-text="Edit Content">
+                            <container-dialog id="UpdateContentContainer" button-text="Edit Content" condition="!content.contentUseId &amp;&amp; !content.importedEvidenceStatus &amp;&amp; content.isImmutable !== 'Y'">
                                 <form-single name="UpdateContentForm" transition="updateContent" map="content">
                                     <field name="requestContentId"><default-field><hidden/></default-field></field>
                                     <field name="requestId"><default-field><hidden/></default-field></field>
-                                    <field name="contentTypeEnumId"><default-field title="Content Type">
+                                    <field name="contentTypeEnumId"><conditional-field condition="externalRequestFiles || ec.user.hasPermission('EXTERNAL_USER')" title="Content Type">
+                                        <drop-down><entity-options key="${enumId}" text="EnumerationNameTemplate">
+                                            <entity-find entity-name="moqui.basic.Enumeration">
+                                                <econdition field-name="enumTypeId" value="RequestContentType"/>
+                                                <econdition field-name="enumId" operator="in" from="['RqCntUserDefined', 'RqCntDocumentation', 'RqCntStory', 'RqCntImage', 'RqCntCustomerShared']"/>
+                                                <order-by field-name="sequenceNum,description"/></entity-find></entity-options></drop-down>
+                                    </conditional-field><default-field title="Content Type">
                                         <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                                             <set field="enumTypeId" value="RequestContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
                                     </default-field></field>
