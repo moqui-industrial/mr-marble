@@ -21,8 +21,11 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a facility of the store's organization from a date with its priority through Mantle's store#StoreFacility, ending the
         row it replaces; End ends the row in effect (or withdraws one that starts later) -->
     <transition name="updateProductStoreFacility">
-        <service-call name="mantle.product.StoreAdminServices.store#StoreFacility"
-                in-map="{productStoreId:productStoreId, facilityId:facilityId, fromDate:fromDate, thruDate:thruDate, sequenceNum:sequenceNum}"/>
+        <actions>
+            <script>if (!productStoreFacilityId) throw new Error("RECORD_UNAVAILABLE: Select the store assignment")</script>
+            <service-call name="mantle.product.StoreAdminServices.store#StoreFacility"
+                in-map="{productStoreId:productStoreId, facilityId:facilityId, productStoreFacilityId:productStoreFacilityId, thruDate:thruDate, sequenceNum:sequenceNum}"/>
+        </actions>
         <default-response url="."/>
     </transition>
     <transition name="createProductStoreFacility">
@@ -31,8 +34,11 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
     </transition>
     <transition name="endProductStoreFacility">
-        <service-call name="mantle.product.StoreAdminServices.store#StoreFacility"
-                in-map="{productStoreId:productStoreId, facilityId:facilityId, fromDate:fromDate, end:true}"/>
+        <actions>
+            <script>if (!productStoreFacilityId) throw new Error("RECORD_UNAVAILABLE: Select the store assignment")</script>
+            <service-call name="mantle.product.StoreAdminServices.store#StoreFacility"
+                in-map="{productStoreId:productStoreId, facilityId:facilityId, productStoreFacilityId:productStoreFacilityId, end:true}"/>
+        </actions>
         <default-response url="."/>
     </transition>
 
@@ -68,6 +74,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <display text=" "/><link url="editFacility" text="${facilityName}" entity-name="mantle.facility.Facility" link-type="anchor"/>
                 </default-field>
             </field>
+            <field name="productStoreFacilityId"><default-field><hidden/></default-field></field>
             <field name="fromDate">
                 <header-field title="From Date" show-order-by="case-insensitive"/>
                 <default-field><display/></default-field>
@@ -83,7 +90,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="submitButton" align="right"><default-field title="Update"><submit/></default-field></field>
             <field name="deleteButton" align="right"><default-field title="">
                 <link url="endProductStoreFacility" text="End" condition="!thruDate"
-                      parameter-map="{productStoreId:productStoreId, facilityId:facilityId, fromDate:fromDate}"/>
+                      parameter-map="{productStoreId:productStoreId, facilityId:facilityId, productStoreFacilityId:productStoreFacilityId}"/>
             </default-field></field>
         </form-list>
     </widgets>

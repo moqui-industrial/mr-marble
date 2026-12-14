@@ -18,4 +18,24 @@ function store(productStoreId) {
     admin.storeOf(admin.scope("edit"), productStoreId)
 }
 
-;({product, store})
+// The generic party editor cannot change staff or move a period to another store, party or role.
+function changeParty(p, end) {
+    const {productStoreId, productStorePartyId, partyId, roleTypeId} = p
+    store(productStoreId)
+    const entity = "mantle.product.store.ProductStoreParty"
+    const row = productStorePartyId && ec.entity.find(entity).condition({productStorePartyId}).one()
+    if (!row || row.productStoreId !== productStoreId || row.partyId !== partyId ||
+        row.roleTypeId !== roleTypeId || row.roleTypeId === "StoreStaff")
+        throw new Error("RECORD_UNAVAILABLE: Select a party on this store")
+    const values = {productStorePartyId}
+    if (end) {
+        if (row.thruDate != null) throw new Error("STALE_REVISION: Reload the store")
+        values.thruDate = Number(row.fromDate) > Number(ec.user.nowTimestamp) ? row.fromDate : ec.user.nowTimestamp
+    } else {
+        values.thruDate = p.thruDate || null
+        values.sequenceNum = p.sequenceNum
+    }
+    ec.service.sync().name("update#" + entity).parameters(values).call()
+}
+
+;({product, store, changeParty})

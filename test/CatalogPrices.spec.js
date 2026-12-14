@@ -457,3 +457,39 @@ feature("the two sides of category membership edit and end the selected period",
         r.periods[0].thruDate != null
     }
 })
+
+feature("both sides of a feature application correct the selected period and end it by ID", {
+    when() {
+        return asSetup(() => {
+            const key = {productId: P1, productFeatureId: "SPEC_CP_FEATURE"}
+            make("mantle.product.feature.ProductFeature", {
+                productFeatureId: key.productFeatureId,
+                description: "Spec CP feature",
+                productFeatureTypeEnumId: "PftColor",
+                ownerPartyId: ORG
+            })
+            const entity = "mantle.product.feature.ProductFeatureAppl"
+            const missing = post("Catalog/Product/EditProduct/updateProductFeatureAppl", {...key, fromDate: since})
+            const blank = post("Catalog/Feature/EditFeature/updateProductFeatureAppl", {...key, productFeatureApplId: ""})
+            const empty = rows(entity, key).length
+            const created = post("Catalog/Feature/EditFeature/createProductFeatureAppl", {...key, fromDate: since})
+            const {productFeatureApplId} = rows(entity, key)[0]
+            const fromDate = "2001-01-01T00:00:00Z"
+            const changed = post("Catalog/Feature/EditFeature/updateProductFeatureAppl", {...key, productFeatureApplId, fromDate})
+            const edited = post("Catalog/Product/EditProduct/updateProductFeatureAppl", {...key, productFeatureApplId, amount: 4})
+            const noEnd = post("Catalog/Product/EditProduct/endProductFeatureAppl", {...key, fromDate})
+            const ended = post("Catalog/Product/EditProduct/endProductFeatureAppl", {...key, productFeatureApplId})
+            return {missing, blank, empty, noEnd, created, changed, edited, ended, productFeatureApplId, fromDate, periods: rows(entity, key)}
+        })
+    },
+    then(r) {
+        r.missing.includes("RECORD_UNAVAILABLE") && r.blank.includes("RECORD_UNAVAILABLE")
+        r.empty === 0 && r.noEnd !== ""
+        r.created == "" && r.edited == "" && r.changed == "" && r.ended == ""
+        r.periods.length == 1
+        r.periods[0].productFeatureApplId == r.productFeatureApplId
+        r.periods[0].amount.toNumber() == 4
+        Number(r.periods[0].fromDate) == Date.parse(r.fromDate)
+        r.periods[0].thruDate != null
+    }
+})

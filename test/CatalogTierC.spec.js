@@ -417,3 +417,31 @@ feature("a promotion's codes are previewed and made once; a store's Checkout rea
         checkout.output.includes("SimulatorBox") && checkout.output.includes("TaxPreviewBox")
     }
 })
+
+feature("store party edits use the selected period and cannot reach a staff role by changing the posted role", {
+    when() {
+        const productStoreId = "SPEC_CTC_STORE", partyId = SETUP
+        const entity = "mantle.product.store.ProductStoreParty"
+        const scope = {productStoreId, partyId, roleTypeId: "CustomerBillTo"}
+        const path = "ProductStore/FindProductStoreParty/"
+        const {productStorePartyId} = make(entity, {...scope, fromDate: since})
+        const staff = make(entity, {productStoreId, partyId: SELL, roleTypeId: "StoreStaff", fromDate: since})
+        return asSetup(() => {
+            const staffScope = {productStoreId, partyId: SELL, roleTypeId: "StoreStaff"}
+            const missing = post(path + "endProductStoreParty", staffScope)
+            const blank = post(path + "endProductStoreParty", {...staffScope, productStorePartyId: ""})
+            const saved = post(path + "updateProductStoreParty", {...scope, productStorePartyId, sequenceNum: "3"})
+            const refused = post(path + "endProductStoreParty", {...scope, partyId: SELL, productStorePartyId: staff.productStorePartyId})
+            const ended = post(path + "endProductStoreParty", {...scope, productStorePartyId})
+            return {missing, blank, saved, refused, ended, party: one(entity, {productStorePartyId}),
+                staffRow: one(entity, {productStorePartyId: staff.productStorePartyId})}
+        }, SELL)
+    },
+    then(r) {
+        r.missing != "" && r.blank != ""
+        r.saved == "" && r.ended == ""
+        r.party.sequenceNum == 3 && r.party.thruDate != null
+        r.refused.includes("RECORD_UNAVAILABLE")
+        r.staffRow.thruDate == null
+    }
+})
