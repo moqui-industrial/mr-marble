@@ -82,6 +82,8 @@ spec({
         make("mantle.party.PartyRole", {partyId: CUSTOMER, roleTypeId: "Customer"})
         order(ORDER, "OrderPlaced")
         order(DRAFT, "OrderOpen")
+        make("mantle.account.payment.Payment", {orderId: ORDER, orderPartSeqId: "01", fromPartyId: CUSTOMER, toPartyId: SELLER, amount: 10,
+            amountUomId: "USD", paymentTypeEnumId: "PtInvoicePayment", paymentInstrumentEnumId: "PiCompanyCheck", statusId: "PmntPromised"})
         // placed, so its confirmation may be resent; one shipment of its line (round 2 tier B, the Shipments box)
         sys(() =>
             ec.service
@@ -195,6 +197,9 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
             page.output.includes('id="HoldOrderDialog-button"') &&
             page.output.includes('id="ReleaseHoldDialog-button"')
         page.output.includes("Price From") && page.output.includes("ODASPEC line")
+        // the part's payment is updated and authorized in the side of the order's organization
+        ;["UpdatePaymentForm", "GatewayAuthorizeForm"].every(form => RegExp("<form[^>]*" + form + '(?:(?!</form>)[^])*name="organizationPartyId"[^>]*value="' +
+            SELLER + '"(?:(?!</form>)[^])*name="direction"[^>]*value="receivable"').test(page.output))
         // round 2 tier B: the confirmation resent (M), the shipments in their box
         page.output.includes('id="ResendConfirmationDialog-button"') && page.output.includes('accesskey="M"')
         page.output.includes("Shipments (1)") && page.output.includes("SPEC_ODA_SHIP")

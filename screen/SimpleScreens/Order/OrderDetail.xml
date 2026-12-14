@@ -1176,6 +1176,11 @@ along with this software (see the LICENSE.md file). If not, see
                                     style="text-warning" type="p" condition="toDecimal(orderPartInfo.paymentsTotal ?? 0).compare(orderPartInfo.orderPart.partTotal ?? 0) &gt; 0"/>
                             <!-- Order Part Existing Payment List -->
                             <section-iterate name="PaymentInfoListSection" list="orderPartInfo.partPaymentInfoList" entry="partPaymentInfo"><actions>
+                                <!-- the side the payment is made in, for an order between two of our organizations: the active
+                                    organization's when it is one of them, else the order's own -->
+                                <set field="paymentOrganizationPartyId" from="[partPaymentInfo.partPayment.fromPartyId,
+                                        partPaymentInfo.partPayment.toPartyId].includes(activeOrgId) ? activeOrgId : orderHeader.organizationPartyId"/>
+                                <set field="paymentDirection" from="paymentOrganizationPartyId == partPaymentInfo.partPayment.fromPartyId ? 'payable' : 'receivable'"/>
                                 <set field="methodInfo" from="partPaymentInfo"/>
                                 <entity-find entity-name="mantle.account.method.PaymentGatewayResponse" list="gatewayResponseList">
                                     <econdition field-name="paymentId" from="partPaymentInfo.partPayment.paymentId"/>
@@ -1192,6 +1197,8 @@ along with this software (see the LICENSE.md file). If not, see
                                                 map="partPaymentInfo.partPayment" extends="AddPaymentForm">
                                             <field name="orderId"><default-field><hidden/></default-field></field>
                                             <field name="paymentId"><default-field><hidden/></default-field></field>
+                                            <field name="organizationPartyId" from="paymentOrganizationPartyId"><default-field><hidden/></default-field></field>
+                                            <field name="direction" from="paymentDirection"><default-field><hidden/></default-field></field>
                                             <field name="amount" from=""><default-field><text-line size="10" format="0.00"/></default-field></field>
                                             <field name="settlementTermId"><default-field><ignored/></default-field></field>
                                             <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
@@ -1201,6 +1208,8 @@ along with this software (see the LICENSE.md file). If not, see
                                         <form-single name="GatewayAuthorizeForm" map="partPaymentInfo.partPayment" transition="gatewayAuthorize">
                                             <field name="orderId"><default-field><hidden/></default-field></field>
                                             <field name="paymentId"><default-field><hidden/></default-field></field>
+                                            <field name="organizationPartyId" from="paymentOrganizationPartyId"><default-field><hidden/></default-field></field>
+                                            <field name="direction" from="paymentDirection"><default-field><hidden/></default-field></field>
                                             <field name="cardSecurityCode"><default-field><text-line size="4"/></default-field></field>
                                             <field name="submitButton"><default-field title="Authorize"><submit/></default-field></field>
                                         </form-single>
