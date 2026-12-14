@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-This software is in the public domain under CC0 1.0 Universal plus a 
+This software is in the public domain under CC0 1.0 Universal plus a
 Grant of Patent License.
 
 To the extent possible under law, the author(s) have dedicated all
@@ -117,8 +117,15 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="downloadContent" read-only="true">
         <parameter name="requestId" required="true"/><parameter name="requestContentId" required="true"/>
         <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
-        <actions><set field="requestContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('request', 'mantle.request.RequestContent', 'requestId', requestId, {requestContentId:requestContentId})"/>
-            <script>ec.web.sendResourceResponse(requestContent.contentLocation)</script></actions>
+        <actions><script><![CDATA[
+            const files = ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
+            ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('request', requestId)
+            const row = files.one('mantle.request.Request', requestId, requestContentId)
+            if (!row || (ec.user.hasPermission('EXTERNAL_USER') && row.audienceEnumId !== 'RecExternal'))
+                throw new Error('CONTENT_UNAVAILABLE: Content is not on this request')
+            ec.web.sendBytesResponse(files.bytes('mantle.request.Request', requestId, requestContentId), null, false,
+                String(row.contentLocation || 'attachment').split('/').pop())
+        ]]></script></actions>
         <default-response type="none"/>
     </transition>
 
@@ -410,8 +417,13 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <section name="ContentSection"><actions>
-                <entity-find entity-name="mantle.request.RequestContent" list="contentList">
-                    <econdition field-name="requestId"/><order-by field-name="-contentDate"/></entity-find>
+                <script><![CDATA[
+                    const files = ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
+                    const query = files.find('mantle.request.Request', requestId)
+                    if (externalRequestFiles || ec.user.hasPermission('EXTERNAL_USER')) query.condition('audienceEnumId', 'RecExternal')
+                    contentList = Array.from(query.orderBy('-contentDate').list(), row =>
+                        ({...row.getMap(), requestId, requestContentId:row.recordContentId}))
+                ]]></script>
             </actions><widgets>
                 <container-box id="ContentBox" initial="closed"><box-header title="Content (${contentList.length})"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
@@ -436,9 +448,9 @@ along with this software (see the LICENSE.md file). If not, see
                         <container>
                             <container><label text="${contentTypeEnum?.description||'No Type'}" type="strong"/></container>
                             <link url="downloadContent" condition="content.contentLocation"
-                                    parameter-map="{requestContentId:content.requestContentId}"
+                                    parameter-map="{requestId:requestId, requestContentId:content.requestContentId}"
                                     text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
-                            <container-dialog id="UpdateContentContainer" button-text="Edit Content">
+                            <container-dialog id="UpdateContentContainer" button-text="Edit Content" condition="!content.contentUseId &amp;&amp; !content.importedEvidenceStatus &amp;&amp; content.isImmutable !== 'Y'">
                                 <form-single name="UpdateContentForm" transition="updateContent" map="content">
                                     <field name="requestContentId"><default-field><hidden/></default-field></field>
                                     <field name="requestId"><default-field><hidden/></default-field></field>

@@ -40,8 +40,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="downloadContent" read-only="true">
         <parameter name="paymentMethodId" required="true"/><parameter name="paymentMethodContentId" required="true"/>
         <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
-        <actions><set field="paymentMethodContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('paymentMethod', 'mantle.account.method.PaymentMethodContent', 'paymentMethodId', paymentMethodId, {paymentMethodContentId:paymentMethodContentId})"/>
-            <script>ec.web.sendResourceResponse(paymentMethodContent.contentLocation)</script></actions>
+        <actions>
+            <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js')
+                .download('paymentMethod', 'mantle.account.method.PaymentMethod', paymentMethodId, paymentMethodContentId)</script>
+        </actions>
         <default-response type="none"/>
     </transition>
 
@@ -73,8 +75,13 @@ along with this software (see the LICENSE.md file). If not, see
                 extends="component://mr-marble/template/party/PartyForms.xml#PaymentMethodInfo"/>
 
         <section name="ContentSection"><actions>
-            <entity-find entity-name="mantle.account.method.PaymentMethodContent" list="contentList">
-                <econdition field-name="paymentMethodId"/><order-by field-name="-contentDate"/></entity-find>
+            <entity-find entity-name="mantle.record.RecordContent" list="contentRows">
+                <econdition field-name="recordEntityName" value="mantle.account.method.PaymentMethod"/>
+                <econdition field-name="recordId" from="paymentMethodId"/>
+                <econdition field-name="importedEvidenceStatus" value="verified" or-null="true"/>
+                <date-filter/><order-by field-name="-contentDate"/></entity-find>
+            <set field="contentList" from="Array.from(contentRows).map(row =&gt; Object.assign(row.getMap(),
+                {paymentMethodId:row.recordId, paymentMethodContentId:row.recordContentId}))"/>
         </actions><widgets>
             <container-box id="MethodContent"><box-header title="Content"/><box-toolbar>
                 <container-dialog id="NewContentDialog" button-text="Add Content">

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-This software is in the public domain under CC0 1.0 Universal plus a 
+This software is in the public domain under CC0 1.0 Universal plus a
 Grant of Patent License.
 
 To the extent possible under law, the author(s) have dedicated all
@@ -20,6 +20,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the user's party is a party to the request, for the page and for each transition: a transition's own actions (the
         download) run past a returned error, so it throws (plans/archive/Security-Review.md SEC-RTE-81) -->
     <always-actions>
+        <set field="externalRequestFiles" from="true"/>
         <entity-find entity-name="mantle.request.RequestParty" list="checkRpList">
             <date-filter/><econdition field-name="requestId"/><econdition field-name="partyId" from="ec.user.userAccount?.partyId || '_NA_'"/></entity-find>
         <if condition="!checkRpList?.length"><script>throw new Error(`You are not a party to request ${requestId}`)</script></if>
@@ -44,24 +45,22 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="updateContent">
         <actions>
-            <entity-find-one entity-name="mantle.request.RequestContent" value-field="requestContent">
-                <field-map field-name="requestContentId"/></entity-find-one>
-            <if condition="requestContent == null || requestContent.requestId != requestId">
-                <return error="true" message="Content ${requestContentId} is not content of request ${requestId}"/></if>
-            <service-call name="mantle.request.RequestServices.update#RequestContent" in-map="Object.fromEntries(Object.entries({requestContentId:requestContentId,
+            <set field="requestContent" from="ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js').one('mantle.request.Request', requestId, requestContentId)"/>
+            <if condition="!requestContent || requestContent.audienceEnumId !== 'RecExternal'"><return error="true" message="Content does not belong to the request"/></if>
+            <service-call name="mantle.request.RequestServices.update#RequestContent" in-map="Object.fromEntries(Object.entries({requestId:requestId, requestContentId:requestContentId,
                     contentTypeEnumId:contentTypeEnumId, contentFile:contentFile, description:description}).filter((entry) =&gt; entry[1] != null))"/>
         </actions>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
         <parameter name="requestId" required="true"/><parameter name="requestContentId" required="true"/>
-        <actions>
-            <entity-find entity-name="mantle.request.RequestContent" list="requestContentList">
-                <econdition field-name="requestContentId"/><econdition field-name="requestId"/></entity-find>
-            <!-- compared again: a find whose conditions hold the whole primary key may answer the row by its key alone -->
-            <if condition="!requestContentList.length || requestContentList[0].requestId != requestId">
-                <script>throw new Error(`CONTENT_UNAVAILABLE: Content ${requestContentId} is not content of request ${requestId}`)</script></if>
-            <script>ec.web.sendResourceResponse(requestContentList[0].contentLocation)</script>
-        </actions>
+        <actions><script><![CDATA[
+            const files = ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
+
+            const row = files.one('mantle.request.Request', requestId, requestContentId)
+            if (row?.audienceEnumId !== 'RecExternal') throw new Error('CONTENT_UNAVAILABLE: Content is not on this request')
+            ec.web.sendBytesResponse(files.bytes('mantle.request.Request', requestId, requestContentId), null, false,
+                String(row.contentLocation || 'attachment').split('/').pop())
+        ]]></script></actions>
         <default-response type="none"/>
     </transition>
 

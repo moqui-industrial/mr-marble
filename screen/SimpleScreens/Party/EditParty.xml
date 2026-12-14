@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-This software is in the public domain under CC0 1.0 Universal plus a 
+This software is in the public domain under CC0 1.0 Universal plus a
 Grant of Patent License.
 
 To the extent possible under law, the author(s) have dedicated all
@@ -183,8 +183,21 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="downloadContent" read-only="true">
         <parameter name="partyId" required="true"/><parameter name="partyContentId" required="true"/>
         <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
-        <actions><set field="partyContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('party', 'mantle.party.PartyContent', 'partyId', partyId, {partyContentId:partyContentId})"/>
-            <script>ec.web.sendResourceResponse(partyContent.contentLocation)</script></actions>
+        <parameter name="recordContentId"/>
+        <actions><script><![CDATA[
+            const access = ec.resource.script('component://mr-marble/template/basic/RecordContent.js')
+            if (recordContentId) {
+                access.requireParent('party', partyId)
+                const files = ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
+                const row = files.one('mantle.party.Party', partyId, recordContentId)
+                if (!row || recordContentId !== partyContentId) throw new Error('CONTENT_UNAVAILABLE: Content is not on this party')
+                ec.web.sendBytesResponse(files.bytes('mantle.party.Party', partyId, recordContentId), null, false,
+                    String(row.contentLocation || 'attachment').split('/').pop())
+            } else {
+                const row = access.content('party', 'mantle.party.PartyContent', 'partyId', partyId, {partyContentId})
+                ec.web.sendResourceResponse(row.contentLocation)
+            }
+        ]]></script></actions>
         <default-response type="none"/>
     </transition>
 
@@ -1308,6 +1321,12 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="ContentSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.party.PartyContent" list="contentList">
                     <econdition field-name="partyId"/><order-by field-name="-contentDate"/></entity-find>
+                <script><![CDATA[
+                    const uploads = Array.from(ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js').find('mantle.party.Party', partyId).list(),
+                        row => ({...row.getMap(), partyId, partyContentId:row.recordContentId, partyContentTypeEnumId:row.contentTypeEnumId}))
+                    contentList = Array.from(contentList, row => row.getMap()).concat(uploads)
+                        .sort((left, right) => Number(right.contentDate) - Number(left.contentDate))
+                ]]></script>
             </actions><widgets>
                 <container-box id="FilesBox" initial="closed"><box-header title="Files ${contentList?.length ?? 0}"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
@@ -1333,11 +1352,12 @@ along with this software (see the LICENSE.md file). If not, see
                         <container>
                             <container><label text="${contentTypeEnum?.description||'No Type'}" type="strong"/></container>
                             <link url="downloadContent" condition="content.contentLocation"
-                                  parameter-map="{partyContentId:content.partyContentId}"
+                                  parameter-map="{partyId:partyId,partyContentId:content.partyContentId,recordContentId:content.recordContentId}"
                                   text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
-                            <container-dialog id="UpdateContentContainer" button-text="Edit Content">
+                            <container-dialog id="UpdateContentContainer" button-text="Edit Content" condition="!content.contentUseId &amp;&amp; !content.importedEvidenceStatus &amp;&amp; content.isImmutable !== 'Y'">
                                 <form-single name="UpdateContentForm" transition="updateContent" map="content">
                                     <field name="partyContentId"><default-field><hidden/></default-field></field>
+                                    <field name="recordContentId"><default-field><hidden/></default-field></field>
                                     <field name="partyId"><default-field><hidden/></default-field></field>
                                     <field name="partyContentTypeEnumId"><default-field title="Content Type">
                                         <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">

@@ -70,10 +70,13 @@ spec({
                 recordId: org + "_INV", contentLocation: LOCATION})
             // a bank account of each organization, with a document
             make("mantle.account.method.PaymentMethod", {paymentMethodId: org + "_BANK", paymentMethodTypeEnumId: "PmtBankAccount", ownerPartyId: org})
-            make("mantle.account.method.PaymentMethodContent", {
-                paymentMethodContentId: org + "_PMC",
-                paymentMethodId: org + "_BANK",
-                contentLocation: LOCATION
+            const path = "dbresource://mantle/content/paymentMethod/" + org + "_BANK/content_" + org + "_PMC/license.txt"
+            system(() => ec.resource.getLocationReference(path).putText("CC0"))
+            make("mantle.record.RecordContent", {
+                recordEntityName:"mantle.account.method.PaymentMethod",
+                recordContentId: org + "_PMC",
+                recordId: org + "_BANK",
+                contentLocation: path
             })
         }
         // an event (a work effort that is no task, as a production run or a project is not) with a file

@@ -29,7 +29,7 @@ function sys(run) {
 const one = (entity, fields) => sys(() => ec.entity.find(entity).condition(fields).useCache(false).one())
 const make = (entity, values) => sys(() => {
     if (entity === "mantle.work.effort.WorkEffortParty" || entity === "mantle.work.effort.WorkEffortAssetAssign" ||
-            entity === "mantle.request.RequestParty")
+            entity === "mantle.request.RequestParty" || entity === "mantle.record.RecordContent")
         return call("create#" + entity, values)
     return ec.entity.makeValue(entity).setAll(values).create()
 })
@@ -105,9 +105,10 @@ spec({
             make("mantle.request.RequestParty", {requestId, partyId, roleTypeId: "Customer", fromDate: 0})
         }
         sys(() => ec.resource.getLocationReference("dbresource://SpecMyAccount/content.txt").putText(SECRET))
-        make("mantle.request.RequestContent", {
-            requestContentId: ids.content,
-            requestId: ids.otherRequest,
+        make("mantle.record.RecordContent", {
+            recordEntityName: "mantle.request.Request",
+            recordContentId: ids.content,
+            recordId: ids.otherRequest,
             contentLocation: "dbresource://SpecMyAccount/content.txt",
             description: "theirs"
         })
@@ -185,7 +186,7 @@ feature("a post naming another party's records changes none of them", {
             myNew: sys(() =>
                 ec.entity.find("mantle.work.time.TimeEntry").condition({partyId: ME, comments: "spec my hour"}).count()
             ),
-            requestContent: one("mantle.request.RequestContent", {requestContentId: ids.content}),
+            requestContent: one("mantle.record.RecordContent", {recordContentId: ids.content}),
             theirInvoice: one("mantle.account.invoice.Invoice", {invoiceId: ids.invoice})
         }
     },
@@ -198,7 +199,7 @@ feature("a post naming another party's records changes none of them", {
         otherNew == 0
         newTime.errors == ""
         myNew == 1
-        requestContent.requestId == ids.otherRequest
+        requestContent.recordId == ids.otherRequest
         requestContent.description == "theirs"
         theirInvoice.description == "theirs"
     }

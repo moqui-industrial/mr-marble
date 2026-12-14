@@ -122,8 +122,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="downloadContent" read-only="true">
         <parameter name="paymentId" required="true"/><parameter name="paymentContentId" required="true"/>
         <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
-        <actions><set field="paymentContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('payment', 'mantle.account.payment.PaymentContent', 'paymentId', paymentId, {paymentContentId:paymentContentId})"/>
-            <script>ec.web.sendResourceResponse(paymentContent.contentLocation)</script></actions>
+        <actions>
+            <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js')
+                .download('payment', 'mantle.account.payment.Payment', paymentId, paymentContentId)</script>
+        </actions>
         <default-response type="none"/>
     </transition>
 
@@ -837,8 +839,13 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <section name="ContentSection" condition="!compact"><actions>
-                <entity-find entity-name="mantle.account.payment.PaymentContent" list="contentList">
-                    <econdition field-name="paymentId"/><order-by field-name="-contentDate"/></entity-find>
+                <entity-find entity-name="mantle.record.RecordContent" list="contentRows">
+                    <econdition field-name="recordEntityName" value="mantle.account.payment.Payment"/>
+                    <econdition field-name="recordId" from="paymentId"/>
+                    <econdition field-name="importedEvidenceStatus" value="verified" or-null="true"/>
+                    <date-filter/><order-by field-name="-contentDate"/></entity-find>
+                <set field="contentList" from="Array.from(contentRows).map(row =&gt; Object.assign(row.getMap(),
+                    {paymentId:row.recordId, paymentContentId:row.recordContentId}))"/>
             </actions><widgets>
                 <container-box id="PaymentFiles" initial="closed"><box-header title="Files ${contentList.length}"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">

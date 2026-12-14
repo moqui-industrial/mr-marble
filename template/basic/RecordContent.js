@@ -129,4 +129,22 @@ function wikiBlog(wikiBlogId) {
     return blog
 }
 
-;({requireParent, content, wikiBlog})
+function download(kind, recordEntityName, recordId, recordContentId) {
+    const row = content(kind, "mantle.record.RecordContent", "recordId", recordId, {recordEntityName, recordContentId})
+    if (kind === "payment" && row.contentTypeEnumId === "PctCheckImage") {
+        const access = ec.service.sync().name("mantle.account.PaymentServices.get#PaymentAccess").parameters({paymentId:recordId}).call()
+        if (!access?.canReadCheck) refused("CONTENT_UNAVAILABLE", "The check is not available")
+    }
+    const files = ec.resource.script("component://mr-mantle/service/mantle/record/RecordContent.js")
+    // The parent and file were checked as this user. The backing store is private to the application.
+    const disabled = ec.artifactExecution.disableAuthz()
+    let bytes
+    try {
+        bytes = files.bytes(recordEntityName, recordId, recordContentId)
+    } finally {
+        if (!disabled) ec.artifactExecution.enableAuthz()
+    }
+    ec.web.sendBytesResponse(bytes, null, false, row.contentLocation?.split("/").pop() || "attachment")
+}
+
+;({requireParent, content, download, wikiBlog})

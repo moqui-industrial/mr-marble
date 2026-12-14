@@ -36,11 +36,14 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateContent"><service-call name="mantle.product.EquipmentServices.update#AssetMaintenanceContent"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
-        <parameter name="assetMaintenanceId" required="true"/><parameter name="contentDate" required="true"/>
+        <parameter name="assetMaintenanceId" required="true"/><parameter name="recordContentId" required="true"/>
         <!-- the maintenance's own content only, for a user who sees its asset (template/basic/RecordContent.js) -->
         <actions>
-            <set field="curContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('assetMaintenance', 'mantle.product.maintenance.AssetMaintenanceContent', 'assetMaintenanceId', assetMaintenanceId, {contentDate:contentDate})"/>
-            <script>ec.web.sendResourceResponse(curContent.contentLocation)</script>
+            <set field="curContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('assetMaintenance', 'mantle.record.RecordContent', 'recordId', assetMaintenanceId, {recordEntityName:'mantle.product.maintenance.AssetMaintenance', recordContentId:recordContentId})"/>
+            <script>
+                const bytes = ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js').bytes(curContent.recordEntityName, assetMaintenanceId, recordContentId)
+                ec.web.sendBytesResponse(bytes, null, false, String(curContent.contentLocation).split("/").pop())
+            </script>
         </actions>
         <default-response type="none"/>
     </transition>
@@ -58,8 +61,8 @@ along with this software (see the LICENSE.md file). If not, see
             <order-by field-name="changedDate"/>
         </entity-find>
 
-        <entity-find entity-name="mantle.product.maintenance.AssetMaintenanceContent" list="contentList">
-            <econdition field-name="assetMaintenanceId"/><order-by field-name="-contentDate"/></entity-find>
+        <set field="contentList" from="ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
+                .find('mantle.product.maintenance.AssetMaintenance', assetMaintenanceId).orderBy('-contentDate').list()"/>
     </actions>
     <widgets>
         <context record-entity="mantle.product.maintenance.AssetMaintenance" record-id="${assetMaintenanceId}" title="Maintenance ${assetMaintenanceId} of asset ${assetId}"/>
@@ -124,12 +127,13 @@ along with this software (see the LICENSE.md file). If not, see
                         <field-map field-name="userId" from="content.userId"/></entity-find-one>
                 </actions><widgets>
                     <container>
-                        <link url="downloadContent" condition="content.contentLocation" parameter-map="{contentDate:content.contentDate}"
+                        <link url="downloadContent" condition="content.contentLocation" parameter-map="{recordContentId:content.recordContentId, assetMaintenanceId:assetMaintenanceId}"
                                 text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
                         <container-dialog id="UpdateContentContainer" button-text="Edit Attachment">
                             <form-single name="UpdateContentForm" transition="updateContent" map="content">
                                 <field name="assetId"><default-field><hidden/></default-field></field>
                                 <field name="assetMaintenanceId"><default-field><hidden/></default-field></field>
+                                <field name="recordContentId"><default-field><hidden/></default-field></field>
                                 <field name="contentDate"><default-field><display/></default-field></field>
                                 <field name="contentFile"><default-field><file/></default-field></field>
                                 <field name="description"><default-field><text-area/></default-field></field>
