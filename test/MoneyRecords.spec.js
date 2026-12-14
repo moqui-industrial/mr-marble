@@ -519,11 +519,15 @@ feature("a line's default account is the mapping of the date it posts on, or of 
             {itemTypeEnumId: "ItemProduct", productId, organizationPartyId: f.org, direction: "O", ...dates}).output
         const names = Object.fromEntries(["411000000", "412000000"].map(glAccountId => [glAccountId,
             settle().lib.one("mantle.ledger.account.GlAccount", {glAccountId}).accountName]))
-        return {names, invoice: shown({defaultDate: String(at(-5))}), line: shown({defaultDate: String(at(-5)), asOfDate: String(at(-1))})}
+        return {names, invoice: shown({defaultDate: String(at(-5))}), line: shown({defaultDate: String(at(-5)), asOfDate: String(at(-1))}),
+            typed: shown({asOfDate: ec.l10n.format(new Date(at(-5)), null)}), unreadable: shown({defaultDate: String(at(-1)), asOfDate: "soon"})}
     },
-    then({names, invoice, line}) {
+    then({names, invoice, line, typed, unreadable}) {
         invoice.includes(names["411000000"])
         line.includes(names["412000000"])
+        // a date field sends the text it shows
+        typed.includes(names["411000000"])
+        unreadable.includes(names["412000000"])
     }
 })
 

@@ -167,10 +167,12 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <if condition="!itemTypeEnumId || !organizationPartyId || !direction">
                 <script>ec.web.sendTextResponse("No GL Account mapping found")</script><return/></if>
+            <!-- a form's date field sends the text it shows, the screen's own default sends milliseconds -->
+            <script>const readDate = text => !text ? null : /^\d+$/.test(text) ? text : ec.l10n.parseTimestamp(text, null)</script>
 
             <service-call name="mantle.ledger.InvoiceAutoPostServices.get#InvoiceItemGlAccount" out-map="glAccountOut"
                     in-map="{organizationPartyId:organizationPartyId, itemTypeEnumId:itemTypeEnumId, productId:productId, direction:direction,
-                        asOfDate:(asOfDate || defaultDate || null)}"/>
+                        asOfDate:(readDate(asOfDate) || readDate(defaultDate))}"/>
             <if condition="glAccountOut.glAccount"><then>
                 <set field="glAccountCodeMask" from="ec.user.getPreference('GlAccountCodeMask')"/>
                 <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
