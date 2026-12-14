@@ -92,6 +92,7 @@ spec({
                 [FOREIGN, 20]
             ])
                 make("mantle.product.ProductAssoc", {
+                    productAssocId: "SPEC_PT_ASSOC_" + sequenceNum,
                     productId: LEGACY,
                     toProductId,
                     productAssocTypeEnumId: "PatMfgBom",
@@ -170,6 +171,7 @@ feature("a BOM made from a product's legacy components names the one left out, w
         bom.organizationPartyId == ORG
         bom.legacyImportComplete == "N"
         items.length == 1 && items[0].productId == RM
+        items[0].legacyAssocKey === "SPEC_PT_ASSOC_10"
         acknowledged.errors == ""
         after.legacyImportComplete == "Y"
     }

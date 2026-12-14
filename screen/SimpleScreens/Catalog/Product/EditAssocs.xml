@@ -26,29 +26,18 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- An association, kept for every type (MR-Upgrade §3). A substitute, a spare part or a merchandising relation
         (accessory, add-on, cross-, up- and down-sell, requires, incompatible and the like) goes through Mantle's catalog row
         writer (the products readable, not itself) and a pick assembly's component through its kit writer (no cycle). The
-        structural types (a variant, a BOM, packaging, a configuration, the manufacturing links) have editors of their own in
-        Mantle (the variant builder, the BOM screens, packaging) and are still written directly here, after Mantle's catalog
-        edit check of the product (the other product readable). endNow ends the row now. -->
+        variant and packaging links are read-only here. A legacy BOM or configuration goes through the ordinary entity
+        services after Mantle's catalog edit check of the product (the other product readable). endNow ends the row now. -->
     <transition name="storeProductAssoc">
         <actions>
-            <set field="ending" from="endNow == 'Y'"/>
-            <entity-find-one entity-name="mantle.product.Product" value-field="fromProduct"/>
-            <if condition="['PatEquivalent', 'PatReplacement', 'PatSparePart', 'PatAccessory', 'PatAddOn', 'PatAlsoBought', 'PatCrossSell',
-                    'PatDownSell', 'PatUpsell', 'PatIncompatible', 'PatRequires', 'PatRefurbished', 'PatRepairService',
-                    'PatRevision'].includes(productAssocTypeEnumId)"><then>
-                <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
-                        in-map="{kind:'association', operation:(ending ? 'expire' : null), productId:productId, toProductId:toProductId,
-                            productAssocTypeEnumId:productAssocTypeEnumId, fromDate:fromDate, quantity:quantity, sequenceNum:sequenceNum}"/>
-            </then><else-if condition="productAssocTypeEnumId == 'PatMfgBom' &amp;&amp; fromProduct?.productTypeEnumId == 'PtPickAssembly'">
-                <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
-                        in-map="{kind:'kit', productId:productId, toProductId:toProductId, fromDate:fromDate,
-                            thruDate:(ending ? ec.user.nowTimestamp : null), quantity:quantity, sequenceNum:sequenceNum}"/>
-            </else-if><else>
-                <script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').product(productId, toProductId)</script>
-                <service-call name="store#mantle.product.ProductAssoc"
-                        in-map="{productId:productId, toProductId:toProductId, productAssocTypeEnumId:productAssocTypeEnumId,
-                            fromDate:fromDate || ec.user.nowTimestamp, quantity:quantity, thruDate:(ending ? ec.user.nowTimestamp : thruDate)}"/>
-            </else></if>
+            <script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js')
+                .association(context, endNow == 'Y' ? 'expire' : productAssocId ? 'update' : null)</script>
+        </actions>
+        <default-response url="."/></transition>
+    <transition name="updateProductAssoc">
+        <actions>
+            <script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js')
+                .association(context, endNow == 'Y' ? 'expire' : 'update')</script>
         </actions>
         <default-response url="."/></transition>
     <transition name="variantBuilder"><default-response url="../VariantBuilder"/></transition>
@@ -84,6 +73,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <entity-options key="${enumId}" text="${description}">
                                     <entity-find entity-name="moqui.basic.Enumeration">
                                         <econdition field-name="enumTypeId" value="ProductAssocType"/>
+                                        <econdition field-name="enumId" operator="not-in" value="PatPackagingFor,PatVariant"/>
                                         <order-by field-name="description"/></entity-find></entity-options>
                             </drop-down>
                         </default-field></field>
@@ -93,7 +83,8 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
             </box-toolbar><box-body>
-                <form-list name="AssocToListForm" list="paatList" transition="storeProductAssoc" paginate="true">
+                <form-list name="AssocToListForm" list="paatList" transition="updateProductAssoc" paginate="true">
+                    <row-actions><set field="readOnlyLink" from="['PatPackagingFor','PatVariant'].includes(productAssocTypeEnumId)"/></row-actions>
                     <field name="productId"><default-field><hidden/></default-field></field>
                     <field name="toProductId"><default-field title="Product"><display text=" "/>
                         <link url="editProduct" text="${productName} [${toProductId}]" parameter-map="{productId:toProductId}" link-type="anchor"/>
@@ -104,13 +95,22 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="productAssocTypeEnumId"><default-field title="Assoc. Type">
                         <display-entity entity-name="moqui.basic.Enumeration"/>
                     </default-field></field>
-                    <field name="quantity"><default-field title="Qty"><text-line size="8" format="0.######"/></default-field></field>
-                    <field name="fromDate"><default-field><hidden/></default-field></field>
-                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                    <field name="quantity">
+                        <conditional-field condition="readOnlyLink" title="Qty"><display/></conditional-field>
+                        <default-field title="Qty"><text-line size="8" format="0.######"/></default-field>
+                    </field>
+                    <field name="productAssocId"><default-field><hidden/></default-field></field>
+                    <field name="fromDate">
+                        <conditional-field condition="readOnlyLink"><display/></conditional-field>
+                        <default-field><date-time type="timestamp"/></default-field>
+                    </field>
+                    <field name="submitButton">
+                        <conditional-field condition="readOnlyLink"><display text=" "/></conditional-field>
+                        <default-field title="Update"><submit/></default-field>
+                    </field>
                     <field name="removeButton"><default-field title="">
-                        <link url="storeProductAssoc" text="End" parameter-map="{productId:productId,
-                            toProductId:toProductId, productAssocTypeEnumId:productAssocTypeEnumId,
-                            fromDate:fromDate, quantity:quantity, endNow:'Y'}"/>
+                        <link url="updateProductAssoc" text="End" condition="!readOnlyLink"
+                            parameter-map="{productId, toProductId, productAssocTypeEnumId, productAssocId, endNow:'Y'}"/>
                     </default-field></field>
                 </form-list>
             </box-body></container-box>

@@ -24,13 +24,21 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="{productStoreId:productStoreId, productCategoryId:productCategoryId, storeCategoryTypeEnumId:storeCategoryTypeEnumId,
                 fromDate:fromDate, thruDate:thruDate, sequenceNum:sequenceNum}"/>
         <default-response url="."/></transition>
-    <transition name="updateStoreCategory"><service-call name="mantle.product.StoreMerchandisingServices.store#StoreCategory"
+    <transition name="updateStoreCategory">
+        <actions>
+            <script>if (!productStoreCategoryId) throw new Error("Choose a category role")</script>
+            <service-call name="mantle.product.StoreMerchandisingServices.store#StoreCategory"
             in-map="{productStoreId:productStoreId, productCategoryId:productCategoryId, storeCategoryTypeEnumId:storeCategoryTypeEnumId,
-                fromDate:fromDate, thruDate:thruDate, sequenceNum:sequenceNum}"/>
+                productStoreCategoryId:productStoreCategoryId, thruDate:thruDate, sequenceNum:sequenceNum}"/>
+        </actions>
         <default-response url="."/></transition>
-    <transition name="endStoreCategory"><service-call name="mantle.product.StoreMerchandisingServices.store#StoreCategory"
+    <transition name="endStoreCategory">
+        <actions>
+            <script>if (!productStoreCategoryId) throw new Error("Choose a category role")</script>
+            <service-call name="mantle.product.StoreMerchandisingServices.store#StoreCategory"
             in-map="{productStoreId:productStoreId, productCategoryId:productCategoryId, storeCategoryTypeEnumId:storeCategoryTypeEnumId,
-                fromDate:fromDate, end:true}"/>
+                productStoreCategoryId:productStoreCategoryId, end:true}"/>
+        </actions>
         <default-response url="."/></transition>
 
     <transition-include name="getCategoryList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
@@ -66,14 +74,15 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><text-line size="4"/></default-field></field>
             <field name="storeCategoryTypeEnumId">
                 <header-field title="Store Category Type" show-order-by="true"/>
-                <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
+                <default-field><hidden/><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>
 
             <field name="productCategoryId">
                 <header-field title="Product Category" show-order-by="true"/>
-                <default-field><display text=" "/>
+                <default-field><hidden/><display text=" "/>
                     <link url="editCategory" entity-name="mantle.product.category.ProductCategory" text="${categoryName}" link-type="anchor"/></default-field>
             </field>
+            <field name="productStoreCategoryId"><default-field><hidden/></default-field></field>
             <field name="fromDate"><header-field title="From Date" show-order-by="true"/>
                 <default-field><display/></default-field></field>
             <field name="thruDate"><header-field title="Thru Date" show-order-by="true"/>
@@ -83,7 +92,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="deleteButton" align="right"><default-field title="">
                 <link url="endStoreCategory" text="End" condition="!thruDate"
                       parameter-map="{productStoreId:productStoreId, productCategoryId:productCategoryId,
-                      storeCategoryTypeEnumId:storeCategoryTypeEnumId, fromDate:fromDate}"/>
+                      storeCategoryTypeEnumId:storeCategoryTypeEnumId, productStoreCategoryId:productStoreCategoryId}"/>
             </default-field></field>
         </form-list>
 

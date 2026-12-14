@@ -493,3 +493,42 @@ feature("both sides of a feature application correct the selected period and end
         r.periods[0].thruDate != null
     }
 })
+
+feature("product association edits scope legacy and catalog links to both products, the type and the ID", {
+    when() {
+        return asSetup(() => {
+            const path = "Catalog/Product/EditAssocs/"
+            const entity = "mantle.product.ProductAssoc"
+            const fromDate = "2001-01-01T00:00:00Z"
+            const results = ["PatEquivalent", "PatMfgBom"].map(productAssocTypeEnumId => {
+                const key = {productId: P1, toProductId: P2, productAssocTypeEnumId}
+                const missing = post(path + "updateProductAssoc", {...key, fromDate: since})
+                const created = post(path + "storeProductAssoc", {...key, fromDate: since, quantity: 1})
+                const {productAssocId} = rows(entity, key)[0]
+                const p = {...key, productAssocId}
+                const wrong = post(path + "updateProductAssoc", {...p, toProductId: DRAFT, endNow: "Y"})
+                const changed = post(path + "updateProductAssoc", {...p, fromDate, quantity: 3})
+                const ended = post(path + "updateProductAssoc", {...p, endNow: "Y"})
+                return {missing, created, wrong, changed, ended, productAssocId, periods: rows(entity, key)}
+            })
+            const guarded = ["PatPackagingFor", "PatVariant"].map(productAssocTypeEnumId => {
+                const p = {productId: P2, toProductId: P1, productAssocTypeEnumId}
+                const {productAssocId} = make(entity, {...p, quantity: 1, fromDate: since})
+                const create = post(path + "storeProductAssoc", {...p, quantity: 0, fromDate: since})
+                const edit = post(path + "updateProductAssoc", {...p, quantity: 0, productAssocId})
+                const end = post(path + "updateProductAssoc", {...p, productAssocId, endNow: "Y"})
+                return {create, edit, end, stored: one(entity, {productAssocId})}
+            })
+            return {results, fromDate, guarded}
+        })
+    },
+    then({results, fromDate, guarded}) {
+        guarded.every(r => r.create !== "" && r.edit !== "" && r.end !== "")
+        guarded.every(r => r.stored.quantity.toNumber() === 1 && r.stored.thruDate == null)
+        results.every(r => r.missing !== "" && r.wrong !== "")
+        results.every(r => r.created === "" && r.changed === "" && r.ended === "")
+        results.every(r => r.periods.length === 1 && r.periods[0].productAssocId === r.productAssocId)
+        results.every(r => Number(r.periods[0].fromDate) === Date.parse(fromDate) && r.periods[0].thruDate != null)
+        results.every(r => r.periods[0].quantity.toNumber() === 3)
+    }
+})

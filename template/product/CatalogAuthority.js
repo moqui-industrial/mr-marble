@@ -9,8 +9,37 @@ const stores = () => ec.resource.script("component://mr-mantle/service/mantle/pr
 // when given, a product the user reads
 function product(productId, toProductId) {
     const policy = catalog()
-    policy.product(productId, policy.scope({}, "edit"), true)
+    const source = policy.product(productId, policy.scope({}, "edit"), true)
     if (toProductId) policy.product(toProductId, policy.scope({}, "read"), false)
+    return source
+}
+// A catalog association and a kit component have dedicated writers. For legacy structural links,
+// keep ordinary entity-service permissions and validate the period under both products and its type.
+function association(context, operation) {
+    const p = ec.resource.script("component://mr-marble/template/basic/Given.js").given(
+        context,
+        "productId,toProductId,productAssocTypeEnumId,fromDate,thruDate,quantity,sequenceNum"
+    )
+    if (operation) {
+        if (!context.productAssocId) throw new Error("RECORD_UNAVAILABLE: Select an association")
+        p.productAssocId = context.productAssocId
+        p.operation = operation
+    }
+    const source = product(p.productId, p.toProductId)
+    p.productAssocTypeEnumId = String(p.productAssocTypeEnumId || "").trim()
+    if (p.productAssocTypeEnumId === "PatPackagingFor")
+        throw new Error("Use Product packaging to schedule a package definition with its reviewed revision")
+    if (p.productAssocTypeEnumId === "PatVariant")
+        throw new Error("Use the variant builder to assign a product variant")
+    const {rowAssocTypes} = ec.resource.script("component://mr-mantle/service/mantle/product/CatalogRecords.js")
+    const kit = p.productAssocTypeEnumId === "PatMfgBom" && source.productTypeEnumId === "PtPickAssembly"
+    if (kit || rowAssocTypes.includes(p.productAssocTypeEnumId)) {
+        ec.service.sync().name("mantle.product.CatalogRecordServices.store#CatalogRow")
+            .parameters({...p, kind: kit ? "kit" : "association"}).call()
+        return
+    }
+    const {data, old} = ec.resource.script("component://mr-mantle/service/mantle/product/ProductPeriods.js").association(p)
+    ec.service.sync().name((old ? "update#" : "create#") + "mantle.product.ProductAssoc").parameters(data).call()
 }
 // A store the user changes: store editing access (COMMERCE_STORE_EDIT) in the store's organization
 function store(productStoreId) {
@@ -38,4 +67,4 @@ function changeParty(p, end) {
     ec.service.sync().name("update#" + entity).parameters(values).call()
 }
 
-;({product, store, changeParty})
+;({product, store, changeParty, association})

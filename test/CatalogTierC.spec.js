@@ -445,3 +445,25 @@ feature("store party edits use the selected period and cannot reach a staff role
         r.staffRow.thruDate == null
     }
 })
+
+feature("the store category form corrects the selected role and refuses a replacement category", {
+    when() {
+        const key = {productStoreId: "SPEC_CTC_STORE", productCategoryId: "SPEC_CTC_A", storeCategoryTypeEnumId: "PsctBrowseRoot"}
+        const entity = "mantle.product.store.ProductStoreCategory"
+        const {productStoreCategoryId} = make(entity, {...key, fromDate: since})
+        const path = "ProductStore/FindProductStoreCategory/"
+        return asSetup(() => {
+            const saved = post(path + "updateStoreCategory", {...key, productStoreCategoryId, sequenceNum: "5"})
+            const refused = post(path + "endStoreCategory", {...key, productStoreCategoryId, productCategoryId: "SPEC_CTC_CHILD"})
+            const row = one(entity, {productStoreCategoryId})
+            const ended = post(path + "endStoreCategory", {...key, productStoreCategoryId})
+            return {saved, refused, ended, row, updated: one(entity, {productStoreCategoryId})}
+        }, SELL)
+    },
+    then(r) {
+        r.saved == "" && r.ended == ""
+        r.refused.includes("RECORD_UNAVAILABLE")
+        r.row.sequenceNum == 5 && r.row.thruDate == null
+        r.updated.thruDate != null
+    }
+})
