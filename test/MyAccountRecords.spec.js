@@ -489,3 +489,22 @@ feature("My Requests lists the user's own requests and no HR case", {
         !output.includes("Spec HR case")
     }
 })
+
+feature("a customer's upload takes a type the customer's side of the request sees", {
+    when() {
+        signIn(ME.toLowerCase())
+        const path = "apps/my/User/Request/EditRequest/createContent"
+        const untyped = request(path, {requestId: ids.myRequest, description: "spec untyped upload"}, "post")
+        const internal = request(path, {requestId: ids.myRequest, contentTypeEnumId: "RqCntInternal",
+            description: "spec internal upload"}, "post")
+        const rows = sys(() => Array.from(ec.entity.find("mantle.record.RecordContent")
+            .condition({recordEntityName: "mantle.request.Request", recordId: ids.myRequest})
+            .condition("description", "like", "spec % upload").list()))
+        return {untyped, internal, rows}
+    },
+    then({untyped, internal, rows}) {
+        untyped.errors == ""
+        internal.errors.includes("Choose a content type to share")
+        rows.length == 1 && rows[0].contentTypeEnumId == "RqCntUserDefined" && rows[0].audienceEnumId == "RecExternal"
+    }
+})

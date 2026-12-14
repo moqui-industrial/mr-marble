@@ -45,13 +45,23 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
 
     <!-- a request's content is changed and read only as content of this request, never another's, nor moved to this one -->
-    <transition name="createContent"><service-call name="mantle.request.RequestServices.create#RequestContent"
-            in-map="{requestId:requestId, contentTypeEnumId:contentTypeEnumId, contentFile:contentFile, description:description}"/>
+    <!-- a customer shares a file of a type the request's customer side sees (RequestContent.js), Other by default; an
+        internal or unclassified type would hide the customer's own upload from them -->
+    <transition name="createContent">
+        <actions>
+            <set field="contentTypeEnumId" from="contentTypeEnumId || 'RqCntUserDefined'"/>
+            <if condition="!ec.resource.script('component://mr-mantle/service/mantle/request/RequestContent.js').customerVisibleContentType(contentTypeEnumId) || contentTypeEnumId === 'RqCntRfqPublished'">
+                <return error="true" message="Choose a content type to share on this request"/></if>
+            <service-call name="mantle.request.RequestServices.create#RequestContent"
+                    in-map="{requestId:requestId, contentTypeEnumId:contentTypeEnumId, contentFile:contentFile, description:description}"/>
+        </actions>
         <default-response url="."/></transition>
     <transition name="updateContent">
         <actions>
             <set field="requestContent" from="ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js').one('mantle.request.Request', requestId, requestContentId)"/>
             <if condition="!requestContent || requestContent.audienceEnumId !== 'RecExternal'"><return error="true" message="Content does not belong to the request"/></if>
+            <if condition="contentTypeEnumId &amp;&amp; (!ec.resource.script('component://mr-mantle/service/mantle/request/RequestContent.js').customerVisibleContentType(contentTypeEnumId) || contentTypeEnumId === 'RqCntRfqPublished')">
+                <return error="true" message="Choose a content type to share on this request"/></if>
             <service-call name="mantle.request.RequestServices.update#RequestContent" in-map="Object.fromEntries(Object.entries({requestId:requestId, requestContentId:requestContentId,
                     contentTypeEnumId:contentTypeEnumId, contentFile:contentFile, description:description}).filter((entry) =&gt; entry[1] != null))"/>
         </actions>
