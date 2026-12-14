@@ -114,7 +114,7 @@ const invoice = {
     ]
 }
 
-// Cash direction follows the leg. A customer refund remains receivable but the money leaves our bank.
+// Cash direction follows the book's money. A customer refund remains receivable but the money leaves our bank.
 function paymentBase(find, p) {
     const type = String(p.paymentType ?? "").toLowerCase()
     return ["incoming", "outgoing"].includes(type) ? find.condition("legRole", type) : find
@@ -124,6 +124,15 @@ function paymentCondition(parameters) {
     const p = parameters || {}
     const parts = []
     if (p.onlyNotRec === "Y") parts.push(cf.makeCondition("reconcileStatusId", "equals", "PmtrNot"))
+    // the payments of a bank file, which each movement of them names
+    if (p.paymentMethodFileId) {
+        const legs = ec.entity
+            .find("mantle.account.payment.PaymentLeg")
+            .condition("paymentMethodFileId", p.paymentMethodFileId)
+            .selectField("paymentId")
+            .list()
+        parts.push(cf.makeCondition("paymentId", "in", Array.from(legs, row => row.paymentId)))
+    }
     if (p.eitherPaymentMethodId) parts.push(cf.makeCondition("legPaymentMethodId", "equals", p.eitherPaymentMethodId))
     if (p.onlyUnapplied === "true") parts.push(cf.makeCondition("unappliedTotal", "greater", 0))
     if (p.onlyRefunds === "true")
