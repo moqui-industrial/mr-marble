@@ -480,6 +480,29 @@ feature("Edit Invoice shows the header band, the status bar's move and the actio
     }
 })
 
+feature("Edit Payment's gateway capture of an internal sale names the side of the page, and one naming none is refused", {
+    when() {
+        const other = "SPEC_MNY_OTHER_ORG", paymentMethodId = "SPEC_MNY_INTERNAL"
+        const invoiceId = settle().invoice(f, "30", "receivable", {toPartyId: other})
+        settle().call("create#mantle.account.method.PaymentMethod", {paymentMethodId, ownerPartyId: other, paymentMethodTypeEnumId: "PmtOther"})
+        const paymentId = settle().payment(f, "30", "receivable", {fromPartyId: other, forInvoiceId: invoiceId, paymentMethodId,
+            statusId: "PmntAuthorized", paymentRefNum: "REF", paymentGatewayConfigId: "TEST_APPROVE"})
+        // the payer's page, which has the card
+        const shown = render("john.doe", "Payment/EditPayment",
+            {paymentId, paymentOrganizationId: other, paymentDirection: "payable"}, "get", "html")
+        const capture = side => render(payUser, "Payment/EditPayment/gatewayCapture", {paymentId, amount: "30", ...side}).errors
+        const unnamed = capture({})
+        const captured = capture({organizationPartyId: f.org, direction: "receivable"})
+        return {shown, unnamed, captured, status: settle().lib.one("mantle.account.payment.Payment", {paymentId}).statusId}
+    },
+    then({shown, unnamed, captured, status}) {
+        shown.errors == ""
+        RegExp('<form[^>]*GatewayCaptureForm(?:(?!</form>)[^])*name="direction"[^>]*value="payable"').test(shown.output)
+        unnamed.includes("ORGANIZATION_REQUIRED")
+        captured == "" && status == "PmntDelivered"
+    }
+})
+
 feature("a line's default account is the mapping of the date it posts on, or of the invoice's", {
     when() {
         const productId = "SPEC_MNY_DATED", productCategoryId = "SPEC_MNY_DATED_CAT"
