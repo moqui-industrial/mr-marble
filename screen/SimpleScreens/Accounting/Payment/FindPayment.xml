@@ -37,34 +37,8 @@ along with this software (see the LICENSE.md file). If not, see
             if (action == null) {
                 ec.message.addError(`No action ${selectedAction} on payments`)
             } else {
-                // the review of one payment, in its own transaction: {previewId, inputFingerprint} or {refused}
-                const review = (parameters) => {
-                    ec.message.pushErrors()
-                    try {
-                        const out = ec.service.sync().name('mantle.account.PaymentServices.preview#PaymentState').parameters(parameters)
-                            .requireNewTransaction(true).call()
-                        if (ec.message.hasError()) return {refused: ec.message.errors.join(' ')}
-                        return {previewId: out?.previewId, inputFingerprint: out?.inputFingerprint}
-                    } catch (err) {
-                        return {refused: String(err?.message ?? err)}
-                    } finally {
-                        ec.message.clearErrors()
-                        ec.message.popErrors()
-                    }
-                }
-                const items = []
-                for (const paymentId of selection.keys(selectedPaymentIds)) {
-                    const label = `Payment ${paymentId}`
-                    const payment = ec.entity.find('mantle.account.payment.Payment').condition('paymentId', paymentId)
-                        .selectField('paymentId,statusId,fromPartyId,toPartyId,lastUpdatedStamp').one()
-                    if (payment == null) { items.push({label, refused: 'not found'}); continue }
-                    if (!action.from.includes(payment.statusId)) { items.push({label, refused: `it is ${selection.statusText(payment.statusId)}`}); continue }
-                    const reviewed = review({organizationPartyId: accountQueues.ourParty(payment.fromPartyId, payment.toPartyId), paymentId,
-                        sourceVersion: String(Number(payment.lastUpdatedStamp)), action: selectedAction, reason: reason || null})
-                    if (reviewed.refused) { items.push({label, refused: reviewed.refused}); continue }
-                    items.push({label, service: 'mantle.account.PaymentServices.change#PaymentState', parameters: {previewId: reviewed.previewId,
-                        inputFingerprint: reviewed.inputFingerprint, operationKey: accountQueues.rowOperationKey('mp:', operationKey, paymentId, selectedAction)}})
-                }
+                const items = accountQueues.paymentStateItems(selection.keys(selectedPaymentIds), selectedAction, action.from,
+                    operationKey, () => ({reason: reason || null}))
                 selection.run(items, action.verb)
             }
             ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindPayment')
@@ -145,14 +119,13 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <actions>
-        <if condition="paymentType?.toLowerCase() === 'incoming'"><then><set field="toRoleTypeId" value="OrgInternal"/></then>
-            <else-if condition="paymentType?.toLowerCase() === 'outgoing'"><set field="fromRoleTypeId" value="OrgInternal"/></else-if></if>
+        <set field="selectedLegRole" from="['incoming','outgoing'].includes(String(paymentType).toLowerCase()) ? String(paymentType).toLowerCase() : null"/>
         <!-- the queues (saved finds) with their counts, the list's conditions beyond its find fields, the find kept by the
             selected-row actions and their operation key -->
         <script>
             const accountQueues = ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
             queueLinks = accountQueues.paymentLinks(formListFindId)
-            paymentListCondition = accountQueues.paymentCondition({onlyUnapplied, onlyRefunds, quickFilter})
+            paymentListCondition = accountQueues.paymentCondition({onlyUnapplied, onlyRefunds, onlyNotRec, eitherPaymentMethodId, quickFilter})
             selectionOperationKey = ec.user.randomString(24)
         </script>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
@@ -314,27 +287,20 @@ along with this software (see the LICENSE.md file). If not, see
         <form-list name="PaymentList" list="paymentList" skip-form="true" header-dialog="true" select-columns="true"
                saved-finds="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true"
                row-open-field="paymentId" peek-url="../EditPayment">
-            <entity-find entity-name="mantle.account.payment.PaymentFindView" list="paymentList" use-clone="true">
+            <entity-find entity-name="mantle.account.payment.PaymentOrgFindView" list="paymentList" use-clone="true">
                 <!-- the quick filter finds in every status and date -->
                 <search-form-inputs default-order-by="-effectiveDate" skip-fields="fromRoleTypeId,toRoleTypeId">
                     <default-parameters statusId="${quickFilter ? '' : 'PmntProposed,PmntPromised,PmntAuthorized'}" statusId_op="in"
                             effectiveDate_poffset="${quickFilter ? '' : '-1'}" effectiveDate_period="${quickFilter ? '' : '30d'}" paymentType="Any"/></search-form-inputs>
-                <econdition field-name="fromRoleTypeId" ignore-if-empty="true"/>
-                <econdition field-name="toRoleTypeId" ignore-if-empty="true"/>
-                <econditions combine="or">
-                    <econdition field-name="paymentMethodId" from="eitherPaymentMethodId" ignore-if-empty="true"/>
-                    <econdition field-name="toPaymentMethodId" from="eitherPaymentMethodId" ignore-if-empty="true"/>
-                </econditions>
-                <econdition field-name="reconcileStatusId" value="PmtrNot" or-null="true" ignore="onlyNotRec != 'Y'"/>
+                <econdition field-name="legRole" from="selectedLegRole" ignore-if-empty="true"/>
                 <!-- unapplied, refunds, the quick filter (template/account/AccountQueues.js) -->
                 <econdition-object field="paymentListCondition"/>
-                <select-field field-name="amountUomId,fromPartyId,toPartyId"/>
+                <select-field field-name="amountUomId,fromPartyId,toPartyId,organizationPartyId,direction,legRole"/>
             </entity-find>
             <row-actions>
                 <!-- In or Out, and the other party -->
-                <set field="ourPartyId" from="ec.resource.script('component://mr-marble/template/account/AccountQueues.js').ourParty(fromPartyId, toPartyId)"/>
-                <set field="paymentKind" from="ourPartyId == null ? '' : (ourPartyId == toPartyId ? 'In' : 'Out')"/>
-                <set field="otherPartyId" from="ourPartyId == toPartyId ? fromPartyId : toPartyId"/>
+                <set field="paymentKind" from="legRole == 'incoming' ? 'In' : legRole == 'outgoing' ? 'Out' : ''"/>
+                <set field="otherPartyId" from="legRole == 'incoming' || (!legRole &amp;&amp; direction == 'receivable') ? fromPartyId : toPartyId"/>
             </row-actions>
             <row-selection id-field="paymentId" parameter="selectedPaymentIds" list-mode="true">
                 <action><form-single name="ValidateSelected" transition="actOnSelected">
@@ -367,7 +333,8 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="paymentId" print-width="12" print-width-type="characters">
                 <header-field show-order-by="true" title="Payment"><text-find default-operator="begins"/></header-field>
-                <default-field><link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
+                <default-field><link url="editPayment" text="${paymentId}" link-type="anchor"
+                    parameter-map="{paymentId, paymentOrganizationId:organizationPartyId, paymentDirection:direction}"/></default-field></field>
             <field name="paymentKind" print-width="4" print-width-type="characters"><default-field title="Dir"><display/></default-field></field>
             <field name="paymentRefNum"><header-field title="Ref Num" show-order-by="true"><text-find default-operator="begins"/></header-field>
                 <default-field><display/></default-field></field>
@@ -417,19 +384,16 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>
             
-            <field name="paymentMethodId"><default-field title="From Payment Method">
-                <display-entity entity-name="mantle.account.method.PaymentMethodAndType" text="PaymentMethodAndTypeTemplate"/>
+            <field name="legPaymentMethodId"><default-field title="Our Payment Method">
+                <display-entity entity-name="mantle.account.method.PaymentMethodAndType" text="PaymentMethodAndTypeTemplate" key-field-name="paymentMethodId"/>
             </default-field></field>
-            <field name="toPaymentMethodId"><default-field title="To Payment Method">
-                <display-entity entity-name="mantle.account.method.PaymentMethodAndType" text="PaymentMethodAndTypeTemplate"/>
-            </default-field></field>
-            <field name="eitherPaymentMethodId"><header-field title="Either PM">
-                <display-entity entity-name="mantle.account.method.PaymentMethodAndType" text="PaymentMethodAndTypeTemplate"/>
+            <field name="eitherPaymentMethodId"><header-field title="Our payment method">
+                <display-entity entity-name="mantle.account.method.PaymentMethodAndType" text="PaymentMethodAndTypeTemplate" key-field-name="paymentMethodId"/>
             </header-field></field>
 
-            <field name="amount" align="right" show-total="sum" print-width="11" print-width-type="characters"><header-field title="Amount" show-order-by="true"><range-find/></header-field>
+            <field name="amount" align="right" print-width="11" print-width-type="characters"><header-field title="Amount" show-order-by="true"><range-find/></header-field>
                 <default-field><display currency-unit-field="amountUomId"/></default-field></field>
-            <field name="unappliedTotal" align="right" show-total="sum"><header-field title="Unapplied" show-order-by="true"><range-find/></header-field>
+            <field name="unappliedTotal" align="right"><header-field title="Unapplied" show-order-by="true"><range-find/></header-field>
                 <default-field><display currency-unit-field="amountUomId"/></default-field></field>
 
             <field name="findButton"><header-field title="Find"><submit/></header-field></field>

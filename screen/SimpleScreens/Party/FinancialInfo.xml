@@ -81,7 +81,8 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="statusId" operator="in" value="InvoiceInProcess,InvoiceFinalized,InvoiceSent,InvoiceAcked,InvoicePmtRecvd"/>
             <select-field field-name="currencyUomId,invoiceCount,grandTotal,unpaidTotal"/>
         </entity-find>
-        <entity-find entity-name="mantle.account.payment.PaymentSummary" list="paymentsTotalList">
+        <entity-find entity-name="mantle.account.payment.PaymentOrgSummary" list="paymentsTotalList">
+            <econdition field-name="direction" value="receivable"/>
             <econdition field-name="fromPartyId" from="partyId"/>
             <econdition field-name="statusId" operator="in" value="PmntProposed,PmntPromised,PmntAuthorized,PmntDelivered,PmntConfirmed"/>
             <select-field field-name="amountUomId,paymentCount,amountTotal,unappliedTotal"/>
@@ -98,7 +99,8 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="statusId" operator="in" value="InvoiceFinalized,InvoiceSent,InvoiceAcked,InvoicePmtRecvd"/>
             <select-field field-name="currencyUomId,invoiceCount,grandTotal,unpaidTotal"/>
         </entity-find>
-        <entity-find entity-name="mantle.account.payment.PaymentSummary" list="paymentsPaidList">
+        <entity-find entity-name="mantle.account.payment.PaymentOrgSummary" list="paymentsPaidList">
+            <econdition field-name="direction" value="receivable"/>
             <econdition field-name="fromPartyId" from="partyId"/>
             <econdition field-name="statusId" operator="in" value="PmntDelivered,PmntConfirmed"/>
             <select-field field-name="amountUomId,paymentCount,amountTotal,unappliedTotal"/>
@@ -117,7 +119,8 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="statusId" operator="in" value="InvoiceIncoming,InvoiceReceived,InvoiceApproved,InvoicePmtSent"/>
             <select-field field-name="currencyUomId,invoiceCount,grandTotal,unpaidTotal"/>
         </entity-find>
-        <entity-find entity-name="mantle.account.payment.PaymentSummary" list="supPaymentsTotalList">
+        <entity-find entity-name="mantle.account.payment.PaymentOrgSummary" list="supPaymentsTotalList">
+            <econdition field-name="direction" value="payable"/>
             <econdition field-name="toPartyId" from="partyId"/>
             <econdition field-name="statusId" operator="in" value="PmntProposed,PmntPromised,PmntAuthorized,PmntDelivered,PmntConfirmed"/>
             <select-field field-name="amountUomId,paymentCount,amountTotal,unappliedTotal"/>
@@ -134,7 +137,8 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="statusId" operator="in" value="InvoiceApproved,InvoicePmtSent"/>
             <select-field field-name="currencyUomId,invoiceCount,grandTotal,unpaidTotal"/>
         </entity-find>
-        <entity-find entity-name="mantle.account.payment.PaymentSummary" list="supPaymentsPaidList">
+        <entity-find entity-name="mantle.account.payment.PaymentOrgSummary" list="supPaymentsPaidList">
+            <econdition field-name="direction" value="payable"/>
             <econdition field-name="toPartyId" from="partyId"/>
             <econdition field-name="statusId" operator="in" value="PmntDelivered,PmntConfirmed"/>
             <select-field field-name="amountUomId,paymentCount,amountTotal,unappliedTotal"/>
@@ -321,14 +325,16 @@ along with this software (see the LICENSE.md file). If not, see
         </box-body-nopad></container-box>
         <container-box id="IncomingUnappliedBox" type="success"><box-header title="Unapplied Incoming Payments"/><box-body-nopad>
             <form-list name="PaymentList" list="paymentList" skip-form="true">
-                <entity-find entity-name="mantle.account.payment.Payment" list="paymentList">
+                <entity-find entity-name="mantle.account.payment.PaymentAndOrganization" list="paymentList">
+                    <econdition field-name="direction" value="receivable"/>
                     <econdition field-name="fromPartyId" from="partyId"/>
                     <econdition field-name="statusId" operator="in" value="PmntProposed,PmntPromised,PmntAuthorized,PmntDelivered,PmntConfirmed"/>
                     <econdition field-name="unappliedTotal" operator="not-equals" from="0.0"/>
                     <order-by field-name="effectiveDate"/>
                 </entity-find>
 
-                <field name="paymentId"><default-field title="Payment"><link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
+                <field name="paymentId"><default-field title="Payment"><link url="editPayment" text="${paymentId}" link-type="anchor"
+                        parameter-map="{paymentId, paymentOrganizationId:organizationPartyId, paymentDirection:direction}"/></default-field></field>
                 <field name="paymentRefNum"><default-field title="Ref Num"><display/></default-field></field>
                 <field name="effectiveDate"><default-field><display format="yyyy-MM-dd"/></default-field></field>
                 <field name="statusId"><default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
@@ -411,14 +417,16 @@ along with this software (see the LICENSE.md file). If not, see
         </box-body-nopad></container-box>
         <container-box id="OutgoingUnappliedBox" type="info"><box-header title="Unapplied Outgoing Payments"/><box-body-nopad>
             <form-list name="OutgoingPaymentList" list="paymentList" skip-form="true">
-                <entity-find entity-name="mantle.account.payment.Payment" list="paymentList">
+                <entity-find entity-name="mantle.account.payment.PaymentAndOrganization" list="paymentList">
+                    <econdition field-name="direction" value="payable"/>
                     <econdition field-name="toPartyId" from="partyId"/>
                     <econdition field-name="statusId" operator="in" value="PmntProposed,PmntPromised,PmntAuthorized,PmntDelivered,PmntConfirmed"/>
                     <econdition field-name="unappliedTotal" operator="not-equals" from="0.0"/>
                     <order-by field-name="effectiveDate"/>
                 </entity-find>
 
-                <field name="paymentId"><default-field title="Payment"><link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
+                <field name="paymentId"><default-field title="Payment"><link url="editPayment" text="${paymentId}" link-type="anchor"
+                        parameter-map="{paymentId, paymentOrganizationId:organizationPartyId, paymentDirection:direction}"/></default-field></field>
                 <field name="paymentRefNum"><default-field title="Ref Num"><display/></default-field></field>
                 <field name="effectiveDate"><default-field><display format="yyyy-MM-dd"/></default-field></field>
                 <field name="statusId"><default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>

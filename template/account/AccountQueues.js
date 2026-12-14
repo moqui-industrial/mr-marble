@@ -114,17 +114,17 @@ const invoice = {
     ]
 }
 
-// Incoming: to one of our organizations; Outgoing: from one of ours
+// Cash direction follows the leg. A customer refund remains receivable but the money leaves our bank.
 function paymentBase(find, p) {
     const type = String(p.paymentType ?? "").toLowerCase()
-    if (type === "incoming") return find.condition("toRoleTypeId", "OrgInternal")
-    if (type === "outgoing") return find.condition("fromRoleTypeId", "OrgInternal")
-    return find
+    return ["incoming", "outgoing"].includes(type) ? find.condition("legRole", type) : find
 }
 
 function paymentCondition(parameters) {
     const p = parameters || {}
     const parts = []
+    if (p.onlyNotRec === "Y") parts.push(cf.makeCondition("reconcileStatusId", "equals", "PmtrNot"))
+    if (p.eitherPaymentMethodId) parts.push(cf.makeCondition("legPaymentMethodId", "equals", p.eitherPaymentMethodId))
     if (p.onlyUnapplied === "true") parts.push(cf.makeCondition("unappliedTotal", "greater", 0))
     if (p.onlyRefunds === "true")
         parts.push(
@@ -141,7 +141,7 @@ function paymentCondition(parameters) {
 }
 
 const payment = {
-    entity: "mantle.account.payment.PaymentFindView",
+    entity: "mantle.account.payment.PaymentOrgFindView",
     cacheName: "FindPayment",
     skipFields: "fromRoleTypeId,toRoleTypeId",
     select: "paymentId",
@@ -160,16 +160,6 @@ const payment = {
 function rowOperationKey(prefix, renderKey, id, action) {
     const entityLib = ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js")
     return prefix + entityLib.hash([renderKey || ec.user.randomString(24), id, action]).slice(0, 40 - prefix.length)
-}
-
-// The organization of ours on a record with a from and a to party: the one that is OrgInternal, when only one is
-function ourParty(fromPartyId, toPartyId) {
-    const internal = [...new Set([fromPartyId, toPartyId])].filter(
-        partyId =>
-            partyId &&
-            ec.entity.find("mantle.party.PartyRole").condition({partyId, roleTypeId: "OrgInternal"}).useCache(true).one()
-    )
-    return internal.length === 1 ? internal[0] : null
 }
 
 // The items of ListSelection.run for a payment lifecycle action on selected payments (Mantle's preview#PaymentState then
@@ -200,15 +190,17 @@ function paymentStateItems(paymentIds, action, from, renderKey, extra = () => ({
     const items = []
     for (const paymentId of paymentIds) {
         const label = `Payment ${paymentId}`
-        const found = ec.entity
-            .find("mantle.account.payment.Payment")
+        const books = Array.from(ec.entity
+            .find("mantle.account.payment.PaymentAndOrganization")
             .condition("paymentId", paymentId)
-            .selectField("paymentId,statusId,fromPartyId,toPartyId,paymentRefNum,lastUpdatedStamp")
-            .one()
-        if (found == null) {
-            items.push({label, refused: "not found"})
+            .selectField("paymentId,statusId,organizationPartyId,paymentRefNum,lastUpdatedStamp")
+            .list())
+        // A transfer's two legs in one organization have one shared lifecycle.
+        if (new Set(books.map(row => row.organizationPartyId)).size !== 1) {
+            items.push({label, refused: books.length ? "select one organization first" : "not found"})
             continue
         }
+        const found = books[0]
         if (!from.includes(found.statusId)) {
             items.push({label, refused: `it is ${selection.statusText(found.statusId)}`})
             continue
@@ -216,7 +208,7 @@ function paymentStateItems(paymentIds, action, from, renderKey, extra = () => ({
         const reviewed = review(
             Object.assign(
                 {
-                    organizationPartyId: ourParty(found.fromPartyId, found.toPartyId),
+                    organizationPartyId: found.organizationPartyId,
                     paymentId,
                     sourceVersion: String(Number(found.lastUpdatedStamp)),
                     action
@@ -244,7 +236,6 @@ function paymentStateItems(paymentIds, action, from, renderKey, extra = () => ({
 ;({
     invoice,
     payment,
-    ourParty,
     rowOperationKey,
     paymentStateItems,
     invoiceLinks: activeId => queueLinks(invoice, activeId),

@@ -776,22 +776,17 @@ feature("Set Shipped advances a supplier return after its stock was issued and k
             )
         const beforeIssue = ship()
         const beforeShipment = one("mantle.shipment.Shipment", {shipmentId})
-        system(() =>
-            ec.entity
-                .makeValue("mantle.product.issuance.AssetIssuance")
-                .setAll({
-                    assetIssuanceId: "SPEC_SR_RETURN_ISS",
-                    assetId: "SPEC_SR_A2",
-                    productId: RM,
-                    shipmentId,
-                    shipmentItemSourceId,
-                    returnId,
-                    returnItemSeqId,
-                    facilityId: FACILITY,
-                    quantity: 1
-                })
-                .create()
-        )
+        make("mantle.product.issuance.AssetIssuance", {
+            assetIssuanceId: "SPEC_SR_RETURN_ISS",
+            assetId: "SPEC_SR_A2",
+            productId: RM,
+            shipmentId,
+            shipmentItemSourceId,
+            returnId,
+            returnItemSeqId,
+            facilityId: FACILITY,
+            quantity: 1
+        })
         const shipped = ship(),
             repeat = ship()
         return {

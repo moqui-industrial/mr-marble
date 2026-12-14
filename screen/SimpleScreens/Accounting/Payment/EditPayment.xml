@@ -22,6 +22,8 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Payment" default-menu-index="1" default-menu-include="false">
 
     <parameter name="paymentId" required="true"/>
+    <parameter name="paymentOrganizationId"/>
+    <parameter name="paymentDirection"/>
     <parameter name="peek"/>
     <parameter name="settlePreviewId"/>
 
@@ -144,20 +146,23 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
         <set field="compact" from="peek === 'true'"/>
         <set field="thisPaymentId" from="paymentId"/>
-        <service-call name="mantle.account.PaymentServices.get#PaymentDisplayInfo" in-map="{paymentId:paymentId}" out-map="context"/>
+        <service-call name="mantle.account.PaymentServices.get#PaymentDisplayInfo"
+                in-map="{paymentId, organizationPartyId:activeOrgId || paymentOrganizationId, direction:paymentDirection}" out-map="context"/>
         <if condition="payment == null"><return error="true" message="Payment ${paymentId} not found"/></if>
         <set field="statusId" from="payment?.statusId"/>
         <set field="paymentEditable" from="['PmntProposed', 'PmntPromised', 'PmntAuthorized'].includes(statusId)"/>
         <!-- <set field="paymentVoid" from="statusId in ['PmntCancelled', 'PmntVoid']"/> -->
         <set field="paymentDelivered" from="['PmntDelivered', 'PmntConfirmed'].includes(statusId)"/>
-        <set field="isInvoicePayment" from="payment?.paymentTypeEnumId == 'PtInvoicePayment' || payment?.type?.parentEnumId == 'PtInvoicePayment'"/>
+        <entity-find-one entity-name="moqui.basic.Enumeration" value-field="paymentTypeEnum" cache="true">
+            <field-map field-name="enumId" from="payment.paymentTypeEnumId"/></entity-find-one>
+        <set field="isInvoicePayment" from="payment.paymentTypeEnumId == 'PtInvoicePayment' || paymentTypeEnum?.parentEnumId == 'PtInvoicePayment'"/>
         <set field="isCheck" from="['PiPersonalCheck', 'PiCompanyCheck'].includes(payment.paymentInstrumentEnumId)"/>
 
         <entity-find-one entity-name="mantle.account.method.PaymentMethodFile" value-field="paymentMethodFile">
             <field-map field-name="paymentMethodFileId" from="payment.paymentMethodFileId"/></entity-find-one>
         <!-- the other party, for the context's title -->
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="otherPartyDetail">
-            <field-map field-name="partyId" from="isFromPartyOrgInternal ? payment.toPartyId : payment.fromPartyId"/></entity-find-one>
+            <field-map field-name="partyId" from="payment.legRole == 'outgoing' ? payment.toPartyId : payment.fromPartyId"/></entity-find-one>
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="fromPartyDetail">
             <field-map field-name="partyId" from="payment.fromPartyId"/></entity-find-one>
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="toPartyDetail">
@@ -167,7 +172,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="paymentTitle" from="'payment ' + paymentId + ' of ' + ec.l10n.formatCurrency(payment.amount, payment.amountUomId)"/>
         <!-- what Mantle's lifecycle lets this user do with the payment, and the version a change posts back; nothing for a
             user Mantle does not let read it (no status move is then offered) -->
-        <set field="paymentOrganizationPartyId" from="isFromPartyOrgInternal ? payment.fromPartyId : payment.toPartyId"/>
+        <set field="paymentOrganizationPartyId" from="payment.organizationPartyId"/>
         <service-call name="mantle.account.PaymentServices.get#PaymentFinanceDetail" out-map="paymentAccess"
                 in-map="{paymentId:paymentId, organizationPartyId:paymentOrganizationPartyId}" transaction="force-new" ignore-error="true"/>
         <set field="payCan" from="paymentAccess?.capabilities ?? {}"/>
@@ -181,21 +186,21 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- the settlement dialog's anchor: a delivered payment with something left to apply, to or from one of the
             organizations (not between two of them) -->
-        <set field="isIncoming" from="isToPartyOrgInternal &amp;&amp; !isFromPartyOrgInternal"/>
-        <set field="isOutgoing" from="isFromPartyOrgInternal &amp;&amp; !isToPartyOrgInternal"/>
+        <set field="isIncoming" from="payment.legRole == 'incoming' &amp;&amp; !isFromPartyOrgInternal"/>
+        <set field="isOutgoing" from="payment.legRole == 'outgoing' &amp;&amp; !isToPartyOrgInternal"/>
         <set field="settleAnchorKey" from="!compact &amp;&amp; paymentDelivered &amp;&amp; (isIncoming || isOutgoing) &amp;&amp;
             toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0 ? 'payment:' + encodeURIComponent(paymentId) : null"/>
         <set field="settleAnchorRole" value="source"/>
-        <set field="settleOrganizationPartyId" from="isIncoming ? payment.toPartyId : payment.fromPartyId"/>
+        <set field="settleOrganizationPartyId" from="payment.organizationPartyId"/>
         <set field="settlePartyId" from="isIncoming ? payment.fromPartyId : payment.toPartyId"/>
-        <set field="settleDirection" from="isIncoming ? 'receivable' : 'payable'"/>
+        <set field="settleDirection" from="payment.direction"/>
         <set field="settleCurrencyUomId" from="payment.amountUomId"/>
     </actions>
     <widgets>
         <context record-entity="mantle.account.payment.Payment" record-id="${paymentId}" title="Payment ${paymentId}${otherPartyDetail ? ' · ' + ec.resource.expand('PartyNameTemplate', '', otherPartyDetail) : ''}"/>
         <!-- ===== the header band: kind, id, status, parties, amount, applied and unapplied; then the status bar ===== -->
         <container style="m-record-header">
-            <label type="h6" text="${isInvoicePayment ? 'Payment' : (payment.type?.description ?? 'Payment')} ${paymentId} · ${statusItem?.description ?? statusId} · ${fromPartyDetail ? ec.resource.expand('PartyNameTemplate', '', fromPartyDetail) : payment.fromPartyId} → ${toPartyDetail ? ec.resource.expand('PartyNameTemplate', '', toPartyDetail) : payment.toPartyId} · ${ec.l10n.formatCurrency(payment.amount, payment.amountUomId)} · applied ${ec.l10n.formatCurrency(appliedTotal, payment.amountUomId)} · unapplied ${ec.l10n.formatCurrency(unappliedTotal, payment.amountUomId)}"/>
+            <label type="h6" text="${isInvoicePayment ? 'Payment' : (paymentTypeEnum?.description ?? 'Payment')} ${paymentId} · ${statusItem?.description ?? statusId} · ${fromPartyDetail ? ec.resource.expand('PartyNameTemplate', '', fromPartyDetail) : payment.fromPartyId} → ${toPartyDetail ? ec.resource.expand('PartyNameTemplate', '', toPartyDetail) : payment.toPartyId} · ${ec.l10n.formatCurrency(payment.amount, payment.amountUomId)} · applied ${ec.l10n.formatCurrency(appliedTotal, payment.amountUomId)} · unapplied ${ec.l10n.formatCurrency(unappliedTotal, payment.amountUomId)}"/>
             <!-- the stages of a payment and the one move the bar makes, Validate (a proposed payment promised), through
                 Mantle's lifecycle; the other moves take a reference or a reason, in their dialogs below -->
             <status-bar id="PaymentStatusBar" status-id="${statusId}" stages="${['PmntProposed', 'PmntPromised', 'PmntDelivered', 'PmntConfirmed']}"
@@ -431,6 +436,8 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- ===== the header fields ===== -->
             <form-single name="EditPayment" transition="updatePayment" map="payment">
+                <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                <field name="direction"><default-field><hidden/></default-field></field>
                 <field name="paymentId"><default-field><display/></default-field></field>
                 <field name="effectiveDate">
                     <conditional-field condition="paymentEditable"><date-time/></conditional-field>
@@ -520,7 +527,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <default-field title="Instrument"><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
                 </field>
                 <field name="paymentMethodId">
-                    <conditional-field title="From Payment Method" condition="paymentEditable">
+                    <conditional-field title="From Payment Method" condition="paymentEditable &amp;&amp; payment.legRole == 'outgoing'">
                         <drop-down allow-empty="true">
                             <entity-options key="${paymentMethodId}" text="PaymentMethodDetailTemplate">
                                 <entity-find entity-name="mantle.account.method.PaymentMethodDetail">
@@ -539,12 +546,13 @@ along with this software (see the LICENSE.md file). If not, see
                                 link-type="anchor" entity-name="mantle.account.method.PaymentMethodAndType"
                                 parameter-map="{paymentMethodId:paymentMethodId}" condition="paymentMethodId"/>
                     </conditional-field>
-                    <default-field title="From Payment Method"><link url="editPaymentMethod" text="PaymentMethodAndTypeTemplate"
+                    <conditional-field condition="payment.legRole == 'outgoing'" title="From Payment Method"><link url="editPaymentMethod" text="PaymentMethodAndTypeTemplate"
                             link-type="anchor" entity-name="mantle.account.method.PaymentMethodAndType"
-                            parameter-map="{paymentMethodId:paymentMethodId}" condition="paymentMethodId"/></default-field>
+                            parameter-map="{paymentMethodId:paymentMethodId}" condition="paymentMethodId"/></conditional-field>
+                    <default-field><ignored/></default-field>
                 </field>
                 <field name="toPaymentMethodId">
-                    <conditional-field title="To Payment Method" condition="paymentEditable">
+                    <conditional-field title="To Payment Method" condition="paymentEditable &amp;&amp; payment.legRole == 'incoming'">
                         <drop-down allow-empty="true">
                             <entity-options key="${paymentMethodId}" text="PaymentMethodDetailTemplate">
                                 <entity-find entity-name="mantle.account.method.PaymentMethodDetail">
@@ -563,9 +571,10 @@ along with this software (see the LICENSE.md file). If not, see
                                 link-type="anchor" entity-name="mantle.account.method.PaymentMethodAndType"
                                 parameter-map="{paymentMethodId:toPaymentMethodId}" condition="toPaymentMethodId"/>
                     </conditional-field>
-                    <default-field title="To Payment Method"><link url="editPaymentMethod" text="PaymentMethodAndTypeTemplate"
+                    <conditional-field condition="payment.legRole == 'incoming'" title="To Payment Method"><link url="editPaymentMethod" text="PaymentMethodAndTypeTemplate"
                             link-type="anchor" entity-name="mantle.account.method.PaymentMethodAndType"
-                            parameter-map="{paymentMethodId:toPaymentMethodId}" condition="toPaymentMethodId"/></default-field>
+                            parameter-map="{paymentMethodId:toPaymentMethodId}" condition="toPaymentMethodId"/></conditional-field>
+                    <default-field><ignored/></default-field>
                 </field>
                 <field name="finAccountId">
                     <conditional-field condition="paymentEditable" title="Financial Account">
