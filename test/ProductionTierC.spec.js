@@ -116,7 +116,6 @@ spec({
             // the organization backflushes its runs' material
             make("mantle.work.production.ProductionPolicy", {
                 organizationPartyId: ORG,
-                facilityId: "_NA_",
                 fromDate: since,
                 consumptionMethodEnumId: "PcmBackflush"
             })
