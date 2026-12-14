@@ -37,7 +37,10 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="assignToMe"><service-call name="mantle.request.RequestServices.replace#RequestParty"
             in-map="{requestId:requestId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateParty"><service-call name="update#mantle.request.RequestParty"/><default-response url="."/></transition>
+    <transition name="updateParty">
+        <service-call name="mantle.request.RequestServices.update#RequestParty" in-map="{requestPartyId, requestId, partyId, roleTypeId, endNow:true}"/>
+        <default-response url="."/>
+    </transition>
     <!-- a task from the request (make#RequestWorkItem), in a project the user works in (get#ProjectAccess), which accepts it -->
     <transition name="makeTask">
         <actions>
@@ -353,15 +356,14 @@ along with this software (see the LICENSE.md file). If not, see
                         <date-filter/><econdition field-name="requestId"/><order-by field-name="roleTypeId"/></entity-find>
 
                     <field name="requestId"><default-field><hidden/></default-field></field>
-                    <field name="fromDate"><default-field><hidden/></default-field></field>
-                    <field name="thruDate" from="ec.user.nowTimestamp"><default-field><hidden/></default-field></field>
+                    <field name="requestPartyId"><default-field><hidden/></default-field></field>
 
                     <field name="roleTypeId"><default-field title="Role">
                         <display-entity entity-name="mantle.party.RoleType" text="${description}"/></default-field>
                     </field>
                     <field name="partyId"><default-field title="Name">
                         <link url="editParty" text="PartyNameTemplate" entity-name="mantle.party.PartyDetail" link-type="anchor"/>
-                        <display text=" "/>
+                        <hidden/>
                     </default-field></field>
                     <!-- <field name="username"><default-field><link url="editParty" text="${username}" link-type="anchor" condition="username"/></default-field></field> -->
 

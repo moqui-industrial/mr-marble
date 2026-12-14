@@ -19,9 +19,11 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="partyId" required="true"/>
 
     <!-- a party is put on a request only that the user's organizations' rules admit (SEC-DAT-98) -->
-    <transition name="addUser"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').requestHidden(requestId)</expression></condition><service-call name="create#mantle.request.RequestParty" in-map="context"/>
+    <transition name="addUser"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').requestHidden(requestId)</expression></condition><service-call name="create#mantle.request.RequestParty"
+                in-map="{requestId, partyId, roleTypeId, fromDate, thruDate, receiveNotifications}"/>
         <default-response url="."/></transition>
-    <transition name="updateUser"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').requestHidden(requestId)</expression></condition><service-call name="update#mantle.request.RequestParty" in-map="context"/>
+    <transition name="updateUser"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').requestHidden(requestId)</expression></condition><service-call name="mantle.request.RequestServices.update#RequestParty"
+                in-map="{requestPartyId, requestId, partyId, roleTypeId, receiveNotifications, thruDate, clearThruDate:thruDate === ''}"/>
         <default-response url="."/></transition>
     <transition name="editRequest"><default-response url="//${appRoot}/Request/EditRequest"/></transition>
 
@@ -68,6 +70,7 @@ along with this software (see the LICENSE.md file). If not, see
         </container-dialog>
 
         <form-list name="UpdateUserForm" list="rapList" transition="updateUser">
+            <field name="requestPartyId"><default-field><hidden/></default-field></field>
             <field name="partyId"><default-field><hidden/></default-field></field>
 
             <field name="requestId"><default-field title="ID">
@@ -78,7 +81,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="roleTypeId"><header-field title="Role" show-order-by="true"/>
                 <default-field><display-entity entity-name="RoleType" text="${description}"/></default-field></field>
 
-            <field name="fromDate"><header-field show-order-by="true"/><default-field><display/></default-field></field>
+            <field name="fromDate"><header-field show-order-by="true"/><default-field><display also-hidden="false"/></default-field></field>
             <field name="thruDate"><header-field show-order-by="true"/><default-field><date-time/></default-field></field>
 
             <field name="receiveNotifications"><default-field title="Notifs?">

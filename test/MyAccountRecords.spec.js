@@ -28,7 +28,8 @@ function sys(run) {
 }
 const one = (entity, fields) => sys(() => ec.entity.find(entity).condition(fields).useCache(false).one())
 const make = (entity, values) => sys(() => {
-    if (entity === "mantle.work.effort.WorkEffortParty" || entity === "mantle.work.effort.WorkEffortAssetAssign")
+    if (entity === "mantle.work.effort.WorkEffortParty" || entity === "mantle.work.effort.WorkEffortAssetAssign" ||
+            entity === "mantle.request.RequestParty")
         return call("create#" + entity, values)
     return ec.entity.makeValue(entity).setAll(values).create()
 })

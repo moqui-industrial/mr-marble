@@ -269,6 +269,13 @@ feature(
                     lagDays: "3"
                 })
                 const period = sys(() => one("mantle.work.effort.WorkEffortAssoc", {workEffortId: TASK, toWorkEffortId: TASK2}))
+                const mismatchedRelation = act("apps/marble/Task/EditRelated/deleteRelated", {
+                    workEffortId: TASK,
+                    fromWorkEffortId: TASK,
+                    toWorkEffortId: PROJECT,
+                    workEffortAssocTypeEnumId: "WeatRelatesTo",
+                    workEffortAssocId: period.workEffortAssocId
+                })
                 const ended = act("apps/marble/Task/EditRelated/deleteRelated", {
                     workEffortId: TASK,
                     fromWorkEffortId: TASK,
@@ -290,10 +297,10 @@ feature(
                     const next = one("mantle.work.effort.WorkEffortRecurrenceInstance", {seriesWorkEffortId: TASK})
                     return ec.resource.script("component://mr-marble/template/work/TaskLabels.js").repeatOf(next.workEffortId)
                 })
-                return {which, held, labelled, repeated, shown, related, ended, updated, nextRule}
+                return {which, held, labelled, repeated, shown, related, mismatchedRelation, ended, updated, nextRule}
             })
         },
-        then({which, held, labelled, repeated, shown, related, ended, updated, nextRule}) {
+        then({which, held, labelled, repeated, shown, related, mismatchedRelation, ended, updated, nextRule}) {
             which.client.rateAmountId == "SPEC_WT_RATE_PRJ"
             which.client.why.includes("the project's rate")
             which.worker.found == false
@@ -309,6 +316,7 @@ feature(
             nextRule.text == shown.text + " (series " + TASK + ")"
             nextRule.seriesWorkEffortId == TASK
             related.errors == ""
+            mismatchedRelation.errors.includes("Reload the task relation")
             ended.errors == ""
             one("mantle.work.effort.WorkEffortAssoc", {workEffortId: TASK, toWorkEffortId: TASK2}).thruDate != null
             Number(String(one("mantle.work.effort.WorkEffortAssoc", {workEffortId: TASK, toWorkEffortId: TASK2}).lagDays)) == 3
