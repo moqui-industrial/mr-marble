@@ -28,7 +28,7 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productFeatureGroupId,fromDate,thruDate,applTypeEnumId', {kind:'categoryFeatureGroup'})"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="updateProductCategoryFeatGrpAppl"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
-            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productFeatureGroupId,fromDate,thruDate,applTypeEnumId', {kind:'categoryFeatureGroup'})"/>
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryFeatGrpApplId,productCategoryId,productFeatureGroupId,thruDate,applTypeEnumId', {operation:'update',kind:'categoryFeatureGroup'})"/>
         <default-response url="."/><error-response url="."/></transition>
 
     <transition name="createProductCategoryIdent"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
@@ -48,19 +48,19 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'parentProductCategoryId,fromDate,thruDate,sequenceNum', {kind:'categoryRollup', productCategoryId:childProductCategoryId})"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="updateProductCategoryRollup"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
-            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'parentProductCategoryId,fromDate,thruDate,sequenceNum', {kind:'categoryRollup', productCategoryId:childProductCategoryId})"/>
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryRollupId,parentProductCategoryId,fromDate,thruDate,sequenceNum', {kind:'categoryRollup', productCategoryId:childProductCategoryId})"/>
         <default-response url="."/><error-response url="."/></transition>
     <!-- the tree's guarded changes, Mantle's (plan/MR-Upgrade.md §6.6 C): an edge ends (End) or, before it starts, goes
         (Remove); a parent is added or one placement moved with the cycle check; Delete only of a category nothing uses -->
     <transition name="endProductCategoryRollup"><service-call name="mantle.product.CatalogRecordServices.expire#CategoryParent"
-            in-map="{productCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, fromDate:fromDate,
+            in-map="{productCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, productCategoryRollupId:productCategoryRollupId, fromDate:fromDate,
                 operation:operation || null}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="addParent"><service-call name="mantle.product.CatalogRecordServices.store#CategoryParent"
             in-map="{productCategoryId:productCategoryId, parentProductCategoryId:newParentProductCategoryId, fromDate:fromDate || null}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="moveParent"><service-call name="mantle.product.CatalogRecordServices.move#CategoryParent"
-            in-map="{productCategoryId:productCategoryId, originalParentProductCategoryId:parentProductCategoryId, fromDate:fromDate,
+            in-map="{productCategoryId:productCategoryId, originalParentProductCategoryId:parentProductCategoryId, productCategoryRollupId:productCategoryRollupId, fromDate:fromDate,
                 parentProductCategoryId:newParentProductCategoryId || null, effectiveDate:effectiveDate || null}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="deleteCategory"><service-call name="mantle.product.CatalogRecordServices.delete#UnusedCategory"
@@ -154,21 +154,22 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="curProductCategoryId"><default-field><hidden/></default-field></field>
                         <field name="parentProductCategoryId"><default-field><hidden/></default-field></field>
                         <field name="childProductCategoryId"><default-field><hidden/></default-field></field>
+                        <field name="productCategoryRollupId"><default-field><hidden/></default-field></field>
 
                         <field name="sequenceNum"><default-field><text-line size="4"/></default-field></field>
                         <field name="pseudoId"><default-field title="ID"><link url="." text="${pseudoId}" link-type="anchor"
                                 parameter-map="{productCategoryId:childProductCategoryId}"/></default-field></field>
                         <field name="categoryName"><default-field><link url="." text="${categoryName}" link-type="anchor"
                                 parameter-map="{productCategoryId:childProductCategoryId}"/></default-field></field>
-                        <field name="fromDate"><default-field><display/></default-field></field>
+                        <field name="fromDate"><default-field><date-time/></default-field></field>
                         <field name="thruDate"><default-field><date-time/></default-field></field>
 
                         <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
                         <field name="endEdge"><default-field title="">
                             <link url="endProductCategoryRollup" text="End" link-type="hidden-form" condition="canEdit &amp;&amp; Number(fromDate) &lt;= nowMillis &amp;&amp; (!thruDate || Number(thruDate) &gt; nowMillis)"
-                                    parameter-map="{childProductCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, fromDate:fromDate}"/>
+                                    parameter-map="{childProductCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, productCategoryRollupId:productCategoryRollupId}"/>
                             <link url="endProductCategoryRollup" text="Remove" link-type="hidden-form" condition="canEdit &amp;&amp; Number(fromDate) &gt; nowMillis"
-                                    parameter-map="{childProductCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, fromDate:fromDate, operation:'delete'}"/>
+                                    parameter-map="{childProductCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, productCategoryRollupId:productCategoryRollupId, operation:'delete'}"/>
                         </default-field></field>
                     </form-list>
                 </box-body-nopad></container-box>
@@ -232,7 +233,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <form-list name="ParentCategoriesForm" list="pcpList" skip-form="true">
                     <entity-find entity-name="mantle.product.category.ProductCategoryParents" list="pcpList">
                         <econdition field-name="productCategoryId"/>
-                        <select-field field-name="parentProductCategoryId"/>
+                        <select-field field-name="productCategoryRollupId,parentProductCategoryId,fromDate,thruDate"/>
                         <select-field field-name="childProductCategoryId"/>
                         <order-by field-name="sequenceNum,categoryName"/>
                     </entity-find>
@@ -250,7 +251,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <form-single name="MoveParentForm" transition="moveParent">
                                 <field name="productCategoryId" from="childProductCategoryId"><default-field><hidden/></default-field></field>
                                 <field name="parentProductCategoryId"><default-field><hidden/></default-field></field>
-                                <field name="fromDate"><default-field><hidden/></default-field></field>
+                                <field name="productCategoryRollupId"><default-field><hidden/></default-field></field>
                                 <field name="newParentProductCategoryId" from="null"><default-field title="New parent"
                                         tooltip="Empty: a top-level category"><drop-down allow-empty="true">
                                     <dynamic-options transition="getCategoryList" server-search="true" min-length="0"/></drop-down></default-field></field>
@@ -259,9 +260,9 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog>
                         <link url="endProductCategoryRollup" text="End" link-type="hidden-form" condition="canEdit &amp;&amp; effective"
-                                parameter-map="{childProductCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, fromDate:fromDate}"/>
+                                parameter-map="{childProductCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, productCategoryRollupId:productCategoryRollupId}"/>
                         <link url="endProductCategoryRollup" text="Remove" link-type="hidden-form" condition="canEdit &amp;&amp; Number(fromDate) &gt; nowMillis"
-                                parameter-map="{childProductCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, fromDate:fromDate, operation:'delete'}"/>
+                                parameter-map="{childProductCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, productCategoryRollupId:productCategoryRollupId, operation:'delete'}"/>
                     </default-field></field>
                 </form-list>
             </box-body-nopad></container-box>
@@ -298,7 +299,8 @@ along with this software (see the LICENSE.md file). If not, see
                             text="${description} [${productFeatureGroupId}]"/></default-field></field>
                     <field name="applTypeEnumId"><default-field title="Appl. Type">
                         <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
-                    <field name="fromDate"><default-field><hidden/></default-field></field>
+                    <field name="productCategoryFeatGrpApplId"><default-field><hidden/></default-field></field>
+                    <field name="fromDate"><default-field><display/></default-field></field>
                     <field name="thruDate" from="ec.user.nowTimestamp"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Unapply"><submit/></default-field></field>
                 </form-list>

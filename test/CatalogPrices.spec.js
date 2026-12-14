@@ -405,22 +405,55 @@ feature("Catalog's category and feature group writes go through store#CatalogMas
                 productCategoryId,
                 productFeatureGroupId
             })
+            const {productCategoryFeatGrpApplId} = rows("mantle.product.feature.ProductCategoryFeatGrpAppl", {productCategoryId})[0]
+            const corrected = post("Catalog/Category/EditCategory/updateProductCategoryFeatGrpAppl", {
+                productCategoryId, productFeatureGroupId, productCategoryFeatGrpApplId, applTypeEnumId: "PfatSelectable"
+            })
             return {
                 made,
                 stale,
                 renamed,
                 group,
-                linked,
+                linked, corrected, productCategoryFeatGrpApplId,
                 after: one("mantle.product.category.ProductCategory", {productCategoryId}),
                 links: rows("mantle.product.feature.ProductCategoryFeatGrpAppl", {productCategoryId})
             }
         })
     },
-    then({made, stale, renamed, group, linked, after, links}) {
+    then({made, stale, renamed, group, linked, corrected, productCategoryFeatGrpApplId, after, links}) {
         made == "" && group == "" && linked == ""
         stale.includes("STALE_REVISION")
         renamed == ""
         after.categoryName == "Spec CP hand tools" && after.ownerPartyId == ORG
+        corrected == ""
+        links[0].productCategoryFeatGrpApplId == productCategoryFeatGrpApplId && links[0].applTypeEnumId == "PfatSelectable"
         links.length == 1
+    }
+})
+
+feature("the two sides of category membership edit and end the selected period", {
+    when() {
+        return asSetup(() => {
+            const key = {productId: P1, productCategoryId: "SPEC_CP_MEMBERS"}
+            make("mantle.product.category.ProductCategory", {
+                productCategoryId: key.productCategoryId,
+                categoryName: "Spec CP products",
+                ownerPartyId: ORG
+            })
+            const entity = "mantle.product.category.ProductCategoryMember"
+            const created = post("Catalog/Product/EditCategories/storeCategoryMember", {...key, fromDate: since})
+            const {productCategoryMemberId} = rows(entity, key)[0]
+            const fromDate = "2001-01-01T00:00:00Z"
+            const edited = post("Catalog/Category/EditProducts/storeCategoryMember", {...key, productCategoryMemberId, fromDate})
+            const ended = post("Catalog/Product/EditCategories/endCategoryMember", {...key, productCategoryMemberId})
+            return {created, edited, ended, productCategoryMemberId, fromDate, periods: rows(entity, key)}
+        })
+    },
+    then(r) {
+        r.created == "" && r.edited == "" && r.ended == ""
+        r.periods.length == 1
+        r.periods[0].productCategoryMemberId == r.productCategoryMemberId
+        Number(r.periods[0].fromDate) == Date.parse(r.fromDate)
+        r.periods[0].thruDate != null
     }
 })

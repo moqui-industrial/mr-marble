@@ -214,6 +214,7 @@ feature("the category tree shows each place, a place moves with the other kept, 
     when() {
         return asSetup(() => {
             const tree = render("Catalog/Category/CategoryTree", {}, "qvt")
+            const childPage = render("Catalog/Category/EditCategory", {productCategoryId: "SPEC_CTC_CHILD"}, "qvt")
             const places = ec.resource
                 .script("component://mr-marble/template/product/CategoryTree.js")
                 .rows({})
@@ -226,12 +227,13 @@ feature("the category tree shows each place, a place moves with the other kept, 
                 productCategoryId: underA.productCategoryId,
                 occurrenceId: underA.occurrenceId,
                 originalParentProductCategoryId: underA.originalParentProductCategoryId,
-                fromDate: String(Number(underA.fromDate)),
+                productCategoryRollupId: underA.productCategoryRollupId,
                 newParentProductCategoryId: "SPEC_CTC_TOP"
             })
             const unusedDelete = post("Catalog/Category/EditCategory/deleteCategory", {productCategoryId: "SPEC_CTC_UNUSED"})
             return {
                 tree,
+                childPage, underA,
                 places,
                 moved,
                 unusedDelete,
@@ -240,11 +242,14 @@ feature("the category tree shows each place, a place moves with the other kept, 
             }
         })
     },
-    then({tree, places, moved, unusedDelete, edges, unused}) {
+    then({tree, childPage, underA, places, moved, unusedDelete, edges, unused}) {
         tree.errors == ""
         !tree.output.includes("Error rendering")
         tree.output.includes("Spec CTC CHILD")
         tree.output.includes("MoveCategoryDialog")
+        childPage.errors == ""
+        childPage.output.includes("productCategoryRollupId")
+        childPage.output.includes(underA.productCategoryRollupId)
         places.filter(row => row.productCategoryId === "SPEC_CTC_CHILD").length == 2
         places.find(row => row.productCategoryId === "SPEC_CTC_TOP").childCount == 2
         moved == ""
