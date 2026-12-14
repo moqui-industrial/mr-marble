@@ -165,7 +165,8 @@ along with this software (see the LICENSE.md file). If not, see
 
         <container-box><box-header title="Invoices where Unpaid different from GL Amount"/><box-body-nopad>
             <form-list name="InvoiceVsGlList" list="invoiceGlList" skip-form="true">
-                <entity-find entity-name="mantle.account.invoice.InvoiceGlImpactSummary" list="invoiceGlList" use-clone="true">
+                <!-- the organization's own book of each invoice: its status and its own postings (R27) -->
+                <entity-find entity-name="mantle.account.invoice.InvoiceOrgGlImpactSummary" list="invoiceGlList" use-clone="true">
 
                     <!-- IITM sub-select conditions -->
                     <econditions combine="or">
@@ -187,8 +188,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="invoiceDate" operator="greater-equals" from="lookBackDate"/>
 
                     <econdition field-name="statusId" operator="in" from="statusIdList"/>
-                    <econdition field-name="fromPartyId" from="organizationPartyId" ignore="invoiceType != 'Receivable'"/>
-                    <econdition field-name="toPartyId" from="organizationPartyId" ignore="invoiceType != 'Payable'"/>
+                    <econdition field-name="organizationPartyId"/>
+                    <econdition field-name="direction" from="String(invoiceType).toLowerCase()"/>
 
                     <!-- do by account class instead: <econdition field-name="acctgTransTypeEnumId" operator="in" from="txTypeEnumIdList"/> -->
                     <econdition field-name="debitGlAccountClassEnumId" from="glAccountClassEnumId"/>
