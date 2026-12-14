@@ -862,6 +862,18 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
                 deliveryRecipientName: "Spec dock clerk",
                 deliveryNote: "Signed slip on file"
             })
+            // a label it had before, refunded
+            make("mantle.shipment.ShipmentPackageLabel", {
+                shipmentPackageLabelId: "SPEC_SR_LABEL",
+                shipmentId: "SPEC_SR_OUT",
+                shipmentPackageSeqId: "01",
+                shipmentRouteSegmentSeqId: "01",
+                isReturnLabel: "N",
+                statusId: "SplRefunded",
+                trackingCode: "SPECTRACK0",
+                issuedDate: "2025-01-10T12:00:00Z",
+                removedDate: "2025-01-11T12:00:00Z"
+            })
             // a package with no delivery recorded
             make("mantle.shipment.ShipmentPackage", {shipmentId: "SPEC_SR_OUT", shipmentPackageSeqId: "02"})
             make("mantle.shipment.ShipmentPackageRouteSeg", {
@@ -917,6 +929,8 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
         // who received the package whose delivery was recorded by hand, when and the note; nothing on the other package
         packages.output.includes("Spec dock clerk") && packages.output.includes("Signed slip on file")
         packages.output.includes("2025-01-15")
+        // the label the first package had before, on that package alone
+        packages.output.split("SPECTRACK0").length == 2 && packages.output.includes("Refunded")
         packages.output.includes("SPECTRACK2") && packages.output.split("Received by").length == 2
         errors == ""
         output.includes("Lines 1")
