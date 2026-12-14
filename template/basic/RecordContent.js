@@ -103,10 +103,13 @@ function content(kind, entity, parentField, parentId, childKeys) {
     for (const [field, value] of keys) conditions[field] = value
     // a list, and each field compared again: a find whose conditions hold the whole primary key answers the row by its key
     // alone, so the parent's field would not be checked
-    const row = Array.from(ec.entity.find(entity).condition(conditions).useCache(false).list()).find(found =>
+    const query = ec.entity.find(entity).condition(conditions).useCache(false)
+    if (entity === "mantle.record.RecordContent") query.conditionDate("fromDate", "thruDate", ec.user.nowTimestamp)
+    const row = Array.from(query.list()).find(found =>
         Object.entries(conditions).every(([field, value]) => sameKey(found[field], value))
     )
-    if (!row) refused("CONTENT_UNAVAILABLE", "The content is not the record's")
+    if (!row || (row.importedEvidenceStatus && row.importedEvidenceStatus !== "verified"))
+        refused("CONTENT_UNAVAILABLE", "The content is not the record's")
     return row
 }
 

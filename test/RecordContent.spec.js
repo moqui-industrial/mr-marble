@@ -66,7 +66,8 @@ spec({
                 currencyUomId: "USD",
                 invoiceDate: ec.user.nowTimestamp
             })
-            make("mantle.account.invoice.InvoiceContent", {invoiceContentId: org + "_IC", invoiceId: org + "_INV", contentLocation: LOCATION})
+            make("mantle.record.RecordContent", {recordContentId: org + "_IC", recordEntityName: "mantle.account.invoice.Invoice",
+                recordId: org + "_INV", contentLocation: LOCATION})
             // a bank account of each organization, with a document
             make("mantle.account.method.PaymentMethod", {paymentMethodId: org + "_BANK", paymentMethodTypeEnumId: "PmtBankAccount", ownerPartyId: org})
             make("mantle.account.method.PaymentMethodContent", {
