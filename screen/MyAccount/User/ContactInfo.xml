@@ -25,7 +25,11 @@ along with this software (see the LICENSE.md file). If not, see
             if (!partyId) throw new Error('Your account has no party for contact information')
             for (const name of ['contactMechId', 'postalContactMechId', 'telecomContactMechId', 'emailContactMechId', 'webContactMechId', 'otherContactMechId']) {
                 const contactMechId = context[name]
-                if (contactMechId && ec.entity.find('mantle.party.contact.PartyContactMech').condition({partyId, contactMechId}).count() === 0)
+                const periodId = context[name === 'contactMechId' ? 'partyContactMechId' : name.replace('ContactMechId', 'PartyContactMechId')]
+                if (!contactMechId && !periodId) continue
+                const links = ec.entity.find('mantle.party.contact.PartyContactMech').condition({partyId, contactMechId})
+                if (periodId) links.condition('partyContactMechId', periodId)
+                if (!contactMechId || !links.conditionDate('fromDate', 'thruDate', null).count())
                     throw new Error(`Contact information ${contactMechId} is not yours`)
             }
         ]]></script>
@@ -34,7 +38,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateContactInfo"><default-response url="UpdateContactInfo"/></transition>
     <transition name="removeContactInfo">
         <service-call name="mantle.party.ContactServices.delete#PartyContactMech"
-                in-map="{partyId:partyId, contactMechId:contactMechId, contactMechPurposeId:contactMechPurposeId}"/>
+                in-map="{partyId:partyId, contactMechId:contactMechId, contactMechPurposeId:contactMechPurposeId,
+                        partyContactMechId:partyContactMechId}"/>
         <default-response url="."/>
     </transition>
 
@@ -63,10 +68,10 @@ along with this software (see the LICENSE.md file). If not, see
                                         <dynamic-dialog id="UpdateEmailInfo" button-text="Update"
                                                 transition="updateContactInfo"
                                                 parameter-map="{partyId:partyId, emailContactMechId:contactInfo.emailContactMechId,
-                                                            emailContactMechPurposeId:contactInfo.emailContactMechPurposeId}"/>
+                                                            emailContactMechPurposeId:contactInfo.emailContactMechPurposeId, emailPartyContactMechId:contactInfo.emailPartyContactMech?.partyContactMechId}"/>
                                         <link url="removeContactInfo" text="Remove"
                                                 parameter-map="{partyId:partyId, contactMechId:contactInfo.emailContactMechId,
-                                                            contactMechPurposeId:contactInfo.emailContactMechPurposeId}"/>
+                                                            contactMechPurposeId:contactInfo.emailContactMechPurposeId, partyContactMechId:contactInfo.emailPartyContactMech?.partyContactMechId}"/>
                                     </container>
                                 </widgets>
                             </section-iterate>
@@ -90,10 +95,10 @@ along with this software (see the LICENSE.md file). If not, see
                                         <dynamic-dialog id="UpdatePhoneInfo" button-text="Update"
                                                 transition="updateContactInfo"
                                                 parameter-map="{partyId:partyId, telecomContactMechId:contactInfo.telecomContactMechId,
-                                                            telecomContactMechPurposeId:contactInfo.telecomContactMechPurposeId}"/>
+                                                            telecomContactMechPurposeId:contactInfo.telecomContactMechPurposeId, telecomPartyContactMechId:contactInfo.telecomPartyContactMech?.partyContactMechId}"/>
                                         <link url="removeContactInfo" text="Remove"
                                                 parameter-map="{partyId:partyId, contactMechId:contactInfo.telecomContactMechId,
-                                                            contactMechPurposeId:contactInfo.telecomContactMechPurposeId}"/>
+                                                            contactMechPurposeId:contactInfo.telecomContactMechPurposeId, partyContactMechId:contactInfo.telecomPartyContactMech?.partyContactMechId}"/>
                                     </container>
                                 </widgets>
                             </section-iterate>
@@ -117,10 +122,10 @@ along with this software (see the LICENSE.md file). If not, see
                                         <dynamic-dialog id="UpdatePostalInfo" button-text="Update Address"
                                                 transition="updateContactInfo" width="800"
                                                 parameter-map="{partyId:partyId, postalContactMechId:contactInfo.postalContactMechId,
-                                                            postalContactMechPurposeId:contactInfo.postalContactMechPurposeId}"/>
+                                                            postalContactMechPurposeId:contactInfo.postalContactMechPurposeId, postalPartyContactMechId:contactInfo.postalPartyContactMech?.partyContactMechId}"/>
                                         <link url="removeContactInfo" text="Remove"
                                                 parameter-map="{partyId:partyId, contactMechId:contactInfo.postalContactMechId,
-                                                            contactMechPurposeId:contactInfo.postalContactMechPurposeId}"/>
+                                                            contactMechPurposeId:contactInfo.postalContactMechPurposeId, partyContactMechId:contactInfo.postalPartyContactMech?.partyContactMechId}"/>
                                     </container>
                                 </widgets>
                             </section-iterate>

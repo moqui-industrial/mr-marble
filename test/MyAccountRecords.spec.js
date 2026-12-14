@@ -28,6 +28,7 @@ function sys(run) {
 }
 const one = (entity, fields) => sys(() => ec.entity.find(entity).condition(fields).useCache(false).one())
 const make = (entity, values) => sys(() => ec.entity.makeValue(entity).setAll(values).create())
+const addContact = values => sys(() => call("create#mantle.party.contact.PartyContactMech", values))
 // a request as the signed-in user, authorization on: status, error text and output
 function request(path, parameters, method) {
     const out = ec.screen.makeTest().rootScreen(webroot).render(path, parameters, method)
@@ -68,7 +69,8 @@ spec({
             contactMechTypeEnumId: "CmtEmailAddress",
             infoString: "spec.other@example.com"
         })
-        make("mantle.party.contact.PartyContactMech", {
+        addContact({
+            partyContactMechId: "SPEC_MAR_EMAIL_OTHER",
             partyId: OTHER,
             contactMechId: ids.email,
             contactMechPurposeId: "EmailPrimary",
@@ -194,6 +196,37 @@ feature("a post naming another party's records changes none of them", {
         requestContent.requestId == ids.otherRequest
         requestContent.description == "theirs"
         theirInvoice.description == "theirs"
+    }
+})
+
+feature("a stale or foreign contact period cannot end a current purpose on the same address", {
+    when() {
+        const entity = "mantle.party.contact.PartyContactMech"
+        const scope = {partyId: ME, contactMechId: ids.email, contactMechPurposeId: "EmailPrimary"}
+        addContact({...scope, partyContactMechId: "SPEC_MAR_OLD", fromDate: 0, thruDate: 1000})
+        addContact({...scope, partyContactMechId: "SPEC_MAR_RETURN", fromDate: 1000})
+        signIn(ME.toLowerCase())
+        const form = request("apps/my/User/ContactInfo/UpdateContactInfo", {emailContactMechId: ids.email,
+            emailContactMechPurposeId: "EmailPrimary", emailPartyContactMechId: "SPEC_MAR_RETURN"}, "get")
+        const remove = partyContactMechId => request("apps/my/User/ContactInfo/removeContactInfo",
+            {...scope, partyContactMechId}, "post")
+        const stale = remove("SPEC_MAR_OLD")
+        const foreign = remove("SPEC_MAR_EMAIL_OTHER")
+        const before = one(entity, {partyContactMechId: "SPEC_MAR_RETURN"})
+        const ended = remove("SPEC_MAR_RETURN")
+        return {form, stale, foreign, before, ended, after: one(entity, {partyContactMechId: "SPEC_MAR_RETURN"}),
+            historical: one(entity, {partyContactMechId: "SPEC_MAR_OLD"}), other: one(entity, {partyContactMechId: "SPEC_MAR_EMAIL_OTHER"})}
+    },
+    then(r) {
+        r.form.errors == ""
+        r.form.output.includes("SPEC_MAR_RETURN")
+        r.stale.errors.includes("not yours")
+        r.foreign.errors.includes("not yours")
+        r.before.thruDate == null
+        r.ended.errors == ""
+        r.after.thruDate != null
+        Number(r.historical.thruDate) == 1000
+        r.other.thruDate == null
     }
 })
 
