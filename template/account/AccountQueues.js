@@ -38,12 +38,10 @@ const queueLinks = (list, activeId) =>
         {cacheName: list.cacheName}
     )
 
-// Receivable: from one of our organizations; Payable: to one of ours (the screen's actions set the same role fields)
+// A credit retains the book of the original invoice even though its parties are reversed.
 function invoiceBase(find, p) {
     const type = String(p.invoiceType ?? "").toLowerCase()
-    if (type === "receivable") return find.condition("fromRoleTypeId", "OrgInternal")
-    if (type === "payable") return find.condition("toRoleTypeId", "OrgInternal")
-    return find
+    return ["receivable", "payable"].includes(type) ? find.condition("direction", type) : find
 }
 
 // The invoices with an open hold, in SQL (INV is InvoiceFindView's Invoice): a constant fragment, nothing from the request
@@ -55,6 +53,8 @@ function invoiceCondition(parameters) {
     const unpaid = cf.makeCondition("unpaidTotal", "greater", 0)
     const parts = []
     if (p.onlyUnpaid === "true") parts.push(unpaid)
+    if ((p.onlyUnpaid === "true" || p.onlyOverdue === "true") && p.invoiceTypeEnumId !== "InvoiceCreditMemo")
+        parts.push(cf.makeCondition("invoiceTypeEnumId", "not-equals", "InvoiceCreditMemo"))
     if (p.onlyOverdue === "true") parts.push(unpaid, cf.makeCondition("dueDate", "less", now))
     if (p.dueSoon === "true") parts.push(unpaid, cf.makeCondition("dueDate", "less", new Date(Number(now) + 7 * DAY)))
     if (p.onlyHeld === "true") parts.push(cf.makeConditionWhere(HELD_SQL))
@@ -95,7 +95,7 @@ const receiptFind = () =>
     })
 
 const invoice = {
-    entity: "mantle.account.invoice.InvoiceFindView",
+    entity: "mantle.account.invoice.InvoiceOrgFindView",
     cacheName: "FindInvoice",
     skipFields: "fromRoleTypeId,toRoleTypeId",
     select: "invoiceId",

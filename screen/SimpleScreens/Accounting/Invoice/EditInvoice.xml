@@ -24,6 +24,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Invoice" default-menu-index="1">
 
     <parameter name="invoiceId" required="true"/>
+    <parameter name="invoiceOrganizationId"/>
     <parameter name="peek"/>
     <parameter name="settlePreviewId"/>
 
@@ -230,7 +231,7 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->
         <set field="compact" from="peek === 'true'"/>
-        <service-call name="mantle.account.InvoiceServices.get#InvoiceDisplayInfo" in-map="{invoiceId:invoiceId}" out-map="context"/>
+        <service-call name="mantle.account.InvoiceServices.get#InvoiceDisplayInfo" in-map="{invoiceId, activeOrgId:activeOrgId || invoiceOrganizationId}" out-map="context"/>
         <if condition="invoice == null"><return error="true" message="Invoice ${invoiceId} not found"/></if>
         <set field="statusId" from="invoice?.statusId"/>
         <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true"/>

@@ -75,7 +75,8 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="partStatusId" operator="in" value="OrderPlaced,OrderProcessing,OrderApproved,OrderSent,OrderCompleted"/>
             <select-field field-name="currencyUomId,orderCount,partTotal"/>
         </entity-find>
-        <entity-find entity-name="mantle.account.invoice.InvoiceSummary" list="invoicesTotalList">
+        <entity-find entity-name="mantle.account.invoice.InvoiceOrgSummary" list="invoicesTotalList">
+            <econdition field-name="direction" value="receivable"/>
             <econdition field-name="toPartyId" from="partyId"/>
             <econdition field-name="statusId" operator="in" value="InvoiceInProcess,InvoiceFinalized,InvoiceSent,InvoiceAcked,InvoicePmtRecvd"/>
             <select-field field-name="currencyUomId,invoiceCount,grandTotal,unpaidTotal"/>
@@ -91,7 +92,8 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="partStatusId" value="OrderCompleted"/>
             <select-field field-name="currencyUomId,orderCount,partTotal"/>
         </entity-find>
-        <entity-find entity-name="mantle.account.invoice.InvoiceSummary" list="invoicesBookedList">
+        <entity-find entity-name="mantle.account.invoice.InvoiceOrgSummary" list="invoicesBookedList">
+            <econdition field-name="direction" value="receivable"/>
             <econdition field-name="toPartyId" from="partyId"/>
             <econdition field-name="statusId" operator="in" value="InvoiceFinalized,InvoiceSent,InvoiceAcked,InvoicePmtRecvd"/>
             <select-field field-name="currencyUomId,invoiceCount,grandTotal,unpaidTotal"/>
@@ -109,7 +111,8 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="partStatusId" operator="in" value="OrderPlaced,OrderProcessing,OrderApproved,OrderSent,OrderCompleted"/>
             <select-field field-name="currencyUomId,orderCount,partTotal"/>
         </entity-find>
-        <entity-find entity-name="mantle.account.invoice.InvoiceSummary" list="supInvoicesTotalList">
+        <entity-find entity-name="mantle.account.invoice.InvoiceOrgSummary" list="supInvoicesTotalList">
+            <econdition field-name="direction" value="payable"/>
             <econdition field-name="fromPartyId" from="partyId"/>
             <econdition field-name="statusId" operator="in" value="InvoiceIncoming,InvoiceReceived,InvoiceApproved,InvoicePmtSent"/>
             <select-field field-name="currencyUomId,invoiceCount,grandTotal,unpaidTotal"/>
@@ -125,7 +128,8 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="partStatusId" value="OrderCompleted"/>
             <select-field field-name="currencyUomId,orderCount,partTotal"/>
         </entity-find>
-        <entity-find entity-name="mantle.account.invoice.InvoiceSummary" list="supInvoicesBookedList">
+        <entity-find entity-name="mantle.account.invoice.InvoiceOrgSummary" list="supInvoicesBookedList">
+            <econdition field-name="direction" value="payable"/>
             <econdition field-name="fromPartyId" from="partyId"/>
             <econdition field-name="statusId" operator="in" value="InvoiceApproved,InvoicePmtSent"/>
             <select-field field-name="currencyUomId,invoiceCount,grandTotal,unpaidTotal"/>
@@ -290,7 +294,8 @@ along with this software (see the LICENSE.md file). If not, see
 
         <container-box id="UnpaidReceivablesBox" type="success"><box-header title="Unpaid Receivables"/><box-body-nopad>
             <form-list name="UnpaidInvoiceList" list="invoiceList" skip-form="true" show-csv-button="true">
-                <entity-find entity-name="mantle.account.invoice.Invoice" list="invoiceList">
+                <entity-find entity-name="mantle.account.invoice.InvoiceAndOrganization" list="invoiceList">
+                    <econdition field-name="direction" value="receivable"/>
                     <econdition field-name="toPartyId" from="partyId"/>
                     <econdition field-name="statusId" operator="in" value="InvoiceInProcess,InvoiceFinalized,InvoiceSent,InvoiceAcked,InvoicePmtRecvd"/>
                     <econdition field-name="unpaidTotal" operator="not-equals" from="0.0"/>
@@ -379,7 +384,8 @@ along with this software (see the LICENSE.md file). If not, see
 
         <container-box id="UnpaidPayablesBox" type="info"><box-header title="Unpaid Payables"/><box-body-nopad>
             <form-list name="UnpaidPayablesList" list="invoiceList" skip-form="true" show-csv-button="true">
-                <entity-find entity-name="mantle.account.invoice.Invoice" list="invoiceList">
+                <entity-find entity-name="mantle.account.invoice.InvoiceAndOrganization" list="invoiceList">
+                    <econdition field-name="direction" value="payable"/>
                     <econdition field-name="fromPartyId" from="partyId"/>
                     <econdition field-name="statusId" operator="in" value="InvoiceIncoming,InvoiceReceived,InvoiceApproved,InvoicePmtSent"/>
                     <econdition field-name="unpaidTotal" operator="not-equals" from="0.0"/>
@@ -468,7 +474,8 @@ along with this software (see the LICENSE.md file). If not, see
 
         <container-box id="PaidReceivablesBox" type="success"><box-header title="Recent Paid Receivables"/><box-body-nopad>
             <form-list name="PaidInvoiceList" list="invoiceList" skip-form="true">
-                <entity-find entity-name="mantle.account.invoice.Invoice" list="invoiceList" limit="20">
+                <entity-find entity-name="mantle.account.invoice.InvoiceAndOrganization" list="invoiceList" limit="20">
+                    <econdition field-name="direction" value="receivable"/>
                     <econdition field-name="toPartyId" from="partyId"/>
                     <econdition field-name="statusId" operator="in" value="InvoiceInProcess,InvoiceFinalized,InvoiceSent,InvoiceAcked,InvoicePmtRecvd"/>
                     <econdition field-name="unpaidTotal" from="0.0"/>
@@ -494,7 +501,8 @@ along with this software (see the LICENSE.md file). If not, see
         </box-body-nopad></container-box>
         <container-box id="PaidPayablesBox" type="info"><box-header title="Recent Paid Payables"/><box-body-nopad>
             <form-list name="PaidPayablesList" list="invoiceList" skip-form="true">
-                <entity-find entity-name="mantle.account.invoice.Invoice" list="invoiceList" limit="20">
+                <entity-find entity-name="mantle.account.invoice.InvoiceAndOrganization" list="invoiceList" limit="20">
+                    <econdition field-name="direction" value="payable"/>
                     <econdition field-name="fromPartyId" from="partyId"/>
                     <econdition field-name="statusId" operator="in" value="InvoiceIncoming,InvoiceReceived,InvoiceApproved,InvoicePmtSent"/>
                     <econdition field-name="unpaidTotal" from="0.0"/>

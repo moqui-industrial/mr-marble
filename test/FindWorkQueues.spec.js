@@ -74,7 +74,7 @@ const INVOICES = {
     unpaid: ["SPEC_FWQ_INV_UNPAID", SELLER, CUSTOMER, "InvoiceFinalized", 10, 10, 30],
     overdue: ["SPEC_FWQ_INV_LATE", SELLER, CUSTOMER, "InvoiceSent", 10, 10, -5],
     paid: ["SPEC_FWQ_INV_PAID", SELLER, CUSTOMER, "InvoiceFinalized", 10, 0, -5],
-    credit: ["SPEC_FWQ_INV_CREDIT", CUSTOMER, SELLER, "InvoiceApproved", 5, 5, 30, "InvoiceCreditMemo"],
+    credit: ["SPEC_FWQ_INV_CREDIT", CUSTOMER, SELLER, "InvoiceFinalized", 5, 5, 30, "InvoiceCreditMemo"],
     billIn: ["SPEC_FWQ_BILL_IN", SUPPLIER, SELLER, "InvoiceIncoming", 10, 10, 30],
     billReceived: ["SPEC_FWQ_BILL_RCV", SUPPLIER, SELLER, "InvoiceReceived", 10, 10, 30],
     billHeld: ["SPEC_FWQ_BILL_HELD", SUPPLIER, SELLER, "InvoiceApproved", 10, 10, 30],
@@ -162,12 +162,13 @@ spec({
             fromDate: 0
         })
         for (const [invoiceId, fromPartyId, toPartyId, statusId, total, unpaid, dueDays, type] of Object.values(INVOICES)) {
+            const received = ["InvoiceReceived", "InvoiceApproved"].includes(statusId)
             make("mantle.account.invoice.Invoice", {
                 invoiceId,
                 invoiceTypeEnumId: type || "InvoiceSales",
                 fromPartyId,
                 toPartyId,
-                statusId,
+                statusId: received ? "InvoiceFinalized" : statusId,
                 invoiceDate: at(-10),
                 dueDate: at(dueDays),
                 currencyUomId: "USD",
@@ -175,6 +176,8 @@ spec({
                 appliedPaymentsTotal: total - unpaid,
                 unpaidTotal: unpaid
             })
+            if (received) sys(() => ec.resource.script("component://mr-mantle/service/mantle/account/InvoiceOrganizations.js")
+                .restore({invoiceId, direction: "payable", statusId}))
         }
         make("mantle.account.invoice.InvoiceItem", {
             invoiceId: INVOICES.longDraft[0],
