@@ -123,8 +123,10 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find-one entity-name="moqui.security.UserGroupMember" value-field="memberRow" auto-field-map="false">
             <field-map field-name="userGroupMemberId"/></entity-find-one>
         <if condition="memberRow == null"><return error="true" message="RECORD_UNAVAILABLE: No such membership"/></if>
-        <script>membershipRevision = String(memberRow.lastUpdatedStamp instanceof Date ? memberRow.lastUpdatedStamp.getTime()
-                : /^-?\d+$/.test(String(memberRow.lastUpdatedStamp)) ? Number(memberRow.lastUpdatedStamp) : Date.parse(String(memberRow.lastUpdatedStamp)))</script>
+        <!-- the revision the form showed, so a membership changed since the page loaded is refused (STALE_REVISION) -->
+        <if condition="!memberRevision"><return error="true" message="STALE_REVISION: Reload the memberships before removing one"/></if>
+        <script>membershipRevision = String(memberRevision instanceof Date ? memberRevision.getTime()
+                : /^-?\d+$/.test(String(memberRevision)) ? Number(memberRevision) : Date.parse(String(memberRevision)))</script>
         <service-call name="org.moqui.admin.AccessServices.end#Membership" out-map="membership"
                 in-map="{userGroupId:userGroupId, userId:userId, userGroupMemberId:memberRow.userGroupMemberId, expectedRevision:membershipRevision,
                     reason:'Removed on Edit Party'}"/>
@@ -727,6 +729,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="userId"><default-field><hidden/></default-field></field>
                         <field name="userGroupMemberId"><default-field><hidden/></default-field></field>
+                        <field name="memberRevision" from="lastUpdatedStamp"><default-field><hidden/></default-field></field>
                         <field name="userGroupId"><default-field title="Group">
                             <display-entity entity-name="moqui.security.UserGroup"/>
                         </default-field></field>
