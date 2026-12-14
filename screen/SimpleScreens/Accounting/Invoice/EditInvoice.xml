@@ -937,10 +937,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.record.RecordContent" list="contentList">
                     <econdition field-name="recordEntityName" value="mantle.account.invoice.Invoice"/>
                     <econdition field-name="recordId" from="invoiceId"/><date-filter/>
-                    <econditions combine="or">
-                        <econdition field-name="importedEvidenceStatus" operator="is-null"/>
-                        <econdition field-name="importedEvidenceStatus" value="verified"/>
-                    </econditions>
                     <order-by field-name="-contentDate"/></entity-find>
             </actions><widgets>
                 <container-box id="FilesBox" initial="closed"><box-header title="Files ${contentList.length}"/><box-toolbar>
@@ -965,8 +961,10 @@ along with this software (see the LICENSE.md file). If not, see
                         <entity-find-one entity-name="moqui.basic.Enumeration" value-field="contentTypeEnum">
                             <field-map field-name="enumId" from="content.contentTypeEnumId"/></entity-find-one>
                     </actions><widgets><container>
-                        <container><label text="${contentTypeEnum?.description||'No Type'}" type="strong"/></container>
-                        <link url="downloadContent" condition="content.contentLocation"
+                        <container><label text="${contentTypeEnum?.description||'No Type'}" type="strong"/>
+                            <label text=" (imported, ${content.importedEvidenceStatus === 'unverified' ? 'not verified' : content.importedEvidenceStatus === 'mismatch' ? 'differs from the original' : 'file missing'})"
+                                    condition="content.importedEvidenceStatus &amp;&amp; content.importedEvidenceStatus !== 'verified'"/></container>
+                        <link url="downloadContent" condition="content.contentLocation &amp;&amp; !['missing', 'mismatch'].includes(content.importedEvidenceStatus)"
                                 parameter-map="{invoiceId:invoiceId, invoiceContentId:content.recordContentId, organizationPartyId:organizationPartyId}"
                                 text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
                         <container-dialog id="UpdateContentContainer" button-text="Edit Content" condition="content.isImmutable != 'Y' &amp;&amp; !content.contentUseId &amp;&amp; !content.importedEvidenceStatus &amp;&amp; !isClaimReceipt">

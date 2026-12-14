@@ -108,7 +108,8 @@ function content(kind, entity, parentField, parentId, childKeys) {
     const row = Array.from(query.list()).find(found =>
         Object.entries(conditions).every(([field, value]) => sameKey(found[field], value))
     )
-    if (!row || (row.importedEvidenceStatus && row.importedEvidenceStatus !== "verified"))
+    // an imported file is served as observed while unverified; one missing or differing from its original is not
+    if (!row || ["missing", "mismatch"].includes(row.importedEvidenceStatus))
         refused("CONTENT_UNAVAILABLE", "The content is not the record's")
     return row
 }
