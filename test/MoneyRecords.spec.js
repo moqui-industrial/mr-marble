@@ -475,6 +475,32 @@ feature("Edit Invoice shows the header band, the status bar's move and the actio
         output.includes("Files 0")
         // the invoice's posting, in its collapsed box
         output.includes("GL transactions 1")
+        // a payment recorded here names the side it is made in
+        RegExp('<form[^>]*RecordPaymentForm(?:(?!</form>)[^])*name="direction"[^>]*value="receivable"').test(output)
+    }
+})
+
+feature("a line's default account is the mapping of the date it posts on, or of the invoice's", {
+    when() {
+        const productId = "SPEC_MNY_DATED", productCategoryId = "SPEC_MNY_DATED_CAT"
+        const at = days => Number(ec.user.nowTimestamp) + days * 86400000
+        const make = (entity, values) => ec.entity.makeValue("mantle." + entity).setAll(values).createOrUpdate()
+        make("product.Product", {productId, productTypeEnumId: "PtAsset", productName: "Spec dated"})
+        make("product.category.ProductCategory", {productCategoryId, categoryName: "Spec dated"})
+        make("product.category.ProductCategoryMember", {productCategoryId, productId, fromDate: new Date(at(-2))})
+        make("ledger.config.ItemTypeGlAccount", {itemTypeEnumId: "ItemProduct", organizationPartyId: f.org, direction: "O",
+            glAccountId: "411000000"})
+        make("ledger.config.ProductCategoryGlAccount", {productCategoryId, organizationPartyId: f.org,
+            glAccountTypeEnumId: "GatSales", glAccountId: "412000000"})
+        const shown = dates => render(arUser, "Invoice/EditInvoice/getItemTypeGlAccount",
+            {itemTypeEnumId: "ItemProduct", productId, organizationPartyId: f.org, direction: "O", ...dates}).output
+        const names = Object.fromEntries(["411000000", "412000000"].map(glAccountId => [glAccountId,
+            settle().lib.one("mantle.ledger.account.GlAccount", {glAccountId}).accountName]))
+        return {names, invoice: shown({defaultDate: String(at(-5))}), line: shown({defaultDate: String(at(-5)), asOfDate: String(at(-1))})}
+    },
+    then({names, invoice, line}) {
+        invoice.includes(names["411000000"])
+        line.includes(names["412000000"])
     }
 })
 

@@ -162,12 +162,15 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="getItemTypeGlAccount">
         <parameter name="itemTypeEnumId"/><parameter name="productId"/>
         <parameter name="organizationPartyId"/><parameter name="direction"/>
+        <!-- the date the line posts on (its own for an adjustment, else the invoice's), as the posting reads the mapping -->
+        <parameter name="asOfDate"/><parameter name="defaultDate"/>
         <actions>
             <if condition="!itemTypeEnumId || !organizationPartyId || !direction">
                 <script>ec.web.sendTextResponse("No GL Account mapping found")</script><return/></if>
 
             <service-call name="mantle.ledger.InvoiceAutoPostServices.get#InvoiceItemGlAccount" out-map="glAccountOut"
-                    in-map="{organizationPartyId:organizationPartyId, itemTypeEnumId:itemTypeEnumId, productId:productId, direction:direction}"/>
+                    in-map="{organizationPartyId:organizationPartyId, itemTypeEnumId:itemTypeEnumId, productId:productId, direction:direction,
+                        asOfDate:(asOfDate || defaultDate || null)}"/>
             <if condition="glAccountOut.glAccount"><then>
                 <set field="glAccountCodeMask" from="ec.user.getPreference('GlAccountCodeMask')"/>
                 <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
