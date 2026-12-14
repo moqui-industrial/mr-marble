@@ -121,12 +121,12 @@ along with this software (see the LICENSE.md file). If not, see
     </actions><default-response url="."/><error-response url="."/></transition>
     <transition name="updateUserGroupMember"><actions>
         <entity-find-one entity-name="moqui.security.UserGroupMember" value-field="memberRow" auto-field-map="false">
-            <field-map field-name="userGroupId"/><field-map field-name="userId"/><field-map field-name="fromDate"/></entity-find-one>
+            <field-map field-name="userGroupMemberId"/></entity-find-one>
         <if condition="memberRow == null"><return error="true" message="RECORD_UNAVAILABLE: No such membership"/></if>
         <script>membershipRevision = String(memberRow.lastUpdatedStamp instanceof Date ? memberRow.lastUpdatedStamp.getTime()
                 : /^-?\d+$/.test(String(memberRow.lastUpdatedStamp)) ? Number(memberRow.lastUpdatedStamp) : Date.parse(String(memberRow.lastUpdatedStamp)))</script>
         <service-call name="org.moqui.admin.AccessServices.end#Membership" out-map="membership"
-                in-map="{userGroupId:userGroupId, userId:userId, fromDate:memberRow.fromDate, expectedRevision:membershipRevision,
+                in-map="{userGroupId:userGroupId, userId:userId, userGroupMemberId:memberRow.userGroupMemberId, expectedRevision:membershipRevision,
                     reason:'Removed on Edit Party'}"/>
         <if condition="!membership?.applied">
             <return error="true" message="${membership?.reasonCode || 'REFUSED'}: ${membership?.reason || 'The membership was not ended'}"/></if>
@@ -714,8 +714,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <form-list name="GroupsForm" list="userGroupMemberList" transition="updateUserGroupMember" skip-header="true">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="userId"><default-field><hidden/></default-field></field>
-                        <field name="fromDate"><default-field><hidden/></default-field></field>
-                        <field name="thruDate" from="ec.user.nowTimestamp"><default-field><hidden/></default-field></field>
+                        <field name="userGroupMemberId"><default-field><hidden/></default-field></field>
                         <field name="userGroupId"><default-field title="Group">
                             <display-entity entity-name="moqui.security.UserGroup"/>
                         </default-field></field>
