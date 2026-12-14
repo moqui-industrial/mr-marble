@@ -170,10 +170,10 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="{partyId:partyId, noteText:noteText}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="updatePartyNote"><service-call name="mantle.party.PartyServices.update#PartyNote"
-            in-map="{partyId:partyId, noteDate:noteDate, noteText:noteText}"/>
+            in-map="{partyId:partyId, communicationEventId:communicationEventId, noteText:noteText}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="deletePartyNote"><service-call name="mantle.party.PartyServices.delete#PartyNote"
-            in-map="{partyId:partyId, noteDate:noteDate}"/>
+            in-map="{partyId:partyId, communicationEventId:communicationEventId}"/>
         <default-response url="."/><error-response url="."/></transition>
 
     <transition name="createContent"><service-call name="mantle.party.PartyServices.create#PartyContent"/>
@@ -951,8 +951,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- ========== Right Column ========== -->
 
             <section name="NotesSection" condition="!compact"><actions>
-                <entity-find entity-name="mantle.party.PartyNote" list="partyNoteList">
-                    <econdition field-name="partyId"/><order-by field-name="-noteDate"/></entity-find>
+                <set field="partyNoteList" from="ec.resource.script('component://mr-mantle/service/mantle/party/PartyNotes.js').visibleNotes(partyId)"/>
             </actions><widgets>
                 <container-box id="NotesBox" initial="closed"><box-header title="Notes ${partyNoteList?.length ?? 0}"/><box-toolbar>
                     <container-dialog id="NewNoteDialog" button-text="Add Note">
@@ -972,17 +971,17 @@ along with this software (see the LICENSE.md file). If not, see
                         <set field="noteByWhen" from="ec.l10n.format(partyNote.noteDate, 'yyyy-MM-dd HH:mm')"/>
                     </actions><widgets>
                         <label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}" type="strong"/>
-                        <section name="UpdateNoteSection" condition="partyNote.userId == ec.user.userId || ec.user.hasPermission('RECORD_NOTE_ADMIN')"><widgets>
+                        <section name="UpdateNoteSection" condition="partyNote.canEdit"><widgets>
                             <container-dialog id="UpdateNoteContainer" button-text="Edit Note">
                                 <form-single name="UpdateNoteForm" transition="updatePartyNote" map="partyNote">
                                     <field name="partyId"><default-field><hidden/></default-field></field>
-                                    <field name="noteDate"><default-field><hidden/></default-field></field>
+                                    <field name="communicationEventId"><default-field><hidden/></default-field></field>
                                     <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
                                     <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
                                 </form-single>
                             </container-dialog>
                             <link url="deletePartyNote" text="Delete Note" btn-type="danger" confirmation="Delete this note?"
-                                    parameter-map="{partyId:partyNote.partyId, noteDate:partyNote.noteDate}"/>
+                                    parameter-map="{partyId:partyNote.partyId, communicationEventId:partyNote.communicationEventId}"/>
                         </widgets></section>
                         <label text="${partyNote.noteText}" type="p"/>
                     </widgets></section-iterate>

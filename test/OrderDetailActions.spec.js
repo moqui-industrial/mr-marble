@@ -15,7 +15,8 @@ const SUPPLIER = "ZiddlemanInc"
 const ORDER = "SPEC_ODA_SO"
 const DRAFT = "SPEC_ODA_DRAFT"
 // the key of a note as the html render's Delete Note link posts it (the hold feature's render, read by the notes feature)
-let renderedNoteDate = null
+let renderedNoteId = null
+const storedOrderNote = () => sys(() => ec.resource.script("component://mr-mantle/service/mantle/order/OrderNotes.js").list(ORDER)[0])
 
 function sys(run) {
     const wasDisabled = ec.artifactExecution.disableAuthz()
@@ -134,10 +135,10 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
             output: String(render.output || "")
         }
         ec.message.clearAll()
-        // the noteDate input of the Delete Note link's form
+        // the communicationEventId input of the Delete Note link's form
         const deleteForm = (/<form\b[^>]*action="[^"]*\/deleteNote"[^>]*>([\s\S]*?)<\/form>/.exec(page.output) || [])[1] || ""
-        const noteInput = (/<input\b[^>]*name="noteDate"[^>]*>/.exec(deleteForm) || [])[0] || ""
-        renderedNoteDate = (/\bvalue="([^"]*)"/.exec(noteInput) || [])[1] || null
+        const noteInput = (/<input\b[^>]*name="communicationEventId"[^>]*>/.exec(deleteForm) || [])[0] || ""
+        renderedNoteId = (/\bvalue="([^"]*)"/.exec(noteInput) || [])[1] || null
         const release = post(base + "releaseHold", {
             orderId: ORDER,
             orderHoldReasonId: reason?.orderHoldReasonId,
@@ -316,23 +317,23 @@ feature("a note is added, changed and deleted, and a part's party added and remo
     when() {
         const base = "apps/marble/Order/OrderDetail/"
         // the note the hold feature added, by the key its rendered Delete Note link posts
-        const note = one("mantle.order.OrderNote", {orderId: ORDER})
-        const noteDate = renderedNoteDate
+        const note = storedOrderNote()
+        const communicationEventId = renderedNoteId
         const empty = post(base + "createNote", {orderId: ORDER, noteText: " "})
-        const changed = post(base + "updateNote", {orderId: ORDER, noteDate, noteText: "ODASPEC note changed"})
-        const afterChange = one("mantle.order.OrderNote", {orderId: ORDER})?.noteText
-        const deleted = post(base + "deleteNote", {orderId: ORDER, noteDate})
+        const changed = post(base + "updateNote", {orderId: ORDER, communicationEventId, noteText: "ODASPEC note changed"})
+        const afterChange = storedOrderNote()?.noteText
+        const deleted = post(base + "deleteNote", {orderId: ORDER, communicationEventId})
         const key = {orderId: DRAFT, orderPartSeqId: "01", partyId: SUPPLIER, roleTypeId: "CustomerShipFrom"}
         const partyAdded = post(base + "createOrderPartParty", key)
         const partyRow = one("mantle.order.OrderPartParty", key)
         const partyRemoved = post(base + "deleteOrderPartParty", key)
-        return {noteDate, note, empty, changed, afterChange, deleted, partyAdded, partyRow, partyRemoved}
+        return {communicationEventId, note, empty, changed, afterChange, deleted, partyAdded, partyRow, partyRemoved}
     },
-    then({noteDate, note, empty, changed, afterChange, deleted, partyAdded, partyRow, partyRemoved}) {
-        noteDate != null && note.noteText == "ODASPEC note" && note.userId == ec.user.userId
+    then({communicationEventId, note, empty, changed, afterChange, deleted, partyAdded, partyRow, partyRemoved}) {
+        communicationEventId != null && note.noteText == "ODASPEC note" && note.userId == ec.user.userId
         empty.errors.includes("NOTE_REQUIRED")
         changed.errors == "" && afterChange == "ODASPEC note changed"
-        deleted.errors == "" && one("mantle.order.OrderNote", {orderId: ORDER}) == null
+        deleted.errors == "" && storedOrderNote() == null
         partyAdded.errors == "" && partyRow != null
         partyRemoved.errors == "" &&
             one("mantle.order.OrderPartParty", {orderId: DRAFT, orderPartSeqId: "01", partyId: SUPPLIER}) == null

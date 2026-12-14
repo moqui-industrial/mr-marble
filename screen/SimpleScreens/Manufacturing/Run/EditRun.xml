@@ -52,8 +52,11 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="cloneWorkEffort"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"/>
         <default-response url="."/></transition>
 
-    <transition name="createNote"><service-call name="create#mantle.work.effort.WorkEffortNote"/><default-response url="."/></transition>
-    <transition name="updateNote"><service-call name="update#mantle.work.effort.WorkEffortNote"/><default-response url="."/></transition>
+    <transition name="createNote"><service-call name="mantle.party.CommunicationServices.log#RecordNote"
+            in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, body:noteText}"/><default-response url="."/></transition>
+    <transition name="updateNote"><service-call name="mantle.party.CommunicationServices.update#RecordNote"
+            in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, communicationEventId:communicationEventId, body:noteText}"/>
+        <default-response url="."/></transition>
 
     <!-- a run's equipment and people, of either kind, through Mantle (store#ProductionEquipment, store#ProductionParty:
         PRODUCTION_PLAN, or PRODUCTION_SUPERVISE for people; the run's organization, an open run, its revision, the equipment's
@@ -187,8 +190,12 @@ along with this software (see the LICENSE.md file). If not, see
                 <section-include name="StatusChangeAndHistorySection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>
 
                 <section name="NotesSection"><actions>
-                    <entity-find entity-name="mantle.work.effort.WorkEffortNote" list="noteList">
-                        <econdition field-name="workEffortId"/><order-by field-name="-noteDate"/></entity-find>
+                    <script>
+                    const notes = ec.resource.script('component://mr-mantle/service/mantle/record/RecordNotes.js')
+                    const visible = ec.service.sync().name('mantle.party.CommunicationServices.get#RecordLinkInfo')
+                            .parameters({recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, checkOnly:true}).call()?.recordVisible
+                    noteList = visible ? notes.visibleList('mantle.work.effort.WorkEffort', workEffortId).map(row => ({workEffortId, ...notes.legacy(row)})) : []
+                </script>
                 </actions><widgets>
                     <container-box id="RunNotes"><box-header title="Notes"/><box-toolbar>
                         <container-dialog id="NewNoteDialog" button-text="Add Note">
@@ -213,7 +220,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     <container-dialog id="UpdateNoteContainer" button-text="Edit">
                                         <form-single name="UpdateNoteForm" transition="updateNote" map="note">
                                             <field name="workEffortId"><default-field><hidden/></default-field></field>
-                                            <field name="noteDate"><default-field><hidden/></default-field></field>
+                                            <field name="communicationEventId"><default-field><hidden/></default-field></field>
                                             <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
                                             <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
                                         </form-single>

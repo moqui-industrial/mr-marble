@@ -122,7 +122,23 @@ spec({
             description: "theirs"
         })
         // a staff remark on the user's own request, as a service writes one
-        make("mantle.request.RequestNote", {requestId: ids.myRequest, noteDate: 0, noteText: STAFF_NOTE})
+        for (const [id, audienceEnumId, body] of [
+            ["SPEC_STAFF_NOTE", "RecInternal", STAFF_NOTE],
+            ["SPEC_EXT_COMMENT", "RecExternal", "Spec visible response"],
+            ["SPEC_EXT_OTHER", "RecExternal", "Spec addressed elsewhere"]
+        ]) {
+            make("mantle.party.communication.CommunicationEvent", {
+                communicationEventId: id,
+                communicationEventTypeId: "Comment",
+                fromPartyId: OTHER,
+                toPartyId: id === "SPEC_EXT_OTHER" ? OTHER : ME,
+                statusId: "CeSent",
+                entryDate: 0,
+                audienceEnumId,
+                body
+            })
+            make("mantle.request.RequestCommEvent", {requestId: ids.myRequest, communicationEventId: id})
+        }
     },
     cleanup() {
         signIn("john.doe")
@@ -266,6 +282,8 @@ feature("the user's own request page shows no staff note", {
         page.status < 400
         page.output.includes(ids.myRequest)
         !page.output.includes(STAFF_NOTE)
+        page.output.includes("Spec visible response")
+        !page.output.includes("Spec addressed elsewhere")
     }
 })
 

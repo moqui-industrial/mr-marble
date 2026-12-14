@@ -329,7 +329,7 @@ feature("Find Customer's create names a likely duplicate first; Edit Party's not
         const afterDuplicate = named()
         const anyway = create({createAnyway: "Y"})
         const note = render(users.sales, "Party/EditParty/createPartyNote", {partyId: existing, noteText: "Spec note"})
-        const notes = rows("mantle.party.PartyNote", {partyId: existing})
+        const notes = ec.resource.script("component://mr-mantle/service/mantle/record/RecordNotes.js").list("mantle.party.Party", existing)
         const roleRemoved = render(users.sales, "Customer/EditCustomer/deletePartyRole", {
             partyId: existing,
             roleTypeId: "Customer"
@@ -353,7 +353,7 @@ feature("Find Customer's create names a likely duplicate first; Edit Party's not
         afterDuplicate == 1
         anyway.errors == ""
         afterAnyway == 2
-        note.errors == "" && notes.length == 1 && notes[0].userId == users.sales
+        note.errors == "" && notes.length == 1 && notes[0].noteUserId == users.sales
         roleRemoved.errors == ""
         roles.join(",") == "Supplier"
     }

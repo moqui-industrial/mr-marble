@@ -34,9 +34,14 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
-    <transition name="addComment"><service-call name="mantle.request.RequestServices.add#RequestComment"/>
+    <transition name="addComment">
+        <actions><set field="communicationEventId" from="ec.resource.script('component://mr-marble/template/party/RequestThread.js').post(requestId, subject, body)"/></actions>
         <default-response url="."/></transition>
-    <transition name="deleteComment"><service-call name="mantle.request.RequestServices.delete#RequestComment"/>
+    <transition name="deleteComment">
+        <actions>
+            <set field="requestMessage" from="ec.resource.script('component://mr-marble/template/party/RequestThread.js').get(requestId, communicationEventId)"/>
+            <service-call name="mantle.request.RequestServices.delete#RequestComment" in-map="{requestId:requestId, communicationEventId:communicationEventId}"/>
+        </actions>
         <default-response url="."/></transition>
 
     <!-- a request's content is changed and read only as content of this request, never another's, nor moved to this one -->
@@ -82,9 +87,6 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find entity-name="mantle.request.RequestParty" list="assignToRpList">
             <date-filter/><econdition field-name="requestId"/><econdition field-name="roleTypeId" value="Assignee"/></entity-find>
         <set field="assignToRp" from="assignToRpList?.[0]"/>
-
-        <!-- No RequestNote here: a note is staff's (a service's remark such as "Sender not verified", or a staff screen's),
-            and a party to the request reads the comments (plans/Data-Model-Review.md, fault S2) -->
     </actions>
     <widgets>
         <context record-entity="mantle.request.Request" record-id="${requestId}" title="Request ${requestId}${request?.requestName ? ': ' + request.requestName : ''}"/>

@@ -45,7 +45,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="createFacilityNote"><service-call name="mantle.facility.FacilityServices.create#FacilityNote"/>
         <default-response url="."/></transition>
-    <transition name="updateFacilityNote"><service-call name="update#mantle.facility.FacilityNote"/>
+    <transition name="updateFacilityNote"><service-call name="mantle.party.CommunicationServices.update#RecordNote"
+            in-map="{recordEntityName:'mantle.facility.Facility', recordId:facilityId, communicationEventId:communicationEventId, body:noteText}"/>
         <default-response url="."/></transition>
 
     <transition name="createFacilityBoxType"><service-call name="create#mantle.facility.FacilityBoxType"/>
@@ -236,8 +237,12 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <section name="NotesSection"><actions>
-                <entity-find entity-name="mantle.facility.FacilityNote" list="facilityNoteList">
-                    <econdition field-name="facilityId"/><order-by field-name="-noteDate"/></entity-find>
+                <script>
+                    const notes = ec.resource.script('component://mr-mantle/service/mantle/record/RecordNotes.js')
+                    const visible = ec.service.sync().name('mantle.party.CommunicationServices.get#RecordLinkInfo')
+                            .parameters({recordEntityName:'mantle.facility.Facility', recordId:facilityId, checkOnly:true}).call()?.recordVisible
+                    facilityNoteList = visible ? notes.visibleList('mantle.facility.Facility', facilityId).map(row => ({facilityId, ...notes.legacy(row)})) : []
+                </script>
             </actions><widgets>
                 <container-box id="FacilityNotesBox" initial="closed"><box-header title="Notes (${facilityNoteList.length})"/><box-toolbar>
                     <container-dialog id="NewNoteDialog" button-text="Add Note">
@@ -261,7 +266,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <container-dialog id="UpdateNoteContainer" button-text="Edit Note">
                                 <form-single name="UpdateNoteForm" transition="updateFacilityNote" map="facilityNote">
                                     <field name="facilityId"><default-field><hidden/></default-field></field>
-                                    <field name="noteDate"><default-field><hidden/></default-field></field>
+                                    <field name="communicationEventId"><default-field><hidden/></default-field></field>
                                     <field name="noteText"><default-field title="Note">
                                         <text-area cols="60" rows="6"/></default-field></field>
                                     <field name="submitButton"><default-field title="Update">

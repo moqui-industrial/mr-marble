@@ -33,15 +33,11 @@ spec({
         make("mantle.party.Person", {partyId: PLAIN, firstName: "Spec", lastName: "Plain"})
         make("moqui.security.UserAccount", {userId: PLAIN, username: "spec.rss.plain", partyId: PLAIN,
             currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394", passwordHashType: "SHA"})
-        make("mantle.request.Request", {requestId: REQUEST, requestTypeEnumId: "RqtMaintenance", statusId: "ReqSubmitted",
+        make("mantle.request.Request", {requestId: REQUEST, organizationPartyId: "ORG_ZIZI_RETAIL", requestTypeEnumId: "RqtMaintenance", statusId: "ReqSubmitted",
             requestName: "SPECRSS pump leak"})
-        make("mantle.request.RequestParty", {requestId: REQUEST, partyId: "ORG_ZIZI_RETAIL", roleTypeId: "OrgInternal",
-            fromDate: ec.user.nowTimestamp})
         // a confidential HR case of the organization (the finding's own scenario), and a maintenance work order
         make("mantle.request.Request", {requestId: HR_CASE, requestTypeEnumId: "RqtHrCase", statusId: "ReqSubmitted",
             requestName: "SPECRSS harassment complaint"})
-        make("mantle.request.RequestParty", {requestId: HR_CASE, partyId: "ORG_ZIZI_RETAIL", roleTypeId: "OrgInternal",
-            fromDate: ec.user.nowTimestamp})
         make("mantle.work.effort.WorkEffort", {workEffortId: WORK_ORDER, workEffortTypeEnumId: "WetTask", statusId: "WeApproved",
             workEffortName: "SPECRSS boiler repair"})
         make("mantle.work.maintenance.MaintenanceWorkOrder", {workEffortId: WORK_ORDER})
