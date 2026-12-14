@@ -235,9 +235,10 @@ along with this software (see the LICENSE.md file). If not, see
 
         <container-box><box-header title="Payments where Applied different from GL Amount"/><box-body-nopad>
             <form-list name="PaymentVsGlList" list="paymentGlList" skip-form="true">
-                <entity-find entity-name="mantle.account.payment.PaymentGlImpactSummary" list="paymentGlList" use-clone="true">
-                    <econdition field-name="toPartyId" from="organizationPartyId" ignore="invoiceType != 'Receivable'"/>
-                    <econdition field-name="fromPartyId" from="organizationPartyId" ignore="invoiceType != 'Payable'"/>
+                <!-- the organization's own book of each payment: what was applied in it and its own postings (R26) -->
+                <entity-find entity-name="mantle.account.payment.PaymentOrgGlImpactSummary" list="paymentGlList" use-clone="true">
+                    <econdition field-name="organizationPartyId"/>
+                    <econdition field-name="direction" from="String(invoiceType).toLowerCase()"/>
                     <!-- look back just 1 month for these, use lookBackDate to look back full range -->
                     <econdition field-name="effectiveDate" operator="greater-equals" from="shortLookBackDate"/>
                     <econdition field-name="effectiveDate" operator="less-equals" from="asOfDate"/>
