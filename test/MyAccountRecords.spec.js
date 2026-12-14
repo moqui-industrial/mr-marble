@@ -27,7 +27,11 @@ function sys(run) {
     }
 }
 const one = (entity, fields) => sys(() => ec.entity.find(entity).condition(fields).useCache(false).one())
-const make = (entity, values) => sys(() => ec.entity.makeValue(entity).setAll(values).create())
+const make = (entity, values) => sys(() => {
+    if (entity === "mantle.work.effort.WorkEffortParty" || entity === "mantle.work.effort.WorkEffortAssetAssign")
+        return call("create#" + entity, values)
+    return ec.entity.makeValue(entity).setAll(values).create()
+})
 const addContact = values => sys(() => call("create#mantle.party.contact.PartyContactMech", values))
 // a request as the signed-in user, authorization on: status, error text and output
 function request(path, parameters, method) {

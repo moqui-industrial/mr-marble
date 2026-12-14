@@ -64,17 +64,19 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="{workEffortId:workEffortId, assignmentKind:'equipment', assetId:assetId}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="removeAssetAssign"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
-            in-map="{workEffortId:workEffortId, assignmentKind:'equipment', assetId:assetId, fromDate:fromDate, endAssignment:'Y'}"/>
+            in-map="{workEffortId:workEffortId, assignmentKind:'equipment', assetId:assetId, workEffortAssetAssignId:workEffortAssetAssignId, endAssignment:'Y'}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateAssetAssign"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
-            in-map="{workEffortId:workEffortId, assignmentKind:'equipment', assetId:assetId, fromDate:fromDate, comments:comments ?? ''}"/>
+    <transition name="updateAssetAssign"><actions>
+        <if condition="!workEffortAssetAssignId"><return error="true" message="Choose the current equipment assignment"/></if>
+        <service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
+            in-map="{workEffortId:workEffortId, assignmentKind:'equipment', assetId:assetId, workEffortAssetAssignId:workEffortAssetAssignId, comments:comments ?? ''}"/></actions>
         <default-response url="."/><error-response url="."/></transition>
 
     <transition name="addAssignment"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
             in-map="{workEffortId:workEffortId, assignmentKind:'party', partyId:partyId, roleTypeId:roleTypeId || 'Worker'}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="removeAssignment"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
-            in-map="{workEffortId:workEffortId, assignmentKind:'party', partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate,
+            in-map="{workEffortId:workEffortId, assignmentKind:'party', partyId:partyId, roleTypeId:roleTypeId, workEffortPartyId:workEffortPartyId,
                 endAssignment:'Y'}"/>
         <default-response url="."/><error-response url="."/></transition>
 
@@ -306,7 +308,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="statusId"><default-field title="Status"><display text="${currentStatus?.description || ''}"/></default-field></field>
                     <field name="removeButton"><default-field title="">
                         <link url="removeAssignment" text="Remove" parameter-map="{workEffortId:workEffortId, partyId:partyId,
-                            roleTypeId:roleTypeId, fromDate:fromDate}"/></default-field></field>
+                            roleTypeId:roleTypeId, workEffortPartyId:workEffortPartyId}"/></default-field></field>
                 </form-list>
             </box-body>
         </container-box>
@@ -333,8 +335,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <entity-find entity-name="moqui.entity.EntityAuditLog" list="statusHistoryList">
                             <econdition field-name="changedEntityName" value="mantle.work.effort.WorkEffortAssetAssign"/>
                             <econdition field-name="changedFieldName" value="statusId"/>
-                            <econdition field-name="pkPrimaryValue" from="workEffortId"/>
-                            <econdition field-name="pkSecondaryValue" from="assetId"/>
+                            <econdition field-name="pkPrimaryValue" from="workEffortAssetAssignId"/>
                             <order-by field-name="changedDate"/>
                         </entity-find>
                     </actions>
@@ -344,7 +345,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <box-toolbar>
                                 <link url="equipmentDetail" text="Edit Equipment"/>
                                 <link url="removeAssetAssign" text="Remove from Load"
-                                        parameter-map="{workEffortId:workEffortId, assetId:assetId, fromDate:fromDate}"/>
+                                        parameter-map="{workEffortId:workEffortId, assetId:assetId, workEffortAssetAssignId:workEffortAssetAssignId}"/>
                             </box-toolbar>
                             <box-body>
                                 <container-row>
@@ -356,7 +357,7 @@ along with this software (see the LICENSE.md file). If not, see
                                         <form-single name="UpdateAssetAssign" transition="updateAssetAssign" map="assetAssign">
                                             <field name="workEffortId"><default-field><hidden/></default-field></field>
                                             <field name="assetId"><default-field><hidden/></default-field></field>
-                                            <field name="fromDate"><default-field><hidden/></default-field></field>
+                                            <field name="workEffortAssetAssignId"><default-field><hidden/></default-field></field>
 
                                             <field name="comments"><default-field><text-area cols="80" rows="5"/></default-field></field>
                                             <field name="submitButton"><default-field title="Update"><submit/></default-field></field>

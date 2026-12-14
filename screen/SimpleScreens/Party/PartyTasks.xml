@@ -19,9 +19,9 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="partyId" required="true"/>
 
     <!-- a party is put on a task only that the user's organizations' rules admit (SEC-DAT-98) -->
-    <transition name="addUserAssign"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').taskHidden(workEffortId)</expression></condition><service-call name="create#WorkEffortParty" in-map="context"/>
+    <transition name="addUserAssign"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').taskHidden(workEffortId)</expression></condition><service-call name="mantle.work.WorkEffortServices.add#WorkEffortParty" in-map="context"/>
         <default-response url="."/></transition>
-    <transition name="updateUserAssign"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').taskHidden(workEffortId)</expression></condition><service-call name="update#WorkEffortParty" in-map="context"/>
+    <transition name="updateUserAssign"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').taskHidden(workEffortId)</expression></condition><service-call name="mantle.work.WorkEffortServices.update#WorkEffortParty" in-map="context"/>
         <default-response url="."/></transition>
 
     <transition name="editTask"><default-response url="//${appRoot}/Task/TaskSummary"/></transition>
@@ -99,6 +99,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find-one entity-name="moqui.basic.StatusItem" value-field="currentStatus">
                     <field-map field-name="statusId" from="partyStatusId"/></entity-find-one>
             </row-actions>
+            <field name="workEffortPartyId"><default-field><hidden/></default-field></field>
             <field name="partyId"><default-field><hidden/></default-field></field>
 
             <field name="workEffortId"><default-field title="Task"><display text=" "/>

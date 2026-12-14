@@ -33,7 +33,7 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="{assetPoolId:assetPoolId, partyId:partyId, roleTypeId:roleTypeId || null, addOnly:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="deleteAssetPoolParty"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolParty"
-            in-map="{assetPoolId:assetPoolId, partyId:partyId, endNow:true, changeReason:changeReason}"/>
+            in-map="{assetPoolId:assetPoolId, partyId:partyId, assetPoolPartyId:assetPoolPartyId, endNow:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
 
     <!-- an Add is an add (addOnly): a party or store already in the pool is refused by name (MEMBER_EXISTS), never changed -->
@@ -41,7 +41,7 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="{assetPoolId:assetPoolId, productStoreId:productStoreId, addOnly:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="deleteAssetPoolStore"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolStore"
-            in-map="{assetPoolId:assetPoolId, productStoreId:productStoreId, endNow:true, changeReason:changeReason}"/>
+            in-map="{assetPoolId:assetPoolId, productStoreId:productStoreId, assetPoolStoreId:assetPoolStoreId, endNow:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
@@ -91,7 +91,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <form-list name="PartyListForm" list="poolPartyList" skip-form="true">
                     <entity-find entity-name="mantle.product.asset.AssetPoolPartyDetail" list="poolPartyList">
                         <date-filter/><econdition field-name="assetPoolId"/>
-                        <select-field field-name="assetPoolId,partyId,pseudoId,firstName,middleName,lastName,organizationName"/>
+                        <select-field field-name="assetPoolPartyId,assetPoolId,partyId,pseudoId,firstName,middleName,lastName,organizationName"/>
                         <order-by field-name="pseudoId"/>
                     </entity-find>
 
@@ -100,8 +100,9 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="roleDescription"><default-field title="Role">
                         <display/></default-field></field>
                     <field name="removeLink" align="right"><default-field title="">
-                        <container-dialog id="EndPoolParty" button-text="Remove">
+                        <container-dialog id="EndPoolParty_${assetPoolPartyId}" button-text="Remove">
                             <form-single name="EndPoolPartyForm" transition="deleteAssetPoolParty">
+                                <field name="assetPoolPartyId" from="assetPoolPartyId"><default-field><hidden/></default-field></field>
                                 <field name="assetPoolId" from="assetPoolId"><default-field><hidden/></default-field></field>
                                 <field name="partyId" from="partyId"><default-field><hidden/></default-field></field>
                                 <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
@@ -129,15 +130,16 @@ along with this software (see the LICENSE.md file). If not, see
                 <form-list name="StoreListForm" list="poolStoreList" skip-form="true">
                     <entity-find entity-name="mantle.product.asset.AssetPoolStoreDetail" list="poolStoreList">
                         <date-filter/><econdition field-name="assetPoolId"/>
-                        <select-field field-name="assetPoolId,productStoreId,storeName"/>
+                        <select-field field-name="assetPoolStoreId,assetPoolId,productStoreId,storeName"/>
                         <order-by field-name="storeName"/>
                     </entity-find>
 
                     <field name="productStoreId"><default-field title="Store">
                         <link url="editProductStore" text="${productStoreId}: ${storeName}" link-type="anchor"/></default-field></field>
                     <field name="removeLink" align="right"><default-field title="">
-                        <container-dialog id="EndPoolStore" button-text="Remove">
+                        <container-dialog id="EndPoolStore_${assetPoolStoreId}" button-text="Remove">
                             <form-single name="EndPoolStoreForm" transition="deleteAssetPoolStore">
+                                <field name="assetPoolStoreId" from="assetPoolStoreId"><default-field><hidden/></default-field></field>
                                 <field name="assetPoolId" from="assetPoolId"><default-field><hidden/></default-field></field>
                                 <field name="productStoreId" from="productStoreId"><default-field><hidden/></default-field></field>
                                 <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>

@@ -288,13 +288,24 @@ feature("Edit Party's Projects offers and changes only the projects the user man
             fromDate: 0
         })
         const managing = assign()
-        return {before, afterBefore, managing, afterManaging: roles()}
+        const assignment = roleTypeId => sys(() => ec.entity.find("mantle.work.effort.WorkEffortParty")
+            .condition({workEffortId: PROJECT, partyId: CLIENT, roleTypeId}).one())
+        const edit = workEffortPartyId => asUser(SETUP, () => act("apps/marble/Party/PartyProjects/updateUserAssign",
+            {workEffortPartyId, workEffortId: PROJECT, partyId: CLIENT, roleTypeId: "Worker", comments: "edit worker"}))
+        const wrong = edit(assignment("Customer").workEffortPartyId)
+        const saved = edit(assignment("Worker").workEffortPartyId)
+        return {before, afterBefore, managing, afterManaging: roles(), wrong, saved,
+            changed: assignment("Worker").comments, customer: assignment("Customer").comments}
     },
-    then({before, afterBefore, managing, afterManaging}) {
+    then({before, afterBefore, managing, afterManaging, wrong, saved, changed, customer}) {
         before.errors != "" && afterBefore == 0
         !before.offered.includes(PROJECT)
         managing.errors == "" && afterManaging == 1
         managing.offered.join(",") == PROJECT
+        wrong.errors != ""
+        saved.errors == ""
+        changed == "edit worker"
+        customer == null
     }
 })
 

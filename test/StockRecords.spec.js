@@ -960,7 +960,7 @@ feature("a pool is created and given a store through Mantle; the store again is 
             // Remove ends the membership with its reason (endNow), the row kept for the history
             const removed = post(
                 "Asset/AssetPool/EditAssetPool/deleteAssetPoolStore",
-                Object.assign({}, store, {changeReason: "closed"})
+                Object.assign({}, store, {assetPoolStoreId: stores[0].assetPoolStoreId, changeReason: "closed"})
             )
             const ended = rows("mantle.product.asset.AssetPoolStore", {assetPoolId: pool?.assetPoolId})
             return {created, pool, added, again, stores, removed, ended}
@@ -1037,6 +1037,9 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
             const stale = post("Manufacturing/Run/EditRun/storeEquipment", {
                 workEffortId: run.workEffortId,
                 operationKey: "spec-sr-eq-stale",
+                workEffortAssetAssignId: one("mantle.work.effort.WorkEffortAssetAssign", {
+                    workEffortId: run.workEffortId, assetId: "SPEC_SR_EQ1"
+                }).workEffortAssetAssignId,
                 expectedRevision: 0,
                 assetId: "SPEC_SR_EQ1",
                 end: "true"
@@ -1044,6 +1047,9 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
             const released = post("Manufacturing/Run/EditRun/storeEquipment", {
                 workEffortId: run.workEffortId,
                 operationKey: "spec-sr-eq-end",
+                workEffortAssetAssignId: one("mantle.work.effort.WorkEffortAssetAssign", {
+                    workEffortId: run.workEffortId, assetId: "SPEC_SR_EQ1"
+                }).workEffortAssetAssignId,
                 expectedRevision: revision(),
                 assetId: "SPEC_SR_EQ1",
                 end: "true"
