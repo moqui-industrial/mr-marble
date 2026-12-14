@@ -44,8 +44,11 @@ function invoiceBase(find, p) {
     return ["receivable", "payable"].includes(type) ? find.condition("direction", type) : find
 }
 
-// The invoices with an open hold, in SQL (INV is InvoiceFindView's Invoice): a constant fragment, nothing from the request
-const HELD_SQL = "EXISTS (SELECT 1 FROM INVOICE_HOLD IHLD WHERE IHLD.INVOICE_ID = INV.INVOICE_ID AND IHLD.RELEASED_DATE IS NULL)"
+// The invoices with an open hold in the book listed, in SQL (INV and IO are InvoiceOrgFindView's invoice and book): a constant
+// fragment, nothing from the request
+const HELD_SQL =
+    "EXISTS (SELECT 1 FROM INVOICE_HOLD IHLD WHERE IHLD.INVOICE_ID = INV.INVOICE_ID AND IHLD.ORGANIZATION_PARTY_ID = " +
+    "IO.ORGANIZATION_PARTY_ID AND IHLD.DIRECTION = IO.DIRECTION AND IHLD.RELEASED_DATE IS NULL)"
 
 function invoiceCondition(parameters) {
     const p = parameters || {}
@@ -57,7 +60,9 @@ function invoiceCondition(parameters) {
         parts.push(cf.makeCondition("invoiceTypeEnumId", "not-equals", "InvoiceCreditMemo"))
     if (p.onlyOverdue === "true") parts.push(unpaid, cf.makeCondition("dueDate", "less", now))
     if (p.dueSoon === "true") parts.push(unpaid, cf.makeCondition("dueDate", "less", new Date(Number(now) + 7 * DAY)))
-    if (p.onlyHeld === "true") parts.push(cf.makeConditionWhere(HELD_SQL))
+    // the condition on the book's organization keeps the book in the query
+    if (p.onlyHeld === "true")
+        parts.push(cf.makeConditionWhere(HELD_SQL), cf.makeCondition("organizationPartyId", "is-not-null", null))
     parts.push(
         listFind.quickCondition(
             p.quickFilter,
