@@ -193,6 +193,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <set field="weightUom" from="shipmentPackage.weightUom"/>
                     <set field="shipmentPackageContentList" from="allShipmentPackageContentList.filter(it => it.shipmentPackageSeqId == shipmentPackage.shipmentPackageSeqId)"/>
                     <set field="packageRouteSeg" from="packageRouteSegList.find(it => it.shipmentPackageSeqId == shipmentPackage.shipmentPackageSeqId &amp;&amp; it.shipmentRouteSegmentSeqId == firstRouteSegment.shipmentRouteSegmentSeqId)"/>
+                    <entity-find entity-name="mantle.shipment.ShipmentPackageLabel" list="earlierLabelList">
+                        <econdition field-name="shipmentId"/>
+                        <econdition field-name="shipmentPackageSeqId" from="shipmentPackage.shipmentPackageSeqId"/>
+                        <econdition field-name="removedDate" operator="is-not-null"/>
+                        <order-by field-name="-issuedDate"/>
+                    </entity-find>
                     <set field="hasLabel" from="!packageRouteSeg.gatewayRefundStatus &amp;&amp;
                             (packageRouteSeg.gatewayLabelId || packageRouteSeg.labelImage != null || packageRouteSeg.labelUrl)"/>
                     <set field="hasReturnLabel" from="packageRouteSeg.returnTrackingCode || packageRouteSeg.returnGatewayLabelId || packageRouteSeg.returnLabelImage != null || packageRouteSeg.returnLabelUrl"/>
@@ -397,6 +403,21 @@ along with this software (see the LICENSE.md file). If not, see
                             </field-layout>
                         </form-single>
                     </box-body><box-body-nopad>
+                        <!-- the labels the package had before, refunded or replaced -->
+                        <section name="EarlierLabels" condition="earlierLabelList?.length"><widgets>
+                            <form-list name="EarlierLabelList" list="earlierLabelList" skip-form="true">
+                                <field name="trackingCode"><default-field title="Earlier label"><display/></default-field></field>
+                                <field name="isReturnLabel"><default-field title="Kind"><display text="${isReturnLabel == 'Y' ? 'Return' : 'Outgoing'}"/></default-field></field>
+                                <field name="statusId"><default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+                                <field name="carrierPartyId"><default-field title="Carrier"><display-entity
+                                        entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
+                                <field name="issuedDate"><default-field title="Issued"><display/></default-field></field>
+                                <field name="labelAmount"><default-field title="Amount"><display currency-unit-field="labelAmountUomId"/></default-field></field>
+                                <field name="openLabel"><default-field title=""><link url="getShipmentLabel" text="Label"
+                                        target-window="_blank" btn-type="info" icon="fa fa-download" condition="recordContentId"
+                                        parameter-map="{shipmentId:shipmentId, shipmentPackageLabelId:shipmentPackageLabelId}"/></default-field></field>
+                            </form-list>
+                        </widgets></section>
                         <form-list name="ShipmentPackageContentList" list="shipmentPackageContentList" transition="updatePackageContent">
                             <field name="shipmentId"><default-field><hidden/></default-field></field>
                             <field name="shipmentPackageSeqId"><default-field><hidden/></default-field></field>

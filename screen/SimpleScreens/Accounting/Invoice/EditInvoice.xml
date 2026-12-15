@@ -586,7 +586,8 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="typeGlAccount"><default-field title="Default GL Account">
                             <display dynamic-transition="getItemTypeGlAccount" also-hidden="false" depends-optional="true"
                                     parameter-map="{organizationPartyId:organizationPartyId, direction:(workflowPayable ? 'I' : 'O')}">
-                                <depends-on field="itemTypeEnumId"/><depends-on field="productId"/></display>
+                                <depends-on field="itemTypeEnumId"/><depends-on field="productId"/>
+                                <depends-on field="invoiceDate" parameter="asOfDate"/></display>
                         </default-field></field>
                         <field name="overrideGlAccountId"><default-field title="Override GL Account"><drop-down allow-empty="true">
                             <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></default-field></field>
@@ -636,8 +637,10 @@ along with this software (see the LICENSE.md file). If not, see
                         </drop-down></default-field></field>
                         <field name="typeGlAccount"><default-field title="Default GL Account">
                             <display dynamic-transition="getItemTypeGlAccount" also-hidden="false" depends-optional="true"
-                                    parameter-map="{organizationPartyId:organizationPartyId, direction:(workflowPayable ? 'I' : 'O')}">
-                                <depends-on field="itemTypeEnumId"/><depends-on field="productId"/></display>
+                                    parameter-map="{organizationPartyId:organizationPartyId, direction:(workflowPayable ? 'I' : 'O'),
+                                        defaultDate:(invoice.invoiceDate ? String(Number(invoice.invoiceDate)) : '')}">
+                                <depends-on field="itemTypeEnumId"/><depends-on field="productId"/>
+                                <depends-on field="itemDate" parameter="asOfDate"/></display>
                         </default-field></field>
                         <field name="overrideGlAccountId"><default-field title="Override GL Account"><drop-down allow-empty="true">
                             <dynamic-options transition="getGlAccountListPaginated" server-search="true" min-length="0"/></drop-down></default-field></field>
@@ -646,9 +649,12 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
             </widgets></section>
             <!-- record a payment and apply it to this invoice in one step (Marble keeps it, plan/MR-Upgrade.md §3) -->
-            <section name="RecordPaymentDialogSection" condition="!compact &amp;&amp; !toDecimal(unpaidTotal ?? 0).isZero()"><widgets>
+            <section name="RecordPaymentDialogSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; !toDecimal(unpaidTotal ?? 0).isZero()"><widgets>
                 <container-dialog id="RecordPaymentContainer" button-text="Record payment" shortcut="Y">
                     <form-single name="RecordPaymentForm" transition="recordPayment">
+                        <!-- the side the payment is made in, for an invoice between two of our organizations -->
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="direction" from="workflowPayable ? 'payable' : 'receivable'"><default-field><hidden/></default-field></field>
                         <field name="invoiceId"><default-field><display/></default-field></field>
                         <field name="statusId" from="paymentStatusId"><default-field title="Payment Status">
                             <drop-down no-current-selected-key="PmntPromised">
@@ -898,6 +904,8 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="RecordPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; orderPromisedPaymentList?.length"><widgets>
                 <container-box id="PromisedPaymentsBox" initial="closed"><box-header title="Promised order payments ${orderPromisedPaymentList.length}"/><box-body-nopad>
                     <form-list name="OrderPromisedPaymentList" list="orderPromisedPaymentList" transition="sendPromisedPayment">
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="direction" from="workflowPayable ? 'payable' : 'receivable'"><default-field><hidden/></default-field></field>
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="orderId"><default-field title="Order">
                             <link url="orderDetail" text="${orderId||''}" link-type="anchor"/></default-field></field>
@@ -913,6 +921,8 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="ApplyPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; unappliedPaymentInfoList?.length"><widgets>
                 <container-box id="ApplicablePaymentsBox" initial="closed"><box-header title="Applicable payments ${unappliedPaymentInfoList.length}"/><box-body-nopad>
                     <form-list name="UnappliedPaymentList" list="unappliedPaymentInfoList" transition="applyInvoicePayment">
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
+                        <field name="direction" from="workflowPayable ? 'payable' : 'receivable'"><default-field><hidden/></default-field></field>
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="paymentId" from="payment.paymentId"><default-field title="Payment">
                             <display text=""/><!-- so that it is rendered, and a hidden value is added -->

@@ -307,6 +307,21 @@ feature("a Full user sees the shared invoice and payment and only the books and 
             paymentId, fromPartyId: ORG_B, toPartyId: ORG_A, paymentTypeEnumId: "PtInvoicePayment",
             statusId: "PmntProposed", paymentInstrumentEnumId: "PiCash", amount: 10, amountUomId: "USD", effectiveDate: ec.user.nowTimestamp
         })
+        // the organization's own sale of a product the other organization owns, and the other's sale of it
+        const sales = [ORG_A, ORG_B].map(org => org + "_SALE"), productId = "SPEC_MA_SALE_PRODUCT"
+        make("mantle.product.Product", {productId, productTypeEnumId: "PtAsset", productName: "Shared", ownerPartyId: ORG_B})
+        for (const [i, fromPartyId] of [ORG_A, ORG_B].entries()) {
+            make("mantle.account.invoice.Invoice", {
+                invoiceId: sales[i], fromPartyId, toPartyId: "JoeDist", invoiceTypeEnumId: "InvoiceSales",
+                statusId: "InvoiceInProcess", invoiceDate: ec.user.nowTimestamp, currencyUomId: "USD"
+            })
+            make("mantle.account.invoice.InvoiceItem", {
+                invoiceId: sales[i], invoiceItemSeqId: "01", itemTypeEnumId: "ItemProduct", productId, quantity: 1, amount: 5
+            })
+        }
+        const sold = view => Array.from(
+            ec.entity.find("mantle.account.invoice." + view).condition("invoiceId", "in", sales).selectField("invoiceId,productId,quantity").list()
+        ).map(row => row.invoiceId).sort()
         const books = (name, field, id) => Array.from(
             ec.entity.find("mantle.account." + name).condition(field, id).selectField("organizationPartyId").list()
         ).map(row => row.organizationPartyId).sort()
@@ -317,7 +332,8 @@ feature("a Full user sees the shared invoice and payment and only the books and 
             invoiceList: books("invoice.InvoiceOrgFindView", "invoiceId", invoiceId),
             payments: books("payment.PaymentOrganization", "paymentId", paymentId),
             paymentList: books("payment.PaymentOrgFindView", "paymentId", paymentId),
-            legs: books("payment.PaymentLeg", "paymentId", paymentId)
+            legs: books("payment.PaymentLeg", "paymentId", paymentId),
+            sales: [sold("InvoiceItemSalesSummary"), sold("InvoiceOrgItemSalesSummary")]
         })
         return {all: system(read), own: asUser(FULL, () => {
             system(() => ec.service.sync().name("mantle.party.PartyServices.setup#UserOrganizationInfo").call())
@@ -329,6 +345,7 @@ feature("a Full user sees the shared invoice and payment and only the books and 
         all.invoices == [ORG_A, ORG_B] && all.payments == [ORG_A, ORG_B] && all.legs == [ORG_A, ORG_B]
         own.invoices == [ORG_A] && own.invoiceList == [ORG_A]
         own.payments == [ORG_A] && own.paymentList == [ORG_A] && own.legs == [ORG_A]
+        own.sales == [[ORG_A + "_SALE"], [ORG_A + "_SALE"]]
     }
 })
 

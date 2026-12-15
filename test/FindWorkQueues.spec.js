@@ -316,6 +316,54 @@ feature("each invoice queue finds its invoices among the spec's", {
     }
 })
 
+feature("Find Payment's not reconciled filter leaves out a payment matched with its bank line", {
+    when() {
+        const ids = ["SPEC_FWQ_PMT_NOT", "SPEC_FWQ_PMT_REC"], Payment = "mantle.account.payment.Payment"
+        const queues = ec.resource.script("component://mr-marble/template/account/AccountQueues.js")
+        for (const paymentId of ids)
+            make(Payment, {paymentId, paymentTypeEnumId: "PtInvoicePayment", statusId: "PmntPromised", fromPartyId: CUSTOMER, toPartyId: SELLER,
+                amount: 10, amountUomId: "USD", effectiveDate: at(0)})
+        sys(() => {
+            const books = ec.resource.script("component://mr-mantle/service/mantle/account/PaymentOrganizations.js")
+            books.setLeg({paymentLegId: books.legs(ids[1])[0].paymentLegId, reconcileStatusId: "PmtrRec"})
+        })
+        const list = parameters => {
+            const find = () => ec.entity.find("mantle.account.payment.PaymentOrgFindView").condition("organizationPartyId", SELLER)
+                .condition("paymentId", "in", ids).condition(queues.paymentCondition(parameters))
+            return sys(() => [find().count(), Array.from(find().orderBy("reconcileStatusId").list()).map(row => row.paymentId + ":" + row.reconcileStatusId)])
+        }
+        return {ids, open: list({onlyNotRec: "Y"}), all: list({onlyNotRec: "N"})}
+    },
+    then({ids, open, all}) {
+        open[0] == 1 && open[1].join() == ids[0] + ":PmtrNot"
+        all[0] == 2 && all[1].join() == ids[0] + ":PmtrNot," + ids[1] + ":PmtrRec"
+    }
+})
+
+feature("the Shipment Package Summary's product filter leaves out packages of other products", {
+    when() {
+        const ids = ["SPEC_FWQ_PKG_A", "SPEC_FWQ_PKG_B"], S = "mantle.shipment."
+        for (const id of ids) {
+            make("mantle.product.Product", {productId: id, productTypeEnumId: "PtAsset", productName: id})
+            make(S + "Shipment", {shipmentId: id, shipmentTypeEnumId: "ShpTpSales", statusId: "ShipPacked", fromPartyId: ORG, toPartyId: CUSTOMER})
+            make(S + "ShipmentItem", {shipmentId: id, productId: id, quantity: 2})
+            make(S + "ShipmentPackage", {shipmentId: id, shipmentPackageSeqId: "01"})
+            make(S + "ShipmentPackageContent", {shipmentId: id, shipmentPackageSeqId: "01", productId: id, quantity: 2})
+            make(S + "ShipmentRouteSegment", {shipmentId: id, shipmentRouteSegmentSeqId: "01"})
+            make(S + "ShipmentPackageRouteSeg", {shipmentId: id, shipmentPackageSeqId: "01", shipmentRouteSegmentSeqId: "01"})
+        }
+        const find = productId => {
+            const query = ec.entity.find(S + "ShipmentPackageSummary").condition("shipmentId", "in", ids).selectField("shipmentId,productId,quantityTotal")
+            if (productId) query.condition("productId", productId)
+            return sys(() => Array.from(query.list()).map(row => row.shipmentId + ":" + String(row.quantityTotal)).sort())
+        }
+        return {one: find(ids[0]), all: find(null)}
+    },
+    then({one, all}) {
+        one.join() == "SPEC_FWQ_PKG_A:2" && all.join() == "SPEC_FWQ_PKG_A:2,SPEC_FWQ_PKG_B:2"
+    }
+})
+
 feature("each shipment queue finds its shipments, and each task queue its tasks, among the spec's", {
     when() {
         const shipments = ec.resource.script("component://mr-marble/template/shipment/ShipmentQueues.js")

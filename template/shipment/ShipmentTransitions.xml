@@ -52,7 +52,15 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="shipmentRouteSegmentSeqId"/>
         <parameter name="retLabel"/>
         <parameter name="intlInvoiceLabel"/>
+        <parameter name="shipmentPackageLabelId"/>
         <actions>
+            <!-- a label the package had before, from the file kept when it was issued -->
+            <if condition="shipmentId &amp;&amp; shipmentPackageLabelId">
+                <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('shipment', shipmentId)
+                    ec.web.sendBytesResponse(ec.resource.script('component://mr-mantle/service/mantle/shipment/ShipmentLabels.js')
+                        .bytes(shipmentId, shipmentPackageLabelId), `label-${shipmentPackageLabelId}.pdf`, true)</script>
+                <return/>
+            </if>
             <if condition="!shipmentId || !shipmentPackageSeqId || !shipmentRouteSegmentSeqId"><script>ec.web.sendError(404, 'ID not specified', null)</script><return/></if>
             <!-- only a label of a shipment the user sees (template/basic/RecordContent.js) -->
             <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('shipment', shipmentId)</script>
