@@ -25,7 +25,7 @@ const ORG = "SPEC_SR_ORG",
     OTHER_FACILITY = "SPEC_SR_OFAC",
     STOCK = "SPEC_SR_STOCK",
     MAKE = "SPEC_SR_MAKE",
-    // who releases MAKE's BOM: its author may not release their own draft (plans/data-model-review/Work.md 3, the method release)
+    // who releases MAKE's BOM: its author may not release their own draft (plans/archive/data-model-review/Work.md 3, the method release)
     RELEASER = "SPEC_SR_RELEASER",
     FIN = "SPEC_SR_FIN",
     RM = "SPEC_SR_RM",
