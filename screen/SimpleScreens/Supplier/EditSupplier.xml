@@ -50,7 +50,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="storeSupplierTerms">
         <service-call name="mantle.party.SupplierServices.store#SupplierProfile"
                 in-map="{organizationPartyId:organizationPartyId, supplierPartyId:partyId, settlementTermId:settlementTermId,
-                    selfBillingIndicator:selfBillingIndicator || 'N', changeReason:changeReason}"/>
+                    isSelfBilling:isSelfBilling || 'N', changeReason:changeReason}"/>
         <default-response url="."/></transition>
     <transition name="updateParty"><service-call name="mantle.party.PartyServices.update#PartyDetail"/>
         <default-response url="."/></transition>
@@ -159,7 +159,7 @@ along with this software (see the LICENSE.md file). If not, see
             purchaseBlockThruDate:profile?.purchaseBlockThruDate, purchaseBlockReason:profile?.purchaseBlockReason,
             buyerPartyId:currentBuyerPartyId, currentBuyerPartyId:currentBuyerPartyId}"/>
         <set field="termsValue" from="{organizationPartyId:organizationPartyId, settlementTermId:profile?.settlementTermId,
-            selfBillingIndicator:profile?.selfBillingIndicator ?? 'N'}"/>
+            isSelfBilling:profile?.isSelfBilling ?? 'N'}"/>
     </actions>
     <widgets>
         <context record-entity="mantle.party.Party" record-id="${partyId}" title="${ec.resource.expand('PartyNameTemplate', '', party)}"/>
@@ -234,7 +234,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <entity-find entity-name="mantle.account.invoice.SettlementTerm" cache="true">
                                     <order-by field-name="description"/></entity-find>
                             </entity-options></drop-down></default-field></field>
-                        <field name="selfBillingIndicator"><default-field title="Self-billing">
+                        <field name="isSelfBilling"><default-field title="Self-billing">
                             <drop-down><option key="N" text="No"/><option key="Y" text="Yes"/></drop-down></default-field></field>
                         <field name="changeReason"><default-field title="Reason for the change" required="true"><text-line size="50"/></default-field></field>
                         <field name="submitButton"><default-field title="Save terms"><submit/></default-field></field>

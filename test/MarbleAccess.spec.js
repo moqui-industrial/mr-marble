@@ -620,9 +620,13 @@ feature(
                         [
                             row.artifactGroupId,
                             row.authzTypeEnumId,
-                            (row.entityFilterSetIds || "")
-                                .split(",")
-                                .filter(id => id)
+                            Array.from(
+                                ec.entity
+                                    .find("moqui.security.CapabilityBundleArtifactFilter")
+                                    .condition({userGroupId: row.userGroupId, artifactGroupId: row.artifactGroupId})
+                                    .list()
+                            )
+                                .map(filter => filter.entityFilterSetId)
                                 .sort()
                                 .join(",")
                         ].join("|")

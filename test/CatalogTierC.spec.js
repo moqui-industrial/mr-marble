@@ -313,31 +313,35 @@ feature("Edit Product generates an identifier by the policy, removes it and a un
                 productId: "SPEC_CTC_PART",
                 productUomDimensionId: "SPEC_CTC_DIM"
             })
-            // a legacy dimension, written directly, only of a product the user may change
-            const legacyKey = {productId: "SPEC_CTC_PART", dimensionTypeId: "Depth"}
-            const ownLegacy = post("Catalog/Product/EditProduct/createProductDimension", {
-                ...legacyKey,
+            // a dimension is a ProductUomDimension (the legacy ProductDimension is retired, Data-Model-Review 12 #43), written
+            // through the catalog row service, only of a product the user may change
+            const depthKey = {productId: "SPEC_CTC_PART", uomDimensionTypeId: "Depth"}
+            const ownDepth = post("Catalog/Product/EditProduct/storeProductUomDimension", {
+                ...depthKey,
                 value: "14.75",
-                valueUomId: "LEN_cm"
+                uomId: "LEN_cm"
             })
-            const ownLegacyRow = one("mantle.product.ProductDimension", legacyKey)
-            const legacyUpdated = post("Catalog/Product/EditProduct/updateProductDimension", {...legacyKey, value: "15.5"})
-            const legacyUpdatedRow = one("mantle.product.ProductDimension", legacyKey)
-            const legacyDeleted = post("Catalog/Product/EditProduct/deleteProductDimension", legacyKey)
-            const otherLegacy = post("Catalog/Product/EditProduct/createProductDimension", {
+            const ownDepthRow = rows("mantle.product.ProductUomDimension", depthKey)[0]
+            const depthUpdated = post("Catalog/Product/EditProduct/storeProductUomDimension", {
+                ...depthKey,
+                productUomDimensionId: ownDepthRow?.productUomDimensionId,
+                value: "15.5",
+                uomId: "LEN_cm"
+            })
+            const depthUpdatedRows = rows("mantle.product.ProductUomDimension", depthKey)
+            const otherDimension = post("Catalog/Product/EditProduct/storeProductUomDimension", {
                 productId: "SPEC_CTC_THEIRS",
-                dimensionTypeId: "ShippingWeight",
-                value: "1"
+                uomDimensionTypeId: "ShippingWeight",
+                value: "1",
+                uomId: "WT_lb"
             })
             return {
-                ownLegacy,
-                ownLegacyRow,
-                legacyUpdated,
-                legacyUpdatedRow,
-                legacyDeleted,
-                legacyDeletedRow: one("mantle.product.ProductDimension", legacyKey),
-                otherLegacy,
-                otherLegacyRows: rows("mantle.product.ProductDimension", {productId: "SPEC_CTC_THEIRS"}).length,
+                ownDepth,
+                ownDepthRow,
+                depthUpdated,
+                depthUpdatedRows,
+                otherDimension,
+                otherDimensionRows: rows("mantle.product.ProductUomDimension", {productId: "SPEC_CTC_THEIRS"}).length,
                 generated,
                 ident,
                 again,
@@ -354,14 +358,12 @@ feature("Edit Product generates an identifier by the policy, removes it and a un
         again,
         removed,
         dimension,
-        ownLegacy,
-        ownLegacyRow,
-        legacyUpdated,
-        legacyUpdatedRow,
-        legacyDeleted,
-        legacyDeletedRow,
-        otherLegacy,
-        otherLegacyRows,
+        ownDepth,
+        ownDepthRow,
+        depthUpdated,
+        depthUpdatedRows,
+        otherDimension,
+        otherDimensionRows,
         after,
         dimensionAfter
     }) {
@@ -370,10 +372,9 @@ feature("Edit Product generates an identifier by the policy, removes it and a un
         again.includes("No identifier generated") && again.includes("manual")
         removed == "" && dimension == ""
         after == null && dimensionAfter == null
-        ownLegacy == "" && String(ownLegacyRow?.value) == "14.75" && ownLegacyRow?.valueUomId == "LEN_cm"
-        legacyUpdated == "" && String(legacyUpdatedRow?.value) == "15.5"
-        legacyDeleted == "" && legacyDeletedRow == null
-        otherLegacy.includes("not available") && otherLegacyRows == 0
+        ownDepth == "" && String(ownDepthRow?.value) == "14.75" && ownDepthRow?.uomId == "LEN_cm"
+        depthUpdated == "" && depthUpdatedRows.length == 1 && String(depthUpdatedRows[0].value) == "15.5"
+        otherDimension.includes("not available") && otherDimensionRows == 0
     }
 })
 

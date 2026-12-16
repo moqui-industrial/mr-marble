@@ -277,13 +277,15 @@ feature("a bulk price change is reviewed with nothing changed, then applied to e
                 changeReason: "Annual increase",
                 operationKey
             })
-            const reviewed = one("mantle.product.ProductCatalogOperation", {operationKey})
+            // the review's handle is the key of the receipt it extends (M6, #45), made of the form's key
+            const handle = one("moqui.service.OperationReceipt", {receiptKind: "catalog", callerKey: operationKey}).operationKey
+            const reviewed = one("mantle.product.ProductCatalogOperation", {operationKey: handle})
             const beforeApply = rows("mantle.product.ProductPrice", {productId: P2}).length
             const applied = post("Catalog/Product/PriceChange/applyPriceChanges", {
-                operationKey,
+                operationKey: handle,
                 previewToken: JSON.parse(reviewed.requestJson).previewToken
             })
-            const items = rows("mantle.product.ProductCatalogOperationItem", {operationKey})
+            const items = rows("mantle.product.ProductCatalogOperationItem", {operationKey: handle})
             const successor = rows("mantle.product.ProductPrice", {productId: P2}).find(row => row.productPriceId !== state[P2])
             return {previewed, reviewed, beforeApply, applied, items, successor}
         })

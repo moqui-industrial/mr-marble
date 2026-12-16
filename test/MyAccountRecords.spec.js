@@ -272,7 +272,7 @@ feature("another party's message and request content are not shown", {
 })
 
 // a request's notes are staff's: a party to the request reads its comments, never a service's or staff's remark about
-// them (plans/Data-Model-Review.md, fault S2)
+// them (plans/archive/Data-Model-Review.md, fault S2)
 feature("the user's own request page shows no staff note", {
     when() {
         signIn(ME.toLowerCase())

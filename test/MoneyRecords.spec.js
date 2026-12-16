@@ -227,10 +227,10 @@ feature("Edit Payment's settlement applies one payment across two invoices with 
         const previewed = render(arUser, "Payment/EditPayment/previewSettlement", entry(f.day))
         // the page comes back on the review: its id in the answer's settlePreviewId, the dialog open
         const previewId = (/[?&]settlePreviewId=([^&]+)/.exec(previewed.location) || [])[1] || null
-        const review = settle().lib.one("mantle.account.payment.PaymentReview", {previewId})
+        const review = settle().lib.one("mantle.account.payment.PaymentReview", {paymentReviewId: previewId})
         const applied = render(arUser, "Payment/EditPayment/applySettlement", {
             paymentId,
-            previewId: review?.previewId,
+            previewId: review?.paymentReviewId,
             inputFingerprint: review?.inputFingerprint,
             operationKey: review?.operationKey
         })
@@ -418,7 +418,7 @@ feature("Find Payment's transfer between two of the organization's accounts is r
             reason: "Move cash to the reserve"
         })
         const previewId = decodeURIComponent((previewed.location.match(/transferPreviewId=([^&]+)/) || [])[1] || "")
-        const review = previewId ? settle().lib.one("mantle.account.payment.PaymentReview", {previewId}) : null
+        const review = previewId ? settle().lib.one("mantle.account.payment.PaymentReview", {paymentReviewId: previewId}) : null
         return {previewed, previewId, review}
     },
     then({previewed, previewId, review}) {
@@ -753,7 +753,7 @@ feature("the selection sends customer invoices through process#InvoiceBatch, one
             userId: arUser
         })
         // the run's own message, in the email sent (MR-Upgrade §11, the batch's message): the invoice's delivery is attempted
-        // once the send commits (Mantle's outbound ledger, plans/Data-Model-Review.md M7)
+        // once the send commits (Mantle's outbound ledger, plans/archive/Data-Model-Review.md M7)
         assert(ec.factory.waitWorkerPoolEmpty(50), "Invoice mail worker pool did not drain")
         const emails = settle().lib.rows("moqui.basic.email.EmailMessage", {toAddresses: "billing@spec-mny.example.test"})
         return {sent, unaddressed, bill, other, printed, batches, sentStatus: invoiceRow(sent).statusId, emails}

@@ -5,9 +5,9 @@
 //   stock and owner-less stock in the user's facility are found; the held asset's record renders once in qvt;
 // - a MarbleErpStock user lists and makes facilities of their organization, opens their own record, and gets "not found" for another
 //   organization's tab; a production run and an asset's tabs open in their own organization only;
-// - a MarbleErpMake user makes a BOM on Find BOMs, adds a component on Edit BOM, releases it, and makes a production order from
-//   it on Find Run, which Edit Run shows as a production order (rendered once in qvt); a legacy issue on it is refused, and
-//   its free material stock is the organization's own available stock;
+// - a MarbleErpMake user makes a BOM on Find BOMs and adds a component on Edit BOM, another releases it, and the first makes a
+//   production order from it on Find Run, which Edit Run shows as a production order (rendered once in qvt); a legacy issue on
+//   it is refused, and its free material stock is the organization's own available stock;
 // - the picklist preview of Bulk Create Picklists names a held order with its reason (ORDER_HELD);
 // - Find Picklist lists and counts the user's picklists, one with no shipment yet and one elsewhere with a shipment of theirs
 //   among them, and another organization's is not listed, opened, printed or changed (template/shipment/Picklists.js);
@@ -25,6 +25,8 @@ const ORG = "SPEC_SR_ORG",
     OTHER_FACILITY = "SPEC_SR_OFAC",
     STOCK = "SPEC_SR_STOCK",
     MAKE = "SPEC_SR_MAKE",
+    // who releases MAKE's BOM: its author may not release their own draft (plans/archive/data-model-review/Work.md 3, the method release)
+    RELEASER = "SPEC_SR_RELEASER",
     FIN = "SPEC_SR_FIN",
     RM = "SPEC_SR_RM",
     OTHER_MAKE = "SPEC_SR_OMAKE"
@@ -50,8 +52,9 @@ const make = (entity, values) =>
 const serve = (name, values) => system(() => ec.service.sync().name(name).parameters(values).call())
 const rows = (entity, conditions) => system(() => Array.from(ec.entity.find(entity).condition(conditions).useCache(false).list()))
 const one = (entity, conditions) => rows(entity, conditions)[0] || null
-// as a user with artifact authorization on
+// as a user with artifact authorization on, the caller signed in again after
 function asUser(userId, run) {
+    const back = ec.user.username || "john.doe"
     signIn(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
@@ -60,7 +63,7 @@ function asUser(userId, run) {
     } finally {
         ec.message.clearErrors()
         if (wasDisabled) ec.artifactExecution.disableAuthz()
-        signIn("john.doe")
+        signIn(back)
     }
 }
 // a post to a transition under the app: its errors ("" when it succeeds)
@@ -169,6 +172,7 @@ spec({
                 })
             user(STOCK, "MarbleErpStock")
             user(MAKE, "MarbleErpMake")
+            user(RELEASER, "MarbleErpMake")
             user(OTHER_MAKE, "MarbleErpMake", OTHER)
             stock("SPEC_SR_A1", ORG, FACILITY)
             stock("SPEC_SR_A2", ORG, FACILITY)
@@ -293,11 +297,14 @@ feature("a BOM made, given a component and released becomes a production order o
                 expectedRevision: revision(),
                 changeReason: "Spec component"
             })
-            const released = post("Manufacturing/Bom/EditBom/releaseBom", {
-                productBomId,
-                expectedRevision: revision(),
-                changeReason: "Spec release"
-            })
+            // released by another Make user: MAKE wrote the draft, so MAKE's own release is SELF_APPROVAL
+            const released = asUser(RELEASER, () =>
+                post("Manufacturing/Bom/EditBom/releaseBom", {
+                    productBomId,
+                    expectedRevision: revision(),
+                    changeReason: "Spec release"
+                })
+            )
             const ordered = post("Manufacturing/Run/FindRun/createProductionOrder", {
                 operationKey: "spec-sr-run-1",
                 productId: FIN,
@@ -1047,7 +1054,8 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 workEffortId: run.workEffortId,
                 operationKey: "spec-sr-eq-stale",
                 workEffortAssetAssignId: one("mantle.work.effort.WorkEffortAssetAssign", {
-                    workEffortId: run.workEffortId, assetId: "SPEC_SR_EQ1"
+                    workEffortId: run.workEffortId,
+                    assetId: "SPEC_SR_EQ1"
                 }).workEffortAssetAssignId,
                 expectedRevision: 0,
                 assetId: "SPEC_SR_EQ1",
@@ -1057,7 +1065,8 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 workEffortId: run.workEffortId,
                 operationKey: "spec-sr-eq-end",
                 workEffortAssetAssignId: one("mantle.work.effort.WorkEffortAssetAssign", {
-                    workEffortId: run.workEffortId, assetId: "SPEC_SR_EQ1"
+                    workEffortId: run.workEffortId,
+                    assetId: "SPEC_SR_EQ1"
                 }).workEffortAssetAssignId,
                 expectedRevision: revision(),
                 assetId: "SPEC_SR_EQ1",
