@@ -383,7 +383,7 @@ feature(
                 // as Mantle decides it: no purpose, approve#Order, which refuses open rules only with the gate on
                 noPurposeOff: screens.approveState({gateOn: false, rows: open}, {noPurpose: true}),
                 noPurposeOn: screens.approveState({gateOn: true, rows: open}, {noPurpose: true}),
-                rules: rows("mantle.sales.policy.SalesApprovalPolicy", {organizationPartyId: RULE_ORG}),
+                rules: rows("mantle.approval.ApprovalPolicy", {organizationPartyId: RULE_ORG}),
                 policies: rows("mantle.sales.policy.SalesPolicy", {organizationPartyId: RULE_ORG})
             }
         },

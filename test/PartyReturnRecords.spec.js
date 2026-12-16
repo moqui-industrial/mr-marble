@@ -255,7 +255,11 @@ feature("Edit Customer's Release is release#CreditHold; its End credit limit end
             activeBeforeEnd,
             ended,
             endDate,
-            decisions: rows("mantle.account.billing.CreditHoldDecision", {orderId: held.orderId})
+            // the release is an approval of the hold (kind AakCreditHold) with its decision
+            decisions: rows("mantle.order.OrderHoldReason", {orderId: held.orderId}).flatMap(row =>
+                rows("mantle.approval.Approval", {recordEntityName: "mantle.order.OrderHoldReason", recordId: row.orderHoldReasonId})
+                    .flatMap(approval => rows("mantle.approval.ApprovalDecision", {approvalId: approval.approvalId}))
+            )
         }
     },
     then({heldStatus, released, open, decisions, activeBeforeEnd, ended, endDate}) {
