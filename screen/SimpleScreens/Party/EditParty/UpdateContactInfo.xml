@@ -32,14 +32,20 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="createTelecom"/>
     <parameter name="createEmail"/>
     <parameter name="createWeb"/>
-    <!-- for pass through: -->
+    <!-- for pass through to Order Detail's and Shipment Detail's own address transitions (storeOrderAddress,
+        storeShipmentAddress), which the form posts to when the dialog is an order's or a shipment's: -->
     <parameter name="orderId"/><parameter name="orderPartSeqId"/>
     <parameter name="shipmentId"/><parameter name="shipmentRouteSegmentSeqId"/>
     <parameter name="shipmentSetDest"/><parameter name="shipmentSetOrigin"/>
     <parameter name="facilityId"/>
 
-    <transition name="storeContactInfo"><service-call name="mantle.party.ContactServices.store#PartyContactInfo"/>
-        <default-response url=".."/></transition>
+    <!-- the party's contact information only (PartyRecord.contactInfoIn), whatever else the post names: an order's ship-to and
+        a shipment's address are set by their screens' transitions through Mantle's services (mr-moqui plans/Big-Reviews1.md
+        2.1), so this screen, mounted under Party, Customer, Supplier, Order Detail and Shipment Detail, changes neither -->
+    <transition name="storeContactInfo"><actions>
+        <service-call name="mantle.party.ContactServices.store#PartyContactInfo"
+                in-map="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').contactInfoIn(context)"/>
+    </actions><default-response url=".."/></transition>
     <transition-include name="getGeoCountryStates" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <actions>
@@ -63,9 +69,10 @@ along with this software (see the LICENSE.md file). If not, see
         </if>
     </actions>
     <widgets>
-        <form-single name="UpdateContactInfo" transition="storeContactInfo" map="contactInfoFlat"
+        <form-single name="UpdateContactInfo" map="contactInfoFlat"
+                transition="${orderId ? '../storeOrderAddress' : (shipmentId ? '../storeShipmentAddress' : 'storeContactInfo')}"
                 extends="component://mr-marble/template/party/PartyForms.xml#ContactInfo">
-            <!-- these are needed for ID pass through in order, shipment screens -->
+            <!-- these are needed for ID pass through to the order and shipment screens' address transitions -->
             <field name="facilityId"><default-field><hidden/></default-field></field>
             <field name="orderId"><default-field><hidden/></default-field></field>
             <field name="orderPartSeqId"><default-field><hidden/></default-field></field>

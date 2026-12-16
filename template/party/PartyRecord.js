@@ -2,7 +2,8 @@
 // customer's credit and a supplier's buying profile are each an internal organization's, so the record is read for one of the
 // user's organizations: the one chosen on the screen when it is the user's, else the active one or the one the user works for
 // (Mantle's FacilityScope.defaultOrganization), else the organization of the party's latest order with the user's
-// organizations, else the user's first. Mantle's services check the organization again. CC0 plus patent grant.
+// organizations, else the user's first. Mantle's services check the organization again. And the fields a contact form
+// stores (contactInfoIn). CC0 plus patent grant.
 const facilityScope = ec.resource.script("component://mr-mantle/service/mantle/facility/FacilityScope.js")
 const isInternal = partyId =>
     !!partyId &&
@@ -86,4 +87,44 @@ function salesAccountOrganizations(userOrgList) {
     if (!scope.capabilities.accountEdit) return []
     return Array.from(userOrgList ?? []).filter(org => sales.covers(scope, org.partyId))
 }
-;({organizations, organizationFor, refuseCustomerDuplicates, salesAccountOrganizations})
+// The party's contact information a post of PartyForms.xml's ContactInfo form stores (store#PartyContactInfo; the party
+// screens' UpdateContactInfo, Order Detail's and Shipment Detail's address dialogs): the party and the form's own fields,
+// never the whole request. An order's ship-to and a shipment's address are their own services' (mr-moqui
+// plans/Big-Reviews1.md 2.1).
+const CONTACT_INFO_FIELDS = [
+    "postalContactMechId",
+    "postalPartyContactMechId",
+    "postalContactMechPurposeId",
+    "toName",
+    "attnName",
+    "address1",
+    "unitNumber",
+    "address2",
+    "city",
+    "countryGeoId",
+    "stateProvinceGeoId",
+    "postalCode",
+    "postalCodeExt",
+    "telecomContactMechId",
+    "telecomPartyContactMechId",
+    "telecomContactMechPurposeId",
+    "countryCode",
+    "areaCode",
+    "contactNumber",
+    "telecomExtension",
+    "emailContactMechId",
+    "emailPartyContactMechId",
+    "emailContactMechPurposeId",
+    "emailAddress",
+    "webContactMechId",
+    "webPartyContactMechId",
+    "webContactMechPurposeId",
+    "webAddress"
+]
+function contactInfoIn(p) {
+    const fields = {partyId: p.partyId}
+    // an empty field is sent as it came, so that a cleared line is cleared (update#PartyPostalAddress sets empty values)
+    for (const name of CONTACT_INFO_FIELDS) if (p[name] != null) fields[name] = p[name]
+    return fields
+}
+;({organizations, organizationFor, refuseCustomerDuplicates, salesAccountOrganizations, contactInfoIn})
