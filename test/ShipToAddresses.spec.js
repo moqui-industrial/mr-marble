@@ -114,7 +114,7 @@ spec({
         make("mantle.party.Organization", {partyId: ORG, organizationName: "Spec ship-to seller"})
         make("mantle.party.PartyRole", {partyId: ORG, roleTypeId: "OrgInternal"})
         make("mantle.facility.Facility", {facilityId: FACILITY, facilityTypeEnumId: "FcTpWarehouse", ownerPartyId: ORG})
-        make("mantle.party.Party", {partyId: CUSTOMER, partyTypeEnumId: "PtyOrganization"})
+        make("mantle.party.Party", {partyId: CUSTOMER, partyTypeEnumId: "PtyOrganization", ownerPartyId: ORG})
         make("mantle.party.Organization", {partyId: CUSTOMER, organizationName: "Spec ship-to buyer"})
         make("mantle.party.PartyRole", {partyId: CUSTOMER, roleTypeId: "Customer"})
         make("mantle.party.PartyRelationship", {
@@ -127,7 +127,7 @@ spec({
         user(STOCK, "MarbleErpStock")
         user(SELL, "MarbleErpSell")
         user(BUY, "MarbleErpBuy")
-        make("mantle.party.Party", {partyId: SUPPLIER, partyTypeEnumId: "PtyOrganization"})
+        make("mantle.party.Party", {partyId: SUPPLIER, partyTypeEnumId: "PtyOrganization", ownerPartyId: ORG})
         make("mantle.party.Organization", {partyId: SUPPLIER, organizationName: "Spec ship-to supplier"})
         make("mantle.party.PartyRole", {partyId: SUPPLIER, roleTypeId: "Supplier"})
         ids.old = system(() =>
@@ -258,7 +258,8 @@ feature("Order Detail's address dialog sets the part's ship-to, and Shipment Det
 })
 
 // the party screens' other contact transitions (Mantle's create#ContactMechOther, store#, delete#PartyContactMech) still
-// work for the group whose party it is, and Mantle refuses another group's
+// work for the group whose party it is (one of the organization's own: a shared party is a contact admin's), and Mantle
+// refuses another group's
 feature("the party screens' contact transitions work for the group whose party it is", {
     when() {
         const other = (partyId, infoString) => ({
