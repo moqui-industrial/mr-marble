@@ -176,17 +176,14 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="validateAddress"><service-call name="mantle.shipment.CarrierServices.validate#PostalAddress"/>
         <default-response url="."/></transition>
-    <!-- the ship-to dialogs (Add Shipping Address, Update Address; UpdateContactInfo posts here for an order): the customer's
-        address stored (PartyRecord.contactInfoIn), then the parts sent to it through Mantle's set#OrderPartAddress, which
-        checks the order's organization, the edit permission of its direction and that the part is still editable; an
-        updated address goes to each part that had the old one (mr-moqui plans/Big-Reviews1.md 2.1) -->
+    <!-- the ship-to dialogs (Add Shipping Address, Update Address; UpdateContactInfo posts here for an order): Mantle's
+        store#OrderPartAddress checks the order's organization, the edit permission of its direction and that the part is still
+        editable, then stores the address (PartyRecord.contactInfoIn) for the order's customer or ship-to party and sends the
+        parts to it; an updated address goes to each part that had the old one (mr-moqui plans/Big-Reviews1.md 2.1) -->
     <transition name="storeOrderAddress"><actions>
-        <service-call name="mantle.party.ContactServices.store#PartyContactInfo" out-map="storedContact"
-                in-map="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').contactInfoIn(context)"/>
-        <if condition="storedContact?.postalContactMechId">
-            <service-call name="mantle.order.OrderServices.set#OrderPartAddress"
-                    in-map="{orderId:orderId, orderPartSeqId:(orderPartSeqId || null), postalContactMechId:storedContact.postalContactMechId,
-                        replacesContactMechId:(postalContactMechId || null)}"/></if>
+        <service-call name="mantle.order.OrderServices.store#OrderPartAddress"
+                in-map="{orderId:orderId, orderPartSeqId:(orderPartSeqId || null),
+                    contactInfo:ec.resource.script('component://mr-marble/template/party/PartyRecord.js').contactInfoIn(context)}"/>
     </actions><default-response url="."/></transition>
 
     <transition name="createOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.create#OrderPart', context)</script></actions>

@@ -1,9 +1,10 @@
 // An order's ship-to and a shipment's address on Marble's screens (mr-moqui plans/Big-Reviews1.md 2.1, G:B2-5; the owner's
 // Q6), as users of Marble's groups with artifact authorization on: the party screens' contact form (UpdateContactInfo,
 // mounted under Party, Customer, Supplier, Order Detail and Shipment Detail) stores the party's contact information and
-// changes no order or shipment, whatever the post names; Order Detail's address dialog posts to its own transition, which sets
-// the part's ship-to through Mantle's set#OrderPartAddress, and Shipment Detail's to its own, which sets the shipment's
-// through set#ShipmentAddress. The rules (the order's edit permission, the part editable, the shipment unshipped, the
+// changes no order or shipment, whatever the post names, and a party only for a user with the right to it (Stock changes no
+// customer and no other user's account); Order Detail's address dialog posts to its own transition, which stores the address
+// and sets the part's ship-to through Mantle's store#OrderPartAddress (a Buy user is refused a sales order's, and nothing is
+// stored), and Shipment Detail's to its own, which sets the shipment's through store#ShipmentAddress. The rules (the order's edit permission, the part editable, the shipment unshipped, the
 // organizations) are Mantle's and tested there (mr-mantle test/party/OrderShipmentAddresses).
 // Run: ./moq test mr-marble --spec ShipToAddresses
 const webroot = "component://webroot/screen/webroot.xml"
@@ -14,7 +15,8 @@ const ORG = "SPEC_STA_ORG",
     SHIP = "SPEC_STA_SHIP",
     SETUP = "SPEC_STA_SETUP",
     STOCK = "SPEC_STA_STOCK",
-    SELL = "SPEC_STA_SELL"
+    SELL = "SPEC_STA_SELL",
+    BUY = "SPEC_STA_BUY"
 const since = "2000-01-01T00:00:00Z"
 const ids = {}
 
@@ -98,6 +100,8 @@ const address = address1 => ({
     postalCode: "11111",
     countryGeoId: "USA"
 })
+const addressCount = address1 =>
+    system(() => ec.entity.find("mantle.party.contact.PostalAddress").condition({address1}).useCache(false).count())
 const addressLine = contactMechId => one("mantle.party.contact.PostalAddress", {contactMechId})?.address1
 const part = () => one("mantle.order.OrderPart", {orderId: ORDER, orderPartSeqId: "01"})
 const segment = () => one("mantle.shipment.ShipmentRouteSegment", {shipmentId: SHIP, shipmentRouteSegmentSeqId: "01"})
@@ -121,6 +125,7 @@ spec({
         user(SETUP, "MarbleErpSetup")
         user(STOCK, "MarbleErpStock")
         user(SELL, "MarbleErpSell")
+        user(BUY, "MarbleErpBuy")
         ids.old = system(() =>
             ec.service
                 .sync()
@@ -180,10 +185,24 @@ feature("the party screens' contact form changes no order's or shipment's addres
                 shipmentSetDest: "true"
             })
         )
-        return {bySetup, byStock, part: part(), segment: segment()}
+        // another user's account: its email resets its password
+        const accountByStock = asUser(STOCK, () =>
+            post("Shipment/ShipmentDetail/UpdateContactInfo/storeContactInfo", {
+                partyId: SELL,
+                shipmentId: SHIP,
+                emailAddress: "spec.sta.stolen@example.com",
+                emailContactMechPurposeId: "EmailPrimary"
+            })
+        )
+        const stolen = system(() =>
+            ec.entity.find("mantle.party.contact.ContactMech").condition({infoString: "spec.sta.stolen@example.com"}).count()
+        )
+        return {bySetup, byStock, accountByStock, stolen, part: part(), segment: segment()}
     },
-    then({bySetup, byStock, part, segment}) {
-        bySetup == "" && byStock == ""
+    then({bySetup, byStock, accountByStock, stolen, part, segment}) {
+        bySetup == ""
+        byStock.includes("PERMISSION_DENIED") && addressCount("3 Stock Street") == 0
+        accountByStock.includes("PERMISSION_DENIED") && stolen == 0
         part.postalContactMechId == ids.old
         segment.destPostalContactMechId == ids.old
     }
@@ -203,6 +222,13 @@ feature("Order Detail's address dialog sets the part's ship-to, and Shipment Det
                 "html"
             )
         )
+        const byBuy = asUser(BUY, () =>
+            post("Order/OrderDetail/storeOrderAddress", {
+                ...address("6 Buy Street"),
+                orderId: ORDER,
+                postalContactMechId: ids.old
+            })
+        )
         const bySell = asUser(SELL, () =>
             post("Order/OrderDetail/storeOrderAddress", {
                 ...address("4 Sell Street"),
@@ -217,10 +243,11 @@ feature("Order Detail's address dialog sets the part's ship-to, and Shipment Det
                 postalContactMechId: ids.old
             })
         )
-        return {form, bySell, byStock, part: part(), segment: segment()}
+        return {form, byBuy, bySell, byStock, part: part(), segment: segment()}
     },
-    then({form, bySell, byStock, part, segment}) {
+    then({form, byBuy, bySell, byStock, part, segment}) {
         form.errors == "" && form.output.includes("storeOrderAddress")
+        byBuy.includes("PERMISSION_DENIED") && addressCount("6 Buy Street") == 0
         bySell == "" && addressLine(part.postalContactMechId) == "4 Sell Street"
         byStock == "" && addressLine(segment.destPostalContactMechId) == "5 Stock Street"
     }

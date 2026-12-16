@@ -93,18 +93,15 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="validateAddress"><service-call name="mantle.shipment.CarrierServices.validate#PostalAddress"/>
         <default-response url="."/></transition>
-    <!-- the address dialogs (Add Dest. or Origin Address, Update Address; UpdateContactInfo posts here for a shipment): the
-        party's address stored (PartyRecord.contactInfoIn), then the shipment's route segments set through Mantle's
-        set#ShipmentAddress, which takes a shipment permission, a shipment of the user's organizations and one not yet
-        shipped; an updated address goes to each side that had the old one (mr-moqui plans/Big-Reviews1.md 2.1) -->
+    <!-- the address dialogs (Add Dest. or Origin Address, Update Address; UpdateContactInfo posts here for a shipment):
+        Mantle's store#ShipmentAddress takes a shipment permission, a shipment of the user's organizations and one not yet
+        shipped, then stores the address (PartyRecord.contactInfoIn) for the shipment's to or from party and sets it on the
+        route segments; an updated address goes to each side that had the old one (mr-moqui plans/Big-Reviews1.md 2.1) -->
     <transition name="storeShipmentAddress"><actions>
-        <service-call name="mantle.party.ContactServices.store#PartyContactInfo" out-map="storedContact"
-                in-map="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').contactInfoIn(context)"/>
-        <if condition="storedContact?.postalContactMechId">
-            <service-call name="mantle.shipment.ShipmentServices.set#ShipmentAddress"
-                    in-map="{shipmentId:shipmentId, shipmentRouteSegmentSeqId:(shipmentRouteSegmentSeqId || null),
-                        setOrigin:(shipmentSetOrigin || null), setDest:(shipmentSetDest || null),
-                        postalContactMechId:storedContact.postalContactMechId, replacesContactMechId:(postalContactMechId || null)}"/></if>
+        <service-call name="mantle.shipment.ShipmentServices.store#ShipmentAddress"
+                in-map="{shipmentId:shipmentId, shipmentRouteSegmentSeqId:(shipmentRouteSegmentSeqId || null),
+                    setOrigin:(shipmentSetOrigin || null), setDest:(shipmentSetDest || null),
+                    contactInfo:ec.resource.script('component://mr-marble/template/party/PartyRecord.js').contactInfoIn(context)}"/>
     </actions><default-response url="."/></transition>
 
     <transition name="sendShipmentStoreEmail"><service-call name="mantle.shipment.ShipmentServices.send#ShipmentStoreEmail"/>
