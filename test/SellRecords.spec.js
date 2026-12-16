@@ -99,6 +99,8 @@ const organization = (partyId, name, roleTypeId) => {
     make("mantle.party.PartyRole", {partyId, roleTypeId})
 }
 const header = orderId => one("mantle.order.OrderHeader", {orderId})
+// an order's cadence: its recurrence's (OrderRecurrence, Mantle's extension of the order, K5), or null
+const cadenceOf = orderId => one("mantle.order.OrderRecurrence", {orderId})?.recurCronExpression ?? null
 const baseOf = () =>
     rows("mantle.order.OrderHeader", {orderPurposeEnumId: "OrpRecurringTemplate"}).find(row =>
         String(row.orderName || "").startsWith("RSASPEC source")
@@ -124,10 +126,9 @@ spec({
         order(UNACKED, "OrderSent", SUPPLIER, SELLER, {placedDate: ec.user.nowTimestamp})
         order(OTHER_BASE, "OrderApproved", OTHER_ORG, CUSTOMER, {
             orderName: "RSASPEC other base",
-            orderPurposeEnumId: "OrpRecurringTemplate",
-            recurCronExpression: "0 0 6 1 * ?",
-            recurRevision: 1
+            orderPurposeEnumId: "OrpRecurringTemplate"
         })
+        make("mantle.order.OrderRecurrence", {orderId: OTHER_BASE, recurCronExpression: "0 0 6 1 * ?", recurRevision: 1})
         // an approved sale with no purpose (as made before D10), a contact of the customer, a purchase agreement
         order(NO_PURPOSE, "OrderApproved", SELLER, CUSTOMER, {placedDate: ec.user.nowTimestamp})
         make("mantle.party.Party", {partyId: CONTACT, partyTypeEnumId: "PtyPerson"})
@@ -310,7 +311,7 @@ feature(
             // a sale is made recurring through Mantle, a purchase order keeps Marble's own schedule
             offers.source.repeat && !offers.source.inPlace && offers.source.row == null
             !offers.purchase.repeat && offers.purchase.inPlace
-            started.errors == "" && base != null && base.orderId != SOURCE && header(SOURCE).recurCronExpression == null
+            started.errors == "" && base != null && base.orderId != SOURCE && cadenceOf(SOURCE) == null
             first.state == "active" && first.canPause && first.canRetry
             // the reader sees the base and may not change it; another organization's base is not the reader's
             viewerRow != null && !viewerRow.canPause && otherForViewer == null && otherForAdmin != null
@@ -324,8 +325,8 @@ feature(
             resumed.errors == "" && resumedRow.state == "active"
             ended.errors == "" && endedRow.state == "ended" && !endedRow.canEnd
             queued.includes(base.orderId) && !queued.includes(SOURCE)
-            inPlace.errors.includes("recurring order of Sales") && header(base.orderId).recurCronExpression == "0 0 6 1 * ?"
-            noPurpose.errors.includes("make it recurring with Recurring") && header(NO_PURPOSE).recurCronExpression == null
+            inPlace.errors.includes("recurring order of Sales") && cadenceOf(base.orderId) == "0 0 6 1 * ?"
+            noPurpose.errors.includes("make it recurring with Recurring") && cadenceOf(NO_PURPOSE) == null
             listed == [SOURCE]
             closed.messages.includes("a recurring order") && header(base.orderId).statusId == "OrderApproved"
         }

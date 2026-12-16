@@ -149,8 +149,22 @@ function condition(parameters) {
     }
     // not placed yet: a quote's draft, never an accepted quote under change
     if (p.notPlaced === "true") parts.push(cf.makeCondition("placedDate", "is-null", null))
-    if (p.onlyRecurring === "true") parts.push(cf.makeCondition("recurCronExpression", "is-not-null", null))
-    else if (!p.orderPurposeEnumId) parts.push(cf.makeCondition("orderPurposeEnumId", "not-equals", "OrpRecurringTemplate", true))
+    if (p.onlyRecurring === "true") {
+        // a cadence is on the order's recurrence (OrderRecurrence, Mantle's extension of the order, K5), read through the
+        // order's filtered view, so the user's organizations bound it
+        const recurringIds = Array.from(
+            ec.entity
+                .find("mantle.order.OrderHeaderAndRecurrence")
+                .condition("recurCronExpression", "is-not-null", null)
+                .selectField("orderId")
+                .orderBy("-entryDate")
+                .limit(2000)
+                .list()
+        ).map(row => row.orderId)
+        parts.push(cf.makeCondition("orderId", "in", recurringIds.length ? recurringIds : ["_NA_"]))
+    }
+    if (p.onlyRecurring !== "true" && !p.orderPurposeEnumId)
+        parts.push(cf.makeCondition("orderPurposeEnumId", "not-equals", "OrpRecurringTemplate", true))
     // not acknowledged at the order's current revision (none yet, or an older one's)
     if (p.notAcknowledged === "true")
         parts.push(

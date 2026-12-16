@@ -332,6 +332,9 @@ along with this software (see the LICENSE.md file). If not, see
             Pause, Resume, End, Make now and Schedule in place of the order's Hold, Release, Un-approve, Close and Clone, and none of
             an order's after-sale actions (Return, Propose change, Close and Complete Part): it is only ever the schedule -->
         <set field="recurrence" from="ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js').of(orderId, orderHeader, orderBand)"/>
+        <!-- Marble's own schedule's form: the cadence, auto-invoice and last order are the order's recurrence (OrderRecurrence, K5) -->
+        <set field="recurOptions" from="{orderId:orderId, recurCronExpression:orderRecurrence?.recurCronExpression,
+            recurAutoInvoice:orderRecurrence?.recurAutoInvoice, lastOrderedDate:orderRecurrence?.lastOrderedDate}"/>
         <!-- §6.3 C: a purchase order's acknowledgement by its supplier (null for any other order) -->
         <set field="ackState" from="ec.resource.script('component://mr-marble/template/order/PurchaseAcknowledgement.js').stateOf(orderHeader, orderPartList, orderBand)"/>
         <set field="recurAgreementOptions" from="recurrence.row || recurrence.repeat ? ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js').agreementOptions(firstPartInfo?.orderPart?.vendorPartyId, firstPartInfo?.orderPart?.customerPartyId) : []"/>
@@ -595,10 +598,10 @@ along with this software (see the LICENSE.md file). If not, see
                 </actions><widgets>
                     <link url="invoiceOrderPart" text="Invoice${makePartText}" link-type="hidden-form" shortcut="i"
                             parameter-map="{orderPartSeqId:makePartSeqId}"
-                            condition="makePartAct &amp;&amp; !isQuote &amp;&amp; !toDecimal(quantityNotBilledByPart[makePartSeqId] ?? 0).isZero() &amp;&amp; !orderHeader.recurCronExpression"/>
+                            condition="makePartAct &amp;&amp; !isQuote &amp;&amp; !toDecimal(quantityNotBilledByPart[makePartSeqId] ?? 0).isZero() &amp;&amp; !orderRecurrence?.recurCronExpression"/>
                     <link url="shipOrderPart" text="Shipment${makePartText}" link-type="hidden-form" shortcut="d"
                             parameter-map="{orderPartSeqId:makePartSeqId}"
-                            condition="makePartAct &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0 &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; ['OrderApproved', 'OrderSent'].includes(orderStatusId)"/>
+                            condition="makePartAct &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0 &amp;&amp; !orderRecurrence?.recurCronExpression &amp;&amp; ['OrderApproved', 'OrderSent'].includes(orderStatusId)"/>
                     <!-- Receive and Return… by the permission Mantle asks of each (ensure#PurchaseReceipt: STOCK_RECEIVE or
                         PURCHASE_ORDER_EDIT; submit#CustomerReturn: SUPPORT_CASE_EDIT or RETURN_AUTHORIZE); Receive also only to a
                         user who opens Stock's Receive Purchase (mayReceive) -->
@@ -638,10 +641,10 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="cloneOrder" text="Clone" shortcut="y" parameter-map="{baseOrderId:orderId}" condition="mayEdit &amp;&amp; !recurrence.row"/>
                 <section-include name="RecurrenceRepeat" location="component://mr-marble/template/order/RecurrenceActions.xml"/>
                 <!-- Marble's own schedule on the order itself, for an order Sales' recurrence does not take (OrderRecurrence.js) -->
-                <container-dialog id="RecurDialog" button-text="Recurring" condition="mayEdit &amp;&amp; recurrence.inPlace" type="${orderHeader.recurCronExpression ? (orderHeader.statusId == 'OrderApproved' ? 'success' : 'warning') : 'primary'}">
+                <container-dialog id="RecurDialog" button-text="Recurring" condition="mayEdit &amp;&amp; recurrence.inPlace" type="${orderRecurrence?.recurCronExpression ? (orderHeader.statusId == 'OrderApproved' ? 'success' : 'warning') : 'primary'}">
                     <label text="Order is not in Approved status" type="p" style="text-warning" condition="orderHeader.statusId != 'OrderApproved'"/>
                     <label text="Recurring orders in the Approved status will be automatically cloned according to the schedule and the clone will be automatically Placed. If there are no Approve Warnings the cloned order will be automatically Approved. If Auto Invoice is set to Y then if Approved will also create an Invoice for the Order." type="p"/>
-                    <form-single name="RecurOptions" map="orderHeader" transition="updateOrderRecur">
+                    <form-single name="RecurOptions" map="recurOptions" transition="updateOrderRecur">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="recurCronExpression"><default-field title="Recur Schedule"><drop-down allow-empty="true">
                             <option key="${cronExpression}" text="Current: ${recurCronDescription || 'None'}"/><!-- NOTE: first in list so that if matches another option will be overridden -->
@@ -862,7 +865,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <container><label text="${orderPartInfo.isVendorInternalOrg ? 'Sales' : 'Purchase'} Order Part ${orderPart.orderPartSeqId} · ${orderPartInfo.partStatusItem?.description ?? ''} · ${ec.l10n.formatCurrency(orderPart.partTotal ?? 0, orderHeader?.currencyUomId)}" type="h5"/></container>
 
                     <section name="ShipOrderPartSection"><condition>
-                        <expression>toDecimal(quantityNotShippedByPart[orderPart.orderPartSeqId] ?? 0).compare(0) &gt; 0 &amp;&amp; !orderHeader.recurCronExpression &amp;&amp;
+                        <expression>toDecimal(quantityNotShippedByPart[orderPart.orderPartSeqId] ?? 0).compare(0) &gt; 0 &amp;&amp; !orderRecurrence?.recurCronExpression &amp;&amp;
                             (orderHeader.statusId == "OrderApproved" || orderHeader.statusId == "OrderSent")</expression>
                     </condition><actions>
                         <!-- find Shipments from same vendor going to same address and ship method, in Input or Scheduled status -->
@@ -997,7 +1000,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <!-- a supplier return from a purchase part (the legacy create#ReturnFromOrder, which takes an approved, sent
                         or completed part); a sale part's return is the order's Return… (NewReturn, Mantle's customer return
                         policy and its ceilings) -->
-                    <link url="createReturnFromOrder" text="Create Return" condition="ec.user.hasPermission('SUPPLIER_RETURN_AUTHORIZE') &amp;&amp; !orderPartInfo.openReturnList?.length &amp;&amp; !orderHeader.recurCronExpression &amp;&amp; orderPartInfo.isCustomerInternalOrg &amp;&amp; !orderPartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(orderPartInfo.orderPart.statusId)"
+                    <link url="createReturnFromOrder" text="Create Return" condition="ec.user.hasPermission('SUPPLIER_RETURN_AUTHORIZE') &amp;&amp; !orderPartInfo.openReturnList?.length &amp;&amp; !orderRecurrence?.recurCronExpression &amp;&amp; orderPartInfo.isCustomerInternalOrg &amp;&amp; !orderPartInfo.isVendorInternalOrg &amp;&amp; ['OrderApproved', 'OrderSent', 'OrderCompleted'].includes(orderPartInfo.orderPart.statusId)"
                             confirmation="Really create return for this order part?"
                             parameter-map="{orderId:orderId, orderPartSeqId:orderPart.orderPartSeqId}"/>
                     <!-- the open returns between the part's parties (find#OrderOpenReturns), which a line's Return adds to, so

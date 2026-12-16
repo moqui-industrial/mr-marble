@@ -201,7 +201,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- no status reads Active, or Discontinued after the sales discontinuation date, as Mantle reads it -->
                 <set field="lifecycleText" from="ec.resource.script('component://mr-marble/template/product/ProductFind.js').statusText(statusId, salesDiscontinuationDate)"/>
                 <entity-find entity-name="mantle.product.ProductIdentification" list="prodIdentList">
-                    <econdition field-name="productId"/><order-by field-name="productIdTypeEnumId"/></entity-find>
+                    <econdition field-name="productId"/>
+                    <econdition field-name="isOther" operator="not-equals" value="Y" or-null="true"/>
+                    <order-by field-name="productIdTypeEnumId"/></entity-find>
                 <entity-find entity-name="mantle.product.ProductAssoc" list="prodAssocFromList">
                     <date-filter/><econdition field-name="toProductId" from="productId"/>
                     <order-by field-name="productAssocTypeEnumId"/>

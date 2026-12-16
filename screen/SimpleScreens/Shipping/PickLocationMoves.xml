@@ -93,10 +93,13 @@ along with this software (see the LICENSE.md file). If not, see
                 <select-field field-name="quantity,reservationCount"/>
             </entity-find>
             <row-actions>
-                <entity-find-one entity-name="mantle.product.ProductIdentification" value-field="upcaProdIdent" cache="true">
-                    <field-map field-name="productId"/>
-                    <field-map field-name="productIdTypeEnumId" value="PidtUpca"/>
-                </entity-find-one>
+                <!-- the product's own UPC-A (isOther empty; its other codes are rows of the same entity, K2) -->
+                <entity-find entity-name="mantle.product.ProductIdentification" list="upcaProdIdents" cache="true" limit="1">
+                    <econdition field-name="productId"/>
+                    <econdition field-name="productIdTypeEnumId" value="PidtUpca"/>
+                    <econdition field-name="isOther" operator="not-equals" value="Y" or-null="true"/>
+                </entity-find>
+                <set field="upcaProdIdent" from="upcaProdIdents.length ? upcaProdIdents[0] : null"/>
 
                 <!-- is there a configured Pick location for the product in the facility? -->
                 <entity-find entity-name="mantle.facility.ProductFacilityLocationDetail" list="pickLocList" distinct="true">

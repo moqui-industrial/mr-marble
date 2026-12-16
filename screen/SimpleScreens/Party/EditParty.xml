@@ -89,7 +89,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="identificationRule" from="ec.resource.script('component://mr-marble/template/party/PartyIdentifications.js')"/>
         <script>identificationRule.store(context, true)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
-    <transition name="deletePartyIdentification"><parameter name="partyIdTypeEnumId"/><actions>
+    <transition name="deletePartyIdentification"><parameter name="partyIdentificationId"/><actions>
         <set field="identificationRule" from="ec.resource.script('component://mr-marble/template/party/PartyIdentifications.js')"/>
         <script>identificationRule.remove(context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
@@ -534,7 +534,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <set field="identificationRule" from="ec.resource.script('component://mr-marble/template/party/PartyIdentifications.js')"/>
                     <set field="partyIdentificationList" from="identificationRule.list(partyId)"/>
                     <set field="identificationEdit" from="identificationRule.canEdit(partyId)"/>
-                    <set field="partyIdTypeEnumIds" from="partyIdentificationList.map((row) =&gt; row.partyIdTypeEnumId).concat(Array.from(identificationRule.taxIdTypes))"/>
+                    <!-- a second identification of a type is another row (K2): only the tax types are left out -->
+                    <set field="partyIdTypeEnumIds" from="Array.from(identificationRule.taxIdTypes)"/>
             </actions><widgets>
                 <container-box id="IdentificationBox"><box-header title="Identification"/><box-toolbar>
                     <container-dialog id="AddIdentificationDialog" button-text="Add Identification" condition="identificationEdit">
@@ -559,6 +560,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-toolbar><box-body-nopad>
                     <form-list name="IdentificationsForm" list="partyIdentificationList" transition="updatePartyIdentification">
                         <field name="partyId"><default-field><hidden/></default-field></field>
+                        <field name="partyIdentificationId"><default-field><hidden/></default-field></field>
                         <field name="partyIdTypeEnumId"><default-field title="ID Type">
                             <display-entity entity-name="moqui.basic.Enumeration"/>
                         </default-field></field>

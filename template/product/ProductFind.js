@@ -67,8 +67,8 @@ function productCondition({quickFilter, lifecycle, supplierItemCode, identifierE
                     "or"
                 )
             ),
-            ...productIds("mantle.product.ProductIdentification", cf.makeCondition("idValue", "equals", exact)),
-            ...productIds("mantle.product.ProductOtherIdentification", cf.makeCondition("idValue", "equals", exact))
+            // own and other identifications, one entity (K2)
+            ...productIds("mantle.product.ProductIdentification", cf.makeCondition("idValue", "equals", exact))
         ])
         all.push(cf.makeCondition("productId", "in", ids.size ? Array.from(ids) : ["_NONE_"]))
     }

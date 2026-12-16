@@ -64,22 +64,30 @@ function refuse(message) {
     ec.message.addError(message)
     return false
 }
-// create (update false) or change (update true) of one identification, through store#CustomerIdentification
+// the party's identification named by its id, as stored (a party may have more than one of a type, K2): null for another
+// party's
+function storedOf(p) {
+    if (!p.partyIdentificationId) return null
+    const stored = ec.entity
+        .find("mantle.party.PartyIdentification")
+        .condition("partyIdentificationId", p.partyIdentificationId)
+        .disableAuthz()
+        .one()
+    return stored && stored.partyId === p.partyId ? stored : null
+}
+// create (update false) or change (update true, of the row partyIdentificationId names) of one identification, through
+// store#CustomerIdentification; a second identification of a type is another row
 function store(p, update) {
     const scope = scopeFor(p.partyId)
     if (!scope) return refuse("PERMISSION_DENIED: Identifications are changed by a receivables or payables editor of the party's organization")
-    const existing = ec.entity
-        .find("mantle.party.PartyIdentification")
-        .condition({partyId: p.partyId, partyIdTypeEnumId: p.partyIdTypeEnumId || "_NONE_"})
-        .disableAuthz()
-        .one()
+    const existing = update ? storedOf(p) : null
     if (update && !existing) return refuse("RECORD_UNAVAILABLE: No such identification")
-    if (!update && existing) return refuse("IDENTIFICATION_EXISTS: The party has an identification of this type")
     const parameters = {
         organizationPartyId: scope.organizationPartyId,
         customerPartyId: p.partyId,
         side: scope.side,
-        partyIdTypeEnumId: p.partyIdTypeEnumId,
+        partyIdentificationId: existing ? existing.partyIdentificationId : null,
+        partyIdTypeEnumId: existing ? existing.partyIdTypeEnumId : p.partyIdTypeEnumId,
         // the stamp the form read, so a change made since is refused (STALE_REVISION), never the row's current one
         lastUpdatedStamp: update ? p.lastUpdatedStamp || null : null
     }
@@ -90,10 +98,13 @@ function store(p, update) {
 function remove(p) {
     const scope = scopeFor(p.partyId)
     if (!scope) return refuse("PERMISSION_DENIED: Identifications are changed by a receivables or payables editor of the party's organization")
-    if (taxIdTypes.includes(p.partyIdTypeEnumId))
+    // the stored row's type decides, not a parameter
+    const stored = storedOf(p)
+    if (!stored) return refuse("RECORD_UNAVAILABLE: No such identification")
+    if (taxIdTypes.includes(stored.partyIdTypeEnumId))
         return refuse("IDENTIFICATION_TYPE_RESTRICTED: Tax identifications are kept in payroll and tax setup")
     sync("delete#mantle.party.PartyIdentification")
-        .parameters({partyId: p.partyId, partyIdTypeEnumId: p.partyIdTypeEnumId})
+        .parameters({partyIdentificationId: stored.partyIdentificationId})
         .disableAuthz()
         .call()
 }
