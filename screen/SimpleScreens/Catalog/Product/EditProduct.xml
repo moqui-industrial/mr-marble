@@ -17,8 +17,8 @@ along with this software (see the LICENSE.md file). If not, see
     saved through Mantle's CatalogRecordServices.store#Product with the page's lastUpdatedStamp (a stale save refused), the
     prices as lines (component://mr-marble/template/product/ProductPrices.xml), then the side boxes, closed, with their counts.
     The lifecycle moves are Mantle's transition#ProductStatus (an activation runs the catalog checks and names what fails) and
-    delete#UnusedDraft. Identifiers, features, unit dimensions, meters and maintenance are written through Mantle's catalog
-    services, their removals too; legacy dimensions are written directly after Mantle's catalog edit check of the product. -->
+    delete#UnusedDraft. Identifiers, features, dimensions (ProductUomDimension; the legacy ProductDimension is retired,
+    Data-Model-Review 12 #43), meters and maintenance are written through Mantle's catalog services, their removals too. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Product" default-menu-index="1">
 
@@ -100,18 +100,6 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="editFeature"><default-response url="../../Feature/EditFeature"/></transition>
 
-    <transition name="createProductDimension"><actions><script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').product(productId)</script>
-        <service-call name="create#mantle.product.ProductDimension"
-                in-map="{productId:productId, dimensionTypeId:dimensionTypeId, value:value, valueUomId:valueUomId}"/></actions>
-        <default-response url="."/></transition>
-    <transition name="updateProductDimension"><actions><script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').product(productId)</script>
-        <service-call name="update#mantle.product.ProductDimension"
-                in-map="{productId:productId, dimensionTypeId:dimensionTypeId, value:value, valueUomId:valueUomId}"/></actions>
-        <default-response url="."/></transition>
-    <transition name="deleteProductDimension"><actions><script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js').product(productId)</script>
-        <service-call name="delete#mantle.product.ProductDimension"
-                in-map="{productId:productId, dimensionTypeId:dimensionTypeId}"/></actions>
-        <default-response url="."/></transition>
     <transition name="storeProductUomDimension">
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                 in-map="{kind:'dimension', productId:productId, productUomDimensionId:productUomDimensionId, uomDimensionTypeId:uomDimensionTypeId,
@@ -202,8 +190,6 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the side boxes' counts -->
         <entity-find-count entity-name="mantle.product.feature.ProductFeatureAppl" count-field="featureCount">
             <date-filter/><econdition field-name="productId"/></entity-find-count>
-        <entity-find-count entity-name="mantle.product.ProductDimension" count-field="dimensionCount">
-            <econdition field-name="productId"/></entity-find-count>
         <entity-find-count entity-name="mantle.product.ProductUomDimension" count-field="uomDimensionCount">
             <econdition field-name="productId"/></entity-find-count>
         <entity-find-count entity-name="mantle.facility.ProductFacilityLocation" count-field="locationCount">
@@ -538,49 +524,8 @@ along with this software (see the LICENSE.md file). If not, see
         </box-body-nopad></container-box>
 
         <section name="DimensionBoxes" condition="!compact"><widgets>
-            <container-box id="DimensionsBox" initial="closed"><box-header title="Dimensions ${dimensionCount}"/><box-toolbar>
-                <container-dialog id="AddDimensionDialog" button-text="Add Dimension">
-                    <form-single name="AddDimensionForm" transition="createProductDimension">
-                        <field name="productId"><default-field><hidden/></default-field></field>
-                        <field name="dimensionTypeId"><default-field title="Type">
-                            <drop-down><entity-options key="${dimensionTypeId}" text="${description}">
-                                <entity-find entity-name="mantle.product.ProductDimensionType">
-                                    <order-by field-name="description"/></entity-find>
-                            </entity-options></drop-down>
-                        </default-field></field>
-                        <field name="value"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
-                        <field name="valueUomId"><default-field title="Unit">
-                            <drop-down allow-empty="true"><entity-options key="${uomId}" text="${typeDescription}: ${description}">
-                                <entity-find entity-name="moqui.basic.UomAndType">
-                                    <order-by field-name="typeDescription,description"/></entity-find>
-                            </entity-options></drop-down>
-                        </default-field></field>
-                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
-                    </form-single>
-                </container-dialog>
-            </box-toolbar><box-body-nopad>
-                <form-list name="DimensionsForm" list="dimensionList" transition="updateProductDimension">
-                    <entity-find entity-name="mantle.product.ProductDimensionAndType" list="dimensionList">
-                        <econdition field-name="productId"/><order-by field-name="description"/></entity-find>
-
-                    <field name="productId"><default-field><hidden/></default-field></field>
-                    <field name="dimensionTypeId"><default-field><hidden/></default-field></field>
-                    <field name="description"><default-field title="Type"><display/></default-field></field>
-                    <field name="value"><default-field><text-line size="10" format="#,##0.######"/></default-field></field>
-                    <field name="valueUomId"><default-field title="Unit">
-                        <drop-down allow-empty="true"><entity-options key="${uomId}" text="${typeDescription}: ${description}">
-                            <entity-find entity-name="moqui.basic.UomAndType">
-                                <order-by field-name="typeDescription,description"/></entity-find>
-                        </entity-options></drop-down>
-                    </default-field></field>
-                    <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-                    <field name="deleteButton"><default-field title=""><link url="deleteProductDimension" confirmation="Remove dimension?"
-                            icon="fa fa-trash" btn-type="danger" parameter-map="{productId:productId, dimensionTypeId:dimensionTypeId}"/></default-field></field>
-                </form-list>
-            </box-body-nopad></container-box>
-
-            <container-box id="UomDimensionsBox" initial="closed"><box-header title="UOM Dimensions ${uomDimensionCount}"/><box-toolbar>
-                <container-dialog id="AddUomDimensionDialog" button-text="Add UOM Dimension">
+            <container-box id="UomDimensionsBox" initial="closed"><box-header title="Dimensions ${uomDimensionCount}"/><box-toolbar>
+                <container-dialog id="AddUomDimensionDialog" button-text="Add Dimension">
                     <form-single name="AddUomDimensionForm" transition="storeProductUomDimension">
                         <field name="productId"><default-field><hidden/></default-field></field>
                         <field name="uomDimensionTypeId"><default-field title="Type">
