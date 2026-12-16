@@ -227,10 +227,10 @@ feature("Edit Payment's settlement applies one payment across two invoices with 
         const previewed = render(arUser, "Payment/EditPayment/previewSettlement", entry(f.day))
         // the page comes back on the review: its id in the answer's settlePreviewId, the dialog open
         const previewId = (/[?&]settlePreviewId=([^&]+)/.exec(previewed.location) || [])[1] || null
-        const review = settle().lib.one("mantle.account.payment.PaymentReview", {previewId})
+        const review = settle().lib.one("mantle.account.payment.PaymentReview", {paymentReviewId: previewId})
         const applied = render(arUser, "Payment/EditPayment/applySettlement", {
             paymentId,
-            previewId: review?.previewId,
+            previewId: review?.paymentReviewId,
             inputFingerprint: review?.inputFingerprint,
             operationKey: review?.operationKey
         })
@@ -418,7 +418,7 @@ feature("Find Payment's transfer between two of the organization's accounts is r
             reason: "Move cash to the reserve"
         })
         const previewId = decodeURIComponent((previewed.location.match(/transferPreviewId=([^&]+)/) || [])[1] || "")
-        const review = previewId ? settle().lib.one("mantle.account.payment.PaymentReview", {previewId}) : null
+        const review = previewId ? settle().lib.one("mantle.account.payment.PaymentReview", {paymentReviewId: previewId}) : null
         return {previewed, previewId, review}
     },
     then({previewed, previewId, review}) {

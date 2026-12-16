@@ -198,7 +198,7 @@ feature("Edit Transaction posts the entry's organization: a stale line is refuse
         })
         const journalPreviewId = parameterOf(reviewed.location, "journalPreviewId")
         const page = render(ledgerUser, "Transaction/EditTransaction", {acctgTransId, journalPreviewId}, "get")
-        const preview = one("mantle.ledger.transaction.JournalPreview", {previewId: journalPreviewId})
+        const preview = one("mantle.ledger.transaction.JournalPreview", {journalPreviewId})
         const posted = render(ledgerUser, "Transaction/EditTransaction/postEntry", {
             acctgTransId,
             organizationPartyId: f.org,

@@ -130,7 +130,7 @@ spec({
         )
         order(OUT, "OrderProposed", {orderPurposeEnumId: "OrpSalesQuote"})
         make("mantle.sales.quote.SalesQuoteIssue", {
-            issueId: "SPEC_QTR_ISSUE",
+            salesQuoteIssueId: "SPEC_QTR_ISSUE",
             orderId: OUT,
             orderPartSeqId: "01",
             orderRevision: one("mantle.order.OrderHeader", {orderId: OUT}).orderRevision,

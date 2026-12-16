@@ -178,8 +178,8 @@ function priceFrom(item) {
             ec.l10n.localize(source === "free" ? "free" : "entered") +
             (item.priceOverrideReason ? ": " + item.priceOverrideReason : "")
         )
-    if (source === "price-list" || item.priceListId) return ec.l10n.localize("price list")
-    if (item.priceRuleId) return ec.l10n.localize("price rule")
+    if (source === "price-list" || item.productPriceListId) return ec.l10n.localize("price list")
+    if (item.productPriceRuleId) return ec.l10n.localize("price rule")
     if (source === "list-price-fallback") return ec.l10n.localize("list")
     if (source === "product-price" || item.productPriceId) return ec.l10n.localize("price")
     // a service's own price (store-price, supplier-quote, award, external) by its name
