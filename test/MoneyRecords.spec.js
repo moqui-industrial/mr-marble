@@ -752,7 +752,9 @@ feature("the selection sends customer invoices through process#InvoiceBatch, one
             operationType: "InvoiceBatch",
             userId: arUser
         })
-        // the run's own message, in the email sent (MR-Upgrade §11, the batch's message)
+        // the run's own message, in the email sent (MR-Upgrade §11, the batch's message): the invoice's delivery is attempted
+        // once the send commits (Mantle's outbound ledger, plans/Data-Model-Review.md M7)
+        assert(ec.factory.waitWorkerPoolEmpty(50), "Invoice mail worker pool did not drain")
         const emails = settle().lib.rows("moqui.basic.email.EmailMessage", {toAddresses: "billing@spec-mny.example.test"})
         return {sent, unaddressed, bill, other, printed, batches, sentStatus: invoiceRow(sent).statusId, emails}
     },
