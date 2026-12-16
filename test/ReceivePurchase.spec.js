@@ -131,10 +131,12 @@ spec({
                 })
             }
             // the organization bills its receipts by hand: the delivery leaves the receipt to bill
-            make("mantle.ledger.config.PartyAcctgPreference", {
+            make("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: ORG, baseCurrencyUomId: "USD"})
+            // its AccountingPolicy's (R42)
+            serve("mantle.ledger.LedgerServices.store#OrganizationSwitches", {
                 organizationPartyId: ORG,
-                baseCurrencyUomId: "USD",
-                receiptInvoiceSelfBilledOnly: "Y"
+                settings: {receiptInvoiceSelfBilledOnly: "Y"},
+                changeReason: "Spec receipt bills"
             })
             // an approved purchase order of five
             const created = serve("mantle.order.OrderServices.create#Order", {

@@ -17,6 +17,16 @@ const text = value => (blank(value) ? null : String(value).trim())
 const service = (name, parameters) => ec.service.sync().name(name).parameters(parameters).call() || {}
 const failed = () => ec.message.hasError()
 const SERVICES = "mantle.order.SalesRecurrenceServices"
+// An order's cadence: its recurrence's (OrderRecurrence, Mantle's extension of the order, K5), read through the order's
+// filtered view (OrderHeaderAndRecurrence), or null
+function cadenceOf(orderHeader) {
+    if (!orderHeader?.orderId) return null
+    const recurrence = ec.entity
+        .find("mantle.order.OrderHeaderAndRecurrence")
+        .condition("orderId", String(orderHeader.orderId))
+        .one()
+    return recurrence?.recurCronExpression || null
+}
 const BASE_PURPOSE = "OrpRecurringTemplate"
 
 // Whether the user reads Sales' recurring orders (Mantle's recurrenceReader with a Sales read)
@@ -26,7 +36,7 @@ const reader = () => ec.user.hasPermission("SALES_RECURRENCE_MANAGE") || ec.user
 // revision and what the user may do), or null: not a base Sales reads, or one the user may not see. A refusal is not the page's
 // error.
 function baseRow(orderId, orderHeader) {
-    if (blank(orderId) || !orderHeader?.recurCronExpression || orderHeader.statusId !== "OrderApproved" || !reader()) return null
+    if (blank(orderId) || !cadenceOf(orderHeader) || orderHeader.statusId !== "OrderApproved" || !reader()) return null
     if (orderHeader.orderPurposeEnumId && orderHeader.orderPurposeEnumId !== BASE_PURPOSE) return null
     ec.message.pushErrors()
     try {
@@ -46,7 +56,7 @@ function baseRow(orderId, orderHeader) {
 // OrpRecurringTemplate, or on a sale with no purpose (made recurring before Sales). Its schedule, pause and end are Mantle's
 // alone: Marble's own schedule and Find Order's selection refuse it, whether or not the user reads it.
 function isBase(orderHeader, kind) {
-    if (!orderHeader?.recurCronExpression) return false
+    if (!cadenceOf(orderHeader)) return false
     const purpose = orderHeader.orderPurposeEnumId || null
     return purpose === BASE_PURPOSE || (!purpose && !!kind?.sales)
 }
@@ -58,7 +68,7 @@ function isBase(orderHeader, kind) {
 // through Mantle is its way).
 function of(orderId, orderHeader, kind) {
     const row = baseRow(orderId, orderHeader)
-    const scheduled = !!orderHeader?.recurCronExpression
+    const scheduled = !!cadenceOf(orderHeader)
     const sale = !!kind?.sales && !kind?.quote
     const purpose = orderHeader?.orderPurposeEnumId || null
     return {
@@ -169,7 +179,7 @@ function agreementOptions(organizationPartyId, customerPartyId) {
     }
 }
 
-// Marble's own schedule on the order (update#OrderRecur), only where Order Detail offers it (of().inPlace): refused on a base of
+// Marble's own schedule on the order (update#OrderRecur, its OrderRecurrence), only where Order Detail offers it (of().inPlace): refused on a base of
 // Sales' recurrence (its schedule, pause and end are store#/change#SalesRecurrence's, at its revision) and on a sale not yet
 // recurring, which becomes recurring through Mantle (Recurring), so a post by hand neither makes a base past
 // SALES_RECURRENCE_MANAGE and auto-invoice's RECEIVABLE_EDIT nor changes one past its revision. The order as the user reads it.

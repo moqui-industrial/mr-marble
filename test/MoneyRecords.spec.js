@@ -511,7 +511,8 @@ feature("a line's default account is the mapping of the date it posts on, or of 
         make("product.Product", {productId, productTypeEnumId: "PtAsset", productName: "Spec dated"})
         make("product.category.ProductCategory", {productCategoryId, categoryName: "Spec dated"})
         make("product.category.ProductCategoryMember", {productCategoryId, productId, fromDate: new Date(at(-2))})
-        make("ledger.config.ItemTypeGlAccount", {itemTypeEnumId: "ItemProduct", organizationPartyId: f.org, direction: "O",
+        make("ledger.config.ItemTypeGlAccount", {itemTypeGlAccountId: "SPEC_MNY_ITEM_O", itemTypeEnumId: "ItemProduct",
+            organizationPartyId: f.org, direction: "O",
             glAccountId: "411000000"})
         make("ledger.config.ProductCategoryGlAccount", {productCategoryId, organizationPartyId: f.org,
             glAccountTypeEnumId: "GatSales", glAccountId: "412000000"})
@@ -751,7 +752,9 @@ feature("the selection sends customer invoices through process#InvoiceBatch, one
             operationType: "InvoiceBatch",
             userId: arUser
         })
-        // the run's own message, in the email sent (MR-Upgrade §11, the batch's message)
+        // the run's own message, in the email sent (MR-Upgrade §11, the batch's message): the invoice's delivery is attempted
+        // once the send commits (Mantle's outbound ledger, plans/Data-Model-Review.md M7)
+        assert(ec.factory.waitWorkerPoolEmpty(50), "Invoice mail worker pool did not drain")
         const emails = settle().lib.rows("moqui.basic.email.EmailMessage", {toAddresses: "billing@spec-mny.example.test"})
         return {sent, unaddressed, bill, other, printed, batches, sentStatus: invoiceRow(sent).statusId, emails}
     },

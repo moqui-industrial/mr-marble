@@ -1045,6 +1045,27 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body></container-box>
             </widgets></section>
 
+            <!-- each destination's outcome on Mantle's outbound ledger (plans/Data-Model-Review.md M7): queued, sent, failed, or
+                uncertain and waiting for review, apart from the stored messages below -->
+            <section name="DeliverySection" condition="!compact"><actions>
+                <service-call name="mantle.account.InvoiceDeliveryServices.find#InvoiceDeliveries" out-map="deliveryOut" ignore-error="true"
+                        in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}"/>
+                <set field="deliveryList" from="Array.from(deliveryOut?.deliveryList ?? [])"/>
+                <script>ec.message.clearErrors()</script>
+            </actions><widgets>
+                <container-box id="DeliveriesBox" initial="closed"><box-header title="Deliveries ${deliveryList.length}"/><box-body-nopad>
+                    <form-list name="DeliveryList" list="deliveryList" skip-form="true" paginate="false">
+                        <field name="toAddress"><default-field title="To"><display/></default-field></field>
+                        <field name="kind"><default-field title="Kind"><display/></default-field></field>
+                        <field name="stateText"><default-field title="Outcome"><display/></default-field></field>
+                        <field name="receiptText"><default-field title="Later"><display/></default-field></field>
+                        <field name="attemptCount"><default-field title="Attempts"><display/></default-field></field>
+                        <field name="lastError"><default-field title="Error"><display/></default-field></field>
+                        <field name="sentDate"><default-field title="Sent"><display/></default-field></field>
+                    </form-list>
+                </box-body-nopad></container-box>
+            </widgets></section>
+
             <section name="EmailMessageSection" condition="!compact"><actions>
                 <entity-find entity-name="mantle.account.invoice.InvoiceEmailMessageDetail" list="emailMessageList">
                     <econdition field-name="invoiceId"/><order-by field-name="sentDate,emailMessageId"/></entity-find>

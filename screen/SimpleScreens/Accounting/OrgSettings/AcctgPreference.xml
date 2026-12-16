@@ -53,15 +53,25 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find-one entity-name="mantle.ledger.config.PartyAcctgPreference" value-field="partyAcctgPreference"/>
         <if condition="!partyAcctgPreference">
             <service-call name="mantle.ledger.LedgerServices.find#PartyAcctgPreference" in-map="context" out-map="findPapOut"/></if>
+        <!-- the form: the preference with the posting guard, the dimensions and the write-off tolerance of the organization's
+            AccountingPolicy in effect (R42), and one revision for both (store#Preferences checks it) -->
+        <if condition="partyAcctgPreference">
+            <set field="organizationPolicies" from="ec.resource.script('component://mr-mantle/service/mantle/ledger/OrganizationPolicies.js')"/>
+            <set field="accountingSwitches" from="organizationPolicies.accounting(partyId)"/>
+            <set field="papForm" from="Object.assign({}, partyAcctgPreference.getMap(), {postingGuardEnabled:accountingSwitches.postingGuardEnabled,
+                    requiredLedgerDimensionsEnabled:accountingSwitches.requiredLedgerDimensionsEnabled,
+                    writeOffToleranceAmount:accountingSwitches.writeOffToleranceAmount,
+                    lastUpdatedStamp:String(Math.max(Number(partyAcctgPreference.lastUpdatedStamp), organizationPolicies.revision(partyId) ?? 0))})"/>
+        </if>
     </actions>
     <widgets>
         <label text="Accounting Preferences for ${partyDetail.organizationName} [${partyDetail.pseudoId}]" type="h3"/>
         <section name="HasPapSection" condition="partyAcctgPreference">
             <widgets>
-                <form-single name="EditPapForm" transition="updatePartyAcctgPreference" map="partyAcctgPreference">
+                <form-single name="EditPapForm" transition="updatePartyAcctgPreference" map="papForm">
                     <field name="partyId"><default-field><hidden/></default-field></field>
                     <field name="organizationPartyId"><default-field><hidden/></default-field></field>
-                    <field name="lastUpdatedStamp" from="String(Number(partyAcctgPreference.lastUpdatedStamp))"><default-field><hidden/></default-field></field>
+                    <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
 
                     <!-- TODO (once actually supported/used): fiscalYearStartMonth, fiscalYearStartDay -->
 

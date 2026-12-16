@@ -276,7 +276,13 @@ feature("a period's Close dialog shows the checklist, and the close is refused n
 
 feature("Accounting Preferences saves through store#Preferences with the page's revision: a stale page is refused", {
     when() {
-        const shown = stamp(one("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org}))
+        // the page's revision: the preference's and the organization's AccountingPolicy's (R42), as the page shows it
+        const shown = String(
+            Math.max(
+                Number(stamp(one("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org}))),
+                ec.resource.script("component://mr-mantle/service/mantle/ledger/OrganizationPolicies.js").revision(f.org) ?? 0
+            )
+        )
         const save = (settlementTermId, reason) =>
             render(adminUser, "OrgSettings/AcctgPreference/updatePartyAcctgPreference", {
                 partyId: f.org,

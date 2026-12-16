@@ -34,6 +34,10 @@ function makeUser(userId, permissions) {
 }
 const identification = type =>
     sys(() => ec.entity.find("mantle.party.PartyIdentification").condition({partyId: PARTY, partyIdTypeEnumId: type}).useCache(false).one())
+const identificationById = partyIdentificationId =>
+    sys(() => ec.entity.find("mantle.party.PartyIdentification").condition({partyIdentificationId}).useCache(false).one())
+const identificationCount = type =>
+    sys(() => ec.entity.find("mantle.party.PartyIdentification").condition({partyId: PARTY, partyIdTypeEnumId: type}).count())
 // a transition of Edit Party posted as the user, artifact authorization off (the rules are the transitions' own)
 function post(username, transition, parameters) {
     signIn(username)
@@ -105,23 +109,41 @@ feature("Edit Party shows identifications masked and no tax one; only a receivab
         ec.message.clearErrors()
         const plainList = sys(() => ec.resource.script("component://mr-marble/template/party/PartyIdentifications.js").list(PARTY))
         signIn("john.doe")
-        const plainChange = post(PLAIN.toLowerCase(), "updatePartyIdentification", {partyId: PARTY, partyIdTypeEnumId: "PtidPassport", idValue: "PLAIN1234"})
-        const plainSsn = identification("PtidSsn")
+        // a change names the row by its id (a party may have more than one of a type, K2)
+        const passportId = identification("PtidPassport").partyIdentificationId
+        const ssnId = identification("PtidSsn").partyIdentificationId
+        const plainChange = post(PLAIN.toLowerCase(), "updatePartyIdentification", {partyId: PARTY, partyIdentificationId: passportId,
+            partyIdTypeEnumId: "PtidPassport", idValue: "PLAIN1234"})
+        const plainSsn = identificationById(ssnId)
         signIn(AR.toLowerCase())
         const arList = sys(() => ec.resource.script("component://mr-marble/template/party/PartyIdentifications.js").list(PARTY))
         signIn("john.doe")
-        const arSsn = post(AR.toLowerCase(), "updatePartyIdentification", {partyId: PARTY, partyIdTypeEnumId: "PtidSsn", idValue: "999-99-9999"})
-        const arMasked = post(AR.toLowerCase(), "updatePartyIdentification", {partyId: PARTY, partyIdTypeEnumId: "PtidPassport", idValue: "•••• 5432"})
+        // the stored row's type decides: the SSN row named with another type is still a tax identification
+        const arSsn = post(AR.toLowerCase(), "updatePartyIdentification", {partyId: PARTY, partyIdentificationId: ssnId,
+            partyIdTypeEnumId: "PtidPassport", idValue: "999-99-9999"})
+        const arSsnRemove = post(AR.toLowerCase(), "deletePartyIdentification", {partyId: PARTY, partyIdentificationId: ssnId})
+        const arMasked = post(AR.toLowerCase(), "updatePartyIdentification", {partyId: PARTY, partyIdentificationId: passportId,
+            partyIdTypeEnumId: "PtidPassport", idValue: "•••• 5432"})
         // a change carries the stamp the form read: with it the change is taken, and the same stamp again is stale (review)
         const read = arList[0].lastUpdatedStamp
-        const arChange = post(AR.toLowerCase(), "updatePartyIdentification", {partyId: PARTY, partyIdTypeEnumId: "PtidPassport",
-            idValue: "P11112222", lastUpdatedStamp: read})
-        const arStale = post(AR.toLowerCase(), "updatePartyIdentification", {partyId: PARTY, partyIdTypeEnumId: "PtidPassport",
-            idValue: "P33334444", lastUpdatedStamp: read})
-        return {output, renderErrors, plainList, plainChange, plainSsn, arList, arSsn, arMasked, arChange, arStale,
-            passport: identification("PtidPassport"), ssn: identification("PtidSsn")}
+        const arChange = post(AR.toLowerCase(), "updatePartyIdentification", {partyId: PARTY, partyIdentificationId: passportId,
+            partyIdTypeEnumId: "PtidPassport", idValue: "P11112222", lastUpdatedStamp: read})
+        const arStale = post(AR.toLowerCase(), "updatePartyIdentification", {partyId: PARTY, partyIdentificationId: passportId,
+            partyIdTypeEnumId: "PtidPassport", idValue: "P33334444", lastUpdatedStamp: read})
+        // K2: a second passport is another row, which the editor then removes by its id
+        const arSecond = post(AR.toLowerCase(), "createPartyIdentification", {partyId: PARTY, partyIdTypeEnumId: "PtidPassport",
+            idValue: "P55556666"})
+        const passportCount = identificationCount("PtidPassport")
+        const secondId = sys(() => Array.from(ec.entity.find("mantle.party.PartyIdentification")
+            .condition({partyId: PARTY, partyIdTypeEnumId: "PtidPassport"}).useCache(false).list())
+            .map(row => row.partyIdentificationId).find(id => id != passportId))
+        const arRemove = post(AR.toLowerCase(), "deletePartyIdentification", {partyId: PARTY, partyIdentificationId: secondId})
+        return {output, renderErrors, plainList, plainChange, plainSsn, arList, arSsn, arSsnRemove, arMasked, arChange, arStale,
+            arSecond, passportCount, arRemove, passports: identificationCount("PtidPassport"),
+            passport: identificationById(passportId), ssn: identificationById(ssnId)}
     },
-    then({output, renderErrors, plainList, plainChange, plainSsn, arList, arSsn, arMasked, arChange, arStale, passport, ssn}) {
+    then({output, renderErrors, plainList, plainChange, plainSsn, arList, arSsn, arSsnRemove, arMasked, arChange, arStale, arSecond,
+        passportCount, arRemove, passports, passport, ssn}) {
         renderErrors == ""
         !output.includes(SSN) && !output.includes("6789")
         !output.includes(PASSPORT)
@@ -141,6 +163,11 @@ feature("Edit Party shows identifications masked and no tax one; only a receivab
         arList[0].valueText == "•••• 5432"
         !JSON.stringify(arList).includes(PASSPORT)
         arSsn.includes("IDENTIFICATION_TYPE_RESTRICTED")
+        arSsnRemove.includes("IDENTIFICATION_TYPE_RESTRICTED")
+        arSecond == ""
+        passportCount == 2
+        arRemove == ""
+        passports == 1
         arMasked.includes("IDENTIFICATION_VALUE_MASKED")
         arChange == ""
         arStale.includes("STALE_REVISION")
