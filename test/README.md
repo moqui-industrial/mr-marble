@@ -88,12 +88,16 @@ The regression suite (`test/`):
 - `MoneyRecords`: Edit Invoice's status change posts the page's `lastUpdatedStamp` (a stale one refused), the bill
   dialog is `import#Bill` (a repeated supplier reference refused) and a bill's Approve `approve#Payable`, Edit Payment's
   settlement previews and applies one payment across two invoices with a write-off; one html render of Edit Invoice.
+- `ReportScope`: as a `MarbleErpMoney` user of one organization with authorization on, the aging reports' reads, Inventory
+  Valuation's and the sales summaries' organizations answer that organization's invoice, payment and stock, never
+  another's (Marble's `MARBLE_USER_ORG` filters; Mantle's report scope); one html render each of Inventory Valuation and
+  AR Aging Summary.
 - `CatalogPrices`: as a `MarbleErpSetup` user with authorization on, a price changes from a date with its reason through
   `replace#ProductPrice`, a correction with a stale revision is refused, Find Product's Change prices is reviewed with
   nothing changed and applied row by row on Price Change, a draft is activated from Edit Product (one qvt render), and a
   product with no status past its discontinuation date is Discontinued in Find Product.
 
-Tests disable authz around features, but for `MarbleAccess`, `RecordCodes` and `ListAccess`, which check it. Passing does not establish production
+Tests disable authz around features, but for `MarbleAccess`, `RecordCodes`, `ListAccess` and `ReportScope`, which check it. Passing does not establish production
 authorization, organization isolation, CSRF enforcement, every browser interaction or physical printing.
 
 A spec that switches users does it with its own `signIn` (`ec.user.internalLoginUser`), not the testkit's `login`, which
