@@ -109,7 +109,7 @@ spec({
             ownerPartyId: f.org
         })
         // the organization settles its returns apart (settle#Return), as Money does on Edit Return
-        svc("update#mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org, returnSettlementRequired: "Y"})
+        svc("mantle.ledger.LedgerServices.store#OrganizationSwitches", {organizationPartyId: f.org, settings: {returnSettlementRequired: "Y"}, changeReason: "Spec switch"})
         user("returns", ["RETURN_AUTHORIZE"])
         // Marble's Money: settles a customer return (the receivables, refund and receiptless credit permissions), takes none
         user("money", ["RECEIVABLE_VIEW", "RECEIVABLE_EDIT", "PAYMENT_EDIT", "RETURN_CREDIT_APPROVE", "INVOICE_APPROVE"])

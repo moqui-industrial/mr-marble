@@ -511,7 +511,8 @@ feature("a line's default account is the mapping of the date it posts on, or of 
         make("product.Product", {productId, productTypeEnumId: "PtAsset", productName: "Spec dated"})
         make("product.category.ProductCategory", {productCategoryId, categoryName: "Spec dated"})
         make("product.category.ProductCategoryMember", {productCategoryId, productId, fromDate: new Date(at(-2))})
-        make("ledger.config.ItemTypeGlAccount", {itemTypeEnumId: "ItemProduct", organizationPartyId: f.org, direction: "O",
+        make("ledger.config.ItemTypeGlAccount", {itemTypeGlAccountId: "SPEC_MNY_ITEM_O", itemTypeEnumId: "ItemProduct",
+            organizationPartyId: f.org, direction: "O",
             glAccountId: "411000000"})
         make("ledger.config.ProductCategoryGlAccount", {productCategoryId, organizationPartyId: f.org,
             glAccountTypeEnumId: "GatSales", glAccountId: "412000000"})

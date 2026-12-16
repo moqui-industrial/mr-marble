@@ -116,7 +116,15 @@ feature("Accounting Preferences saves the posting controls with a reason; a save
                         partyId: f.org,
                         organizationPartyId: f.org,
                         changeReason: reason,
-                        lastUpdatedStamp: stamp(one("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org}))
+                        // the page's revision: the preference's and the organization's AccountingPolicy's (R42)
+                        lastUpdatedStamp: String(
+                            Math.max(
+                                Number(stamp(one("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org}))),
+                                ec.resource
+                                    .script("component://mr-mantle/service/mantle/ledger/OrganizationPolicies.js")
+                                    .revision(f.org) ?? 0
+                            )
+                        )
                     },
                     fields
                 )
@@ -136,15 +144,16 @@ feature("Accounting Preferences saves the posting controls with a reason; a save
             controls,
             others,
             invalid,
-            preference: one("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org})
+            preference: one("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org}),
+            switches: ec.resource.script("component://mr-mantle/service/mantle/ledger/OrganizationPolicies.js").accounting(f.org)
         }
     },
-    then({controls, others, invalid, preference}) {
+    then({controls, others, invalid, preference, switches}) {
         controls.errors == "" && others.errors == ""
         invalid.errors.includes("TOLERANCE_INVALID")
-        preference.postingGuardEnabled == "Y"
+        switches.postingGuardEnabled == "Y"
         preference.invoiceApprovalRequired == "Y"
-        toDecimal(preference.writeOffToleranceAmount).compare(toDecimal("25")) == 0
+        toDecimal(switches.writeOffToleranceAmount).compare(toDecimal("25")) == 0
         preference.settlementTermId == "Net15"
     }
 })
