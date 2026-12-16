@@ -20,9 +20,10 @@ along with this software (see the LICENSE.md file). If not, see
       permission of the seven groups below plus the ones given only with full access:
       the posted-ledger tools (ACCOUNTING_POSTED_EDIT, D12, never with Money), Un-Ship and Un-deliver (SHIPMENT_UNSHIP,
       never with Stock), force posting to a closed period
-      (GL_POST_CLOSED), reopening a period (FISCAL_REOPEN) and a payment method's whole numbers (CARD_NUMBER_EDIT,
-      PAYMENT_NUMBER_VIEW). What Mantle keeps for ADMIN alone stays so: the *_ALL_ORGANIZATIONS scopes (a member works in
-      their own organizations, SEC-BOS-02) and turning on accounting self approval (SEC-BOS-06).
+      (GL_POST_CLOSED), reopening a period (FISCAL_REOPEN), a payment method's whole numbers (CARD_NUMBER_EDIT,
+      PAYMENT_NUMBER_VIEW) and evidence retention and verification (EVIDENCE_ADMIN, EVIDENCE_VERIFY). What Mantle keeps for
+      ADMIN alone stays so: the *_ALL_ORGANIZATIONS scopes (a member works in their own organizations, SEC-BOS-02) and turning
+      on accounting self approval (SEC-BOS-06).
     - One group per menu group, in the order of the flow: Sell, Buy, Stock, Make, Money, Work, Setup. Each opens the app
       root (MarbleErpApp), its own areas (the SimpleScreens<Area> artifact groups) and My Account, and holds the Mantle permissions the services behind its screens check. A screen of
       another group's area is refused. A person may be in several.
@@ -124,6 +125,8 @@ along with this software (see the LICENSE.md file). If not, see
                 filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_OrderChangeApprovalFact" entityName="mantle.request.support.OrderChangeApprovalFact"
                 filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_MilestoneApprovalFact" entityName="mantle.work.effort.MilestoneApprovalFact"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_ReturnExceptionRequest" entityName="mantle.order.return.ReturnExceptionRequest"
                 filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_ReturnItem" entityName="mantle.order.return.ReturnItem" joinOr="Y"
@@ -137,6 +140,10 @@ along with this software (see the LICENSE.md file). If not, see
         <filters entityFilterId="MARBLE_USER_ORG_RecordTagDefinition" entityName="mantle.record.RecordTagDefinition"
                 filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_RecordTag" entityName="mantle.record.RecordTag"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_EvidenceRetention" entityName="mantle.record.EvidenceRetention"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_EvidenceUse" entityName="mantle.record.EvidenceUse"
                 filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_NoteOrder" entityName="mantle.party.communication.CommunicationEvent"
                 filterMap="({_join:'or', _list:[{noteOrderId:null}, {noteOrganizationPartyId:(filterOrgIds || [])}, {noteBuyerOrganizationPartyId:(filterOrgIds || [])}]})"/>
@@ -420,6 +427,8 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userGroupPermissionId="SEED_UGP_0993" userPermissionId="FISCAL_REOPEN" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_0983" userPermissionId="CARD_NUMBER_EDIT" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_1017" userPermissionId="PAYMENT_NUMBER_VIEW" fromDate="0"/>
+        <permissions userGroupPermissionId="SEED_UGP_1206" userPermissionId="EVIDENCE_ADMIN" fromDate="0"/>
+        <permissions userGroupPermissionId="SEED_UGP_1207" userPermissionId="EVIDENCE_VERIFY" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpFull_All" artifactGroupId="MarbleErpAll" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpFull_HhWh" artifactGroupId="SimpleHhWh" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
@@ -541,6 +550,8 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="FISCAL_REOPEN" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="CARD_NUMBER_EDIT" capabilityKindEnumId="CpkSensitive"/>
         <permissions userPermissionId="PAYMENT_NUMBER_VIEW" capabilityKindEnumId="CpkSensitive"/>
+        <permissions userPermissionId="EVIDENCE_ADMIN" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="EVIDENCE_VERIFY" capabilityKindEnumId="CpkEdit"/>
         <artifacts artifactGroupId="MarbleErpAll" description="Marble ERP: every screen" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
         <artifacts artifactGroupId="SimpleHhWh" description="Handheld warehouse" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL" entityFilterSetIds="MARBLE_USER_ORG,MANTLE_ACTIVE_ORG,MANTLE_PRIVATE_CONTACT"/>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
@@ -664,6 +675,8 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userGroupPermissionId="SEED_UGP_0864" userPermissionId="FISCAL_REOPEN" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_0854" userPermissionId="CARD_NUMBER_EDIT" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_0888" userPermissionId="PAYMENT_NUMBER_VIEW" fromDate="0"/>
+        <permissions userGroupPermissionId="SEED_UGP_1208" userPermissionId="EVIDENCE_ADMIN" fromDate="0"/>
+        <permissions userGroupPermissionId="SEED_UGP_1209" userPermissionId="EVIDENCE_VERIFY" fromDate="0"/>
         <authz artifactAuthzId="MARBLE_ERP_MERP_ADMIN" artifactGroupId="MarbleErpAll" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpAdmin_HhWh" artifactGroupId="SimpleHhWh" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
