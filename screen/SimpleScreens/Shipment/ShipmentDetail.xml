@@ -67,7 +67,8 @@ along with this software (see the LICENSE.md file). If not, see
         shipment keeps receive#EntireShipment -->
     <transition name="receiveEntireShipment"><actions>
         <entity-find-one entity-name="mantle.shipment.Shipment" value-field="wholeShipment"/>
-        <if condition="wholeShipment?.shipmentTypeEnumId == 'ShpTpPurchase'">
+        <if condition="wholeShipment == null"><return error="true" message="Shipment ${shipmentId} not found"/></if>
+        <if condition="wholeShipment.shipmentTypeEnumId == 'ShpTpPurchase'">
             <return error="true" message="A purchase receipt is received with Receive all as expected"/></if>
         <if condition="['ShpTpSalesReturn', 'ShpTpTransfer'].includes(wholeShipment?.shipmentTypeEnumId)"><then>
             <script>ec.resource.script('component://mr-marble/template/shipment/StockMoves.js').receiveAll(wholeShipment,
