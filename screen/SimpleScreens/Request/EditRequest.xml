@@ -71,7 +71,7 @@ along with this software (see the LICENSE.md file). If not, see
         request, an RFQ and a support case, and the project goes with it) -->
     <transition name="convertToProject">
         <actions>
-            <if condition="!ec.user.hasPermission('PROJECT_MANAGE') &amp;&amp; !ec.user.isInGroup('ADMIN')">
+            <if condition="!ec.user.hasPermission('PROJECT_MANAGE')">
                 <return error="true" message="Only one who manages projects makes a project of a request"/></if>
             <entity-find-one entity-name="mantle.request.Request" value-field="convertRequest"/>
             <if condition="convertRequest == null"><return error="true" message="Request ${requestId} is not available"/></if>
@@ -148,7 +148,7 @@ along with this software (see the LICENSE.md file). If not, see
                 request?.responseRequiredDate ? ec.l10n.localize('due') + ' ' + ec.l10n.format(request.responseRequiredDate, 'yyyy-MM-dd') : null].filter(Boolean).join(' · ')
         ]]></script>
         <set field="requestProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectList()"/>
-        <set field="canConvertProject" from="ec.user.hasPermission('PROJECT_MANAGE') || ec.user.isInGroup('ADMIN')"/>
+        <set field="canConvertProject" from="ec.user.hasPermission('PROJECT_MANAGE')"/>
         <!-- the Parties box's count, before its list (found inside the box) is read -->
         <entity-find-count entity-name="mantle.request.RequestParty" count-field="requestPartyCount">
             <date-filter/><econdition field-name="requestId"/></entity-find-count>
