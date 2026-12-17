@@ -12,6 +12,10 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- The sales summary over Mantle's SalesReportServices (get#SalesOrderSummary, get#SalesInvoiceSummary, get#SalesTopProduct,
+    get#InvoicesByCustomerClass), for the vendors chosen (else the user's organizations) and one currency or every one: each
+    list has a line for each period and currency, never one adding two (Big-Reviews1 3.4), and an invoice written off still
+    counts as invoiced. The statistics and charts are of one currency, the one chosen or that of most of the orders. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Sales Summary" default-menu-include="false">
 
@@ -21,30 +25,53 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <set field="interval" from="interval || 'w'"/>
         <set field="maPeriods" from="parseInt(maPeriods || '0', 10)"/>
+        <!-- each service answers the currencies it found in currencyUomIds (out-map context), so the request's is kept apart -->
+        <set field="requestCurrencyUomIds" from="currencyUomId ? [currencyUomId] : []"/>
 
         <service-call name="mantle.sales.SalesReportServices.get#SalesOrderSummary" out-map="context"
                 in-map="{interval:(interval||'w'), intervalCount:intervalCount, thruDate:thruDate, maPeriods:maPeriods,
                     vendorPartyIds:vendorPartyIds, customerPartyIds:customerPartyIds, productStoreIds:productStoreIds,
-                    customerClassificationIds:customerClassificationIds, productIds:productIds}"/>
+                    currencyUomIds:requestCurrencyUomIds, customerClassificationIds:customerClassificationIds, productIds:productIds}"/>
         <if condition="salesOrderSummaryList == null"><return error="true" message="ElasticSearch not available"/></if>
+        <set field="orderCurrencyUomIds" from="Array.from(currencyUomIds ?? [])"/>
 
         <service-call name="mantle.sales.SalesReportServices.get#SalesInvoiceSummary" out-map="context"
                 in-map="{interval:(interval||'w'), intervalCount:intervalCount, thruDate:thruDate, maPeriods:maPeriods,
                     fromPartyIds:vendorPartyIds, toPartyIds:customerPartyIds, productStoreIds:productStoreIds,
-                    customerClassificationIds:customerClassificationIds, productIds:productIds}"/>
+                    currencyUomIds:requestCurrencyUomIds, customerClassificationIds:customerClassificationIds, productIds:productIds}"/>
+        <set field="invoiceCurrencyUomIds" from="Array.from(currencyUomIds ?? [])"/>
 
         <service-call name="mantle.sales.SalesReportServices.get#SalesTopProduct" out-map="context" transaction="force-new" ignore-error="true"
-                in-map="{interval:(interval||'w'), intervalCount:intervalCount, thruDate:thruDate, topLimit:(topLimit||15)}"/>
+                in-map="{interval:(interval||'w'), intervalCount:intervalCount, thruDate:thruDate, topLimit:(topLimit||15),
+                    vendorPartyIds:vendorPartyIds, productStoreIds:productStoreIds, currencyUomIds:requestCurrencyUomIds}"/>
         <service-call name="mantle.sales.SalesReportServices.get#InvoicesByCustomerClass" out-map="context" transaction="force-new" ignore-error="true"
-                in-map="{interval:(interval||'w'), intervalCount:intervalCount, thruDate:thruDate}"/>
+                in-map="{interval:(interval||'w'), intervalCount:intervalCount, thruDate:thruDate, fromPartyIds:vendorPartyIds,
+                    currencyUomIds:requestCurrencyUomIds}"/>
 
         <script><![CDATA[
             defaultColors = ['rgba(92, 184, 92, 1.0)', 'rgba(91, 192, 222, 1.0)', 'rgba(240, 173, 78, 1.0)', 'rgba(217, 83, 79, 1.0)',
                     'rgba(60, 118, 61, 1.0)', 'rgba(49, 112, 143, 1.0)', 'rgba(138, 109, 59, 1.0)', 'rgba(169, 68, 66, 1.0)',
                     'rgba(223, 240, 216, 1.0)', 'rgba(217, 237, 247, 1.0)', 'rgba(252, 248, 227, 1.0)', 'rgba(242, 222, 222, 1.0)']
 
-            orderSummaryNoTotals = Array.from(salesOrderSummaryList).slice(0, -2);
-            invoiceSummaryNoTotals = Array.from(salesInvoiceSummaryList).slice(0, -2);
+            // the statistics and charts are of one currency: the one chosen, else the one of most of the orders (or invoices)
+            chartCurrencyUomId = currencyUomId || orderCurrencyUomIds[0] || invoiceCurrencyUomIds[0] || null;
+            const periodsOf = (list) => Array.from(list ?? []).filter(it => (it.currencyUomId ?? null) == chartCurrencyUomId && !/^Prior /.test(it.dateKey ?? ''));
+            const averageOf = (list) => Array.from(list ?? []).find(it => (it.currencyUomId ?? null) == chartCurrencyUomId && it.dateKey == 'Prior Average') ?? null;
+            orderSummaryNoTotals = periodsOf(salesOrderSummaryList);
+            invoiceSummaryNoTotals = periodsOf(salesInvoiceSummaryList);
+            // this, last and prior: the currency's newest three periods (the lists are oldest first)
+            const newest = (list, back) => list.length > back ? list[list.length - 1 - back] : null;
+            ordersThis = newest(orderSummaryNoTotals, 0); ordersLast = newest(orderSummaryNoTotals, 1); ordersPrior = newest(orderSummaryNoTotals, 2);
+            ordersAverage = averageOf(salesOrderSummaryList);
+            invoicesThis = newest(invoiceSummaryNoTotals, 0); invoicesLast = newest(invoiceSummaryNoTotals, 1); invoicesPrior = newest(invoiceSummaryNoTotals, 2);
+            invoicesAverage = averageOf(salesInvoiceSummaryList);
+            // each currency's last period sales, for a top product's share of them
+            lastSalesByCurrency = {};
+            for (const it of Array.from(salesOrderSummaryList)) if (!/^Prior /.test(it.dateKey ?? '')) {
+                const key = it.currencyUomId ?? '';
+                lastSalesByCurrency[key] = [(lastSalesByCurrency[key] ?? [null, null])[1], it.totalSales];
+            }
+            for (const key of Object.keys(lastSalesByCurrency)) lastSalesByCurrency[key] = lastSalesByCurrency[key][0];
             orderLabelList = orderSummaryNoTotals.map(it => it.dateKey);
             invoiceLabelList = invoiceSummaryNoTotals.map(it => it.dateKey);
             const chartAmounts = (list, key) => list.map(it => toDecimal(it[key] ?? 0).setScale(2, 'HALF_UP').toNumber());
@@ -162,6 +189,11 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="vendorPartyIds"><default-field title="Vendors"><drop-down allow-empty="true" allow-multiple="true">
                     <dynamic-options transition="searchPartyList" server-search="true" min-length="0" parameter-map="{roleTypeId:'OrgInternal'}"/>
                 </drop-down></default-field></field>
+                <field name="currencyUomId"><default-field title="Currency" tooltip="Empty: every currency, each on lines of its own">
+                    <drop-down allow-empty="true"><entity-options key="${uomId}" text="${uomId}">
+                        <entity-find entity-name="moqui.basic.Uom" cache="true">
+                            <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/><order-by field-name="uomId"/></entity-find>
+                    </entity-options></drop-down></default-field></field>
                 <field name="productStoreIds"><default-field title="Stores"><drop-down allow-empty="true" allow-multiple="true">
                     <entity-options key="${productStoreId}" text="${productStoreId}: ${storeName}">
                         <entity-find entity-name="mantle.product.store.ProductStore">
@@ -191,6 +223,7 @@ along with this software (see the LICENSE.md file). If not, see
         </container-dialog>
         <container>
             <label text="Sales Summary for ${intervalCount||13} ${({d:'Days', w:'Weeks', M:'Months', q:'Quarters', y:'Years'})[interval||'w']}${thruDate ? ' thru ' + ec.l10n.format(thruDate, 'dd MMM yyyy') : ''}${maPeriods ? ' with ' + maPeriods + ' Period MA' : ''}" type="h3"/>
+            <label text="Amounts in ${currencyUomId || (orderCurrencyUomIds.length > 1 || invoiceCurrencyUomIds.length > 1 ? 'each currency apart' : (chartCurrencyUomId ?? 'one currency'))}${chartCurrencyUomId &amp;&amp; !currencyUomId &amp;&amp; (orderCurrencyUomIds.length > 1 || invoiceCurrencyUomIds.length > 1) ? '; statistics and charts in ' + chartCurrencyUomId : ''}; invoices issued or written off." type="p"/>
             <label text="Vendors: ${selectedVendorPartyList.map(it => ec.resource.expand('PartyNameTemplate', '', it)).join(', ')}" condition="(selectedVendorPartyList?.length > 0)" type="h5"/>
             <label text="Stores: ${selectedProductStoreList.map(it => it.productStoreId + ': ' + it.storeName).join(', ')}" condition="(selectedProductStoreList?.length > 0)" type="h5"/>
             <label text="Customer Classes: ${selectedClassificationList.map(it => it.description).join(', ')}" condition="(selectedClassificationList?.length > 0)" type="h5"/>
@@ -208,13 +241,14 @@ along with this software (see the LICENSE.md file). If not, see
             <form-list name="TopProductList" list="topProductList" skip-form="true">
                 <field name="productId"><default-field title="Product">
                     <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
+                <field name="currencyUomId"><default-field title="Currency"><display/></default-field></field>
                 <field name="totalSales" align="right"><default-field title="Sales"><display format="#,##0.00"/></default-field></field>
                 <field name="totalQuantity" align="right"><default-field title="Quantity"><display/></default-field></field>
                 <field name="productIssuedTotal" align="right"><default-field title="Total Issued"><display format="#,##0.00"/></default-field></field>
                 <field name="productCostTotal" align="right"><default-field title="Total Cost"><display format="#,##0.00"/></default-field></field>
                 <field name="costPercent" align="right"><default-field title="Cost %"><display format="0.0%"/></default-field></field>
                 <field name="marginPercent" from="toDecimal(1).subtract(costPercent ?? 0)" align="right"><default-field title="Margin %"><display format="0.0%"/></default-field></field>
-                <field name="percentOfTotal" from="!toDecimal(ordersLast?.totalSales ?? 0).isZero() ? toDecimal(totalSales ?? 0).divide(ordersLast.totalSales) : toDecimal(0)" align="right">
+                <field name="percentOfTotal" from="!toDecimal(lastSalesByCurrency[currencyUomId ?? ''] ?? 0).isZero() ? toDecimal(totalSales ?? 0).divide(lastSalesByCurrency[currencyUomId ?? '']) : toDecimal(0)" align="right">
                     <default-field title="% of Sales"><display format="0.0%"/></default-field></field>
             </form-list>
         </box-body-nopad></container-box>
@@ -223,6 +257,8 @@ along with this software (see the LICENSE.md file). If not, see
             <form-list name="SalesOrderSummaryList" list="salesOrderSummaryList" skip-form="true">
                 <row-actions><set field="rowStyle" from="/^\p{L}/u.test(dateKey ?? '') ? 'text-strong' : ''"/></row-actions>
                 <field name="dateKey"><default-field title="Period" container-style="${rowStyle}">
+                    <display/></default-field></field>
+                <field name="currencyUomId"><default-field title="Currency" container-style="${rowStyle}">
                     <display/></default-field></field>
                 <field name="orderCount" align="right"><default-field title="Orders" container-style="${rowStyle}">
                     <display/></default-field></field>
@@ -257,6 +293,7 @@ along with this software (see the LICENSE.md file). If not, see
             <form-list name="TopCustomerClassList" list="topCustomerClassList" skip-form="true">
                 <row-actions><set field="rowStyle" from="customerClassId ? '' : 'text-strong'"/></row-actions>
                 <field name="classDescription"><default-field title="Classification"><display/></default-field></field>
+                <field name="currencyUomId"><default-field title="Currency" container-style="${rowStyle}"><display/></default-field></field>
                 <field name="invoiceCount" align="right"><default-field title="Invoices" container-style="${rowStyle}">
                     <display/></default-field></field>
                 <field name="productQuantityTotal" align="right"><default-field title="Product Quantity" container-style="${rowStyle}">
@@ -289,6 +326,8 @@ along with this software (see the LICENSE.md file). If not, see
             <form-list name="SalesInvoiceSummaryList" list="salesInvoiceSummaryList" skip-form="true">
                 <row-actions><set field="rowStyle" from="/^\p{L}/u.test(dateKey ?? '') ? 'text-strong' : ''"/></row-actions>
                 <field name="dateKey"><default-field title="Period" container-style="${rowStyle}">
+                    <display/></default-field></field>
+                <field name="currencyUomId"><default-field title="Currency" container-style="${rowStyle}">
                     <display/></default-field></field>
                 <field name="invoiceCount" align="right"><default-field title="Invoices" container-style="${rowStyle}">
                     <display/></default-field></field>

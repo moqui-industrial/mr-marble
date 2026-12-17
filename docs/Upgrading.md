@@ -194,3 +194,10 @@ user's saved finds and column choices of the old list (`AssetValuationSummary`) 
 Reconciliation runs `run#InvoiceReconciliation` for the period's own records (the old one looked back 12 months): each
 check lists the record, its description and its document and ledger amounts, without the dates, types and statuses
 the old lists showed.
+
+## Sales Summary lists each currency apart (Dec 17, 2026)
+
+Mantle's sales summaries answer a line for each period (or product, or customer class) and currency, and count a
+written-off invoice as invoiced (Big-Reviews1 3.4). Sales Summary gains a Currency choice and column: with none chosen,
+every currency is listed on lines of its own, and the statistics and charts are of the currency of most of the orders.
+The top products and customer classes are of the vendors chosen, as the order and invoice lists already were.
