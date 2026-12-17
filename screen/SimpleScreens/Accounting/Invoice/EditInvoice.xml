@@ -245,6 +245,12 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="invoice == null"><return error="true" message="Invoice ${invoiceId} not found"/></if>
         <set field="statusId" from="invoice?.statusId"/>
         <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true"/>
+        <!-- Record Payment: a person's payment from one of the organizations (the invoice's to party internal) starts proposed or
+            promised (Mantle's payment rule, PaymentRuns.js requirePersonPayment); a system administrator, and a payment the
+            other party makes, keep the other statuses -->
+        <set field="paymentAnyStatus" from="ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js').systemAdmin() ||
+                !invoice.toPartyId || ec.entity.find('mantle.party.PartyRole').condition({partyId:invoice.toPartyId, roleTypeId:'OrgInternal'})
+                    .useCache(true).count() == 0"/>
         <!-- what the user may do and the revision a change posts back, by Mantle's rules; nothing for a user Mantle does not
             let read the invoice in their organization (its actions then show nothing to do) -->
         <service-call name="mantle.account.InvoiceServices.get#InvoiceCapabilities" out-map="invoiceAccess"
@@ -652,14 +658,22 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="direction" from="workflowPayable ? 'payable' : 'receivable'"><default-field><hidden/></default-field></field>
                         <field name="invoiceId"><default-field><display/></default-field></field>
-                        <field name="statusId" from="paymentStatusId"><default-field title="Payment Status">
-                            <drop-down no-current-selected-key="PmntPromised">
-                                <option key="PmntProposed" text="Proposed"/>
-                                <option key="PmntPromised" text="Promised"/>
-                                <option key="PmntAuthorized" text="Authorized"/>
-                                <option key="PmntDelivered" text="Delivered"/>
-                            </drop-down>
-                        </default-field></field>
+                        <field name="statusId" from="paymentStatusId">
+                            <conditional-field title="Payment Status" condition="paymentAnyStatus">
+                                <drop-down no-current-selected-key="PmntPromised">
+                                    <option key="PmntProposed" text="Proposed"/>
+                                    <option key="PmntPromised" text="Promised"/>
+                                    <option key="PmntAuthorized" text="Authorized"/>
+                                    <option key="PmntDelivered" text="Delivered"/>
+                                </drop-down>
+                            </conditional-field>
+                            <default-field title="Payment Status">
+                                <drop-down no-current-selected-key="PmntPromised">
+                                    <option key="PmntProposed" text="Proposed"/>
+                                    <option key="PmntPromised" text="Promised"/>
+                                </drop-down>
+                            </default-field>
+                        </field>
                         <field name="amountUomId" from="invoice.currencyUomId"><default-field title="Currency">
                             <display-entity entity-name="moqui.basic.Uom"/></default-field></field>
                         <field name="amount"><default-field>
