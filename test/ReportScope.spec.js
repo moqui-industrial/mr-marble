@@ -1,11 +1,12 @@
 // Marble's accounting reports list only the user's organizations' records (mr-moqui plans/Security-Review2.md "Check first"
 // R:C1-1, -9, -12; plans/big-reviews1/Answers.md R-C1-1, R-C1-9, R-C1-12): as a MarbleErpMoney member who works for one
-// organization, with artifact authorization on, the reads of the aging reports (ArAgingSummary, InvoiceAgingDetail,
-// Invoice/Aging, Invoice Reconciliation's invoice list), of Inventory Valuation (AssetValuation) and of the sales summaries
-// (SalesSummary's Mantle services) answer that organization's invoice, payment and stock and not another's. The reports'
-// reads are their screens' entity finds, run here under the Accounting area as the screens run them (its authorization and
-// entity filters, MARBLE_USER_ORG); the sales summaries read through Mantle, which takes the organizations they name. One
-// html render each of Inventory Valuation and AR Aging Summary.
+// organization, with artifact authorization on, the reads of Quick Aging (Invoice/Aging) and Invoice Reconciliation's
+// invoice list, of Inventory Valuation (AssetValuation) and of the sales summaries (SalesSummary's Mantle services)
+// answer that organization's invoice and stock and not another's, and the aging reports (ArAgingSummary,
+// InvoiceAgingDetail) are Mantle's run#Aging, which ages that organization's invoice and payment and refuses another
+// (Big-Reviews1 3.2). The screens' entity finds run here under the Accounting area as the screens run them (its
+// authorization and entity filters, MARBLE_USER_ORG); the sales summaries and the aging read through Mantle, which takes
+// the organization they name. One html render each of Inventory Valuation and AR Aging Summary.
 // Run: ./moq test mr-marble --spec ReportScope
 const USER = "SPEC_RS_MONEY"
 const ORG_A = "SPEC_RS_ORG_A"
@@ -156,40 +157,39 @@ spec({
     }
 })
 
-feature(
-    "the aging reports' and Invoice Reconciliation's reads list the user's organization's invoice and payment, not another's",
-    {
-        when() {
-            const invoiceIds = [ORG_A + "_INV", ORG_B + "_INV"]
-            const paymentIds = [ORG_A + "_PMT", ORG_B + "_PMT"]
-            const read = () => ({
-                // ArAgingSummary, InvoiceAgingDetail and Invoice Reconciliation's open invoices
-                summary: ids("mantle.account.invoice.InvoiceOrgPaymentApplicationSummary", "invoiceId", invoiceIds),
-                // Invoice/Aging
-                aging: Array.from(
-                    ec.entity
-                        .find("mantle.account.invoice.InvoiceOrgAgingSummary")
-                        .condition("direction", "receivable")
-                        .condition("toPartyId", CUSTOMER)
-                        .selectField("organizationPartyId")
-                        .list()
-                )
-                    .map(row => row.organizationPartyId)
-                    .sort(),
-                // ArAgingSummary's unapplied payments
-                payments: ids("mantle.account.payment.PaymentOrgAndApplicationSummary", "paymentId", paymentIds)
-            })
-            return {admin: sys(read), user: asMoney(read)}
-        },
-        then({admin, user}) {
-            admin.summary == [ORG_A + "_INV", ORG_B + "_INV"]
-            admin.payments == [ORG_A + "_PMT", ORG_B + "_PMT"]
-            user.summary == [ORG_A + "_INV"]
-            user.aging == [ORG_A]
-            user.payments == [ORG_A + "_PMT"]
-        }
+feature("Quick Aging's and Invoice Reconciliation's reads list the user's organization's invoice; the aging refuses another's", {
+    when() {
+        const invoiceIds = [ORG_A + "_INV", ORG_B + "_INV"]
+        const aging = organizationPartyId =>
+            ec.service.sync().name("mantle.ledger.LedgerReportServices.run#Aging").parameters({organizationPartyId}).call()
+        const read = () => ({
+            // Invoice Reconciliation's open invoices
+            summary: ids("mantle.account.invoice.InvoiceOrgPaymentApplicationSummary", "invoiceId", invoiceIds),
+            // Invoice/Aging (Quick Aging)
+            aging: Array.from(
+                ec.entity
+                    .find("mantle.account.invoice.InvoiceOrgAgingSummary")
+                    .condition("direction", "receivable")
+                    .condition("toPartyId", CUSTOMER)
+                    .selectField("organizationPartyId")
+                    .list()
+            )
+                .map(row => row.organizationPartyId)
+                .sort()
+        })
+        // ArAgingSummary and InvoiceAgingDetail: the organization's open invoice and its unapplied payment
+        const own = asMoney(() => aging(ORG_A).agingRows.find(row => row.partyId == CUSTOMER))
+        const other = asMoney(() => errorOf(() => aging(ORG_B)))
+        return {admin: sys(read), user: asMoney(read), own, other}
+    },
+    then({admin, user, own, other}) {
+        admin.summary == [ORG_A + "_INV", ORG_B + "_INV"]
+        user.summary == [ORG_A + "_INV"]
+        user.aging == [ORG_A]
+        own.total.eq(100) && own.unappliedTotal.eq(40) && own.balanceDue.eq(60)
+        other.includes("ORGANIZATION_DENIED")
     }
-)
+})
 
 feature("Inventory Valuation's read lists the user's organization's stock, not another's", {
     when() {
@@ -259,7 +259,8 @@ feature("Inventory Valuation and AR Aging Summary rendered by the user show thei
         valuation.output.includes("21.00") && !valuation.output.includes("42.00")
         aging.errors == ""
         aging.output.includes("Spec reports customer")
-        // ORG_A's open 100; with ORG_B's invoice the customer's total would be 200.00
+        // ORG_A's open 100 and its unapplied 40; with ORG_B's the customer's total would be 200.00
         aging.output.includes("100.00") && !aging.output.includes("200.00")
+        aging.output.includes("40.00") && aging.output.includes("60.00")
     }
 })

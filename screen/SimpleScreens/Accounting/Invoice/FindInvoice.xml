@@ -209,19 +209,6 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="!invoiceType"><set field="invoiceType" value="Any"/></if>
         <set field="invoiceDirection" from="['payable','receivable'].includes(String(invoiceType).toLowerCase()) ? String(invoiceType).toLowerCase() : null"/>
 
-        <!-- NOTE: the way the aging summary is calculated is ugly (would be nice in a separate service) but minimizes runtime
-            overhead and maintains compatibility with column selection, etc -->
-        <set field="periodDays" from="periodDays ? (periodDays == null ? null : Math.trunc(toDecimal(periodDays).toNumber())) : 30"/>
-        <set field="periodDaysBd" from="toDecimal(periodDays)"/>
-        <set field="nowTimestamp" from="ec.user.nowTimestamp"/>
-        <!-- Mutable holders retain the summary flags across row context nesting. -->
-        <set field="hasReceivableAging" from="{value:false}"/>
-        <set field="hasPayableAging" from="{value:false}"/>
-        <set field="receivableAgingList" from="[0, 0, 0, 0, 0]"/>
-        <set field="receivableDueAgingList" from="[0, 0, 0, 0, 0, 0]"/>
-        <set field="payableAgingList" from="[0, 0, 0, 0, 0]"/>
-        <set field="payableDueAgingList" from="[0, 0, 0, 0, 0, 0]"/>
-
         <!-- the queues (saved finds) with their counts, the list's conditions beyond its find fields, the find kept by the
             selected-row actions and their operation key -->
         <script>
@@ -439,7 +426,8 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                     <link url="../Statements" text="Customer statements"/>
-                    <link url="../Aging" text="Aging"/>
+                    <link url="../Aging" text="Quick Aging"/>
+                    <link url="../../Reports/ArAgingSummary" text="AR Aging Summary"/>
                     <link url="../../Reports/InvoiceAgingDetail" text="Invoice Aging Detail"/>
                 </button-menu>
             </container>
@@ -474,26 +462,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="ourPartyId" from="organizationPartyId"/>
                 <set field="invoiceKind" from="direction == 'receivable' ? 'AR' : 'AP'"/>
                 <set field="otherPartyId" from="ourPartyId == fromPartyId ? toPartyId : fromPartyId"/>
-                <script><![CDATA[
-                if (!toDecimal(unpaidTotal ?? 0).isZero()) {
-                    // The actions transition does not run screen actions, so these are unset there.
-                    const nowTs = nowTimestamp || ec.user.nowTimestamp;
-                    const daysPerPeriod = toNumber(periodDaysBd ?? periodDays ?? 30);
-                    const invoiceDateDays = invoiceDate != null ? Math.trunc((Number(nowTs) - Number(invoiceDate)) / 86400000) : null;
-                    const invoiceDateIdx = invoiceDateDays == null ? null : Math.max(0, Math.min(4, Math.trunc(invoiceDateDays / daysPerPeriod)));
-                    const dueDateDays = dueDate != null ? Math.trunc((Number(nowTs) - Number(dueDate)) / 86400000) : null;
-                    const dueDateIdx = dueDateDays == null ? null : Math.min(5, dueDateDays < 0 ? 0 : Math.trunc(dueDateDays / daysPerPeriod) + 1);
-                    if (direction === 'receivable' && ['InvoiceInProcess','InvoiceFinalized','InvoiceSent','InvoiceAcked'].includes(statusId)) {
-                        if (receivableAgingList != null && invoiceDateIdx != null) receivableAgingList[invoiceDateIdx] = toDecimal(receivableAgingList[invoiceDateIdx] ?? 0).add(unpaidTotal);
-                        if (receivableDueAgingList != null && dueDateIdx != null) receivableDueAgingList[dueDateIdx] = toDecimal(receivableDueAgingList[dueDateIdx] ?? 0).add(unpaidTotal);
-                        if (hasReceivableAging != null) hasReceivableAging.value = true;
-                    } else if (direction === 'payable' && ['InvoiceIncoming','InvoiceReceived','InvoiceApproved'].includes(statusId)) {
-                        if (payableAgingList != null && invoiceDateIdx != null) payableAgingList[invoiceDateIdx] = toDecimal(payableAgingList[invoiceDateIdx] ?? 0).add(unpaidTotal);
-                        if (payableDueAgingList != null && dueDateIdx != null) payableDueAgingList[dueDateIdx] = toDecimal(payableDueAgingList[dueDateIdx] ?? 0).add(unpaidTotal);
-                        if (hasPayableAging != null) hasPayableAging.value = true;
-                    }
-                }
-                ]]></script>
             </row-actions>
             <row-selection id-field="invoiceId" parameter="selectedInvoiceIds" list-mode="true">
                 <action><form-single name="FinalizeSelected" transition="actOnSelected">
@@ -650,42 +618,5 @@ along with this software (see the LICENSE.md file). If not, see
                 <column><field-ref name="unpaidTotal"/></column>
             </columns>
         </form-list>
-        <section name="AgingSummarySection" condition="hasReceivableAging.value || hasPayableAging.value"><actions>
-            <script>
-                agingSummaryList = [];
-                const sumAging = list => list.reduce((sum, amount) => sum.add(amount ?? 0), toDecimal(0));
-                if (hasReceivableAging.value) {
-                    agingSummaryList.push({description:'Receivable by Invoice Date', period0:receivableAgingList[0], period1:receivableAgingList[1],
-                            period2:receivableAgingList[2], period3:receivableAgingList[3], periodRemaining:receivableAgingList[4], total:sumAging(receivableAgingList)});
-                    agingSummaryList.push({description:'Receivable by Due Date', current:receivableDueAgingList[0], period0:receivableDueAgingList[1],
-                            period1:receivableDueAgingList[2], period2:receivableDueAgingList[3], period3:receivableDueAgingList[4],
-                            periodRemaining:receivableDueAgingList[5], total:sumAging(receivableDueAgingList)});
-                }
-                if (hasPayableAging.value) {
-                    agingSummaryList.push({description:'Payable by Invoice Date', period0:payableAgingList[0], period1:payableAgingList[1],
-                            period2:payableAgingList[2], period3:payableAgingList[3], periodRemaining:payableAgingList[4], total:sumAging(payableAgingList)});
-                    agingSummaryList.push({description:'Payable by Due Date', current:payableDueAgingList[0], period0:payableDueAgingList[1],
-                            period1:payableDueAgingList[2], period2:payableDueAgingList[3], period3:payableDueAgingList[4],
-                            periodRemaining:payableDueAgingList[5], total:sumAging(payableDueAgingList)});
-                }
-            </script>
-        </actions><widgets>
-            <form-list name="AgingSummaryList" list="agingSummaryList" skip-form="true">
-                <field name="description"><default-field title="Aging Summary (displayed records only)">
-                    <display text="${ec.l10n.localize(description)}"/></default-field></field>
-                <field name="current" align="right"><default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-                <field name="period0" align="right"><header-field title="0 - ${periodDays} days"/>
-                    <default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-                <field name="period1" align="right"><header-field title="${periodDays+1} - ${periodDays*2} days"/>
-                    <default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-                <field name="period2" align="right"><header-field title="${periodDays*2+1} - ${periodDays*3} days"/>
-                    <default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-                <field name="period3" align="right"><header-field title="${periodDays*3+1} - ${periodDays*4} days"/>
-                    <default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-                <field name="periodRemaining" align="right"><header-field title="&gt; ${periodDays*4} days"/>
-                    <default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-                <field name="total" align="right"><default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-            </form-list>
-        </widgets></section>
     </widgets>
 </screen>

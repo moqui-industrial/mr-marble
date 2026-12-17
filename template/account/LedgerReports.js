@@ -1,5 +1,6 @@
-// The ledger reports that are Mantle's (screen/SimpleScreens/Accounting/Reports TrialBalance and PartnerLedger,
-// Budget/BudgetVariance; plan/MR-Upgrade.md §6.11 C): each is run when asked, and a refusal (no report read in the
+// The ledger reports that are Mantle's (screen/SimpleScreens/Accounting/Reports TrialBalance, PartnerLedger, ArAgingSummary
+// and InvoiceAgingDetail, Budget/BudgetVariance; plan/MR-Upgrade.md §6.11 C, Big-Reviews1 3.2): each is run when asked,
+// and a refusal (no report read in the
 // organization, a period of another one) is shown on the report rather than ending its render. CC0 plus patent grant.
 
 // Run a report service: its out-parameters, or the error it was refused with (the errors are cleared, so the page renders).
