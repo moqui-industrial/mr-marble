@@ -172,3 +172,14 @@ fields to the documents of the sales orders (`MantleSalesOrderPart`, dataset `ma
 (`MantleInventoryAsset`, `mantle-inventory`), since Marble's groups read them too and no steward widens what another app's
 groups read (SEC-TLS-92). The instance administrator (`ADMIN`, through `REPORT_WIDEN_ADMIN`) still can. The sales item
 documents (`MantleSalesOrderLine`, `MantleSalesOrderItem`) were already closed to the steward by BOSS's own groups.
+
+## The aging reports are Mantle's (Dec 17, 2026)
+
+AR Aging Summary and Invoice Aging Detail now run Mantle's `run#Aging` for one organization (Big-Reviews1 3.2), so the
+saved finds and column configurations of the old Invoice Aging Detail list (Receivable Summary and Detail, Payable
+Summary and Detail: `AC_REP_INVAGD_RECSUM`, `AC_REP_INVAGD_RECDET`, `AC_REP_INVAGD_PAYSUM`, `AC_REP_INVAGD_PAYDET`) are no
+longer in `data/SimpleScreensSetupData.xml`. They name fields the new list does not have; a database loaded before keeps
+them (seed-initial rows), offered on the list as four saved finds that no longer fit it, until they are deleted: the
+`moqui.screen.form.FormListFind` and `moqui.screen.form.FormConfig` rows of those four ids, with their fields
+(`FormListFindField`, `FormConfigField`) and groups (`FormListFindUserGroup`). The summary is AR Aging Summary itself
+now, with its AR/AP choice.

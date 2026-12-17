@@ -214,7 +214,9 @@ along with this software (see the LICENSE.md file). If not, see
         <script>
             const accountQueues = ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
             queueLinks = accountQueues.invoiceLinks(formListFindId)
-            invoiceListCondition = accountQueues.invoiceCondition({invoiceTypeEnumId, onlyUnpaid, onlyOverdue, dueSoon, onlyHeld, quickFilter})
+            invoiceListCondition = accountQueues.invoiceCondition({invoiceTypeEnumId, onlyUnpaid, onlyOverdue, dueSoon, onlyHeld,
+                quickFilter, invoiceType, statusId: ec.context.get('statusId'), statusId_op: ec.context.get('statusId_op')})
+            overdueIncomplete = accountQueues.overdueIncomplete()
             selectionOperationKey = ec.user.randomString(24)
         </script>
         <!-- the PDFs of the user's last print batch, one a line to download (printedBatches, from actOnSelected) -->
@@ -444,6 +446,8 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section-iterate>
             </box-body></container-box>
         </widgets></section>
+        <label text="Overdue could not check every open invoice for an instalment or its invoice day; narrow the find to see the rest."
+                style="text-warning" condition="overdueIncomplete"/>
         <form-list name="InvoiceList" list="invoiceList" skip-form="true" header-dialog="true" select-columns="true"
                    saved-finds="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true"
                    row-open-field="invoiceId" peek-url="../EditInvoice">

@@ -29,6 +29,7 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="partyId"/>
     <parameter name="currencyUomId"/>
     <parameter name="pageIndex"/>
+    <parameter name="pageNoLimit"/>
 
     <transition name="editInvoice"><default-response url="../../Invoice/EditInvoice"/></transition>
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
@@ -43,12 +44,14 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- Mantle's side is lower case: Payable passed as it is would age the receivables -->
         <set field="invoiceType" from="String(invoiceType ?? '').toLowerCase() == 'payable' ? 'Payable' : 'Receivable'"/>
         <set field="ageBy" from="ageBy == 'invoiceDate' ? 'invoiceDate' : 'dueDate'"/>
+        <!-- an export (pageNoLimit) takes one page of Mantle's most, 500 -->
+        <set field="noLimit" from="pageNoLimit === true || pageNoLimit == 'true'"/>
         <set field="report" from="{out:{}, error:null}"/>
         <if condition="organizationPartyId">
             <set field="report" from="ledgerReports.run('mantle.ledger.LedgerReportServices.run#Aging',
                 {organizationPartyId:organizationPartyId, asOfDate:asOfDate || null, invoiceType:invoiceType.toLowerCase(),
                     periodDays:periodDays || null, ageBy:ageBy, partyId:partyId || null, currencyUomId:currencyUomId || null,
-                    detail:'Y', pageIndex:pageIndex || 0, pageSize:50})"/>
+                    detail:'Y', pageIndex:(noLimit ? 0 : pageIndex || 0), pageSize:(noLimit ? 500 : 50)})"/>
         </if>
         <set field="labels" from="Array.from(report.out.bucketLabels ?? [])"/>
         <set field="asOfDate" from="report.out.asOfDate ?? asOfDate"/>
@@ -93,6 +96,8 @@ along with this software (see the LICENSE.md file). If not, see
         <label text="${report.error}" style="text-negative" condition="report.error"/>
         <label text="${report.out.incompleteReason}" style="text-warning" condition="report.out.complete == false"/>
         <label text="Nothing was open on that day." condition="organizationPartyId &amp;&amp; !report.error &amp;&amp; !detailRowsCount"/>
+        <label text="An export holds the first 500 of these ${detailRowsCount} invoices; choose a party or currency for the rest."
+                style="text-warning" condition="detailRowsCount &gt; 500"/>
 
         <form-list name="InvoiceAgingList" list="detailRows" skip-form="true" select-columns="true" show-csv-button="true"
                 show-xlsx-button="true" row-open-field="invoiceId">
