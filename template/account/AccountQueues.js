@@ -83,7 +83,7 @@ function overdueCondition(p) {
         }
         kept[key] = ec.resource
             .script("component://mr-mantle/service/mantle/ledger/Aging.js")
-            .overdue(openFind, organizations, {direction})
+            .overdue(openFind, organizations, {direction, statuses})
     }
     return kept[key].condition
 }
