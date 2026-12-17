@@ -189,7 +189,8 @@ now, with its AR/AP choice.
 Inventory Valuation now runs Mantle's `run#InventoryValuation` for one organization as of a day (Big-Reviews1 3.3), so a
 past day is valued at that day's cost, not today's. Mantle values by product: the list's Asset ID, Facility (now a
 filter only), Manufacturer and Lot Number columns are gone, and Min and Max are one Unit Cost range; Ledger and
-Difference columns and the stock and inventory account totals are new, each product's quantity links to its assets. A
+Difference columns and the stock and inventory account totals are new, each product's quantity links to its assets. Its
+CSV and XLSX hold the first 1,000 products, their last line saying so when there are more. A
 user's saved finds and column choices of the old list (`AssetValuationSummary`) name fields it no longer has. Invoice
 Reconciliation runs `run#InvoiceReconciliation` for the period's own records (the old one looked back 12 months): each
 check lists the record, its description and its document and ledger amounts, without the dates, types and statuses

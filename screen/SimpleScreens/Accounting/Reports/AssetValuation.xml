@@ -16,7 +16,8 @@ along with this software (see the LICENSE.md file). If not, see
     InventoryReportServices.run#InventoryValuation for one organization's stock as of a day (its today by default), by
     product: the quantity held then at each asset's cost then (its current cost back to the cost before each later
     revaluation or landed cost), the range of those costs and their average, beside the posted balance of the product's
-    inventory accounts and the difference, with the organization's totals; a page of 100 at a time, each product linked to
+    inventory accounts and the difference, with the organization's totals; a page of 50 at a time (an export the first
+    1,000, its last line saying so when there are more), each product linked to
     its assets. Mantle values by product, so the asset, facility, manufacturer and lot columns of the old list are gone (the
     facility stays as a filter). Report read (ACCOUNTING_VIEW) in the organization, which Mantle checks, and a refusal
     shown on the report. -->
@@ -40,13 +41,13 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="!organizationOptions.some((option) =&gt; option.partyId == organizationPartyId)">
             <set field="organizationPartyId" from="activeOrgId &amp;&amp; organizationOptions.some((option) =&gt; option.partyId == activeOrgId)
                 ? activeOrgId : (organizationOptions[0]?.partyId ?? null)"/></if>
-        <!-- an export (pageNoLimit) takes one page of Mantle's most, 100 -->
+        <!-- an export (pageNoLimit) takes one page of Mantle's most, 1,000 products, and says so in its last line when there are more -->
         <set field="noLimit" from="pageNoLimit === true || pageNoLimit == 'true'"/>
         <set field="report" from="{out:{}, error:null}"/>
         <if condition="organizationPartyId">
             <set field="report" from="ledgerReports.run('mantle.product.InventoryReportServices.run#InventoryValuation',
                 {organizationPartyId:organizationPartyId, asOfDate:asOfDate || null, facilityId:facilityId || null,
-                    productId:productId || null, pageIndex:(noLimit ? 0 : pageIndex || 0), pageSize:(noLimit ? 100 : 50)})"/>
+                    productId:productId || null, pageIndex:(noLimit ? 0 : pageIndex || 0), pageSize:(noLimit ? 1000 : 50)})"/>
         </if>
         <set field="asOfDate" from="report.out.asOfDay ?? asOfDate"/>
         <set field="summary" from="report.out.summary ?? null"/>
@@ -58,7 +59,9 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find entity-name="mantle.product.Product" list="productList">
             <econdition field-name="productId" operator="in" from="productIds"/><select-field field-name="productId,pseudoId"/></entity-find>
         <set field="pseudoIds" from="Object.fromEntries(Array.from(productList).map((row) =&gt; [row.productId, row.pseudoId]))"/>
-        <script>for (const row of valuationRows) row.pseudoId = pseudoIds[row.productId] ?? row.productId</script>
+        <script>for (const row of valuationRows) row.pseudoId = pseudoIds[row.productId] ?? row.productId
+            if (noLimit &amp;&amp; (report.out.valuationRowsCount ?? 0) &gt; valuationRows.length) valuationRows.push({productName:
+                'The first ' + valuationRows.length + ' of ' + report.out.valuationRowsCount + ' products; choose a facility or product for the rest.'})</script>
         <!-- the list's page, as a form-list reads it -->
         <set field="valuationRowsCount" from="report.out.valuationRowsCount ?? 0"/>
         <set field="valuationRowsPageIndex" from="report.out.valuationRowsPageIndex ?? 0"/>
@@ -104,8 +107,8 @@ along with this software (see the LICENSE.md file). If not, see
                     condition="summary.unpricedCount"/>
         </widgets></section>
         <label text="No stock was held on that day." condition="organizationPartyId &amp;&amp; !report.error &amp;&amp; !valuationRowsCount"/>
-        <label text="An export holds the first 100 of these ${valuationRowsCount} products; choose a facility or product for the rest."
-                style="text-warning" condition="valuationRowsCount &gt; 100"/>
+        <label text="An export holds the first 1,000 of these ${valuationRowsCount} products; choose a facility or product for the rest."
+                style="text-warning" condition="valuationRowsCount &gt; 1000"/>
 
         <form-list name="AssetValuationSummary" list="valuationRows" skip-form="true" show-csv-button="true"
                 show-xlsx-button="true">
