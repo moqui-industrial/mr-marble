@@ -30,7 +30,9 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="receive">
         <actions>
             <entity-find-one entity-name="mantle.shipment.Shipment" value-field="receiveShipment"/>
-            <if condition="receiveShipment?.shipmentTypeEnumId == 'ShpTpPurchase'"><then>
+            <!-- found as the user: one the screen does not show is not received here -->
+            <if condition="receiveShipment == null"><return error="true" message="Shipment ${shipmentId} not found"/></if>
+            <if condition="receiveShipment.shipmentTypeEnumId == 'ShpTpPurchase'"><then>
                 <set field="serialList" from="String(serialNumbers || serialNumber || '').split(/[\r\n,]+/)
                         .map(value =&gt; value.trim()).filter(Boolean)"/>
                 <service-call name="mantle.shipment.WarehouseTaskServices.receive#ShipmentStock" out-map="received"
@@ -56,7 +58,17 @@ along with this software (see the LICENSE.md file). If not, see
                 <script>ec.resource.script('component://mr-marble/template/shipment/StockMoves.js').receiveTransfer({operationKey,
                     shipmentId, productId, quantityAccepted, quantityRejected, rejectionReasonEnumId, locationSeqId})</script>
             </else-if><else>
-                <service-call name="mantle.shipment.ShipmentServices.receive#ShipmentProduct" in-map="context"/>
+                <!-- another incoming shipment (ShpTpIncoming): the form's fields only, never the whole request; Mantle refuses an
+                    outgoing one, a facility other than its destination and one or an owner outside the user's organizations -->
+                <service-call name="mantle.shipment.ShipmentServices.receive#ShipmentProduct"
+                        in-map="{shipmentId:shipmentId, productId:productId, quantityAccepted:quantityAccepted || 0,
+                            quantityRejected:quantityRejected || 0, rejectionReasonEnumId:rejectionReasonEnumId || null,
+                            statusId:statusId || null, receivedDate:receivedDate || null, mfgPartyId:mfgPartyId || null,
+                            lotId:lotId || null, lotNumber:lotNumber || null, manufacturedDate:manufacturedDate || null,
+                            expectedEndOfLife:expectedEndOfLife || null, ownerPartyId:ownerPartyId || null,
+                            assetPoolId:assetPoolId || null, acquireCost:acquireCost || null, serialNumber:serialNumber || null,
+                            facilityId:facilityId || null, locationSeqId:locationSeqId || null, containerId:containerId || null,
+                            comments:comments || null}"/>
             </else></if>
         </actions>
         <default-response url=".."/></transition>

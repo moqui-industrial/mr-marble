@@ -67,7 +67,8 @@ along with this software (see the LICENSE.md file). If not, see
         shipment keeps receive#EntireShipment -->
     <transition name="receiveEntireShipment"><actions>
         <entity-find-one entity-name="mantle.shipment.Shipment" value-field="wholeShipment"/>
-        <if condition="wholeShipment?.shipmentTypeEnumId == 'ShpTpPurchase'">
+        <if condition="wholeShipment == null"><return error="true" message="Shipment ${shipmentId} not found"/></if>
+        <if condition="wholeShipment.shipmentTypeEnumId == 'ShpTpPurchase'">
             <return error="true" message="A purchase receipt is received with Receive all as expected"/></if>
         <if condition="['ShpTpSalesReturn', 'ShpTpTransfer'].includes(wholeShipment?.shipmentTypeEnumId)"><then>
             <script>ec.resource.script('component://mr-marble/template/shipment/StockMoves.js').receiveAll(wholeShipment,
@@ -92,6 +93,16 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="validateAddress"><service-call name="mantle.shipment.CarrierServices.validate#PostalAddress"/>
         <default-response url="."/></transition>
+    <!-- the address dialogs (Add Dest. or Origin Address, Update Address; UpdateContactInfo posts here for a shipment):
+        Mantle's store#ShipmentAddress takes a shipment permission, a shipment of the user's organizations and one not yet
+        shipped, then stores the address (PartyRecord.contactInfoIn) for the shipment's to or from party and sets it on the
+        route segments; an updated address goes to each side that had the old one (mr-moqui plans/Big-Reviews1.md 2.1) -->
+    <transition name="storeShipmentAddress"><actions>
+        <service-call name="mantle.shipment.ShipmentServices.store#ShipmentAddress"
+                in-map="{shipmentId:shipmentId, shipmentRouteSegmentSeqId:(shipmentRouteSegmentSeqId || null),
+                    setOrigin:(shipmentSetOrigin || null), setDest:(shipmentSetDest || null),
+                    contactInfo:ec.resource.script('component://mr-marble/template/party/PartyRecord.js').contactInfoIn(context)}"/>
+    </actions><default-response url="."/></transition>
 
     <transition name="sendShipmentStoreEmail"><service-call name="mantle.shipment.ShipmentServices.send#ShipmentStoreEmail"/>
         <default-response url="."/></transition>

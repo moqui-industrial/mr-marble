@@ -37,11 +37,11 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.humanres.PositionServices.get#PartyEmployersAndPositionClasses"
                 in-map="{partyId:partyId}" out-map="context"/>
 
-        <set field="hasRatePermission" from="ec.user.hasPermission('TIME_ENTRY_RATE')"/>
         <!-- the rates only to whoever may read them (MR-Upgrade §6.1): client rates to one who manages money (check#Money); the worker
             rates of an employee are their pay, to PAYROLL_VIEW (get#PayRateAccess), a contractor's to one who manages money -->
         <service-call name="mantle.work.ProjectBillingServices.check#Money" in-map="{need:'none'}" out-map="moneyAccess"/>
         <service-call name="mantle.humanres.EmploymentServices.get#PayRateAccess" in-map="{partyIdList:[partyId]}" out-map="payAccess"/>
+        <set field="hasRatePermission" from="!!moneyAccess.managesMoney"/>
         <set field="showClientRates" from="!!moneyAccess.managesMoney"/>
         <set field="showWorkerRates" from="Array.from(payAccess.employeePartyIds || []).includes(partyId) ? !!payAccess.canViewPay : !!moneyAccess.managesMoney"/>
         <!-- the person's time through Mantle's find#TimeEntries (MR-Upgrade §11 Work): the entries the user may see of them, by

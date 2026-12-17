@@ -155,6 +155,12 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="paymentEditable" from="['PmntProposed', 'PmntPromised', 'PmntAuthorized'].includes(statusId)"/>
         <!-- <set field="paymentVoid" from="statusId in ['PmntCancelled', 'PmntVoid']"/> -->
         <set field="paymentDelivered" from="['PmntDelivered', 'PmntConfirmed'].includes(statusId)"/>
+        <!-- a person's refund from one of the organizations (the original's to party internal) starts proposed or promised
+            (Mantle's payment rule, PaymentRuns.js requirePersonPayment); a system administrator, and a refund the other
+            party pays back, keep the other statuses -->
+        <set field="refundAnyStatus" from="ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js').systemAdmin() ||
+                !payment.toPartyId || ec.entity.find('mantle.party.PartyRole').condition({partyId:payment.toPartyId, roleTypeId:'OrgInternal'})
+                    .useCache(true).count() == 0"/>
         <entity-find-one entity-name="moqui.basic.Enumeration" value-field="paymentTypeEnum" cache="true">
             <field-map field-name="enumId" from="payment.paymentTypeEnumId"/></entity-find-one>
         <set field="isInvoicePayment" from="payment.paymentTypeEnumId == 'PtInvoicePayment' || paymentTypeEnum?.parentEnumId == 'PtInvoicePayment'"/>
@@ -292,14 +298,22 @@ along with this software (see the LICENSE.md file). If not, see
                         condition="!compact &amp;&amp; paymentDelivered &amp;&amp; payment.paymentTypeEnumId != 'PtInternalTransfer'">
                     <form-single name="RefundPaymentForm" transition="createRefundPayment">
                         <field name="paymentId"><default-field title="Original Payment"><display/></default-field></field>
-                        <field name="statusId" from="paymentStatusId"><default-field title="Status">
-                            <drop-down no-current-selected-key="PmntPromised">
-                                <option key="PmntProposed" text="Proposed"/>
-                                <option key="PmntPromised" text="Promised"/>
-                                <option key="PmntAuthorized" text="Authorized"/>
-                                <option key="PmntDelivered" text="Delivered"/>
-                            </drop-down>
-                        </default-field></field>
+                        <field name="statusId" from="paymentStatusId">
+                            <conditional-field title="Status" condition="refundAnyStatus">
+                                <drop-down no-current-selected-key="PmntPromised">
+                                    <option key="PmntProposed" text="Proposed"/>
+                                    <option key="PmntPromised" text="Promised"/>
+                                    <option key="PmntAuthorized" text="Authorized"/>
+                                    <option key="PmntDelivered" text="Delivered"/>
+                                </drop-down>
+                            </conditional-field>
+                            <default-field title="Status">
+                                <drop-down no-current-selected-key="PmntPromised">
+                                    <option key="PmntProposed" text="Proposed"/>
+                                    <option key="PmntPromised" text="Promised"/>
+                                </drop-down>
+                            </default-field>
+                        </field>
                         <field name="amountUomId" from="payment.amountUomId"><default-field title="Currency">
                             <display-entity entity-name="moqui.basic.Uom"/></default-field></field>
                         <field name="amount"><default-field>

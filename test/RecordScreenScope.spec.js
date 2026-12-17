@@ -200,3 +200,29 @@ feature("request role forms update by the displayed ID and reject an ID belongin
         r.untouched.receiveNotifications == null && r.untouched.thruDate == null
     }
 })
+
+// Project.xml's always-actions refuse a project the user does not see; EditRepositories' own actions clear the errors
+// after each clone-URL lookup, which took the refusal back when the tab was asked for by itself (lastStandalone, as the
+// qvt client asks between tabs): the framework keeps the path's refusal and runs no actions (Big-Reviews1 NEW-1)
+feature("a hidden project's repositories tab asked for by itself shows the refusal, not the repositories (NEW-1)", {
+    when() {
+        make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_RSS_HIDDEN", workEffortTypeEnumId: "WetProject", statusId: "WeInProgress",
+            workEffortName: "SPECRSS hidden project", visibilityEnumId: "WevRestricted"})
+        make("moqui.resource.GitRepository", {repositoryId: "SPECRSSREPO", description: "SPECRSS hidden repository", repositoryKind: "db"})
+        make("mantle.work.effort.WorkEffortGitRepository", {workEffortId: "SPEC_RSS_HIDDEN", repositoryId: "SPECRSSREPO"})
+        signIn("spec.rss.plain")
+        try {
+            const out = sys(() => ec.screen.makeTest().rootScreen(root).renderMode("html")
+                .render("Project/EditRepositories", {rootWorkEffortId: "SPEC_RSS_HIDDEN", lastStandalone: "true"}, null))
+            const errors = Array.from(out.errorMessages || []).join(" | ")
+            ec.message.clearErrors()
+            return {output: String(out.output || ""), errors}
+        } finally {
+            signIn("john.doe")
+        }
+    },
+    then({output, errors}) {
+        !output.includes("SPECRSSREPO")
+        output.includes("is not available") || errors.includes("is not available")
+    }
+})
