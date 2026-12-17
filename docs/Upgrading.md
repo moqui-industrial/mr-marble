@@ -183,3 +183,22 @@ them (seed-initial rows), offered on the list as four saved finds that no longer
 `moqui.screen.form.FormListFind` and `moqui.screen.form.FormConfig` rows of those four ids, with their fields
 (`FormListFindField`, `FormConfigField`) and groups (`FormListFindUserGroup`). The summary is AR Aging Summary itself
 now, with its AR/AP choice.
+
+## Inventory Valuation and Invoice Reconciliation are Mantle's (Dec 17, 2026)
+
+Inventory Valuation now runs Mantle's `run#InventoryValuation` for one organization as of a day (Big-Reviews1 3.3), so a
+past day is valued at that day's cost, not today's. Mantle values by product: the list's Asset ID, Facility (now a
+filter only), Manufacturer and Lot Number columns are gone, and Min and Max are one Unit Cost range; Ledger and
+Difference columns and the stock and inventory account totals are new, each product's quantity links to its assets. Its
+CSV and XLSX hold the first 1,000 products, their last line saying so when there are more. A
+user's saved finds and column choices of the old list (`AssetValuationSummary`) name fields it no longer has. Invoice
+Reconciliation runs `run#InvoiceReconciliation` for the period's own records (the old one looked back 12 months): each
+check lists the record, its description and its document and ledger amounts, without the dates, types and statuses
+the old lists showed.
+
+## Sales Summary lists each currency apart (Dec 17, 2026)
+
+Mantle's sales summaries answer a line for each period (or product, or customer class) and currency, and count a
+written-off invoice as invoiced (Big-Reviews1 3.4). Sales Summary gains a Currency choice and column: with none chosen,
+every currency is listed on lines of its own, and the statistics and charts are of the currency of most of the orders.
+The top products and customer classes are of the vendors chosen, as the order and invoice lists already were.

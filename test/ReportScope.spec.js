@@ -1,18 +1,20 @@
 // Marble's accounting reports list only the user's organizations' records (mr-moqui plans/Security-Review2.md "Check first"
 // R:C1-1, -9, -12; plans/big-reviews1/Answers.md R-C1-1, R-C1-9, R-C1-12): as a MarbleErpMoney member who works for one
-// organization, with artifact authorization on, the reads of Quick Aging (Invoice/Aging) and Invoice Reconciliation's
-// invoice list, of Inventory Valuation (AssetValuation) and of the sales summaries (SalesSummary's Mantle services)
-// answer that organization's invoice and stock and not another's, and the aging reports (ArAgingSummary,
-// InvoiceAgingDetail) are Mantle's run#Aging, which ages that organization's invoice and payment and refuses another
-// (Big-Reviews1 3.2). The screens' entity finds run here under the Accounting area as the screens run them (its
-// authorization and entity filters, MARBLE_USER_ORG); the sales summaries and the aging read through Mantle, which takes
-// the organization they name. One html render each of Inventory Valuation and AR Aging Summary.
+// organization, with artifact authorization on, the read of Quick Aging (Invoice/Aging) answers that organization's
+// invoice and not another's; the aging reports (ArAgingSummary, InvoiceAgingDetail) are Mantle's run#Aging (Big-Reviews1
+// 3.2), Inventory Valuation (AssetValuation) Mantle's run#InventoryValuation and Invoice Reconciliation Mantle's
+// run#InvoiceReconciliation (Big-Reviews1 3.3), each of which reads that organization and refuses another; and the sales
+// summaries (SalesSummary's Mantle services) read only the user's organizations. The entity find runs here under the
+// Accounting area as the screen runs it (its authorization and entity filters, MARBLE_USER_ORG); the reports read through
+// Mantle, which takes the organization they name. One html render each of Inventory Valuation (on a day before a
+// revaluation, so at that day's cost), AR Aging Summary and Invoice Reconciliation.
 // Run: ./moq test mr-marble --spec ReportScope
 const USER = "SPEC_RS_MONEY"
 const ORG_A = "SPEC_RS_ORG_A"
 const ORG_B = "SPEC_RS_ORG_B"
 const CUSTOMER = "SPEC_RS_CUST"
 const PRODUCT = "SPEC_RS_PROD"
+const PERIOD = "SPEC_RS_PERIOD"
 const webroot = "component://webroot/screen/webroot.xml"
 const accountingArea = "component://mr-marble/screen/SimpleScreens/Accounting.xml"
 const DAY = 86400000
@@ -64,11 +66,6 @@ function errorOf(run) {
     ec.message.clearErrors()
     return errors
 }
-const ids = (entity, field, values) =>
-    Array.from(ec.entity.find(entity).condition(field, "in", values).selectField(field).list())
-        .map(row => row[field])
-        .sort()
-
 spec({
     setupSpec() {
         signIn("john.doe")
@@ -97,6 +94,7 @@ spec({
             make("mantle.party.Party", {partyId: org, partyTypeEnumId: "PtyOrganization"})
             make("mantle.party.Organization", {partyId: org, organizationName: "Spec " + org})
             make("mantle.party.PartyRole", {partyId: org, roleTypeId: "OrgInternal"})
+            make("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: org, baseCurrencyUomId: "USD"})
             // a receivable invoice and a received payment of each organization, open
             make("mantle.account.invoice.Invoice", {
                 invoiceId: org + "_INV",
@@ -144,6 +142,35 @@ spec({
                 availableToPromiseDiff: 3
             })
         }
+        // ORG_A's stock revalued from 7 to 9 five days ago (Big-Reviews1 3.3): a day before it is worth 3 at 7
+        sys(() =>
+            ec.service
+                .sync()
+                .name("update#mantle.product.asset.Asset")
+                .parameters({assetId: ORG_A + "_AST", acquireCost: 9})
+                .call()
+        )
+        make("mantle.product.asset.AssetBookEvent", {
+            assetBookEventId: ORG_A + "_REVAL",
+            assetId: ORG_A + "_AST",
+            productId: PRODUCT,
+            organizationPartyId: ORG_A,
+            eventTypeEnumId: "AbeInventoryRevaluation",
+            eventDate: Number(String(ec.user.nowTimestamp)) - 5 * DAY,
+            quantity: 3,
+            previousUnitCost: 7,
+            newUnitCost: 9,
+            unitCostUomId: "USD"
+        })
+        // a fiscal month of ORG_A holding the invoices' day, for Invoice Reconciliation
+        make("mantle.party.time.TimePeriod", {
+            timePeriodId: PERIOD,
+            partyId: ORG_A,
+            timePeriodTypeId: "FiscalMonth",
+            periodName: "Spec month",
+            fromDate: ec.l10n.format(new Date(past - 20 * DAY), "yyyy-MM-dd"),
+            thruDate: ec.l10n.format(ec.user.nowTimestamp, "yyyy-MM-dd")
+        })
         make("mantle.party.PartyRelationship", {
             relationshipTypeEnumId: "PrtAgent",
             fromPartyId: USER,
@@ -157,16 +184,19 @@ spec({
     }
 })
 
-feature("Quick Aging's and Invoice Reconciliation's reads list the user's organization's invoice; the aging refuses another's", {
+feature("Quick Aging's read lists the user's organization's invoice; the aging and the reconciliation refuse another's", {
     when() {
-        const invoiceIds = [ORG_A + "_INV", ORG_B + "_INV"]
         const aging = organizationPartyId =>
             ec.service.sync().name("mantle.ledger.LedgerReportServices.run#Aging").parameters({organizationPartyId}).call()
-        const read = () => ({
-            // Invoice Reconciliation's open invoices
-            summary: ids("mantle.account.invoice.InvoiceOrgPaymentApplicationSummary", "invoiceId", invoiceIds),
-            // Invoice/Aging (Quick Aging)
-            aging: Array.from(
+        const reconciliation = (organizationPartyId, timePeriodId) =>
+            ec.service
+                .sync()
+                .name("mantle.ledger.LedgerReportServices.run#InvoiceReconciliation")
+                .parameters({organizationPartyId, timePeriodId})
+                .call()
+        // Invoice/Aging (Quick Aging)
+        const read = () =>
+            Array.from(
                 ec.entity
                     .find("mantle.account.invoice.InvoiceOrgAgingSummary")
                     .condition("direction", "receivable")
@@ -176,38 +206,44 @@ feature("Quick Aging's and Invoice Reconciliation's reads list the user's organi
             )
                 .map(row => row.organizationPartyId)
                 .sort()
-        })
-        // ArAgingSummary and InvoiceAgingDetail: the organization's open invoice and its unapplied payment
-        const own = asMoney(() => aging(ORG_A).agingRows.find(row => row.partyId == CUSTOMER))
-        const other = asMoney(() => errorOf(() => aging(ORG_B)))
-        return {admin: sys(read), user: asMoney(read), own, other}
+        return {
+            admin: sys(read),
+            user: asMoney(read),
+            // ArAgingSummary and InvoiceAgingDetail: the organization's open invoice and its unapplied payment
+            own: asMoney(() => aging(ORG_A).agingRows.find(row => row.partyId == CUSTOMER)),
+            other: asMoney(() => errorOf(() => aging(ORG_B))),
+            // InvoiceReconciliation: the organization's unposted invoice differs from its (empty) ledger
+            reconciled: asMoney(() => Array.from(reconciliation(ORG_A, PERIOD).reportRows).map(row => row.sourceId)),
+            otherReconciled: asMoney(() => errorOf(() => reconciliation(ORG_B, PERIOD)))
+        }
     },
-    then({admin, user, own, other}) {
-        admin.summary == [ORG_A + "_INV", ORG_B + "_INV"]
-        user.summary == [ORG_A + "_INV"]
-        user.aging == [ORG_A]
+    then({admin, user, own, other, reconciled, otherReconciled}) {
+        admin == [ORG_A, ORG_B]
+        user == [ORG_A]
         own.total.eq(100) && own.unappliedTotal.eq(40) && own.balanceDue.eq(60)
         other.includes("ORGANIZATION_DENIED")
+        reconciled.includes(ORG_A + "_INV") && !reconciled.includes(ORG_B + "_INV")
+        otherReconciled.includes("ORGANIZATION_DENIED")
     }
 })
 
-feature("Inventory Valuation's read lists the user's organization's stock, not another's", {
+feature("Inventory Valuation's run#InventoryValuation values the user's organization's stock and refuses another's", {
     when() {
-        const read = () =>
-            Array.from(
-                ec.entity
-                    .find("mantle.product.asset.AssetValuationSummary")
-                    .condition("productId", PRODUCT)
-                    .selectField("assetId")
-                    .list()
-            )
-                .map(row => row.assetId)
-                .sort()
-        return {admin: sys(read), user: asMoney(read)}
+        const valuation = organizationPartyId =>
+            ec.service
+                .sync()
+                .name("mantle.product.InventoryReportServices.run#InventoryValuation")
+                .parameters({organizationPartyId, productId: PRODUCT})
+                .call()
+        return {
+            own: asMoney(() => valuation(ORG_A).valuationRows.find(row => row.productId == PRODUCT)),
+            other: asMoney(() => errorOf(() => valuation(ORG_B)))
+        }
     },
-    then({admin, user}) {
-        admin == [ORG_A + "_AST", ORG_B + "_AST"]
-        user == [ORG_A + "_AST"]
+    then({own, other}) {
+        // today at the revalued cost
+        own.quantity.eq(3) && own.value.eq(27)
+        other.includes("ORGANIZATION_DENIED")
     }
 })
 
@@ -231,36 +267,47 @@ feature("the sales summaries read the user's organizations: another organization
 })
 
 // the screens as the user opens them (marble.xml sets the user's organizations): one html render each
-feature("Inventory Valuation and AR Aging Summary rendered by the user show their organization's totals alone", {
-    when() {
-        const render = (path, parameters) => {
-            signIn(USER.toLowerCase())
-            const wasDisabled = ec.artifactExecution.authzDisabled()
-            ec.artifactExecution.enableAuthz()
-            try {
-                const out = ec.screen
-                    .makeTest()
-                    .rootScreen(webroot)
-                    .renderMode("html")
-                    .render("apps/marble/Accounting/Reports/" + path, parameters, null)
-                const errors = Array.from(out.errorMessages || []).join(" | ")
-                ec.message.clearAll()
-                return {output: String(out.output || ""), errors}
-            } finally {
-                if (wasDisabled) ec.artifactExecution.disableAuthz()
-                signIn("john.doe")
+feature(
+    "Inventory Valuation, AR Aging Summary and Invoice Reconciliation rendered by the user show their organization's figures alone",
+    {
+        when() {
+            const render = (path, parameters) => {
+                signIn(USER.toLowerCase())
+                const wasDisabled = ec.artifactExecution.authzDisabled()
+                ec.artifactExecution.enableAuthz()
+                try {
+                    const out = ec.screen
+                        .makeTest()
+                        .rootScreen(webroot)
+                        .renderMode("html")
+                        .render("apps/marble/Accounting/Reports/" + path, parameters, null)
+                    const errors = Array.from(out.errorMessages || []).join(" | ")
+                    ec.message.clearAll()
+                    return {output: String(out.output || ""), errors}
+                } finally {
+                    if (wasDisabled) ec.artifactExecution.disableAuthz()
+                    signIn("john.doe")
+                }
             }
+            const before = ec.l10n.format(new Date(Number(String(ec.user.nowTimestamp)) - 8 * DAY), "yyyy-MM-dd")
+            return {
+                valuation: render("AssetValuation", {productId: PRODUCT, asOfDate: before}),
+                aging: render("ArAgingSummary", {}),
+                reconciliation: render("InvoiceReconciliation", {timePeriodId: PERIOD})
+            }
+        },
+        then({valuation, aging, reconciliation}) {
+            valuation.errors == ""
+            // ORG_A's 3 at 7 on a day before its revaluation; at today's cost 27.00, with ORG_B's 42.00 or more
+            valuation.output.includes("21.00") && !valuation.output.includes("27.00") && !valuation.output.includes("42.00")
+            aging.errors == ""
+            aging.output.includes("Spec reports customer")
+            // ORG_A's open 100 and its unapplied 40; with ORG_B's the customer's total would be 200.00
+            aging.output.includes("100.00") && !aging.output.includes("200.00")
+            aging.output.includes("40.00") && aging.output.includes("60.00")
+            reconciliation.errors == ""
+            reconciliation.output.includes("Invoices where Unpaid different from GL Amount")
+            reconciliation.output.includes(ORG_A + "_INV") && !reconciliation.output.includes(ORG_B + "_INV")
         }
-        return {valuation: render("AssetValuation", {productId: PRODUCT}), aging: render("ArAgingSummary", {})}
-    },
-    then({valuation, aging}) {
-        valuation.errors == ""
-        // ORG_A's 3 at 7; with ORG_B's the total would be 42.00
-        valuation.output.includes("21.00") && !valuation.output.includes("42.00")
-        aging.errors == ""
-        aging.output.includes("Spec reports customer")
-        // ORG_A's open 100 and its unapplied 40; with ORG_B's the customer's total would be 200.00
-        aging.output.includes("100.00") && !aging.output.includes("200.00")
-        aging.output.includes("40.00") && aging.output.includes("60.00")
     }
-})
+)

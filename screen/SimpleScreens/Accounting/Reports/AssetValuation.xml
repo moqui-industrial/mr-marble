@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-This software is in the public domain under CC0 1.0 Universal plus a 
+This software is in the public domain under CC0 1.0 Universal plus a
 Grant of Patent License.
 
 To the extent possible under law, the author(s) have dedicated all
@@ -12,95 +12,119 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- The inventory valuation (Big-Reviews1 3.3; plan/MR-Upgrade.md §6.11 C, as Trial Balance and the aging reports): Mantle's
+    InventoryReportServices.run#InventoryValuation for one organization's stock as of a day (its today by default), by
+    product: the quantity held then at each asset's cost then (its current cost back to the cost before each later
+    revaluation or landed cost), the range of those costs and their average, beside the posted balance of the product's
+    inventory accounts and the difference, with the organization's totals; a page of 50 at a time (an export the first
+    1,000, its last line saying so when there are more), each product linked to
+    its assets. Mantle values by product, so the asset, facility, manufacturer and lot columns of the old list are gone (the
+    facility stays as a filter). Report read (ACCOUNTING_VIEW) in the organization, which Mantle checks, and a refusal
+    shown on the report. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Inventory Valuation" default-menu-include="false">
 
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
-    <transition name="assetDetail"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <parameter name="organizationPartyId"/>
+    <parameter name="asOfDate"/>
+    <parameter name="facilityId"/>
+    <parameter name="productId"/>
+    <parameter name="pageIndex"/>
+    <parameter name="pageNoLimit"/>
 
-    <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
+    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="findAsset"><default-response url="//${appRoot}/Asset/Asset/FindAsset"/></transition>
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
     <actions>
-        <!-- FUTURE: [OrgTimeZoneMarker] instead of using Java system default TimeZone use one configured for the organization -->
-        <set field="thruTimestamp" from="asOfDate ? ec.l10n.parseTimestamp(asOfDate + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS') : ec.user.nowTimestamp"/>
+        <set field="ledgerReports" from="ec.resource.script('component://mr-marble/template/account/LedgerReports.js')"/>
+        <set field="organizationOptions" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizations().options"/>
+        <if condition="!organizationOptions.some((option) =&gt; option.partyId == organizationPartyId)">
+            <set field="organizationPartyId" from="activeOrgId &amp;&amp; organizationOptions.some((option) =&gt; option.partyId == activeOrgId)
+                ? activeOrgId : (organizationOptions[0]?.partyId ?? null)"/></if>
+        <!-- an export (pageNoLimit) takes one page of Mantle's most, 1,000 products, and says so in its last line when there are more -->
+        <set field="noLimit" from="pageNoLimit === true || pageNoLimit == 'true'"/>
+        <set field="report" from="{out:{}, error:null}"/>
+        <if condition="organizationPartyId">
+            <set field="report" from="ledgerReports.run('mantle.product.InventoryReportServices.run#InventoryValuation',
+                {organizationPartyId:organizationPartyId, asOfDate:asOfDate || null, facilityId:facilityId || null,
+                    productId:productId || null, pageIndex:(noLimit ? 0 : pageIndex || 0), pageSize:(noLimit ? 1000 : 50)})"/>
+        </if>
+        <set field="asOfDate" from="report.out.asOfDay ?? asOfDate"/>
+        <set field="summary" from="report.out.summary ?? null"/>
+        <set field="valuationRows" from="Array.from(report.out.valuationRows ?? []).map((row) =&gt; Object.assign({}, row, {
+                averageCost: row.quantity &amp;&amp; !toDecimal(row.quantity).isZero() &amp;&amp; row.unitCostText
+                    ? toDecimal(row.value ?? 0).divide(row.quantity, 4, 'HALF_UP') : null}))"/>
+        <!-- the products' own IDs, as the catalog shows them -->
+        <set field="productIds" from="valuationRows.map((row) =&gt; row.productId).filter(Boolean)"/>
+        <entity-find entity-name="mantle.product.Product" list="productList">
+            <econdition field-name="productId" operator="in" from="productIds"/><select-field field-name="productId,pseudoId"/></entity-find>
+        <set field="pseudoIds" from="Object.fromEntries(Array.from(productList).map((row) =&gt; [row.productId, row.pseudoId]))"/>
+        <script>for (const row of valuationRows) row.pseudoId = pseudoIds[row.productId] ?? row.productId
+            if (noLimit &amp;&amp; (report.out.valuationRowsCount ?? 0) &gt; valuationRows.length) valuationRows.push({productName:
+                'The first ' + valuationRows.length + ' of ' + report.out.valuationRowsCount + ' products; choose a facility or product for the rest.'})</script>
+        <!-- the list's page, as a form-list reads it -->
+        <set field="valuationRowsCount" from="report.out.valuationRowsCount ?? 0"/>
+        <set field="valuationRowsPageIndex" from="report.out.valuationRowsPageIndex ?? 0"/>
+        <set field="valuationRowsPageSize" from="report.out.valuationRowsPageSize ?? 50"/>
+        <set field="valuationRowsPageMaxIndex" from="report.out.valuationRowsPageMaxIndex ?? 0"/>
+        <set field="valuationRowsPageRangeLow" from="report.out.valuationRowsPageRangeLow ?? 0"/>
+        <set field="valuationRowsPageRangeHigh" from="report.out.valuationRowsPageRangeHigh ?? 0"/>
+        <!-- the organization's warehouses, the facilities Mantle takes -->
+        <entity-find entity-name="mantle.facility.Facility" list="facilityList">
+            <econdition field-name="ownerPartyId" from="organizationPartyId ?? '_NA_'"/>
+            <order-by field-name="facilityName"/></entity-find>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="organizationDetail">
+            <field-map field-name="partyId" from="organizationPartyId"/></entity-find-one>
     </actions>
     <widgets>
-        <form-list name="AssetValuationSummary" list="summaryList" skip-form="true" header-dialog="true"
-                   select-columns="true" saved-finds="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true">
-            <entity-find entity-name="mantle.product.asset.AssetValuationSummary" list="summaryList" use-clone="true">
-                <search-form-inputs default-order-by="pseudoId" require-parameters="true"/>
-                <!-- NOTE: this query will get slower over time, not a good approach for large inventory histories but only way to
-                    get valuation at any point in time unless we calculate and save interim values -->
-                <econdition field-name="effectiveDate" operator="less-equals" from="thruTimestamp"/>
-                <having-econditions><econdition field-name="quantityOnHandDiff" operator="not-equals" from="0.0"/></having-econditions>
-                <select-field field-name="productId,totalCost"/>
-            </entity-find>
+        <label type="h6" style="m-record-band" text="Inventory valuation · ${organizationDetail ? ec.resource.expand('PartyNameTemplate', '', organizationDetail) : ''}${report.out.asOfDay ? ' · ' + ec.l10n.localize('as of') + ' ' + report.out.asOfDay : ''}"/>
+        <form-single name="ReportOptions" transition=".">
+            <field name="organizationPartyId"><default-field title="Organization">
+                <drop-down><list-options list="organizationOptions" key="${partyId}" text="${name}"/></drop-down></default-field></field>
+            <field name="asOfDate"><default-field title="As of"><date-time type="date"/></default-field></field>
+            <field name="facilityId"><default-field title="Facility"><drop-down allow-empty="true">
+                <list-options list="facilityList" key="${facilityId}" text="FacilityNameTemplate"/></drop-down></default-field></field>
+            <field name="productId"><default-field title="Product"><drop-down allow-empty="true">
+                <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
+            <field name="submitButton"><default-field title="Run"><submit/></default-field></field>
+            <field-layout>
+                <field-row><field-ref name="organizationPartyId"/><field-ref name="asOfDate"/></field-row>
+                <field-row><field-ref name="facilityId"/><field-ref name="productId"/><field-ref name="submitButton"/></field-row>
+            </field-layout>
+        </form-single>
+        <label text="${report.error}" style="text-negative" condition="report.error"/>
+        <label text="Not every asset was read: the stock has more than the report values, so its totals are a part of it."
+                style="text-warning" condition="report.out.complete == false"/>
+        <section name="Summary" condition="summary"><widgets>
+            <container-row>
+                <row-col sm="4"><label type="h5" text="Stock value ${ec.l10n.formatCurrency(summary.stockValue, summary.currency)}"/></row-col>
+                <row-col sm="4"><label type="h5" text="Inventory accounts ${ec.l10n.formatCurrency(summary.inventoryBalance, summary.currency)}"/></row-col>
+                <row-col sm="4"><label type="h5" text="Difference ${summary.difference == null ? '' : ec.l10n.formatCurrency(summary.difference, summary.currency)}"/></row-col>
+            </container-row>
+            <label text="Stock costed in another currency than ${summary.currency} is counted in its quantity, not its value."
+                    style="text-warning" condition="summary.otherCurrency"/>
+            <label text="${summary.unpricedCount} assets hold stock with no cost, valued at none." style="text-warning"
+                    condition="summary.unpricedCount"/>
+        </widgets></section>
+        <label text="No stock was held on that day." condition="organizationPartyId &amp;&amp; !report.error &amp;&amp; !valuationRowsCount"/>
+        <label text="An export holds the first 1,000 of these ${valuationRowsCount} products; choose a facility or product for the rest."
+                style="text-warning" condition="valuationRowsCount &gt; 1000"/>
 
-            <field name="asOfDate"><header-field><date-time type="date"/></header-field></field>
-            <field name="productId">
-                <header-field title="Product" show-order-by="true"><drop-down allow-empty="true">
-                    <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></header-field>
-            </field>
-
-            <field name="pseudoId">
-                <header-field title="Product ID" show-order-by="true"/>
-                <default-field><link url="editProduct" text="${pseudoId}" link-type="anchor" condition="productId"/></default-field>
-            </field>
-            <field name="productName">
-                <header-field title="Product Name" show-order-by="true"/>
-                <default-field><link url="editProduct" text="${productName}" link-type="anchor"/></default-field>
-            </field>
-
-            <field name="assetId">
-                <header-field title="Asset ID" show-order-by="true"><text-find size="15" hide-options="ignore-case"/></header-field>
-                <default-field><link url="assetDetail" text="${assetId}" link-type="anchor"/></default-field>
-            </field>
-
-            <field name="facilityId">
-                <header-field title="Facility" show-order-by="true">
-                    <drop-down allow-empty="true"><entity-options key="${facilityId}" text="FacilityNameTemplate">
-                        <entity-find entity-name="mantle.facility.Facility">
-                            <econdition field-name="facilityTypeEnumId" value="FcTpWarehouse"/>
-                            <order-by field-name="facilityName"/>
-                        </entity-find>
-                    </entity-options></drop-down>
-                </header-field>
-                <default-field><display-entity entity-name="mantle.facility.Facility" text="FacilityNameTemplate"/></default-field>
-            </field>
-
-            <field name="mfgPartyId">
-                <header-field title="Manufacturer"><drop-down allow-empty="true">
-                    <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field>
-                <default-field><link url="editParty" link-type="anchor" parameter-map="{partyId:mfgPartyId}"
-                        entity-name="mantle.party.PartyDetail" text="PartyNameTemplate" condition="mfgPartyId"/></default-field>
-            </field>
-            <field name="lotNumber"><header-field><text-find size="15" hide-options="ignore-case"/></header-field>
-                <default-field><display/></default-field></field>
-
-            <field name="minAcquireCost" align="right"><default-field title="Min"><display format="#,##0.00"/></default-field></field>
-            <field name="maxAcquireCost" align="right"><default-field title="Max"><display format="#,##0.00"/></default-field></field>
-            <field name="averageCost" from="toNumber(quantityOnHandDiff) &amp;&amp; toNumber(totalCost) ? toDecimal(totalCost).divide(quantityOnHandDiff) : toDecimal(0)" align="right">
-                <default-field title="Avg"><display format="#,##0.00"/></default-field></field>
-
-            <field name="quantityOnHandDiff" align="right" show-total="true"><header-field title="Quantity"/>
-                <default-field><display format="#,##0"/></default-field></field>
-            <field name="totalCost" align="right" show-total="true"><default-field><display format="#,##0.00"/></default-field></field>
-
-            <field name="find"><header-field title="Find"><submit/></header-field></field>
-
-            <!-- basically don't group by (or display) assetId by default -->
-            <form-list-column><field-ref name="pseudoId"/></form-list-column>
-            <form-list-column><field-ref name="productName"/></form-list-column>
-            <form-list-column><field-ref name="facilityId"/></form-list-column>
-            <form-list-column><field-ref name="mfgPartyId"/></form-list-column>
-            <form-list-column><field-ref name="lotNumber"/></form-list-column>
-            <form-list-column><field-ref name="minAcquireCost"/></form-list-column>
-            <form-list-column><field-ref name="maxAcquireCost"/></form-list-column>
-            <form-list-column><field-ref name="averageCost"/></form-list-column>
-            <form-list-column><field-ref name="quantityOnHandDiff"/></form-list-column>
-            <form-list-column><field-ref name="totalCost"/></form-list-column>
+        <form-list name="AssetValuationSummary" list="valuationRows" skip-form="true" show-csv-button="true"
+                show-xlsx-button="true">
+            <field name="pseudoId"><default-field title="Product ID">
+                <link url="editProduct" text="${pseudoId}" link-type="anchor" parameter-map="{productId:productId}"
+                        condition="productId"/></default-field></field>
+            <field name="productName"><default-field title="Product Name"><display/></default-field></field>
+            <field name="unitCostText" align="right"><default-field title="Unit Cost"><display/></default-field></field>
+            <field name="averageCost" align="right"><default-field title="Avg"><display format="#,##0.00##"/></default-field></field>
+            <field name="quantity" align="right"><default-field title="Quantity">
+                <link url="findAsset" text="${quantity == null ? '' : ec.l10n.format(quantity, '#,##0.###')}" link-type="anchor"
+                        parameter-map="{productId:productId, ownerPartyId:organizationPartyId, facilityId:facilityId}"
+                        condition="productId"/></default-field></field>
+            <field name="value" align="right"><default-field title="Total Cost"><display currency-unit-field="currency"/></default-field></field>
+            <field name="ledgerBalance" align="right"><default-field title="Ledger"><display currency-unit-field="currency"/></default-field></field>
+            <field name="difference" align="right"><default-field title="Difference"><display currency-unit-field="currency"/></default-field></field>
         </form-list>
     </widgets>
 </screen>
