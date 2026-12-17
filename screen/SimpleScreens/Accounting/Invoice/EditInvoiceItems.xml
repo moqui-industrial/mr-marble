@@ -59,6 +59,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- in spite of search-form-inputs use for filtering always order by invoiceItemSeqId -->
                 <order-by field-name="invoiceItemSeqId"/>
             </entity-find>
+            <!-- the digits each line's total rounds to, as get#InvoiceTotal adds it (Mantle InvoiceRounding.js) -->
+            <set field="invoiceLineDigits" from="ec.resource.script('component://mr-mantle/service/mantle/account/InvoiceRounding.js')
+                    .lineDigits(invoiceId, invoice.currencyUomId, null)"/>
 
             <set field="topItemList" from="invoiceItemList.filter(it => it.parentItemSeqId == null)"/>
             <!-- put items with parentItemSeqId in the list after their parent -->
@@ -192,8 +195,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <default-field><display format="#,##0.00##"/></default-field></field>
                 <field name="itemDate"><default-field><date-time/></default-field></field>
 
-                <!-- the line's total rounded to the invoice currency's digits, as get#InvoiceTotal adds it -->
-                <field name="total" from="ec.l10n.roundCurrency(toDecimal(quantity ?? 1).multiply(amount ?? 0), invoice?.currencyUomId || null)" align="right">
+                <!-- the line's total rounded as get#InvoiceTotal adds it (invoiceLineDigits) -->
+                <field name="total" from="ec.resource.script('component://mr-mantle/service/mantle/account/InvoiceRounding.js').lineTotal({quantity, amount}, invoiceLineDigits)" align="right">
                     <default-field><display format="#,##0.00##" style="${parentItemSeqId ? 'text-info' : 'text-strong'}"/></default-field></field>
                 <field name="isAdjustment"><default-field title="Is Adjust"><display/></default-field></field>
 
