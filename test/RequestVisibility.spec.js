@@ -203,3 +203,31 @@ feature("a project member can see its request across organizations and an unrela
         other == [false, false]
     }
 })
+
+feature("request policies and work labels stay inside their organizations, with shared labels available", {
+    when() {
+        const userId = prefix + "CONFIG"
+        const policy = "mantle.request.support.ServiceLevelPolicy"
+        const label = "mantle.work.effort.WorkEffortCategory"
+        const visible = (name, field, key) => !!ec.entity.find(name).condition(field, key).one()
+        system(() => {
+            user(userId)
+            call("create#mantle.party.PartyRelationship", {
+                fromPartyId: userId, toPartyId: org, toRoleTypeId: "OrgInternal", relationshipTypeEnumId: "PrtAgent", fromDate: 0
+            })
+            for (const owner of [org, team]) {
+                call("create#" + policy, {serviceLevelPolicyId: owner, organizationPartyId: owner})
+                call("create#" + label, {workEffortCategoryId: owner, ownerPartyId: owner})
+            }
+            call("create#" + label, {workEffortCategoryId: userId})
+        })
+        return as(userId, () => ({
+            policies: [org, team].map(key => visible(policy, "serviceLevelPolicyId", key)),
+            labels: [org, team, userId].map(key => visible(label, "workEffortCategoryId", key))
+        }))
+    },
+    then({policies, labels}) {
+        policies == [true, false]
+        labels == [true, false, true]
+    }
+})

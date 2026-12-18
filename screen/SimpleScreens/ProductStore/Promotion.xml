@@ -16,6 +16,7 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Promotions" default-menu-index="2" menu-image="/ssstatic/images/Promotions.png">
 
     <parameter name="productStoreId" required="true"/>
+    <parameter name="storePromotionId"/>
 
     <subscreens default-item="FindPromotion">
         <subscreens-item name="FindPromotion"  menu-include="false"
@@ -24,6 +25,16 @@ along with this software (see the LICENSE.md file). If not, see
                          location="component://mr-marble/screen/SimpleScreens/ProductStore/Promotion/EditPromotion.xml"/>
     </subscreens>
 
+    <!-- Parameters, products and codes have no store key. Authorize their parent by its own ID before reading them. -->
+    <always-actions>
+        <if condition="storePromotionId">
+            <entity-find-one entity-name="mantle.product.store.ProductStorePromotion" value-field="storePromotion" cache="false">
+                <field-map field-name="storePromotionId"/>
+            </entity-find-one>
+            <if condition="!storePromotion || storePromotion.productStoreId != productStoreId">
+                <script>throw new Error('RECORD_UNAVAILABLE: This promotion is not available for the selected store.')</script></if>
+        </if>
+    </always-actions>
     <widgets>
         <subscreens-panel id="PromotionsPanel" type="tab"/>
     </widgets>

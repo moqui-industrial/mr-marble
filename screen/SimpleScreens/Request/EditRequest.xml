@@ -113,9 +113,7 @@ along with this software (see the LICENSE.md file). If not, see
         <actions><script><![CDATA[
             const files = ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
             ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('request', requestId)
-            const row = files.one('mantle.request.Request', requestId, requestContentId)
-            if (!row || (ec.user.hasPermission('EXTERNAL_USER') && row.audienceEnumId !== 'RecExternal'))
-                throw new Error('CONTENT_UNAVAILABLE: Content is not on this request')
+            const row = ec.resource.script('component://mr-marble/template/party/RequestThread.js').file(requestId, requestContentId)
             ec.web.sendBytesResponse(files.bytes('mantle.request.Request', requestId, requestContentId), null, false,
                 String(row.contentLocation || 'attachment').split('/').pop())
         ]]></script></actions>
@@ -192,7 +190,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="requestId"><default-field><hidden/></default-field></field>
                     <field name="projectId"><default-field title="Project ID" tooltip="Letters and digits, 1 to 8"><text-line size="8" maxlength="8"/></default-field></field>
                     <field name="projectName" from="request?.requestName"><default-field title="Name"><text-line size="40"/></default-field></field>
-                    <field name="vendorPartyId" from="ec.user.context.activeOrgId"><default-field title="Organization"><drop-down allow-empty="true">
+                    <field name="vendorPartyId" from="activeOrgId"><default-field title="Organization"><drop-down allow-empty="true">
                         <entity-options key="${partyId}" text="PartyNameTemplate">
                             <entity-find entity-name="mantle.party.PartyDetailAndRole">
                                 <econdition field-name="roleTypeId" value="OrgInternal"/>
@@ -372,9 +370,9 @@ along with this software (see the LICENSE.md file). If not, see
 
             <section name="ContentSection"><actions>
                 <script><![CDATA[
-                    const files = ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')
-                    const query = files.find('mantle.request.Request', requestId)
-                    if (externalRequestFiles || ec.user.hasPermission('EXTERNAL_USER')) query.condition('audienceEnumId', 'RecExternal')
+                    const thread = ec.resource.script('component://mr-marble/template/party/RequestThread.js')
+                    externalRequestFiles = thread.external()
+                    const query = thread.files(requestId)
                     contentList = Array.from(query.orderBy('-contentDate').list(), row =>
                         ({...row.getMap(), requestId, requestContentId:row.recordContentId}))
                 ]]></script>
@@ -384,7 +382,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="requestId"><default-field><hidden/></default-field></field>
                             <!-- a customer chooses among the types its side of the request sees (RequestContent.js) -->
-                            <field name="contentTypeEnumId"><conditional-field condition="externalRequestFiles || ec.user.hasPermission('EXTERNAL_USER')" title="Content Type">
+                            <field name="contentTypeEnumId"><conditional-field condition="externalRequestFiles" title="Content Type">
                                 <drop-down no-current-selected-key="RqCntUserDefined"><entity-options key="${enumId}" text="EnumerationNameTemplate">
                                     <entity-find entity-name="moqui.basic.Enumeration">
                                         <econdition field-name="enumTypeId" value="RequestContentType"/>
@@ -415,7 +413,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <form-single name="UpdateContentForm" transition="updateContent" map="content">
                                     <field name="requestContentId"><default-field><hidden/></default-field></field>
                                     <field name="requestId"><default-field><hidden/></default-field></field>
-                                    <field name="contentTypeEnumId"><conditional-field condition="externalRequestFiles || ec.user.hasPermission('EXTERNAL_USER')" title="Content Type">
+                                    <field name="contentTypeEnumId"><conditional-field condition="externalRequestFiles" title="Content Type">
                                         <drop-down><entity-options key="${enumId}" text="EnumerationNameTemplate">
                                             <entity-find entity-name="moqui.basic.Enumeration">
                                                 <econdition field-name="enumTypeId" value="RequestContentType"/>

@@ -314,6 +314,17 @@ spec({
             })
             // a second store of the same organization in the same pool: only the store filter can tell the two apart
             make("mantle.product.store.ProductStore", {productStoreId: id("STORE2", org), storeName: "Spec second store " + org, organizationPartyId: ORG})
+            make("mantle.product.store.ProductStoreParty", {
+                productStoreId: id("STORE", org), partyId: USER, roleTypeId: "StoreStaff", fromDate: since
+            })
+            for (const productStoreId of [id("STORE", org), id("STORE2", org)]) {
+                make("mantle.product.store.ProductStorePromotion", {
+                    productStoreId, storePromotionId: productStoreId + "_PROMO", serviceRegisterId: "FlatDiscount"
+                })
+                make("mantle.order.StoreCheckout", {
+                    productStoreId, storeCheckoutId: productStoreId + "_CHECKOUT", statusId: "ScoPlacementPending", createdDate: now
+                })
+            }
             make("mantle.product.asset.AssetPoolStore", {
                 assetPoolStoreId: id("APS2", org),
                 assetPoolId: id("POOL", org),
@@ -399,6 +410,33 @@ feature("Marble's lot selector and palette admit empty and mixed lots and exclud
         partial == [empty, id("LOT", "A"), mixed]
         exact == []
         lots == partial
+    }
+})
+
+feature("Marble reads stores of the organization and only Commerce narrows them to the staff assignment", {
+    when() {
+        const read = area => asUser("A", area, () => {
+            try {
+                // Even a Commerce context carried over to Marble cannot narrow its own Sell grant.
+                if (areas.includes(bossArea)) sys(() => call("ironstone.commerce.ContextServices.setup#StoreScope", {}))
+                const visible = (entity, key, keyValue) => !!all(entity).condition(key, keyValue).one()
+                return [id("STORE", "A"), id("STORE2", "A"), id("STORE", "B")].map(store => [
+                    visible("mantle.product.store.ProductStorePromotion", "storePromotionId", store + "_PROMO"),
+                    visible("mantle.order.StoreCheckout", "storeCheckoutId", store + "_CHECKOUT"),
+                    !!all("mantle.product.asset.AssetPoolStore").condition("productStoreId", store).count()
+                ])
+            } finally {
+                delete ec.user.context.commerceStoreIds
+            }
+        })
+        return {
+            marble: read("component://mr-marble/screen/SimpleScreens/ProductStore.xml"),
+            commerce: areas.includes(bossArea) ? read(commerceArea) : null
+        }
+    },
+    then({marble, commerce}) {
+        marble == [[true, true, true], [true, true, true], [false, false, false]]
+        commerce == null || commerce == [[true, true, true], [false, false, false], [false, false, false]]
     }
 })
 

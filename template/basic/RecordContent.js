@@ -67,13 +67,13 @@ const parents = {
     request: requestId => !!asUser("mantle.request.Request", {requestId}) && !scope().requestHidden(requestId),
     party: partyId => !!asUser("mantle.party.Party", {partyId}) && !scope().partyHidden(partyId),
     // a payment method by its owner: an internal organization's (a bank account's documents) only when it is one of the
-    // user's organizations (filterOrgIds; every one with ACCOUNTING_ALL_ORGANIZATIONS); another party's by the party rule
+    // user's organizations (filterOrgIds; every one with accounting administrator access); another party's by the party rule
     paymentMethod(paymentMethodId) {
         const method = asUser("mantle.account.method.PaymentMethod", {paymentMethodId})
         if (!method || !method.ownerPartyId) return false
         if (isInternal(method.ownerPartyId))
             return (
-                ec.resource.script("component://mr-mantle/service/mantle/Access.js").has("ACCOUNTING_ALL_ORGANIZATIONS") ||
+                ec.resource.script("component://mr-mantle/service/mantle/Access.js").areaAdmin("ACCOUNTING") ||
                 userOrgIds().includes(method.ownerPartyId)
             )
         return parents.party(method.ownerPartyId)
