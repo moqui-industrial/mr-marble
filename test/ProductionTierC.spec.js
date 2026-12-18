@@ -130,7 +130,7 @@ spec({
                 facilityId: FACILITY
             })
             state.runId = created.workEffortId
-            const run = one("mantle.work.effort.WorkEffort", {workEffortId: state.runId})
+            const run = one("mantle.work.production.WorkEffortAndProduction", {workEffortId: state.runId})
             serve("mantle.work.ProductionServices.transition#ProductionOrder", {
                 operationKey: "spec-pt-release",
                 workEffortId: state.runId,

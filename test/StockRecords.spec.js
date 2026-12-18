@@ -311,7 +311,9 @@ feature("a BOM made, given a component and released becomes a production order o
                 quantity: "3",
                 facilityId: FACILITY
             })
-            const run = rows("mantle.work.effort.WorkEffort", {productBomId}).find(row => row.purposeEnumId == "WepProductionRun")
+            const run = rows("mantle.work.production.WorkEffortAndProduction", {productBomId}).find(
+                row => row.purposeEnumId == "WepProductionRun"
+            )
             const lines = run ? rows("mantle.work.production.ProductionRunLine", {workEffortId: run.workEffortId}) : []
             // a legacy issue on a production order is refused, nothing issued (its issues are issue#ProductionMaterial's)
             const legacyIssue = run
@@ -618,7 +620,9 @@ feature("the selected counts, picklists and runs: own changed, another organizat
         // an unreleased SPEC_SR_ANY, which reads as legacy, and in a full run the rows come in another order)
         const finBomId = one("mantle.product.bom.ProductBom", {productId: FIN})?.productBomId
         const order = finBomId
-            ? rows("mantle.work.effort.WorkEffort", {productBomId: finBomId}).find(row => row.purposeEnumId == "WepProductionRun")
+            ? rows("mantle.work.production.WorkEffortAndProduction", {productBomId: finBomId}).find(
+                  row => row.purposeEnumId == "WepProductionRun"
+              )
             : null
         const counts = asUser(STOCK, () =>
             selected("Asset/PhysicalInventory/FindPhysicalInventory/actOnSelected", {
@@ -1013,9 +1017,9 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 statusId: "WeApproved",
                 facilityId: FACILITY,
                 ownerPartyId: ORG,
-                workEffortName: "Spec lined work order",
-                productionRevision: 1
+                workEffortName: "Spec lined work order"
             })
+            make("mantle.work.production.ProductionRun", {workEffortId: "SPEC_SR_LINED", revision: 1})
             make("mantle.work.production.ProductionRunLine", {
                 productionRunLineId: "SPEC_SR_LINED_OUT",
                 workEffortId: "SPEC_SR_LINED",
@@ -1034,9 +1038,12 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 workEffortName: "Spec legacy line run",
                 facilityId: FACILITY
             })
-            const run = rows("mantle.work.effort.WorkEffort", {workEffortName: "Spec legacy line run"})[0]
+            const run = rows("mantle.work.production.WorkEffortAndProduction", {workEffortName: "Spec legacy line run"})[0]
             const revision = () =>
-                Number(one("mantle.work.effort.WorkEffort", {workEffortId: run.workEffortId}).productionRevision || 0)
+                Number(
+                    one("mantle.work.production.WorkEffortAndProduction", {workEffortId: run.workEffortId}).productionRevision ||
+                        0
+                )
             const assigned = post("Manufacturing/Run/EditRun/storeEquipment", {
                 workEffortId: run.workEffortId,
                 operationKey: "spec-sr-eq",
@@ -1130,12 +1137,12 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 renamed,
                 moved,
                 bomSet,
-                after: one("mantle.work.effort.WorkEffort", {workEffortId: run.workEffortId}),
+                after: one("mantle.work.production.WorkEffortAndProduction", {workEffortId: run.workEffortId}),
                 legacyKind,
                 linedKind,
                 linedLegacyEdit,
-                linedName: one("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_SR_LINED"}).workEffortName,
-                statusId: one("mantle.work.effort.WorkEffort", {workEffortId: run.workEffortId}).statusId,
+                linedName: one("mantle.work.production.WorkEffortAndProduction", {workEffortId: "SPEC_SR_LINED"}).workEffortName,
+                statusId: one("mantle.work.production.WorkEffortAndProduction", {workEffortId: run.workEffortId}).statusId,
                 assigns: rows("mantle.work.effort.WorkEffortAssetAssign", {workEffortId: run.workEffortId}),
                 parties: rows("mantle.work.effort.WorkEffortParty", {workEffortId: run.workEffortId, roleTypeId: "Assignee"})
             }
