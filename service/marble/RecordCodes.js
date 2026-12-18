@@ -186,6 +186,7 @@ const CODES = {
         plural: "Lots",
         icon: "sym_o_qr_code",
         entity: "mantle.product.asset.Lot",
+        visible: "lot",
         ids: ["lotId", "lotNumber"],
         name: "lotNumber",
         // a lot has no screen of its own: the lots list, on that lot
@@ -517,6 +518,7 @@ function visibleProjectIds(state) {
 function visible(code, row, state) {
     // an order's organizations are on its parts (the Marble groups' filters are on OrderPart, not OrderHeader)
     if (code.visible === "order") return ec.entity.find("mantle.order.OrderPart").condition("orderId", row.orderId).count() > 0
+    if (code.visible === "lot") return ec.entity.find("mantle.product.asset.LotAndAsset").condition("lotId", row.lotId).count() > 0
     if (code.visible === "project") return visibleProjectIds(state).includes(row.workEffortId)
     if (code.visible === "task") return !row.rootWorkEffortId || visibleProjectIds(state).includes(row.rootWorkEffortId)
     // the wiki's own rule (restrictView through the space's and page's users; ADMIN sees all)
