@@ -231,7 +231,7 @@ feature("Edit Payment's settlement applies one payment across two invoices with 
         const applied = render(arUser, "Payment/EditPayment/applySettlement", {
             paymentId,
             previewId: review?.paymentReviewId,
-            inputFingerprint: review?.inputFingerprint,
+            inputHash: review?.inputHash,
             operationKey: review?.operationKey
         })
         const credits = settle().lib.rows("mantle.account.invoice.Invoice", {creditForInvoiceId: second})

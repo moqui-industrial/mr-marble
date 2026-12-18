@@ -237,7 +237,7 @@ function paymentStateItems(paymentIds, action, from, renderKey, extra = () => ({
                 .requireNewTransaction(true)
                 .call()
             if (ec.message.hasError()) return {refused: ec.message.errors.join(" ")}
-            return {previewId: out?.previewId, inputFingerprint: out?.inputFingerprint}
+            return {previewId: out?.previewId, inputHash: out?.inputHash}
         } catch (err) {
             return {refused: String(err?.message ?? err)}
         } finally {
@@ -283,7 +283,7 @@ function paymentStateItems(paymentIds, action, from, renderKey, extra = () => ({
             service: "mantle.account.PaymentServices.change#PaymentState",
             parameters: {
                 previewId: reviewed.previewId,
-                inputFingerprint: reviewed.inputFingerprint,
+                inputHash: reviewed.inputHash,
                 operationKey: rowOperationKey("mp:", renderKey, paymentId, action)
             }
         })

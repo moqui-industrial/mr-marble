@@ -103,10 +103,10 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
     <transition name="confirmTransfer">
-        <parameter name="previewId"/><parameter name="inputFingerprint"/><parameter name="operationKey"/>
+        <parameter name="previewId"/><parameter name="inputHash"/><parameter name="operationKey"/>
         <actions>
             <service-call name="mantle.account.PaymentServices.create#InternalTransfer" out-map="transferred"
-                    in-map="{previewId:previewId, inputFingerprint:inputFingerprint, operationKey:operationKey}"/>
+                    in-map="{previewId:previewId, inputHash:inputHash, operationKey:operationKey}"/>
             <set field="paymentId" from="transferred.paymentId"/>
             <script>ec.resource.script('component://mr-marble/template/basic/ListFind.js').forgetCounts('FindPayment')</script>
             <message type="success">${transferred.alreadyApplied ? 'Already transferred' : 'Transferred'} ${ec.l10n.formatCurrency(transferred.totalAmount, transferred.currencyUomId)}: payment ${paymentId}</message>
@@ -269,7 +269,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-list>
                         <form-single name="ConfirmTransfer" transition="confirmTransfer" focus-field="submitButton">
                             <field name="previewId" from="transferReview.previewId"><default-field><hidden/></default-field></field>
-                            <field name="inputFingerprint" from="transferReview.inputFingerprint"><default-field><hidden/></default-field></field>
+                            <field name="inputHash" from="transferReview.inputHash"><default-field><hidden/></default-field></field>
                             <field name="operationKey" from="transferConfirmKey"><default-field><hidden/></default-field></field>
                             <field name="submitButton"><default-field title="Transfer"><submit/></default-field></field>
                         </form-single>

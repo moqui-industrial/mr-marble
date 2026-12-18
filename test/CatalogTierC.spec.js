@@ -161,7 +161,6 @@ spec({
                 organizationPartyId: ORG,
                 productIdTypeEnumId: "PidtSku",
                 fromDate: since,
-                enabled: "Y",
                 format: "Code128",
                 uniquenessScope: "global",
                 generationRule: "internal",

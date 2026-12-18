@@ -83,10 +83,10 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Confirms the review the dialog shows, with the operation key Mantle gave it: a second submit answers the first
         result. -->
     <transition name="applySettlement">
-        <parameter name="previewId"/><parameter name="inputFingerprint"/><parameter name="operationKey"/>
+        <parameter name="previewId"/><parameter name="inputHash"/><parameter name="operationKey"/>
         <actions>
             <service-call name="mantle.account.PaymentServices.apply#Settlement" out-map="settleApplied"
-                    in-map="{previewId:previewId, inputFingerprint:inputFingerprint, operationKey:operationKey}"/>
+                    in-map="{previewId:previewId, inputHash:inputHash, operationKey:operationKey}"/>
             <message>Applied: ${(settleApplied.applicationIds ?? []).length} application(s)${(settleApplied.adjustmentInvoiceIds ?? []).length ? ', credit ' + Array.from(settleApplied.adjustmentInvoiceIds).join(', ') : ''}</message>
         </actions>
         <default-response url="."><parameter name="settlePreviewId" value=""/></default-response>
@@ -201,7 +201,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="invoiceId" from="/^(invoice|credit):/.test(String(settleAnchorKey)) ? decodeURIComponent(String(settleAnchorKey).replace(/^[a-z]+:/, '')) : ''">
                                 <default-field><hidden/></default-field></field>
                             <field name="previewId" from="settleReview.previewId"><default-field><hidden/></default-field></field>
-                            <field name="inputFingerprint" from="settleReview.inputFingerprint"><default-field><hidden/></default-field></field>
+                            <field name="inputHash" from="settleReview.inputHash"><default-field><hidden/></default-field></field>
                             <field name="operationKey" from="settleReview.operationKey"><default-field><hidden/></default-field></field>
                             <field name="submitButton"><default-field title="Apply"><submit/></default-field></field>
                         </form-single>

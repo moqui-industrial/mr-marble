@@ -203,7 +203,7 @@ feature("Edit Transaction posts the entry's organization: a stale line is refuse
             acctgTransId,
             organizationPartyId: f.org,
             previewId: journalPreviewId,
-            inputFingerprint: preview?.inputFingerprint,
+            inputHash: preview?.inputHash,
             operationKey: "spec-ldg-post",
             changeReason: "Spec post"
         })
