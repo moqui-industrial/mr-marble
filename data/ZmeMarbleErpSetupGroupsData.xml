@@ -20,19 +20,19 @@ along with this software (see the LICENSE.md file). If not, see
       permission of the seven groups below plus the ones given only with full access:
       the posted-ledger tools (ACCOUNTING_POSTED_EDIT, D12, never with Money), Un-Ship and Un-deliver (SHIPMENT_UNSHIP,
       never with Stock), force posting to a closed period
-      (GL_POST_CLOSED), reopening a period (FISCAL_REOPEN), a payment method's whole numbers (CARD_NUMBER_EDIT,
-      PAYMENT_NUMBER_VIEW) and evidence retention and verification (EVIDENCE_ADMIN, EVIDENCE_VERIFY). What Mantle keeps for
-      ADMIN alone stays so: the *_ALL_ORGANIZATIONS scopes (a member works in their own organizations, SEC-BOS-02) and turning
-      on accounting self approval (SEC-BOS-06).
+      (GL_POST_CLOSED), reopening a period (FISCAL_REOPEN), submitting a stored card's number or security code
+      (CARD_NUMBER_EDIT), viewing full payment numbers (PAYMENT_NUMBER_VIEW), and retaining and verifying evidence
+      (EVIDENCE_ADMIN, EVIDENCE_VERIFY). Full stays within the user's organizations. Only ADMIN can enable accounting
+      self-approval (SEC-BOS-06).
     - One group per menu group, in the order of the flow: Sell, Buy, Stock, Make, Money, Work, Setup. Each opens the app
       root (MarbleErpApp), its own areas (the SimpleScreens<Area> artifact groups) and My Account, and holds the Mantle permissions the services behind its screens check. A screen of
       another group's area is refused. A person may be in several.
     - MarbleErpAdmin: deprecated, kept for the accounts in it with grants exactly Full's (after Full's below); not given.
 
-    Every group's authz carries three filter sets, as the IronStone users' groups do: the user's organizations
-    (MARBLE_USER_ORG, below), the active one within them (MANTLE_ACTIVE_ORG, which applies only while one is chosen) and no
-    other user's personal contacts (MANTLE_PRIVATE_CONTACT). Unlike ADMIN, a member with no active organization sees only
-    the organizations they work for.
+    Every group carries MARBLE_USER_ORG for the user's organizations and MANTLE_PRIVATE_CONTACT for personal contacts.
+    MANTLE_ACTIVE_ORG narrows access to the selected organization when it belongs to the user. A selection outside
+    that membership through another app leaves the user within their own organizations. Marble reads have no
+    StoreStaff filter. The services enforce their own write permissions.
 
     Each group is a registered capability bundle (Admin's access screens assign it and grant from it; the registry
     describes, the UserGroupPermission and ArtifactAuthz rows grant). MarbleErpFull is given only by a holder of
@@ -40,13 +40,11 @@ along with this software (see the LICENSE.md file). If not, see
     compact density with the drawer closed, in the browser and the terminal (D7): a member's own preference wins, and it
     is the user's in every app. -->
 <entity-facade-xml type="seed-initial">
-    <!-- The user's organizations for Marble's records: MANTLE_USER_ORG's filters (mr-mantle 15-seed-initial/OrganizationFilters.xml
-        and 10-seed/PartyAndIdentity.xml), each as Mantle has it, on the organizations the user works for (filterOrgIds, set by
-        marble.xml's setup#UserOrganizationInfo; none for a user with none), but for two. Facility is left unfiltered, as
-        MANTLE_ACTIVE_ORG leaves it, for third-party facilities; a personal contact is MANTLE_PRIVATE_CONTACT's, which the
-        groups carry. Unlike MANTLE_USER_ORG the set allows a missing alias, as MANTLE_ACTIVE_ORG does: a view that joins a
-        filtered entity without its field drops that
-        term instead of answering nothing. Kept in step with Mantle by the MarbleAccess spec. -->
+    <!-- MARBLE_USER_ORG follows MANTLE_USER_ORG in mr-mantle's 15-seed-initial/OrganizationFilters.xml and
+        10-seed/PartyAndIdentity.xml. setup#UserOrganizationInfo sets filterOrgIds to the user's organizations.
+        Facilities stay available for third-party trading. Assets qualify through their owner or through a facility
+        in filterFacilityIds, using the nearest owning ancestor for a facility without its own owner. Personal
+        contacts use MANTLE_PRIVATE_CONTACT. MarbleAccess checks the common filters against Mantle. -->
     <moqui.security.EntityFilterSet entityFilterSetId="MARBLE_USER_ORG" organizationScope="Member" description="Marble ERP: the user's organizations" allowMissingAlias="Y">
         <filters entityFilterId="MARBLE_USER_ORG_AUDACCOUN" entityName="mantle.party.AuditLogAccountOrganization"
                 filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
@@ -266,6 +264,12 @@ along with this software (see the LICENSE.md file). If not, see
         <filters entityFilterId="MARBLE_USER_ORG_Deduction" entityName="mantle.account.payment.Deduction"
                 filterMap="({organizationPartyId:(filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_BankAccountCheck" entityName="mantle.account.method.BankAccountCheck"
+                filterMap="({organizationPartyId:(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_PurchasePolicy" entityName="mantle.order.purchase.PurchasePolicy"
+                filterMap="({organizationPartyId:(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ReturnPolicy" entityName="mantle.order.return.ReturnPolicy"
+                filterMap="({organizationPartyId:(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ReturnReasonPolicy" entityName="mantle.order.return.ReturnReasonPolicy"
                 filterMap="({organizationPartyId:(filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_3" entityName="mantle.order.OrderPart"
                 filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {buyerOrganizationPartyId:(filterOrgIds || [])}]})"/>
