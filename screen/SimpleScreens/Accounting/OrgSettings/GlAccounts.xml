@@ -54,6 +54,9 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <set field="term" from="String(term ?? '').trim()"/>
             <set field="codeTerm" from="term.replace(/[^0-9A-Za-z]/g, '')"/>
+            <!-- Only account labels are inherited. Membership in the child does not grant access to a parent's balances. -->
+            <if condition="!Array.from(settingsAccess?.allowedOrganizationPartyIds || []).includes(partyId)">
+                <return error="true" message="The accounting settings of ${partyId} are not available"/></if>
             <set field="chartOrganizationIds" from="ec.resource.script('component://mr-mantle/service/mantle/ledger/AccountingPolicy.js')
                 .organizationChain(partyId).concat(['DefaultSettings'])"/>
             <service-call name="mantle.ledger.LedgerServices.find#PartyAcctgPreference" out-map="preferenceOut"
@@ -61,7 +64,7 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="glAccountCodeMask" from="preferenceOut.partyAcctgPreference?.glAccountCodeMask || ec.user.getPreference('GlAccountCodeMask')"/>
             <!-- the codes as the chart shows them, as getGlAccountListPaginated does -->
             <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/>
-            <entity-find entity-name="mantle.ledger.account.GlAccountAndOrganization" list="accountList" limit="30" distinct="true">
+            <entity-find entity-name="mantle.ledger.account.GlAccountAndOrganization" list="accountList" limit="30" distinct="true" disable-authz="true">
                 <econdition field-name="organizationPartyId" operator="in" from="chartOrganizationIds"/>
                 <econditions combine="or">
                     <econdition field-name="glAccountId" operator="like" value="%${term}%" ignore-case="true"/>
@@ -79,7 +82,6 @@ along with this software (see the LICENSE.md file). If not, see
 
     <actions>
         <set field="organizationPartyId" from="partyId"/>
-        <entity-find-one entity-name="mantle.party.Organization" value-field="organization"/>
         <entity-find entity-name="mantle.ledger.account.GlAccountAndOrganization" list="glaoList">
             <search-form-inputs default-order-by="accountCode"/>
             <econdition field-name="partyId"/>
@@ -97,7 +99,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
     </actions>
     <widgets>
-        <label text="GL Accounts for ${organization.organizationName}" type="h3"/>
+        <label text="GL Accounts for ${partyRole.organizationName}" type="h3"/>
 
         <container-dialog id="NewGlAccountOrgDialog" button-text="Add GL Account">
             <form-single name="NewGlAccountOrgForm" transition="createGlAccountOrganization">
