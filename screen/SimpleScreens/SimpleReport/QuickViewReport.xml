@@ -19,14 +19,13 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="DocumentExport.json" location="component://tools/screen/Tools/Data/Export.xml"/>
 
+    <actions>
+        <!-- the documents a group of the user reads, less a business dataset's for a user without Tools (Big-Reviews1 D-1) -->
+        <set field="dataDocumentList" from="ec.resource.script('component://mr-marble/template/report/ReportAccess.js').viewable()"/>
+    </actions>
     <widgets>
         <container-dialog id="SelectReportDialog" button-text="Select a Report">
             <form-list name="DataDocumentList" list="dataDocumentList" skip-form="true" skip-header="true">
-                <entity-find entity-name="moqui.entity.document.DataDocumentAndUserGroup">
-                    <econdition field-name="userGroupId" operator="in" from="ec.user.getUserGroupIdSet()"/>
-                    <select-field field-name="dataDocumentId"/>
-                    <order-by field-name="documentName"/>
-                </entity-find>
 
                 <field name="documentName"><default-field>
                     <link url="." text="${documentName}" link-type="anchor"/></default-field></field>

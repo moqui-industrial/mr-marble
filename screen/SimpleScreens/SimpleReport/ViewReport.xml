@@ -21,12 +21,11 @@ along with this software (see the LICENSE.md file). If not, see
 
     <widgets>
         <!-- NOTE: this section reused on the QuickViewReport.xml screen, is why it checks for dataDocumentId even though required parameter on this screen -->
+        <!-- A document a group of the user reads, never a business dataset's for a user without Tools: the list below is the
+            document's view whole, unfiltered by the dataset's organization scope (template/report/ReportAccess.js; Big-Reviews1 D-1) -->
         <section name="ViewReportSection" condition="dataDocumentId"><actions>
-            <entity-find entity-name="moqui.entity.document.DataDocumentUserGroup" list="ddugList">
-                <econdition field-name="dataDocumentId"/>
-                <econdition field-name="userGroupId" operator="in" from="ec.user.getUserGroupIdSet()"/>
-            </entity-find>
-            <if condition="!ddugList?.length"><return error="true" message="You are not in a group allowed to see Report ${dataDocumentId}"/></if>
+            <set field="reportView" from="ec.resource.script('component://mr-marble/template/report/ReportAccess.js').viewOf(dataDocumentId)"/>
+            <if condition="!reportView.allowed"><return error="true" message="Report ${dataDocumentId} is not available"/></if>
 
             <set field="entityName" from="'DataDocument.' + dataDocumentId"/>
             <set field="aenDef" from="ec.entity.getEntityDefinition(entityName)"/>
@@ -43,7 +42,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
 
-            <section name="ReportCondView" condition="(ddugList?.length > 0)"><widgets>
+            <section name="ReportCondView" condition="reportView?.allowed"><widgets>
                 <form-list name="DataViewList" list="entityValueList" skip-form="true" dynamic="true" header-dialog="true"
                         show-csv-button="true" show-xlsx-button="true" show-page-size="true" saved-finds="true">
                     <entity-find entity-name="${entityName}" list="entityValueList" cache="false" use-clone="true">
@@ -53,7 +52,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="findButton"><header-field title="Find"><submit/></header-field></field>
                 </form-list>
             </widgets><fail-widgets>
-                <label text="You are not in a group allowed to see Report ${dataDocumentId}" type="h5"/>
+                <label text="Report ${dataDocumentId} is not available" type="h5"/>
             </fail-widgets></section>
         </widgets><fail-widgets>
             <label text="Please select a report" type="h5"/>

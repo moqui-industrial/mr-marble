@@ -4,7 +4,8 @@
 // user reads (DataDocumentUserGroup, as the screens show the list), unless the user may use Tools' own Export screen (an
 // administrator) (Big-Reviews1 NEW-5); and a business dataset's document (each of Marble's report documents is one) even to a
 // group that reads it, since the download is the whole document, unfiltered by the dataset's organization scope (Big-Reviews1
-// D-1, as the report engine refuses it). Artifact authorization is on for the requests.
+// D-1, as the report engine refuses it). The report viewer refuses such a document's rows too, and leaves it out of its list
+// (ViewReportSection and QuickViewReport, template/report/ReportAccess.js). Artifact authorization is on for the requests.
 // Run: ./moq test mr-marble --spec ReportExport
 const STOCK = "SPEC_RE_STOCK"
 const root = "component://mr-marble/screen/marble.xml"
@@ -66,5 +67,38 @@ feature("a member is refused a business dataset's document, their group's too; a
         !other.output.trim().startsWith("[")
         admin.errors == ""
         admin.output.trim().startsWith("[")
+    }
+})
+
+// Big-Reviews1 D-1: the report viewer shows a document's view whole, as the download does: QuickViewReport refuses the member
+// their group's business dataset's document and lists none of them; an administrator's list has them
+feature("the report viewer refuses a member a business dataset's document and leaves it out of the list; an administrator's list has it", {
+    when() {
+        signIn("spec_re_stock")
+        const wasDisabled = ec.artifactExecution.authzDisabled()
+        ec.artifactExecution.enableAuthz()
+        let viewer
+        try {
+            const result = ec.screen.makeTest().rootScreen(root).render("QuickViewReport", {dataDocumentId: READ}, null)
+            viewer = {
+                output: String(result.output || ""),
+                errors: Array.from(result.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
+            }
+        } finally {
+            ec.message.clearErrors()
+            if (wasDisabled) ec.artifactExecution.disableAuthz()
+            signIn("john.doe")
+        }
+        const adminList = Array.from(ec.resource.script("component://mr-marble/template/report/ReportAccess.js").viewable()).map(
+            row => row.dataDocumentId
+        )
+        return {viewer, adminList}
+    },
+    then({viewer, adminList}) {
+        viewer.errors.includes("not available") || viewer.output.includes("not available")
+        // no link of the document in the list (its id is in the refusal's text)
+        !/>\s*InventoryAsset\s*</.test(viewer.output)
+        !viewer.output.includes("DataViewList")
+        adminList.includes(READ) && adminList.includes(OTHER)
     }
 })
