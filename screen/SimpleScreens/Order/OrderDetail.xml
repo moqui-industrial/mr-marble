@@ -406,7 +406,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="mayProposeChange" from="mayAct &amp;&amp; !recurrence.row &amp;&amp; orderBand.sales &amp;&amp; ['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId)
                 &amp;&amp; (!orderEditable || lineLocked)
                 &amp;&amp; (ec.user.hasPermission('ORDER_CHANGE_REQUEST') || ec.user.hasPermission('SALES_ORDER_CHANGE'))"/>
-        <entity-find entity-name="mantle.request.Request" list="orderChangeList">
+        <entity-find entity-name="mantle.order.RequestAndOrderChange" list="orderChangeList">
             <econdition field-name="requestTypeEnumId" value="RqtOrderChange"/>
             <econdition field-name="orderId"/>
             <select-field field-name="requestId,statusId,orderChangeKindEnumId,description,requestDate"/>
@@ -911,6 +911,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <container-dialog id="EditPartDialog" button-text="Edit Part ${orderPart.orderPartSeqId}" width="960">
                             <form-single name="EditPartForm" transition="updateOrderPart" map="orderPart">
                                 <field name="orderId"><default-field><hidden/></default-field></field>
+                                <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
                                 <field name="orderPartSeqId"><default-field><hidden/></default-field></field>
                                 <field name="customerPartyId"><conditional-field title="Customer" condition="orderPartInfo.isVendorInternalOrg">
                                     <drop-down allow-empty="true"><dynamic-options transition="searchPartyList" server-search="true"
@@ -965,6 +966,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <container-dialog id="EditPartNonEdDialog" button-text="Edit Part ${orderPart.orderPartSeqId}" width="960">
                             <form-single name="EditPartNonEdForm" transition="updateOrderPart" map="orderPart">
                                 <field name="orderId"><default-field><hidden/></default-field></field>
+                                <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
                                 <field name="orderPartSeqId"><default-field><hidden/></default-field></field>
 
                                 <field name="priority"><default-field><radio no-current-selected-key="5">
@@ -1162,7 +1164,7 @@ along with this software (see the LICENSE.md file). If not, see
                                             <order-by field-name="description"/>
                                         </entity-find></entity-options>
                                     </drop-down></default-field></field>
-                                    <field name="dueDate"><default-field><date-time/></default-field></field>
+                                    <field name="dueDate"><default-field><date-time type="date"/></default-field></field>
                                     <field name="amount"><default-field><text-line size="10" default-value="${ec.l10n.format(orderPartInfo.partTotalUnpaid || 0, '#0.00')}"/></default-field></field>
                                     <field name="settlementTermId" from="orderPartInfo.partSettlementTerm?.orderPmtServiceRegisterId ? orderPartInfo.partSettlementTerm.settlementTermId : null">
                                         <default-field title="Auto Payments Term"><drop-down allow-empty="true">

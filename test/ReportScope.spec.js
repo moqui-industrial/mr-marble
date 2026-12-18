@@ -103,7 +103,7 @@ spec({
                 toPartyId: CUSTOMER,
                 statusId: "InvoiceFinalized",
                 invoiceDate: past,
-                dueDate: past,
+                dueDate: ec.l10n.format(new Date(past), "yyyy-MM-dd"),
                 currencyUomId: "USD"
             })
             make("mantle.account.invoice.InvoiceItem", {

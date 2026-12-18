@@ -72,7 +72,7 @@ spec({
         journal("post#Entry")({
             acctgTransId: posted,
             previewId: review.previewId,
-            inputFingerprint: review.inputFingerprint,
+            inputHash: review.inputHash,
             operationKey: "spec-ltc-post",
             changeReason: "Spec setup"
         })

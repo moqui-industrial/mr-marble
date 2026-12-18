@@ -94,6 +94,7 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <service-call name="mantle.work.ManufacturingServices.get#ProductionRunDisplayInfo" in-map="context" out-map="context"/>
         <set field="statusId" from="workEffort?.statusId"/>
+        <entity-find-one entity-name="mantle.work.production.ProductionRun" value-field="productionRun"/>
         <set field="statusChangeTransition" value="updateRun"/>
         <!-- a work order by Mantle's rule (get#RunKind): a BOM or run lines -->
         <set field="isProductionOrder" from="ec.resource.script('component://mr-marble/template/work/RunKind.js').productionOrder(workEffort?.workEffortId)"/>
@@ -103,7 +104,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="resourceKey" from="'runr-' + ec.user.randomString(24)"/>
         <script><![CDATA[
             resourceRefusal = null
-            resources = {equipmentRows: [], peopleRows: [], revision: workEffort?.productionRevision ?? 0}
+            resources = {equipmentRows: [], peopleRows: [], revision: productionRun?.revision ?? 0}
             ec.message.pushErrors()
             try {
                 const found = ec.service.sync().name('mantle.work.ProductionServices.get#ProductionResources')
@@ -132,7 +133,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <form-single name="StoreProductionOrder" transition="storeProductionOrder" map="workEffort">
                         <field name="workEffortId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="headerKey"><default-field><hidden/></default-field></field>
-                        <field name="expectedRevision" from="workEffort.productionRevision"><default-field><hidden/></default-field></field>
+                        <field name="expectedRevision" from="productionRun?.revision"><default-field><hidden/></default-field></field>
                         <field name="workEffortName"><default-field title="Name"><text-line size="40"/></default-field></field>
                         <field name="estimatedStartDate"><default-field title="Start"><date-time/></default-field></field>
                         <field name="estimatedCompletionDate"><default-field title="Due"><date-time/></default-field></field>

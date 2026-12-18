@@ -170,7 +170,7 @@ spec({
                 toPartyId,
                 statusId: received ? "InvoiceFinalized" : statusId,
                 invoiceDate: at(-10),
-                dueDate: at(dueDays),
+                dueDate: ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js").daysAgo(-dueDays, ORG),
                 currencyUomId: "USD",
                 invoiceTotal: total,
                 appliedPaymentsTotal: total - unpaid,
