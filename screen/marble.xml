@@ -26,6 +26,10 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="appUserGroupTypeEnumId" value="UgtMarbleErp"/>
 
         <service-call name="mantle.party.PartyServices.setup#UserOrganizationInfo" out-map="context"/>
+        <!-- The picker may show an outside selection for another area. Do not default Marble fields to it. -->
+        <if condition="activeOrgId &amp;&amp; !userOrgIds.includes(activeOrgId) &amp;&amp; !ec.resource.script('component://mr-mantle/service/mantle/Access.js').systemAdmin()">
+            <set field="activeOrgId" from="null"/><set field="activeOrg" from="null"/>
+        </if>
         <!-- a write (a POST to any of Marble's transitions) may change what the lists' queues count: their kept counts are
             counted again (template/basic/ListFind.js forgetUserCounts) -->
         <if condition="ec.web?.request?.method == 'POST'">

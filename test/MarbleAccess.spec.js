@@ -682,3 +682,34 @@ feature(
         }
     }
 )
+
+feature("an area administrator can pick another internal organization without widening Marble", {
+    when() {
+        const group = "SPEC_MA_PICKER"
+        make("moqui.security.UserGroup", {userGroupId: group})
+        system(() => ec.resource.script("component://mr-mantle/test/AreaGrants.js").grantArea(group, "ACCOUNTING"))
+        const choose = partyId => system(() => ec.service.sync().name("marble.ShellServices.set#ActiveOrganization")
+            .parameters({partyId}).call())
+        const options = () => ec.resource.script("component://mr-marble/service/marble/OrganizationChoices.js").choices().userOrgIds
+        const own = asUser(FULL, options)
+        make("moqui.security.UserGroupMember", {userId: FULL, userGroupId: group, fromDate: 0})
+        try {
+            return asUser(FULL, () => {
+                const all = options()
+                const selection = choose(ORG_B).activeOrgId
+                const orders = findUnder(root, "mantle.order.OrderPartFindView", "orderId", [ORG_A + "_SO", ORG_B + "_SO"])
+                const cleared = choose(null).activeOrgId || null
+                return {own, all, selection, orders, cleared}
+            })
+        } finally {
+            system(() => ec.entity.find("moqui.security.UserGroupMember").condition({userId: FULL, userGroupId: group}).deleteAll())
+        }
+    },
+    then({own, all, selection, orders, cleared}) {
+        own.includes(ORG_A) && !own.includes(ORG_B)
+        all.includes(ORG_A) && all.includes(ORG_B) && !all.includes(FULL)
+        selection == ORG_B
+        orders == [ORG_A + "_SO"]
+        cleared == null
+    }
+})

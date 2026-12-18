@@ -12,7 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
-<!-- The active organization (plan/MR-Upgrade.md §5.2): the user's organizations (setup#UserOrganizationInfo, in marble.xml's
+<!-- The active organization (plan/MR-Upgrade.md §5.2): the user's choices (including internal organizations for area administrators, managed by the shell's
     always-actions), each with Choose, which sets the ACTIVE_ORGANIZATION preference that Mantle's MANTLE_ACTIVE_ORG filters
     read, and All organizations, which clears it; either returns to the Marble home. Reached from the app bar's chip
     (marble.ShellServices.get#OrganizationIndicator), the palette's Choose active organization and g O. Plain XML, so it is the
@@ -28,6 +28,11 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
 
+    <actions>
+        <script>const choices = ec.resource.script('component://mr-marble/service/marble/OrganizationChoices.js').choices()
+            userOrgList = choices.userOrgList
+            activeOrgId = choices.activeOrgId</script>
+    </actions>
     <widgets>
         <label text="Active organization" type="h5"/>
         <section name="NoOrganizations" condition="!userOrgList?.length"><widgets>

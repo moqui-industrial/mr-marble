@@ -65,7 +65,7 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <set field="indicators" from="[]"/>
             <set field="refreshOn" from="[{topicPrefix: 'MarbleActiveOrganization'}]"/>
-            <service-call name="mantle.party.PartyServices.setup#UserOrganizationInfo" out-map="orgInfo"/>
+            <script>orgInfo = ec.resource.script('component://mr-marble/service/marble/OrganizationChoices.js').choices()</script>
             <if condition="!orgInfo?.userOrgIds?.length"><return/></if>
             <set field="activeOrg" from="orgInfo.activeOrg"/>
             <set field="label" from="activeOrg ? (activeOrg.pseudoId || activeOrg.partyId) : ec.l10n.localize('All organizations')"/>
@@ -78,14 +78,14 @@ along with this software (see the LICENSE.md file). If not, see
     <service verb="set" noun="ActiveOrganization">
         <description>
             Sets the user's active organization (the ACTIVE_ORGANIZATION preference, which Mantle's MANTLE_ACTIVE_ORG filters
-            read) to one of the user's own organizations (setup#UserOrganizationInfo), or clears it with no partyId. Refuses
-            an organization that is not the user's. Tells the user's own shells (topic MarbleActiveOrganization, not kept),
+            read) to a membership, or any internal organization for an area administrator.
+            An empty partyId clears the selection. Tells the user's own shells (topic MarbleActiveOrganization, not kept),
             so the chip is read again.
         </description>
         <in-parameters><parameter name="partyId"/></in-parameters>
         <out-parameters><parameter name="activeOrgId"/></out-parameters>
         <actions>
-            <service-call name="mantle.party.PartyServices.setup#UserOrganizationInfo" out-map="orgInfo"/>
+            <script>orgInfo = ec.resource.script('component://mr-marble/service/marble/OrganizationChoices.js').choices()</script>
             <if condition="partyId &amp;&amp; !(orgInfo?.userOrgIds ?? []).includes(partyId)">
                 <return error="true" message="${ec.l10n.localize('That organization is not one of yours')}"/></if>
             <script>ec.user.setPreference('ACTIVE_ORGANIZATION', partyId || null)</script>
