@@ -148,8 +148,17 @@ feature("a system administrator on Marble's root sees ordinary requests but need
 feature("a restricted queue follows current service team membership", {
     when() {
         const requestId = prefix + "RESTRICTED"
+        const agent = prefix + "AGENT"
+        const other = prefix + "NONMEMBER"
         system(() => {
-            call("create#mantle.request.RequestCategory", {requestCategoryId: category})
+            for (const id of [agent, other]) {
+                user(id)
+                call("create#mantle.party.PartyRelationship", {
+                    fromPartyId: id, toPartyId: org, toRoleTypeId: "OrgInternal", relationshipTypeEnumId: "PrtAgent", fromDate: 0
+                })
+            }
+            call("update#mantle.party.Party", {partyId: team, ownerPartyId: org})
+            call("create#mantle.request.RequestCategory", {requestCategoryId: category, ownerPartyId: org})
             call("create#mantle.request.support.ServiceQueue", {
                 serviceQueueId: category, requestCategoryId: category, responsibleTeamPartyId: team,
                 visibilityEnumId: "SqvRestricted", fromDate: 0
@@ -158,12 +167,12 @@ feature("a restricted queue follows current service team membership", {
                 requestId, requestTypeEnumId: "RqtSupport", requestCategoryId: category, statusId: "ReqDraft"
             })
             call("create#mantle.party.PartyRelationship", {
-                fromPartyId: filer, toPartyId: team, relationshipTypeEnumId: "PrtServiceTeam", fromDate: 0
+                fromPartyId: agent, toPartyId: team, relationshipTypeEnumId: "PrtServiceTeam", fromDate: 0
             })
         })
         return {
-            member: as(filer, () => seen(requestId)),
-            outside: as(hasBoss() ? customerAdmin : stranger, () => seen(requestId))
+            member: as(agent, () => seen(requestId)),
+            outside: as(other, () => seen(requestId))
         }
     },
     then({member, outside}) {
