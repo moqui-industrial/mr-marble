@@ -1298,7 +1298,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     <drop-down no-current-selected-key="${orderPart.carrierPartyId ? orderPart.carrierPartyId + ':' + orderPart.shipmentMethodEnumId : ''}">
                                         <list-options list="shippingOptions" key="${carrierPartyId}:${shipmentMethodEnumId}"
                                                 text="${description ? description : (carrierPartyId != '_NA_' ? (carrierName + ' - ') : '') + shipmentMethodDescription}${shippingTotal != null ? ' ' + ec.l10n.formatCurrency(shippingTotal, orderHeader.currencyUomId) : ''}"/>
-                                        <dynamic-options transition="getShippingOptions"/>
+                                        <dynamic-options transition="getShippingOptions" server-search="false"/>
                                     </drop-down>
                                 </conditional-field>
                                 <default-field title="Shipment Method">
@@ -1428,7 +1428,7 @@ along with this software (see the LICENSE.md file). If not, see
             <form-list name="OrderItems" list="orderPartInfo.partOrderItemList" list-entry="orderItem" transition="updateItem">
                 <row-actions>
                     <service-call name="mantle.order.OrderServices.get#OrderItemTotal"
-                            in-map="{orderItem:orderItem, getChildrenTotals:true}" out-map="orderItemTotalOut"/>
+                            in-map="{orderItem:orderItem, getChildrenTotals:true, currencyUomId:orderHeader?.currencyUomId}" out-map="orderItemTotalOut"/>
 
                     <set field="product" from="orderItem.product"/>
                     <set field="isProductItemType" from="productItemTypes.includes(orderItem.itemTypeEnumId)"/>

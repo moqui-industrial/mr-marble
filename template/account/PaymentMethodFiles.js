@@ -1,8 +1,8 @@
 // Party › Payment Method › Files (screen/SimpleScreens/Party/PaymentMethod/PaymentMethodFiles.xml): a bank file's own
 // actions (send to the bank, cancel, download) act only on a file of the payment method on screen, and only for a payment
 // run approver of its organization (Mantle's check#BankAccess with runApprove, the authority generating a file needs). A
-// file holds the payees' account numbers, and Mantle's produce#PaymentMethodFileSystemMessage and cancel#PaymentMethodFile
-// check nothing themselves, so the check is here, before each.
+// file holds the payees' account numbers. Mantle's produce#PaymentMethodFileSystemMessage and cancel#PaymentMethodFile check
+// the same authority themselves (Big-Reviews1 C1-10); the check here also holds the file to the payment method on screen.
 function refused(reason, message) {
     const error = new Error(reason + ": " + message)
     error.reason = reason

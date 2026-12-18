@@ -12,177 +12,145 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- Each open invoice's aging (Big-Reviews1 3.2; plan/MR-Upgrade.md §6.11 C, as Trial Balance): Mantle's
+    LedgerReportServices.run#Aging with detail, for one organization's receivables or payables as of a day (its today by
+    default), a page at a time: an invoice's open portions in the buckets of their days past due (or, Age by Invoice date,
+    the days since the invoice day), its oldest portion's days past due, and its total, applied and open amounts, a credit
+    negative; then each currency's totals. Report read (ACCOUNTING_VIEW) or the side's read in the organization, which
+    Mantle checks, and a refusal shown on the report. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" default-menu-title="Aging Detail">
+
+    <parameter name="organizationPartyId"/>
+    <parameter name="invoiceType"/>
+    <parameter name="asOfDate"/>
+    <parameter name="periodDays"/>
+    <parameter name="ageBy"/>
+    <parameter name="partyId"/>
+    <parameter name="currencyUomId"/>
+    <parameter name="pageIndex"/>
+    <parameter name="pageNoLimit"/>
 
     <transition name="editInvoice"><default-response url="../../Invoice/EditInvoice"/></transition>
     <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <actions>
-        <set field="invoiceType" from="invoiceType || 'Receivable'"/>
-
-        <set field="periodDays" from="parseInt(periodDays || '30', 10)"/>
-        <set field="periodDaysBd" from="toDecimal(periodDays)"/>
-        <set field="dateField" from="dateField || 'invoiceDate'"/>
-        <set field="statusId" from="statusId || (invoiceType == 'Payable' ? 'InvoiceApproved,InvoicePmtSent,InvoiceBilledThrough' : 'InvoiceFinalized,InvoiceSent,InvoiceAcked,InvoicePmtRecvd,InvoiceWriteOff')"/>
-        <set field="statusId_op" value="in"/>
-        <set field="referenceNumber" from="refNum"/>
-        <!-- FUTURE: [OrgTimeZoneMarker] instead of using Java system default TimeZone use one configured for the organization -->
-        <!-- asOfTimestamp is the end of the day in the session time zone; asOfDate stays the day as text for the date field,
-            which shows a time stamp in UTC (a late evening would show as the next day) -->
-        <set field="asOfTimestamp" from="asOfDate ? ec.l10n.parseTimestamp(asOfDate + ' 23:59:59.999', 'yyyy-MM-dd HH:mm:ss.SSS') : ec.user.nowTimestamp"/>
-        <set field="asOfDate" from="asOfDate || ec.l10n.format(ec.user.nowTimestamp, 'yyyy-MM-dd')"/>
+        <set field="ledgerReports" from="ec.resource.script('component://mr-marble/template/account/LedgerReports.js')"/>
+        <set field="organizationOptions" from="ec.resource.script('component://mr-marble/template/party/PartyRecord.js').organizations().options"/>
+        <if condition="!organizationOptions.some((option) =&gt; option.partyId == organizationPartyId)">
+            <set field="organizationPartyId" from="activeOrgId &amp;&amp; organizationOptions.some((option) =&gt; option.partyId == activeOrgId)
+                ? activeOrgId : (organizationOptions[0]?.partyId ?? null)"/></if>
+        <!-- Mantle's side is lower case: Payable passed as it is would age the receivables -->
+        <set field="invoiceType" from="String(invoiceType ?? '').toLowerCase() == 'payable' ? 'Payable' : 'Receivable'"/>
+        <set field="ageBy" from="ageBy == 'invoiceDate' ? 'invoiceDate' : 'dueDate'"/>
+        <!-- an export (pageNoLimit) takes one page of Mantle's most, 500 -->
+        <set field="noLimit" from="pageNoLimit === true || pageNoLimit == 'true'"/>
+        <set field="report" from="{out:{}, error:null}"/>
+        <if condition="organizationPartyId">
+            <set field="report" from="ledgerReports.run('mantle.ledger.LedgerReportServices.run#Aging',
+                {organizationPartyId:organizationPartyId, asOfDate:asOfDate || null, invoiceType:invoiceType.toLowerCase(),
+                    periodDays:periodDays || null, ageBy:ageBy, partyId:partyId || null, currencyUomId:currencyUomId || null,
+                    detail:'Y', pageIndex:(noLimit ? 0 : pageIndex || 0), pageSize:(noLimit ? 500 : 50)})"/>
+        </if>
+        <set field="labels" from="Array.from(report.out.bucketLabels ?? [])"/>
+        <set field="asOfDate" from="report.out.asOfDate ?? asOfDate"/>
+        <set field="periodDays" from="report.out.periodDays ?? periodDays"/>
+        <set field="detailRows" from="Array.from(report.out.detailRows ?? []).map((row) =&gt; Object.assign({}, row))"/>
+        <!-- the list's page, as a form-list reads it -->
+        <set field="detailRowsCount" from="report.out.detailRowsCount ?? 0"/>
+        <set field="detailRowsPageIndex" from="report.out.detailPageIndex ?? 0"/>
+        <set field="detailRowsPageSize" from="report.out.detailPageSize ?? 50"/>
+        <set field="detailRowsPageMaxIndex" from="report.out.detailPageMaxIndex ?? 0"/>
+        <set field="detailRowsPageRangeLow" from="detailRowsCount ? detailRowsPageIndex * detailRowsPageSize + 1 : 0"/>
+        <set field="detailRowsPageRangeHigh" from="Math.min(detailRowsCount, (detailRowsPageIndex + 1) * detailRowsPageSize)"/>
+        <set field="totalRows" from="Array.from(report.out.totals ?? []).map((row) =&gt; Object.assign({}, row))"/>
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="organizationDetail">
+            <field-map field-name="partyId" from="organizationPartyId"/></entity-find-one>
     </actions>
     <widgets>
+        <label type="h6" style="m-record-band" text="${invoiceType == 'Payable' ? 'AP' : 'AR'} aging detail · ${organizationDetail ? ec.resource.expand('PartyNameTemplate', '', organizationDetail) : ''}${report.out.asOfDateText ? ' · ' + ec.l10n.localize('as of') + ' ' + report.out.asOfDateText : ''}"/>
         <form-single name="ReportOptions" transition=".">
-            <field name="formListFindId"><default-field><hidden/></default-field></field>
-            <field name="pageNoLimit"><default-field><hidden/></default-field></field>
-            <field name="orderByField"><default-field><hidden/></default-field></field>
+            <field name="organizationPartyId"><default-field title="Organization">
+                <drop-down><list-options list="organizationOptions" key="${partyId}" text="${name}"/></drop-down></default-field></field>
             <field name="invoiceType"><default-field title="AR/AP"><radio>
                 <option key="Receivable"/><option key="Payable"/></radio></default-field></field>
-            <field name="periodDays"><default-field><text-line size="2"/></default-field></field>
-            <field name="dateField"><default-field title="Age By"><drop-down><option key="invoiceDate" text="Invoice Date"/>
-                <option key="dueDate" text="Due Date"/></drop-down></default-field></field>
-            <field name="asOfDate"><default-field><date-time type="date"/></default-field></field>
-            <field name="submitButton"><default-field><submit text="Run Report"/></default-field></field>
-            <field-layout><field-row-big><field-ref name="invoiceType"/><field-ref name="periodDays"/>
-                <field-ref name="dateField"/><field-ref name="asOfDate"/><field-ref name="submitButton"/></field-row-big></field-layout>
+            <field name="asOfDate"><default-field title="As of"><date-time type="date"/></default-field></field>
+            <field name="periodDays"><default-field title="Days a period"><text-line size="3"/></default-field></field>
+            <field name="ageBy"><default-field title="Age by"><drop-down><option key="dueDate" text="Due Date"/>
+                <option key="invoiceDate" text="Invoice Date"/></drop-down></default-field></field>
+            <field name="partyId"><default-field title="Party"><drop-down allow-empty="true">
+                <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></default-field></field>
+            <field name="currencyUomId"><default-field title="Currency">
+                <drop-down allow-empty="true"><entity-options key="${uomId}" text="${uomId}">
+                    <entity-find entity-name="moqui.basic.Uom" cache="true">
+                        <econdition field-name="uomTypeEnumId" value="UT_CURRENCY_MEASURE"/><order-by field-name="uomId"/></entity-find>
+                </entity-options></drop-down></default-field></field>
+            <field name="submitButton"><default-field title="Run"><submit/></default-field></field>
+            <field-layout>
+                <field-row><field-ref name="organizationPartyId"/><field-ref name="invoiceType"/><field-ref name="asOfDate"/></field-row>
+                <field-row><field-ref name="periodDays"/><field-ref name="ageBy"/><field-ref name="partyId"/></field-row>
+                <field-row><field-ref name="currencyUomId"/><field-ref name="submitButton"/></field-row>
+            </field-layout>
         </form-single>
+        <label text="${report.error}" style="text-negative" condition="report.error"/>
+        <label text="${report.out.incompleteReason}" style="text-warning" condition="report.out.complete == false"/>
+        <label text="Nothing was open on that day." condition="organizationPartyId &amp;&amp; !report.error &amp;&amp; !detailRowsCount"/>
+        <label text="An export holds the first 500 of these ${detailRowsCount} invoices; choose a party or currency for the rest."
+                style="text-warning" condition="detailRowsCount &gt; 500"/>
 
-        <form-list name="InvoiceAgingList" list="invoiceAgingList" skip-form="true" header-dialog="true" saved-finds="true" select-columns="true"
-                show-all-button="true" show-csv-button="true" show-xlsx-button="true">
-            <entity-find entity-name="mantle.account.invoice.InvoiceOrgPaymentApplicationSummary" list="invoiceAgingList" use-clone="true">
-                <econdition field-name="direction" from="String(invoiceType).toLowerCase()"/>
-                <search-form-inputs default-order-by="fromPseudoId,toPseudoId,invoiceId" skip-fields="fromRoleTypeId,toRoleTypeId"/>
-                <!-- IITM sub-select conditions -->
-                <econditions combine="or">
-                    <!-- NOTE: adjustment items are posted to GL by itemDate, all other items posted by invoiceDate; do query to match that -->
-                    <econditions>
-                        <econdition field-name="isAdjustment" operator="not-equals" value="Y" or-null="true"/>
-                        <econdition field-name="itemInvoiceDate" operator="less-equals" from="asOfTimestamp"/>
-                    </econditions>
-                    <econditions>
-                        <econdition field-name="isAdjustment" value="Y"/>
-                        <econdition field-name="itemDate" operator="less-equals" from="asOfTimestamp"/>
-                    </econditions>
-                </econditions>
-                <!-- PAPP sub-select conditions -->
-                <econdition field-name="appliedDate" operator="less-equals" from="asOfTimestamp"/>
-                <!-- TPAPP sub-select conditions -->
-                <econdition field-name="toAppliedDate" operator="less-equals" from="asOfTimestamp"/>
-                <!-- main select condition -->
-                <econditions combine="or">
-                    <econdition field-name="itemsTotal" operator="not-equals" to-field-name="totalAmountApplied"/>
-                    <econditions>
-                        <econdition field-name="itemsTotal" operator="not-equals" from="0.0"/>
-                        <econdition field-name="amountApplied" operator="is-null"/>
-                        <econdition field-name="toAmountApplied" operator="is-null"/>
-                    </econditions>
-                </econditions>
-                <select-field field-name="fromPartyId,toPartyId,invoiceId,invoiceDate,dueDate,itemsTotal,amountApplied,toAmountApplied,totalAmountApplied"/>
-            </entity-find>
-            <row-actions>
-                <script><![CDATA[
-                    unpaidAmount = toDecimal(itemsTotal ?? 0).subtract(amountApplied ?? 0).subtract(toAmountApplied ?? 0);
-                    agingList = [null, null, null, null, null, null];
-                    const dateTs = context[dateField];
-                    const dateDays = dateTs != null ? Math.trunc((Number(asOfTimestamp) - Number(dateTs)) / 86400000) : null;
-                    const dateIdx = dateDays == null ? null : Math.min(5, dateDays < 0 ? 0 : Math.trunc(dateDays / periodDays) + 1);
-                    if (dateIdx != null) agingList[dateIdx] = unpaidAmount;
-                ]]></script>
-            </row-actions>
-
-            <field name="invoiceType"><header-field><radio><option key="Receivable"/><option key="Payable"/></radio></header-field></field>
-
-            <field name="periodDays"><header-field><text-line size="6"/></header-field></field>
-            <field name="dateField"><header-field title="Age By"><drop-down><option key="dueDate" text="Due Date"/>
-                    <option key="invoiceDate" text="Invoice Date"/></drop-down></header-field></field>
-            <field name="asOfDate"><header-field><date-time type="date"/></header-field></field>
-            <field name="fromPartyId"><header-field title="From"><drop-down allow-empty="true">
-                <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field></field>
-            <field name="toPartyId"><header-field title="To"><drop-down allow-empty="true">
-                <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field></field>
-
-            <field name="fromPseudoId" aggregate="group-by"><header-field title="From ID" show-order-by="true"/>
-                <default-field><link url="editParty" text="${fromPseudoId}" link-type="anchor" parameter-map="{partyId:fromPartyId}"/></default-field></field>
-            <field name="toPseudoId" aggregate="group-by"><header-field title="To ID" show-order-by="true"/>
-                <default-field><link url="editParty" text="${toPseudoId}" link-type="anchor" parameter-map="{partyId:toPartyId}"/></default-field></field>
-
-            <field name="fromName">
-                <header-field title="From Name" show-order-by="true"/>
-                <default-field><link url="editParty" text="${fromName}" link-type="anchor" parameter-map="{partyId:fromPartyId}"/></default-field>
-            </field>
-            <field name="toName">
-                <header-field title="To Name" show-order-by="true"/>
-                <default-field><link url="editParty" text="${toName}" link-type="anchor" parameter-map="{partyId:toPartyId}"/></default-field>
-            </field>
-
-            <field name="invoiceId" aggregate="group-by"><header-field show-order-by="true" title="Invoice"/>
-                <default-field><link url="editInvoice" text="${invoiceId}" link-type="anchor"/></default-field></field>
-            <field name="referenceNumber"><header-field title="Their Invoice"><text-find/></header-field>
-                <default-field><display/></default-field></field>
-            <field name="otherPartyOrderId"><header-field title="Their Order"><text-find/></header-field>
-                <default-field><display/></default-field></field>
-            <field name="invoiceDate"><header-field show-order-by="true"><date-period/></header-field>
-                <default-field><display format="yyyy-MM-dd"/></default-field></field>
-            <field name="dueDate"><header-field show-order-by="true"><date-period/></header-field>
-                <default-field><display format="yyyy-MM-dd"/></default-field></field>
-
-            <field name="invoiceTypeEnumId" aggregate="group-by">
-                <header-field title="Type" show-order-by="true">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="InvoiceType"/><set field="allowEmpty" value="true"/>
-                        <set field="allowMultiple" value="true"/></widget-template-include>
-                </header-field>
-                <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
-            </field>
-
-            <field name="statusId" aggregate="group-by">
-                <header-field title="Status" show-order-by="true">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                        <set field="statusTypeId" value="Invoice"/><set field="allowMultiple" value="true"/></widget-template-include>
-                </header-field>
-                <default-field><display-entity entity-name="moqui.basic.StatusItem"/></default-field>
-            </field>
-
-            <field name="count" from="invoiceId" aggregate="count"><default-field><display/></default-field></field>
-
-            <field name="currentDue" from="agingList[0]" align="right" show-total="true" aggregate="sum"><header-field title="Current"/>
-                <default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-            <field name="period1" from="agingList[1]" align="right" show-total="true" aggregate="sum"><header-field title="0 - ${periodDays} days"/>
-                <default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-            <field name="period2" from="agingList[2]" align="right" show-total="true" aggregate="sum"><header-field title="${periodDays+1} - ${periodDays*2} days"/>
-                <default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-            <field name="period3" from="agingList[3]" align="right" show-total="true" aggregate="sum"><header-field title="${periodDays*2+1} - ${periodDays*3} days"/>
-                <default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-            <field name="period4" from="agingList[4]" align="right" show-total="true" aggregate="sum"><header-field title="${periodDays*3+1} - ${periodDays*4} days"/>
-                <default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-            <field name="periodRemaining" from="agingList[5]" align="right" show-total="true" aggregate="sum"><header-field title="&gt; ${periodDays*4} days"/>
-                <default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-            <field name="unpaidAmount" align="right" show-total="true" aggregate="sum">
-                <default-field title="Unpaid"><display currency-unit-field="currencyUomId"/></default-field></field>
-            <field name="itemsTotal" align="right" show-total="true" aggregate="sum">
-                <default-field><display currency-unit-field="currencyUomId"/></default-field></field>
-            <field name="totalAmountApplied" align="right" show-total="true" aggregate="sum">
-                <default-field title="Applied"><display currency-unit-field="currencyUomId"/></default-field></field>
-
-            <field name="findButton"><header-field title="Find"><submit/></header-field></field>
+        <form-list name="InvoiceAgingList" list="detailRows" skip-form="true" select-columns="true" show-csv-button="true"
+                show-xlsx-button="true" row-open-field="invoiceId">
+            <field name="invoiceId"><default-field title="Invoice">
+                <link url="editInvoice" text="${invoiceId}" link-type="anchor" parameter-map="{invoiceId:invoiceId}"/></default-field></field>
+            <field name="partyName"><default-field title="${invoiceType == 'Payable' ? 'Supplier' : 'Customer'}">
+                <link url="editParty" text="${partyName}" link-type="anchor" parameter-map="{partyId:partyId}" condition="partyId"/>
+                <label text="${partyName}" condition="!partyId"/></default-field></field>
+            <field name="referenceNumber"><default-field title="Their Invoice"><display/></default-field></field>
+            <field name="invoiceDateText"><default-field title="Invoice Date"><display/></default-field></field>
+            <field name="dueDateText"><default-field title="Due Date"><display/></default-field></field>
+            <field name="daysPastDue" align="right"><default-field title="${ageBy == 'invoiceDate' ? 'Days old' : 'Days past due'}"><display/></default-field></field>
+            <field name="statusId"><default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
+            <field name="currencyUomId"><default-field title="Currency"><display/></default-field></field>
+            <field name="current" align="right"><default-field title="${labels[0] ?? ''}"><display currency-unit-field="currencyUomId"/></default-field></field>
+            <field name="period1" align="right"><default-field title="${labels[1] ?? ''}"><display currency-unit-field="currencyUomId"/></default-field></field>
+            <field name="period2" align="right"><default-field title="${labels[2] ?? ''}"><display currency-unit-field="currencyUomId"/></default-field></field>
+            <field name="period3" align="right"><default-field title="${labels[3] ?? ''}"><display currency-unit-field="currencyUomId"/></default-field></field>
+            <field name="period4" align="right"><default-field title="${labels[4] ?? ''}"><display currency-unit-field="currencyUomId"/></default-field></field>
+            <field name="periodRemaining" align="right"><default-field title="${labels[5] ?? ''}"><display currency-unit-field="currencyUomId"/></default-field></field>
+            <field name="openAmount" align="right"><default-field title="Unpaid"><display currency-unit-field="currencyUomId"/></default-field></field>
+            <field name="invoiceTotal" align="right"><default-field title="Total"><display currency-unit-field="currencyUomId"/></default-field></field>
+            <field name="appliedTotal" align="right"><default-field title="Applied"><display currency-unit-field="currencyUomId"/></default-field></field>
 
             <!-- by importance; the other fields are in the column picker -->
             <form-list-column><field-ref name="invoiceId"/></form-list-column>
-            <form-list-column><field-ref name="dueDate"/></form-list-column>
-            <form-list-column><field-ref name="unpaidAmount"/></form-list-column>
+            <form-list-column><field-ref name="dueDateText"/></form-list-column>
+            <form-list-column><field-ref name="openAmount"/></form-list-column>
             <form-list-column><field-ref name="statusId"/></form-list-column>
-            <form-list-column><field-ref name="toName"/></form-list-column>
-            <form-list-column><field-ref name="fromName"/></form-list-column>
-            <form-list-column><field-ref name="invoiceDate"/></form-list-column>
-            <form-list-column><field-ref name="currentDue"/></form-list-column>
+            <form-list-column><field-ref name="partyName"/></form-list-column>
+            <form-list-column><field-ref name="invoiceDateText"/></form-list-column>
+            <form-list-column><field-ref name="daysPastDue"/></form-list-column>
+            <form-list-column><field-ref name="current"/></form-list-column>
             <form-list-column><field-ref name="period1"/></form-list-column>
             <form-list-column><field-ref name="period2"/></form-list-column>
             <form-list-column><field-ref name="period3"/></form-list-column>
             <form-list-column><field-ref name="period4"/></form-list-column>
             <form-list-column><field-ref name="periodRemaining"/></form-list-column>
         </form-list>
+
+        <section name="AgingTotals" condition="totalRows.length"><widgets>
+            <form-list name="AgingTotalsList" list="totalRows" skip-form="true" paginate="false">
+                <field name="currencyUomId"><default-field title="Totals"><display/></default-field></field>
+                <field name="current" align="right"><default-field title="${labels[0] ?? ''}"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="period1" align="right"><default-field title="${labels[1] ?? ''}"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="period2" align="right"><default-field title="${labels[2] ?? ''}"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="period3" align="right"><default-field title="${labels[3] ?? ''}"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="period4" align="right"><default-field title="${labels[4] ?? ''}"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="periodRemaining" align="right"><default-field title="${labels[5] ?? ''}"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="total" align="right"><default-field title="Unpaid"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="unappliedTotal" align="right"><default-field title="Unapplied"><display currency-unit-field="currencyUomId"/></default-field></field>
+                <field name="balanceDue" align="right"><default-field title="Balance Due"><display currency-unit-field="currencyUomId"/></default-field></field>
+            </form-list>
+        </widgets></section>
     </widgets>
 </screen>

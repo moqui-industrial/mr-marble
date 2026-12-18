@@ -3,7 +3,8 @@
 // list's find (FindInvoice.xml and FindPayment.xml, as an econdition-object) and by the counts alike:
 // - onlyUnpaid: something left to pay (unpaidTotal above zero); onlyUnapplied: a payment not all applied;
 // - onlyRefunds: a refund (of the Refund type, or refunding another payment);
-// - onlyOverdue: unpaid and its due date passed; dueSoon: unpaid and due within a week, or overdue;
+// - onlyOverdue: unpaid and overdue (from the day after its due day, or by an earlier instalment: overdueCondition);
+//   dueSoon: unpaid and due within a week, or overdue;
 // - onlyHeld: a bill with an open hold (InvoiceHold not released);
 // - quickFilter: the text in the id, their reference or order, or a party's name or id.
 // And Money's receipts not billed, a queue of Find Invoice that opens its own list (receiptCondition, receiptFind).
@@ -50,6 +51,45 @@ const HELD_SQL =
     "EXISTS (SELECT 1 FROM INVOICE_HOLD IHLD WHERE IHLD.INVOICE_ID = INV.INVOICE_ID AND IHLD.ORGANIZATION_PARTY_ID = " +
     "IO.ORGANIZATION_PARTY_ID AND IHLD.DIRECTION = IO.DIRECTION AND IHLD.RELEASED_DATE IS NULL)"
 
+// Overdue as Mantle has it (Aging.overdue): from the day after the due day in its organization's zone, or by an earlier
+// instalment past due or its invoice day, over the internal organizations' open invoices of the list's side (invoiceType)
+// and statuses (statusId, the issued ones by default). Read once a render for each side and statuses, so the list and
+// its queue counts share it; a read that could not check every invoice is named (overdueIncomplete).
+const OVERDUE_STATUSES = ["InvoiceFinalized", "InvoiceSent", "InvoiceAcked", "InvoiceApproved"]
+const ids = value =>
+    (typeof value === "string" ? [value] : Array.from(value || []))
+        .flatMap(item => String(item).split(","))
+        .map(id => id.trim())
+        .filter(Boolean)
+function overdueCondition(p) {
+    const type = String(p.invoiceType ?? "").toLowerCase()
+    const direction = ["receivable", "payable"].includes(type) ? type : null
+    const named = ["in", "equals", undefined, null, ""].includes(p.statusId_op) ? ids(p.statusId) : []
+    const chosen = named.filter(id => OVERDUE_STATUSES.includes(id))
+    const statuses = chosen.length ? chosen : OVERDUE_STATUSES
+    const kept = ec.context.get("marbleOverdue") || {}
+    ec.context.put("marbleOverdue", kept)
+    const key = JSON.stringify([direction, statuses])
+    if (!kept[key]) {
+        const organizations = ec.resource.script("component://mr-marble/template/order/OrderQueues.js").internalOrgIds()
+        const openFind = () => {
+            let find = ec.entity
+                .find(invoice.entity)
+                .condition("unpaidTotal", "greater", 0)
+                .condition("statusId", "in", statuses)
+                .condition("organizationPartyId", "in", organizations.length ? organizations : ["_NA_"])
+            if (direction) find = find.condition("direction", direction)
+            return find
+        }
+        kept[key] = ec.resource
+            .script("component://mr-mantle/service/mantle/ledger/Aging.js")
+            .overdue(openFind, organizations, {direction, statuses})
+    }
+    return kept[key].condition
+}
+// Whether an overdue read of this render could not check every invoice.
+const overdueIncomplete = () => Object.values(ec.context.get("marbleOverdue") || {}).some(read => read.incomplete)
+
 function invoiceCondition(parameters) {
     const p = parameters || {}
     const now = ec.user.nowTimestamp
@@ -58,8 +98,12 @@ function invoiceCondition(parameters) {
     if (p.onlyUnpaid === "true") parts.push(unpaid)
     if ((p.onlyUnpaid === "true" || p.onlyOverdue === "true") && p.invoiceTypeEnumId !== "InvoiceCreditMemo")
         parts.push(cf.makeCondition("invoiceTypeEnumId", "not-equals", "InvoiceCreditMemo"))
-    if (p.onlyOverdue === "true") parts.push(unpaid, cf.makeCondition("dueDate", "less", now))
-    if (p.dueSoon === "true") parts.push(unpaid, cf.makeCondition("dueDate", "less", new Date(Number(now) + 7 * DAY)))
+    if (p.onlyOverdue === "true") parts.push(unpaid, overdueCondition(p))
+    if (p.dueSoon === "true")
+        parts.push(
+            unpaid,
+            cf.makeCondition([cf.makeCondition("dueDate", "less", new Date(Number(now) + 7 * DAY)), overdueCondition(p)], "or")
+        )
     // the condition on the book's organization keeps the book in the query
     if (p.onlyHeld === "true")
         parts.push(cf.makeConditionWhere(HELD_SQL), cf.makeCondition("organizationPartyId", "is-not-null", null))
@@ -254,6 +298,7 @@ function paymentStateItems(paymentIds, action, from, renderKey, extra = () => ({
     paymentStateItems,
     invoiceLinks: activeId => queueLinks(invoice, activeId),
     invoiceCondition,
+    overdueIncomplete,
     invoiceFind: id => queueFind(invoice, id),
     receiptCondition,
     receiptFind,

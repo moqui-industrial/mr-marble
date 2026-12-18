@@ -128,7 +128,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 </drop-down>
                             </default-field></field>
                             <field name="stateProvinceGeoId"><default-field title="">
-                                <drop-down><dynamic-options transition="getGeoCountryStates" value-field="geoId">
+                                <drop-down><dynamic-options transition="getGeoCountryStates" value-field="geoId" server-search="false">
                                     <depends-on field="countryGeoId"/></dynamic-options></drop-down>
                             </default-field></field>
                             <field name="postalCode"><default-field title="" tooltip="Zip/Postal Code"><text-line size="8"/></default-field></field>
@@ -295,6 +295,10 @@ along with this software (see the LICENSE.md file). If not, see
             </container>
         </row-col></container-row>
 
+        <!-- search#Party's note search took in only the newest notes that matched (PartyNoteSearch.js), as Commons Search says -->
+        <label text="More contacts' notes matched than are listed; add words to narrow the search" type="p" style="text-grey-8"
+                condition="noteMatchesTruncated"/>
+
         <!-- one line a row (MR-Upgrade §5.3): id, name, roles, class, accounts, the orders; the rest in the picker. Enter opens
             the party, peek shows it (partyId, the hidden key). -->
         <form-list name="PartyListForm" list="documentList" skip-form="true" header-dialog="true" saved-finds="true"
@@ -347,7 +351,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="partyClassificationId">
                 <header-field title="Class">
                     <drop-down allow-empty="true"><dynamic-options transition="getPartyClassificationList"
-                            value-field="partyClassificationId" label-field="description">
+                            value-field="partyClassificationId" label-field="description" server-search="false">
                         <depends-on field="classificationTypeEnumId"/></dynamic-options></drop-down>
                 </header-field>
                 <default-field><display text="${classifications?.length ? classifications.filter(it => (it.classFromDate == null || (/^\d+$/.test(String(it.classFromDate)) ? Number(it.classFromDate) : Date.parse(it.classFromDate)) &lt; Date.now()) &amp;&amp; (it.classThruDate == null || (/^\d+$/.test(String(it.classThruDate)) ? Number(it.classThruDate) : Date.parse(it.classThruDate)) &gt; Date.now())).map(it => it['class']).join(', ') : ''}"/></default-field>

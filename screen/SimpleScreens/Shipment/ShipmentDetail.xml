@@ -639,7 +639,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <drop-down allow-empty="true" no-current-selected-key="${firstRouteSegment.carrierPartyId ? firstRouteSegment.carrierPartyId + ':' + firstRouteSegment.shipmentMethodEnumId : ''}">
                                 <list-options list="shippingOptions" key="${carrierPartyId}:${shipmentMethodEnumId}"
                                         text="${description ? description : (carrierPartyId != '_NA_' ? (carrierName + ' - ') : '') + shipmentMethodDescription}${shippingTotal != null ? ' ' + ec.l10n.formatCurrency(shippingTotal, orderHeader.currencyUomId) : ''}"/>
-                                <dynamic-options transition="getShippingOptions"/>
+                                <dynamic-options transition="getShippingOptions" server-search="false"/>
                             </drop-down>
                         </conditional-field>
                         <default-field title="Ship By">
@@ -1063,7 +1063,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <section name="PaymentsBox" condition="!compact"><widgets>
                 <container-box id="ShipmentPayments" initial="closed"><box-header title="Payments"/><box-body-nopad>
-                    <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList">
+                    <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList" skip-form="false">
                         <entity-find entity-name="mantle.shipment.ShipmentOrderPayment" list="shipmentPaymentList" distinct="true">
                             <econdition field-name="shipmentId"/>
                             <select-field field-name="orderId,paymentId,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
@@ -1080,7 +1080,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
                         <field name="paymentRefNum" from="payment?.paymentRefNum"><default-field title="Ref"><display/></default-field></field>
                     </form-list>
-                    <form-list name="ShipmentInvoicePaymentList" list="shipmentPaymentList">
+                    <form-list name="ShipmentInvoicePaymentList" list="shipmentPaymentList" skip-form="false">
                         <entity-find entity-name="mantle.shipment.ShipmentInvoicePayment" list="shipmentPaymentList" distinct="true">
                             <econdition field-name="shipmentId"/>
                             <select-field field-name="invoiceId,paymentId,amountApplied,appliedDate,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
