@@ -12,7 +12,6 @@
 
 const listFind = ec.resource.script("component://mr-marble/template/basic/ListFind.js")
 const cf = ec.entity.conditionFactory
-const DAY = 24 * 60 * 60 * 1000
 
 // The parts that are given, and-ed; null for none
 function and(parts) {
@@ -93,6 +92,7 @@ const overdueIncomplete = () => Object.values(ec.context.get("marbleOverdue") ||
 function invoiceCondition(parameters) {
     const p = parameters || {}
     const now = ec.user.nowTimestamp
+    const entityLib = ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js")
     const unpaid = cf.makeCondition("unpaidTotal", "greater", 0)
     const parts = []
     if (p.onlyUnpaid === "true") parts.push(unpaid)
@@ -102,7 +102,7 @@ function invoiceCondition(parameters) {
     if (p.dueSoon === "true")
         parts.push(
             unpaid,
-            cf.makeCondition([cf.makeCondition("dueDate", "less", new Date(Number(now) + 7 * DAY)), overdueCondition(p)], "or")
+            cf.makeCondition([cf.makeCondition("dueDate", "less-equals", entityLib.addDays(entityLib.rangeDay(now), 7)), overdueCondition(p)], "or")
         )
     // the condition on the book's organization keeps the book in the query
     if (p.onlyHeld === "true")
