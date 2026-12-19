@@ -60,8 +60,11 @@ spec({
             quantity: 2,
             unitAmount: 0
         })
-        ec.resource.script("component://mr-mantle/service/mantle/record/RecordNotes.js").create("mantle.order.OrderHeader", ORDER, {body: "PEEKSPEC note", audienceEnumId: "RecInternal"})
-        ec.resource.script("component://mr-mantle/service/mantle/record/RecordNotes.js").create("mantle.party.Party", CUSTOMER, {body:"PEEKSPEC hold all orders"})
+        sys(() => {
+            const notes = ec.resource.script("component://mr-mantle/service/mantle/record/RecordNotes.js")
+            notes.create("mantle.order.OrderHeader", ORDER, {body: "PEEKSPEC note", audienceEnumId: "RecInternal"})
+            notes.create("mantle.party.Party", CUSTOMER, {body: "PEEKSPEC hold all orders"})
+        })
     }
 })
 

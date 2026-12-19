@@ -20,6 +20,7 @@ const ensure = (entity, key, fields) => {
 
 spec({
     setupSpec() {
+        login("john.doe")
         ec.artifactExecution.disableAuthz()
         try {
             ensure("moqui.security.ArtifactGroup", { artifactGroupId: "MRSS_TEST_APP" },

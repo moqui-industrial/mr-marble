@@ -46,6 +46,9 @@ spec({
         f = settle().fixtures("SPEC_MNY")
         // a receivables clerk who also approves (a write-off is issued as a credit), and an AP clerk who imports bills
         arUser = settle().user(f, "ARAPPROVE", ["RECEIVABLE_EDIT", "RECEIVABLE_VIEW", "INVOICE_APPROVE", "ACCOUNTING_VIEW"])
+        // The standalone clerk has no screen grant for the after-commit delivery worker to recheck.
+        ec.resource.script("component://mr-mantle/test/ServiceGrants.js")
+            .services(arUser, ["mantle.account.InvoiceServices.send#Invoice"])
         apUser = settle().user(f, "APIMPORT", ["PAYABLE_IMPORT", "PAYABLE_EDIT", "PAYABLE_VIEW"])
         // a receivables clerk of another internal organization
         const otherOrg = "SPEC_MNY_OTHER_ORG"
