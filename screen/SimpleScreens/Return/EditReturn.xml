@@ -170,8 +170,8 @@ along with this software (see the LICENSE.md file). If not, see
                     ignore-error="true" in-map="{returnId:returnId, receiptless:settleReceiptless == 'true',
                         reason:(settleReceiptless == 'true' ? 'Credit without receipt' : null)}"/>
         </if>
-        <set field="canPreviewReceiptless" from="customerReturn &amp;&amp; ec.user.hasPermission('RECEIVABLE_EDIT')
-            &amp;&amp; ec.user.hasPermission('RETURN_CREDIT_APPROVE')"/>
+        <set field="canPreviewReceiptless" from="customerReturn &amp;&amp; ec.resource.script('component://mr-mantle/service/mantle/Access.js').has('RECEIVABLE_EDIT')
+            &amp;&amp; ec.resource.script('component://mr-mantle/service/mantle/Access.js').has('RETURN_CREDIT_APPROVE')"/>
         <!-- Keep the receiptless preview reachable when the ordinary preview has no received lines. -->
         <if condition="settleReceiptless != 'true' &amp;&amp; canPreviewReceiptless &amp;&amp; settlement?.reasonCode == 'NOTHING_TO_SETTLE'">
             <service-call name="mantle.order.ReturnServices.preview#ReturnSettlement" out-map="receiptlessSettlement" transaction="force-new"
