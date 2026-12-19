@@ -1,3 +1,4 @@
+<#assign displayName = ec.resource.script('component://mr-mantle/service/mantle/party/PartyNames.js').displayName>
 <style>
 @page mrss-PaymentDetail { size:8.5in 11in; margin:0.5in 0.5in 0.5in 0.5in; }
 .print-PaymentDetail { page:mrss-PaymentDetail; font:10pt Helvetica,Arial,sans-serif; }
@@ -51,7 +52,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <table style="width:7.5in"><tbody><tr style="font-size:10pt">
                         <td style="padding:0.05in;width:3.5in">
                             <#assign contactInfo = paymentInfo.toBillingContactInfo>
-                            <div style="text-align:left">${((paymentInfo.toPartyDetail.organizationName ?? ""))}${((paymentInfo.toPartyDetail.firstName ?? ""))} ${((paymentInfo.toPartyDetail.lastName ?? ""))}</div>
+                            <div style="text-align:left">${displayName(paymentInfo.toPartyDetail)}</div>
                             <#if has(contactInfo?.postalAddress?.address1)><div style="text-align:left">${contactInfo.postalAddress.address1}<#if has(contactInfo?.postalAddress?.unitNumber)> #${contactInfo.postalAddress.unitNumber}</#if></div></#if>
                             <#if has(contactInfo?.postalAddress?.address2)><div style="text-align:left">${contactInfo.postalAddress.address2}</div></#if>
                             <#if has(contactInfo?.postalAddress)><div style="text-align:left">${((contactInfo.postalAddress.city ?? ""))}<#if has(contactInfo?.postalAddressStateGeo?.geoCodeAlpha2)>, ${contactInfo.postalAddressStateGeo.geoCodeAlpha2} </#if>${(contactInfo.postalAddress.postalCode ?? '')}<#if has(contactInfo?.postalAddress?.postalCodeExt)>-${contactInfo.postalAddress.postalCodeExt}</#if><#if has(contactInfo?.postalAddressCountryGeo?.geoCodeAlpha3)> ${contactInfo.postalAddressCountryGeo.geoCodeAlpha3}</#if></div></#if>

@@ -1,3 +1,4 @@
+<#assign displayName = ec.resource.script('component://mr-mantle/service/mantle/party/PartyNames.js').displayName>
 <#-- Shared print fragment, extracted from PaymentCheck.print.html.fancy. -->
 <#assign has = (v) => v != null && v !== '' && (typeof v === 'object' ? (typeof v.length === 'number' ? v.length > 0 : typeof v.toNumber === 'function' || Object.keys(v).length > 0) : true)>
 <#assign checkPosition = (checkPosition ?? "top")>
@@ -17,7 +18,7 @@
 <#assign detailTableFontSize = (detailTableFontSize ?? "8pt")>
 
 <div style="margin:0.3in;padding-top:0.1in;overflow:hidden">
-    <div style="text-align:left;margin-bottom:0.1in">${(paymentInfo?.fromPartyDetail?.organizationName ?? "")}${(paymentInfo?.fromPartyDetail?.firstName ?? "")} ${(paymentInfo?.fromPartyDetail?.lastName ?? "")} - ${ec.l10n.localize('Payment')} #${paymentInfo.payment.paymentId}<#if has(paymentInfo?.payment?.paymentRefNum)> - ${ec.l10n.localize('Check #')}${paymentInfo.payment.paymentRefNum}</#if><#if has(paymentInfo?.distGroupEnum)> - ${paymentInfo.distGroupEnum.description}</#if></div>
+    <div style="text-align:left;margin-bottom:0.1in">${displayName(paymentInfo?.fromPartyDetail)} - ${ec.l10n.localize('Payment')} #${paymentInfo.payment.paymentId}<#if has(paymentInfo?.payment?.paymentRefNum)> - ${ec.l10n.localize('Check #')}${paymentInfo.payment.paymentRefNum}</#if><#if has(paymentInfo?.distGroupEnum)> - ${paymentInfo.distGroupEnum.description}</#if></div>
     <#if has(paymentInfo?.payment?.memo)>
         <div style="text-align:left;margin-bottom:0.1in">${paymentInfo.payment.memo}</div>
     </#if>
