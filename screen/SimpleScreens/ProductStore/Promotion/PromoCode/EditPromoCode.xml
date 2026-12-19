@@ -35,13 +35,14 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
     </transition>
 
-    <actions>
-        <entity-find-one entity-name="mantle.product.store.ProductStorePromoCode" value-field="storePromoCode">
-            <field-map field-name="storePromotionId" from="storePromotionId"/>
+    <always-actions>
+        <entity-find-one entity-name="mantle.product.store.ProductStorePromoCode" value-field="storePromoCode" cache="false">
             <field-map field-name="promoCodeId" from="promoCodeId"/>
         </entity-find-one>
+        <if condition="!storePromoCode || storePromoCode.storePromotionId != storePromotionId">
+            <script>throw new Error('RECORD_UNAVAILABLE: This code is not available for the selected promotion.')</script></if>
         <set field="usesPromoCodeId" from="promoCodeId"/>
-    </actions>
+    </always-actions>
 
     <widgets>
         <context record-entity="mantle.product.store.ProductStorePromoCode" record-id="${promoCodeId}" title="Promo code ${storePromoCode?.promoCode || promoCodeId}"/>

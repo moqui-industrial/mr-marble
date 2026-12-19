@@ -137,8 +137,12 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="orgName" from="orgDetail ? ec.resource.expand('PartyNameTemplate', '', orgDetail) : acctgTrans.organizationPartyId"/>
         <set field="otherName" from="otherDetail ? ec.resource.expand('PartyNameTemplate', '', otherDetail) : ''"/>
 
-        <entity-find entity-name="mantle.ledger.transaction.AcctgTransEntry" list="entryList">
-            <econdition field-name="acctgTransId"/><order-by field-name="acctgTransEntrySeqId"/></entity-find>
+        <entity-find entity-name="mantle.ledger.transaction.AcctgTransAndEntry" list="entryList">
+            <econdition field-name="acctgTransId"/>
+            <select-field field-name="acctgTransId,acctgTransEntrySeqId,entryLastUpdatedStamp,glAccountId,debitCreditFlag,amount,description,costCenterId,facilityId,originalCurrencyAmount,glAccountTypeEnumId"/>
+            <select-field field-name="reconcileStatusId,invoiceItemSeqId,productId,assetId"/>
+            <order-by field-name="acctgTransEntrySeqId"/>
+        </entity-find>
 
         <!-- what the user may do: GL posting is Mantle's journal authority, the posted edit the posted-ledger tools' (D12) -->
         <service-call name="mantle.ledger.AccountingServices.get#Access" out-map="financeAccess" transaction="force-new" ignore-error="true"/>
@@ -457,7 +461,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the reconciliation, product, asset, original amount, account type and invoice item in the column picker -->
         <form-list name="EntryListForm" list="entryList" transition="storeDraftLine" paginate="false" select-columns="true">
             <row-actions>
-                <set field="lineStamp" from="String(Number(lastUpdatedStamp))"/>
+                <set field="lineStamp" from="String(Number(entryLastUpdatedStamp))"/>
             </row-actions>
             <field name="acctgTransId"><default-field><hidden/></default-field></field>
             <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>

@@ -328,21 +328,21 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="mfgPartyId"/>
         <actions>
             <set field="term" from="term || ''"/>
-            <entity-find-one entity-name="mantle.product.asset.Lot" value-field="pkLot">
-                <field-map field-name="lotId" from="term"/></entity-find-one>
-            <if condition="pkLot != null"><then>
-                <set field="lotList" from="[pkLot]"/>
-            </then><else>
-                <entity-find entity-name="mantle.product.asset.Lot" list="lotList" limit="20">
+            <!-- Both paths require visible stock or a lot with no assets anywhere. -->
+            <entity-find entity-name="mantle.product.asset.LotAndAsset" list="lotList" limit="1">
+                <econdition field-name="lotId" from="term"/>
+            </entity-find>
+            <if condition="!lotList.length">
+                <entity-find entity-name="mantle.product.asset.LotAndAsset" list="lotList" limit="20" distinct="true">
                     <econdition field-name="mfgPartyId" ignore-if-empty="true"/>
                     <econditions combine="or">
                         <econdition field-name="lotId" operator="like" value="%${term}%" ignore-case="true"/>
                         <econdition field-name="lotNumber" operator="like" value="%${term}%" ignore-case="true"/>
                     </econditions>
-                    <select-field field-name="lotId,lotNumber,manufacturedDate,expirationDate"/>
+                    <select-field field-name="lotId,lotNumber,mfgPartyId,manufacturedDate,expirationDate"/>
                     <order-by field-name="lotNumber"/>
                 </entity-find>
-            </else></if>
+            </if>
 
             <script>
                 const outList = []

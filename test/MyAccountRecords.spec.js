@@ -112,6 +112,16 @@ spec({
             contentLocation: "dbresource://SpecMyAccount/content.txt",
             description: "theirs"
         })
+        // Two attachments of the same visible request. Only its customer audience is shared with My Account.
+        for (const [contentTypeEnumId, description] of [
+            ["RqCntUserDefined", "Spec visible request file"],
+            [null, "Spec internal request file"]
+        ]) make("mantle.record.RecordContent", {
+            recordEntityName: "mantle.request.Request",
+            recordId: ids.myRequest,
+            contentTypeEnumId,
+            description
+        })
         make("mantle.account.invoice.Invoice", {
             invoiceId: ids.invoice,
             invoiceTypeEnumId: "InvoiceSales",
@@ -282,6 +292,8 @@ feature("the user's own request page shows no staff note", {
         page.status < 400
         page.output.includes(ids.myRequest)
         !page.output.includes(STAFF_NOTE)
+        page.output.includes("Spec visible request file")
+        !page.output.includes("Spec internal request file")
         page.output.includes("Spec visible response")
         !page.output.includes("Spec addressed elsewhere")
     }

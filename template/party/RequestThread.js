@@ -13,6 +13,25 @@ function external() {
         ec.user.hasPermission("PROJECT_CLIENT")
     )
 }
+// A client uses its grant's attachment filter. My Account and staff have already checked the parent,
+// including for intake without an organization and cross-organization project members. These paths
+// cannot use an organization stamp to decide which files belong to the request.
+function files(requestId) {
+    if (!requestId) unavailable()
+    const query = ec.user.hasPermission("PROJECT_CLIENT")
+        ? ec.entity.find("mantle.record.RecordContent")
+              .condition({recordEntityName: "mantle.request.Request", recordId: requestId})
+              .conditionDate("fromDate", "thruDate", ec.user.nowTimestamp)
+        : ec.resource.script("component://mr-mantle/service/mantle/record/RecordContent.js")
+              .find("mantle.request.Request", requestId)
+    if (external()) query.condition("audienceEnumId", "RecExternal")
+    return query
+}
+function file(requestId, recordContentId) {
+    const row = recordContentId && files(requestId).condition("recordContentId", recordContentId).limit(1).list()[0]
+    if (!row) throw new Error("CONTENT_UNAVAILABLE: Content is not on this request")
+    return row
+}
 function requestParty(requestId) {
     const partyId = ec.user.userAccount?.partyId
     if (
@@ -76,4 +95,4 @@ function post(requestId, subject, body) {
     const fromPartyId = requestParty(requestId)
     return notes.create("mantle.request.Request", requestId, {subject, body, fromPartyId, audienceEnumId: "RecExternal"})
 }
-;({external, list, get, post})
+;({external, files, file, list, get, post})

@@ -25,7 +25,11 @@ function hidden(documentId, id) {
     memo[key] = answer
     return answer
 }
-const requestHidden = requestId => hidden("MantleRequest", requestId)
+// The organization can change during intake. Recheck the authorized row on each request and transition,
+// before the record-specific rules (which also run for an internal screen render with authz disabled).
+const requestHidden = requestId => !!requestId &&
+    (!ec.entity.find("mantle.request.Request").condition("requestId", requestId).useCache(false).one() ||
+        hidden("MantleRequest", requestId))
 const taskHidden = workEffortId => hidden("MantleTask", workEffortId)
 const partyHidden = partyId => hidden("MantleParty", partyId)
 ;({requestHidden, taskHidden, partyHidden})

@@ -20,19 +20,19 @@ along with this software (see the LICENSE.md file). If not, see
       permission of the seven groups below plus the ones given only with full access:
       the posted-ledger tools (ACCOUNTING_POSTED_EDIT, D12, never with Money), Un-Ship and Un-deliver (SHIPMENT_UNSHIP,
       never with Stock), force posting to a closed period
-      (GL_POST_CLOSED), reopening a period (FISCAL_REOPEN), a payment method's whole numbers (CARD_NUMBER_EDIT,
-      PAYMENT_NUMBER_VIEW) and evidence retention and verification (EVIDENCE_ADMIN, EVIDENCE_VERIFY). What Mantle keeps for
-      ADMIN alone stays so: the *_ALL_ORGANIZATIONS scopes (a member works in their own organizations, SEC-BOS-02) and turning
-      on accounting self approval (SEC-BOS-06).
+      (GL_POST_CLOSED), reopening a period (FISCAL_REOPEN), submitting a stored card's number or security code
+      (CARD_NUMBER_EDIT), viewing full payment numbers (PAYMENT_NUMBER_VIEW), and retaining and verifying evidence
+      (EVIDENCE_ADMIN, EVIDENCE_VERIFY). Full stays within the user's organizations. Only ADMIN can enable accounting
+      self-approval (SEC-BOS-06).
     - One group per menu group, in the order of the flow: Sell, Buy, Stock, Make, Money, Work, Setup. Each opens the app
       root (MarbleErpApp), its own areas (the SimpleScreens<Area> artifact groups) and My Account, and holds the Mantle permissions the services behind its screens check. A screen of
       another group's area is refused. A person may be in several.
     - MarbleErpAdmin: deprecated, kept for the accounts in it with grants exactly Full's (after Full's below); not given.
 
-    Every group's authz carries three filter sets, as the IronStone users' groups do: the user's organizations
-    (MARBLE_USER_ORG, below), the active one within them (MANTLE_ACTIVE_ORG, which applies only while one is chosen) and no
-    other user's personal contacts (MANTLE_PRIVATE_CONTACT). Unlike ADMIN, a member with no active organization sees only
-    the organizations they work for.
+    Every group carries MARBLE_USER_ORG for the user's organizations and MANTLE_PRIVATE_CONTACT for personal contacts.
+    MANTLE_ACTIVE_ORG narrows access to the selected organization when it belongs to the user. A selection outside
+    that membership through another app leaves the user within their own organizations. Marble reads have no
+    StoreStaff filter. The services enforce their own write permissions.
 
     Each group is a registered capability bundle (Admin's access screens assign it and grant from it; the registry
     describes, the UserGroupPermission and ArtifactAuthz rows grant). MarbleErpFull is given only by a holder of
@@ -40,15 +40,12 @@ along with this software (see the LICENSE.md file). If not, see
     compact density with the drawer closed, in the browser and the terminal (D7): a member's own preference wins, and it
     is the user's in every app. -->
 <entity-facade-xml type="seed-initial">
-    <!-- The user's organizations for Marble's records: MANTLE_USER_ORG's filters (mr-mantle 15-seed-initial/OrganizationFilters.xml
-        and 10-seed/PartyAndIdentity.xml), each as Mantle has it, on the organizations the user works for (filterOrgIds, set by
-        marble.xml's setup#UserOrganizationInfo; none for a user with none), but for two. Facility is left unfiltered, as
-        MANTLE_ACTIVE_ORG leaves it, for third-party facilities; a personal contact is MANTLE_PRIVATE_CONTACT's, which the
-        groups carry. One is added: an asset by its owner or its facility (MARBLE_USER_ORG_AST), which Mantle does not
-        filter. Unlike MANTLE_USER_ORG the set allows a missing alias, as MANTLE_ACTIVE_ORG does: a view that joins a
-        filtered entity without its field (Find Order's OrderPartFindView joins Product without ownerPartyId) drops that
-        term instead of answering nothing. Kept in step with Mantle by the MarbleAccess spec. -->
-    <moqui.security.EntityFilterSet entityFilterSetId="MARBLE_USER_ORG" description="Marble ERP: the user's organizations" allowMissingAlias="Y">
+    <!-- MARBLE_USER_ORG follows MANTLE_USER_ORG in mr-mantle's 15-seed-initial/OrganizationFilters.xml and
+        10-seed/PartyAndIdentity.xml. setup#UserOrganizationInfo sets filterOrgIds to the user's organizations.
+        Facilities stay available for third-party trading. Assets qualify through their owner or through a facility
+        in filterFacilityIds, using the nearest owning ancestor for a facility without its own owner. Personal
+        contacts use MANTLE_PRIVATE_CONTACT. MarbleAccess checks the common filters against Mantle. -->
+    <moqui.security.EntityFilterSet entityFilterSetId="MARBLE_USER_ORG" organizationScope="Member" description="Marble ERP: the user's organizations" allowMissingAlias="Y">
         <filters entityFilterId="MARBLE_USER_ORG_AUDACCOUN" entityName="mantle.party.AuditLogAccountOrganization"
                 filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_AUDMEMBER" entityName="mantle.party.AuditLogMemberOrganization"
@@ -67,6 +64,10 @@ along with this software (see the LICENSE.md file). If not, see
                 filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_ULOP" entityName="mantle.party.UserLifecycleOperation"
                 filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_Request" entityName="mantle.request.Request"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/request/RequestScope.js').filterMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MARBLE_USER_ORG_RequestCategory" entityName="mantle.request.RequestCategory"
+                filterMap="({_join:'or',_list:[{ownerPartyId:null},{ownerPartyId:['_NA_'].concat(filterOrgIds || [])}]})"/>
         <filters entityFilterId="MARBLE_USER_ORG_Requirement" entityName="mantle.request.requirement.Requirement"
                 filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_AssetReceipt" entityName="mantle.product.receipt.AssetReceipt"
@@ -264,6 +265,12 @@ along with this software (see the LICENSE.md file). If not, see
                 filterMap="({organizationPartyId:(filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_BankAccountCheck" entityName="mantle.account.method.BankAccountCheck"
                 filterMap="({organizationPartyId:(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_PurchasePolicy" entityName="mantle.order.purchase.PurchasePolicy"
+                filterMap="({organizationPartyId:(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ReturnPolicy" entityName="mantle.order.return.ReturnPolicy"
+                filterMap="({organizationPartyId:(filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ReturnReasonPolicy" entityName="mantle.order.return.ReturnReasonPolicy"
+                filterMap="({organizationPartyId:(filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_3" entityName="mantle.order.OrderPart"
                 filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {buyerOrganizationPartyId:(filterOrgIds || [])}]})"/>
         <filters entityFilterId="MARBLE_USER_ORG_3R" entityName="mantle.order.return.ReturnHeader"
@@ -271,6 +278,157 @@ along with this software (see the LICENSE.md file). If not, see
         <filters entityFilterId="MARBLE_USER_ORG_4" entityName="mantle.shipment.Shipment" joinOr="Y"
                 filterMap="({fromPartyId: (filterOrgIds || []), toPartyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_5" entityName="mantle.account.financial.FinancialAccount"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <!-- Accounting. The template chart and defaults are shared, balances and activity are scoped to their organization. -->
+        <filters entityFilterId="MARBLE_USER_ORG_CustomerCreditPolicy" entityName="mantle.account.billing.CustomerCreditPolicy"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_CollectionActivity" entityName="mantle.account.invoice.CollectionActivity"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_CollectionPromise" entityName="mantle.account.invoice.CollectionPromise"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_DunningLevel" entityName="mantle.account.invoice.DunningLevel"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_DunningRun" entityName="mantle.account.invoice.DunningRun"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_InvoiceMatchPolicy" entityName="mantle.account.invoice.InvoiceMatchPolicy"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_SettlementTermLine" entityName="mantle.account.invoice.SettlementTermLine"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_BankMatchRule" entityName="mantle.account.method.BankMatchRule"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_BankReconciliation" entityName="mantle.account.method.BankReconciliation"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MERP_PaymentGatewayOrganization" entityName="mantle.account.method.PaymentGatewayOrganization"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_StatementImport" entityName="mantle.account.method.StatementImport"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_PaymentDeposit" entityName="mantle.account.payment.PaymentDeposit"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_GlAccountOrgTimePeriod" entityName="mantle.ledger.account.GlAccountOrgTimePeriod"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_GlAccountOrganization" entityName="mantle.ledger.account.GlAccountOrganization"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AccountingLock" entityName="mantle.ledger.config.AccountingLock"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AccountingLockException" entityName="mantle.ledger.config.AccountingLockException"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AccountingPolicy" entityName="mantle.ledger.config.AccountingPolicy"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AccountingSetupRun" entityName="mantle.ledger.config.AccountingSetupRun"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AssetTypeGlAccount" entityName="mantle.ledger.config.AssetTypeGlAccount"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_CreditCardTypeGlAccount" entityName="mantle.ledger.config.CreditCardTypeGlAccount"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_CurrencyRateImport" entityName="mantle.ledger.config.CurrencyRateImport"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_CurrencyRateProposal" entityName="mantle.ledger.config.CurrencyRateProposal"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_DocumentPolicy" entityName="mantle.ledger.config.DocumentPolicy"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MERP_FinancialAccountReasonGlAccount" entityName="mantle.ledger.config.FinancialAccountReasonGlAccount"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MERP_FinancialAccountTypeGlAccount" entityName="mantle.ledger.config.FinancialAccountTypeGlAccount"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_GlAccountTypeDefault" entityName="mantle.ledger.config.GlAccountTypeDefault"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_InvoiceTypeTransType" entityName="mantle.ledger.config.InvoiceTypeTransType"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ItemTypeGlAccount" entityName="mantle.ledger.config.ItemTypeGlAccount"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_MaintenanceCostPolicy" entityName="mantle.ledger.config.MaintenanceCostPolicy"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_PartyAcctgPreference" entityName="mantle.ledger.config.PartyAcctgPreference"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MERP_PaymentInstrumentGlAccount" entityName="mantle.ledger.config.PaymentInstrumentGlAccount"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_PaymentTypeGlAccount" entityName="mantle.ledger.config.PaymentTypeGlAccount"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductCategoryGlAccount" entityName="mantle.ledger.config.ProductCategoryGlAccount"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductGlAccount" entityName="mantle.ledger.config.ProductGlAccount"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_TaxAuthorityGlAccount" entityName="mantle.ledger.config.TaxAuthorityGlAccount"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_VarianceReasonGlAccount" entityName="mantle.ledger.config.VarianceReasonGlAccount"
+                filterMap="({organizationPartyId: ['DefaultSettings'].concat((filterOrgIds || []))})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AccountingCloseRun" entityName="mantle.ledger.transaction.AccountingCloseRun"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AccountingPeriodRun" entityName="mantle.ledger.transaction.AccountingPeriodRun"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AcctgTransTemplate" entityName="mantle.ledger.transaction.AcctgTransTemplate"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_JournalPreview" entityName="mantle.ledger.transaction.JournalPreview"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_PostingOperation" entityName="mantle.ledger.transaction.PostingOperation"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <!-- A production or registration record can precede its organization assignment. -->
+        <filters entityFilterId="MERP_InstructionAcknowledgment" entityName="mantle.work.production.InstructionAcknowledgment"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_MachineRuntimeEvent" entityName="mantle.work.production.MachineRuntimeEvent"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MERP_ProductionAllocationPolicy" entityName="mantle.work.production.ProductionAllocationPolicy"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductionChange" entityName="mantle.work.production.ProductionChange"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductionCostAllocation" entityName="mantle.work.production.ProductionCostAllocation"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductionCostEvent" entityName="mantle.work.production.ProductionCostEvent"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductionDowntime" entityName="mantle.work.production.ProductionDowntime"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductionLoss" entityName="mantle.work.production.ProductionLoss"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductionPolicy" entityName="mantle.work.production.ProductionPolicy"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductionQualityGate" entityName="mantle.work.production.ProductionQualityGate"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductionQuantityEvent" entityName="mantle.work.production.ProductionQuantityEvent"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductionReason" entityName="mantle.work.production.ProductionReason"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductionRunLine" entityName="mantle.work.production.ProductionRunLine"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductionScheduleChange" entityName="mantle.work.production.ProductionScheduleChange"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductionSubcontract" entityName="mantle.work.production.ProductionSubcontract"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_EventAttendance" entityName="mantle.work.registration.EventAttendance"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MERP_EventCommunicationSchedule" entityName="mantle.work.registration.EventCommunicationSchedule"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_EventRegistration" entityName="mantle.work.registration.EventRegistration"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_EventRegistrationAction" entityName="mantle.work.registration.EventRegistrationAction"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_EventRegistrationOffer" entityName="mantle.work.registration.EventRegistrationOffer"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_EventRegistrationTerms" entityName="mantle.work.registration.EventRegistrationTerms"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_EventReservation" entityName="mantle.work.registration.EventReservation"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_EventTicketType" entityName="mantle.work.registration.EventTicketType"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_RegistrationEvent" entityName="mantle.work.registration.RegistrationEvent"
+                filterMap="({_join:'or', _list:[{organizationPartyId:(filterOrgIds || [])}, {organizationPartyId:null}]})"/>
+        <!-- Shared configuration has no organization or uses the common _NA_ owner. -->
+        <filters entityFilterId="MARBLE_USER_ORG_PartyConsent" entityName="mantle.party.PartyConsent"
+                filterMap="({_join:'or', _list:[{organizationPartyId:['_NA_'].concat((filterOrgIds || []))}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ContactBook" entityName="mantle.party.contact.ContactBook"
+                filterMap="({_join:'or', _list:[{organizationPartyId:['_NA_'].concat((filterOrgIds || []))}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_SupplierProfile" entityName="mantle.party.supplier.SupplierProfile"
+                filterMap="({_join:'or', _list:[{organizationPartyId:['_NA_'].concat((filterOrgIds || []))}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductPriceList" entityName="mantle.product.ProductPriceList"
+                filterMap="({_join:'or', _list:[{organizationPartyId:['_NA_'].concat((filterOrgIds || []))}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MERP_ServiceLevelPolicy" entityName="mantle.request.support.ServiceLevelPolicy"
+                filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
+        <filters entityFilterId="MERP_WorkEffortCategory" entityName="mantle.work.effort.WorkEffortCategory"
+                filterMap="({_join:'or', _list:[{ownerPartyId:['_NA_'].concat((filterOrgIds || []))}, {ownerPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_AssetPool" entityName="mantle.product.asset.AssetPool"
+                filterMap="({_join:'or', _list:[{ownerPartyId:['_NA_'].concat((filterOrgIds || []))}, {ownerPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_ProductBom" entityName="mantle.product.bom.ProductBom"
+                filterMap="({_join:'or', _list:[{organizationPartyId:['_NA_'].concat((filterOrgIds || []))}, {organizationPartyId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_GlJournal" entityName="mantle.ledger.transaction.GlJournal"
                 filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_6" entityName="mantle.ledger.transaction.AcctgTrans"
                 filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
@@ -288,15 +446,53 @@ along with this software (see the LICENSE.md file). If not, see
                 filterMap="({_join:'or',_list:[{ownerPartyId:null},{ownerPartyId:['_NA_'].concat(filterOrgIds || [])}]})"/>
         <filters entityFilterId="MARBLE_USER_ORG_D" entityName="mantle.product.store.ProductStore"
                 filterMap="({organizationPartyId: (filterOrgIds || [])})"/>
-        <!-- Marble's own, not Mantle's: an asset of the user's organizations or in one of their facilities (Find Asset, Asset
-            Detail and the asset views of every screen; plan/impl-stock.md), as Mantle's StockScope.js assetAllowed reads it:
-            its owner, or its facility (filterFacilityIds: the organizations' facilities and the owner-less ones below them,
-            set with filterOrgIds by setup#UserOrganizationInfo), so another party's stock in the user's warehouse and an
-            owner-less asset there are seen. A view that joins Asset without one of the fields drops that term
-            (allowMissingAlias), without both the filter: the optional asset members of the return, party and container
-            views. -->
+        <!-- Store configuration follows the parent store. -->
+        <filters entityFilterId="MERP_AssetPoolStore" entityName="mantle.product.asset.AssetPoolStore"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreApprove" entityName="mantle.product.store.ProductStoreApprove"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreCategory" entityName="mantle.product.store.ProductStoreCategory"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreDataDocument" entityName="mantle.product.store.ProductStoreDataDocument"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreEmail" entityName="mantle.product.store.ProductStoreEmail"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreFacility" entityName="mantle.product.store.ProductStoreFacility"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreFeed" entityName="mantle.product.store.ProductStoreFeed"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreFeedBuild" entityName="mantle.product.store.ProductStoreFeedBuild"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreGroupMember" entityName="mantle.product.store.ProductStoreGroupMember"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreParty" entityName="mantle.product.store.ProductStoreParty"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStorePaymentGateway" entityName="mantle.product.store.ProductStorePaymentGateway"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreProduct" entityName="mantle.product.store.ProductStoreProduct"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStorePromotion" entityName="mantle.product.store.ProductStorePromotion"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreSetting" entityName="mantle.product.store.ProductStoreSetting"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreShipOption" entityName="mantle.product.store.ProductStoreShipOption"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreShippingGateway" entityName="mantle.product.store.ProductStoreShippingGateway"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreShippingRate" entityName="mantle.product.store.ProductStoreShippingRate"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreWikiContent" entityName="mantle.product.store.ProductStoreWikiContent"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_ProductStoreWikiSpace" entityName="mantle.product.store.ProductStoreWikiSpace"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <filters entityFilterId="MERP_StoreRecurringOffer" entityName="mantle.product.subscription.StoreRecurringOffer"
+                filterMap="ec.resource.script('component://mr-mantle/service/mantle/product/StoreOwnership.js').configurationMap(filterOrgIds || [])"/>
+        <!-- An asset of the user's organizations or in one of their facilities. An absent joined asset keeps an
+            empty lot or container visible. A container's own facility still applies, except for first placement. -->
         <filters entityFilterId="MARBLE_USER_ORG_AST" entityName="mantle.product.asset.Asset"
-                filterMap="({_join: 'or', _list: [{ownerPartyId: filterOrgIds || [], _comp: 'in'}, {facilityId: filterFacilityIds || [], _comp: 'in'}]})"/>
+                filterMap="({_join:'or', _list:[{ownerPartyId:filterOrgIds || []}, {facilityId:filterFacilityIds || []}, {assetId:null}]})"/>
+        <filters entityFilterId="MARBLE_USER_ORG_CNTR" entityName="mantle.product.asset.Container"
+                filterMap="(filterFacilityIds?.length &amp;&amp; ec.user.hasPermission('STOCK_MOVE') ? {_join:'or', _list:[{facilityId:filterFacilityIds}, {facilityId:null}]} : {facilityId:filterFacilityIds || []})"/>
         <filters entityFilterId="MARBLE_USER_ORG_UAO" entityName="mantle.party.UserAccountOrganization"
                 filterMap="({organizationPartyId: (filterOrgIds || []).concat(['_NA_'])})"/>
         <filters entityFilterId="MARBLE_USER_ORG_IORG" entityName="mantle.party.InternalOrganization"
@@ -430,9 +626,11 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userGroupPermissionId="SEED_UGP_1206" userPermissionId="EVIDENCE_ADMIN" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_1207" userPermissionId="EVIDENCE_VERIFY" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpFull_All" artifactGroupId="MarbleErpAll" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MANTLE_HR_ORG"/>
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpFull_HhWh" artifactGroupId="SimpleHhWh" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpFull_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -553,13 +751,15 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="EVIDENCE_ADMIN" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="EVIDENCE_VERIFY" capabilityKindEnumId="CpkEdit"/>
         <artifacts artifactGroupId="MarbleErpAll" description="Marble ERP: every screen" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_HR_ORG"/>
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleHhWh" description="Handheld warehouse" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
@@ -686,9 +886,11 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userGroupPermissionId="SEED_UGP_1208" userPermissionId="EVIDENCE_ADMIN" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_1209" userPermissionId="EVIDENCE_VERIFY" fromDate="0"/>
         <authz artifactAuthzId="MARBLE_ERP_MERP_ADMIN" artifactGroupId="MarbleErpAll" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MANTLE_HR_ORG"/>
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpAdmin_HhWh" artifactGroupId="SimpleHhWh" authzTypeEnumId="AUTHZT_ALWAYS" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleAdminMyAccount" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -729,15 +931,16 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userGroupPermissionId="SEED_UGP_1137" userPermissionId="COMMERCE_PROMOTION_EDIT" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_1136" userPermissionId="COMMERCE_MERCHANDISE" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpSell_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSell_Order" artifactGroupId="SimpleScreensOrder" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSell_Customer" artifactGroupId="SimpleScreensCustomer" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSell_Return" artifactGroupId="SimpleScreensReturn" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSell_ProductStore" artifactGroupId="SimpleScreensProductStore" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSell_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -770,28 +973,29 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="COMMERCE_PROMOTION_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="COMMERCE_MERCHANDISE" capabilityKindEnumId="CpkEdit"/>
         <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensOrder" description="Order screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensCustomer" description="Customer screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensReturn" description="Return screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensProductStore" description="ProductStore screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
@@ -811,15 +1015,16 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userGroupPermissionId="SEED_UGP_0964" userPermissionId="PRICE_VIEW" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_0965" userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpBuy_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpBuy_Order" artifactGroupId="SimpleScreensOrder" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpBuy_Supplier" artifactGroupId="SimpleScreensSupplier" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <!-- the Return screens, for the supplier returns Buy makes from a purchase order; what it may do to a return is
             Mantle's, by the return's side -->
         <authz artifactAuthzId="MarbleErpBuy_Return" artifactGroupId="SimpleScreensReturn" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpBuy_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -839,23 +1044,24 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="PRICE_VIEW" capabilityKindEnumId="CpkView"/>
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
         <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensOrder" description="Order screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensSupplier" description="Supplier screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensReturn" description="Return screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
@@ -884,17 +1090,18 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userGroupPermissionId="SEED_UGP_1175" userPermissionId="MAINTENANCE_RESOURCE_EDIT" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_1177" userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpStock_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpStock_Asset" artifactGroupId="SimpleScreensAsset" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpStock_Facility" artifactGroupId="SimpleScreensFacility" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpStock_Shipment" artifactGroupId="SimpleScreensShipment" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpStock_Shipping" artifactGroupId="SimpleScreensShipping" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpStock_HhWh" artifactGroupId="SimpleHhWh" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpStock_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -923,33 +1130,34 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="MAINTENANCE_RESOURCE_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
         <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensAsset" description="Asset screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensFacility" description="Facility screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensShipment" description="Shipment screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensShipping" description="Shipping screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleHhWh" description="Handheld warehouse" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
@@ -972,9 +1180,10 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userGroupPermissionId="SEED_UGP_1101" userPermissionId="PRODUCT_CATALOG_VIEW" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_1102" userPermissionId="PRODUCT_COST_VIEW" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpMake_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpMake_Manufacturing" artifactGroupId="SimpleScreensManufacturing" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpMake_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -997,13 +1206,14 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
         <permissions userPermissionId="PRODUCT_COST_VIEW" capabilityKindEnumId="CpkSensitive"/>
         <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensManufacturing" description="Manufacturing screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
@@ -1042,13 +1252,15 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userGroupPermissionId="SEED_UGP_1133" userPermissionId="SALES_REPORT_VIEW" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_1113" userPermissionId="COMMERCE_VIEW" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpMoney_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpMoney_Accounting" artifactGroupId="SimpleScreensAccounting" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <!-- the Return screens, to settle returns (credit, refund, a supplier credit) on Edit Return; taking and authorizing
             them stays Sell's and Buy's, by Mantle's permissions of the return's side (decided Dec 11) -->
         <authz artifactAuthzId="MarbleErpMoney_Return" artifactGroupId="SimpleScreensReturn" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpMoney_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -1087,18 +1299,20 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="SALES_REPORT_VIEW" capabilityKindEnumId="CpkView"/>
         <permissions userPermissionId="COMMERCE_VIEW" capabilityKindEnumId="CpkView"/>
         <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensAccounting" description="Accounting screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensReturn" description="Return screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
@@ -1115,19 +1329,21 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userGroupPermissionId="SEED_UGP_1195" userPermissionId="PAYROLL_EDIT" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_1202" userPermissionId="RECEIVABLE_EDIT" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpWork_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_Project" artifactGroupId="SimpleScreensProject" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_Task" artifactGroupId="SimpleScreensTask" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_Request" artifactGroupId="SimpleScreensRequest" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_HumanRes" artifactGroupId="SimpleScreensHumanRes" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MANTLE_HR_ORG"/>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_Wiki" artifactGroupId="SimpleScreensWiki" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_Survey" artifactGroupId="SimpleScreensSurvey" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpWork_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -1144,38 +1360,40 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="PAYROLL_EDIT" capabilityKindEnumId="CpkSensitive"/>
         <permissions userPermissionId="RECEIVABLE_EDIT" capabilityKindEnumId="CpkEdit"/>
         <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensProject" description="Project screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensTask" description="Task screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensRequest" description="Request screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensHumanRes" description="HumanRes screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_HR_ORG"/>
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensWiki" description="Wiki screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensSurvey" description="Survey screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
@@ -1197,11 +1415,12 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userGroupPermissionId="SEED_UGP_1160" userPermissionId="CONTACT_ADMIN" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_1161" userPermissionId="PARTY_LOCATION_EDIT" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpSetup_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSetup_Catalog" artifactGroupId="SimpleScreensCatalog" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSetup_Party" artifactGroupId="SimpleScreensParty" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
-            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
+            <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
         <authz artifactAuthzId="MarbleErpSetup_MyAcct" artifactGroupId="MY_ACCOUNT" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>
         <preferences preferenceKey="SHELL_DENSITY" preferenceValue="compact"/>
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
@@ -1223,18 +1442,19 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="CONTACT_ADMIN" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="PARTY_LOCATION_EDIT" capabilityKindEnumId="CpkEdit"/>
         <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
+            <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensCatalog" description="Catalog screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="SimpleScreensParty" description="Party screens" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
-            <filters entityFilterSetId="MANTLE_ACTIVE_ORG"/>
+            <filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/>
             <filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/>
         </artifacts>
         <artifacts artifactGroupId="MY_ACCOUNT" description="My Account" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL"/>

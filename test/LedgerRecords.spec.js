@@ -490,3 +490,40 @@ feature("a GL account is found by its code as shown, with the mask's separators,
         palette.includes("EditGlAccount?glAccountId=111100000")
     }
 })
+
+feature("a child may choose a parent's chart account without reading the parent's balance", {
+    when() {
+        const child = "SPEC_LDG_SECOND"
+        const parent = "SPEC_LDG_THIRD"
+        const glAccountId = "SPEC_LDG_PARENT"
+        const call = settle().call
+        call("create#mantle.party.PartyRelationship", {
+            fromPartyId: child,
+            toPartyId: parent,
+            relationshipTypeEnumId: "PrtOrgRollup",
+            fromDate: 0
+        })
+        call("create#mantle.ledger.account.GlAccount", {
+            glAccountId,
+            glAccountClassEnumId: one("mantle.ledger.account.GlAccount", {glAccountId: "111100000"}).glAccountClassEnumId,
+            accountCode: "998877665",
+            accountName: "Parent chart"
+        })
+        call("create#mantle.ledger.account.GlAccountOrganization", {organizationPartyId: parent, glAccountId})
+        return asUser(ledgerUser, () => {
+            ec.service.sync().name("mantle.party.PartyServices.setup#UserOrganizationInfo").disableAuthz().throwOnError(true).call()
+            const visible = ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Accounting.xml", () =>
+                Array.from(ec.entity.find("mantle.ledger.account.GlAccountOrganization")
+                    .condition("organizationPartyId", "in", [child, parent, "DefaultSettings"])
+                    .condition("glAccountId", "111100000").orderBy("organizationPartyId").list()).map(row => row.organizationPartyId)
+            )
+            const options = ec.screen.makeTest().rootScreen(webroot)
+                .render(base + "OrgSettings/GlAccounts/assignableGlAccounts", {partyId: child, term: glAccountId}, "get")
+            return {visible, choices: JSON.parse(options.output).options.map(row => row.value)}
+        })
+    },
+    then({visible, choices}) {
+        visible == ["DefaultSettings", "SPEC_LDG_SECOND"]
+        choices == ["SPEC_LDG_PARENT"]
+    }
+})

@@ -28,7 +28,8 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="paymentMethodId">
             <script>ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js').requireRead(paymentMethodId)</script>
             <!-- what the lines read: the bank account, and its owner as the Party screen has it -->
-            <entity-find-one entity-name="mantle.account.method.PaymentMethod" value-field="paymentMethod"/>
+            <entity-find-one entity-name="mantle.account.method.PaymentMethodDetail" value-field="paymentMethod"/>
+            <if condition="paymentMethod == null"><return error="true" message="RECORD_UNAVAILABLE: Payment method is not available"/></if>
             <set field="partyId" from="paymentMethod?.ownerPartyId"/>
         </if>
     </always-actions>

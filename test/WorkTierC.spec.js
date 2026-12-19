@@ -146,6 +146,7 @@ spec({
             for (const requestId of ["SPEC_WT_REQ1", "SPEC_WT_REQ2"]) {
                 make("mantle.request.Request", {
                     requestId,
+                    organizationPartyId: ORG,
                     requestTypeEnumId: "RqtSupport",
                     statusId: "ReqSubmitted",
                     requestName: "Wt spec " + requestId,
