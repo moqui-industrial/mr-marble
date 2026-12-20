@@ -6,7 +6,8 @@
 // counts here. CC0 plus patent grant.
 
 const L = text => ec.l10n.localize(text)
-const nameOf = row => row.organizationName || [row.firstName, row.lastName].filter(Boolean).join(" ") || row.partyId
+const {displayName} = ec.resource.script("component://mr-mantle/service/mantle/party/PartyNames.js")
+const nameOf = row => displayName(row) || row.partyId
 
 // {workEffortId: {client, manager, health, progress, hours}} for the ids, as the user (the screen's authorization and filters)
 function load(ids) {

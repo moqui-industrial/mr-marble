@@ -1,3 +1,4 @@
+<#assign displayName = ec.resource.script('component://mr-mantle/service/mantle/party/PartyNames.js').displayName>
 <#-- Shared print fragment, extracted from PaymentCheck.print.html.fancy. -->
 <#assign has = (v) => v != null && v !== '' && (typeof v === 'object' ? (typeof v.length === 'number' ? v.length > 0 : typeof v.toNumber === 'function' || Object.keys(v).length > 0) : true)>
 <#assign checkPosition = (checkPosition ?? "top")>
@@ -31,7 +32,7 @@
     <#-- Pay to line -->
     <#if separatePayToLine>
     <div style="position:absolute;top:1.35in;left:1.1in">
-        <div style="text-align:left">${(paymentInfo?.toPartyDetail?.organizationName ?? "")}${(paymentInfo?.toPartyDetail?.firstName ?? "")} ${(paymentInfo?.toPartyDetail?.lastName ?? "")}</div>
+        <div style="text-align:left">${displayName(paymentInfo?.toPartyDetail)}</div>
     </div>
     </#if>
 
@@ -56,7 +57,7 @@
             <#if has(contactInfo?.postalAddress?.toName)><div style="text-align:left">${contactInfo.postalAddress.toName}</div></#if>
             <#if has(contactInfo?.postalAddress?.attnName)><div style="text-align:left">${ec.l10n.localize('Attn')}: ${contactInfo.postalAddress.attnName}</div></#if>
         <#else>
-            <div style="text-align:left">${(paymentInfo?.toPartyDetail?.organizationName ?? "")}${(paymentInfo?.toPartyDetail?.firstName ?? "")} ${(paymentInfo?.toPartyDetail?.lastName ?? "")}</div>
+            <div style="text-align:left">${displayName(paymentInfo?.toPartyDetail)}</div>
         </#if>
         <#if has(contactInfo?.postalAddress?.address1)><div style="text-align:left">${contactInfo.postalAddress.address1}<#if has(contactInfo?.postalAddress?.unitNumber)> #${contactInfo.postalAddress.unitNumber}</#if></div></#if>
         <#if has(contactInfo?.postalAddress?.address2)><div style="text-align:left">${contactInfo.postalAddress.address2}</div></#if>

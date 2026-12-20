@@ -1,3 +1,4 @@
+<#assign displayName = ec.resource.script('component://mr-mantle/service/mantle/party/PartyNames.js').displayName>
 <style>
 @page mrss-Order { size:8.5in 11in; margin:0.5in 0.5in 0.5in 0.5in; }
 .print-Order { page:mrss-Order; font:10pt Helvetica,Arial,sans-serif; }
@@ -43,9 +44,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <tbody><tr>
                     <td style="padding:3pt;width:3.75in">
                         <div style="font-weight:bold">${ec.l10n.localize('Vendor')}</div>
-                        <div>${(firstPartInfo?.vendorDetail?.organizationName ?? "")}${(firstPartInfo?.vendorDetail?.firstName ?? "")} ${(firstPartInfo?.vendorDetail?.lastName ?? "")}</div>
+                        <div>${displayName(firstPartInfo?.vendorDetail)}</div>
                         <div style="font-weight:bold">${ec.l10n.localize('Customer')}</div>
-                        <div>${(firstPartInfo?.customerDetail?.organizationName ?? "")}${(firstPartInfo?.customerDetail?.firstName ?? "")} ${(firstPartInfo?.customerDetail?.lastName ?? "")}</div>
+                        <div>${displayName(firstPartInfo?.customerDetail)}</div>
                     </td>
                     <td style="padding:3pt;width:2in">
                         <div style="font-weight:bold">${ec.l10n.localize('Date')}</div>
@@ -115,7 +116,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     <#if has(contactInfo?.postalAddress?.toName)><div style="font-weight:bold">${ec.l10n.localize('To')}: ${contactInfo.postalAddress.toName}</div></#if>
                                     <#if has(contactInfo?.postalAddress?.attnName)><div style="font-weight:bold">${ec.l10n.localize('Attn')}: ${contactInfo.postalAddress.attnName}</div></#if>
                                 <#else>
-                                    <div style="font-weight:bold">${(orderPartInfo.customerDetail.organizationName ?? "")} ${(orderPartInfo?.customerDetail?.firstName ?? "")} ${(orderPartInfo?.customerDetail?.middleName ?? "")} ${(orderPartInfo?.customerDetail?.lastName ?? "")}</div>
+                                    <div style="font-weight:bold">${displayName(orderPartInfo.customerDetail, true)}</div>
                                 </#if>
                                 <div>${(contactInfo?.postalAddress?.address1 ?? "")}<#if has(contactInfo?.postalAddress?.unitNumber)> #${contactInfo.postalAddress.unitNumber}</#if></div>
                                 <#if has(contactInfo?.postalAddress?.address2)><div>${contactInfo.postalAddress.address2}</div></#if>
@@ -198,7 +199,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <#if orderPartInfo.isCustomerInternalOrg>
                     <#-- signature line -->
                     <div style="width:3in;margin-top:0.5in;border-top:solid black">
-                        <div>${(firstPartInfo?.customerDetail?.organizationName ?? "")}${(firstPartInfo?.customerDetail?.firstName ?? "")} ${(firstPartInfo?.customerDetail?.lastName ?? "")}</div>
+                        <div>${displayName(firstPartInfo?.customerDetail)}</div>
                     </div>
                 </#if>
             </#list>

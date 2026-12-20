@@ -82,6 +82,42 @@ spec({
     }
 })
 
+feature("update notifications link to the installed My Account and Marble screens", {
+    when() {
+        const topics = ["MantleTask", "MantleEvent", "MantleCommunicationEvent", "MantleRequest", "MantleWikiPage"]
+        const links = sys(() =>
+            topics.map(topic => ec.entity.find("moqui.security.user.NotificationTopic").condition({topic}).one().linkTemplate)
+        )
+        return {links}
+    },
+    then({links}) {
+        links.slice(0, 4).every(link => link.startsWith("/qapps/my/User/"))
+        links[4].startsWith("/qapps/marble/Wiki/wiki/")
+    }
+})
+
+feature("the approvals queue shows its range and links out of the filter", {
+    when() {
+        signIn(ME.toLowerCase())
+        const result = ec.screen
+            .makeTest()
+            .rootScreen(webroot)
+            .renderMode("qvt")
+            .withStaticData()
+            .render("apps/my/User/Notifications", {approvals: "true", lastStandalone: "true"}, null)
+        const output = String(result.output)
+        const queues = output.match(/Notifications\?[^"]*approvals=false[^"]*/g) || []
+        return {status: result.status, output, queues}
+    },
+    then({status, output, queues}) {
+        status == 200
+        queues.some(url => url.includes("showViewed=false"))
+        queues.some(url => url.includes("showViewed=true"))
+        output.includes("pageRangeLow:1")
+        output.includes("pageRangeHigh:2")
+    }
+})
+
 feature("the selection marks the user's own rows read, Mark all read leaves an approval waiting, Refuse and Approve decide it", {
     when() {
         signIn(ME.toLowerCase())

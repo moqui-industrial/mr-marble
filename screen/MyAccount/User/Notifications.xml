@@ -100,6 +100,8 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="notificationListPageIndex" from="found.notificationListPageIndex"/>
         <set field="notificationListPageSize" from="found.notificationListPageSize"/>
         <set field="notificationListPageMaxIndex" from="found.notificationListPageMaxIndex"/>
+        <set field="notificationListPageRangeLow" from="notificationList.length ? notificationListPageIndex * notificationListPageSize + 1 : 0"/>
+        <set field="notificationListPageRangeHigh" from="notificationList.length ? notificationListPageRangeLow + notificationList.length - 1 : 0"/>
         <set field="unreadCount" from="(found.unreadCounts?.NinNotifications || 0) + (found.unreadCounts?.NinUpdates || 0)"/>
         <set field="approvalCount" from="found.approvalCount || 0"/>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
@@ -110,11 +112,11 @@ along with this software (see the LICENSE.md file). If not, see
     <widgets>
         <!-- the queues, then the actions of the whole list (MR-Upgrade §5.3) -->
         <container id="NotificationQueues" style="row items-center">
-            <link url="." text="Unread ${unreadCount}" parameter-map="{showViewed:null, approvals:null}"
+            <link url="." text="Unread ${unreadCount}" parameter-map="{showViewed:'false', approvals:'false', pageIndex:0}"
                     btn-type="${showViewed != 'true' &amp;&amp; approvals != 'true' ? 'primary' : 'default'}"/>
-            <link url="." text="Approvals ${approvalCount}" parameter-map="{showViewed:null, approvals:'true'}"
+            <link url="." text="Approvals ${approvalCount}" parameter-map="{showViewed:'false', approvals:'true', pageIndex:0}"
                     btn-type="${approvals == 'true' ? 'primary' : 'default'}"/>
-            <link url="." text="All" parameter-map="{showViewed:'true', approvals:null}"
+            <link url="." text="All" parameter-map="{showViewed:'true', approvals:'false', pageIndex:0}"
                     btn-type="${showViewed == 'true' &amp;&amp; approvals != 'true' ? 'primary' : 'default'}"/>
             <link url="markAllViewed" text="Mark all read" link-type="hidden-form" shortcut="M" condition="unreadCount &gt; approvalCount"/>
             <container-dialog id="TopicUserDialog" button-text="Topic Subscriptions">

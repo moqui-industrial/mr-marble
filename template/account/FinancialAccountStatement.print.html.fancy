@@ -1,3 +1,4 @@
+<#assign displayName = ec.resource.script('component://mr-mantle/service/mantle/party/PartyNames.js').displayName>
 <#-- Ported from the XSL-FO document by scripts/xslfo-to-html-print.py and by hand; the html-print mode writes the page.
      has(x): FreeMarker's ?has_content, an empty text, list or map is false -->
 <#assign has = (v) => v != null && v !== '' && (typeof v === 'object' ? (typeof v.length === 'number' ? v.length > 0 : typeof v.toNumber === 'function' || Object.keys(v).length > 0) : true)>
@@ -38,7 +39,7 @@ along with this software (see the LICENSE.md file). If not, see
     <h1>${organizationDetail?.organizationName ?? ""}</h1>
     <h2>${ec.l10n.localize('Account Statement')}</h2>
     <table class="summary"><colgroup><col style="width: 43%"/><col style="width: 28.5%"/><col style="width: 28.5%"/></colgroup><tbody><tr>
-        <td>${ownerDetail?.organizationName ?? ""}${ownerDetail?.firstName ?? ""} ${ownerDetail?.lastName ?? ""}</td>
+        <td>${displayName(ownerDetail)}</td>
         <td><strong>${ec.l10n.localize('Account')}</strong><div>${accountCode}</div>
             <strong>${ec.l10n.localize('From')}</strong><div><#if fromDate != null>${ec.l10n.format(fromDate, dateFormat)}<#else>${ec.l10n.localize('N/A')}</#if></div>
             <strong>${ec.l10n.localize('Through')}</strong><div>${ec.l10n.format(thruDate ?? ec.user.nowTimestamp, dateFormat)}</div></td>

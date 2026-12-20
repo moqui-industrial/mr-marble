@@ -1,3 +1,4 @@
+<#assign displayName = ec.resource.script('component://mr-mantle/service/mantle/party/PartyNames.js').displayName>
 <style>
 @page mrss-ReceivableStatement { size:8.5in 11in; margin:0.5in 0.5in 0.5in 0.5in; }
 .print-ReceivableStatement { page:mrss-ReceivableStatement; font:10pt Helvetica,Arial,sans-serif; }
@@ -46,7 +47,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <#-- The XSL-FO region-before: a table head, which Chromium repeats at the top of every page the body runs onto. -->
 <table class="print-running"><thead><tr><td><div class="page-header">
-            <div style="font-size:16pt;text-align:center">${(fromParty?.organizationName ?? "")}${(fromParty?.firstName ?? "")} ${(fromParty?.lastName ?? "")}</div>
+            <div style="font-size:16pt;text-align:center">${displayName(fromParty)}</div>
             <div style="font-size:12pt;text-align:center;margin-bottom:0.1in">${ec.l10n.localize('Billing Statement')}</div>
             <#if has(logoImageLocation)>
                 <div style="position:absolute;top:0in;left:0.1in;width:2in">
@@ -62,8 +63,8 @@ along with this software (see the LICENSE.md file). If not, see
             <table style="margin-bottom:0.3in;width:7.5in;font-size:10pt">
                 <tbody><tr>
                     <td style="padding:3pt;width:3.5in">
-                        <#if has(toBillingRep)><div>${ec.l10n.localize('Attention')}: ${(toBillingRep?.organizationName ?? "")} ${(toBillingRep?.firstName ?? "")} ${(toBillingRep?.lastName ?? "")}</div></#if>
-                        <div style="font-weight:bold">${(toParty?.organizationName ?? "")} ${(toParty?.firstName ?? "")} ${(toParty?.lastName ?? "")}</div>
+                        <#if has(toBillingRep)><div>${ec.l10n.localize('Attention')}: ${displayName(toBillingRep)}</div></#if>
+                        <div style="font-weight:bold">${displayName(toParty)}</div>
                         <#if has(toContactInfo?.postalAddress)>
                             <div>${(toContactInfo?.postalAddress?.address1 ?? "")}<#if has(toContactInfo?.postalAddress?.unitNumber)> #${toContactInfo.postalAddress.unitNumber}</#if></div>
                             <#if has(toContactInfo?.postalAddress?.address2)><div>${toContactInfo.postalAddress.address2}</div></#if>
@@ -182,8 +183,8 @@ along with this software (see the LICENSE.md file). If not, see
 </section>
     </#list><#else>
 <div class="page-body">
-        <#if has(toBillingRep)><div>${ec.l10n.localize('Attention')}: ${(toBillingRep?.organizationName ?? "")} ${(toBillingRep?.firstName ?? "")} ${(toBillingRep?.lastName ?? "")}</div></#if>
-        <div>${(toParty?.organizationName ?? "")} ${(toParty?.firstName ?? "")} ${(toParty?.lastName ?? "")}</div>
+        <#if has(toBillingRep)><div>${ec.l10n.localize('Attention')}: ${displayName(toBillingRep)}</div></#if>
+        <div>${displayName(toParty)}</div>
         <#if has(toContactInfo?.emailAddress)>
             <div>${toContactInfo.emailAddress}</div>
         </#if>
