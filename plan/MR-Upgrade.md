@@ -291,11 +291,11 @@ Order Detail and Edit Invoice are the models.
 - **Numbers** right aligned in tabular figures, ids in the mono font.
 
 ```
- SO CS_SO_PICK · Approved · Ziziwork Retail → Joe & Joe's Distributing · 56.00 USD · rev 3          [ and ] 3 of 212
+ SO CS_SO_PICK · Approved · Biziwork Retail → Joe & Joe's Distributing · 56.00 USD · rev 3          [ and ] 3 of 212
  Open ✓  Placed ✓  [Approved]  Sent  Completed          [u Un-approve] [h Hold…] [t Sent] [x Close…]
  [p PDF] [l Email…] [i Invoice] [d Shipment] [r Return…] [y Clone] [a Audit]
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- Placed   2026-12-05 03:08     Store     Ziziwork Retail Store     Ship to   12 Main St, Springfield
+ Placed   2026-12-05 03:08     Store     Biziwork Retail Store     Ship to   12 Main St, Springfield
  Entered  2026-12-05 03:08     Facility  Retail Warehouse          Method    Ground
  Their ref                     Priority  5                         Ship by   2026-12-08
  ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -355,8 +355,8 @@ The same order at 132 columns:
 ```
  Marble ▸ Orders ▸ SO CS_SO_PICK                                              Today 3  Chat 4  Notif 9   john.doe  Sat 07:31
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
- SO CS_SO_PICK  Approved  Ziziwork Retail → Joe & Joe's Distributing  56.00 USD  rev 3                              3 of 212
- Placed . . : 2026-12-05 03:08     Store  . . : Ziziwork Retail Store     Ship to : 12 Main St, Springfield
+ SO CS_SO_PICK  Approved  Biziwork Retail → Joe & Joe's Distributing  56.00 USD  rev 3                              3 of 212
+ Placed . . : 2026-12-05 03:08     Store  . . : Biziwork Retail Store     Ship to : 12 Main St, Springfield
  Entered  . : 2026-12-05 03:08     Facility . : Retail Warehouse          Method  : Ground
  Their ref  :                      Priority . : 5                         Ship by : 2026-12-08
    #   Product      Description                 Qty    Price   Amount  Reserved  Shipped  Billed  Price from

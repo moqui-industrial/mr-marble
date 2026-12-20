@@ -1,5 +1,5 @@
 // Pages of the flow data as john.doe in headless Chromium, each with the text it must show, PrintOrder with its SVG
-// barcode bars and a PDF, and the organization chip and screen (select Ziziwork Retail, then clear it). Page problems (uncaught
+// barcode bars and a PDF, and the organization chip and screen (select Biziwork Retail, then clear it). Page problems (uncaught
 // exceptions, console errors, failed responses, render errors) fail each row. The PDF goes to the output
 // directory; reading the PDF's text (pdftotext) was a manual step and is not ported.
 // Run: moqui test-client mr-marble --serve --spec BrowserSmoke
@@ -36,7 +36,7 @@ feature("the flow data pages show their text", {
 
 // the app bar's chip names the active organization and opens Marble's Organization screen, whose Choose and All
 // organizations set and clear it; the chip follows each change (marble.xml shell-indicator)
-feature("the organization chip and screen select and clear Ziziwork Retail", {
+feature("the organization chip and screen select and clear Biziwork Retail", {
     expect() {
         const page = browser.newPage({ user, password })
         const chipText = () => page.evaluate(() => (document.querySelector(".m-shell-indicator") || {}).innerText || "")
@@ -60,7 +60,7 @@ feature("the organization chip and screen select and clear Ziziwork Retail", {
         page.waitFor(() => !!document.querySelector(".m-shell-indicator"))
         page.click(".m-shell-indicator")
         page.waitForURL(/\/marble\/Organization/)
-        page.waitFor(() => document.body.innerText.includes("Ziziwork Retail"))
+        page.waitFor(() => document.body.innerText.includes("Biziwork Retail"))
         press("ZIRET") == true
         page.waitForURL(/\/marble\/dashboard/)
         page.waitFor(() => ((document.querySelector(".m-shell-indicator") || {}).innerText || "").includes("ZIRET"))

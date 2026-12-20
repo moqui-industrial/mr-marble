@@ -81,7 +81,7 @@ regression and acceptance specs are evidence for the reviewer, not a reviewed jo
   it with `--db existing`, as the framework guide describes; stop the server when the last check is done.
 - **Users:** the demo users of [ZmeMarbleErpUsersDemoData.xml](../data/ZmeMarbleErpUsersDemoData.xml), one per group,
   password `moqui`: `marble.full`, `marble.sell`, `marble.buy`, `marble.stock`, `marble.make`, `marble.money`,
-  `marble.work`, `marble.setup`, each an agent of Ziziwork Industries and its organizations, none in `ADMIN`; and the
+  `marble.work`, `marble.setup`, each an agent of Biziwork Industries and its organizations, none in `ADMIN`; and the
   fixtures' users (`odw.sell`, `odw.approver`, `odw.buy` and `odw.buyer`, who edits purchase orders and approves none, of
   OrderLeadTaskFixtures, the `MoneyWalkData` walk users).
   `john.doe` (ADMIN) is for setup only, never the actor of an activity.
@@ -134,7 +134,7 @@ The framework guide's "Judge the result" applies. Marble adds its own choices, e
 ```
 ### SEL-03 — Hold an order for credit and release it
 
-- **Start.** marble.sell, Ziziwork Retail, order <id> (the fixture or the record to prepare), the grants it relies on.
+- **Start.** marble.sell, Biziwork Retail, order <id> (the fixture or the record to prepare), the grants it relies on.
 - **Actions.** The route and the visible steps.
 - **Expected result.** What the screen confirms and what the data then holds.
 - **Recovery.** The empty, invalid, cancelled, stale, refused or failing branch that matters here.

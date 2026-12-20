@@ -94,9 +94,9 @@ feature("a party lookup answers parties and a product lookup products, whatever 
     when() {
         signIn("john.doe")
         const products = lookup("apps/marble/Asset/Asset/FindSummary/getProductList", {term: "Demo"})
-        const parties = lookup("apps/marble/Asset/Asset/FindSummary/searchPartyList", {term: "Ziziwork"})
+        const parties = lookup("apps/marble/Asset/Asset/FindSummary/searchPartyList", {term: "Biziwork"})
         const partiesAsProducts = lookup("apps/marble/Asset/Asset/FindSummary/searchPartyList", {term: "Demo", documentType: "MantleProduct"})
-        const productsAsParties = lookup("apps/marble/Asset/Asset/FindSummary/getProductList", {term: "Ziziwork", documentType: "MantleParty"})
+        const productsAsParties = lookup("apps/marble/Asset/Asset/FindSummary/getProductList", {term: "Biziwork", documentType: "MantleParty"})
         return {products, parties, partiesAsProducts, productsAsParties}
     },
     then({products, parties, partiesAsProducts, productsAsParties}) {

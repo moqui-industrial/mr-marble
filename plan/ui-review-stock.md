@@ -22,10 +22,10 @@ shipment's address dialog mounts.
   bill).
 - **Second organization.** `spec_rpw_stock` (password `moqui`), the MarbleErpStock agent of `SPEC_RPW_ORG` that
   [ReceivePurchaseWalk](../test/acceptance/ReceivePurchaseWalk.spec.js) makes, with its facility `SPEC_RPW_FAC`,
-  supplier `SPEC_RPW_SUPP` and product `SPEC_RPW_P1`. Ziziwork's records answer it as not found, and its records answer
+  supplier `SPEC_RPW_SUPP` and product `SPEC_RPW_P1`. Biziwork's records answer it as not found, and its records answer
   `marble.stock` so.
 - **Area refusal.** `marble.sell` and `marble.make` are refused the Stock screens.
-- **Records.** Ziziwork Retail's `ZIRET_WH` with mr-mantle's demo and flow data (asset 55400 of DEMO_1_1, incoming
+- **Records.** Biziwork Retail's `ZIRET_WH` with mr-mantle's demo and flow data (asset 55400 of DEMO_1_1, incoming
   shipment 55400 with its invoice, outgoing shipment 55401, containers `ZWH_P123` and `ZWH_P199`, asset pools
   `ZIRET_JJD` and `ZIRET_POPC`), and mr-boss's warehouse demo,
   [44Warehouse.xml](../../mr-boss/data/demo/44Warehouse.xml), which the instance loads: the second warehouse
@@ -33,7 +33,7 @@ shipment's address dialog mounts.
   `BOSS_WH_LOAD`), `BOSS_WH_SHIP_PACK`, `BOSS_WH_SHIP_KIT` and `BOSS_WH_SHIP_SHIP`, lots with stock, held, quarantined
   and morgue assets, box types `BOSS_WH_BOX_S` and `BOSS_WH_BOX_M`, the count `BOSS_WH_COUNT`, the forklift
   `BOSS_WH_FORKLIFT`; and [22MaintenanceAssets.xml](../../mr-boss/data/demo/22MaintenanceAssets.xml)'s equipment of
-  Ziziwork Services (`BOSS_MNT_COMPRESSOR` with a motor-hours reading, `BOSS_MNT_VAN` with a registration). The BOSS
+  Biziwork Services (`BOSS_MNT_COMPRESSOR` with a motor-hours reading, `BOSS_MNT_VAN` with a registration). The BOSS
   dates are fixed and past: `BOSS_WH_LOT_B` expired 2026-01-31 and `BOSS_WH_LOT_R` 2026-03-31, the other lots expire
   2027-12-31, so nothing expires within 30 days. A step that consumes a record consumes it once: each activity names
   what to prepare for a second run.
@@ -54,11 +54,11 @@ shipment's address dialog mounts.
 
 ### STK-01 — Receive a purchase order from the order
 
-- **Start.** `marble.stock`, Ziziwork Retail, `BOSS_WH_PO` (approved, no receipt yet; 20 of the lot-tracked sealant
+- **Start.** `marble.stock`, Biziwork Retail, `BOSS_WH_PO` (approved, no receipt yet; 20 of the lot-tracked sealant
   `BOSS_WH_LOTTED` and 3 of the serialized scanner `BOSS_WH_SERIAL` into `ZIRET_WH`). For a second run, a disposable
   approved purchase order of Retail with two lines (Buy's activity makes one). `spec_rpw_stock` with "SPEC_RPW browser
   walk"; `marble.buy` and `marble.full` for the path from the order. For the Draft bill branch, as `john.doe`, set
-  `receiptInvoiceSelfBilledOnly` to Y on Ziziwork Industries' (`ORG_ZIZI_CORP`) accounting preference before Finish
+  `receiptInvoiceSelfBilledOnly` to Y on Biziwork Industries' (`ORG_ZIZI_CORP`) accounting preference before Finish
   receipt, and restore it after: Retail inherits Industries' row (Sell's file relies on that inheritance), so never give
   Retail a row of its own. With it set, Mantle does not bill the delivery from Ziddleman, which is not a self-billing
   supplier.
@@ -208,7 +208,7 @@ shipment's address dialog mounts.
   the morgue location; reservations on stock no longer available are re-checked.
 - **Recovery.** A hold or quarantine without a reason is refused; a quarantined asset has no Release (its inspection's
   disposition releases it) and its Scrap is refused; reserved stock is refused scrap; the scrap reason is never
-  preselected (REASON_REQUIRED). `spec_rpw_stock` finds no Ziziwork asset, and an asset id it posts by hand answers "not
+  preselected (REASON_REQUIRED). `spec_rpw_stock` finds no Biziwork asset, and an asset id it posts by hand answers "not
   found". Correct Cost & Owner and Depreciation are absent for `marble.stock` and shown to `marble.full`, whose
   correction re-posts the ledger and asks first.
 - **Keys.** `as 55400`, `g a`, `h` Hold, `r` Release hold, `q` Quarantine, `X` Scrap, `m` Move, `E` Edit, `T` TX
@@ -227,7 +227,7 @@ shipment's address dialog mounts.
   the user finds, whole, each with its result; the queues count lots with stock on hand.
 - **Recovery.** A correction without a reason is refused; `BOSS_WH_LOT_B`'s Scrap stock scraps its morgue asset (stock awaiting
   scrap) and refuses the quarantined one with HELD_STOCK (its inspection's disposition scraps it); the Expiring filter takes today and
-  the 30th day, not the 31st; `spec_rpw_stock`'s Lots list shows no Ziziwork lot.
+  the 30th day, not the 31st; `spec_rpw_stock`'s Lots list shows no Biziwork lot.
 - **Keys.** `lo BOSS_WH_LOT_B`; Correct and Scrap stock are row actions with no key (a lot is a list row).
 - **Terminal.** Lots and its Correct dialog at 132 × 43 and 80 × 24.
 
@@ -278,7 +278,7 @@ shipment's address dialog mounts.
 
 ### STK-13 — Register and keep equipment
 
-- **Start.** `marble.stock`, `BOSS_WH_FORKLIFT` (Retail, in use at `ZIRET_WH`), `BOSS_MNT_COMPRESSOR` (Ziziwork
+- **Start.** `marble.stock`, `BOSS_WH_FORKLIFT` (Retail, in use at `ZIRET_WH`), `BOSS_MNT_COMPRESSOR` (Biziwork
   Services; meter `BOSS_MNT_COMP_HOURS`: 1200 on 2026-09-01, 1310 on 2026-10-01, 1420 on 2026-11-01), `BOSS_MNT_VAN`
   (registration IL SVC 4471 through 2026-12-31); `spec_rpw_stock`.
 - **Actions.** Find Asset's New Equipment (owner, facility, type, in use). Asset Detail's Edit of the forklift. Meters:

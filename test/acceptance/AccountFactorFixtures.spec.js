@@ -1,5 +1,5 @@
 // What a review of My Account's second factors needs beyond the demo data (plan/ui-review-my-account.md MYA-09): a disposable
-// user of Marble (acf.user, password moqui, MarbleErpWork, an agent of Ziziwork Retail), and mail and texts that go to the
+// user of Marble (acf.user, password moqui, MarbleErpWork, an agent of Biziwork Retail), and mail and texts that go to the
 // review's own sink (test/acceptance/review-sink.py, 127.0.0.1) where their codes can be read: every mail server's SMTP, and
 // an SMS bridge with the system's number on it, so Add SMS Factor is offered. For a disposable server only: no mail or text
 // of it leaves the machine. Its server runs with moqui_conf__email_client__capture_sends off, which would keep the mail in

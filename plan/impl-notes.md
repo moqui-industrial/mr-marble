@@ -27,7 +27,7 @@ phase 0 names (branch `mru/notes` in mr-marble and mr-mantle). The notes now car
 
   | Screen, column | Before | After (terminal) |
   | --- | --- | --- |
-  | FindAssetPool Party, Store | blank | `CustJqp: Joe Public`, `(Customer)`; `Ziziwork Retail Store` |
+  | FindAssetPool Party, Store | blank | `CustJqp: Joe Public`, `(Customer)`; `Biziwork Retail Store` |
   | FindPhysicalInventory Assets | blank | `100000`, `-`, `BOSS_ACCT_SUPPLY: ...`, `ATP -1 QOH -1 at ...` |
   | FindContainer Product | blank | `ATP 100 QOH 100`, `DEMO_SA_1: Demo Sub Assembly One`, then the second product |
   | FindReturn Order IDs | blank | `BOSS_ACCT_SO_RETURN` |

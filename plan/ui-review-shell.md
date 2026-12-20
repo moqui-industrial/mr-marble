@@ -15,12 +15,12 @@ screen's own content goes to its file; a finding on how the shell reached it sta
 
 - **Actors.** `marble.full` first, then each area's demo user for what its group is offered (`marble.sell`, `marble.buy`,
   `marble.stock`, `marble.make`, `marble.money`, `marble.work`, `marble.setup`). For SHL-09, prepare as `john.doe` two
-  disposable users, each a person with a user account (password `moqui`) and an agent of Ziziwork Retail
+  disposable users, each a person with a user account (password `moqui`) and an agent of Biziwork Retail
   (`PrtAgent` to `ORG_ZIZI_RETAIL`): one in `MarbleErpSell` and `BOSS_USERS`, one in `MarbleErpFull` and `BOSS_USERS`. They are
   like mr-boss's [MarbleRecordPanels](../../mr-boss/test/Shared/MarbleRecordPanels.spec.js) user `SPEC_MRP_BOSSY` (an agent of
   that spec's own organization, so not reused); `marble.full`, in no BOSS group, is the refusal. `john.doe` also admits a dataset for SHL-07's admitted branch (Tools › Datasets), never acts.
-- **Records.** Sales order 55500 (Ziziwork Retail Store to Joe Public, shipped and invoiced by OrderToCashBasicFlow),
-  purchase order 55400 (Ziziwork Retail from Ziddleman & Sons, received by OrderProcureToPayBasicFlow), return 55700
+- **Records.** Sales order 55500 (Biziwork Retail Store to Joe Public, shipped and invoiced by OrderToCashBasicFlow),
+  purchase order 55400 (Biziwork Retail from Ziddleman & Sons, received by OrderProcureToPayBasicFlow), return 55700
   (ReturnToResponseBasicFlow), the `ODW_*` orders of [OrderLeadTaskFixtures](../test/acceptance/OrderLeadTaskFixtures.spec.js),
   customer `CustJqp`, supplier `ZiddlemanInc`, product `DEMO_1_1`, facility `ZIRET_WH`, and Mantle's shipped `mantle-sales`
   dashboard. Another organization's record: the purchase order named `SPEC_RPW terminal walk` of `SPEC_RPW_ORG`
@@ -44,7 +44,7 @@ screen's own content goes to its file; a finding on how the shell reached it sta
   matches Find Order with the same statuses. `marble.sell`'s home and menu show only Sell's areas and Reports, with no
   heading or separator left alone; `marble.make`'s only Make's.
 - **Recovery.** A pin of a list the user may not open is left out. With an active organization that excludes a recent
-  record (choose Ziziwork Sales after opening a Retail order), the record is left out. The flow map links Reports (the
+  record (choose Biziwork Sales after opening a Retail order), the record is left out. The flow map links Reports (the
   report screens, D8) under Accounting – Financial Reports (Accounting's reports): Reports shows for `marble.sell` and not
   for `marble.make`, Financial Reports for neither; the flow map has no Custom Reports, Report Builder or Marketing link
   (SHL-08). A user with no saved find and no recent record sees the flow map alone.
@@ -54,10 +54,10 @@ screen's own content goes to its file; a finding on how the shell reached it sta
 
 ### SHL-02 — Work in one organization, then all of them
 
-- **Start.** `marble.sell` (Ziziwork Industries and its child organizations), no active organization; a second browser tab
+- **Start.** `marble.sell` (Biziwork Industries and its child organizations), no active organization; a second browser tab
   of the same user on Find Order.
-- **Actions.** The header chip reads "All organizations"; open it, Choose Ziziwork Retail. The chip shows ZIRET; Find Order,
-  its queue counts and `so ODW_HOLD_SO` show Retail's records. Choose Ziziwork Sales: `so ODW_HOLD_SO` answers nothing and
+- **Actions.** The header chip reads "All organizations"; open it, Choose Biziwork Retail. The chip shows ZIRET; Find Order,
+  its queue counts and `so ODW_HOLD_SO` show Retail's records. Choose Biziwork Sales: `so ODW_HOLD_SO` answers nothing and
   Find Order lacks it. All organizations clears the chip. Reach the screen again from the palette's "Choose active
   organization" and from `g O`.
 - **Expected result.** The choice reaches the second tab (the chip is pushed to the user's shells); Marble's lists, queue

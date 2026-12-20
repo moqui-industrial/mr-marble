@@ -48,7 +48,7 @@ In an [mr-moqui](https://github.com/moqui/mr-moqui#quick-start) checkout:
 ```
 
 Open `https://localhost:8443`, sign in as `john.doe` with the password `moqui`, and choose Marble ERP in the app
-list. The demo data is Mantle's: a company, Ziziwork Industries, with customers, suppliers, products and orders.
+list. The demo data is Mantle's: a company, Biziwork Industries, with customers, suppliers, products and orders.
 
 To work from the keyboard (record codes such as `so 100000` in the palette, `g` keys, a key for each record action,
 list row keys, `[` and `]`, quick create, the active organization), see [Codes and keys](docs/Codes-and-Keys.md).
@@ -61,7 +61,7 @@ loaded before Marble's upgrade needs the steps of [Upgrading a database](docs/Up
 
 The demo data has a user in each group, to see the app as that group does: `marble.full`, `marble.sell`, `marble.buy`,
 `marble.stock`, `marble.make`, `marble.money`, `marble.work` and `marble.setup`, each with the password `moqui`, an
-agent of Ziziwork Industries and its organizations, not in `ADMIN` (`data/ZmeMarbleErpUsersDemoData.xml`). In the
+agent of Biziwork Industries and its organizations, not in `ADMIN` (`data/ZmeMarbleErpUsersDemoData.xml`). In the
 terminal: `moqui tui --user marble.sell --path /apps/marble`.
 
 To have this component load before yours, depend on it in your `component.xml`:

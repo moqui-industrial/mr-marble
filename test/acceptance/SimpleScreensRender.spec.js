@@ -108,7 +108,7 @@ feature("dashboard and the organization screen render (#orgId)", {
         const chooser = screens.render("Organization", {}, null)
         chooser.status == 200
         chooser.errorMessages.length == 0
-        chooser.output.includes("Ziziwork Retail")
+        chooser.output.includes("Biziwork Retail")
         chooser.output.includes("Choose")
         chooser.output.includes("All organizations")
     }
@@ -166,7 +166,7 @@ feature("render Marble screen (#screenPath, #containsTextList)", {
         // Top products defaults to the previous complete period. January 2 stays in next year even west of UTC.
         {
             screenPath: `Accounting/Reports/SalesSummary?interval=y&intervalCount=2&vendorPartyIds=ORG_ZIZI_RETAIL&thruDate=${new Date().getUTCFullYear() + 1}-01-02`,
-            containsTextList: ["Sales Summary", "Ziziwork Retail", "Top Products Ordered", "Picker Bot 2000"]
+            containsTextList: ["Sales Summary", "Biziwork Retail", "Top Products Ordered", "Picker Bot 2000"]
         },
         // Supplier
         {
@@ -214,7 +214,7 @@ feature("render Marble screen (#screenPath, #containsTextList)", {
         // Store
         {
             screenPath: "ProductStore/StoreCheckout?productStoreId=POPC_DEFAULT",
-            containsTextList: ["Readiness", "Ziziwork Retail Store"]
+            containsTextList: ["Readiness", "Biziwork Retail Store"]
         },
         {
             screenPath:
@@ -228,7 +228,7 @@ feature("render Marble screen (#screenPath, #containsTextList)", {
         }, // Purchase Order
         {
             screenPath: "Order/PrintOrder?orderId=55400&renderMode=xsl-fo",
-            containsTextList: ["Ziziwork Retail", "Demo Product", "$23,795.00"]
+            containsTextList: ["Biziwork Retail", "Demo Product", "$23,795.00"]
         },
         {screenPath: "Order/OrderDetail?orderId=55401", containsTextList: ["$9,000.00", "Shipment 55401", "Picker Bot 2000"]}, // Sales Order
         {
@@ -241,7 +241,7 @@ feature("render Marble screen (#screenPath, #containsTextList)", {
         // Facility
         {
             screenPath: "Facility/EditFacility?facilityId=ZIRET_WH",
-            containsTextList: ["Ziziwork Retail Warehouse", "51 W. Center St."]
+            containsTextList: ["Biziwork Retail Warehouse", "51 W. Center St."]
         },
         {screenPath: "Facility/EditFacilityLocations?facilityId=ZIRET_WH", containsTextList: []},
         {screenPath: "Facility/FacilityCalendar?facilityId=ZIRET_WH", containsTextList: []},
@@ -252,15 +252,15 @@ feature("render Marble screen (#screenPath, #containsTextList)", {
         {
             screenPath:
                 "Accounting/Invoice/FindInvoice?statusId_op=in&statusId=InvoiceReceived,InvoiceApproved&toPartyId=ORG_ZIZI_RETAIL",
-            containsTextList: ["Ziddleman", "Ziziwork Retail", "Sales/Purchase"]
+            containsTextList: ["Ziddleman", "Biziwork Retail", "Sales/Purchase"]
         },
         {
             screenPath: "Accounting/Invoice/EditInvoice?invoiceId=55100",
-            containsTextList: ["Approved", "unpaid $1,824.25", "Ziziwork Retail"]
+            containsTextList: ["Approved", "unpaid $1,824.25", "Biziwork Retail"]
         },
         {
             screenPath: "Accounting/Invoice/EditInvoice?invoiceId=55400",
-            containsTextList: ["ZIRET: Ziziwork Retail", "Payment Sent", "applied $23,830.00"]
+            containsTextList: ["ZIRET: Biziwork Retail", "Payment Sent", "applied $23,830.00"]
         }, // the header band's paid and the Payments box's applied
         {
             screenPath: "Accounting/Invoice/EditInvoiceItems?invoiceId=55400",
@@ -273,7 +273,7 @@ feature("render Marble screen (#screenPath, #containsTextList)", {
         // Accounting/Payment
         {
             screenPath: "Accounting/Payment/EditPayment?paymentId=55400",
-            containsTextList: ["Ziziwork Retail", "applied $24,000.00", "Delivered"]
+            containsTextList: ["Biziwork Retail", "applied $24,000.00", "Delivered"]
         },
         {
             screenPath: "Accounting/Payment/PaymentCheck?paymentIds=55400&renderMode=xsl-fo",
@@ -286,11 +286,11 @@ feature("render Marble screen (#screenPath, #containsTextList)", {
         // Accounting Other
         {
             screenPath: "Accounting/FinancialAccount/EditFinancialAccount?finAccountId=55700",
-            containsTextList: ["Ziziwork Retail", "Joe Public", "Active"]
+            containsTextList: ["Biziwork Retail", "Joe Public", "Active"]
         },
         {
             screenPath: "Accounting/FinancialAccount/FinancialAccountTrans?finAccountId=55700",
-            containsTextList: ["Customer Service Credit", "Ziziwork Retail "]
+            containsTextList: ["Customer Service Credit", "Biziwork Retail "]
         },
         {
             screenPath: "Accounting/Transaction/EditTransaction?acctgTransId=55700",
@@ -298,11 +298,11 @@ feature("render Marble screen (#screenPath, #containsTextList)", {
         },
         {
             screenPath: "Accounting/GlAccount/EditGlAccount?glAccountId=110000000",
-            containsTextList: ["Cash and Equivalent Asset", "Ziziwork Industries"]
+            containsTextList: ["Cash and Equivalent Asset", "Biziwork Industries"]
         },
         {
             screenPath: "Accounting/OrgSettings/AcctgPreference?partyId=ORG_ZIZI_RETAIL",
-            containsTextList: ["Ziziwork Industries", "Clone Accounting Settings"]
+            containsTextList: ["Biziwork Industries", "Clone Accounting Settings"]
         },
         {
             screenPath: "Accounting/OrgSettings/PostingDefaults?partyId=ORG_ZIZI_RETAIL",
@@ -365,7 +365,7 @@ feature("render Marble screen (#screenPath, #containsTextList)", {
         // an internal organization
         {
             screenPath: "Party/EditParty?partyId=ORG_ZIZI_RETAIL",
-            containsTextList: ["Ziziwork Retail", "Internal", "payment.biziwork.retail@test.com"]
+            containsTextList: ["Biziwork Retail", "Internal", "payment.biziwork.retail@test.com"]
         }
     ],
     expect({screenPath, containsTextList}) {
