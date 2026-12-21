@@ -17,66 +17,53 @@ along with this software (see the LICENSE.md file). If not, see
     a provider that fails is named and the others shown), each with Buy, which buys the packages' labels for that carrier and
     method through request#PackageLabels (each package's request recorded before it is sent, so a timeout is asked about
     before any second label is bought), then the return labels when the order's store asks for them (PsstGetReturnLabels),
-    and prints them as Pack Completed did: to the user's default network printer and locally through QZ on the pack
-    screen's next render. One operation key a render. -->
+    and submits only newly issued files to one destination. The desktop owns its workstation settings.
+    HTML and the terminal use the same rate and purchase actions with server printing or no printing. -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
-        default-menu-include="false" standalone="true">
-
+        default-menu-include="false" standalone="true" render-modes="qvue,qvt,html,tui" server-static="qvue">
     <parameter name="shipmentId" required="true"/>
-
+    <transition name="options" method="get" read-only="true">
+        <actions>
+            <script>ec.web.sendJsonResponse(ec.resource.script("component://mr-marble/template/shipment/ShipmentPrinting.js")
+                    .options(shipmentId, reprint == "Y"))</script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
+    <transition name="buyAndPrint" method="post" begin-transaction="false">
+        <actions>
+            <script>ec.web.sendJsonResponse(ec.resource.script("component://mr-marble/template/shipment/ShipmentPrinting.js").buy(context))</script>
+        </actions>
+        <default-response type="none"/>
+    </transition>
     <transition name="buyLabels" begin-transaction="false">
         <actions>
             <script><![CDATA[
-                // the labels, then the return labels when the store asks for them, each its own request#PackageLabels
-                const report = (labeled, kind) => {
-                    let done = 0
-                    for (const row of Array.from(labeled?.result?.packages || [])) {
-                        const label = `Package ${row.shipmentPackageSeqId}${kind}`
-                        if (row.state === 'done' || row.state === 'skipped') { done++; ec.message.addMessage(`${label}: label ${row.trackingCode || ''}`.trim(), 'success') }
-                        else if (row.reasonCode === 'SEND_AGAIN_REQUIRED')
-                            ec.message.addMessage(`${label}: an earlier request got no answer and its gateway cannot be asked; Send Again, on the shipment's Packages, sends it again`, 'warning')
-                        else if (row.state === 'unknown' || row.state === 'pending')
-                            ec.message.addMessage(`${label}: no answer yet (${row.reasonCode || row.state}); asked again before any new label is bought`, 'warning')
-                        else ec.message.addMessage(`${label}: ${row.reasonCode || ''} ${row.message || ''}`.trim(), 'warning')
-                    }
-                    return done
-                }
-                const buy = (returns) => ec.service.sync().name('mantle.shipment.WarehouseTaskServices.request#PackageLabels')
-                    .parameters({operationKey: operationKey + (returns ? ':return' : ''), shipmentId, carrierPartyId: carrierPartyId || null,
-                        shipmentMethodEnumId: shipmentMethodEnumId || null, shippingGatewayConfigId: shippingGatewayConfigId || null,
-                        returnLabels: returns ? 'Y' : null}).call()
-                labeledCount = report(buy(false), '')
-                if (!ec.message.hasError() && returnLabels == 'Y') report(buy(true), ' (return)')
+                const result = ec.resource.script("component://mr-marble/template/shipment/ShipmentPrinting.js").buy(context)
+                for (const message of result.messages) ec.message.addMessage(message)
+                for (const row of result.results)
+                    ec.message.addMessage(row.itemId + (row.jobId ? " submitted as " + row.jobId : " · Check the print queue before retrying"))
             ]]></script>
-            <!-- print as Pack Completed did: to the default network printer, and locally (QZ) on the pack screen's next render -->
-            <if condition="labeledCount &amp;&amp; !ec.message.hasError()">
-                <if condition="networkPrinterId">
-                    <service-call name="mantle.shipment.ShipmentServices.print#ShipmentLabels" ignore-error="true" transaction="force-new"
-                            in-map="{shipmentId:shipmentId, networkPrinterId:networkPrinterId, returnLabels:returnLabels == 'Y'}"/>
-                </if>
-                <script>ec.web.sessionAttributes['qzPackShipment' + shipmentId] = 'true'</script>
-            </if>
         </actions>
         <default-response url=".."/><error-response url=".."/>
     </transition>
 
     <actions>
-        <service-call name="mantle.shipment.WarehouseTaskServices.get#ShipmentRates" out-map="rates" in-map="{shipmentId:shipmentId}"
-                transaction="force-new" ignore-error="true"/>
-        <set field="rateRows" from="Array.from(rates?.rateRows || [])"/>
-        <set field="providerErrors" from="Array.from(rates?.providerErrors || [])"/>
-        <set field="labelKey" from="'label-' + ec.user.randomString(24)"/>
-        <!-- the store's return labels default and the user's default printer, as Pack Completed had them -->
-        <entity-find entity-name="mantle.product.store.ProductStoreSettingLookup" list="retLabelSettings" distinct="true">
-            <date-filter/><econdition field-name="shipmentId"/>
-            <econdition field-name="settingTypeEnumId" value="PsstGetReturnLabels"/>
-            <select-field field-name="settingValue"/>
-        </entity-find>
-        <set field="defaultGetReturnLabels" from="retLabelSettings.some(row =&gt; row.settingValue == 'true') ? 'Y' : null"/>
-        <set field="defaultNetworkPrinterId" from="ec.user.getPreference('Shipment.networkPrinterId.default')"/>
+        <if condition="sri.getRenderMode() != 'qvue'">
+            <set field="printing" from="ec.resource.script('component://mr-marble/template/shipment/ShipmentPrinting.js').options(shipmentId, false)"/>
+            <set field="rates" from="printing.rates"/>
+            <set field="rateRows" from="Array.from(rates?.rateRows || [])"/>
+            <set field="providerErrors" from="Array.from(rates?.providerErrors || [])"/>
+            <set field="labelKey" from="printing.labelKey"/>
+            <set field="defaultGetReturnLabels" from="printing.returnLabels ? 'Y' : null"/>
+            <set field="selectedPrinter" from="printing.printers.find(p => p.value == printing.destination)"/>
+        </if>
     </actions>
     <widgets>
-        <label text="Buy prints the labels to your default network printer${defaultNetworkPrinterId ? '' : ' (none set)'} and on this screen (QZ print)${defaultGetReturnLabels ? ', with return labels as the store asks' : ''}." type="p"/>
+        <render-mode>
+            <text type="qvue" location="component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackSummary/ShipmentRates.qvue" template="false"/>
+            <text type="tui"><![CDATA[[]]]></text>
+        </render-mode>
+        <label text="Buy${defaultGetReturnLabels ? ' with return labels' : ''}. Destination: ${selectedPrinter?.label || 'No automatic printing'}." type="p"/>
         <label text="${rates?.packageCount ?? 0} package(s), ${rates?.weighedCount ?? 0} weighed, ${rates?.totalWeight ?? 0} in all" type="p"/>
         <section-iterate name="ProviderErrors" list="providerErrors" entry="providerError"><widgets>
             <label text="${providerError.provider}: ${providerError.reasonCode} ${providerError.message || ''}" type="p" style="text-warning"/>
@@ -91,7 +78,11 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="buy"><default-field title="">
                 <link url="buyLabels" text="Buy" condition="canLabel" parameter-map="{shipmentId:shipmentId, operationKey:labelKey + ':' + (shippingGatewayConfigId || '') + ':' + (carrierPartyId || '') + ':' + (shipmentMethodEnumId || ''),
                     carrierPartyId:carrierPartyId, shipmentMethodEnumId:shipmentMethodEnumId, shippingGatewayConfigId:shippingGatewayConfigId,
-                    returnLabels:defaultGetReturnLabels, networkPrinterId:defaultNetworkPrinterId}"/>
+                    returnLabels:defaultGetReturnLabels, destination:selectedPrinter?.value || 'none'}"/>
+                <link url="buyLabels" text="Buy without printing" condition="canLabel &amp;&amp; selectedPrinter"
+                    parameter-map="{shipmentId:shipmentId, operationKey:labelKey + ':' + (shippingGatewayConfigId || '') + ':' + (carrierPartyId || '') + ':' + (shipmentMethodEnumId || ''),
+                    carrierPartyId:carrierPartyId, shipmentMethodEnumId:shipmentMethodEnumId, shippingGatewayConfigId:shippingGatewayConfigId,
+                    returnLabels:defaultGetReturnLabels, destination:'none'}"/>
             </default-field></field>
         </form-list>
         <label text="No rates: record the tracking code by hand (Tracking)." condition="!rateRows.length" type="p"/>

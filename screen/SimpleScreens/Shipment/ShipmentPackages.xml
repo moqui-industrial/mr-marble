@@ -91,14 +91,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <order-by field-name="description"/></entity-find>
         </if>
 
-        <!-- only local print (after Pack Completed dialog) if ('qzPackShipment' + shipmentId) session attribute is true, then set to false to avoid printing again -->
-        <set field="localPrintAllLabels" from="false"/>
-        <if condition="ec.web.sessionAttributes['qzPackShipment' + shipmentId] === 'true'">
-            <set field="localPrintAllLabels" from="true"/>
-            <script>ec.web.sessionAttributes['qzPackShipment' + shipmentId] = 'false'</script>
-        </if>
-
-        <set field="getShipmentLabelPath" from="sri.buildUrl('getShipmentLabel').path"/>
         <!-- the operation key of this render's package delivery forms -->
         <set field="deliveryKey" from="'delivery-' + ec.user.randomString(24)"/>
 
@@ -152,28 +144,13 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                 </widgets></section>
-                <!-- TODO qvt -->
-                <section name="QzPrintLabelsSection" condition="hasAnyLabels || hasAnyReturnLabels"><widgets><render-mode><text type="vuet"><![CDATA[
-                    <m-script>
-                        qzPrintAllLabels = function() {
-                            if (!moqui.webrootVue.qzVue || !moqui.printUrlLabel) { return };
-                            moqui.printUrlLabel([
-                            <#list packageRouteSegList! as packageRouteSeg>
-                                <#if packageRouteSeg.labelUrl?has_content && !packageRouteSeg.gatewayRefundStatus?has_content>'${getShipmentLabelPath}?shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}',</#if>
-                                <#if packageRouteSeg.returnLabelUrl?has_content>'${getShipmentLabelPath}?retLabel=true&shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}',</#if>
-                            </#list>
-                            ]);
-                            moqui.printUrlMain([
-                            <#list packageRouteSegList! as packageRouteSeg>
-                                <#if packageRouteSeg.internationalInvoiceUrl?has_content>'${getShipmentLabelPath}?intlInvoiceLabel=true&shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}',</#if>
-                                <#if packageRouteSeg.returnIntlInvoiceUrl?has_content>'${getShipmentLabelPath}?retLabel=true&intlInvoiceLabel=true&shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}',</#if>
-                            </#list>
-                            ]);
-                        }
-                        <#if localPrintAllLabels! == true>qzPrintAllLabels();</#if>
-                    </m-script>
-                    <button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="qzPrintAllLabels();"><i class="fa fa-print"></i> All Labels</button>
-                ]]></text></render-mode></widgets></section>
+                <section name="DesktopPrintLabelsSection" condition="hasAnyLabels || hasAnyReturnLabels"><widgets>
+                    <render-mode><text type="qvt" template="true"><![CDATA[
+                        <m-dynamic-dialog v-if="window.moquiDesktop?.printing" id="PrintFiles"
+                            button-text="Print files" button-icon="print" title="Print shipping files" width="760"
+                            url="/apps/marble/Shipping/PackShipment/PackSummary/ShipmentRates?reprint=Y&amp;shipmentId=${encodeURIComponent(shipmentId)}"></m-dynamic-dialog>
+                    ]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
+                </widgets></section>
 
                 <link url="createShipmentAutoPackages" text="Auto Packages" condition="shippingGatewayConfig?.getAutoPackageInfoName"
                     parameter-map="{resetExisting:true}" confirmation="Remove existing packages and create new based on auto-package data?"/>
@@ -296,31 +273,26 @@ along with this software (see the LICENSE.md file). If not, see
                         <link url="getShipmentLabel" text="Label" target-window="_blank" btn-type="info" icon="fa fa-download"
                                 condition="hasLabel &amp;&amp; packageRouteSeg?.labelImage"
                                 parameter-map="{shipmentId:shipmentId, shipmentPackageSeqId:packageRouteSeg.shipmentPackageSeqId, shipmentRouteSegmentSeqId:packageRouteSeg.shipmentRouteSegmentSeqId}"/>
-                        <!-- TODO qvt -->
-                        <section name="QzPrintLabelSection" condition="hasLabel &amp;&amp; (packageRouteSeg?.labelUrl || packageRouteSeg?.labelImage)"><widgets><render-mode>
-                            <text type="vuet"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlLabel('${getShipmentLabelPath}?shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}')"><i class="fa fa-print"></i> Label</button>]]></text></render-mode></widgets></section>
 
                         <link url="${packageRouteSeg.internationalInvoiceUrl}" text="Com. Invoice" url-type="plain" target-window="_blank"
                                 btn-type="info" icon="fa fa-download" condition="packageRouteSeg?.internationalInvoiceUrl"/>
-                        <!-- TODO qvt -->
-                        <section name="QzPrintIntlInvcSection" condition="packageRouteSeg?.internationalInvoiceUrl || packageRouteSeg?.internationalInvoice"><widgets><render-mode>
-                            <text type="vuet"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('${getShipmentLabelPath}?intlInvoiceLabel=true&shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}')"><i class="fa fa-print"></i> Com. Invoice</button>]]></text></render-mode></widgets></section>
 
                         <link url="${packageRouteSeg.returnLabelUrl}" text="Ret Label" url-type="plain" target-window="_blank"
                                 btn-type="info" icon="fa fa-download" condition="packageRouteSeg?.returnLabelUrl"/>
                         <link url="getShipmentLabel" text="Ret Label" target-window="_blank" btn-type="info" icon="fa fa-download"
                                 condition="packageRouteSeg?.returnLabelImage"
                                 parameter-map="{retLabel:'true', shipmentId:shipmentId, shipmentPackageSeqId:packageRouteSeg.shipmentPackageSeqId, shipmentRouteSegmentSeqId:packageRouteSeg.shipmentRouteSegmentSeqId}"/>
-                        <!-- TODO qvt -->
-                        <section name="QzPrintRetLabelSection" condition="packageRouteSeg?.returnLabelUrl || packageRouteSeg?.returnLabelImage"><widgets><render-mode>
-                            <text type="vuet"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlLabel('${getShipmentLabelPath}?retLabel=true&shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}')"><i class="fa fa-print"></i> Ret Lbl</button>]]></text></render-mode></widgets></section>
 
                         <link url="${packageRouteSeg.returnIntlInvoiceUrl}" text="Ret Com Invc" url-type="plain" target-window="_blank"
                                 btn-type="info" icon="fa fa-download" condition="packageRouteSeg?.returnIntlInvoiceUrl"/>
-                        <!-- TODO qvt -->
-                        <section name="QzPrintRetIntlInvcSection" condition="packageRouteSeg?.returnIntlInvoiceUrl"><widgets><render-mode>
-                            <text type="vuet"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('${getShipmentLabelPath}?retLabel=true&intlInvoiceLabel=true&shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}')"><i class="fa fa-print"></i> Ret Com Invc</button>]]></text></render-mode></widgets></section>
 
+                        <section name="DesktopPackagePrintSection" condition="hasLabel || hasReturnLabel"><widgets>
+                            <render-mode><text type="qvt" template="true"><![CDATA[
+                                <m-dynamic-dialog v-if="window.moquiDesktop?.printing" id="PrintFiles${shipmentPackage.shipmentPackageSeqId}"
+                                    button-text="Print files" button-icon="print" title="Print shipping files" width="760"
+                                    url="/apps/marble/Shipping/PackShipment/PackSummary/ShipmentRates?reprint=Y&amp;shipmentId=${encodeURIComponent(shipmentId)}&amp;packageId=${encodeURIComponent(shipmentPackage.shipmentPackageSeqId)}"></m-dynamic-dialog>
+                            ]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
+                        </widgets></section>
                         <container-dialog id="PrintLabelDialog" button-text="Net Print" type="success"
                                 condition="(hasLabel || hasReturnLabel) &amp;&amp; (packageRouteSeg?.labelUrl || packageRouteSeg?.labelImage != null || packageRouteSeg?.returnLabelUrl || packageRouteSeg?.returnLabelImage != null) &amp;&amp; (networkPrinterList?.length > 0)">
                             <form-single name="PrintShipmentLabel" transition="printShipmentLabels">

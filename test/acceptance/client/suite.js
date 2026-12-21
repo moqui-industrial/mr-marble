@@ -17,13 +17,14 @@ suite(
         "OrderHoldWalk",
         "OrderHoldTerminal",
         "OrderChangeWalk",
-        "OrderChangeTerminal"
+        "OrderChangeTerminal",
+        "ShipmentPrintRouting"
     ],
     {
         // the SSH listener for the terminal walks (agent-apps), on a free port
         server: {
             components: ["mr-mantle", "mr-marble"],
-            specs: ["SimpleScreensRender", "ClientAccess", "MoneyWalkData", "ReceivePurchaseWalk", "OrderLeadTaskFixtures"],
+            specs: ["SimpleScreensRender", "ClientAccess", "MoneyWalkData", "ReceivePurchaseWalk", "OrderLeadTaskFixtures", "ShipmentPrintData"],
             properties: {moqui_conf__ssh_server__enabled: "true"}
         }
     }

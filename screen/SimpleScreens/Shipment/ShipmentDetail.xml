@@ -201,6 +201,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="getPackageWeight" location="component://mr-marble/template/shipment/ShipmentTransitions.xml"/>
     <transition-include name="getShippingOptions" location="component://mr-marble/template/shipment/ShipmentTransitions.xml"/>
+    <transition-include name="printFile" location="component://mr-marble/template/shipment/ShipmentTransitions.xml"/>
     <transition-include name="getShipmentLabel" location="component://mr-marble/template/shipment/ShipmentTransitions.xml"/>
 
     <!-- One message of this shipment's, as its list finds them, never any message by its id (any message's body, a
@@ -529,14 +530,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <order-by field-name="description"/></entity-find>
         </if>
 
-        <!-- only local print (after Pack Completed dialog) if ('qzPackShipment' + shipmentId) session attribute is true, then set to false to avoid printing again -->
-        <set field="localPrintAllLabels" from="false"/>
-        <if condition="ec.web.sessionAttributes['qzPackShipment' + shipmentId] === 'true'">
-            <set field="localPrintAllLabels" from="true"/>
-            <script>ec.web.sessionAttributes['qzPackShipment' + shipmentId] = 'false'</script>
-        </if>
-
-        <set field="getShipmentLabelPath" from="sri.buildUrl('getShipmentLabel').path"/>
 
         <set field="defaultNetworkPrinterId" from="ec.user.getPreference('Shipment.networkPrinterId.default')"/>
         <!-- get network printers list now so if empty don't display network print options -->
@@ -592,22 +585,25 @@ along with this software (see the LICENSE.md file). If not, see
         </container>
         <container id="ShipmentDocumentActions" style="m-action-row">
             <section name="OutgoingTransferSection" condition="isOutgoing || isTransfer"><widgets>
-                <!-- the downloads first, then the qz print buttons (browser only): an empty tui text between links breaks the terminal's line of links -->
+                <!-- the downloads first, then the desktop print buttons: an empty tui text between links breaks the terminal's line of links -->
                 <link url="ShipmentPick.pdf" text="Pick" icon="fa fa-download" shortcut="p" style="${['ShipScheduled', 'ShipPicked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
                 <link url="ShipmentPack.pdf" text="Pack" icon="fa fa-download" style="${['ShipShipped', 'ShipPacked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
                 <link url="ShipmentByPackage.pdf" text="Package##Shipment" icon="fa fa-download" style="${['ShipScheduled', 'ShipPicked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
                 <link url="ShipmentInsert.pdf" text="Insert" icon="fa fa-download" style="${['ShipShipped', 'ShipPacked'].includes(shipment.statusId) ? 'btn-info' : ''}"/>
-                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentPick?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Pick</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
-                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentPack?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Pack</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
-                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentByPackage?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Package</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
-                <render-mode><text type="vuet,qvt"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentInsert?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Insert</button>]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
+                <render-mode><text type="qvt" template="true"><![CDATA[
+                    <template v-if="window.moquiDesktop?.printing">
+                        <q-btn v-for="doc in ['Pick', 'Pack', 'ByPackage', 'Insert']" :key="doc" dense flat no-caps icon="print"
+                            :label="moqui.t(doc === 'ByPackage' ? 'Package' : doc)" data-shipment="${shipmentId}"
+                            @click="(id => moqui.loadScript('/ssstatic/lib/ShipmentPrint.js').then(() => moqui.shipmentPrint.document(id, doc)))($event.currentTarget.dataset.shipment)"></q-btn>
+                    </template>
+                ]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
             </widgets></section>
             <link url="requestShipmentLabels" text="Get Labels" condition="isIncoming &amp;&amp; shipment.statusId == 'ShipScheduled' &amp;&amp; shippingGatewayConfigId &amp;&amp; !hasAllLabels"/>
             <section-include name="RequestLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
             <section-include name="ReturnLabelsSection" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
             <link url="trackShipmentLabels" text="Track Labels" condition="isIncoming &amp;&amp; shippingGatewayConfigId &amp;&amp; hasAnyLabels"/>
             <section-include name="PrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
-            <section-include name="QzPrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
+            <section-include name="DesktopPrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
         </container>
         <container id="ShipmentOtherActions" style="m-action-row">
             <link url="packShipmentScreen" text="Pack Screen" shortcut="b" condition="isOutgoing || isTransfer"/>

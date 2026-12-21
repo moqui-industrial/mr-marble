@@ -1,0 +1,162 @@
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<template>
+    <div class="q-gutter-y-sm">
+        <q-linear-progress v-if="busy" indeterminate/>
+        <div v-if="error" role="alert" class="text-negative">{{error}}</div>
+        <template v-if="info && !reprint && !purchased">
+            <div class="row items-center q-gutter-sm">
+                <q-select class="col" outlined dense emit-value map-options v-model="destination" :options="destinations"
+                    :label="t('Print after purchase')" :disable="busy"/>
+                <q-btn v-if="desktop" flat no-caps icon="settings" :label="t('Printers')" @click="configure" :disable="busy"/>
+                <q-btn v-if="desktop && destination !== preferred" flat no-caps :label="t('Make default here')"
+                    @click="remember" :disable="busy || !available"/>
+            </div>
+            <div v-if="!available" class="text-warning" role="alert">{{t('Select an available destination or choose no automatic printing.')}}</div>
+            <div class="text-caption">
+                {{info.rates.weighedCount}} / {{info.rates.packageCount}} {{t('packages weighed')}}
+                · {{info.rates.totalWeight}} {{info.rates.weightUomId}}
+                <span v-if="info.returnLabels"> · {{t('Includes return labels')}}</span>
+            </div>
+            <div v-for="problem in info.rates.providerErrors" :key="problem.provider" class="text-warning">{{problem.provider}} · {{problem.message}}</div>
+            <div v-if="!info.rates.rateRows.length">{{t('No rates. Record tracking by hand.')}}</div>
+            <q-list separator>
+                <q-item v-for="(rate,i) in info.rates.rateRows" :key="i">
+                    <q-item-section>
+                        <q-item-label>{{rate.carrierName}} · {{rate.methodName || rate.serviceName || rate.shipmentMethodEnumId}}</q-item-label>
+                        <q-item-label caption>{{rate.gatewayName || rate.rateSource}} {{rate.testMode ? t('(test)') : ''}}
+                            {{rate.chosen ? t('(chosen)') : ''}} <span v-if="rate.days"> · {{rate.days}} {{t('days')}}</span>
+                        </q-item-label>
+                    </q-item-section>
+                    <q-item-section side>{{rate.shippingTotal}} {{rate.currency}}</q-item-section>
+                    <q-item-section side v-if="rate.canLabel">
+                        <q-btn dense unelevated color="primary" no-caps :label="t('Buy')" :disable="busy || !available" @click="buy(rate)"/>
+                    </q-item-section>
+                </q-item>
+            </q-list>
+        </template>
+        <div aria-live="polite">
+            <div v-for="(message,i) in messages" :key="i">{{message}}</div>
+            <div v-if="reprint && info && !items.length">{{t('No current files to print.')}}</div>
+            <q-list separator v-if="items.length">
+                <q-item v-for="item in items" :key="item.itemId">
+                    <q-item-section>
+                        <q-item-label>{{caption(item)}}</q-item-label>
+                        <q-item-label caption v-if="results[item.itemId]">{{describe(results[item.itemId])}}</q-item-label>
+                    </q-item-section>
+                    <q-item-section side>
+                        <q-btn flat dense icon="download" type="a" :href="fileUrl(item)" :aria-label="t('Download') + ' ' + caption(item)"/>
+                    </q-item-section>
+                    <q-item-section side v-if="desktop">
+                        <q-btn flat dense no-caps icon="print" :label="t('Print again')" :disable="busy" @click="send([item], false)"/>
+                    </q-item-section>
+                </q-item>
+            </q-list>
+        </div>
+        <div class="row justify-end q-gutter-sm" v-if="purchased || reprint">
+            <q-btn v-if="desktop && items.length > 1" no-caps outline :disable="busy" :label="t('Print all files')" @click="send(items, false)"/>
+            <q-btn no-caps color="primary" :disable="busy" :label="t('Done')" @click="done"/>
+        </div>
+    </div>
+</template>
+<script>
+module.exports = {
+    inject: {mScreen: {default: null}},
+    data() {
+        return {busy: true, info: null, desktop: null, destination: "none", purchased: false,
+            items: [], results: {}, messages: [], error: ""}
+    },
+    computed: {
+        params() { return this.mScreen?.parameters || this.$root.currentParameters },
+        path() { return this.mScreen?.path || this.$root.basePath + "/" + this.$root.currentPathList.join("/") },
+        reprint() { return this.params.reprint === "Y" },
+        preferred() { return this.desktop?.destination || this.info?.destination || "none" },
+        destinations() {
+            const rows = [{value: "none", label: this.t("No automatic printing")}]
+            if (this.desktop?.automatic && this.desktop.label)
+                rows.push({value: "desktop", label: this.t("This workstation") + " · " + this.desktop.label})
+            return rows.concat(this.info?.printers || [])
+        },
+        available() { return this.destinations.some(row => row.value === this.destination) }
+    },
+    async mounted() {
+        try {
+            await moqui.loadScript("/ssstatic/lib/ShipmentPrint.js")
+            const params = {shipmentId: this.params.shipmentId, reprint: this.reprint ? "Y" : "N"}
+            this.info = (await moqui.request(this.path + "/options", {params})).json
+            if (this.reprint) this.items = this.info.items.filter(item => !this.params.packageId || item.shipmentPackageSeqId === this.params.packageId)
+            if (window.moquiDesktop?.printing) this.desktop = await window.moquiDesktop.printing.settings()
+            this.destination = this.preferred
+        } catch (error) { this.error = error.message || error.json?.errors || this.t("Could not load printing options.") }
+        finally { this.busy = false }
+    },
+    methods: {
+        t(text) { return moqui.t(text) },
+        caption(item) {
+            return this.t("Package") + " " + item.shipmentPackageSeqId + " · " +
+                (item.direction === "return" ? this.t("Return") : this.t("Outgoing")) + " · " +
+                (item.role === "main" ? this.t("Invoice") : this.t("Label"))
+        },
+        fileUrl(item) { return moqui.shipmentPrint.fileUrl(item) },
+        describe(result) { return moqui.shipmentPrint.describe(result) },
+        async configure() {
+            try {
+                this.desktop = await window.moquiDesktop.printing.configure()
+                this.destination = this.preferred
+            } catch (error) { this.error = error.message }
+        },
+        async remember() {
+            try { this.desktop = await window.moquiDesktop.printing.setDestination(this.destination) }
+            catch (error) { this.error = error.message }
+        },
+        async buy(rate) {
+            if (this.busy || !this.available || this.purchased) return
+            const {carrierPartyId, shipmentMethodEnumId, shippingGatewayConfigId} = rate
+            const destination = this.destination
+            const params = {
+                shipmentId: this.params.shipmentId, carrierPartyId, shipmentMethodEnumId, shippingGatewayConfigId,
+                returnLabels: this.info.returnLabels ? "Y" : "N", destination,
+                operationKey: [this.info.labelKey, shippingGatewayConfigId, carrierPartyId, shipmentMethodEnumId].join(":")
+            }
+            this.busy = true
+            this.error = ""
+            try {
+                const {json} = await moqui.request(this.path + "/buyAndPrint", {method: "POST", params})
+                if (!json || json.destination !== destination) throw new Error()
+                this.purchased = true
+                this.messages = json.messages
+                this.items = json.items
+                for (const row of json.results) this.results[row.itemId] = row
+                if (destination === "desktop") await this.send(this.items, true)
+            } catch (error) {
+                this.purchased = true
+                this.error = error.json?.errors || this.t("Purchase or submission uncertain. Check package labels and the queue before retrying.")
+            } finally {
+                this.destination = this.preferred
+                this.busy = false
+            }
+        },
+        async send(items, automatic) {
+            this.busy = true
+            try {
+                for (const item of items) this.results[item.itemId] = await moqui.shipmentPrint.submit(item, automatic)
+            } finally { this.busy = false }
+        },
+        done() {
+            if (this.mScreen?.containerId) this.$root.hideContainer(this.mScreen.containerId)
+            if (this.purchased) this.$root.reloadSubscreens()
+        }
+    }
+}
+</script>
