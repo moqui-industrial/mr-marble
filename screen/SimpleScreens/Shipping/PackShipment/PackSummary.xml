@@ -130,14 +130,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="packagesComplete" from="false"/><break/></if>
         </iterate>
 
-        <!-- only local print (after Pack Completed dialog) if ('qzPackShipment' + shipmentId) session attribute is true, then set to false to avoid printing again -->
-        <set field="localPrintAllLabels" from="false"/>
-        <if condition="ec.web.sessionAttributes['qzPackShipment' + shipmentId] === 'true'">
-            <set field="localPrintAllLabels" from="true"/>
-            <script>ec.web.sessionAttributes['qzPackShipment' + shipmentId] = 'false'</script>
-        </if>
-
-        <set field="getShipmentLabelPath" from="sri.buildUrl('getShipmentLabel').path"/>
 
         <set field="defaultNetworkPrinterId" from="ec.user.getPreference('Shipment.networkPrinterId.default')"/>
         <!-- get network printers list now so if empty don't display network print options -->
@@ -176,8 +168,10 @@ along with this software (see the LICENSE.md file). If not, see
 
                 <!-- <link url="ShipmentByPackage.pdf" text="Package PDF" style="${shipment.statusId in ['ShipScheduled', 'ShipPicked'] ? 'btn-info' : ''}"/> -->
                 <link url="ShipmentInsert.pdf" text="Insert" style="${['ShipShipped', 'ShipPacked'].includes(shipment.statusId) ? 'btn-info' : ''}" icon="fa fa-download"/>
-                <!-- TODO qvt -->
-                <render-mode><text type="vuet"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlMain('/fop/apps/${appRoot}/Shipment/ShipmentInsert?shipmentId=${shipmentId}')"><i class="fa fa-print"></i> Insert</button>]]></text></render-mode>
+                <render-mode><text type="qvt" template="true"><![CDATA[
+                    <q-btn v-if="window.moquiDesktop?.printing" dense flat no-caps icon="print" label="Insert" data-shipment="${shipmentId}"
+                        @click="(id => moqui.loadScript('/ssstatic/lib/ShipmentPrint.js').then(() => moqui.shipmentPrint.document(id, 'Insert')))($event.currentTarget.dataset.shipment)"></q-btn>
+                ]]></text><text type="tui"><![CDATA[[]]]></text></render-mode>
 
                 <!-- Complete Pack (C), Rates & Labels (L) and Refund Labels through Warehouse; Mantle names what blocks a pack -->
                 <section-include name="PackActionsSection" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
@@ -194,28 +188,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Submit"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-                <!-- TODO qvt -->
-                <section name="QzPrintLabelsSection" condition="hasAnyLabels || hasAnyReturnLabels"><widgets><render-mode><text type="vuet"><![CDATA[
-                    <m-script>
-                        qzPrintAllLabels = function() {
-                            if (!moqui.webrootVue.qzVue || !moqui.printUrlLabel) { return };
-                            moqui.printUrlLabel([
-                            <#list packageRouteSegList! as packageRouteSeg>
-                                <#if packageRouteSeg.labelUrl?has_content && !packageRouteSeg.gatewayRefundStatus?has_content>'${getShipmentLabelPath}?shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}',</#if>
-                                <#if packageRouteSeg.returnLabelUrl?has_content>'${getShipmentLabelPath}?retLabel=true&shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}',</#if>
-                            </#list>
-                            ]);
-                            moqui.printUrlMain([
-                            <#list packageRouteSegList! as packageRouteSeg>
-                                <#if packageRouteSeg.internationalInvoiceUrl?has_content>'${getShipmentLabelPath}?intlInvoiceLabel=true&shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}',</#if>
-                                <#if packageRouteSeg.returnIntlInvoiceUrl?has_content>'${getShipmentLabelPath}?retLabel=true&intlInvoiceLabel=true&shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}',</#if>
-                            </#list>
-                            ]);
-                        }
-                        <#if localPrintAllLabels! == true>qzPrintAllLabels();</#if>
-                    </m-script>
-                    <button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="qzPrintAllLabels();"><i class="fa fa-print"></i> All Labels</button>
-                ]]></text></render-mode></widgets></section>
+                <section-include name="DesktopPrintLabelsSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
 
                 <section-include name="ShipActionsSection" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
             </box-toolbar><box-body>

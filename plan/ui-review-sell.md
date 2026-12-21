@@ -12,7 +12,7 @@ invoices, payments and the accounting reports Order mounts, [Setup](ui-review-se
 and [Shell](ui-review-shell.md) the codes, keys, quick create and BOSS's panels on these records.
 
 - **Actors.** `marble.sell` (`MarbleErpSell`); the fixture users `odw.sell` and `odw.approver` (two Sell users of
-  Ziziwork Retail, for the hold and change walks: the proposer may not approve their own proposal); `marble.full`, the one
+  Biziwork Retail, for the hold and change walks: the proposer may not approve their own proposal); `marble.full`, the one
   demo user who both opens these screens and holds `SALES_CONFIGURE`, `CREDIT_HOLD_RELEASE`, `CONTACT_ADMIN`,
   `STOCK_POLICY_MANAGE` (Stock and Setup hold some of them but open none of Sell's screens); `marble.money`, which opens
   the Return screens and settles returns (MNY-05); `marble.buy` for the side refusals (a customer return's actions, Sell's
@@ -20,10 +20,10 @@ and [Shell](ui-review-shell.md) the codes, keys, quick create and BOSS's panels 
 - **Records.** From [OrderLeadTaskFixtures](../test/acceptance/OrderLeadTaskFixtures.spec.js): `ODW_HOLD_SO` and
   `ODW_EDIT_SO` (placed sales), `ODW_CHANGE_SO` (approved sale), products `ODW_SERVICE` and `ODW_SERVICE_ADD`, and the
   terminal walks' own `ODW_TUI_HOLD_SO`, `ODW_TUI_EDIT_SO`, `ODW_TUI_CHANGE_SO`. A walk run on the review server first changes
-  them: then use the terminal walks' orders or prepare new ones. From the Mantle flows: sales order 55500 (Ziziwork Retail
+  them: then use the terminal walks' orders or prepare new ones. From the Mantle flows: sales order 55500 (Biziwork Retail
   Store to Joe Public, shipped and invoiced) and return 55700 against it. From Mantle's demo data: customer `CustJqp` (Joe
-  Public), store `POPC_DEFAULT` (Ziziwork Retail Store) with promotions `PopcBuyGet` (codes `TEST1`, `TEST2`) and
-  `PopcNewCustomer`, product `DEMO_1_1`, warehouse `ZIRET_WH`. From mr-boss's demo data: Ziziwork Industries' accounting
+  Public), store `POPC_DEFAULT` (Biziwork Retail Store) with promotions `PopcBuyGet` (codes `TEST1`, `TEST2`) and
+  `PopcNewCustomer`, product `DEMO_1_1`, warehouse `ZIRET_WH`. From mr-boss's demo data: Biziwork Industries' accounting
   preference with commercial revisions on, which Retail inherits, and Retail's two quote rules (`BOSS_SAL_APR_RETAIL_DISCOUNT`,
   a discount of 5 % or more, and `BOSS_SAL_APR_RETAIL_FREE`, a free line; each decided by a `BOSS_SALES_APPROVE` member
   other than the quote's author). Activities that change state say what to prepare.
@@ -38,7 +38,7 @@ and [Shell](ui-review-shell.md) the codes, keys, quick create and BOSS's panels 
 ### SEL-01 — Work the order queues and act on a selection
 
 - **Start.** `marble.sell`, no active organization; orders in several states (the fixture orders, 55500, and two
-  disposable placed sales of Ziziwork Retail to Joe Public if the queues are thin).
+  disposable placed sales of Biziwork Retail to Joe Public if the queues are thin).
 - **Actions.** `g o` opens Find Order on sales orders, Sell's default. Read the queues and counts: To approve, Held, To
   ship, To invoice, Drafts, Recurring, Quote drafts, Quotes out; open each. Use the quick filter with an order id, the
   customer's reference and a party name. Select two placed orders and Approve; select them again and Hold (type and
@@ -100,7 +100,7 @@ and [Shell](ui-review-shell.md) the codes, keys, quick create and BOSS's panels 
 
 ### SEL-05 — Approve an order under the approval rules
 
-- **Start.** `marble.full` for Ziziwork Retail; `marble.sell`; a disposable placed sale of Retail to Joe Public that the
+- **Start.** `marble.full` for Biziwork Retail; `marble.sell`; a disposable placed sale of Retail to Joe Public that the
   rule will catch. The rule changes every Retail order's approval: run this alone and undo it after.
 - **Actions.** As `marble.full`, Order › Approval Rules (Retail's two BOSS quote rules are listed already): New rule (with its reason) and Settings (sales orders wait for a
   Sales approval). As `marble.sell`, open the order: the Approval box lists each rule, its approver and state; Approve `a`,
@@ -115,7 +115,7 @@ and [Shell](ui-review-shell.md) the codes, keys, quick create and BOSS's panels 
 ### SEL-06 — Quote a customer and turn the quote into an order
 
 - **Start.** `marble.sell`; Joe Public. Quotes issued at commercial revisions, which Send needs, are on for Retail by
-  inheritance from Ziziwork Industries (mr-boss's demo data). Keep lines at their calculated prices: a discount of 5 % or
+  inheritance from Biziwork Industries (mr-boss's demo data). Keep lines at their calculated prices: a discount of 5 % or
   more or a free line meets a BOSS quote rule that only a `BOSS_SALES_APPROVE` member who did not write the quote decides,
   and `marble.sell` is not one.
 - **Actions.** Find Order's New ▸ Quote. On Order Detail: the quote's band; lines on the entry row; Edit `E` (name, their
@@ -127,7 +127,7 @@ and [Shell](ui-review-shell.md) the codes, keys, quick create and BOSS's panels 
   stale line edit is refused; a quote shows none of an order's Hold, Close, Invoice, Quick items or Recurring, and the quote
   queues' selection has no Place or Close. A line discounted 5 % or more: the Approval box names the BOSS rule and Send
   waits for its approver. As `marble.full`, Retail's Settings › quotes issued at commercial revisions is refused
-  (`PREFERENCE_INHERITED`: it is Ziziwork Industries' preference); with revisions off, Send is not shown.
+  (`PREFERENCE_INHERITED`: it is Biziwork Industries' preference); with revisions off, Send is not shown.
 - **Keys.** `P`, `S`, `a`, `X`, `x`, `u`, `E`, `y`.
 - **Terminal.** A quote's Order Detail at 132 × 43 (its keys on the key line) and 80 × 24.
 
@@ -162,7 +162,7 @@ and [Shell](ui-review-shell.md) the codes, keys, quick create and BOSS's panels 
 
 ### SEL-09 — Set a customer's credit limit and release a credit hold
 
-- **Start.** `marble.full` and `marble.sell`; Joe Public with Ziziwork Retail.
+- **Start.** `marble.full` and `marble.sell`; Joe Public with Biziwork Retail.
 - **Actions.** As `marble.full`, Edit Customer `CustJqp`, organization Retail: Credit limit `T` to 1.00, When over "Hold
   the order" (the default), with a reason. As
   `marble.sell`, approve a disposable placed sale of Joe Public: it is held for credit; Edit Customer's band warns of it and
@@ -189,7 +189,7 @@ and [Shell](ui-review-shell.md) the codes, keys, quick create and BOSS's panels 
 
 ### SEL-11 — Draft, activate, renew and end a customer agreement
 
-- **Start.** `marble.sell` (`SALES_AGREEMENT_EDIT`), Joe Public, Ziziwork Retail.
+- **Start.** `marble.sell` (`SALES_AGREEMENT_EDIT`), Joe Public, Biziwork Retail.
 - **Actions.** Customer › Agreements for `CustJqp`: New Agreement (Sales). On Edit Agreement read To activate; Add party `H`
   (a signer), Add item `L` with its negotiated price, Add term `T`; Activate `a`; Renew `y` (a draft copy opens); Edit `E`;
   End `x` with a reason.
@@ -203,8 +203,8 @@ and [Shell](ui-review-shell.md) the codes, keys, quick create and BOSS's panels 
 ### SEL-12 — Take a return from a sale, authorize it and settle it
 
 - **Start.** `marble.sell`; order 55500 (return 55700 already claims some of its lines); `marble.money` to settle (MNY-05);
-  `marble.buy` for the side refusal. For the settlement branch, `john.doe` sets `returnSettlementRequired` Y on Ziziwork
-  Industries' accounting preference beforehand and restores it after: it changes every Ziziwork return (approval then only
+  `marble.buy` for the side refusal. For the settlement branch, `john.doe` sets `returnSettlementRequired` Y on Biziwork
+  Industries' accounting preference beforehand and restores it after: it changes every Biziwork return (approval then only
   makes the return shipment, and credit comes only from Settle).
 - **Actions.** Order Detail 55500 › Return…: each line's ordered, shipped, invoiced, on other returns and left; a quantity,
   reason and remedy per line; Request. On Edit Return: the lines on the page; Authorize `a` with a reason; RMA `p`; Email RMA
@@ -383,7 +383,7 @@ list.
 | Sales' recurrence list and subscriptions; a base's lines edited in Marble | Left ([impl-r3-sell](impl-r3-sell.md)) |
 | Agreement templates, print, connections and history | Left |
 | Quote templates, requests for quote, a quote's own address, the issues' history | Left ([impl-r2-tierb](impl-r2-tierb.md)) |
-| A quote's Send needs the seller's commercial revisions on; `SALES_CONFIGURE` Full's alone | Decided; kept. Retail inherits the setting from Ziziwork Industries, so its own Settings refuse it (SEL-06) |
+| A quote's Send needs the seller's commercial revisions on; `SALES_CONFIGURE` Full's alone | Decided; kept. Retail inherits the setting from Biziwork Industries, so its own Settings refuse it (SEL-06) |
 | A return's settlement needs a receivable or accounting read, so no Sell user settles, and Money, which may, cannot open Return | Built Dec 11: Money is granted the Return screens and settles there, customer and supplier returns alike (decided Dec 11; MNY-05); Sell keeps taking and authorizing returns. Mantle's legacy writes (create#Return, the item services, the return shipment) now take a person's call only from the return's side or a receiver of its facility, and the screens offer them to the side alone ([impl-d11-rest](impl-d11-rest.md)) |
 | The entry row's cursor after its own submit and the terminal reopening a dialog after a proposal is saved | Built by the framework since [impl-orders](impl-orders.md)' Left note (focus after a submit in both clients; `_openDialog` in an answer): SEL-02 and SEL-04 expect both. impl-orders' note and OrderChangeWalk's header comment are stale |
 | Approve's warning color on the status bar; `status-bar@confirm` typed boolean in the XSD | Left; framework ([impl-r2-adopt](impl-r2-adopt.md)) |

@@ -19,7 +19,7 @@ services, and a run without one stays legacy, its issues posting to COGS.
   `spec_rpw_stock` (an agent of `SPEC_RPW_ORG`, password `moqui`) to MarbleErpMake for the not-found branches, and
   remove the membership after.
 - **Records.** mr-boss's manufacturing demo, [24Manufacturing.xml](../../mr-boss/data/demo/24Manufacturing.xml), which
-  the instance loads: the released BOM `BOSS_MFG_BOM_PILOT` ("Line A pilot assembly" of DEMO_1_1 in Ziziwork Retail; one
+  the instance loads: the released BOM `BOSS_MFG_BOM_PILOT` ("Line A pilot assembly" of DEMO_1_1 in Biziwork Retail; one
   DEMO_SA_1, two DEMO_SA_2, four DEMO_RM_1 with 5% scrap, and a routing Marble does not show), the legacy run
   `BOSS_MFG_RUN_A` ("Demo assemblies", In Planning, on line `BOSS_MFG_LINE_A`) and the production order `BOSS_MFG_RUN_Q`
   (In Progress, with run lines and a quality gate); [44Warehouse.xml](../../mr-boss/data/demo/44Warehouse.xml)'s
@@ -38,7 +38,7 @@ services, and a run without one stays legacy, its issues posting to COGS.
 
 ### MAK-01 — Find, edit and release a BOM
 
-- **Start.** `marble.make`, Ziziwork Retail, `BOSS_MFG_BOM_PILOT`; for New BOM, a Retail product with no BOM, chosen in
+- **Start.** `marble.make`, Biziwork Retail, `BOSS_MFG_BOM_PILOT`; for New BOM, a Retail product with no BOM, chosen in
   the dialog (DEMO_3_1 is MAK-02's).
 - **Actions.** Manufacturing › BOMs: Find BOMs by organization and text; open the pilot BOM. Change the DEMO_RM_1 line's
   quantity with a reason; Remove the DEMO_SA_2 line with a reason; add a line in the entry row (product, quantity, unit,

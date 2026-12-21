@@ -88,7 +88,6 @@ along with this software (see the LICENSE.md file). If not, see
             <script>activePackageAndRouteSeg = Object.assign({}, activePackage, activePackageRouteSeg)</script>
         </if>
 
-        <set field="getShipmentLabelPath" from="sri.buildUrl('getShipmentLabel').path"/>
 
         <set field="defaultNetworkPrinterId" from="ec.user.getPreference('Shipment.networkPrinterId.default')"/>
         <!-- get network printers list now so if empty don't display network print options -->
@@ -205,19 +204,14 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="getShipmentLabel" text="Label" target-window="_blank" btn-type="info" icon="fa fa-download"
                         condition="hasLabel &amp;&amp; packageRouteSeg?.labelImage"
                         parameter-map="{shipmentId:shipmentId, shipmentPackageSeqId:packageRouteSeg.shipmentPackageSeqId, shipmentRouteSegmentSeqId:packageRouteSeg.shipmentRouteSegmentSeqId}"/>
-                <!-- TODO qvt -->
-                <section name="QzPrintLabelSection" condition="hasLabel &amp;&amp; (packageRouteSeg?.labelUrl || packageRouteSeg?.labelImage)"><widgets><render-mode>
-                    <text type="vuet"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlLabel('${getShipmentLabelPath}?shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}')"><i class="fa fa-print"></i> Label</button>]]></text></render-mode></widgets></section>
 
                 <link url="${packageRouteSeg.returnLabelUrl}" text="Ret Label" url-type="plain" target-window="_blank"
                         btn-type="info" icon="fa fa-download" condition="packageRouteSeg?.returnLabelUrl"/>
                 <link url="getShipmentLabel" text="Ret Label" target-window="_blank" btn-type="info" icon="fa fa-download"
                         condition="packageRouteSeg?.returnLabelImage"
                         parameter-map="{retLabel:'true', shipmentId:shipmentId, shipmentPackageSeqId:packageRouteSeg.shipmentPackageSeqId, shipmentRouteSegmentSeqId:packageRouteSeg.shipmentRouteSegmentSeqId}"/>
-                <!-- TODO qvt -->
-                <section name="QzPrintRetLabelSection" condition="packageRouteSeg?.returnLabelUrl || packageRouteSeg?.returnLabelImage"><widgets><render-mode>
-                    <text type="vuet"><![CDATA[<button v-if="$root.qzVue" class="btn btn-default btn-sm" onclick="moqui.printUrlLabel('${getShipmentLabelPath}?retLabel=true&shipmentId=${packageRouteSeg.shipmentId}&shipmentPackageSeqId=${packageRouteSeg.shipmentPackageSeqId}&shipmentRouteSegmentSeqId=${packageRouteSeg.shipmentRouteSegmentSeqId}')"><i class="fa fa-print"></i> Ret Lbl</button>]]></text></render-mode></widgets></section>
 
+                <section-include name="DesktopPackagePrintSection" location="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
                 <container-dialog id="PrintLabelDialog" button-text="Net Print" type="success"
                         condition="(hasLabel || hasReturnLabel) &amp;&amp; (packageRouteSeg?.labelUrl || packageRouteSeg?.labelImage != null || packageRouteSeg?.returnLabelUrl || packageRouteSeg?.returnLabelImage != null) &amp;&amp; (networkPrinterList?.length > 0)">
                     <form-single name="PrintShipmentLabel" transition="printShipmentLabels" pass-through-parameters="true">

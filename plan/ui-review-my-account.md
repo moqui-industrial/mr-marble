@@ -14,7 +14,7 @@ Messages, which mounts My Account's message screens. [Shell](ui-review-shell.md)
 the scheduled finds are also listed.
 
 - **Actors.** Every Marble group opens My Account (`MY_ACCOUNT`, allow). `joe.developer` and `bob.developer` (Mantle's
-  demo employees of Ziziwork Services, password `moqui`) are added to `MarbleErpWork` as `john.doe` before any claim is
+  demo employees of Biziwork Services, password `moqui`) are added to `MarbleErpWork` as `john.doe` before any claim is
   submitted, the same preparation as Work's (Bob needs `PEOPLE_REQUEST_APPROVE` when a claim routes to him). Joe is the
   actor with records: BOSS's projects assign him tasks and time on `IRON`, `ACME` and `SUPP`, and he reported
   `BOSS_DEMO_PREQ_TRIAGE`. Bob, his manager (`BOSS_DEMO_MGR_JD`), decides his claims. `marble.work` is the group member
@@ -93,7 +93,7 @@ the scheduled finds are also listed.
 ### MYA-06 — Claim expenses with receipts
 
 - **Start.** `joe.developer`; two receipt files (a PDF and an image).
-- **Actions.** Expense (Find Expense Invoice): New Expense Claim (Ziziwork Services, `SUPP`, a purpose). On its lines
+- **Actions.** Expense (Find Expense Invoice): New Expense Claim (Biziwork Services, `SUPP`, a purpose). On its lines
   (Edit Expense Invoice Items): Add Invoice Item with a receipt, a second line, then Attach on a line without one and
   Replace on another. Submit (`S`); Withdraw (`u`) while it waits; Submit again. Make and submit three more, B, C and D
   (A and B for WRK-12, C and D for MYA-08). After WRK-12 returns B, correct it and submit; read it refused.

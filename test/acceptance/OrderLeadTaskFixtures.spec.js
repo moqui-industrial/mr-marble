@@ -1,5 +1,5 @@
 // The fixtures of the order lead-task walks (MR-Upgrade §7 phase 3, "change an order" and "hold and release"; plan/impl-orders.md):
-// two Sell users and a Buy user of Ziziwork Retail (MarbleErpSell, MarbleErpBuy, each an agent of the organization, password
+// two Sell users and a Buy user of Biziwork Retail (MarbleErpSell, MarbleErpBuy, each an agent of the organization, password
 // moqui), a buyer who edits purchase orders and approves none (ODW_BUY_EDIT, MarbleErpBuy's grants without the approvals:
 // no group of Marble's is that, plan/ui-review-buy.md BUY-03), and the orders they work: a placed sale to hold, release and approve, a placed sale to change directly, an approved
 // sale to change by a proposal, and a placed purchase order to hold and release; the terminal walks have orders of their own. The rows are made only when missing, so the

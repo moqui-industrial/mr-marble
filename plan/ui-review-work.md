@@ -13,17 +13,17 @@ claims: MYA-06 makes four claims, WRK-12 decides two on Expense Claims and MYA-0
 
 - **Actor.** `marble.work` (`MarbleErpWork`): Work's screens; `TIMESHEET_APPROVE`, `TIME_ENTRY_RATE`,
   `ALLOCATION_APPROVE`, `MILESTONE_APPROVE`, `WORKING_HOURS_EDIT`, `PAYROLL_VIEW`, `PAYROLL_EDIT`, `RECEIVABLE_EDIT`;
-  `PROJECT_VIEW_ALL` and `PROJECT_MANAGE` over Ziziwork's organizations; `PEOPLE_SELF_SERVICE`, `PEOPLE_TEAM_VIEW`,
+  `PROJECT_VIEW_ALL` and `PROJECT_MANAGE` over Biziwork's organizations; `PEOPLE_SELF_SERVICE`, `PEOPLE_TEAM_VIEW`,
   `PEOPLE_REQUEST_APPROVE`; no Party grant ([groups](../data/ZmeMarbleErpSetupGroupsData.xml),
   [permissions](../data/ZmeMarbleErpSetupPermissionData.xml)).
 - **Other actors.** `marble.full` (every claim through `PEOPLE_EXPENSE_MANAGE`, Party). Prepare as `john.doe`, before any
-  claim is submitted: add Mantle's demo employees `joe.developer` and `bob.developer` (Ziziwork Services, password
+  claim is submitted: add Mantle's demo employees `joe.developer` and `bob.developer` (Biziwork Services, password
   `moqui`; BOSS's demo makes Bob Joe's manager, `BOSS_DEMO_MGR_JD`) to `MarbleErpWork`, so Bob holds
   `PEOPLE_REQUEST_APPROVE` when Joe's claims route to him (no approval rule covers them, so the step is the manager's). For
-  the refusals no demo group shows, prepare two users of Ziziwork Services: one in a group like WorkTierC's
+  the refusals no demo group shows, prepare two users of Biziwork Services: one in a group like WorkTierC's
   `SPEC_WT_TRIAGE_G` (`MarbleErpAll` always, no `PROJECT_MANAGE`, [WorkTierC](../test/WorkTierC.spec.js)), and one in a
   group with `SimpleScreensHumanRes` and `TIME_ENTRY_RATE` but no `PAYROLL_VIEW`.
-- **Records.** BOSS's demo projects of Ziziwork Services ([30Projects](../../mr-boss/data/demo/30Projects.xml),
+- **Records.** BOSS's demo projects of Biziwork Services ([30Projects](../../mr-boss/data/demo/30Projects.xml),
   [33ProjectTime](../../mr-boss/data/demo/33ProjectTime.xml), [34ProjectBilling](../../mr-boss/data/demo/34ProjectBilling.xml)):
   `IRON` (IronStone Projects, its tasks `IRON-1` to `IRON-14`, milestones, releases and sprints), `ACME` (Acme customer
   portal, client rates 135 then 150), `ACMEAPP`, `BLUTH`, `HIRE`, the template `TPLWEB` and `SUPP` (the support desk, with
@@ -176,7 +176,7 @@ claims: MYA-06 makes four claims, WRK-12 decides two on Expense Claims and MYA-0
 
 - **Start.** `marble.work`; `BOSS_DEMO_PREQ_IRON1` (In Progress), `_ACME2` (customer Acme), "Test Request 1" (completed).
 - **Actions.** Edit Request on `_IRON1`: the band and status bar, Assign to me (`m`), Make task (`T`), Resolve (`C`) with a
-  resolution and a note. On `_ACME2` Convert to project (`P`): an id, the name, a Ziziwork organization. Items: New Request
+  resolution and a note. On `_ACME2` Convert to project (`P`): an id, the name, a Biziwork organization. Items: New Request
   Item. Tasks: Add Task, New Task for Request. Users: Add Party. Wiki Pages: Add Wiki Page. A comment, a reply, a note.
 - **Expected result.** `_IRON1` Completed with its resolution and the note in the conversation; the new project opens
   with Acme as client and the request's description.

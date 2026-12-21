@@ -6,7 +6,7 @@ The component, repository and directory are `mr-marble` (`git@github.com:moqui/m
 
 ## Known failure
 
-None at the last full run. The `EditInvoice` check for invoice 55400 that failed earlier on 2026-10-23 was a stale expectation, not a regression: `ORG_ZIZI_RETAIL` had come only from the GL-account drop-downs in the New Credit Memo / New Payment for Invoice dialogs, which commit `633faeb` correctly hides on a zero unpaid total. The spec now expects `ZIRET: Ziziwork Retail`, `Payment Sent` and `Applied Payments $23,830.00`.
+None at the last full run. The `EditInvoice` check for invoice 55400 that failed earlier on 2026-10-23 was a stale expectation, not a regression: `ORG_ZIZI_RETAIL` had come only from the GL-account drop-downs in the New Credit Memo / New Payment for Invoice dialogs, which commit `633faeb` correctly hides on a zero unpaid total. The spec now expects `ZIRET: Biziwork Retail`, `Payment Sent` and `Applied Payments $23,830.00`.
 
 Open items found by the migration batches, for the review pass, are in `MIGRATION-REVIEW-NOTES.md`.
 
@@ -593,7 +593,7 @@ Marble owns only its shell and dashboard; most ERP screens are mounted from Simp
 - Fresh all-data load with entity ECAs enabled: **8,359 records, 571 tables created, zero table/data errors, exit 0**. Marble's setup file loads 26 records. Reloading all demo data onto an already populated database is not an idempotency test: upstream's immutable AssetDetail records can fail on the second load, while the loader continues to other files.
 - Final full run: **429 features passed, 0 failed/ignored/skipped, 46 specs** (344 Mantle, 67 SimpleScreens, 18 Marble). Marble includes discovery of parameter-free mounted pages, populated customer/supplier/order/invoice/payment/report pages, order/invoice printing, chooser states, stored role conditions for null/empty/mixed roles, and wiki-link expansion.
 - Core unit suite: **940 passed, 0 failed, 1 ignored**.
-- Real authenticated Chromium: HTML dashboard/customer/supplier/order/invoice/payment, organization select/clear through the existing preference transition, QVT dashboard/order, SVG barcode and actual order PDF. **Zero uncaught exceptions and zero HTTP failures.** Extracted PDF text contains Ziziwork Retail, Demo Product One-One and `$23,795.00`. Dashboard screenshot inspected.
+- Real authenticated Chromium: HTML dashboard/customer/supplier/order/invoice/payment, organization select/clear through the existing preference transition, QVT dashboard/order, SVG barcode and actual order PDF. **Zero uncaught exceptions and zero HTTP failures.** Extracted PDF text contains Biziwork Retail, Demo Product One-One and `$23,795.00`. Dashboard screenshot inspected.
 
 Evidence from this run (local, not portable fixtures): `/tmp/mrmarble-final-tests.log`, `/tmp/mrmarble-final-junit`, `/tmp/mrmarble-clean-load.log`, `/tmp/mrmarble-core-tests.log`, `/tmp/mrmarble-browser-results.json`, `/tmp/mrmarble-dashboard.png`, `/tmp/mrmarble-order.pdf` and `/tmp/mrmarble-order.txt`.
 

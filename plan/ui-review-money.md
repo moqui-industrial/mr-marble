@@ -31,12 +31,12 @@ three Accounting reports are Sell's mounts.
   the browser and T for the terminal: the customer and supplier `WALK_MNY_PARTY_B` ("Walk B Trading") or `_T`, the bill
   `WALK_MNY_BILL0_B` (60, supplier reference WALK-0-B), the finalized invoices `WALK_MNY_INV1_B` and `WALK_MNY_INV2_B`
   (100 each) and the delivered payment `WALK_MNY_PAY_B` (150). It is the second organization for every not-found branch:
-  Ziziwork's records answer the walk users as not found, and the walk's records answer `marble.money` so.
+  Biziwork's records answer the walk users as not found, and the walk's records answer `marble.money` so.
 - **Area refusal.** `marble.sell`, `marble.buy`, `marble.stock`, `marble.make`, `marble.work` and `marble.setup` are
   refused the Money screens; Setup is also refused Bank Files and reads a bank's lines under Party without changing
   them.
-- **Ziziwork records.** Mantle's flows: invoices 55100 and 55400, payment 55400, financial account 55700 and transaction
-  55700; Ziziwork Retail's fiscal periods; GL account 110000000; the bank account `ZIRET_BA` (Demo Bank, with its NACHA
+- **Biziwork records.** Mantle's flows: invoices 55100 and 55400, payment 55400, financial account 55700 and transaction
+  55700; Biziwork Retail's fiscal periods; GL account 110000000; the bank account `ZIRET_BA` (Demo Bank, with its NACHA
   and Positive Pay settings, [20Organizations.xml](../../mr-mantle/data/30-demo/20Organizations.xml)); Joe Public
   (`CustJqp`) as a customer and Ziddleman (`ZiddlemanInc`) as a supplier; SimpleScreensRender's draft budget "Sweep
   variance" of Retail's fiscal year (one line, 412000000 for 500, made by `john.doe`; its id is sequenced). The demo has
@@ -52,7 +52,7 @@ three Accounting reports are Sell's mounts.
 ### MNY-01 — Enter a bill and have it approved
 
 - **Start.** `walk.money.clerk` and `walk.money.approver`, `WALK_MNY_ORG`, `WALK_MNY_BILL0_B` (T in the terminal);
-  `marble.money` and the bill Mantle raised for STK-01's receipt (Ziziwork Retail, from Ziddleman).
+  `marble.money` and the bill Mantle raised for STK-01's receipt (Biziwork Retail, from Ziddleman).
 - **Actions.** As the clerk, Find Invoice's New ▸ New bill (or New bill on Edit Invoice of the starting bill): the
   supplier `WALK_MNY_PARTY_B`, a new supplier reference, the total and due date; Enter. As the approver, the Bills
   incoming queue, open the bill, Approve. As `marble.money`, the Bills incoming queue: the receipt's bill, its Shipments
@@ -94,7 +94,7 @@ three Accounting reports are Sell's mounts.
 
 - **Start.** `walk.money.clerk`, `WALK_MNY_PAY_B` (150) and the open invoices `WALK_MNY_INV1_B` and `WALK_MNY_INV2_B`
   (100 each); the T set in the terminal. For the intercompany branch, `marble.money` and a payment to prepare from
-  Ziziwork Sales (`ORG_ZIZI_SALES`, internal) to Ziziwork Retail, delivered, and an open invoice of Retail to Sales.
+  Biziwork Sales (`ORG_ZIZI_SALES`, internal) to Biziwork Retail, delivered, and an open invoice of Retail to Sales.
 - **Actions.** On Edit Payment, Apply: the customer's open invoices with the payment shared out oldest first (100 and
   50); on the last line write off the second invoice's rest (invoice, kind, account, reason) and keep Book on today;
   Review; Apply. Then Find Payment's Unapplied queue.
@@ -103,13 +103,13 @@ three Accounting reports are Sell's mounts.
   paid and the payment applied.
 - **Recovery.** A Book on day before the invoices is refused; a review made stale by a change to an invoice (in another
   tab) is refused and asks for a fresh review; Apply sent twice answers the first; as `marble.money`, Apply on the
-  prepared payment from Ziziwork Sales is refused (INTERCOMPANY_EXCLUDED).
+  prepared payment from Biziwork Sales is refused (INTERCOMPANY_EXCLUDED).
 - **Keys.** `py WALK_MNY_PAY_B`, `A` Apply, Enter on Review and Apply, `g p`.
 - **Terminal.** MoneySettlementWalk's path at 132 × 43, the shared-out amounts applied as they are; 80 × 24 once.
 
 ### MNY-04 — Finalize, send, cancel and reinstate a customer invoice
 
-- **Start.** `marble.money` and `marble.full`, Ziziwork Retail; a new receivable for Joe Public (`CustJqp`) made in the
+- **Start.** `marble.money` and `marble.full`, Biziwork Retail; a new receivable for Joe Public (`CustJqp`) made in the
   activity; invoice 55100 or 55400 for a read; a finalized invoice of Retail with a payment applied (Record payment on a
   second new receivable).
 - **Actions.** Find Invoice's New ▸ New Receivable; Add line (item type, product or description, amount); Finalize;
@@ -146,7 +146,7 @@ three Accounting reports are Sell's mounts.
 
 ### MNY-06 — Send invoices in a batch and customer statements; read a party's financial info
 
-- **Start.** `marble.money` (Ziziwork), and `walk.money.clerk`
+- **Start.** `marble.money` (Biziwork), and `walk.money.clerk`
   (`WALK_MNY_PARTY_B`, no billing address); finalized customer invoices of Retail, one of a customer with no billing
   address.
 - **Actions.** Find Invoice: select invoices and Send with a message of the run's own; select others and Print, then
@@ -170,7 +170,7 @@ three Accounting reports are Sell's mounts.
 
 ### MNY-07 — Move payments through their states and deliver checks
 
-- **Start.** `marble.money`, Ziziwork Retail, `ZIRET_BA`; outgoing check payments to Ziddleman from `ZIRET_BA`, made in
+- **Start.** `marble.money`, Biziwork Retail, `ZIRET_BA`; outgoing check payments to Ziddleman from `ZIRET_BA`, made in
   the activity; payment 55400 for a read; an incoming payment for the refund branch.
 - **Actions.** Find Payment's New ▸ New Outgoing Payment; on Edit Payment, Validate, Deliver (reference and reason),
   Confirm (the day it cleared); on a second, Cancel with a reason; on a third, Void. Find Payment's To validate,
@@ -188,7 +188,7 @@ three Accounting reports are Sell's mounts.
 
 ### MNY-08 — Enter, post and reverse journal entries
 
-- **Start.** `marble.money`, Ziziwork Retail; transaction 55700 for a posted one.
+- **Start.** `marble.money`, Biziwork Retail; transaction 55700 for a posted one.
 - **Actions.** Find Transaction's New; on Edit Transaction, the header edited in place; Add line twice in the dialog
   that stays open (cost centre and facility kept); Post: the review (debits, credits, findings), then a reason. Reverse
   a posted entry with a date and a reason; Correct description with a reason. Find Transaction's Not posted queue:
@@ -215,7 +215,7 @@ three Accounting reports are Sell's mounts.
 
 ### MNY-10 — Keep GL accounts and their assignments
 
-- **Start.** `marble.money`, Ziziwork Retail, GL account 110000000; an account of Retail's own made in the activity.
+- **Start.** `marble.money`, Biziwork Retail, GL account 110000000; an account of Retail's own made in the activity.
 - **Actions.** Find GL Account by a code typed with the chart's separators; the GL Account Tree; New GL Account with a
   reason. Edit GL Account: its fields with a reason; Assign to organization with a from date and the dimensions its
   lines require; a row's Change. Org Settings › GL Accounts of Retail: Add (from date, dimensions), End with a reason,
@@ -229,7 +229,7 @@ three Accounting reports are Sell's mounts.
 
 ### MNY-11 — Generate, close and reopen periods
 
-- **Start.** `marble.money` and `marble.full`, Ziziwork Retail's fiscal periods; a past year with no periods for Retail.
+- **Start.** `marble.money` and `marble.full`, Biziwork Retail's fiscal periods; a past year with no periods for Retail.
 - **Actions.** Find Time Period's Open and Closed queues; Generate fiscal periods for the past year. Edit Time Period of
   an open month of the current year: Close, reading the checklist. A month of the generated year: Close with a reason;
   Close year on that year. As `marble.full`, Reopen the month with a reason. The Accounts tab: Recalc and the net income
@@ -274,7 +274,7 @@ three Accounting reports are Sell's mounts.
 
 ### MNY-14 — Set the organization's accounting preferences and posting mappings
 
-- **Start.** `marble.money`, Org Settings of Ziziwork Retail (`Accounting/OrgSettings?partyId=ORG_ZIZI_RETAIL`, from the
+- **Start.** `marble.money`, Org Settings of Biziwork Retail (`Accounting/OrgSettings?partyId=ORG_ZIZI_RETAIL`, from the
   Accounting home's organization summary); `walk.money.clerk`.
 - **Actions.** Accounting Preferences: the posting guard, required dimensions, invoice approval, write-off tolerance,
   the payroll periods and tax classification, with a reason. Missing Mappings: Map an account type or item type (account
@@ -291,7 +291,7 @@ three Accounting reports are Sell's mounts.
 
 ### MNY-15 — Read the ledger reports
 
-- **Start.** `marble.money`, Ziziwork Retail's periods and posted entries.
+- **Start.** `marble.money`, Biziwork Retail's periods and posted entries.
 - **Actions.** Reports › Report List and its dialogs (Balance Sheet, Income Statement, Cash Flow, Retained Earnings,
   Financial Ratios, Account Ledger, Account Balance History, Posted Amount and Posted Balance Summary). Trial Balance
   over a fiscal month compared with the month before; Partner Ledger of customers and of suppliers, one party and all;
@@ -325,7 +325,7 @@ three Accounting reports are Sell's mounts.
 ### MNY-17 — Generate bank files
 
 - **Start.** `marble.money`, `ZIRET_BA`; authorized outgoing ACH payments and delivered checks of Retail from `ZIRET_BA` to prepare
-  (MNY-07 makes checks); `marble.setup`; `walk.money.clerk`; a user to prepare with the Accounting screens in Ziziwork
+  (MNY-07 makes checks); `marble.setup`; `walk.money.clerk`; a user to prepare with the Accounting screens in Biziwork
   Retail and PAYMENT_VIEW but no PAYMENT_RUN_APPROVE (a group of its own, as PaymentMethodFiles' reader is made), since
   every seeded Accounting user holds it.
 - **Actions.** Accounting › Payments › Bank Files (from Find Payment's Checks & files menu, or Edit Payment's In File):
@@ -338,7 +338,7 @@ three Accounting reports are Sell's mounts.
 
 ### MNY-18 — Transfer between the organization's accounts
 
-- **Start.** `marble.money`, Ziziwork Retail with two bank or cash accounts of its own (the demo has `ZIRET_BA` alone, with
+- **Start.** `marble.money`, Biziwork Retail with two bank or cash accounts of its own (the demo has `ZIRET_BA` alone, with
   no cash account: prepare a second account and both accounts' cash GL account), the internal transfer transit account
   of the posting defaults; a user to prepare with the Accounting screens and PAYMENT_VIEW but no PAYMENT_EDIT.
 - **Actions.** Find Payment's New ▸ Transfer between accounts: the organization, From account, To account (the

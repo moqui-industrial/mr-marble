@@ -18,15 +18,15 @@ time a party's tabs list.
   ([groups](../data/ZmeMarbleErpSetupGroupsData.xml), [permissions](../data/ZmeMarbleErpSetupPermissionData.xml)).
 - **Other actors.** `marble.full` for the gateways, a party's masked identifications, payment numbers and rates;
   `marble.sell` and `marble.buy` for the refusals paired with Setup's successes on their own mounts.
-- **Records.** Mantle's demo catalog ([40Catalog](../../mr-mantle/data/30-demo/40Catalog.xml)): `DEMO_1_1` (Ziziwork
+- **Records.** Mantle's demo catalog ([40Catalog](../../mr-mantle/data/30-demo/40Catalog.xml)): `DEMO_1_1` (Biziwork
   Retail, its prices with no seller), the virtual `DEMO_VAR` with color and size features; the categories `DEMO_ONE` to
-  `DEMO_THREE` under `PopcBrowseRoot` ([30Store](../../mr-mantle/data/30-demo/30Store.xml)); BOSS's catalog of Ziziwork
+  `DEMO_THREE` under `PopcBrowseRoot` ([30Store](../../mr-mantle/data/30-demo/30Store.xml)); BOSS's catalog of Biziwork
   Services ([28Products](../../mr-boss/data/demo/28Products.xml)): `BOSS_PRD_DRAFT` (a draft), `BOSS_PRD_OBSOLETE`,
-  `BOSS_PRD_OWN` (its sales price `BOSS_PRICE_SALES`, 15.00, seller Ziziwork Services, on order `BOSS_PRICE_ORDER`) and
+  `BOSS_PRD_OWN` (its sales price `BOSS_PRICE_SALES`, 15.00, seller Biziwork Services, on order `BOSS_PRICE_ORDER`) and
   the category `BOSS_PRD_CAT` under two parents, `BOSS_PRD_PARENT_A` (Applications) and `BOSS_PRD_PARENT_B`
   (Industries). Parties: the duplicate pairs `BOSS_DEMO_DUP_A`/`_B` (Pat Quinn, Patricia Quinn) and
   `BOSS_DEMO_DUP_ORG_A`/`_B` (Quinn Consulting, Quinn Consulting LLC) ([18Commons](../../mr-boss/data/demo/18Commons.xml));
-  Joe Developer (`ORG_ZIZI_JD`); Ziziwork Retail's bank account `ZIRET_BA` and Joe Public's card `CustJqpCc`
+  Joe Developer (`ORG_ZIZI_JD`); Biziwork Retail's bank account `ZIRET_BA` and Joe Public's card `CustJqpCc`
   ([20Organizations](../../mr-mantle/data/30-demo/20Organizations.xml)); the gateway configs `TEST_APPROVE` and
   `TEST_SHIPPING`. Prices, merges, deletes and conversions take disposable records, named in each activity.
 - **Fixtures and references.** [CatalogPrices](../test/CatalogPrices.spec.js), [CatalogTierC](../test/CatalogTierC.spec.js),
@@ -37,7 +37,7 @@ time a party's tabs list.
 
 ### SET-01 — Change a product's prices with a reason
 
-- **Start.** `marble.setup`; prepare two disposable products of Ziziwork Retail with New Product (SET-03), each with a
+- **Start.** `marble.setup`; prepare two disposable products of Biziwork Retail with New Product (SET-03), each with a
   sales price added in Edit Product's entry row; `BOSS_PRD_OWN` for a price an order used; `DEMO_1_1` for prices with no
   seller.
 - **Actions.** Edit Product's sales prices: add a second price in the entry row (the cursor returns to the price). On a
@@ -142,7 +142,7 @@ time a party's tabs list.
 
 ### SET-08 — Find and edit a party, its roles and contact information
 
-- **Start.** `marble.setup`; a disposable person made with Find Party's Person dialog; Ziziwork Retail.
+- **Start.** `marble.setup`; a disposable person made with Find Party's Person dialog; Biziwork Retail.
 - **Actions.** Party opens Find Party: queues Possible duplicates and Hidden; the New dialogs (Person, Person Customer,
   Employee, Organization, Sales Account, Sales Contact). Edit Party: the band and its warnings; Add Direct Role Customer,
   Add Other Role, remove a role; Set Classification; Add Identification; Phone, Email, URL, Add Address and Update
@@ -150,7 +150,7 @@ time a party's tabs list.
   User.
 - **Expected result.** Boxes closed with counts, open as left; each change listed on reload; the new user has no group.
 - **Recovery.** Add or remove a Supplier role: refused (`SUPPLIER_PROFILE_EDIT` is Buy's; `marble.buy` adds it on
-  Supplier › Edit Supplier). Remove Ziziwork Retail's internal role: refused (`ROLE_PROTECTED`). Identifications show
+  Supplier › Edit Supplier). Remove Biziwork Retail's internal role: refused (`ROLE_PROTECTED`). Identifications show
   masked and are read only without receivables edit; `marble.full` changes one. Add to Group: refused without
   `ADMIN_ACCESS_MANAGE` (Admin's, not walked). Another user's note offers no Edit.
 - **Keys.** `pt` and `g y`, Enter on a row, the peek at 1280 px, the boxes' buttons.

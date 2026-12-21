@@ -125,7 +125,7 @@ server of your own with disposable data, load that grant there (`moqui test mr-m
 existing`) and pass `--server <url>`; `--param user=` and `--param password=` override the local demo credentials.
 
 - `BrowserSmoke` (the regression suite's one walk): customer, order, invoice, payment and My Account pages; the
-  organization chip and screen (select Ziziwork Retail, then clear it); PrintOrder 55400 with its SVG barcode and a PDF. It changes
+  organization chip and screen (select Biziwork Retail, then clear it); PrintOrder 55400 with its SVG barcode and a PDF. It changes
   the demo user's active organization, so use disposable data.
 - `MoneyBillWalk`, `MoneySettlementWalk` (in `acceptance/client/`): the lead tasks "enter and approve a bill" and "apply a
   payment across invoices", each in the browser and in the terminal at 132 x 43 (`agent-apps` over the server's SSH
