@@ -209,7 +209,8 @@ The filters of the Marble groups' grants now hold their users' writes as they ho
 says. `MARBLE_USER_ORG_Request` and `MARBLE_USER_ORG_PostingOperation` say in the new field `EntityFilter.writeMap` which rows
 a user may create beside those they see. Both come with `ZmeMarbleErpSetupGroupsData.xml`, loaded as above: until then a
 user's new request or posting is refused, as `write-filters` is `refuse` by default (with `log` it is made, with a warning in
-the log). Load Mantle's own filters too (mr-mantle `docs/Upgrading.md`, Entity filters hold writes).
+the log). Load Mantle's own filters too (mr-mantle `docs/Upgrading.md`, Entity filters hold writes). What a person sees when a
+write is refused, the log's line and how to set it back are in mr-moqui `docs/Run-Deploy.md`, Upgrading.
 
 ## Payroll's records are payroll's in Marble too (Dec 23, 2026)
 
