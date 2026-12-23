@@ -333,7 +333,7 @@ along with this software (see the LICENSE.md file). If not, see
             <section-include name="SettlementDialog" location="component://mr-marble/template/account/Settlement.xml"/>
                 <!-- not on an internal transfer: the organization paid itself; Mantle refuses it too (create#RefundPayment) -->
                 <container-dialog id="RefundDialog" button-text="Refund" shortcut="R"
-                        condition="!compact &amp;&amp; paymentDelivered &amp;&amp; payment.paymentTypeEnumId != 'PtInternalTransfer'">
+                        condition="!compact &amp;&amp; mayEditPayment &amp;&amp; paymentDelivered &amp;&amp; payment.paymentTypeEnumId != 'PtInternalTransfer'">
                     <!-- hemp: mr-marble:outline/PaymentRecord#el4tm -->
                     <form-single name="RefundPaymentForm" transition="createRefundPayment">
                         <field name="paymentId"><default-field title="Original Payment"><display/></default-field></field>
@@ -424,7 +424,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
                 <link url="gatewayRelease" text="Gateway Release Auth" condition="payment.statusId == 'PmntAuthorized'" parameter-map="{payment:null}"/>
                 <container-dialog id="GatewayRefundDialog" button-text="Gateway Refund"
-                        condition="paymentDelivered &amp;&amp; payment.paymentTypeEnumId != 'PtInternalTransfer'">
+                        condition="mayEditPayment &amp;&amp; paymentDelivered &amp;&amp; payment.paymentTypeEnumId != 'PtInternalTransfer'">
                     <!-- hemp: mr-marble:outline/PaymentRecord#e9f7i -->
                     <form-single name="GatewayRefundForm" map="payment" transition="gatewayRefund">
                         <field name="paymentId"><default-field><hidden/></default-field></field>
@@ -477,7 +477,7 @@ along with this software (see the LICENSE.md file). If not, see
             <link text="Refund For Payment ${payment.refundForPaymentId}" url="editPayment" condition="payment.refundForPaymentId"
                     parameter-map="{paymentId:payment.refundForPaymentId}"/>
             <container-dialog id="GatewayRefundForDialog" button-text="Process Gateway Refund"
-                    condition="payment.refundForPaymentId &amp;&amp; ['PmntPromised', 'PmntAuthorized'].includes(payment.statusId)">
+                    condition="mayEditPayment &amp;&amp; payment.refundForPaymentId &amp;&amp; ['PmntPromised', 'PmntAuthorized'].includes(payment.statusId)">
                 <!-- hemp: mr-marble:outline/PaymentRecord#e9f7i -->
                 <form-single name="GatewayRefundForForm" transition="gatewayRefund">
                     <field name="refundPaymentId" from="thisPaymentId"><default-field><hidden/></default-field></field>
