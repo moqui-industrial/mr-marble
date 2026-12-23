@@ -487,6 +487,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="rootCommEventId" from="commEventDetail.communicationEventId"/>
                     <order-by field-name="entryDate"/>
                 </entity-find>
+                <set field="commentMay" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').commentMay(commEventDetail, childCeList)"/>
             </actions><widgets>
                 <container style="task-comment">
                     <label text="${commEventDetail.subject}" type="strong" condition="commEventDetail.subject"/>
@@ -495,16 +496,13 @@ along with this software (see the LICENSE.md file). If not, see
                     <dynamic-dialog id="ReplyCommentContainer${uniqueExtension}" button-text="Reply" transition="TaskCommentReply">
                         <parameter name="workEffortId" from="workEffortId"/>
                         <parameter name="parentCommEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
-                    <!-- a comment is changed by its author, and deleted by them or a holder of RECORD_NOTE_ADMIN -->
                     <dynamic-dialog id="EditCommentContainer${uniqueExtension}" button-text="Edit" transition="TaskCommentUpdate"
-                            condition="commEventDetail.communicationEventTypeId == 'Comment' &amp;&amp; commEventDetail.fromPartyId == ec.user.userAccount.partyId">
+                            condition="commentMay.edit">
                         <parameter name="workEffortId" from="workEffortId"/>
                         <parameter name="communicationEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
                     <link text="Delete" url="deleteComment" parameter-map="{workEffortId:workEffortId,
-                                communicationEventId:commEventDetail.communicationEventId}"
-                            condition="commEventDetail.communicationEventTypeId == 'Comment' &amp;&amp;
-                                (commEventDetail.fromPartyId == ec.user.userAccount.partyId || ec.user.hasPermission('RECORD_NOTE_ADMIN'))"
-                            confirmation="Delete comment ${commEventDetail.subject}?"/>
+                                communicationEventId:commEventDetail.communicationEventId}" condition="commentMay.delete"
+                            confirmation="Delete comment ${commEventDetail.subject ?? ''}?"/>
 
                     <label text="${commentBodyHtml}" type="div" encode="false" condition="commentBodyHtml != null"/>
                     <label text="${commEventDetail.body}" type="pre" condition="commentBodyHtml == null"/>
