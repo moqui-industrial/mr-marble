@@ -33,6 +33,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <field-map field-name="partyId" from="term"/></entity-find-one>
             <!-- another user's personal contact (Party.privateOwnerUserId) is not found -->
             <if condition="partyDetail?.privateOwnerUserId &amp;&amp; partyDetail.privateOwnerUserId != ec.user.userId"><set field="partyDetail" from="null"/></if>
+            <!-- nor a person who is only an applicant, but by who recruits them -->
+            <set field="partyReach" from="ec.resource.script('component://mr-mantle/service/mantle/party/PartyReach.js')"/>
+            <if condition="partyDetail != null &amp;&amp; !partyReach.withoutApplicants([partyDetail]).length"><set field="partyDetail" from="null"/></if>
             <!-- <log message="====== ${term}:${roleTypeId}, partyDetail: ${partyDetail}"/> -->
             <if condition="partyDetail != null"><then>
                 <script>ec.web.sendJsonResponse([{value:partyDetail.partyId, label:ec.resource.expand("PartyNameTemplate", "", partyDetail)}])</script>
@@ -53,7 +56,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </entity-find>
                 <script>
                     const outList = []
-                    for (const party of partyList) outList.push({value:party.partyId, label:ec.resource.expand("PartyNameTemplate", "", party)})
+                    for (const party of partyReach.withoutApplicants(partyList)) outList.push({value:party.partyId, label:ec.resource.expand("PartyNameTemplate", "", party)})
                     ec.web.sendJsonResponse(outList)
                 </script>
             </else></if>
@@ -83,6 +86,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <field-map field-name="partyId" from="term"/></entity-find-one>
             <!-- another user's personal contact (Party.privateOwnerUserId) is not found -->
             <if condition="partyDetail?.privateOwnerUserId &amp;&amp; partyDetail.privateOwnerUserId != ec.user.userId"><set field="partyDetail" from="null"/></if>
+            <!-- nor a person who is only an applicant, but by who recruits them -->
+            <set field="partyReach" from="ec.resource.script('component://mr-mantle/service/mantle/party/PartyReach.js')"/>
+            <if condition="partyDetail != null &amp;&amp; !partyReach.withoutApplicants([partyDetail]).length"><set field="partyDetail" from="null"/></if>
 
             <if condition="partyDetail != null"><then>
                 <script>
@@ -110,7 +116,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- <log level="warn" message="Got party search results: ${documentList}"/> -->
                 <script>
                     const outList = []
-                    for (const document of documentList) {
+                    for (const document of partyReach.withoutApplicants(documentList)) {
                         // another user's personal contact (MantleParty privateOwnerUserId) is left out
                         if (document.privateOwnerUserId &amp;&amp; document.privateOwnerUserId !== ec.user.userId) continue
                         outList.push({value:document._id, label:ec.resource.expand("PartyNameTemplate", "", document)})
