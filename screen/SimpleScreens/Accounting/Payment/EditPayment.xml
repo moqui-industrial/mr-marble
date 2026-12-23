@@ -196,7 +196,8 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="paymentVersion" from="paymentAccess?.sourceVersion ?? paymentStamp"/>
         <!-- one key per render: a second submit of the same form answers the first result -->
         <set field="paymentOperationKey" from="'payment-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
-        <!-- applying, un-applying and linking a payment are its edits too (Mantle's PaymentRuns.js personPayments) -->
+        <!-- applying, un-applying and linking a payment are its edits too; an invoice's side applies one to it (Mantle's PaymentRuns.js
+            personPayments, personApply) -->
         <set field="mayEditPayment" from="ec.resource.script('component://mr-mantle/service/mantle/Access.js').has('PAYMENT_EDIT')"/>
         <set field="canCancelWithInvoices" from="!compact &amp;&amp; (Array.from(invoiceIdSet ?? []).length &gt; 0)
             &amp;&amp; ['PmntProposed', 'PmntPromised', 'PmntAuthorized', 'PmntDelivered'].includes(statusId)
@@ -740,7 +741,7 @@ along with this software (see the LICENSE.md file). If not, see
             </box-body-nopad></container-box>
 
             <!-- one invoice at a time, as Marble has done; Apply (A) does several with a write-off in one confirm -->
-            <section name="ApplyToInvoiceSection" condition="!compact &amp;&amp; mayEditPayment &amp;&amp; ((isInvoicePayment || payment?.paymentTypeEnumId == 'PtRefund') &amp;&amp; toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0) &amp;&amp; unpaidInvoiceInfoList?.length"><widgets>
+            <section name="ApplyToInvoiceSection" condition="!compact &amp;&amp; (mayEditPayment || ec.resource.script('component://mr-mantle/service/mantle/Access.js').has(isFromPartyOrgInternal ? 'PAYABLE_EDIT' : 'RECEIVABLE_EDIT')) &amp;&amp; ((isInvoicePayment || payment?.paymentTypeEnumId == 'PtRefund') &amp;&amp; toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0) &amp;&amp; unpaidInvoiceInfoList?.length"><widgets>
                 <container-box id="PaymentUnpaidInvoices" initial="closed"><box-header title="Applicable unpaid invoices ${unpaidInvoiceInfoList.length}"/><box-body-nopad>
                     <!-- hemp: mr-marble:outline/PaymentRecord#e5ao9 -->
                     <form-list name="UnpaidInvoiceList" list="unpaidInvoiceInfoList" transition="applyInvoicePayment">

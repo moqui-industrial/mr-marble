@@ -255,7 +255,8 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="invoice == null"><return error="true" message="Invoice ${invoiceId} not found"/></if>
         <set field="statusId" from="invoice?.statusId"/>
         <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true"/>
-        <!-- applying, un-applying and sending a payment are its edits (Mantle's PaymentRuns.js personPayments, personSend) -->
+        <!-- un-applying and sending a payment are its edits; the invoice's side applies one too (Mantle's PaymentRuns.js personPayments,
+            personSend, personApply) -->
         <set field="mayEditPayments" from="ec.resource.script('component://mr-mantle/service/mantle/Access.js').has('PAYMENT_EDIT')"/>
         <!-- Record Payment: a person's payment from one of the organizations (the invoice's to party internal) starts proposed or
             promised (Mantle's payment rule, PaymentRuns.js requirePersonPayment); a system administrator, and a payment the
@@ -917,7 +918,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body-nopad></container-box>
             </widgets></section>
             <!-- one payment at a time, as Marble has done; Apply (A) does several with a write-off in one confirm -->
-            <section name="ApplyPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; mayEditPayments &amp;&amp; unappliedPaymentInfoList?.length"><widgets>
+            <section name="ApplyPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; (mayEditPayments || ec.resource.script('component://mr-mantle/service/mantle/Access.js').has(workflowPayable ? 'PAYABLE_EDIT' : 'RECEIVABLE_EDIT')) &amp;&amp; unappliedPaymentInfoList?.length"><widgets>
                 <container-box id="ApplicablePaymentsBox" initial="closed"><box-header title="Applicable payments ${unappliedPaymentInfoList.length}"/><box-body-nopad>
                     <!-- hemp: mr-marble:outline/InvoiceRecord#ehcl3 -->
                     <form-list name="UnappliedPaymentList" list="unappliedPaymentInfoList" transition="applyInvoicePayment">
