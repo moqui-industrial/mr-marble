@@ -492,6 +492,7 @@ feature("Budget Details divides a draft's line: the rows given a quantity are ad
     then({facilities, added, addedIds, changed, shown, others, removed, left}) {
         shown.errors == "" && !shown.output.includes("Error rendering")
         ["Add Detail", "Update Details", "Remove budget detail?", facilities[0]].every(text => shown.output.includes(text))
+        others[0].output.includes("Apply Invoice to Order") && others[1].output.includes("Apply Invoice to Shipment")
         others.every(page => page.errors == "" && page.output.includes("Spec goods") && !page.output.includes("Error rendering"))
         added == "" && changed == "" && removed == ""
         addedIds.join() == facilities.slice(0, 2).join()

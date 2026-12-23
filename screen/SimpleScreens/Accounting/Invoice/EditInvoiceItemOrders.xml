@@ -34,16 +34,23 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="invoice == null"><return error="true" message="Invoice ${invoiceId} not found"/></if>
         <entity-find entity-name="mantle.account.invoice.InvoiceItem" list="invoiceItemList">
             <econdition field-name="invoiceId"/></entity-find>
+        <!-- the edit permission of the invoice's side links its lines, whatever its status (Mantle's InvoiceWorkflow.js linkEdit) -->
+        <service-call name="mantle.account.InvoiceServices.get#InvoiceCapabilities" out-map="invoiceAccess"
+                in-map="{invoiceId:invoiceId}" transaction="force-new" ignore-error="true"/>
+        <set field="organizationPartyId" from="invoiceAccess?.organizationPartyId"/>
+        <set field="canLink" from="!!organizationPartyId &amp;&amp;
+                ec.resource.script('component://mr-mantle/service/mantle/Access.js').has(invoiceAccess.receivable ? 'RECEIVABLE_EDIT' : 'PAYABLE_EDIT')"/>
 
         <entity-find entity-name="mantle.order.OrderItemBillingDetail" list="allBillingList">
             <econdition field-name="invoiceId"/></entity-find>
     </actions>
     <widgets>
         <context record-entity="mantle.account.invoice.Invoice" record-id="${invoiceId}" title="Invoice ${invoiceId}"/>
-        <container-dialog id="ApplyToOrderDialog" button-text="Apply Invoice to Order">
+        <container-dialog id="ApplyToOrderDialog" button-text="Apply Invoice to Order" condition="canLink">
             <!-- hemp: mr-marble:outline/InvoiceLines#ebtrx -->
             <form-single name="ApplyToOrder" transition="applyInvoiceToOrder">
                 <field name="invoiceId"><default-field><hidden/></default-field></field>
+                <field name="organizationPartyId"><default-field><hidden/></default-field></field>
                 <field name="orderId"><default-field>
                     <!-- TODO: change this to drop-down, maybe server-search, for orders matching from/to parties and no billings or with quantity 0 (subselect) -->
                     <text-line size="20"/>
@@ -59,10 +66,11 @@ along with this software (see the LICENSE.md file). If not, see
             <iterate list="itemBillingList" entry="itemBilling"><set field="billingQuantity" from="billingQuantity.add(itemBilling.quantity ?? 0)"/></iterate>
         </actions><widgets>
             <container-box id="ItemOrdersBox"><box-header title="Item ${invoiceItem.invoiceItemSeqId}: ${invoiceItem.description}"/><box-toolbar>
-                <container-dialog id="ApplyItemToOrderDialog" button-text="Apply Item to Order">
+                <container-dialog id="ApplyItemToOrderDialog" button-text="Apply Item to Order" condition="canLink">
                     <!-- hemp: mr-marble:outline/InvoiceLines#ebtrx -->
                     <form-single name="ApplyItemToOrder" transition="applyInvoiceItemToOrder">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="invoiceItemSeqId" from="invoiceItem.invoiceItemSeqId"><default-field><hidden/></default-field></field>
                         <field name="orderId"><default-field>
                             <!-- TODO: change this to drop-down, maybe server-search, for orders matching from/to parties and no billings or with quantity 0 (subselect) -->
@@ -109,8 +117,8 @@ along with this software (see the LICENSE.md file). If not, see
                         <display currency-unit-field="invoice.currencyUomId"/></default-field></field>
 
                     <field name="deleteButton" align="right"><default-field title="">
-                        <link url="unapplyInvoiceItemFromOrder" text="" icon="fa fa-trash" confirmation="Unapply item from Order?"
-                              parameter-map="{invoiceId:invoiceId, orderItemBillingId:orderItemBillingId}"/>
+                        <link url="unapplyInvoiceItemFromOrder" text="" icon="fa fa-trash" condition="canLink" confirmation="Unapply item from Order?"
+                              parameter-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, orderItemBillingId:orderItemBillingId}"/>
                     </default-field></field>
                 </form-list>
             </box-body-nopad></container-box>
