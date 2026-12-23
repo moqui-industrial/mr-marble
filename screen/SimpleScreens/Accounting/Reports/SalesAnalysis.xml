@@ -26,6 +26,9 @@ along with this software (see the LICENSE.md file). If not, see
 
     <actions>
         <set field="pageSize" from="pageSize || '100'"/>
+        <!-- Order mounts this report for Sell and Buy too, who read no costs: the cost and margin columns are left out for them, and a
+            search or an order by the cost is not taken -->
+        <set field="costShown" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').productCosts()"/>
 
         <set field="orderStatusList" from="['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderSent', 'OrderCompleted', 'OrderHold']"/>
         <entity-find entity-name="moqui.basic.EnumGroupMember" list="productItemTypeEgms" cache="true">
@@ -37,7 +40,7 @@ along with this software (see the LICENSE.md file). If not, see
         <form-list name="SalesAnalysis" list="summaryList" skip-form="true" header-dialog="true" select-columns="true"
                 saved-finds="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true">
             <entity-find entity-name="mantle.order.OrderItemSalesSummary" list="summaryList" use-clone="true">
-                <search-form-inputs default-order-by="vendorPartyId,pseudoId">
+                <search-form-inputs default-order-by="vendorPartyId,pseudoId" skip-fields="${costShown ? '' : 'totalCost'}">
                     <default-parameters placedDate_poffset="0" placedDate_period="month"/></search-form-inputs>
                 <econdition field-name="vendorRoleTypeId" value="OrgInternal"/>
                 <econdition field-name="orderStatusId" operator="in" from="orderStatusList"/>
@@ -96,12 +99,12 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display format="#,##0"/></default-field></field>
             <field name="totalIssued" align="right" show-total="sum"><header-field show-order-by="true"/>
                 <default-field><display format="#,##0.00"/></default-field></field>
-            <field name="totalCost" align="right" show-total="sum"><header-field show-order-by="true"/>
+            <field name="totalCost" align="right" show-total="sum" hide="!costShown"><header-field show-order-by="true"/>
                 <default-field><display format="#,##0.00"/></default-field></field>
 
-            <field name="marginAmount" from="toDecimal(totalIssued ?? 0).subtract(totalCost ?? 0)" align="right" show-total="true">
+            <field name="marginAmount" from="toDecimal(totalIssued ?? 0).subtract(totalCost ?? 0)" align="right" show-total="true" hide="!costShown">
                 <default-field title="Margin Amount"><display format="#,##0.00"/></default-field></field>
-            <field name="marginPercent" align="right"><default-field title="Margin Percent">
+            <field name="marginPercent" align="right" hide="!costShown"><default-field title="Margin Percent">
                 <display text="${ec.l10n.format(!toDecimal(totalIssued ?? 0).isZero() ? toDecimal(totalIssued).subtract(totalCost ?? 0).divide(totalIssued, 10, 'HALF_EVEN').multiply(100) : 0, '0.00')}"/></default-field></field>
 
             <field name="find"><header-field title="Find"><submit/></header-field></field>

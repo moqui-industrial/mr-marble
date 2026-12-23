@@ -246,7 +246,7 @@ feature("a new account's group goes through Admin's access rules; only ADMIN add
         make("mantle.party.Party", {partyId: "SPEC_EPS_NEW", partyTypeEnumId: "PtyPerson"})
         make("mantle.party.Person", {partyId: "SPEC_EPS_NEW", firstName: "Spec", lastName: "New"})
         const madeByPlain = postAuthorized(PLAIN.toLowerCase(), "createUserAccount", {partyId: "SPEC_EPS_NEW", username: "spec.eps.new",
-            emailAddress: "spec.eps.new@example.com", newPassword: "Spec-eps-pass-9!", newPasswordVerify: "Spec-eps-pass-9!",
+            emailAddress: "spec.eps.new@example.com", newPassword: "Lantern-quartz-41!", newPasswordVerify: "Lantern-quartz-41!",
             userGroupId: "MarbleErpFull"})
         const newAccounts = sys(() => ec.entity.find("moqui.security.UserAccount").condition("username", "spec.eps.new").count())
         // an access administrator of an organization, not ADMIN, does not give full Marble access (review): only ADMIN does
