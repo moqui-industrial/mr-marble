@@ -483,6 +483,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="rootCommEventId" from="commEventDetail.communicationEventId"/>
                     <order-by field-name="entryDate"/>
                 </entity-find>
+                <set field="commentMay" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').commentMay(commEventDetail, childCeList)"/>
             </actions><widgets>
                 <container style="task-comment">
                     <label text="${commEventDetail.subject}" type="strong" condition="commEventDetail.subject"/>
@@ -490,11 +491,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <label text="at ${ec.l10n.format(commEventDetail.entryDate, 'yyyy-MM-dd HH:mm')}" type="span"/>
                     <dynamic-dialog id="ReplyCommentContainer${uniqueExtension}" button-text="Reply" transition="TaskCommentReply">
                         <parameter name="parentCommEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
-                    <dynamic-dialog id="EditCommentContainer${uniqueExtension}" button-text="Edit" transition="TaskCommentUpdate">
+                    <dynamic-dialog id="EditCommentContainer${uniqueExtension}" button-text="Edit" transition="TaskCommentUpdate"
+                            condition="commentMay.edit">
                         <parameter name="communicationEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
                     <link text="Delete" url="deleteComment" parameter-map="{workEffortId:workEffortId,
-                                communicationEventId:commEventDetail.communicationEventId}"
-                            confirmation="Delete comment ${commEventDetail.subject}?"/>
+                                communicationEventId:commEventDetail.communicationEventId}" condition="commentMay.delete"
+                            confirmation="Delete comment ${commEventDetail.subject ?? ''}?"/>
 
                     <label text="${commentBodyHtml}" type="div" encode="false" condition="commentBodyHtml != null"/>
                     <label text="${commEventDetail.body}" type="pre" condition="commentBodyHtml == null"/>
