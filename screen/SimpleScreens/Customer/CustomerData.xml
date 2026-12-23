@@ -24,6 +24,9 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <!-- <set field="partyTypeEnumId" from="partyTypeEnumId ?: 'PtyPerson'"/> -->
         <set field="roleTypeId" from="roleTypeId || 'Customer'"/>
+        <!-- the list shows and finds by birth date and contacts, so an employee is not in it for a user who does no HR work
+            (template/party/PartyPrivacy.js); Find Customer still has them -->
+        <set field="leftOutPartyIds" from="ec.resource.script('component://mr-marble/template/party/PartyPrivacy.js').limitedPeople()"/>
     </actions>
     <widgets>
         <!-- hemp: mr-marble:outline/Customers#eqy1f -->
@@ -32,6 +35,7 @@ along with this software (see the LICENSE.md file). If not, see
             <entity-find entity-name="mantle.party.FindPartyView" list="findPartyList">
                 <search-form-inputs default-order-by="firstName,lastName,organizationName,pseudoId"/>
                 <econdition field-name="disabled" value="N" or-null="true"/>
+                <econdition field-name="partyId" operator="not-in" from="leftOutPartyIds" ignore="!leftOutPartyIds.length"/>
                 <econdition field-name="emailContactMechPurposeId" value="EmailPrimary"/><!-- NOTE: this also only gets records with an email address, ie not using or-null=true -->
                 <date-filter from-field-name="emailFromDate" thru-field-name="emailThruDate"/>
                 <select-field field-name="partyId,pseudoId,firstName,middleName,lastName,birthDate,organizationName"/>
