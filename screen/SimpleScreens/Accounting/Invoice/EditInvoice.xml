@@ -277,6 +277,10 @@ along with this software (see the LICENSE.md file). If not, see
             receivable:invoiceAccess?.receivable, isPayableInvoice:isPayableInvoice, statusFlowId:statusFlowId,
             statusId:statusId, capabilities:can})"/>
         <set field="workflowPayable" from="invoiceBar.payable"/>
+        <!-- posting an issued invoice that is not posted: its side's edit permission or the ledger's authority (Mantle's
+            InvoiceWorkflow.js posting) -->
+        <set field="mayPostInvoice" from="ec.resource.script('component://mr-mantle/service/mantle/Access.js').has(workflowPayable ? 'PAYABLE_EDIT' : 'RECEIVABLE_EDIT') ||
+                ec.resource.script('component://mr-mantle/service/mantle/ledger/PostingGuard.js').mayPostDocument()"/>
         <!-- the header and lines are edited only where Mantle allows a draft's edit (its side's permission, no posting) -->
         <set field="invoiceEditable" from="!!can.canDraftEdit"/>
         <set field="invoiceStamp" from="String(Number(invoiceAccess?.lastUpdatedStamp ?? invoice.lastUpdatedStamp))"/>
@@ -1129,7 +1133,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
             </actions><widgets>
                 <container-box id="GlTransBox" initial="closed"><box-header title="GL transactions ${acctgTransList.length}"/><box-toolbar>
-                    <link url="postInvoice" text="Post Invoice" condition="!acctgTransList?.length &amp;&amp; !unpostableStatus"
+                    <link url="postInvoice" text="Post Invoice" condition="mayPostInvoice &amp;&amp; !acctgTransList?.length &amp;&amp; !unpostableStatus"
                             confirmation="This will attempt to create and post a GL transaction for this invoice, and one for each invoice adjustment item if there are any. Post now?"/>
                     <!-- a posted-ledger tool: only for a holder of ACCOUNTING_POSTED_EDIT, which Mantle checks too -->
                     <link url="repostInvoice" text="Re-post Invoice" condition="canPostedEdit &amp;&amp; (acctgTransList?.length > 0) &amp;&amp; !unpostableStatus"

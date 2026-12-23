@@ -208,6 +208,8 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- applying, un-applying and linking a payment are its edits too; an invoice's side applies one to it (Mantle's PaymentRuns.js
             personPayments, personApply) -->
         <set field="mayEditPayment" from="ec.resource.script('component://mr-mantle/service/mantle/Access.js').has('PAYMENT_EDIT')"/>
+        <!-- posting a delivered payment that is not posted: payment edit or the ledger's authority (personPost) -->
+        <set field="mayPostPayment" from="mayEditPayment || ec.resource.script('component://mr-mantle/service/mantle/ledger/PostingGuard.js').mayPostDocument()"/>
         <set field="canCancelWithInvoices" from="!compact &amp;&amp; (Array.from(invoiceIdSet ?? []).length &gt; 0)
             &amp;&amp; ['PmntProposed', 'PmntPromised', 'PmntAuthorized', 'PmntDelivered'].includes(statusId)
             &amp;&amp; mayEditPayment"/>
@@ -863,7 +865,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
             </actions><widgets>
                 <container-box id="PaymentGlTransactions" initial="closed"><box-header title="GL transactions ${acctgTransList.length}"/><box-toolbar>
-                    <link url="postPayment" text="Post Payment" condition="!acctgTransList?.length &amp;&amp; !unpostableStatus"
+                    <link url="postPayment" text="Post Payment" condition="mayPostPayment &amp;&amp; !acctgTransList?.length &amp;&amp; !unpostableStatus"
                             confirmation="This will attempt to create and post a GL transaction for this payment. Post now?"/>
                     <!-- a posted-ledger tool: only for a holder of ACCOUNTING_POSTED_EDIT, which Mantle checks too -->
                     <link url="repostPaymentAndApplications" text="Re-post Payment and Applications" condition="canPostedEdit &amp;&amp; (acctgTransList?.length > 0) &amp;&amp; !unpostableStatus"
