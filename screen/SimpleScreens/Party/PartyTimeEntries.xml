@@ -27,7 +27,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="resetAndGetTimeEntryRates"><service-call name="mantle.work.TimeServices.resetAndGet#TimeEntryRates"/>
         <default-response url="."/></transition>
-    <transition name="createWorkerInvoiceItems"><service-call name="mantle.account.InvoiceServices.create#WorkerInvoiceItems"/>
+    <transition name="createWorkerInvoiceItems"><service-call name="mantle.account.InvoiceServices.create#WorkerInvoiceItems"
+            in-map="{invoiceId:invoiceId || null, workerPartyId:workerPartyId, vendorPartyId:vendorPartyId, thruDate:thruDate || null}"/>
         <default-response url="."/></transition>
 
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
@@ -39,12 +40,15 @@ along with this software (see the LICENSE.md file). If not, see
                 in-map="{partyId:partyId}" out-map="context"/>
 
         <!-- the rates only to whoever may read them (MR-Upgrade §6.1): client rates to one who manages money (check#Money); the worker
-            rates of an employee are their pay, to PAYROLL_VIEW (get#PayRateAccess), a contractor's to one who manages money -->
+            rates of an employee are their pay, to the employer's payroll (get#PayRateAccess: the columns by today's employer, each
+            entry's rates by its own date), a contractor's to one who manages money -->
         <service-call name="mantle.work.ProjectBillingServices.check#Money" in-map="{need:'none'}" out-map="moneyAccess"/>
         <service-call name="mantle.humanres.EmploymentServices.get#PayRateAccess" in-map="{partyIdList:[partyId]}" out-map="payAccess"/>
         <set field="hasRatePermission" from="!!moneyAccess.managesMoney"/>
         <set field="showClientRates" from="!!moneyAccess.managesMoney"/>
-        <set field="showWorkerRates" from="Array.from(payAccess.employeePartyIds || []).includes(partyId) ? !!payAccess.canViewPay : !!moneyAccess.managesMoney"/>
+        <set field="showWorkerRates" from="Array.from(payAccess.employeePartyIds || []).includes(partyId) ? !Array.from(payAccess.hiddenPartyIds || []).includes(partyId) : !!moneyAccess.managesMoney"/>
+        <!-- a worker's time is billed by accounts payable (create#WorkerInvoiceItems) -->
+        <set field="showWorkerInvoice" from="showWorkerRates &amp;&amp; ec.resource.script('component://mr-mantle/service/mantle/Access.js').has('PAYABLE_EDIT')"/>
         <!-- the person's time through Mantle's find#TimeEntries (MR-Upgrade §11 Work): the entries the user may see of them, by
             the list's filters (the From period, employer, task, facility, work type, position class, rate type, Mod), its order
             and its page, all applied by Mantle, with the rates Mantle gives the user; the columns it does not give (piece counts
@@ -65,6 +69,11 @@ along with this software (see the LICENSE.md file). If not, see
             const stored = {}
             if (ids.length) for (const entry of ec.entity.find('mantle.work.time.TimeEntry').condition('timeEntryId', 'in', ids).list())
                 stored[entry.timeEntryId] = entry.getMap()
+            // the stored worker rates of an entry whose pay the user does not read are left out, as Mantle leaves out its hour rate
+            const pay = ids.length && showWorkerRates ? ec.service.sync().name('mantle.humanres.EmploymentServices.get#PayRateAccess')
+                .parameters({entryList: rows.map(row => ({key: row.timeEntryId, partyId: row.partyId, date: row.fromDate ?? row.thruDate}))}).call() : null
+            for (const key of Array.from(pay?.hiddenKeys || [])) if (stored[key])
+                Object.assign(stored[key], {vendorRateAmountId: null, vendorPieceRate: null, vendorPieceRateAmountId: null})
             timeEntryList = rows.map(row => Object.assign({}, stored[row.timeEntryId] || {}, {timeEntryId: row.timeEntryId, partyId: row.partyId,
                 fromDate: row.fromDate == null ? null : new Date(Number(row.fromDate)), thruDate: row.thruDate == null ? null : new Date(Number(row.thruDate)),
                 hours: row.hours, breakHours: row.breakHours, workEffortId: row.workEffortId, clientPartyId: row.clientPartyId,
@@ -129,7 +138,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <link url="resetAndGetTimeEntryRates" text="Auto Update Rates" parameter-map="{partyId:partyId}" condition="showClientRates"/>
 
-        <container-dialog id="WorkerInvoiceDialog" button-text="Worker Invoice" width="700" condition="showWorkerRates">
+        <container-dialog id="WorkerInvoiceDialog" button-text="Worker Invoice" width="700" condition="showWorkerInvoice">
             <!-- hemp: mr-marble:outline/PartyActivity#evbex -->
             <form-single name="WorkerInvoice" transition="createWorkerInvoiceItems">
                 <field name="partyId"><default-field><hidden/></default-field></field>

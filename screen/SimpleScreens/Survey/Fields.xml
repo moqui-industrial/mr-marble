@@ -18,23 +18,32 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="formId" required="true"/>
 
+    <always-actions>
+        <!-- these screens work on surveys only, not on the forms of another purpose -->
+        <script>surveyRefusal = ec.resource.script("component://mr-marble/template/work/Surveys.js").refusal(context)</script>
+        <if condition="surveyRefusal"><return error="true" message="${surveyRefusal}"/></if>
+    </always-actions>
+
     <transition name="addDbFormField">
         <!-- named from its title; a title that names nothing or a field the survey has is refused (WRK-UI-003) -->
-        <service-call name="org.moqui.impl.ScreenServices.create#DbFormField" in-map="Object.assign({}, context, {condition:null})"/>
+        <service-call name="org.moqui.impl.ScreenServices.create#DbFormField" in-map="{formId, title, fieldTypeEnumId, layoutSequenceNum}"/>
         <default-response url="."/>
     </transition>
     <transition name="updateDbFormField">
-        <service-call name="org.moqui.impl.ScreenServices.update#DbFormField" in-map="Object.assign({}, context, {condition:null})"/>
+        <service-call name="org.moqui.impl.ScreenServices.update#DbFormField"
+                in-map="{formId, fieldName, title, fieldTypeEnumId, layoutSequenceNum}"/>
         <default-response url="."/>
     </transition>
-    <transition name="deleteDbFormField"><service-call name="org.moqui.impl.ScreenServices.delete#DbFormField"/>
+    <transition name="deleteDbFormField"><service-call name="org.moqui.impl.ScreenServices.delete#DbFormField" in-map="{formId, fieldName}"/>
         <default-response url="."/></transition>
 
-    <transition name="addFieldOption"><service-call name="create#moqui.screen.form.DbFormFieldOption"/>
+    <transition name="addFieldOption"><service-call name="create#moqui.screen.form.DbFormFieldOption"
+                in-map="{formId, fieldName, sequenceNum, keyValue, text}"/>
         <default-response url="."/></transition>
-    <transition name="updateFieldOption"><service-call name="update#moqui.screen.form.DbFormFieldOption" multi="true" in-map="context"/>
+    <transition name="updateFieldOption"><service-call name="update#moqui.screen.form.DbFormFieldOption" multi="true"
+                in-map="ec.resource.script('component://mr-marble/template/work/Surveys.js').optionRows(context)"/>
         <default-response url="."/></transition>
-    <transition name="deleteFieldOption"><service-call name="delete#moqui.screen.form.DbFormFieldOption"/>
+    <transition name="deleteFieldOption"><service-call name="delete#moqui.screen.form.DbFormFieldOption" in-map="{formId, fieldName, sequenceNum}"/>
         <default-response url="."/></transition>
 
     <actions>
@@ -84,8 +93,6 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="formId"><default-field><hidden/></default-field></field>
                         <field name="fieldName"><default-field><display/></default-field></field>
                         <field name="title"><default-field required="true"><text-line size="25"/></default-field></field>
-                        <!-- on second thought better not to put this here, is an attack vector given this is a non-sandboxed groovy expression, see protections in create/update transitions:
-                            <field name="condition"><default-field><text-line size="25"/></default-field></field> -->
                         <field name="fieldTypeEnumId"><default-field title="Type">
                             <drop-down><entity-options key="${enumId}" text="${description || enumId}">
                                 <entity-find entity-name="moqui.basic.Enumeration">

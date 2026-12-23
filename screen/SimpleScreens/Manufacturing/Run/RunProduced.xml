@@ -29,14 +29,19 @@ along with this software (see the LICENSE.md file). If not, see
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
             <if condition="ec.resource.script('component://mr-marble/template/work/RunKind.js').productionOrder(guardRun?.workEffortId)"><return error="true"
                     message="PRODUCTION_ORDER: Run ${workEffortId} is a production order; issue, return and receive on its Production Run page"/></if>
-            <service-call name="mantle.product.AssetServices.issue#AssetToWorkEffort" in-map="context" out-map="context"/></actions>
+            <service-call name="mantle.product.AssetServices.issue#AssetToWorkEffort" out-map="context"
+                    in-map="{workEffortId:workEffortId, assetId:assetId, quantity:quantity, noConsumeProduct:noConsumeProduct,
+                        noOriginFacility:noOriginFacility}"/></actions>
         <default-response url="."/></transition>
     <transition name="receiveAsset"><actions>
             <!-- a production order (made from a released BOM) changes only through Mantle's production services, on Edit Run -->
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
             <if condition="ec.resource.script('component://mr-marble/template/work/RunKind.js').productionOrder(guardRun?.workEffortId)"><return error="true"
                     message="PRODUCTION_ORDER: Run ${workEffortId} is a production order; issue, return and receive on its Production Run page"/></if>
-            <service-call name="mantle.product.AssetServices.receive#Asset" in-map="context" out-map="context"/></actions>
+            <!-- the form's fields only; receive#Asset checks STOCK_RECEIVE, the facility, the run and the container -->
+            <service-call name="mantle.product.AssetServices.receive#Asset" out-map="context"
+                    in-map="{workEffortId:workEffortId, productId:productId, facilityId:facilityId, quantity:quantity,
+                        containerTypeEnumId:containerTypeEnumId || null, containerId:containerId || null}"/></actions>
         <default-response url="."/></transition>
 
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>

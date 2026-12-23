@@ -18,65 +18,53 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="shippingGatewayConfigId" required="true"/>
 
-    <transition name="updateShippingGatewayConfig">
-        <service-call name="update#mantle.shipment.carrier.ShippingGatewayConfig"/>
-        <default-response url="."/>
+    <!-- its name changes as its connection's (store#Connection, ADMIN_CONNECTION_MANAGE); its services are its type's -->
+    <transition name="updateShippingGatewayConfig"><parameter name="description"/><parameter name="expectedRevision"/><actions>
+        <service-call name="org.moqui.admin.ConfigurationServices.store#Connection" out-map="stored"
+                in-map="{adapterKey:'shippingGateway', connectionKey:shippingGatewayConfigId, expectedRevision:expectedRevision,
+                    values:{description:description}}"/>
+        <if condition="!ec.message.hasError() &amp;&amp; !stored.applied"><message type="warning">${stored.reason}</message></if>
+        </actions><default-response url="."/>
     </transition>
 
+    <transition name="connectionDetail"><default-response url="//apps/system/Integrations/ConnectionDetail"/></transition>
+
     <actions>
-        <!-- TODO limit to services that implement the interface for each field: <set field="knownServiceNames" from="ec.service.knownServiceNames"/> -->
         <entity-find-one entity-name="mantle.shipment.carrier.ShippingGatewayConfig" value-field="shippingGatewayConfig">
             <field-map field-name="shippingGatewayConfigId" from="shippingGatewayConfigId"/>
         </entity-find-one>
+        <!-- as Connections gives it to who may change it: null for another organization's -->
+        <if condition="ec.user.hasPermission('ADMIN_CONNECTION_MANAGE')">
+            <service-call name="org.moqui.admin.ConfigurationServices.get#Connection" out-map="connectionOut"
+                    in-map="{adapterKey:'shippingGateway', connectionKey:shippingGatewayConfigId}"/></if>
+        <set field="connection" from="connectionOut?.connection || null"/>
+        <set field="mayEdit" from="connection != null &amp;&amp; !connection.readOnlyReason"/>
     </actions>
     <widgets>
         <context record-entity="mantle.shipment.carrier.ShippingGatewayConfig" record-id="${shippingGatewayConfigId}" title="Shipping gateway ${shippingGatewayConfig?.description || shippingGatewayConfigId}"/>
+        <link url="connectionDetail" text="Connection" parameter-map="{adapterKey:'shippingGateway', connectionKey:shippingGatewayConfigId}" condition="connection != null"/>
         <container-row><row-col lg="7">
             <!-- hemp: mr-marble:outline/Gateways#eop6v -->
             <form-single name="EditShippingGatewayForm" map="shippingGatewayConfig" transition="updateShippingGatewayConfig">
                 <field name="shippingGatewayConfigId"><default-field title="ID">
                     <display text="${shippingGatewayConfigId}"/>
                 </default-field></field>
+                <field name="expectedRevision" from="connection?.revision"><default-field><hidden/></default-field></field>
                 <field name="shippingGatewayTypeEnumId"><default-field title="Gateway Type">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="ShippingGatewayType"/>
-                    </widget-template-include>
-                    </default-field></field>
-                <field name="description"><default-field title="Description"><text-line size="30"/></default-field></field>
-                <field name="getOrderRateServiceName"><default-field title="Order Rate Service">
-                    <!-- <drop-down allow-empty="true"><list-options list="knownServiceNames" key="${entry}"/></drop-down> -->
-                    <text-line size="100"/>
-                </default-field></field>
-                <field name="getShippingRatesBulkName"><default-field title="Bulk Shipping Rates Service">
-                    <!-- <drop-down allow-empty="true"><list-options list="knownServiceNames" key="${entry}"/></drop-down> -->
-                    <text-line size="100"/>
-                </default-field></field>
-                <field name="getAutoPackageInfoName"><default-field title="Auto Package Info Service">
-                    <!-- <drop-down allow-empty="true"><list-options list="knownServiceNames" key="${entry}"/></drop-down> -->
-                    <text-line size="100"/>
-                </default-field></field>
-                <field name="getRateServiceName"><default-field title="Rate Service Name">
-                    <!-- <drop-down allow-empty="true"><list-options list="knownServiceNames" key="${entry}"/></drop-down> -->
-                    <text-line size="100"/>
-                </default-field></field>
-                <field name="requestLabelsServiceName"><default-field title="Request Labels Service Name">
-                    <!-- <drop-down allow-empty="true"><list-options list="knownServiceNames" key="${entry}"/></drop-down> -->
-                    <text-line size="100"/>
-                </default-field></field>
-                <field name="refundLabelsServiceName"><default-field title="Refund Labels Service Name">
-                    <!-- <drop-down allow-empty="true"><list-options list="knownServiceNames" key="${entry}"/></drop-down> -->
-                    <text-line size="100"/>
-                </default-field></field>
-                <field name="trackLabelsServiceName"><default-field title="Track Labels Service Name">
-                    <!-- <drop-down allow-empty="true"><list-options list="knownServiceNames" key="${entry}"/></drop-down> -->
-                    <text-line size="100"/>
-                </default-field></field>
-                <field name="validateAddressServiceName"><default-field title="Address Validation Service">
-                    <!-- <drop-down allow-empty="true"><list-options list="knownServiceNames" key="${entry}"/></drop-down> -->
-                    <text-line size="100"/>
-                </default-field></field>
-                <field name="submitButton"><default-field title="Update">
-                    <submit confirmation="WARNING: changing to incorrect or invalid services will break shipping label processing. Do you want to update?"/></default-field></field>
+                    <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                <field name="description">
+                    <conditional-field title="Description" condition="mayEdit"><text-line size="30"/></conditional-field>
+                    <default-field title="Description"><display/></default-field></field>
+                <field name="getOrderRateServiceName"><default-field title="Order Rate Service"><display/></default-field></field>
+                <field name="getShippingRatesBulkName"><default-field title="Bulk Shipping Rates Service"><display/></default-field></field>
+                <field name="getAutoPackageInfoName"><default-field title="Auto Package Info Service"><display/></default-field></field>
+                <field name="getRateServiceName"><default-field title="Rate Service Name"><display/></default-field></field>
+                <field name="requestLabelsServiceName"><default-field title="Request Labels Service Name"><display/></default-field></field>
+                <field name="refundLabelsServiceName"><default-field title="Refund Labels Service Name"><display/></default-field></field>
+                <field name="trackLabelsServiceName"><default-field title="Track Labels Service Name"><display/></default-field></field>
+                <field name="validateAddressServiceName"><default-field title="Address Validation Service"><display/></default-field></field>
+                <field name="submitButton"><conditional-field title="Update" condition="mayEdit"><submit/></conditional-field>
+                    <default-field title=""><display text=" "/></default-field></field>
             </form-single>
         </row-col></container-row>
     </widgets>

@@ -16,7 +16,10 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Picklists" default-menu-include="false">
 
-    <transition name="createPicklist"><service-call name="mantle.work.ShipmentWorkServices.create#ShipmentLoadShip"/>
+    <!-- the form's fields only; Mantle checks SHIPMENT_LOAD_EDIT, the facility and the owner -->
+    <transition name="createPicklist"><service-call name="mantle.work.ShipmentWorkServices.create#ShipmentLoadShip"
+            in-map="{facilityId:facilityId, ownerPartyId:ownerPartyId || null, productStoreId:productStoreId || null,
+                workEffortName:workEffortName || null, estimatedStartDate:estimatedStartDate, estimatedWorkDuration:estimatedWorkDuration || null}"/>
         <default-response url="../PicklistDetail"/></transition>
 
     <transition name="picklistDetail"><default-response url="../PicklistDetail"/></transition>

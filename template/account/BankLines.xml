@@ -247,15 +247,16 @@ along with this software (see the LICENSE.md file). If not, see
                     <row-actions>
                         <entity-find-one entity-name="moqui.basic.Enumeration" value-field="transTypeEnum">
                             <field-map field-name="enumId" from="transType"/></entity-find-one>
+                        <!-- a payment or transaction the user is not shown (payroll's) is not found: the line shows without it -->
                         <if condition="paymentId">
                             <entity-find-one entity-name="mantle.account.payment.Payment" value-field="payment"/>
                             <entity-find-one entity-name="mantle.account.payment.PaymentLeg" value-field="paymentLeg">
                                 <field-map field-name="paymentLegId"/></entity-find-one>
-                            <if condition="payment.fromPartyId != paymentMethod.ownerPartyId">
+                            <if condition="payment &amp;&amp; payment.fromPartyId != paymentMethod.ownerPartyId">
                                 <entity-find-one entity-name="mantle.party.PartyDetail" value-field="pmtFromParty">
                                     <field-map field-name="partyId" from="payment.fromPartyId"/></entity-find-one>
                             </if>
-                            <if condition="payment.toPartyId != paymentMethod.ownerPartyId">
+                            <if condition="payment &amp;&amp; payment.toPartyId != paymentMethod.ownerPartyId">
                                 <entity-find-one entity-name="mantle.party.PartyDetail" value-field="pmtToParty">
                                     <field-map field-name="partyId" from="payment.toPartyId"/></entity-find-one>
                             </if>
@@ -263,7 +264,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <if condition="acctgTransId">
                             <entity-find-one entity-name="mantle.ledger.transaction.AcctgTrans" value-field="acctgTrans"/>
                             <entity-find-one entity-name="mantle.ledger.transaction.AcctgTransEntry" value-field="acctgTransEntry"/>
-                            <if condition="acctgTrans.otherPartyId != paymentMethod.ownerPartyId">
+                            <if condition="acctgTrans &amp;&amp; acctgTrans.otherPartyId != paymentMethod.ownerPartyId">
                                 <entity-find-one entity-name="mantle.party.PartyDetail" value-field="atxOtherParty">
                                     <field-map field-name="partyId" from="acctgTrans.otherPartyId"/></entity-find-one>
                             </if>

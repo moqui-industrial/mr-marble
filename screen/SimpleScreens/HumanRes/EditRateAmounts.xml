@@ -70,24 +70,21 @@ along with this software (see the LICENSE.md file). If not, see
 
     <actions>
         <!-- the rates the user may read (check#RateAccess, MR-Upgrade §6.1): client billing and contractors' rates to those who
-            manage money, an employee's pay rate to PAYROLL_VIEW too (get#PayRateAccess), costing rates to either -->
+            manage money, an employee's pay rate to PAYROLL_VIEW at their employer too (get#PayRateAccess), costing rates to either -->
         <service-call name="mantle.work.ProjectBillingServices.check#RateAccess" in-map="{need:'none'}" out-map="rateAccess"/>
         <set field="ratePurposes" from="[rateAccess.client ? 'RaprClient' : null, rateAccess.worker ? 'RaprVendor' : null, rateAccess.cost ? 'RaprCost' : null].filter(Boolean)"/>
         <entity-find entity-name="mantle.humanres.rate.RateAmount" list="rateAmountList">
             <search-form-inputs default-order-by="rateTypeEnumId,ratePurposeEnumId"/>
             <econdition field-name="ratePurposeEnumId" operator="in" from="ratePurposes.length ? ratePurposes : ['_NA_']"/></entity-find>
         <script><![CDATA[
-            // a worker rate of an employee is their pay: hidden without PAYROLL_VIEW; with it alone (payOnly), only employees' rates
-            const vendorParties = Array.from(new Set(Array.from(rateAmountList).filter(row => row.ratePurposeEnumId === 'RaprVendor' && row.partyId).map(row => row.partyId)))
-            const pay = vendorParties.length ? ec.service.sync().name('mantle.humanres.EmploymentServices.get#PayRateAccess').parameters({partyIdList: vendorParties}).call() || {} : {}
-            const hidden = new Set(Array.from(pay.hiddenPartyIds || []))
-            const employees = new Set(Array.from(pay.employeePartyIds || []))
-            rateAmountList = Array.from(rateAmountList).filter(row => {
-                if (row.ratePurposeEnumId !== 'RaprVendor') return true
-                if (row.partyId && hidden.has(row.partyId)) return false
-                return !rateAccess.payOnly || (!!row.partyId && employees.has(row.partyId))
-            })
+            // of those, the ones of the projects, tasks and organizations the user works in, and an employee's pay for their employer's
+            // payroll (Mantle's RateAccess.js), each with whether the user changes it
+            rateAmountList = ec.resource.script('component://mr-mantle/service/mantle/humanres/RateAccess.js').readable(rateAmountList, rateAccess)
             rateProjectList = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectList()
+            // a rate of no project is an organization's of the user's
+            const rateOrgIds = Array.from(ec.service.sync().name('mantle.work.ProjectServices.get#VisibleProjectInfo').call()?.orgIds || [])
+            rateOrganizationList = rateOrgIds.length ? Array.from(ec.entity.find('mantle.party.Organization').condition('partyId', 'in', rateOrgIds)
+                .orderBy('organizationName').list()) : []
         ]]></script>
         
         <!-- Which rate, asked from its dialog: the answer above the list -->
@@ -138,6 +135,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="taskWorkEffortId"><default-field title="Task"><drop-down allow-empty="true">
                     <dynamic-options transition="getRateTasks" server-search="false"><depends-on field="workEffortId"/></dynamic-options>
                 </drop-down></default-field></field>
+                <field name="organizationPartyId"><default-field title="Organization" tooltip="Whose time a rate of no project applies to">
+                    <drop-down allow-empty="true"><list-options list="rateOrganizationList" key="${partyId}" text="${organizationName}"/></drop-down>
+                </default-field></field>
                 <field name="partyId"><default-field title="Person">
                     <drop-down><dynamic-options transition="getPersonList" server-search="true" min-length="2"/></drop-down>
                 </default-field></field>
@@ -203,6 +203,9 @@ along with this software (see the LICENSE.md file). If not, see
         <form-list name="EditRateAmounts" list="rateAmountList" transition="updateRateAmount" multi="true" select-columns="true" header-dialog="false">
             <field name="rateAmountId"><default-field><hidden/></default-field></field>
             <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
+            <!-- a rate the user reads but does not change is left out of a save -->
+            <field name="_useRowSubmit"><conditional-field condition="!canChange"><hidden default-value="true"/></conditional-field>
+                <default-field><ignored/></default-field></field>
             <field name="timePeriodUomId"><default-field><hidden default-value="TF_hr"/></default-field></field>
 
             <field name="rateTypeEnumId" print-width="12" print-width-type="percent">
@@ -224,6 +227,10 @@ along with this software (see the LICENSE.md file). If not, see
                     <list-options list="rateProjectList" key="${workEffortId}" text="${workEffortId}"/>
                 </drop-down></header-field>
                 <default-field><display-entity entity-name="mantle.work.effort.WorkEffort" text="${workEffortId} - ${workEffortName}"/></default-field></field>
+            <field name="organizationPartyId">
+                <header-field title="Organization" show-order-by="true"><drop-down allow-empty="true">
+                    <list-options list="rateOrganizationList" key="${partyId}" text="${organizationName}"/></drop-down></header-field>
+                <default-field><display-entity entity-name="mantle.party.Organization" key-field-name="partyId" text="${organizationName}"/></default-field></field>
             <field name="partyId" print-width="20" print-width-type="percent">
                 <header-field title="Party">
                     <drop-down><dynamic-options transition="getPersonList" server-search="true" min-length="2"/></drop-down>
@@ -250,15 +257,18 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="fromDate">
                 <header-field show-order-by="true"><!--<date-find/>--></header-field>
+                <conditional-field condition="!canChange"><display/></conditional-field>
                 <default-field><date-time/></default-field>
             </field>
             <field name="thruDate">
                 <header-field show-order-by="true"/>
+                <conditional-field condition="!canChange"><display/></conditional-field>
                 <default-field><date-time/></default-field>
             </field>
 
             <field name="rateAmount">
                 <header-field><range-find size="6"/></header-field>
+                <conditional-field condition="!canChange"><display/></conditional-field>
                 <default-field><text-line size="8"/></default-field>
             </field>
             <field name="rateCurrencyUomId">
@@ -269,7 +279,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="findButton"><header-field title="Find"><submit/></header-field></field>
             <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
             <field name="endButton"><default-field title="">
-                <link url="endRateAmount" text="End" link-type="hidden-form" parameter-map="{rateAmountId:rateAmountId}" condition="!thruDate"/></default-field></field>
+                <link url="endRateAmount" text="End" link-type="hidden-form" parameter-map="{rateAmountId:rateAmountId}" condition="canChange &amp;&amp; !thruDate"/></default-field></field>
 
             <columns>
                 <column><field-ref name="rateTypeEnumId"/></column>
@@ -280,6 +290,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <column><field-ref name="fromDate"/></column>
                 <column><field-ref name="thruDate"/></column>
                 <column><field-ref name="workEffortId"/></column>
+                <column><field-ref name="organizationPartyId"/></column>
                 <column><field-ref name="emplPositionClassId"/></column>
                 <column><field-ref name="workTypeEnumId"/></column>
                 <column><field-ref name="endButton"/></column>

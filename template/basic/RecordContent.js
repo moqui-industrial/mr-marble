@@ -5,7 +5,8 @@
 // leaves the parent's id out skips those), so the check is here, in the transition. The parent is found as the user, so
 // the screen's entity filters apply (MARBLE_USER_ORG: invoices, payments, order parts, shipments, parties, agreements,
 // products, categories and assets by organization), with Mantle's own rule where the filters have none (a task's access,
-// a hidden request or party). CC0 plus patent grant.
+// a hidden request or party). A file not everyone who sees its record reads is kept by Mantle's rule for it (withheld).
+// CC0 plus patent grant.
 const scope = () => ec.resource.script("component://mr-marble/template/party/RecordScope.js")
 
 function refused(reason, message) {
@@ -97,6 +98,24 @@ function requireParent(kind, id) {
     if (id == null || String(id) === "" || !parents[kind](String(id)))
         refused("RECORD_UNAVAILABLE", "The record is not available")
 }
+const signatureTypes = ["PmctSignaturePrimary", "PmctSignatureSecondary"]
+// Whether a content row of a record the user sees is kept from them: a party's payment signatures, employment papers and
+// Constitution, a payment method's signatures, a payment's check images, a purchase agreement's approved document (its prices).
+function withheld(kind, row) {
+    if (kind === "party" && row.partyContentTypeEnumId)
+        return !ec.resource.script("component://mr-mantle/service/mantle/party/PartyContent.js").mayRead(row)
+    if (kind === "paymentMethod" && signatureTypes.includes(row.contentTypeEnumId))
+        return !ec.resource.script("component://mr-mantle/service/mantle/party/PartyContentReaders.js").readsSignatures()
+    if (kind === "payment" && row.contentTypeEnumId === "PctCheckImage")
+        return !ec.service
+            .sync()
+            .name("mantle.account.PaymentServices.get#PaymentAccess")
+            .parameters({paymentId: row.recordId})
+            .call()?.canReadCheck
+    if (kind === "agreement" && row.contentTypeEnumId === "AcntApprovedVersion")
+        return !ec.resource.script("component://mr-mantle/service/mantle/party/PurchaseAgreements.js").readsPrices()
+    return false
+}
 // the content row of entity that is the parent's (parentField = parentId) and has the child's keys, after requireParent
 function content(kind, entity, parentField, parentId, childKeys) {
     requireParent(kind, parentId)
@@ -115,6 +134,7 @@ function content(kind, entity, parentField, parentId, childKeys) {
     // an imported file is served as observed while unverified; one missing or differing from its original is not
     if (!row || ["missing", "mismatch"].includes(row.importedEvidenceStatus))
         refused("CONTENT_UNAVAILABLE", "The content is not the record's")
+    if (withheld(kind, row)) refused("CONTENT_UNAVAILABLE", "The content is not available")
     return row
 }
 
@@ -136,10 +156,6 @@ function wikiBlog(wikiBlogId) {
 
 function download(kind, recordEntityName, recordId, recordContentId) {
     const row = content(kind, "mantle.record.RecordContent", "recordId", recordId, {recordEntityName, recordContentId})
-    if (kind === "payment" && row.contentTypeEnumId === "PctCheckImage") {
-        const access = ec.service.sync().name("mantle.account.PaymentServices.get#PaymentAccess").parameters({paymentId:recordId}).call()
-        if (!access?.canReadCheck) refused("CONTENT_UNAVAILABLE", "The check is not available")
-    }
     const files = ec.resource.script("component://mr-mantle/service/mantle/record/RecordContent.js")
     // The parent and file were checked as this user. The backing store is private to the application.
     const disabled = ec.artifactExecution.disableAuthz()
@@ -152,4 +168,4 @@ function download(kind, recordEntityName, recordId, recordContentId) {
     ec.web.sendBytesResponse(bytes, null, false, row.contentLocation?.split("/").pop() || "attachment")
 }
 
-;({requireParent, content, download, wikiBlog})
+;({requireParent, content, withheld, download, wikiBlog})

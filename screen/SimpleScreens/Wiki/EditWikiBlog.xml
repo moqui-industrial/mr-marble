@@ -18,28 +18,36 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="wikiBlogId" required="true"/>
 
+    <!-- a post whose page the user may view (get#WikiPageAccess; template/basic/RecordContent.js); it is changed, with its
+        categories, by whoever may change the page (check#WikiBlogAccess) -->
+    <always-actions>
+        <set field="wikiBlog" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').wikiBlog(wikiBlogId)"/>
+    </always-actions>
     <transition name="wiki"><default-response url="../wiki"/></transition>
 
     <transition name="updateBlog"><service-call name="org.moqui.resource.WikiServices.update#WikiBlog"/>
         <default-response url="."/></transition>
-    <transition name="addCategory"><service-call name="create#moqui.resource.wiki.WikiBlogCategory"/>
+    <transition name="addCategory"><actions>
+        <service-call name="org.moqui.resource.WikiServices.check#WikiBlogAccess" in-map="{wikiBlogId:wikiBlogId}"/>
+        <service-call name="create#moqui.resource.wiki.WikiBlogCategory" in-map="{wikiBlogId:wikiBlogId, wikiPageCategoryId:wikiPageCategoryId}"/>
+    </actions>
         <default-response url="."/></transition>
-    <transition name="removeCategory"><service-call name="delete#moqui.resource.wiki.WikiBlogCategory"/>
+    <transition name="removeCategory"><actions>
+        <service-call name="org.moqui.resource.WikiServices.check#WikiBlogAccess" in-map="{wikiBlogId:wikiBlogId}"/>
+        <service-call name="delete#moqui.resource.wiki.WikiBlogCategory" in-map="{wikiBlogId:wikiBlogId, wikiPageCategoryId:wikiPageCategoryId}"/>
+    </actions>
         <default-response url="."/></transition>
 
     <transition-include name="getSpacePages" location="component://mr-marble/screen/SimpleScreens/Wiki/wiki.xml"/>
     <transition name="downloadSmallImage" read-only="true">
         <parameter name="wikiBlogId" required="true"/>
         <actions>
-            <!-- a blog's image only for a user who may view its page (get#WikiPageAccess; template/basic/RecordContent.js) -->
-            <set field="wikiBlog" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').wikiBlog(wikiBlogId)"/>
             <script>ec.web.sendResourceResponse(wikiBlog?.smallImageLocation)</script>
         </actions>
         <default-response type="none"/>
     </transition>
 
     <actions>
-        <entity-find-one entity-name="moqui.resource.wiki.WikiBlog" value-field="wikiBlog"/>
         <entity-find-one entity-name="moqui.resource.wiki.WikiPage" value-field="wikiPage">
             <field-map field-name="wikiPageId" from="wikiBlog.wikiPageId"/></entity-find-one>
         <set field="wikiSpaceId" from="wikiPage?.wikiSpaceId"/>

@@ -20,6 +20,11 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="communicationEventId" required="true"/>
     <parameter name="partyId"/>
 
+    <!-- a message the user takes part in, and a thread with one (Mantle's MessageAccess.js), wherever this screen is mounted:
+        for the page, the tree's own loads and SingleMessage below it -->
+    <always-actions>
+        <script>ec.resource.script('component://mr-mantle/service/mantle/party/MessageAccess.js').requireOwn(communicationEventId, rootCommEventId)</script>
+    </always-actions>
     <transition name="singleMessage"><default-response url="SingleMessage"/></transition>
     <transition name="messageThread"><default-response url="."/></transition>
 
@@ -64,7 +69,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <tree-sub-node node-name="MessageNode" list="childMessages">
                             <actions>
                                 <set field="messageId" from="treeNodeId.split('/').at(-1)"/>
-                                <!-- only the messages of the thread checked (Messages.xml): a node id of another thread finds none -->
+                                <!-- only the messages of the thread checked (always-actions): a node id of another thread finds none -->
                                 <entity-find entity-name="mantle.party.communication.CommunicationEvent" list="childMessages">
                                     <econdition field-name="parentCommEventId" from="messageId"/>
                                     <econdition field-name="rootCommEventId" from="rootCommEventId"/>

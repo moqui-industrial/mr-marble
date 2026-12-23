@@ -18,9 +18,15 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="formId" required="true"/>
 
+    <always-actions>
+        <!-- these screens work on surveys only, not on the forms of another purpose -->
+        <script>surveyRefusal = ec.resource.script("component://mr-marble/template/work/Surveys.js").refusal(context)</script>
+        <if condition="surveyRefusal"><return error="true" message="${surveyRefusal}"/></if>
+    </always-actions>
+
     <transition name="createFormResponse">
         <service-call name="org.moqui.impl.ScreenServices.create#FormResponse"
-                      in-map="{formLocation:formLocation, formId:formId, responseMap:ec.web.parameters}"/>
+                      in-map="{formLocation: 'DbForm#' + formId, formId, responseMap: ec.web.parameters}"/>
         <default-response url="../EditSurvey"/>
     </transition>
     <transition name="responseDetails"><default-response url="../ResponseDetails"/></transition>

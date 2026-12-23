@@ -58,10 +58,21 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <service-call name="mantle.account.PaymentMethodServices.get#PartyPaymentMethodInfo" in-map="context" out-map="methodInfo"/>
         <set field="methodInfoFlat" from="CollectionUtilities.flattenNestedMap(methodInfo)"/>
+        <!-- whether the user may change this method, and what finance decides of it (Mantle's PaymentMethodAccess.js), as its services ask -->
+        <script>{
+            const access = ec.resource.script('component://mr-mantle/service/mantle/account/PaymentMethodAccess.js')
+            const method = methodInfo.paymentMethod || {paymentMethodTypeEnumId: methodInfo.paymentMethodTypeEnumId}
+            mayChangeMethod = access.mayChange(partyId, method)
+            mayChangeDetails = access.mayChangeFinance(partyId, method)
+        }</script>
+        <!-- an employee's private contacts are left out for a user who does no HR work (template/party/PartyPrivacy.js) -->
+        <set field="leftOutPurposeIds" from="ec.resource.script('component://mr-marble/template/party/PartyPrivacy.js').leftOut(partyId)"/>
         <entity-find entity-name="mantle.party.contact.PartyContactMechPostalAddress" list="partyPostalAddressList">
-            <date-filter/><econdition field-name="partyId"/></entity-find>
+            <date-filter/><econdition field-name="partyId"/>
+            <econdition field-name="contactMechPurposeId" operator="not-in" from="leftOutPurposeIds" ignore="!leftOutPurposeIds.length"/></entity-find>
         <entity-find entity-name="mantle.party.contact.PartyContactMechTelecomNumber" list="partyTelecomNumberList">
-            <date-filter/><econdition field-name="partyId"/></entity-find>
+            <date-filter/><econdition field-name="partyId"/>
+            <econdition field-name="contactMechPurposeId" operator="not-in" from="leftOutPurposeIds" ignore="!leftOutPurposeIds.length"/></entity-find>
         <entity-find entity-name="mantle.account.method.PaymentGatewayConfig" list="paymentGatewayConfigList">
             <econdition field-name="paymentGatewayTypeEnumId" operator="not-equals" value="PgtTest"/>
             <order-by field-name="description"/></entity-find>
@@ -71,6 +82,7 @@ along with this software (see the LICENSE.md file). If not, see
         <link url="findPayment" text="Payments From" parameter-map="{paymentMethodId:paymentMethodId}"/>
         <link url="findPayment" text="Payments To" parameter-map="{toPaymentMethodId:paymentMethodId}"/>
         <link url="removePaymentMethod" text="Delete (Expire)" confirmation="Delete this Payment Method?" btn-type="danger"
+                condition="mayChangeMethod"
                 parameter-map="{partyId:partyId, paymentMethodId:paymentMethodId}"/>
 
         <!-- hemp: mr-marble:outline/BankAccounts#e5bv8 -->
@@ -82,8 +94,10 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition field-name="recordEntityName" value="mantle.account.method.PaymentMethod"/>
                 <econdition field-name="recordId" from="paymentMethodId"/>
                 <date-filter/><order-by field-name="-contentDate"/></entity-find>
-            <set field="contentList" from="Array.from(contentRows).map(row =&gt; Object.assign(row.getMap(),
-                {paymentMethodId:row.recordId, paymentMethodContentId:row.recordContentId}))"/>
+            <!-- a signature is listed for who reads it (template/basic/RecordContent.js withheld) -->
+            <set field="contentAccess" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js')"/>
+            <set field="contentList" from="Array.from(contentRows).filter(row =&gt; !contentAccess.withheld('paymentMethod', row))
+                .map(row =&gt; Object.assign(row.getMap(), {paymentMethodId:row.recordId, paymentMethodContentId:row.recordContentId}))"/>
         </actions><widgets>
             <container-box id="MethodContent"><box-header title="Content"/><box-toolbar>
                 <container-dialog id="NewContentDialog" button-text="Add Content">
@@ -132,6 +146,7 @@ along with this software (see the LICENSE.md file). If not, see
             </box-body></container-box>
         </widgets></section>
 
+        <section name="PaymentMethodDetails" condition="mayChangeDetails"><widgets>
         <section name="PaymentMethodDetailForms" condition="methodInfo.isBankAccount"><widgets>
             <label text="Bank Account Details" type="h4"/>
             <!-- hemp: mr-marble:outline/BankAccounts#e5bv8 -->
@@ -221,5 +236,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
             </form-single>
         </fail-widgets></section>
+        </widgets></section>
     </widgets>
 </screen>
