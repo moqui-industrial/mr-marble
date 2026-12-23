@@ -63,9 +63,9 @@ function requirePicklists(workEffortId) {
     const ids = namedIds(workEffortId)
     if (visibleIds(ids).length < ids.size) throw Object.assign(new Error("Picklist not found"), {moquiErrorKind: "NotFound"})
 }
-// The condition of a transition whose Mantle verb checks nothing of its own: who sees a picklist by a shipment on it does not
-// complete, close or add to it, only who may change the loads of its facility (Mantle's ShipmentLoads.js requireEdit). A screen
-// asks it for its links too, so a refusal answers false
+// The condition of a picklist's transitions and links, as its Mantle verbs ask it (ShipmentLoads.js requireEdit): who sees a
+// picklist by a shipment on it does not complete, close or add to it, only who may change the loads of its facility. It is
+// asked for links too, so a refusal answers false
 function mayEdit(workEffortId) {
     const loads = ec.resource.script("component://mr-mantle/service/mantle/work/ShipmentLoads.js")
     try {
