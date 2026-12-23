@@ -17,10 +17,18 @@ along with this software (see the LICENSE.md file). If not, see
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
+    <!-- the user's own party, for the page, the lists' own loads and each transition, in every render mode: MyAccount.xml's
+        pre-actions run only where the page is rendered from its root, and a partyId of the request is never taken -->
+    <always-actions><set field="partyId" from="ec.user.userAccount?.partyId"/></always-actions>
+
     <transition name="findRequest"><default-response url="."/></transition>
     <transition name="editRequest"><default-response url="../EditRequest"/></transition>
+    <!-- the form's fields, submitted by the user -->
     <transition name="createRequest"><service-call name="mantle.request.RequestServices.create#Request"
-            in-map="Object.assign({}, context, {operationKey:ec.resource.script('component://mr-marble/template/basic/CreateOnce.js').key('request')})"/>
+            in-map="{filedByPartyId:ec.user.userAccount?.partyId, statusId:'ReqSubmitted', rootWorkEffortId:rootWorkEffortId || null,
+                productStoreId:productStoreId || null, priority:priority || null, requestTypeEnumId:requestTypeEnumId || null,
+                requestName:requestName, description:description,
+                operationKey:ec.resource.script('component://mr-marble/template/basic/CreateOnce.js').key('request')}"/>
         <default-response url="."/></transition>
 
     <widgets>
@@ -29,8 +37,6 @@ along with this software (see the LICENSE.md file). If not, see
             <form-single name="NewRequestForm" transition="createRequest">
                 <!-- a form sent again opens the first record (CreateOnce.js) -->
                 <field name="createFormKey" from="ec.user.randomString(24)"><default-field><hidden/></default-field></field>
-                <field name="filedByPartyId" from="partyId"><default-field><hidden/></default-field></field>
-                <field name="statusId" from="'ReqSubmitted'"><default-field><hidden/></default-field></field>
 
                 <field name="rootWorkEffortId"><default-field title="Project">
                     <drop-down>
@@ -79,7 +85,7 @@ along with this software (see the LICENSE.md file). If not, see
             <entity-find entity-name="mantle.request.RequestAndParty" list="requestList" distinct="true">
                 <search-form-inputs default-order-by="priority,requestDate" skip-fields="partyId">
                     <default-parameters statusId="ReqDraft,ReqSubmitted,ReqReviewed,ReqInProgress" statusId_op="in"/></search-form-inputs>
-                <date-filter/><econdition field-name="partyId"/>
+                <date-filter/><econdition field-name="partyId" from="ec.user.userAccount?.partyId || '_NA_'"/>
                 <!-- a confidential HR case is never in Marble's request lists (SEC-DAT-98), as Find Request -->
                 <econdition field-name="requestTypeEnumId" operator="not-equals" value="RqtHrCase" or-null="true"/>
             </entity-find>

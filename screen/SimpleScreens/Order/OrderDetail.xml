@@ -122,7 +122,7 @@ along with this software (see the LICENSE.md file). If not, see
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('close', context)</script>
     </actions><default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderLines#eef78 -->
-    <transition name="cancelOrderItem"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.cancel#OrderItem', context)</script></actions>
+    <transition name="cancelOrderItem"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.cancel#OrderItem', {orderId:orderId, orderItemSeqId:orderItemSeqId})</script></actions>
         <default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
@@ -135,7 +135,8 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="removeOrderPromoCode"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.product.PromotionServices.remove#OrderPromoCode', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="sendOrderStoreEmail"><service-call name="mantle.order.OrderInfoServices.send#OrderStoreEmail"/>
+    <transition name="sendOrderStoreEmail"><service-call name="mantle.order.OrderInfoServices.send#OrderStoreEmail"
+            in-map="{orderId:orderId, emailTypeEnumId:'PsetOrderPlaced', toAddresses:toAddresses, forceByType:true}"/>
         <default-response url="."/></transition>
     <!-- sends again only a message of this order, as its list finds them, never any message by its id
         (plans/archive/Security-Review-Medium.md SEC-MAIL-64) -->
@@ -155,13 +156,15 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
-    <transition name="invoiceOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.account.InvoiceServices.create#EntireOrderPartInvoice', context)</script></actions>
+    <transition name="invoiceOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.account.InvoiceServices.create#EntireOrderPartInvoice',
+            {orderId:orderId, orderPartSeqId:orderPartSeqId})</script></actions>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
-    <transition name="shipOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.shipment.ShipmentServices.create#OrderPartShipment', context)</script></actions>
+    <transition name="shipOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.shipment.ShipmentServices.create#OrderPartShipment', {orderId:orderId, orderPartSeqId:orderPartSeqId})</script></actions>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
-    <transition name="addOrderPartToShipment"><service-call name="mantle.shipment.ShipmentServices.add#OrderPartToShipment"/>
+    <transition name="addOrderPartToShipment"><service-call name="mantle.shipment.ShipmentServices.add#OrderPartToShipment"
+            in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, shipmentId:shipmentId}"/>
         <default-response url="."/></transition>
     <!-- Receive a purchase order part (the receiving batch's Shipment/ReceivePurchase: the part's receipt, opened on Shipment
         Detail) -->
@@ -176,9 +179,11 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateNote"><service-call name="mantle.order.OrderServices.update#OrderNote"/><default-response url="."/></transition>
     <transition name="deleteNote"><service-call name="mantle.order.OrderServices.delete#OrderNote"/><default-response url="."/></transition>
 
-    <transition name="createContent"><service-call name="mantle.order.OrderServices.create#OrderContent"/>
+    <transition name="createContent"><service-call name="mantle.order.OrderServices.create#OrderContent"
+            in-map="{orderId:orderId, contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
-    <transition name="updateContent"><service-call name="mantle.order.OrderServices.update#OrderContent"/>
+    <transition name="updateContent"><service-call name="mantle.order.OrderServices.update#OrderContent"
+            in-map="{orderContentId:orderContentId, contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
         <parameter name="orderId" required="true"/><parameter name="orderContentId" required="true"/>
@@ -214,7 +219,9 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updatePayment"><service-call name="mantle.account.PaymentServices.update#Payment"/>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderTerms#ecuik -->
-    <transition name="gatewayAuthorize"><service-call name="mantle.account.PaymentServices.authorize#SinglePayment"/>
+    <transition name="gatewayAuthorize"><service-call name="mantle.account.PaymentServices.authorize#SinglePayment"
+            in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId || null, direction:direction || null,
+                cardSecurityCode:cardSecurityCode || null}"/>
         <default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/OrderLines#ebof4 -->
@@ -279,7 +286,8 @@ along with this software (see the LICENSE.md file). If not, see
     </actions><default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/OrderLines#ey8c6 -->
-    <transition name="removeOrderItemReservations"><service-call name="mantle.product.AssetServices.remove#OrderItemReservations"/>
+    <transition name="removeOrderItemReservations"><service-call name="mantle.product.AssetServices.remove#OrderItemReservations"
+            in-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
         <default-response url="."/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
@@ -587,7 +595,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="forceByType"><default-field><hidden default-value="true"/></default-field></field>
                         <field name="emailTypeEnumId" from="'PsetOrderPlaced'"><default-field><hidden/></default-field></field>
-                        <field name="toAddresses"><default-field title="To Address"><text-line size="40"/></default-field></field>
+                        <field name="toAddresses"><default-field title="To Address" tooltip="An address of the customer or of its contacts"><text-line size="40"/></default-field></field>
                         <field name="submitButton"><default-field title="Send Email"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
@@ -636,10 +644,13 @@ along with this software (see the LICENSE.md file). If not, see
                     <set field="makePartSeqId" from="makePartInfo.orderPart.orderPartSeqId"/>
                     <set field="makePartText" from="orderPartInfoList.length &gt; 1 ? ' ' + makePartSeqId : ''"/>
                     <set field="makePartAct" from="!!orderAccess.byPart[makePartSeqId]?.act"/>
+                    <!-- a purchase is billed once its order is approved -->
+                    <set field="makePartInvoice" from="!!orderAccess.byPart[makePartSeqId]?.invoice &amp;&amp; (orderAccess.byPart[makePartSeqId].side != 'purchase' ||
+                        ['OrderApproved', 'OrderSent', 'OrderProcessing', 'OrderCompleted'].includes(orderStatusId))"/>
                 </actions><widgets>
                     <link url="invoiceOrderPart" text="Invoice${makePartText}" link-type="hidden-form" shortcut="i"
                             parameter-map="{orderPartSeqId:makePartSeqId}"
-                            condition="makePartAct &amp;&amp; !isQuote &amp;&amp; !toDecimal(quantityNotBilledByPart[makePartSeqId] ?? 0).isZero() &amp;&amp; !orderRecurrence?.recurCronExpression"/>
+                            condition="makePartInvoice &amp;&amp; !isQuote &amp;&amp; !toDecimal(quantityNotBilledByPart[makePartSeqId] ?? 0).isZero() &amp;&amp; !orderRecurrence?.recurCronExpression"/>
                     <link url="shipOrderPart" text="Shipment${makePartText}" link-type="hidden-form" shortcut="d"
                             parameter-map="{orderPartSeqId:makePartSeqId}"
                             condition="makePartAct &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0 &amp;&amp; !orderRecurrence?.recurCronExpression &amp;&amp; ['OrderApproved', 'OrderSent'].includes(orderStatusId)"/>
@@ -886,7 +897,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- if address set on OrderPart that isn't in list yet, add it (could be expired, etc) -->
             <if condition="customerPartyId &amp;&amp; orderPart.postalContactMechId &amp;&amp; !shippingPostalAddressList.some(it => it.postalContactMechId == orderPart.postalContactMechId)">
                 <service-call name="mantle.party.ContactServices.get#PartyContactInfo" out-map="curPaInfo"
-                        in-map="{partyId:customerPartyId, postalContactMechId:orderPart.postalContactMechId}"/>
+                        in-map="{partyId:customerPartyId, postalContactMechId:orderPart.postalContactMechId, orderId:orderId}"/>
                 <script>shippingPostalAddressList.unshift(curPaInfo)</script>
             </if>
             <!-- trim duplicates and replaced/valid from shippingPostalAddressList -->
@@ -1170,7 +1181,12 @@ along with this software (see the LICENSE.md file). If not, see
                 </row-col>
                 <row-col lg="7">
                     <!-- Payment Information -->
-                    <section name="PaymentInfoSection"><widgets>
+                    <section name="PaymentInfoSection"><actions>
+                        <!-- a card of the customer's (Mantle's PaymentMethodAccess.js), as the dialog's service asks -->
+                        <set field="mayAddCard" from="orderPartInfo.partEditable &amp;&amp;
+                                ec.resource.script('component://mr-mantle/service/mantle/account/PaymentMethodAccess.js').mayChange(
+                                    customerPartyId, {paymentMethodTypeEnumId:'PmtCreditCard'})"/>
+                    </actions><widgets>
                         <container-box id="PartPaymentBox"><box-header title="Payment Information"/><box-toolbar>
                             <container-dialog id="AddPaymentInfo" button-text="Add Payment" condition="orderPartInfo.partEditable">
                                 <!-- hemp: mr-marble:outline/OrderTerms#eq2us -->
@@ -1226,7 +1242,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 </form-single>
                             </container-dialog>
                             <dynamic-dialog id="AddCreditCardDialog" button-text="New Credit Card"
-                                    transition="UpdatePaymentMethodInfo" width="800" condition="orderPartInfo.partEditable"
+                                    transition="UpdatePaymentMethodInfo" width="800" condition="mayAddCard"
                                     parameter-map="{partyId:customerPartyId, paymentMethodTypeEnumId:'PmtCreditCard', orderId:orderId}"/>
                         </box-toolbar><box-body>
                             <label text="OrderDetailPartPaymentIncomplete"

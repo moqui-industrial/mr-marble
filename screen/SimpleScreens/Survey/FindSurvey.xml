@@ -16,13 +16,11 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
-    <transition name="createSurvey"><service-call name="create#moqui.screen.form.DbForm"/>
+    <transition name="createSurvey"><service-call name="create#moqui.screen.form.DbForm"
+            in-map="{purposeEnumId: 'DbfpSurvey', description, comments}"/>
         <default-response url="../EditSurvey"/></transition>
     <transition name="editSurvey"><default-response url="../EditSurvey"/></transition>
 
-    <actions>
-        <set field="purposeEnumId" from="purposeEnumId || 'DbfpSurvey'"/>
-    </actions>
     <widgets>
         <container-box>
             <box-header title="Survey"/>
@@ -30,7 +28,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="NewSurveyContainer" button-text="New Survey">
                     <!-- hemp: mr-marble:outline/Surveys#euf5i -->
                     <form-single name="NewSurveyForm" transition="createSurvey">
-                        <field name="purposeEnumId"><default-field><hidden/></default-field></field>
                         <field name="description"><default-field><text-line size="70"/></default-field></field>
                         <field name="comments"><default-field><text-area cols="60" rows="6"/></default-field></field>
                         <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
@@ -42,7 +39,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <form-list name="SurveyList" list="surveyList" skip-form="true" header-dialog="true" select-columns="true"
                            saved-finds="true" show-csv-button="true">
                     <entity-find entity-name="moqui.screen.form.DbForm" list="surveyList">
-                        <search-form-inputs default-order-by="description"/></entity-find>
+                        <search-form-inputs default-order-by="description"/>
+                        <econdition field-name="purposeEnumId" value="DbfpSurvey"/></entity-find>
 
                     <field name="formId">
                         <header-field title="Survey ID" show-order-by="case-insensitive"><text-find size="10" hide-options="true"/></header-field>
@@ -51,16 +49,6 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="description">
                         <header-field title="Description" show-order-by="case-insensitive"><text-find size="25" hide-options="true"/></header-field>
                         <default-field><link url="editSurvey" text="${description}" link-type="anchor"/></default-field>
-                    </field>
-                    <field name="purposeEnumId">
-                        <header-field title="Purpose">
-                            <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                                <set field="enumTypeId" value="DbFormPurpose"/><set field="allowEmpty" value="true"/>
-                                <set field="showNot" value="true"/></widget-template-include>
-                        </header-field>
-                        <default-field>
-                            <display-entity entity-name="moqui.basic.Enumeration"/>
-                        </default-field>
                     </field>
                     <field name="comments">
                         <header-field title="Comments" show-order-by="case-insensitive"><text-find size="25" hide-options="true"/></header-field>

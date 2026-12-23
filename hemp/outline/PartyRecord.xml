@@ -22,12 +22,13 @@ along with this software (see the LICENSE.md file). If not, see
     <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Party/EditParty/ExpiredContactOther.xml"/>
     <link type="code" file="template/party/PartyForms.xml"/>
     <link type="code" file="template/party/PartyRecord.js"/>
-    <link type="code" file="template/party/PartyRelationships.js"/>
     <link type="code" file="template/party/PartyIdentifications.js"/>
     <section id="smdbo" title="Party">
         <element id="eypkx" kind="form" label="Party">
             <shows>name and details, with the number of its orders, shipments, invoices, payments and requests</shows>
             <interaction>a number opened to see these; details changed</interaction>
+            <response>only a contact administrator hides the party or gives it to an organization, and only a system
+                administrator an internal organization or a party with a user account</response>
             <link type="designs" ref="mr-mantle:story/ManageParties#a9viu"/>
             <link type="designs" ref="mr-mantle:story/ManageParties#ah32n"/>
             <link type="designs" ref="story/OpenRecords#aegs7"/>
@@ -55,7 +56,8 @@ along with this software (see the LICENSE.md file). If not, see
         </element>
         <element id="ef2al" kind="form" label="Contact Info">
             <interaction>an address, phone number or email address given with what it is for; one removed</interaction>
-            <response>what was removed is kept under View Old and can be restored</response>
+            <response>what was removed is kept under View Old and can be restored; an employee's private contacts
+                are left out for a user who does not set up parties</response>
             <link type="designs" ref="mr-mantle:story/ManageParties#a1qye"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/EditParty/UpdateContactInfo.xml#UpdateContactInfo"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/EditParty.xml#OtherCreateForm"/>
@@ -72,6 +74,9 @@ along with this software (see the LICENSE.md file). If not, see
         <element id="e4qsh" kind="table" label="Relationships">
             <shows>who belongs to whom since when; for an account its contacts and the accounts above and below
                 it</shows>
+            <interaction>a relationship to another party made, or ended</interaction>
+            <response>who belongs to an internal organization, and its teams and managers, is changed only by who
+                manages them; an ended relationship is kept</response>
             <link type="designs" ref="mr-mantle:story/ManageParties#arzjs"/>
             <link type="designs" ref="mr-mantle:story/WinCustomers#au34v"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/PartyRelated.xml#NewToRelForm"/>
@@ -106,6 +111,8 @@ along with this software (see the LICENSE.md file). If not, see
         <element id="ezs9h" kind="form" label="Create User, User Account">
             <shows>to who may not change it, only that it is there</shows>
             <interaction>user name, email address and a first group given</interaction>
+            <response>only an account administrator makes a user, with no password: a reset password mailed to the user is
+                the first one</response>
             <link type="designs" ref="story/GrantMarble#arva3"/>
             <link type="designs" ref="tools:story/AdministerSignIn#a39uu"/>
             <link type="designs" ref="tools:story/AdministerSignIn#aa31m"/>
@@ -131,7 +138,8 @@ along with this software (see the LICENSE.md file). If not, see
         </element>
         <element id="ecyfe" kind="table" label="Internal organization relationships">
             <interaction>an organization given with what the person is to it, or that ended</interaction>
-            <response>the person finds the records of these organizations</response>
+            <response>the person finds the records of these organizations; only an administrator of sign-ins and people
+                of the organization gives or ends it</response>
             <link type="designs" ref="story/GrantMarble#alcxn"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/EditParty.xml#NewToRelForm"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/EditParty.xml#UserOrgRelList"/>

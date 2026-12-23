@@ -32,7 +32,11 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="../AssetDetail"><parameter name="assetId" from="registered.assetId"/></default-response>
         <error-response url="."/></transition>
     <!-- hemp: mr-marble:outline/FindStock#eqw3x -->
-    <transition name="updateProductAcquireCost"><service-call name="mantle.product.AssetServices.update#ProductAcquireCost"/>
+    <!-- the cost of a product's stock corrected, with its posted history: ACCOUNTING_POSTED_EDIT, the assets and the new owner of
+        the user's organizations, checked in Mantle -->
+    <transition name="updateProductAcquireCost"><service-call name="mantle.product.AssetServices.update#ProductAcquireCost"
+            in-map="{productId:productId, facilityId:facilityId || null, receivedDate_from:receivedDate_from || null,
+                receivedDate_thru:receivedDate_thru || null, acquireCost:acquireCost, ownerPartyId:ownerPartyId || null}"/>
         <default-response url="." parameter-map="{productId:productId, facilityId:facilityId}"/></transition>
 
     <!-- The selected assets (row-selection, MR-Upgrade §5.3, §6.8 B), each found as the user first (MARBLE_USER_ORG's asset
@@ -185,7 +189,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <link url="../../Container" text="Containers"/>
                     <link url="../../EditLots" text="Lots"/>
                     <link url="../../AssetPool" text="Pools"/>
-                    <container-dialog id="UpdateProductCostDialog" button-text="Bulk Cost Update">
+                    <container-dialog id="UpdateProductCostDialog" button-text="Bulk Cost Update"
+                            condition="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')">
                         <label text="This will update all GL transactions for this Asset including receipt, issuance, and physical inventory changes."/>
                         <label text="NOTE: this should only be used to correct data as it rewrites the accounting history for this asset. Do not use to change ownership for a business transaction like a sale." type="p"/>
                         <!-- hemp: mr-marble:outline/FindStock#eqw3x -->

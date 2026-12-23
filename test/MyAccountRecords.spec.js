@@ -387,6 +387,12 @@ feature("an event the user organizes opens in EventDetail; another party's event
             }
         })
         signIn(ME.toLowerCase())
+        // its text is kept as written and shown escaped
+        const saved = request(
+            "apps/my/User/Calendar/EventDetail/updateEvent",
+            {workEffortId: "SPEC_MAR_EVT_ME", workEffortName: "Spec SPEC_MAR_EVT_ME", description: "Join at <https://example.com>"},
+            "post"
+        )
         const mine = request("apps/my/User/Calendar/EventDetail", {workEffortId: "SPEC_MAR_EVT_ME"}, null)
         const theirs = request("apps/my/User/Calendar/EventDetail", {workEffortId: "SPEC_MAR_EVT_OTHER"}, null)
         const renamed = request(
@@ -398,6 +404,8 @@ feature("an event the user organizes opens in EventDetail; another party's event
         const equipmentStatus =
             (mine.output.match(/<select name="statusId" id="EquipmentList_statusId_0"[^>]*>([\s\S]*?)<\/select>/) || [])[1] || ""
         return {
+            saved,
+            own: one("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_MAR_EVT_ME"}),
             mine,
             theirs,
             renamed,
@@ -405,8 +413,11 @@ feature("an event the user organizes opens in EventDetail; another party's event
             other: one("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_MAR_EVT_OTHER"})
         }
     },
-    then({mine, theirs, renamed, equipmentStatus, other}) {
+    then({saved, own, mine, theirs, renamed, equipmentStatus, other}) {
+        saved.errors == "" && own.description == "Join at <https://example.com>"
         mine.errors == "" && mine.output.includes("Spec SPEC_MAR_EVT_ME")
+        // its organizer has the form
+        mine.output.includes("updateEvent") && mine.output.includes("Join at &lt;https:")
         equipmentStatus.includes('value="WeaaAssigned" selected') && equipmentStatus.includes('value="WeaaArrived"')
         theirs.errors.includes("You are not a party to event SPEC_MAR_EVT_OTHER")
         !theirs.output.includes("Spec SPEC_MAR_EVT_OTHER")

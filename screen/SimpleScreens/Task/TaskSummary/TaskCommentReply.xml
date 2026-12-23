@@ -17,16 +17,19 @@ along with this software (see the LICENSE.md file). If not, see
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" standalone="true">
 
-    <parameter name="workEffortId"/>
-    <parameter name="parentCommEventId"/>
+    <parameter name="workEffortId" required="true"/>
+    <parameter name="parentCommEventId" required="true"/>
 
-    <transition name="replyComment"><service-call name="mantle.party.CommunicationServices.reply#CommunicationEvent"/>
+    <!-- a comment of this task, or a reply to one, for the page and its transition -->
+    <always-actions>
+        <service-call name="mantle.party.CommunicationServices.check#RecordNoteAccess" out-map="commentOut"
+                in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, communicationEventId:parentCommEventId, action:'view'}"/>
+        <set field="communicationEvent" from="commentOut.commEvent"/>
+    </always-actions>
+    <transition name="replyComment"><service-call name="mantle.party.CommunicationServices.reply#CommunicationEvent"
+            in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, parentCommEventId:parentCommEventId, subject:subject, body:body}"/>
         <default-response url=".."/></transition>
 
-    <actions>
-        <entity-find-one entity-name="mantle.party.communication.CommunicationEvent" value-field="communicationEvent">
-            <field-map field-name="communicationEventId" from="parentCommEventId"/></entity-find-one>
-    </actions>
     <widgets>
         <!-- hemp: mr-marble:outline/Tasks#ec5ew -->
         <form-single name="ReplyCommentForm" transition="replyComment">

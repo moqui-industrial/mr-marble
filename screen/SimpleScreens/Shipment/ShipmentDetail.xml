@@ -108,7 +108,8 @@ along with this software (see the LICENSE.md file). If not, see
                     contactInfo:ec.resource.script('component://mr-marble/template/party/PartyRecord.js').contactInfoIn(context)}"/>
     </actions><default-response url="."/></transition>
 
-    <transition name="sendShipmentStoreEmail"><service-call name="mantle.shipment.ShipmentServices.send#ShipmentStoreEmail"/>
+    <transition name="sendShipmentStoreEmail"><service-call name="mantle.shipment.ShipmentServices.send#ShipmentStoreEmail"
+            in-map="{shipmentId:shipmentId, emailTypeEnumId:'PsetShipmentShipped', toAddresses:toAddresses, forceByType:true}"/>
         <default-response url="."/></transition>
     <!-- sends again only a message of this shipment, as its list finds them, never any message by its id
         (plans/archive/Security-Review-Medium.md SEC-MAIL-64) -->
@@ -132,9 +133,11 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="{shipmentId:shipmentId, partyId:partyId, roleTypeId:roleTypeId, remove:'Y'}"/>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="createContent"><service-call name="mantle.shipment.ShipmentServices.create#ShipmentContent"/>
+    <transition name="createContent"><service-call name="mantle.shipment.ShipmentServices.create#ShipmentContent"
+            in-map="{shipmentId:shipmentId, contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
-    <transition name="updateContent"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentContent"/>
+    <transition name="updateContent"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentContent"
+            in-map="{shipmentContentId:shipmentContentId, contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
         <parameter name="shipmentId" required="true"/><parameter name="shipmentContentId" required="true"/>
@@ -144,9 +147,11 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
 
-    <transition name="addItem"><service-call name="mantle.shipment.ShipmentServices.create#ShipmentItem"/>
+    <transition name="addItem"><service-call name="mantle.shipment.ShipmentServices.create#ShipmentItem"
+            in-map="{shipmentId:shipmentId, productId:productId, quantity:quantity}"/>
         <default-response url="."/></transition>
-    <transition name="updateItem"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentItem"/>
+    <transition name="updateItem"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentItem"
+            in-map="{shipmentId:shipmentId, productId:productId, quantity:quantity}"/>
         <default-response url="."/></transition>
 
 
@@ -475,7 +480,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <if condition="lastRouteSegment.destPostalContactMechId">
                 <service-call name="mantle.party.ContactServices.get#PartyContactInfo" out-map="curDestPaInfo"
-                        in-map="{partyId:toPartyId, postalContactMechId:lastRouteSegment.destPostalContactMechId}"/>
+                        in-map="{partyId:toPartyId, postalContactMechId:lastRouteSegment.destPostalContactMechId, shipmentId:shipmentId}"/>
                 <if condition="!shippingPostalAddressList.some(it => it.postalContactMechId == lastRouteSegment.destPostalContactMechId)">
                     <script>shippingPostalAddressList.unshift(curDestPaInfo)</script>
                 </if>
@@ -491,7 +496,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <if condition="firstRouteSegment.originPostalContactMechId">
                 <service-call name="mantle.party.ContactServices.get#PartyContactInfo" out-map="curOriginPaInfo"
-                        in-map="{partyId:fromPartyId, postalContactMechId:firstRouteSegment.originPostalContactMechId}"/>
+                        in-map="{partyId:fromPartyId, postalContactMechId:firstRouteSegment.originPostalContactMechId, shipmentId:shipmentId}"/>
                 <if condition="!shippingPostalAddressList.some(it => it.postalContactMechId == firstRouteSegment.originPostalContactMechId)">
                     <script>shippingPostalAddressList.unshift(curOriginPaInfo)</script></if>
             </if>
@@ -1203,7 +1208,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <field name="shipmentId"><default-field><hidden/></default-field></field>
                                 <field name="forceByType"><default-field><hidden default-value="true"/></default-field></field>
                                 <field name="emailTypeEnumId" from="'PsetShipmentShipped'"><default-field><hidden/></default-field></field>
-                                <field name="toAddresses"><default-field title="To Address"><text-line size="40"/></default-field></field>
+                                <field name="toAddresses"><default-field title="To Address" tooltip="An address of the customer or of its contacts"><text-line size="40"/></default-field></field>
                                 <field name="submitButton"><default-field title="Send Email"><submit/></default-field></field>
                             </form-single>
                         </container-dialog>
