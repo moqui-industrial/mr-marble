@@ -94,8 +94,10 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition field-name="recordEntityName" value="mantle.account.method.PaymentMethod"/>
                 <econdition field-name="recordId" from="paymentMethodId"/>
                 <date-filter/><order-by field-name="-contentDate"/></entity-find>
-            <set field="contentList" from="Array.from(contentRows).map(row =&gt; Object.assign(row.getMap(),
-                {paymentMethodId:row.recordId, paymentMethodContentId:row.recordContentId}))"/>
+            <!-- a signature is listed for who reads it (template/basic/RecordContent.js withheld) -->
+            <set field="contentAccess" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js')"/>
+            <set field="contentList" from="Array.from(contentRows).filter(row =&gt; !contentAccess.withheld('paymentMethod', row))
+                .map(row =&gt; Object.assign(row.getMap(), {paymentMethodId:row.recordId, paymentMethodContentId:row.recordContentId}))"/>
         </actions><widgets>
             <container-box id="MethodContent"><box-header title="Content"/><box-toolbar>
                 <container-dialog id="NewContentDialog" button-text="Add Content">

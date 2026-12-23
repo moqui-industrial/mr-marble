@@ -1400,7 +1400,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <script><![CDATA[
                     const uploads = Array.from(ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js').find('mantle.party.Party', partyId).list(),
                         row => ({...row.getMap(), partyId, partyContentId:row.recordContentId, partyContentTypeEnumId:row.contentTypeEnumId}))
-                    contentList = Array.from(contentList, row => row.getMap()).concat(uploads)
+                    const {withheld} = ec.resource.script('component://mr-marble/template/basic/RecordContent.js')
+                    contentList = Array.from(contentList).filter(row => !withheld('party', row)).map(row => row.getMap()).concat(uploads)
                         .sort((left, right) => Number(right.contentDate) - Number(left.contentDate))
                     contentTypeIds = ec.resource.script('component://mr-mantle/service/mantle/party/PartyContent.js').choices(partyId)
                 ]]></script>

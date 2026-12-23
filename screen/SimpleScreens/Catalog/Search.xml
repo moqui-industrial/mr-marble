@@ -66,7 +66,9 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="orderByField"><set field="orderByFields" from="[orderByField]"/></if>
         <if condition="queryString">
             <service-call name="org.moqui.search.SearchServices.search#DataDocuments" out-map="context"
-                    in-map="Object.assign({}, context, {indexName:indexName, documentType:documentType, filter:searchFilter})"/>
+                    in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context,
+                        'queryString,orderByFields,pageIndex,pageSize,pageNoLimit',
+                        {indexName:indexName, documentType:documentType, filter:searchFilter})"/>
         </if>
 
         <set field="productIds" from="documentList?.length ? documentList.map(it => it._id) : null"/>

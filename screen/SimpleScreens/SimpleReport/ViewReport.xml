@@ -22,10 +22,11 @@ along with this software (see the LICENSE.md file). If not, see
 
     <widgets>
         <!-- NOTE: this section reused on the QuickViewReport.xml screen, is why it checks for dataDocumentId even though required parameter on this screen -->
-        <!-- A document a group of the user reads, never a business dataset's for a user without Tools: the list below is the
-            document's view whole, unfiltered by the dataset's organization scope (template/report/ReportAccess.js; Big-Reviews1 D-1) -->
+        <!-- A document a group of the user reads, never a business dataset's for a user without Tools: the list below has not the
+            dataset's organization scope (template/report/ReportAccess.js; Big-Reviews1 D-1) -->
         <section name="ViewReportSection" condition="dataDocumentId"><actions>
             <set field="reportView" from="ec.resource.script('component://mr-marble/template/report/ReportAccess.js').viewOf(dataDocumentId)"/>
+            <if condition="reportView.message"><return error="true" message="${reportView.message}"/></if>
             <if condition="!reportView.allowed"><return error="true" message="Report ${dataDocumentId} is not available"/></if>
 
             <set field="entityName" from="'DataDocument.' + dataDocumentId"/>
