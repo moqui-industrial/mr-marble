@@ -248,7 +248,14 @@ feature("Find Asset holds the user's own asset and not another organization's; s
 
 feature("Stock finds and makes its own facilities and cannot open another organization's facility tab", {
     when() {
+        make("mantle.shipment.ShipmentBoxType", {shipmentBoxTypeId: "SPEC_SR_BOX", description: "Spec box"})
         return asUser(STOCK, () => {
+            // a box type of the facility added and removed
+            const boxKey = {facilityId: FACILITY, shipmentBoxTypeId: "SPEC_SR_BOX"}
+            const boxCount = () => rows("mantle.facility.FacilityBoxType", boxKey).length
+            const boxAdded = post("Facility/EditFacility/createFacilityBoxType", boxKey)
+            const boxHeld = boxCount()
+            const boxRemoved = post("Facility/EditFacility/deleteFacilityBoxType", boxKey)
             const create = (facilityName, ownerPartyId) =>
                 post("Facility/FindFacility/createFacility", {
                     facilityName,
@@ -257,6 +264,7 @@ feature("Stock finds and makes its own facilities and cannot open another organi
                     facilityTypeEnumId: "FcTpWarehouse"
                 })
             return {
+                box: {errors: boxAdded + boxRemoved, held: boxHeld, left: boxCount()},
                 ownerless: create("Spec made ownerless", ""),
                 foreign: create("Spec made foreign", OTHER),
                 refusedRows: rows("mantle.facility.Facility", {pseudoId: "SPEC_SR_NEW"}).length,
@@ -268,7 +276,8 @@ feature("Stock finds and makes its own facilities and cannot open another organi
             }
         })
     },
-    then({ownerless, foreign, refusedRows, created, createdRow, list, own, other}) {
+    then({box, ownerless, foreign, refusedRows, created, createdRow, list, own, other}) {
+        box.errors == "" && box.held == 1 && box.left == 0
         ownerless.includes("OWNER_REQUIRED")
         foreign.includes("OWNER_UNAVAILABLE")
         refusedRows == 0
