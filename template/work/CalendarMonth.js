@@ -3,6 +3,7 @@
 // their screens' getCalendarEvents and getCalendarTasks transitions; this is their terminal twin (MR-Upgrade §5.6). The services check what the user may see: get#FullCalendarData answers
 // an event the user may not open as Busy, with no url, and that one gets no _open. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/Equipment mr-marble:outline/Facilities mr-marble:outline/MyWork
 const pad = n => String(n).padStart(2, "0")
 const asText = value =>
     String(value || "")

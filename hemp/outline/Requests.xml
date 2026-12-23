@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Requests" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Request.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Request/EditRequest.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Request/EditRequestItems.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Request/EditTasks.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Request/EditUsers.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Request/EditWikiPages.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Request/EditRequest/RequestCommentNested.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Request/EditRequest/RequestCommentReply.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Request/EditRequest/RequestCommentUpdate.xml"/>
+    <link type="code" file="template/party/RequestThread.js"/>
+    <section id="svccg" title="Find">
+        <element id="e0vmp" kind="table" label="Requests">
+            <shows>each request with its status, priority, customer and due date; queues of drafts, to review, in
+                progress, waiting and overdue</shows>
+            <response>confidential requests of employees are never in it</response>
+            <link type="designs" ref="story/WorkThroughLists#a1xou"/>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/HandleRequests#a72oi"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml#QuickFilter"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml#ListRequests"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml#NewRequestForm"/>
+        </element>
+        <element id="evo4i" kind="form" label="Submit, Accept, Assign, Priority, Make task, Start, Hold, Complete, Cancel">
+            <link type="designs" ref="story/WorkThroughLists#a1k7d"/>
+            <link type="designs" ref="story/WorkThroughLists#ad2qz"/>
+            <link type="designs" ref="mr-mantle:story/HandleRequests#a5vof"/>
+            <link type="designs" ref="mr-mantle:story/HandleRequests#a1yca"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml#SubmitSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml#ReviewSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml#AssignSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml#PrioritySelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml#TaskSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml#StartSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml#HoldSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml#CompleteSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/FindRequest.xml#CancelSelected"/>
+        </element>
+    </section>
+    <section id="sd6yb" title="Request">
+        <element id="ewjq2" kind="form" label="Request">
+            <interaction>Assign to me; priority, due date and project given; the status moved on</interaction>
+            <link type="designs" ref="mr-mantle:story/HandleRequests#a5vof"/>
+            <link type="designs" ref="mr-mantle:story/HandleRequests#aqt15"/>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequest.xml#EditRequest"/>
+        </element>
+        <element id="e5x75" kind="form" label="Comments">
+            <shows>what was written, with the answers under it; only who wrote a comment can change it</shows>
+            <link type="designs" ref="mr-mantle:story/HandleRequests#aargd"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequest.xml#AddCommentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequest.xml#NewContentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequest.xml#UpdateContentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequest/RequestCommentReply.xml#ReplyCommentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequest/RequestCommentUpdate.xml#ReplyCommentForm"/>
+        </element>
+        <element id="ep7yh" kind="form" label="Make task, Convert to project, Tasks">
+            <response>a task with the request's name, text and due date is made and linked; the request counts as
+                accepted</response>
+            <link type="designs" ref="mr-mantle:story/HandleRequests#a1yca"/>
+            <link type="target" ref="outline/Tasks"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequest.xml#MakeTaskForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequest.xml#ConvertProjectForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequest.xml#RequestTaskList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditTasks.xml#AddRweForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditTasks.xml#NewTaskForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditTasks.xml#UpdateRweForm"/>
+        </element>
+        <element id="elcce" kind="form" label="Resolve">
+            <interaction>how it was resolved given, with a note</interaction>
+            <response>the note is added to the conversation</response>
+            <link type="designs" ref="mr-mantle:story/HandleRequests#a9ts1"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequest.xml#ResolveForm"/>
+        </element>
+        <element id="esrfm" kind="table" label="Items">
+            <interaction>products and quantities given; Create Purchase Order</interaction>
+            <response>a purchase order for them opens</response>
+            <link type="designs" ref="mr-mantle:story/BuyProducts#a5b27"/>
+            <link type="designs" ref="mr-mantle:story/BuyProducts#at2n4"/>
+            <link type="target" ref="outline/FindOrders"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequestItems.xml#NewRequestItemForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequestItems.xml#RequestItemListForm"/>
+        </element>
+        <element id="e4cof" kind="form" label="Parties, Users, Wiki Pages">
+            <link type="designs" ref="mr-mantle:story/HandleRequests#a5vof"/>
+            <link type="designs" ref="mr-mantle:story/HandleRequests#aetuw"/>
+            <link type="designs" ref="story/OpenRecords#a5kjr"/>
+            <link type="target" ref="outline/WikiPages"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequest.xml#AddPartyForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditRequest.xml#UpdatePartyForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditUsers.xml#AddUserForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditUsers.xml#UpdateUserForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditWikiPages.xml#AddWprForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Request/EditWikiPages.xml#DeleteWprForm"/>
+        </element>
+    </section>
+</screen-outline>

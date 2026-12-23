@@ -5,6 +5,7 @@
 // quote waits for an approval, and an order's shipments. The rules are Mantle's: each write here is a Mantle service that checks its own
 // permission and the order's organization. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/FindOrders mr-marble:outline/OrderLines mr-marble:outline/OrderRecord mr-marble:outline/OrderTerms mr-marble:outline/QuoteRecord
 const SALES_PURPOSE = "OrpSalesOrder"
 const QUOTE_PURPOSE = "OrpSalesQuote"
 

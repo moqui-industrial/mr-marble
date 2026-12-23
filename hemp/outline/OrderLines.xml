@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Order lines" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>The lines of an order or quote, typed one after the other on the order's page. They can be changed
+        there until the order is approved.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/EditItem.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/ItemReserve.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/PromiseItem.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/ReturnItem.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Order/OrderItems.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Order/QuickItems.xml"/>
+    <link type="code" file="template/order/OrderScreens.js"/>
+    <section id="sckcg" title="Enter">
+        <element id="enxnl" kind="form" label="Add">
+            <interaction>product and quantity, and a price with its reason only if it is not the calculated
+                one</interaction>
+            <response>the line is added at the price of the price list or the supplier, and the next product can be
+                typed</response>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#a5bd1"/>
+            <link type="designs" ref="mr-mantle:story/BuyProducts#at2n4"/>
+            <link type="designs" ref="mr-mantle:story/QuotePrices#aw1hv"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#AddLineForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#addLine:any"/>
+        </element>
+        <element id="e6qvv" kind="form" label="Quick items">
+            <shows>the products of a category with their prices and what is on the order already</shows>
+            <interaction>quantities given for several products at once</interaction>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#a5bd1"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/QuickItems.xml#QuickItemOptions"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/QuickItems.xml#QuickItemList"/>
+        </element>
+        <element id="efa0b" kind="form" label="Add Product Item, Add Other Item">
+            <interaction>a line with its type, such as supplies, equipment, a charge or a discount</interaction>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#a5bd1"/>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#a8xhk"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#AddProductItemForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#AddOtherItemForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderItems.xml#AddProductItemForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderItems.xml#AddOtherItemForm"/>
+        </element>
+    </section>
+    <section id="sqqds" title="Lines">
+        <element id="eef78" kind="table" label="Lines">
+            <shows>each line with its quantity, price and where the price came from, and how much is reserved,
+                shipped and billed</shows>
+            <interaction>quantity or price changed in the row; Calc to go back to the calculated price; Close for
+                what is no longer wanted</interaction>
+            <response>the line and the total change; a price without a reason, or a line someone else has changed
+                meanwhile, is refused</response>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#atc51"/>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#a8xhk"/>
+            <link type="designs" ref="mr-mantle:story/QuotePrices#a1gmc"/>
+            <link type="designs" ref="mr-mantle:story/PriceProducts#anv1u"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#OrderItems"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderItems.xml#OrderItems"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#updateItem:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#calcItemPrice:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#cancelOrderItem:any"/>
+            <field id="f3ps0" label="Qty Reason"/>
+            <field id="fhur4" label="Price Reason">
+                <link type="maps" artifact="field:mantle.order.OrderItem.priceOverrideReason"/>
+            </field>
+        </element>
+        <element id="ems76" kind="form" label="Details">
+            <shows>the rest of the line: its part, the customer's or supplier's product number, the stock reserved
+                for it with its lots, its returns, and each change of price and quantity with its reason</shows>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/EditItem.xml#EditOrderItem"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/EditItem.xml#ItemReservations"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/EditItem.xml#ItemHistory"/>
+        </element>
+        <element id="exefg" kind="form" label="Promise">
+            <interaction>on a purchase order that is acknowledged, the date and quantity the supplier promises for
+                the line</interaction>
+            <link type="designs" ref="mr-mantle:story/BuyProducts#a7mgt"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/PromiseItem.xml#PromiseForm"/>
+        </element>
+        <element id="ey8c6" kind="form" label="Reserve, Unreserve">
+            <interaction>the stock for the line chosen by hand</interaction>
+            <response>it is reserved for the line; or the line's reservations end</response>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#aeii5"/>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#all7a"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/ItemReserve.xml#ReserveItem"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#removeOrderItemReservations:any"/>
+        </element>
+        <element id="ebof4" kind="form" label="Return">
+            <shows>what of the line was billed, was returned and can still be returned</shows>
+            <interaction>a quantity with its reason and what is wanted for it, for an open return</interaction>
+            <response>the line is on the return</response>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#ad7h7"/>
+            <link type="designs" ref="mr-mantle:story/ReturnToSupplier#a8l29"/>
+            <link type="target" ref="outline/ReturnRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/ReturnItem.xml#ReturnItem"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#createReturnFromOrder:any"/>
+        </element>
+    </section>
+</screen-outline>

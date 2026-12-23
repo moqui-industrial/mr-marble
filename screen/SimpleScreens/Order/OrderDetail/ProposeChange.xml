@@ -18,6 +18,7 @@ along with this software (see the LICENSE.md file). If not, see
     applies each kind (ORDER_CHANGE_*, SALES_APPROVE, SALES_ORDER_CHANGE), the approver who is not the proposer, the order's
     revision (expectedOrderRevision, sourceRevision), the fulfillment facts of the preview (previewVersion) and the operation
     key. -->
+<!-- hemp: mr-marble:outline/OrderChange -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" standalone="true">
 
@@ -25,6 +26,7 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="changeRequestId"/>
 
     <!-- each step answers with the order and this dialog open again on the proposal -->
+    <!-- hemp: mr-marble:outline/OrderChange#e430l -->
     <transition name="saveChange"><actions>
         <set field="changeAction" from="({OckPrice: 'OclPrice', OckQuantity: 'OclQuantity', OckShipDate: 'OclShipDate', OckCancel: 'OclCancel'})[orderChangeKindEnumId]"/>
         <if condition="!changeAction"><message error="true">Choose what changes</message></if>
@@ -103,6 +105,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- a new proposal -->
         <section name="NewChangeSection" condition="!changeRequestId"><widgets>
+            <!-- hemp: mr-marble:outline/OrderChange#e430l -->
             <form-single name="SaveChangeForm" transition="saveChange" focus-field="orderChangeKindEnumId">
                 <field name="orderId"><default-field><hidden/></default-field></field>
                 <field name="expectedOrderRevision" from="orderHeader.orderRevision ?? 1"><default-field><hidden/></default-field></field>
@@ -124,6 +127,7 @@ along with this software (see the LICENSE.md file). If not, see
         <section name="ChangeSection" condition="change"><widgets>
             <label text="${ec.l10n.localize('Change')} ${change.requestId} · ${change.kindText} · ${change.stateText} · ${change.revisionText}" type="h6"/>
             <label text="${change.reason}" condition="change.reason" type="p"/>
+            <!-- hemp: mr-marble:outline/OrderChange#erf4e -->
             <form-list name="ChangeLines" list="changeLines" skip-form="true" paginate="false">
                 <field name="orderItemSeqId"><default-field title="Line"><display/></default-field></field>
                 <field name="actionText"><default-field title="Change"><display/></default-field></field>
@@ -149,6 +153,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <container id="ChangeSteps">
                 <section name="DecideSection" condition="changeActions.decide?.allowed"><widgets>
+                    <!-- hemp: mr-marble:outline/OrderChange#enmbk -->
                     <form-single name="ApproveChangeForm" transition="decideChange">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="changeRequestId"><default-field><hidden/></default-field></field>
@@ -157,6 +162,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="operationKey"><default-field><hidden/></default-field></field>
                         <field name="submitButton"><default-field title="Approve change"><submit/></default-field></field>
                     </form-single>
+                    <!-- hemp: mr-marble:outline/OrderChange#enmbk -->
                     <form-single name="RefuseChangeForm" transition="decideChange">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="changeRequestId"><default-field><hidden/></default-field></field>
@@ -172,6 +178,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                 <!-- the preview is the confirmation: what applies is what it shows (previewVersion) -->
                 <section name="ApplySection" condition="changeActions.apply?.allowed &amp;&amp; !changeConflicts.length"><widgets>
+                    <!-- hemp: mr-marble:outline/OrderChange#eau1r -->
                     <form-single name="ApplyChangeForm" transition="applyChange">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="changeRequestId"><default-field><hidden/></default-field></field>
@@ -185,6 +192,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <label text="${changeActions.apply?.reason}" condition="!changeActions.apply?.allowed &amp;&amp; changeActions.apply?.reason" type="div" style="text-muted"/>
 
                 <section name="WithdrawSection" condition="changeActions.withdraw?.allowed"><widgets>
+                    <!-- hemp: mr-marble:outline/OrderChange#e1nl4 -->
                     <form-single name="WithdrawChangeForm" transition="withdrawChange">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="changeRequestId"><default-field><hidden/></default-field></field>

@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Facilities" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>Facilities, and the boxes and carrier methods shipping needs.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Facility.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Facility/FindFacility.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Facility/EditFacility.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Facility/FacilityCalendar.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Facility/BoxTypes.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Facility/PrintBoxTypes.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Facility/CarrierShipMethods.xml"/>
+    <link type="code" file="template/work/CalendarMonth.js"/>
+    <section id="s3h3a" title="Facilities">
+        <element id="eeupp" kind="table" label="Facilities">
+            <shows>facilities with their type and owner, with queues for warehouses, plants and lines, and retail
+                stores</shows>
+            <interaction>one found or opened, or a new one created</interaction>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/SetUpFacilities#afv2t"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/FindFacility.xml#FacilityListForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/FindFacility.xml#QuickFilter"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/FindFacility.xml#NewFacilityForm"/>
+        </element>
+    </section>
+    <section id="spe8h" title="Facility">
+        <element id="e14ie" kind="form" label="Edit">
+            <shows>the facility with its owner, address, the facility it is part of and those that are part of
+                it</shows>
+            <interaction>any of it changed, with a reason; the address validated</interaction>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="designs" ref="mr-mantle:story/SetUpFacilities#afv2t"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/EditFacility.xml#EditFacilityForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/EditFacility.xml#FacilityFields"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/EditFacility.xml#ChildListForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/EditFacility.xml#NewNoteForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/EditFacility.xml#UpdateNoteForm"/>
+            <field id="fflvc" label="Asset Allow Other Owner">
+                <description>whether stock of other owners may be kept there</description>
+                <link type="maps" artifact="field:mantle.facility.Facility.assetAllowOtherOwner"/>
+            </field>
+            <field id="freab" label="Require Inventory Location">
+                <description>whether stock must be at a location</description>
+                <link type="maps" artifact="field:mantle.facility.Facility.assetInventoryLocRequire"/>
+            </field>
+        </element>
+        <element id="eqwlv" kind="table" label="Location Types">
+            <interaction>the status stock gets by itself in locations of a type</interaction>
+            <link type="designs" ref="mr-mantle:story/SetUpFacilities#a6v0t"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/EditFacility.xml#AddLocationTypeForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/EditFacility.xml#LocationTypesForm"/>
+        </element>
+        <element id="ec6wc" kind="table" label="Calendar">
+            <shows>the events the facility is booked for, by month</shows>
+            <link type="designs" ref="mr-mantle:story/PlanWork#a5r0j"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Facility/FacilityCalendar.xml#events:get"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Facility/FacilityCalendar.xml#getCalendarEvents:get"/>
+        </element>
+    </section>
+    <section id="sy86q" title="Shipping setup">
+        <element id="ed1t6" kind="table" label="Box Types">
+            <shows>the boxes with their size, weight and capacity, and on a facility those used there; as a document
+                with a barcode for each</shows>
+            <interaction>a box added or changed</interaction>
+            <link type="designs" ref="mr-mantle:story/SetUpFacilities#a59x8"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/BoxTypes.xml#BoxTypeList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/BoxTypes.xml#CreateBoxType"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/EditFacility.xml#AddBoxTypeForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/EditFacility.xml#BoxTypesForm"/>
+        </element>
+        <element id="e52fm" kind="table" label="Carrier Shipment Methods">
+            <interaction>a carrier's method added or changed, with the codes the carrier and the gateway know it
+                by</interaction>
+            <link type="designs" ref="mr-mantle:story/SetUpFacilities#a06wm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/CarrierShipMethods.xml#CarrierShipmentMethodList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Facility/CarrierShipMethods.xml#CreateCarrierShipmentMethod"/>
+        </element>
+    </section>
+</screen-outline>

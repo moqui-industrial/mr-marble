@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Projects" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Project.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Project/FindProject.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Project/EditProject.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Project/EditUsers.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Project/EditMilestones.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Project/MilestoneSummary.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Project/ProjectSummary.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Project/ProjectProgressReport.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Project/EditWikiPages.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Project/EditRepositories.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Project/GitCommit.xml"/>
+    <link type="code" file="template/work/ProjectFigures.js"/>
+    <link type="code" file="template/work/WorkQueues.js"/>
+    <section id="sk96a" title="Find">
+        <element id="eqogs" kind="table" label="Projects">
+            <shows>each project with its manager, client, hours against the budget and what is not billed; queues of
+                the active, on hold, unbilled and to bill</shows>
+            <interaction>projects selected and put on hold or closed</interaction>
+            <link type="designs" ref="story/WorkThroughLists#a1xou"/>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="story/WorkThroughLists#a1k7d"/>
+            <link type="designs" ref="mr-mantle:story/RunProjects#a6891"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/FindProject.xml#QuickFilter"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/FindProject.xml#ListProjects"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/FindProject.xml#HoldProjectSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/FindProject.xml#CloseProjectSelected"/>
+        </element>
+        <element id="ei032" kind="form" label="New Project, Clone Project">
+            <link type="designs" ref="mr-mantle:story/RunProjects#a4owm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/FindProject.xml#NewProject"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/EditProject.xml#CloneProject"/>
+        </element>
+    </section>
+    <section id="st670" title="Project">
+        <element id="e0wcn" kind="form" label="Project">
+            <interaction>client, vendor, dates, estimate and budget given; the status moved on</interaction>
+            <response>only who manages the project can change it</response>
+            <link type="designs" ref="mr-mantle:story/RunProjects#a4owm"/>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="designs" ref="story/OpenRecords#a0rd3"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/EditProject.xml#EditProject"/>
+        </element>
+        <element id="ezivj" kind="form" label="Users">
+            <interaction>a person given with their role and since when</interaction>
+            <link type="designs" ref="mr-mantle:story/RunProjects#a514g"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/EditUsers.xml#AddUserAssignForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/EditUsers.xml#UpdateUserAssignForm"/>
+        </element>
+        <element id="eyf99" kind="table" label="Milestones">
+            <shows>each milestone with its dates, and its tasks as not started, in work and done</shows>
+            <link type="designs" ref="mr-mantle:story/RunProjects#ae1g9"/>
+            <link type="designs" ref="mr-mantle:story/RunProjects#adc4h"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/EditMilestones.xml#CreateMilestoneForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/EditMilestones.xml#MilestoneList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/MilestoneSummary.xml#InactiveTaskList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/MilestoneSummary.xml#ActiveTaskList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/MilestoneSummary.xml#DoneTaskList"/>
+        </element>
+    </section>
+    <section id="sob8s" title="Following">
+        <element id="e736a" kind="label" label="Project Summary">
+            <shows>hours and cost against estimate and budget, tasks by status and as a tree, milestones, people and
+                pages</shows>
+            <link type="designs" ref="mr-mantle:story/RunProjects#a6891"/>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="designs" ref="story/OpenRecords#a5kjr"/>
+            <link type="target" ref="outline/Tasks"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/ProjectSummary.xml#ViewProject"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/ProjectSummary.xml#MilestoneList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/ProjectSummary.xml#ViewWpweForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/ProjectSummary.xml#ViewUserAssignForm"/>
+        </element>
+        <element id="em3hj" kind="table" label="Progress">
+            <shows>how far the tasks and milestones are, in days</shows>
+            <link type="designs" ref="mr-mantle:story/RunProjects#a6891"/>
+            <link type="designs" ref="mr-mantle:story/RunProjects#amed2"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/ProjectProgressReport.xml#ChildStatsListDays"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/ProjectProgressReport.xml#MilestoneStatsList"/>
+        </element>
+    </section>
+    <section id="stcd8" title="Linked">
+        <element id="erd7j" kind="table" label="Repositories, Commit">
+            <shows>the project's repositories with their addresses, tags and branches; a commit with what it changed
+                and the tasks it names</shows>
+            <interaction>a repository created or linked</interaction>
+            <link type="designs" ref="mr-mantle:story/RunProjects#argx6"/>
+            <link type="designs" ref="mr-mantle:story/RunProjects#adjvp"/>
+            <link type="designs" ref="framework:story/GitHosting#axwo1"/>
+            <link type="designs" ref="story/OpenRecords#a5kjr"/>
+            <link type="target" ref="tools:outline/GitRepositories"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/EditRepositories.xml#AddRepositoryForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/EditRepositories.xml#CreateRepositoryForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/EditRepositories.xml#RepositoryList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/EditRepositories.xml#ProjectRefList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/ProjectSummary.xml#ViewGitRepositoryList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/ProjectSummary.xml#ViewGitTagList"/>
+        </element>
+        <element id="esr7d" kind="form" label="Wiki Pages">
+            <link type="designs" ref="story/OpenRecords#a5kjr"/>
+            <link type="target" ref="outline/WikiPages"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/EditWikiPages.xml#AddWpweForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Project/EditWikiPages.xml#DeleteWpweForm"/>
+        </element>
+    </section>
+</screen-outline>

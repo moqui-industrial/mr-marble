@@ -20,6 +20,7 @@ along with this software (see the LICENSE.md file). If not, see
     with ACCOUNTING_VIEW, the value; Post sends its fingerprint to adjust#Stock, which refuses the posting if the stock moved
     since the preview (PREVIEW_CHANGED: this screen previews again) and needs STOCK_ADJUST, a variance reason and an open
     fiscal period. A count that matches posts nothing (NO_CHANGE). -->
+<!-- hemp: mr-marble:outline/CountStock -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" default-menu-title="Adjust Stock">
 
@@ -38,6 +39,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- a stock that moved since the preview (PREVIEW_CHANGED) is not an error of the form: the screen previews again with a
         warning, and its fresh fingerprint is the one posted next (an error would keep the request's stale one in the form) -->
+    <!-- hemp: mr-marble:outline/CountStock#esx97 -->
     <transition name="postAdjustment">
         <actions>
             <set field="stale" from="false"/>
@@ -118,6 +120,7 @@ along with this software (see the LICENSE.md file). If not, see
         <section name="PreviewSection" condition="preview"><widgets>
             <label text="${mode == 'count' ? 'Counted' : 'Change'} ${quantity}: on hand ${preview.quantityBefore}, change ${preview.quantityChange}, after ${preview.quantityAfter}${preview.valueIncluded &amp;&amp; preview.valueAvailable ? ' · value ' + preview.valueChange + ' ' + (preview.costUomId || '') : ''}"
                     type="strong"/>
+            <!-- hemp: mr-marble:outline/CountStock#esx97 -->
             <form-list name="PreviewAssets" list="assetRows" skip-form="true">
                 <field name="assetId"><default-field title="Asset"><display/></default-field></field>
                 <field name="lotId"><default-field title="Lot"><display/></default-field></field>
@@ -125,6 +128,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="statusId"><default-field title="Status"><display/></default-field></field>
                 <field name="quantityOnHand"><default-field title="On hand"><display format="#,##0.##"/></default-field></field>
             </form-list>
+            <!-- hemp: mr-marble:outline/CountStock#esx97 -->
             <form-single name="PostAdjustment" transition="postAdjustment" map="adjustValue" focus-field="varianceReasonEnumId">
                 <field name="operationKey"><default-field><hidden/></default-field></field>
                 <field name="previewFingerprint"><default-field><hidden/></default-field></field>

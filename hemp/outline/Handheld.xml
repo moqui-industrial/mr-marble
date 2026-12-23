@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Warehouse on a handheld" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>A small application for the width of a scanner, with the warehouse work done away from a desk.
+        Marble's own menu does not hold it: an organization that uses handhelds adds it to its applications. Packing
+        there is the screen used at the desk.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/BasicHandheld/Warehouse.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/BasicHandheld/Warehouse/dashboard.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/BasicHandheld/Warehouse/Asset.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/SelectAsset.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/ReceiveAsset.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/BasicHandheld/Warehouse/Shipping.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/BasicHandheld/Warehouse/Shipping/PickLocationMoves.xml"/>
+    <link type="code" file="template/shipment/StockMoves.js"/>
+    <section id="shd3f" title="Start">
+        <element id="extpb" kind="form" label="Active Warehouse">
+            <interaction>the warehouse chosen</interaction>
+            <response>it is remembered for the user until they choose another</response>
+            <link type="designs" ref="story/WorkByHandheld#aaw9r"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/dashboard.xml#ActiveFacilityForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/SelectAsset.xml#ActiveFacilityForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/ReceiveAsset.xml#ActiveFacilityForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/Shipping/PickLocationMoves.xml#ActiveFacilityForm"/>
+        </element>
+        <element id="eltcl" kind="form" label="Scan Asset, Cont, Loc, or Prod">
+            <interaction>an asset, a container, a location or a product scanned; the cursor waits there for
+                it</interaction>
+            <response>an asset opens to be moved; anything else is selected, and the next scan adds to it</response>
+            <link type="designs" ref="story/WorkByHandheld#ai1kl"/>
+            <link type="designs" ref="mr-mantle:story/KeepStock#a3g32"/>
+            <link type="target" ref="outline/MoveStock"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/dashboard.xml#ScanAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/SelectAsset.xml#ScanAssetForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/BasicHandheld/Warehouse/dashboard.xml#checkScanInput:any"/>
+        </element>
+        <element id="eglbl" kind="form" label="Scan Shipment ID">
+            <interaction>a shipment scanned</interaction>
+            <response>it opens to be packed</response>
+            <link type="designs" ref="story/WorkByHandheld#ai1kl"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#ae5zk"/>
+            <link type="target" ref="outline/PackShipment"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/dashboard.xml#PackShipmentForm"/>
+        </element>
+    </section>
+    <section id="s1mqv" title="Move">
+        <element id="ei17n" kind="label" label="Location, Container, Product">
+            <shows>what the records say is at the location or in the container and how many, where else the product
+                is, and the locations it is picked from</shows>
+            <interaction>one of the products or places chosen</interaction>
+            <link type="designs" ref="story/WorkByHandheld#ajkba"/>
+            <link type="designs" ref="story/WorkByHandheld#aph8a"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/SelectAsset.xml#LocationAssetList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/SelectAsset.xml#ContainerAssetList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/SelectAsset.xml#ProductNoLocAssetList"/>
+        </element>
+        <element id="eb6x0" kind="form" label="Move Asset(s)">
+            <interaction>the location or container the product goes to scanned, and the quantity</interaction>
+            <response>the stock is moved, and what could not be moved is told</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#a3g32"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#a8n7p"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/SelectAsset.xml#ScanMoveAssetForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/SelectAsset.xml#moveProduct:any"/>
+        </element>
+        <element id="eobbt" kind="table" label="Recent Asset Moves, Recent Container Moves">
+            <shows>the user's last ten moves of the last days, with where each went</shows>
+            <link type="designs" ref="story/WorkByHandheld#anolt"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/SelectAsset.xml#RecentMoveForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/SelectAsset.xml#RecentContainerMoveForm"/>
+        </element>
+        <element id="e3nwa" kind="table" label="Pick Moves Needed">
+            <shows>stock reserved for orders that is not at a location for picking, and where it should be</shows>
+            <interaction>Move on a row</interaction>
+            <link type="designs" ref="mr-mantle:story/KeepStock#afofr"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/Shipping/PickLocationMoves.xml#PickMoveList"/>
+        </element>
+    </section>
+    <section id="sa08b" title="Receive">
+        <element id="evijm" kind="form" label="Receive Direct">
+            <interaction>product or location scanned; quantity, lot or serial numbers, and the reason, for stock
+                that comes without an order or shipment</interaction>
+            <response>the stock is received and opens to be moved to its place</response>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#aenzt"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#azyi2"/>
+            <link type="target" ref="outline/MoveStock"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/ReceiveAsset.xml#ReceiveAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/BasicHandheld/Warehouse/Asset/ReceiveAsset.xml#ScanAssetForm"/>
+        </element>
+    </section>
+</screen-outline>

@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Accounting and its settings" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>The first page of accounting, and what makes an organization able to post: its preferences, its
+        accounts and which of them each thing posts to.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/dashboard.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/GlAccount.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/dashboard/OrgInternalSummary.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/AcctgPreference.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/GlAccounts.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/PostingDefaults.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/TypeDefaults.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/ItemTypes.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/PaymentTypes.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/InvoiceTypes.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/PaymentInstruments.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/FinAcctTypes.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/FinAcctReasons.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/AssetTypes.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/GlAccount/FindGlAccount.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/GlAccount/GlAccountTree.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/GlAccount/EditGlAccount.xml"/>
+    <link type="code" file="template/account/PostingDefaults.js"/>
+    <link type="code" file="template/account/PostingAccounts.js"/>
+    <section id="sjsie" title="Dashboard">
+        <element id="exgdy" kind="table" label="Internal organizations">
+            <shows>for each organization what it is owed, what it owes and its bank accounts</shows>
+            <interaction>an amount or an account opened, or the organization's Settings</interaction>
+            <link type="designs" ref="story/OpenRecords#ayoab"/>
+            <link type="designs" ref="mr-mantle:story/ManageCash#adv17"/>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#ad1vf"/>
+            <link type="target" ref="outline/FindInvoices"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/dashboard/OrgInternalSummary.xml#OrgInternalForm"/>
+        </element>
+    </section>
+    <section id="sa438" title="Settings of an organization">
+        <element id="em4cc" kind="form" label="Accounting preferences">
+            <shows>base currency and how costs are worked out</shows>
+            <interaction>whether customer invoices need an approval before they are finalized, how much may be
+                written off without one, what is checked before an entry is posted, and the other choices of its books,
+                with a reason</interaction>
+            <link type="designs" ref="mr-mantle:story/SetUpAccounting#a4r9w"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/AcctgPreference.xml#EditPapForm"/>
+        </element>
+        <element id="evv4a" kind="form" label="Clone Accounting Settings">
+            <interaction>an organization to take them over from chosen, and the base currency</interaction>
+            <response>its accounts and what posts to them are set for this organization too</response>
+            <link type="designs" ref="mr-mantle:story/SetUpAccounting#ar7p7"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/AcctgPreference.xml#CloneAcctgSettingsForm"/>
+        </element>
+        <element id="ep5ds" kind="table" label="Missing Mappings">
+            <shows>each kind of item, payment and the like that was used and has no account to post to, and the
+                entries that failed to post for it</shows>
+            <interaction>an account chosen, with a reason</interaction>
+            <link type="designs" ref="mr-mantle:story/SetUpAccounting#abjie"/>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#adwyr"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/PostingDefaults.xml#MissingMappings"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/PostingDefaults.xml#MapDefault"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/PostingDefaults.xml#ErrorJournal"/>
+        </element>
+        <element id="ev9mr" kind="table" label="Item, payment, invoice, asset and account types">
+            <shows>for each type the account it posts to</shows>
+            <interaction>another account chosen, with a reason</interaction>
+            <response>what is posted from now on goes there; a mapping someone else changed since it was read is
+                refused</response>
+            <link type="designs" ref="mr-mantle:story/SetUpAccounting#amhvk"/>
+            <link type="designs" ref="story/OpenRecords#a6rz0"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/TypeDefaults.xml#AllEnumList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/ItemTypes.xml#AddConfigForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/ItemTypes.xml#MissingConfigForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/ItemTypes.xml#AllConfigList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/PaymentTypes.xml#AddConfigForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/PaymentTypes.xml#MissingConfigForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/PaymentTypes.xml#AllConfigList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/InvoiceTypes.xml#AddConfigForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/InvoiceTypes.xml#MissingConfigForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/InvoiceTypes.xml#AllConfigList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/PaymentInstruments.xml#AllEnumList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/FinAcctTypes.xml#AllTypesList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/FinAcctReasons.xml#AllTypesList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/AssetTypes.xml#AddConfigForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/AssetTypes.xml#AllConfigList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/AssetTypes.xml#EditConfigForm"/>
+        </element>
+    </section>
+    <section id="sises" title="GL accounts">
+        <element id="ecnmq" kind="table" label="GL Accounts">
+            <shows>the accounts as a list or as a tree, with class, type and number</shows>
+            <interaction>found by number or name; a new one given</interaction>
+            <link type="designs" ref="mr-mantle:story/SetUpAccounting#afb1d"/>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#ar854"/>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/GlAccount/FindGlAccount.xml#QuickFilter"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/GlAccount/FindGlAccount.xml#GlAccountListForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/GlAccount/FindGlAccount.xml#NewGlAccountForm"/>
+        </element>
+        <element id="emmmz" kind="form" label="GL Account">
+            <interaction>the account changed, with a reason; the organizations that post to it added, or ended from
+                a day</interaction>
+            <link type="designs" ref="mr-mantle:story/SetUpAccounting#afb1d"/>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/GlAccount/EditGlAccount.xml#EditGlAccountForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/GlAccount/EditGlAccount.xml#AssignForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/GlAccount/EditGlAccount.xml#AssignmentList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/GlAccount/EditGlAccount.xml#EditAssignment"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/GlAccounts.xml#NewGlAccountOrgForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/GlAccounts.xml#GlAccountOrgList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/OrgSettings/GlAccounts.xml#EndAssignment"/>
+        </element>
+    </section>
+</screen-outline>

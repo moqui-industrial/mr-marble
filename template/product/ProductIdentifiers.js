@@ -3,6 +3,7 @@
 // another product has it), or with generate for the value the policy makes, which Generate then assigns through
 // store#ProductIdentifier. The answer is a message. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/ProductRecord
 const PS = "mantle.product.ProductServices."
 function validate(p, generate) {
     return (

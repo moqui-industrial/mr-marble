@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/ShipmentRecord -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Shipment" default-menu-index="1">
 
@@ -38,6 +39,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- Set Scheduled through Mantle (schedule#Shipment: the warehouse permissions, the facility scope, the shipment's
         lastUpdatedStamp) -->
+    <!-- hemp: mr-marble:outline/ShipmentRecord#eam1u -->
     <transition name="scheduleShipment">
         <service-call name="mantle.shipment.WarehouseTaskServices.schedule#Shipment"
                 in-map="{shipmentId:shipmentId, lastUpdatedStamp:lastUpdatedStamp}"/>
@@ -65,6 +67,7 @@ along with this software (see the LICENSE.md file). If not, see
         receiveAll): each product's quantity left, a return's through receive#ReturnItems (into quarantine, inspected), a
         transfer's through receive#TransferStock, each with an operation key of the page's render; another kind of incoming
         shipment keeps receive#EntireShipment -->
+    <!-- hemp: mr-marble:outline/ReceiveShipment#elvkj -->
     <transition name="receiveEntireShipment"><actions>
         <entity-find-one entity-name="mantle.shipment.Shipment" value-field="wholeShipment"/>
         <if condition="wholeShipment == null"><return error="true" message="Shipment ${shipmentId} not found"/></if>
@@ -97,6 +100,7 @@ along with this software (see the LICENSE.md file). If not, see
         Mantle's store#ShipmentAddress takes a shipment permission, a shipment of the user's organizations and one not yet
         shipped, then stores the address (PartyRecord.contactInfoIn) for the shipment's to or from party and sets it on the
         route segments; an updated address goes to each side that had the old one (mr-moqui plans/Big-Reviews1.md 2.1) -->
+    <!-- hemp: mr-marble:outline/ShipmentRecord#eam1u -->
     <transition name="storeShipmentAddress"><actions>
         <service-call name="mantle.shipment.ShipmentServices.store#ShipmentAddress"
                 in-map="{shipmentId:shipmentId, shipmentRouteSegmentSeqId:(shipmentRouteSegmentSeqId || null),
@@ -608,6 +612,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container id="ShipmentOtherActions" style="m-action-row">
             <link url="packShipmentScreen" text="Pack Screen" shortcut="b" condition="isOutgoing || isTransfer"/>
             <container-dialog id="EditShipmentDialog" button-text="Edit" shortcut="E" width="900">
+                <!-- hemp: mr-marble:outline/ShipmentRecord#eam1u -->
                 <form-single name="EditShipment" transition="updateShipment" map="shipment">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="segmentLastUpdatedStamp" from="firstRouteSegment?.lastUpdatedStamp"><default-field><hidden/></default-field></field>
@@ -750,6 +755,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="AuditLogDialog" button-text="Audit Log" width="960" shortcut="z">
+                <!-- hemp: mr-marble:outline/ShipmentRecord#etckn -->
                 <form-list name="AuditLogList" list="auditLogList" skip-form="true">
                     <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
                         <econdition field-name="changedEntityName" operator="in"
@@ -793,6 +799,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container-box id="ShipmentLines"><box-header title="Lines ${outgoingLineList.length}"/><box-toolbar>
                 <container-dialog id="AddLineDialog" button-text="Add Item" condition="['ShipInput', 'ShipScheduled'].includes(shipment.statusId)">
                     <label text="An item added here is on no order and does not count toward an order item's shipped quantity." type="p" style="text-warning"/>
+                    <!-- hemp: mr-marble:outline/ShipmentRecord#ekth9 -->
                     <form-single name="AddLineForm" transition="addItem" focus-field="productId">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
                         <field name="productId"><default-field title="Product">
@@ -805,6 +812,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="../ShipmentItems" text="Items"/>
             </box-toolbar><box-body-nopad>
                 <section name="OutgoingLinesList" condition="!pickOpen"><widgets>
+                <!-- hemp: mr-marble:outline/ShipmentRecord#ekth9 -->
                 <form-list name="OutgoingLines" list="outgoingLineList" transition="packItem" paginate="false">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="productId"><default-field title="Product">
@@ -899,6 +907,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <!-- label and value on a line in both clients (a dl's dt and dd are a line each in the terminal) -->
+            <!-- hemp: mr-marble:outline/ShipmentRecord#etckn -->
             <form-single name="ShipmentStoreInfo">
                 <field name="productStoreId"><conditional-field title="Store" condition="productStore != null">
                     <display text="${productStore.productStoreId}: ${productStore.storeName}" also-hidden="false"/></conditional-field></field>
@@ -909,6 +918,7 @@ along with this software (see the LICENSE.md file). If not, see
             </form-single>
 
             <!-- the header's fields as text (MR-Upgrade §5.4); Edit (E) changes them -->
+            <!-- hemp: mr-marble:outline/ShipmentRecord#etckn -->
             <form-single name="ShipmentFields" map="shipment">
                 <field name="shipBy"><default-field title="Ship by">
                     <display text="${curCarrierShipmentMethod?.description ? curCarrierShipmentMethod?.description : (curCarrierDetail ? curCarrierDetail.pseudoId + ' ' : '') + (curShipmentMethodEnum ? curShipmentMethodEnum.description : 'None')}" also-hidden="false"/></default-field></field>
@@ -992,6 +1002,7 @@ along with this software (see the LICENSE.md file). If not, see
                 in the pick rows (the last form drawn with a focus-field takes it, and a required field shows "Required" when
                 left: the framework batch fixes that) -->
             <section name="PackScanSection" condition="isOutgoing &amp;&amp; !pickOpen &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId)"><widgets>
+                <!-- hemp: mr-marble:outline/ShipmentRecord#ekth9 -->
                 <form-single name="PackScanForm" transition="packShipmentProductScan" focus-field="scanInput">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="quantity" from="1"><default-field><text-line size="4"/></default-field></field>
@@ -1006,6 +1017,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </widgets></section>
             <section name="PackScanPickingSection" condition="isOutgoing &amp;&amp; pickOpen"><widgets>
+                <!-- hemp: mr-marble:outline/ShipmentRecord#ekth9 -->
                 <form-single name="PackScanPickingForm" transition="packShipmentProductScan">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="quantity" from="1"><default-field><text-line size="4"/></default-field></field>
@@ -1061,6 +1073,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <section name="PaymentsBox" condition="!compact"><widgets>
                 <container-box id="ShipmentPayments" initial="closed"><box-header title="Payments"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/ShipmentRecord#etckn -->
                     <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList" skip-form="false">
                         <entity-find entity-name="mantle.shipment.ShipmentOrderPayment" list="shipmentPaymentList" distinct="true">
                             <econdition field-name="shipmentId"/>
@@ -1078,6 +1091,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
                         <field name="paymentRefNum" from="payment?.paymentRefNum"><default-field title="Ref"><display/></default-field></field>
                     </form-list>
+                    <!-- hemp: mr-marble:outline/ShipmentRecord#etckn -->
                     <form-list name="ShipmentInvoicePaymentList" list="shipmentPaymentList" skip-form="false">
                         <entity-find entity-name="mantle.shipment.ShipmentInvoicePayment" list="shipmentPaymentList" distinct="true">
                             <econdition field-name="shipmentId"/>
@@ -1101,6 +1115,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <container-box id="ShipmentParties" initial="closed"><box-header title="Parties"/><box-toolbar>
                 <container-dialog id="AddPartyDialog" button-text="Add Party">
+                    <!-- hemp: mr-marble:outline/ShipmentRecord#eam1u -->
                     <form-single name="AddParty" transition="createShipmentParty">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
 
@@ -1117,6 +1132,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
             </box-toolbar><box-body-nopad>
+                <!-- hemp: mr-marble:outline/ShipmentRecord#eam1u -->
                 <form-list name="RolesForm" list="shipmentPartyList" transition="deleteShipmentParty" skip-header="true">
                     <entity-find entity-name="mantle.shipment.ShipmentParty" list="shipmentPartyList">
                         <econdition field-name="shipmentId"/>
@@ -1135,6 +1151,7 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="ContentBox" condition="!compact"><widgets>
                 <container-box id="ShipmentContent" initial="closed"><box-header title="Content ${contentList?.length || 0}"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
+                        <!-- hemp: mr-marble:outline/ShipmentRecord#eam1u -->
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="shipmentId"><default-field><hidden/></default-field></field>
                             <field name="contentFile"><default-field><file/></default-field></field>
@@ -1156,6 +1173,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     parameter-map="{shipmentContentId:content.shipmentContentId}"
                                     text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
                             <container-dialog id="UpdateContentContainer" button-text="Edit Attachment">
+                                <!-- hemp: mr-marble:outline/ShipmentRecord#eam1u -->
                                 <form-single name="UpdateContentForm" transition="updateContent" map="content">
                                     <field name="shipmentContentId"><default-field><hidden/></default-field></field>
                                     <field name="shipmentId"><default-field><hidden/></default-field></field>
@@ -1191,6 +1209,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </container-dialog>
                     </widgets></section>
                 </box-toolbar><box-body>
+                    <!-- hemp: mr-marble:outline/ShipmentRecord#etckn -->
                     <form-list name="EmailMessageList" list="emailMessageList" skip-form="true">
                         <entity-find entity-name="mantle.shipment.ShipmentEmailMessageDetail" list="emailMessageList">
                             <econdition field-name="shipmentId"/><order-by field-name="sentDate,emailMessageId"/></entity-find>
@@ -1215,6 +1234,7 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="AssemblyInfoSection" condition="shipment.assemblyWorkEffortId"><widgets>
                 <container-box id="ShipmentAssembly" type="${assemblyWorkEffort.statusId == 'WeComplete' ? 'success' : 'danger'}"><box-header title="Assembly Task ${shipment.assemblyWorkEffortId}"/><box-toolbar>
                     <container-dialog id="ProduceAssembliesDialog" button-text="Produce" condition="assemblyAssetInfo?.componentIssuedAvailable">
+                        <!-- hemp: mr-marble:outline/ShipmentRecord#e5n76 -->
                         <form-single name="ProduceAssembliesForm" transition="produceAvailableAssemblies">
                             <field name="shipmentId"><default-field><hidden/></default-field></field>
                             <field name="workEffortId" from="shipment.assemblyWorkEffortId"><default-field><hidden/></default-field></field>
@@ -1223,6 +1243,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                 </box-toolbar><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/ShipmentRecord#e5n76 -->
                     <form-list name="AssemblyProduceProducts" list="assemblyAssetInfo.produceWepList" skip-form="true">
                         <row-actions>
                             <set field="assemblyReceived" from="assemblyAssetInfo.assemblyReceivedByProduct?.[productId] ?? 0"/>
@@ -1233,6 +1254,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="assemblyReceived"><default-field title="Completed">
                             <display style="text-strong ${toDecimal(assemblyReceived ?? 0).compare(estimatedQuantity ?? 0) &gt;= 0 ? 'text-success' : 'text-danger'}"/></default-field></field>
                     </form-list>
+                    <!-- hemp: mr-marble:outline/ShipmentRecord#e5n76 -->
                     <form-list name="AssemblyConsumeProducts" list="assemblyAssetInfo.consumeWepList" skip-form="true">
                         <row-actions>
                             <set field="componentIssued" from="assemblyAssetInfo.componentIssuedQtyByProduct?.[productId] ?? 0"/>
@@ -1262,6 +1284,7 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="ShipItemInputSection" condition="['ShipInput', 'ShipScheduled'].includes(shipment.statusId) &amp;&amp; !(['ShpTpSalesReturn', 'ShpTpPurchaseReturn'].includes(shipment.shipmentTypeEnumId))"><widgets>
                 <container-dialog id="AddItemContainer" button-text="Add Item">
                     <label text="WARNING: items added this way will not be associated with an order and will not count toward order item shipped quantity." type="strong" style="text-warning"/>
+                    <!-- hemp: mr-marble:outline/ShipmentRecord#ekth9 -->
                     <form-single name="AddItemForm" transition="addItem">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
                         <field name="productId"><default-field title="Product">

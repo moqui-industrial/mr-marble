@@ -5,6 +5,7 @@
 // read is blank, never a guess; a client contact (PROJECT_CLIENT), whose tasks are counted one by one in Mantle, gets no task
 // counts here. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/Projects
 const L = text => ec.l10n.localize(text)
 const {displayName} = ec.resource.script("component://mr-mantle/service/mantle/party/PartyNames.js")
 const nameOf = row => displayName(row) || row.partyId

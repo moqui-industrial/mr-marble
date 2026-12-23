@@ -10,6 +10,7 @@
 // And Money's receipts not billed, a queue of Find Invoice that opens its own list (receiptCondition, receiptFind).
 // The queues and the quick filter through template/basic/ListFind.js. Marble's own entity finds, no service. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/FindInvoices
 const listFind = ec.resource.script("component://mr-marble/template/basic/ListFind.js")
 const cf = ec.entity.conditionFactory
 

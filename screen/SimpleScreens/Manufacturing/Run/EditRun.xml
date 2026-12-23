@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/ProductionOrders -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Production Run" default-menu-index="1">
 
@@ -41,6 +42,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a legacy run's own fields and status (the form and the status links) through Mantle's update#LegacyRun: its name,
         description, dates, hours and status in its organization (its facility's when it has no owner); a work order, another
         organization's run, and a change of its facility, owner or BOM (sent so Mantle refuses them) are refused there -->
+    <!-- hemp: mr-marble:outline/ProductionOrders#eqrde -->
     <transition name="updateRun"><actions>
         <service-call name="mantle.work.ProductionServices.update#LegacyRun"
                 in-map="{workEffortId:workEffortId, workEffortName:workEffortName, description:description,
@@ -130,6 +132,7 @@ along with this software (see the LICENSE.md file). If not, see
             <section-include name="ProductionOrderSection" location="component://mr-marble/template/work/ProductionOrder.xml"/>
             <container id="ProductionOrderOther" style="m-action-row">
                 <container-dialog id="EditProductionOrderDialog" button-text="Edit" shortcut="E" condition="workEffort.statusId == 'WeInPlanning'">
+                    <!-- hemp: mr-marble:outline/ProductionOrders#ep39e -->
                     <form-single name="StoreProductionOrder" transition="storeProductionOrder" map="workEffort">
                         <field name="workEffortId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="headerKey"><default-field><hidden/></default-field></field>
@@ -151,6 +154,7 @@ along with this software (see the LICENSE.md file). If not, see
                 production order; in the run facility's organization -->
             <container id="LegacyRunActions" style="m-action-row">
                 <container-dialog id="LegacyBomDialog" button-text="Make BOM" shortcut="Q" condition="produceList?.length">
+                    <!-- hemp: mr-marble:outline/ProductionOrders#eqrde -->
                     <form-single name="LegacyBomForm" transition="importLegacyBom" focus-field="changeReason">
                         <field name="workEffortId"><default-field><hidden/></default-field></field>
                         <field name="facilityId" from="workEffort?.facilityId"><default-field><hidden/></default-field></field>
@@ -172,6 +176,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="cloneWorkEffort" text="Clone Run" parameter-map="{baseWorkEffortId:workEffortId, clearDates:true, copyAssetAssign:true}"/>
                 <link url="RunPickDocument.pdf" text="Run Pick PDF"/>
 
+                <!-- hemp: mr-marble:outline/ProductionOrders#eqrde -->
                 <form-single name="UpdateRun" transition="updateRun" map="workEffort">
                     <field name="workEffortName"><default-field title="Name"><text-line size="60"/></default-field></field>
                     <field name="warehouse"><conditional-field condition="inventoryFacility &amp;&amp; inventoryFacility.facilityId != workEffort.facilityId">
@@ -238,6 +243,7 @@ along with this software (see the LICENSE.md file). If not, see
         <label text="${resourceRefusal}" type="p" style="text-warning" condition="resourceRefusal"/>
         <container-box id="RunEquipment" initial="closed"><box-header title="Equipment ${equipmentRows.length}"/><box-toolbar>
             <container-dialog id="AddEquipmentDialog" button-text="Add equipment" condition="runOpen &amp;&amp; !resourceRefusal">
+                <!-- hemp: mr-marble:outline/ProductionOrders#e8336 -->
                 <form-single name="AddEquipment" transition="storeEquipment" focus-field="assetId">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="resourceKey"><default-field><hidden/></default-field></field>
@@ -256,6 +262,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
         </box-toolbar><box-body-nopad>
+            <!-- hemp: mr-marble:outline/ProductionOrders#e8336 -->
             <form-list name="EquipmentList" list="equipmentRows" skip-form="true" paginate="false">
                 <field name="assetName"><default-field title="Equipment">
                     <link url="equipmentDetail" text="${assetName}" link-type="anchor" parameter-map="{assetId:assetId}"/></default-field></field>
@@ -272,6 +279,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <container-box id="RunPeople" initial="closed"><box-header title="People ${peopleRows.length}"/><box-toolbar>
             <container-dialog id="AddPersonDialog" button-text="Add person" condition="runOpen &amp;&amp; !resourceRefusal">
+                <!-- hemp: mr-marble:outline/ProductionOrders#e8336 -->
                 <form-single name="AddPerson" transition="storeParty" focus-field="partyId">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="resourceKey"><default-field><hidden/></default-field></field>
@@ -284,6 +292,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
         </box-toolbar><box-body-nopad>
+            <!-- hemp: mr-marble:outline/ProductionOrders#e8336 -->
             <form-list name="PeopleList" list="peopleRows" skip-form="true" paginate="false">
                 <field name="partyName"><default-field title="Person">
                     <link url="editParty" text="${partyName}" link-type="anchor" parameter-map="{partyId:partyId}"/></default-field></field>

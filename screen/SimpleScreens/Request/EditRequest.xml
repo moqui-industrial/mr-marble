@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/Requests -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Request" default-menu-index="1">
 
@@ -161,6 +162,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container id="RequestActions" style="m-record-actions">
             <link url="assignToMe" text="Assign to me" link-type="hidden-form" shortcut="m" condition="assignToRp?.partyId != ec.user.userAccount?.partyId"/>
             <container-dialog id="MakeTaskDialog" button-text="Make task" shortcut="T">
+                <!-- hemp: mr-marble:outline/Requests#ep7yh -->
                 <form-single name="MakeTaskForm" transition="makeTask">
                     <field name="requestId"><default-field><hidden/></default-field></field>
                     <field name="rootWorkEffortId" from="request?.rootWorkEffortId"><default-field title="Project"><drop-down allow-empty="true">
@@ -171,6 +173,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="ResolveDialog" button-text="Resolve" shortcut="C" condition="requestNextIds.includes('ReqCompleted')">
+                <!-- hemp: mr-marble:outline/Requests#elcce -->
                 <form-single name="ResolveForm" transition="resolveRequest" focus-field="requestResolutionEnumId">
                     <field name="requestId"><default-field><hidden/></default-field></field>
                     <field name="requestResolutionEnumId" from="null"><default-field title="Resolution"><drop-down allow-empty="true">
@@ -186,6 +189,7 @@ along with this software (see the LICENSE.md file). If not, see
             </container-dialog>
             <container-dialog id="ConvertProjectDialog" button-text="Convert to project" shortcut="P"
                     condition="canConvertProject &amp;&amp; !['ReqCompleted', 'ReqCancelled'].includes(request?.statusId)">
+                <!-- hemp: mr-marble:outline/Requests#ep7yh -->
                 <form-single name="ConvertProjectForm" transition="convertToProject" focus-field="projectId">
                     <field name="requestId"><default-field><hidden/></default-field></field>
                     <field name="projectId"><default-field title="Project ID" tooltip="Letters and digits, 1 to 8"><text-line size="8" maxlength="8"/></default-field></field>
@@ -203,6 +207,7 @@ along with this software (see the LICENSE.md file). If not, see
         </container>
         <container-row><row-col md="7">
 
+            <!-- hemp: mr-marble:outline/Requests#ewjq2 -->
             <form-single name="EditRequest" transition="updateRequest" map="request">
                 <field name="requestId"><default-field title="Request ID"><display/></default-field></field>
                 <field name="requestDate"><default-field><display/></default-field></field>
@@ -275,6 +280,7 @@ along with this software (see the LICENSE.md file). If not, see
             </actions><widgets>
                 <container-box id="CommentsBox"><box-header title="Comments"/><box-toolbar>
                     <container-dialog id="AddCommentDialog" button-text="Add Comment">
+                        <!-- hemp: mr-marble:outline/Requests#e5x75 -->
                         <form-single name="AddCommentForm" transition="addComment">
                             <field name="requestId"><default-field><hidden/></default-field></field>
                             <field name="subject" from="request.requestName"><default-field><text-line/></default-field></field>
@@ -326,6 +332,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <container-box id="PartiesBox" initial="closed"><box-header title="Parties (${requestPartyCount})"/><box-toolbar>
                 <container-dialog id="AddPartyDialog" button-text="Add Party">
+                    <!-- hemp: mr-marble:outline/Requests#e4cof -->
                     <form-single name="AddPartyForm" transition="addParty">
                         <field name="requestId"><default-field><hidden/></default-field></field>
 
@@ -347,6 +354,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
             </box-toolbar><box-body-nopad>
+                <!-- hemp: mr-marble:outline/Requests#e4cof -->
                 <form-list name="UpdatePartyForm" list="rpapList" transition="updateParty">
                     <entity-find entity-name="mantle.request.RequestParty" list="rpapList">
                         <date-filter/><econdition field-name="requestId"/><order-by field-name="roleTypeId"/></entity-find>
@@ -379,6 +387,7 @@ along with this software (see the LICENSE.md file). If not, see
             </actions><widgets>
                 <container-box id="ContentBox" initial="closed"><box-header title="Content (${contentList.length})"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
+                        <!-- hemp: mr-marble:outline/Requests#e5x75 -->
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="requestId"><default-field><hidden/></default-field></field>
                             <!-- a customer chooses among the types its side of the request sees (RequestContent.js) -->
@@ -410,6 +419,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     parameter-map="{requestId:requestId, requestContentId:content.requestContentId}"
                                     text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
                             <container-dialog id="UpdateContentContainer" button-text="Edit Content" condition="!content.contentUseId &amp;&amp; !content.importedEvidenceStatus &amp;&amp; content.isImmutable !== 'Y'">
+                                <!-- hemp: mr-marble:outline/Requests#e5x75 -->
                                 <form-single name="UpdateContentForm" transition="updateContent" map="content">
                                     <field name="requestContentId"><default-field><hidden/></default-field></field>
                                     <field name="requestId"><default-field><hidden/></default-field></field>
@@ -440,6 +450,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="requestId"/><order-by field-name="priority,workEffortId"/></entity-find>
             </actions><widgets>
                 <container-box id="TasksBox" initial="closed"><box-header title="Tasks (${requestWeDetailList.length})"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/Requests#ep7yh -->
                     <form-list name="RequestTaskList" list="requestWeDetailList" skip-form="true">
                         <field name="priority"><default-field title="Pri"><display/></default-field></field>
                         <field name="workEffortId"><default-field title="Task">

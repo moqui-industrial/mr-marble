@@ -4,6 +4,7 @@
 // organization, a period of another one) is shown on the report rather than ending its render. CC0 plus patent grant.
 
 // Run a report service: its out-parameters, or the error it was refused with (the errors are cleared, so the page renders).
+// hemp: mr-marble:outline/LedgerReports
 function run(serviceName, parameters) {
     const out = ec.service.sync().name(serviceName).parameters(parameters).call()
     if (ec.message.hasError()) {

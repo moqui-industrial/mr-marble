@@ -4,6 +4,7 @@
 // CC0 plus patent grant.
 
 // Each kind's entity and key fields (Mantle's AccountingSetup.js mappings, for the kinds Org Settings shows).
+// hemp: mr-marble:outline/AccountingSettings
 const kinds = {
     type: ["GlAccountTypeDefault", ["glAccountTypeEnumId"]],
     item: ["ItemTypeGlAccount", ["itemTypeEnumId", "direction"]],

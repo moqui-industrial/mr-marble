@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Ledger entries" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>What was posted, and entries made by hand, alone or as a batch in a journal.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Transaction.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/FindJournal.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/FindTransaction.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/FindTransactionEntry.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/EditTransaction.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/EditTransaction/MoveEntry.xml"/>
+    <section id="sqltb" title="Find">
+        <element id="e9g3o" kind="table" label="Transactions, Transaction Entries">
+            <shows>transactions, or their single lines, by account, day, party, source and whether they are
+                posted</shows>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#at94c"/>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#ar854"/>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#adwyr"/>
+            <link type="designs" ref="story/WorkThroughLists#a1xou"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/FindTransaction.xml#QuickFilter"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/FindTransaction.xml#TransactionList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/FindTransactionEntry.xml#TransactionEntryList"/>
+        </element>
+        <element id="e4w10" kind="form" label="Review selected">
+            <shows>for each entry selected whether it can be posted, and what keeps it from it</shows>
+            <response>those that passed are posted, each on its own</response>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#a79sy"/>
+            <link type="designs" ref="story/WorkThroughLists#a1k7d"/>
+            <link type="designs" ref="story/WorkThroughLists#ad2qz"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/FindTransaction.xml#ReviewSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/FindTransaction.xml#PostReviewList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/FindTransaction.xml#PostReviewed"/>
+        </element>
+        <element id="e5xh4" kind="table" label="GL Journals">
+            <interaction>a journal added, or all of its entries reviewed and posted</interaction>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#a79sy"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/FindJournal.xml#TransactionList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/FindJournal.xml#CreateGlJournal"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/FindJournal.xml#PostBatchForm"/>
+        </element>
+    </section>
+    <section id="s75vr" title="Entry">
+        <element id="edpfd" kind="form" label="New transaction, Lines">
+            <shows>the entry with its lines, debits against credits, and the document it came from</shows>
+            <interaction>lines added and changed until it is posted; a draft deleted</interaction>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#aobnm"/>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/FindTransaction.xml#CreateAcctgTrans"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/EditTransaction.xml#TransactionHeader"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/EditTransaction.xml#EntryListForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/EditTransaction.xml#AddLine"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/EditTransaction.xml#CorrectDescription"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/EditTransaction.xml#UpdateAcctgTransPosted"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/EditTransaction.xml#AuditLogList"/>
+        </element>
+        <element id="eugz9" kind="form" label="Review posting, Post">
+            <shows>what speaks against posting it, such as a sum that does not balance or a closed period</shows>
+            <interaction>a reason given</interaction>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#af4co"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/EditTransaction.xml#ReviewPosting"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/EditTransaction.xml#PostFindings"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/EditTransaction.xml#PostEntry"/>
+        </element>
+        <element id="ebss4" kind="form" label="Reverse">
+            <interaction>a day and a reason given</interaction>
+            <response>an entry with the opposite amounts is posted; the first one stays</response>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#ao5oe"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/EditTransaction.xml#ReverseEntry"/>
+        </element>
+        <element id="ezjn6" kind="button" label="Force post, Un-post, Move">
+            <shows>only for who may change what is posted</shows>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#adwyr"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Transaction/EditTransaction/MoveEntry.xml#ReceiveForm"/>
+        </element>
+    </section>
+</screen-outline>

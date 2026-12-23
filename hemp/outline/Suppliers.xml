@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Suppliers" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>Suppliers, one supplier's page and their prices. What the page shares with every other party is
+        designed with parties.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Supplier.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Supplier/FindSupplier.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Supplier/EditSupplier.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Supplier/SupplierPrices.xml"/>
+    <link type="code" file="template/party/PartyRecord.js"/>
+    <link type="code" file="template/party/PartyDuplicates.js"/>
+    <section id="svga4" title="Suppliers">
+        <element id="e1g95" kind="table" label="Suppliers">
+            <shows>suppliers found by words, with queues for possible duplicates and hidden ones</shows>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/ManageParties#aw6rl"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Supplier/FindSupplier.xml#SupplierListForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Supplier/FindSupplier.xml#OuterSearchForm"/>
+        </element>
+        <element id="et7rs" kind="form" label="New">
+            <interaction>a person or an organization, for which organization it supplies, and how to reach
+                it</interaction>
+            <response>the supplier is recorded, and waits for its approval where the organization wants that</response>
+            <link type="designs" ref="mr-mantle:story/QualifySuppliers#anxl8"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Supplier/FindSupplier.xml#CreatePersonForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Supplier/FindSupplier.xml#CreateOrganizationForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Supplier/FindSupplier.xml#createSupplier:any"/>
+        </element>
+        <element id="elmta" kind="form" label="Is it one of these suppliers">
+            <shows>the suppliers the new one may be the same as</shows>
+            <interaction>one of them opened, or the new one created anyway</interaction>
+            <link type="designs" ref="mr-mantle:story/ManageParties#aw6rl"/>
+            <link type="designs" ref="mr-mantle:story/ManageParties#ai8w5"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Supplier/FindSupplier.xml#CreateSupplierAnyway"/>
+        </element>
+    </section>
+    <section id="sw77n" title="Supplier">
+        <element id="ev37l" kind="label" label="Supplier">
+            <shows>the supplier with its approval, currency, payment terms and buyer, and whether buying from it is
+                blocked, since when and why</shows>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="designs" ref="mr-mantle:story/QualifySuppliers#a0q0m"/>
+        </element>
+        <element id="ef2tb" kind="form" label="Buying profile">
+            <interaction>its currency, terms of delivery and buyer, a time in which nothing is bought from it, with
+                the reason, and, by who may approve purchases, its approval</interaction>
+            <response>the profile holds from now on for the organization chosen; what held before stays on
+                record</response>
+            <link type="designs" ref="mr-mantle:story/QualifySuppliers#anxl8"/>
+            <link type="designs" ref="mr-mantle:story/QualifySuppliers#a0q0m"/>
+            <link type="designs" ref="mr-mantle:story/QualifySuppliers#alyny"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Supplier/EditSupplier.xml#BuyingProfile"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Supplier/EditSupplier.xml#BuyingOrganization"/>
+        </element>
+        <element id="e4f4k" kind="form" label="Terms">
+            <interaction>when its bills are due, and whether the organization makes them itself from what it
+                received</interaction>
+            <link type="designs" ref="mr-mantle:story/QualifySuppliers#anxl8"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#aidhj"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Supplier/EditSupplier.xml#SupplierTerms"/>
+        </element>
+        <element id="e4dag" kind="table" label="Prices">
+            <shows>the prices in effect for each product: the supplier's number for it, the least quantity, the
+                price and the lead time</shows>
+            <interaction>a product opened, where its prices are changed</interaction>
+            <link type="designs" ref="mr-mantle:story/PriceProducts#aadn0"/>
+            <link type="designs" ref="mr-mantle:story/BuyProducts#at2n4"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Supplier/SupplierPrices.xml#SupplierPriceList"/>
+        </element>
+    </section>
+</screen-outline>

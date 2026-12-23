@@ -6,6 +6,7 @@
 // (EmploymentServices.get#PayRateAccess); with payroll alone (payOnly) only an employee's. A project or a task the user does not
 // see (get#VisibleProjectInfo, get#TaskAccess) is not available. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/ProjectTime
 const L = text => ec.l10n.localize(text)
 const enumText = enumId =>
     enumId

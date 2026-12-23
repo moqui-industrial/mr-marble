@@ -1,0 +1,152 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Order" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>One page for a sales order, a purchase order or a quote. Its lines, its terms, a proposed change, a
+        quote's own actions and a recurring order's have outlines of their own.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Order/PrintOrder.xml"/>
+    <link type="code" file="template/order/OrderScreens.js"/>
+    <link type="code" file="template/order/PurchaseAcknowledgement.js"/>
+    <section id="smmh0" title="Head">
+        <element id="eu76c" kind="label" label="Order">
+            <shows>the kind of order, its number, status, seller and customer, total and revision; what a user must
+                not miss: a supplier who has not acknowledged, open holds, the approval rules it meets</shows>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#aqxjt"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#HeaderForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#EditHeaderForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#ChildOrderList"/>
+        </element>
+        <element id="e25eh" kind="button" label="Place, Approve, Send">
+            <shows>the stages of the order; before placing or approving, the warnings that speak against it</shows>
+            <interaction>the next stage chosen; Un-approve to go back</interaction>
+            <response>the order moves on by the rules of its kind; an order over the credit limit is held rather
+                than approved; a purchase order is mailed to the supplier; who entered a sales order does not approve it
+                where a rule applies; a purchase order whose organization wants an approval waits for it, which is given
+                outside Marble</response>
+            <link type="designs" ref="story/OpenRecords#a0rd3"/>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#a285y"/>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#asi4k"/>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#a5hay"/>
+            <link type="designs" ref="mr-mantle:story/BuyProducts#at2n4"/>
+            <link type="designs" ref="mr-mantle:story/BuyProducts#a4h2n"/>
+            <link type="designs" ref="mr-mantle:story/BuyProducts#aou9d"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#changeOrderStatus:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#unapproveOrder:any"/>
+        </element>
+        <element id="egnef" kind="table" label="Approval">
+            <shows>each approval rule the order or quote meets, by what, who may decide it and where it stands</shows>
+            <interaction>on a quote, Ask for approval, or Decide with a reason; a sales order's rules are decided by
+                Approve</interaction>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#a5hay"/>
+            <link type="designs" ref="mr-mantle:story/QuotePrices#agw4g"/>
+            <link type="target" ref="outline/SalesApprovalRules"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#ApprovalRules"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#DecideRuleForm"/>
+        </element>
+    </section>
+    <section id="sh68r" title="Holds and closing">
+        <element id="efbde" kind="form" label="Hold, Release">
+            <shows>the open holds with their reason and who placed them</shows>
+            <interaction>one of the types of hold the user may place, with the reason; or an open hold released with
+                a comment, a credit hold also with the day until which the decision stands</interaction>
+            <response>the order is on hold; it goes back to where it was once no hold is open; a credit hold is
+                released by someone else than who entered the order</response>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#a2pb2"/>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#acpj5"/>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#asmd1"/>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#amr73"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#HoldOrderForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#holdOrder:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#ReleaseHoldForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#releaseHold:any"/>
+            <field id="fc2pq" label="Hold type">
+                <link type="maps" artifact="field:mantle.order.OrderHoldReason.holdTypeEnumId"/>
+            </field>
+            <field id="fjs5s" label="Reason">
+                <link type="maps" artifact="field:mantle.order.OrderHoldReason.holdComment"/>
+            </field>
+        </element>
+        <element id="elc2n" kind="button" label="Close">
+            <shows>for each line what was shipped and what is to be cancelled</shows>
+            <interaction>the order, or one part of it, closed</interaction>
+            <response>an order of which nothing was shipped is cancelled; otherwise its lines are lowered to what
+                was shipped and it is completed</response>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#al05s"/>
+            <link type="designs" ref="mr-mantle:story/BuyProducts#azqfv"/>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#a0c8p"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#CloseOrderPartItems"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#cancelOrder:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#cancelOrderPart:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#completeOrderPart:any"/>
+        </element>
+    </section>
+    <section id="sx4fa" title="Papers">
+        <element id="eul6i" kind="form" label="Acknowledgement">
+            <interaction>on a purchase order, the supplier's reference, whether it accepts the order as it is, with
+                changes or not at all, and a date promised for all lines</interaction>
+            <response>the answer is kept with the revision of the order it is for; a later revision waits for a new
+                one</response>
+            <link type="designs" ref="mr-mantle:story/BuyProducts#a7mgt"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#AcknowledgeForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#recordAcknowledgement:any"/>
+        </element>
+        <element id="eyasp" kind="button" label="PDF, Email, Resend confirmation">
+            <shows>the order as a document, and the messages sent about it</shows>
+            <interaction>a message sent, or the confirmation sent again as it was when the order was
+                placed</interaction>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#afvi5"/>
+            <link type="designs" ref="mr-mantle:story/BuyProducts#aou9d"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#SendPlacedEmailForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#ResendConfirmationForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#EmailMessageList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#SystemMessageList"/>
+        </element>
+    </section>
+    <section id="seylm" title="What follows">
+        <element id="e21a8" kind="button" label="Invoice, Shipment, Receive, Return, Clone">
+            <shows>for each part of the order what can be made from it now, and the shipments and invoices it
+                has</shows>
+            <response>the part is invoiced, or gets a shipment with what is left to ship, or is added to one that is
+                open; receiving and returning go on in their own screens; a clone opens as a draft with the same
+                lines</response>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#amfx4"/>
+            <link type="designs" ref="mr-mantle:story/BillCustomers#ajso4"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#ajuc2"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#achmk"/>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#ad7h7"/>
+            <link type="target" ref="outline/ShipmentRecord"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#invoiceOrderPart:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#shipOrderPart:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#addOrderPartToShipment:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#cloneOrder:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#OrderShipmentList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#AddOrderPartToShipmentForm"/>
+        </element>
+        <element id="ej3v9" kind="table" label="Notes, Attachments, Status History, Audit">
+            <shows>closed boxes with their counts: what was noted, attached and changed, by whom and when</shows>
+            <interaction>a note added, for colleagues only or also for the other party; a file attached</interaction>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#abniy"/>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#NewNoteForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#NewContentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#OrderStatusHistory"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#AuditLogList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#UpdateNoteForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#UpdateContentForm"/>
+        </element>
+    </section>
+</screen-outline>

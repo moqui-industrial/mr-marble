@@ -8,6 +8,7 @@
 // listed project's unbilled hours (projectUnbilled) read Mantle's billing and time services.
 // CC0 plus patent grant.
 
+// hemp: mr-marble:outline/Projects mr-marble:outline/Tasks
 const listFind = ec.resource.script("component://mr-marble/template/basic/ListFind.js")
 const cf = ec.entity.conditionFactory
 const DAY = 24 * 60 * 60 * 1000

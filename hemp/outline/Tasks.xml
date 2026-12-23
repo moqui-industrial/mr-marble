@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Tasks" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Task.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Task/FindTask.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Task/EditTask.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Task/EditRelated.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Task/EditRequests.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Task/EditSource.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Task/EditTimeEntries.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Task/EditUsers.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Task/EditWikiPages.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Task/TaskSummary/TaskCommentNested.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Task/TaskSummary/TaskCommentReply.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Task/TaskSummary/TaskCommentUpdate.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Party/PartyTimeEntries/EditTimeEntry.xml"/>
+    <link type="code" file="template/work/WorkQueues.js"/>
+    <link type="code" file="template/work/TaskLabels.js"/>
+    <section id="sux4f" title="Find">
+        <element id="erx3r" kind="table" label="Find Tasks">
+            <shows>the tasks as a list, on a board by status, in a calendar by due date or as a tree; queues of
+                those assigned to the user, due this week, overdue and without anyone</shows>
+            <interaction>due date and priority changed in the row; a card moved to another status, day or parent; a
+                new task given by its name alone</interaction>
+            <link type="designs" ref="story/WorkThroughLists#a1xou"/>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="story/WorkThroughLists#afwxe"/>
+            <link type="designs" ref="story/WorkThroughLists#axzl5"/>
+            <link type="designs" ref="mr-mantle:story/RunProjects#ae1g9"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/FindTask.xml#SearchOptions"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/FindTask.xml#ListTasks"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/FindTask.xml#NewTaskForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/FindTask.xml#QuickAddTask"/>
+        </element>
+        <element id="edl7d" kind="form" label="Assign, Status, Update">
+            <link type="designs" ref="story/WorkThroughLists#a1k7d"/>
+            <link type="designs" ref="story/WorkThroughLists#ad2qz"/>
+            <link type="designs" ref="mr-mantle:story/PlanWork#agmaa"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/FindTask.xml#AssignTaskSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/FindTask.xml#StatusTaskSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/FindTask.xml#UpdateTaskSelected"/>
+        </element>
+    </section>
+    <section id="s8rr6" title="Task">
+        <element id="e8hbv" kind="form" label="Task Summary, Edit">
+            <shows>what is to be done, by whom and by when, with what belongs to it at the side</shows>
+            <interaction>the status moved on; due date, project, labels and tasks within it given</interaction>
+            <link type="designs" ref="mr-mantle:story/RunProjects#a0ta6"/>
+            <link type="designs" ref="mr-mantle:story/RunProjects#ae1g9"/>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="designs" ref="story/OpenRecords#a0rd3"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml#TaskInfo"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml#SetDueForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml#MoveProjectForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml#AddLabelForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml#NewChildTaskForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditTask.xml#EditTask"/>
+        </element>
+        <element id="e6l52" kind="form" label="Assign to me, Reassign, Users">
+            <interaction>a person or a team given</interaction>
+            <link type="designs" ref="mr-mantle:story/RunProjects#a514g"/>
+            <link type="designs" ref="mr-mantle:story/PlanWork#agmaa"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml#ReassignForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditUsers.xml#AddUserAssignForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditUsers.xml#AddTeamAssignForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditUsers.xml#UpdateAssignForm"/>
+        </element>
+        <element id="esa0y" kind="form" label="Start timer, Clock in, Time Entries">
+            <interaction>hours given, or a timer let run</interaction>
+            <response>one timer runs for a person at a time; starting it on one task stops it on another</response>
+            <link type="designs" ref="mr-mantle:story/RunProjects#avjbf"/>
+            <link type="designs" ref="mr-mantle:story/RecordAttendance#agtoe"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml#ClockInForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditTimeEntries.xml#ClockInForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditTimeEntries.xml#AddTaskTime"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditTimeEntries.xml#TimeEntryList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/PartyTimeEntries/EditTimeEntry.xml#AddTimeForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml#toggleTimer:any"/>
+        </element>
+        <element id="ec5ew" kind="form" label="Comments, Content">
+            <shows>comments with the answers to them, and files</shows>
+            <link type="designs" ref="mr-mantle:story/RunProjects#a0ta6"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml#AddCommentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml#NewContentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml#UpdateContentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary/TaskCommentReply.xml#ReplyCommentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary/TaskCommentUpdate.xml#ReplyCommentForm"/>
+        </element>
+        <element id="e7joy" kind="form" label="Repeat, Clone, To request">
+            <interaction>how often it comes back and whether that counts from the due date or from when it was
+                done</interaction>
+            <link type="designs" ref="mr-mantle:story/PlanWork#a6npx"/>
+            <link type="designs" ref="mr-mantle:story/HandleRequests#a1yca"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml#RepeatForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/TaskSummary.xml#ConvertRequestForm"/>
+        </element>
+        <element id="em4bv" kind="table" label="Related, Requests, Wiki Pages">
+            <interaction>another task given that this one waits for, with the days between; a request or a page
+                linked</interaction>
+            <link type="designs" ref="mr-mantle:story/RunProjects#ae1g9"/>
+            <link type="designs" ref="story/OpenRecords#a5kjr"/>
+            <link type="target" ref="outline/Requests"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditRelated.xml#AddRelatedToForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditRelated.xml#AddRelatedFromForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditRelated.xml#DeleteRelatedToForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditRelated.xml#DeleteRelatedFromForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditRequests.xml#AddRweForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditRequests.xml#DeleteRweForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditWikiPages.xml#AddWpweForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditWikiPages.xml#DeleteWpweForm"/>
+        </element>
+        <element id="ey9zx" kind="table" label="Commits, Branches and Tags">
+            <shows>the commits and branches that name the task</shows>
+            <interaction>one linked by hand</interaction>
+            <link type="designs" ref="mr-mantle:story/RunProjects#argx6"/>
+            <link type="target" ref="outline/Projects"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditSource.xml#AddCommitForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditSource.xml#AddRefForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditSource.xml#TaskCommitList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Task/EditSource.xml#TaskRefList"/>
+        </element>
+    </section>
+</screen-outline>

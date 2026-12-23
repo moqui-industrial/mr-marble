@@ -12,6 +12,7 @@
 // itself is fulfilled and billed as before). The rules (SALES_RECURRENCE_MANAGE, the seller's scope, the revision, auto-invoice's
 // finance right) are Mantle's. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/RecurringOrder
 const blank = value => value == null || String(value).trim() === ""
 const text = value => (blank(value) ? null : String(value).trim())
 const service = (name, parameters) => ec.service.sync().name(name).parameters(parameters).call() || {}

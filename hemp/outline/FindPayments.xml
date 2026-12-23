@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Payments" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>Money that came in and money that goes out, in one list.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Payment.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Payment/FindPayment.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Payment/BulkPaymentCheck.xml"/>
+    <section id="sp2nd" title="Find">
+        <element id="ebo8d" kind="table" label="Payments">
+            <shows>each payment with status, parties, amount and what of it is applied; queues of those to validate,
+                not applied and refunds, each with its count</shows>
+            <link type="designs" ref="story/WorkThroughLists#a1xou"/>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#afnoq"/>
+            <link type="target" ref="outline/PaymentRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/FindPayment.xml#QuickFilter"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/FindPayment.xml#PaymentList"/>
+        </element>
+        <element id="eavw1" kind="form" label="Validate, Cancel">
+            <interaction>payments selected, with a reason to cancel</interaction>
+            <response>each is done on its own, and each result is told</response>
+            <link type="designs" ref="story/WorkThroughLists#a1k7d"/>
+            <link type="designs" ref="story/WorkThroughLists#ad2qz"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#a454x"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/FindPayment.xml#ValidateSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/FindPayment.xml#CancelSelected"/>
+        </element>
+    </section>
+    <section id="s7rur" title="New">
+        <element id="e6lwj" kind="form" label="New Incoming Payment, New Outgoing Payment">
+            <interaction>party, amount, day, way of payment and reference given</interaction>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#a931t"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#am20v"/>
+            <link type="target" ref="outline/PaymentRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/FindPayment.xml#NewInPaymentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/FindPayment.xml#NewOutPaymentForm"/>
+        </element>
+        <element id="ev01p" kind="form" label="Transfer between accounts">
+            <shows>the entries it makes, to review</shows>
+            <interaction>the account it leaves and the one it goes to, amount, day and reason given</interaction>
+            <response>confirmed, it is a payment from one account to the other</response>
+            <link type="designs" ref="mr-mantle:story/ManageCash#akjl8"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/FindPayment.xml#TransferForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/FindPayment.xml#TransferLedger"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/FindPayment.xml#ConfirmTransfer"/>
+        </element>
+    </section>
+    <section id="seorj" title="Bulk Checks">
+        <element id="e70db" kind="table" label="Bulk Checks">
+            <shows>the payments by check from one account, and the last check number used</shows>
+            <interaction>payments selected; Assign Check Numbers, Checks PDF, Details PDF, then Set Delivered with a
+                reason</interaction>
+            <response>each payment has the number of its check, and is recorded as paid</response>
+            <link type="designs" ref="mr-mantle:story/PayBills#am20v"/>
+            <link type="designs" ref="framework:story/PrintAndConvert#a83io"/>
+            <link type="target" ref="outline/DocumentsAndMails"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/BulkPaymentCheck.xml#PaymentList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/BulkPaymentCheck.xml#PaymentListAssignRef"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/BulkPaymentCheck.xml#PaymentListActions"/>
+        </element>
+    </section>
+</screen-outline>

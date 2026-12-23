@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Shipments" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>Incoming and outgoing shipments and transfers, one line each.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/FindShipment.xml"/>
+    <link type="code" file="template/shipment/ShipmentQueues.js"/>
+    <link type="code" file="template/shipment/ShipRoute.js"/>
+    <section id="sx4z5" title="Find">
+        <element id="e3aas" kind="link" label="Queues">
+            <shows>how many shipments are to pick, to pack, to ship, overdue or due to arrive, and the purchase
+                orders to receive</shows>
+            <interaction>a queue chosen</interaction>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#am55b"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#aquab"/>
+            <link type="target" ref="outline/ReceiveShipment"/>
+        </element>
+        <element id="e466b" kind="table" label="Shipments">
+            <shows>each shipment with its direction, status, customer or supplier and dates</shows>
+            <interaction>shipments found by their fields, an order, a product or a picklist; one opened</interaction>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="target" ref="outline/ShipmentRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/FindShipment.xml#ShipmentList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/FindShipment.xml#QuickFilter"/>
+        </element>
+    </section>
+    <section id="sx24q" title="New">
+        <element id="e9x37" kind="form" label="New Outgoing Shipment, New Incoming Shipment">
+            <interaction>its type, the facility, the other party and the date</interaction>
+            <response>an empty shipment opens</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#ajuc2"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#am55b"/>
+            <link type="target" ref="outline/ShipmentRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/FindShipment.xml#NewOutgoingShipment"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/FindShipment.xml#NewIncomingShipment"/>
+        </element>
+        <element id="eii4h" kind="form" label="New Transfer">
+            <interaction>two facilities of one owner, and up to three products with their quantities</interaction>
+            <link type="designs" ref="mr-mantle:story/KeepStock#ahti5"/>
+            <link type="target" ref="outline/ShipmentRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/FindShipment.xml#NewTransferShipment"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Shipment/FindShipment.xml#createTransfer:any"/>
+        </element>
+    </section>
+    <section id="snw7g" title="Selected shipments">
+        <element id="epfcf" kind="button" label="Ship, Deliver, Receive All, Cancel">
+            <interaction>shipments selected</interaction>
+            <response>each is changed on its own by the rules of its record; one that is not ready is named with the
+                reason</response>
+            <link type="designs" ref="story/WorkThroughLists#a1k7d"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#aquab"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#achmk"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Shipment/FindShipment.xml#actOnSelected:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/FindShipment.xml#ShipSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/FindShipment.xml#DeliverSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/FindShipment.xml#ReceiveSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/FindShipment.xml#CancelSelected"/>
+        </element>
+    </section>
+</screen-outline>

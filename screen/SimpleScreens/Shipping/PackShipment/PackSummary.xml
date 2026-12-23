@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/PackShipment -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Pack Shipment" default-menu-index="1">
 
@@ -46,6 +47,7 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="{productId:productId, shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackageSeqId, quantity:quantity, assetId:assetId,
                 refuseExcess:true}"/><!-- a typed quantity over what is left is refused, not packed short (STK-UI-003) -->
         <default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/PackShipment#ejm1k -->
     <transition name="packShipmentProductScan"><service-call name="mantle.shipment.ShipmentServices.pack#ShipmentProductScan"/>
         <default-response url="."/></transition>
     <transition name="produceAvailableAssemblies"><service-call name="mantle.work.ManufacturingServices.produce#AvailableAssemblies"/>
@@ -177,6 +179,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <section-include name="PackActionsSection" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
 
                 <container-dialog id="PrintLabelsDialog" button-text="Net Print" condition="(hasAnyLabels || hasAnyReturnLabels) &amp;&amp; (networkPrinterList?.length > 0)">
+                    <!-- hemp: mr-marble:outline/ShipShipment#etgye -->
                     <form-single name="PrintAllShipmentLabels" transition="printShipmentLabels">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
                         <field name="networkPrinterId" from="defaultNetworkPrinterId"><default-field title="Printer"><drop-down>
@@ -200,6 +203,7 @@ along with this software (see the LICENSE.md file). If not, see
                     package drop-down with active package selected
                 -->
                 <section name="PackScanSection" condition="statusPrePacked"><widgets>
+                    <!-- hemp: mr-marble:outline/PackShipment#ejm1k -->
                     <form-single name="PackScanForm" transition="packShipmentProductScan" focus-field="scanInput">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
                         <field name="quantity" from="1"><default-field><text-line size="4"/></default-field></field>
@@ -239,6 +243,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <link url="editPackage" text="Weigh" shortcut="W" parameter-map="{shipmentId:shipmentId, packageAction:'weigh',
                             shipmentPackageSeqId:activePackageAndRouteSeg.shipmentPackageSeqId, operationKey:'pkg-' + ec.user.randomString(24)}"/>
                 </box-toolbar><box-body>
+                    <!-- hemp: mr-marble:outline/PackShipment#e8zaw -->
                     <form-single name="ClosePackageForm" map="activePackageAndRouteSeg" transition="editPackage">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="'pkg-' + ec.user.randomString(24)"><default-field><hidden/></default-field></field>
@@ -260,6 +265,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <field-ref name="weight"/><field-ref name="weightUomId"/><field-ref name="submitButton"/></field-row-big></field-layout>
                     </form-single>
                 </box-body><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/PackShipment#e8zaw -->
                     <form-list name="ShipmentPackageContentList" list="shipmentPackageContentList" skip-form="true">
                         <field name="productId"><default-field title="Product">
                             <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/>
@@ -289,6 +295,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section-iterate>
 
                 <!-- shipment info, label and value on a line (a display form; the terminal stacked the label grid) -->
+                <!-- hemp: mr-marble:outline/PackShipment#euzut -->
                 <form-single name="PackShipmentInfo">
                     <field name="shipByText" from="curCarrierShipmentMethod?.description ? curCarrierShipmentMethod.description : (curCarrierDetail ? curCarrierDetail.pseudoId : 'N/A') + ' ' + (curShipmentMethodEnum ? curShipmentMethodEnum.description : 'None')">
                         <default-field title="Ship By"><display also-hidden="false"/></default-field></field>

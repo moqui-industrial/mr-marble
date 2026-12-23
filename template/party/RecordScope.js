@@ -3,6 +3,7 @@
 // HR case, a maintenance request or work order outside the user's Maintenance reach, a protected People task, a confidential
 // Smithy issue's task and a person who is only an applicant are kept from the user. Each answer is kept for the request
 // (ec.context), as a transition and its screen ask it of the same record. CC0 plus patent grant.
+// hemp: mr-marble:outline/FindParties
 const scope = ec.resource.script("component://mr-mantle/service/mantle/search/SearchScope.js")
 const entities = {MantleRequest: ["mantle.request.Request", "requestId"], MantleTask: ["mantle.work.effort.WorkEffort", "workEffortId"],
     MantleParty: ["mantle.party.Party", "partyId"]}

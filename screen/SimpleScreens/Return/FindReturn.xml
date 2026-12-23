@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/FindReturns -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" default-menu-title="Returns">
 
@@ -31,6 +32,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- The selected returns (row-selection, MR-Upgrade §5.3): each on its own, with a message for each; one not in a status
         the action starts from is refused here. The services are Edit Return's: Mantle's return policy services for a customer
         return, authorize#SupplierReturn for a supplier return's approval. The find is kept (keep). -->
+    <!-- hemp: mr-marble:outline/FindReturns#elfym -->
     <transition name="actOnSelected">
         <parameter name="selectedReturnIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <actions><script><![CDATA[
@@ -103,6 +105,7 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col><row-col lg="4" md="5" style="text-right">
             <!-- one line, the buttons their own height beside the quick filter, which takes the rest of the line (as Find Order) -->
             <container id="ReturnListTools" style="row items-center no-wrap q-gutter-x-sm">
+                <!-- hemp: mr-marble:outline/FindReturns#ezb53 -->
                 <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
                     <!-- Enter finds: no button; a big row, so plain html keeps the label whole -->
                     <field name="quickFilter"><default-field title="Find" tooltip="Return, order, their RMA or party; Enter finds"><text-line size="24"/></default-field></field>
@@ -112,6 +115,7 @@ along with this software (see the LICENSE.md file). If not, see
                     Money, which settles them, makes neither -->
                 <button-menu text="New" icon="sym_o_add" condition="customerSide || supplierSide">
                     <container-dialog id="CreateReturnDialog" button-text="Customer Return" condition="customerSide">
+                        <!-- hemp: mr-marble:outline/FindReturns#e9ip7 -->
                         <form-single name="CreateReturn" transition="createReturn">
                             <field name="customerPartyId"><default-field title="Customer"><drop-down>
                                 <dynamic-options transition="searchPartyList" server-search="true" min-length="2" parameter-map="{roleTypeId:'Customer'}"/>
@@ -135,12 +139,14 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
                     <!-- a customer return from a sale, each line within what is left of it (NewReturn) -->
                     <container-dialog id="ReturnFromSaleDialog" button-text="Customer Return from a Sale" condition="customerSide">
+                        <!-- hemp: mr-marble:outline/FindReturns#ebfdy -->
                         <form-single name="ReturnFromSale" transition="newReturn">
                             <field name="orderId"><default-field title="Order"><text-line size="20"/></default-field></field>
                             <field name="submitButton"><default-field title="Show what is left to return"><submit/></default-field></field>
                         </form-single>
                     </container-dialog>
                     <container-dialog id="CreateSupplierReturnDialog" button-text="Supplier Return" condition="supplierSide">
+                        <!-- hemp: mr-marble:outline/FindReturns#e9ip7 -->
                         <form-single name="CreateSupplierReturn" transition="createReturn">
                             <field name="vendorPartyId"><default-field title="Supplier"><drop-down>
                                 <dynamic-options transition="searchPartyList" server-search="true" min-length="2" parameter-map="{roleTypeId:vendorRole}"/>
@@ -167,6 +173,7 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col></container-row>
 
         <!-- one line a row (MR-Upgrade §5.3): id, type, status, the other party, the dates, by importance; the rest in the picker -->
+        <!-- hemp: mr-marble:outline/FindReturns#ezb53 -->
         <form-list name="ReturnHeaderList" list="returnHeaderList" skip-form="true" header-dialog="true" saved-finds="true"
                 select-columns="true" show-csv-button="true" row-open-field="returnId" peek-url="../EditReturn">
             <entity-find entity-name="mantle.order.return.ReturnHeaderDetail" list="returnHeaderList" distinct="true" use-clone="true">
@@ -193,17 +200,17 @@ along with this software (see the LICENSE.md file). If not, see
             </row-actions>
             <!-- the status actions are the side's (Mantle refuses another user each row): none for Money, which settles -->
             <row-selection id-field="returnId" parameter="selectedReturnIds" list-mode="true">
-                <action condition="customerSide || supplierSide"><form-single name="RequestSelected" transition="actOnSelected">
+                <action condition="customerSide || supplierSide"><!-- hemp: mr-marble:outline/FindReturns#elfym --><form-single name="RequestSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'request'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Request"><submit/></default-field></field>
                 </form-single></action>
-                <action condition="customerSide || supplierSide"><form-single name="ApproveSelected" transition="actOnSelected">
+                <action condition="customerSide || supplierSide"><!-- hemp: mr-marble:outline/FindReturns#elfym --><form-single name="ApproveSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'approve'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Approve"><submit/></default-field></field>
                 </form-single></action>
-                <action condition="customerSide || supplierSide"><form-single name="CancelSelected" transition="actOnSelected">
+                <action condition="customerSide || supplierSide"><!-- hemp: mr-marble:outline/FindReturns#elfym --><form-single name="CancelSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'cancel'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Cancel"><submit type="danger"

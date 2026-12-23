@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/FindStock -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
@@ -30,6 +31,7 @@ along with this software (see the LICENSE.md file). If not, see
                     'assetName,classEnumId,productId,ownerPartyId,facilityId,acquiredDate,serialNumber')"/>
         <default-response url="../AssetDetail"><parameter name="assetId" from="registered.assetId"/></default-response>
         <error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/FindStock#eqw3x -->
     <transition name="updateProductAcquireCost"><service-call name="mantle.product.AssetServices.update#ProductAcquireCost"/>
         <default-response url="." parameter-map="{productId:productId, facilityId:facilityId}"/></transition>
 
@@ -41,6 +43,7 @@ along with this software (see the LICENSE.md file). If not, see
         (relocate#Assets). One operation key a render, so a double submit answers the first batch (plan/impl-stock.md). Scrap
         (§6.8 C) takes each visible asset out of stock whole through scrap#Asset with a scrap reason, each in its own transaction
         (STOCK_ADJUST, free stock only, never quarantined stock: plan/impl-r3-stock.md). -->
+    <!-- hemp: mr-marble:outline/FindStock#ese7b -->
     <transition name="actOnSelected">
         <parameter name="selectedAssetIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <parameter name="operationKey"/><parameter name="reason"/>
@@ -148,6 +151,7 @@ along with this software (see the LICENSE.md file). If not, see
             </container>
         </row-col><row-col lg="5" md="6" style="text-right">
             <container id="AssetListTools" style="row">
+                <!-- hemp: mr-marble:outline/FindStock#eddsw -->
                 <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
                     <field name="quickFilter"><default-field title="Asset, serial, lot, product or owner"><text-line size="24"/></default-field></field>
                     <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
@@ -156,6 +160,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="NewEquipmentDialog" button-text="New Equipment">
                     <label text="Equipment one of your organizations owns, in use. For accounting and traceability record an equipment purchase with a purchase order, an incoming shipment and a payable invoice; this form is for equipment you have already." type="p"/>
                     <label text="Use the Asset screen after create for depreciation and other settings." type="p"/>
+                    <!-- hemp: mr-marble:outline/FindStock#ejhr5 -->
                     <form-single name="CreateEquipment" transition="createEquipment">
                         <field name="assetName"><default-field><text-line size="40"/></default-field></field>
                         <field name="classEnumId"><default-field title="Asset Class">
@@ -183,6 +188,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <container-dialog id="UpdateProductCostDialog" button-text="Bulk Cost Update">
                         <label text="This will update all GL transactions for this Asset including receipt, issuance, and physical inventory changes."/>
                         <label text="NOTE: this should only be used to correct data as it rewrites the accounting history for this asset. Do not use to change ownership for a business transaction like a sale." type="p"/>
+                        <!-- hemp: mr-marble:outline/FindStock#eqw3x -->
                         <form-single name="UpdateProductCost" transition="updateProductAcquireCost">
                             <field name="productId"><default-field title="Product"><drop-down>
                                 <dynamic-options transition="getProductList" server-search="true" min-length="0"/></drop-down></default-field></field>
@@ -205,6 +211,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- One line a row (MR-Upgrade §5.3): id, product, status, where it is, the quantities, the dates; the rest in the
             column picker -->
+        <!-- hemp: mr-marble:outline/FindStock#eddsw -->
         <form-list name="ListAssets" list="assetList" skip-form="true" header-dialog="true" select-columns="true" saved-finds="true"
                 show-csv-button="true" show-xlsx-button="true" row-open-field="assetId">
             <entity-find entity-name="mantle.product.asset.AssetFindView" list="assetList" use-clone="true">
@@ -233,6 +240,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- a reason is its own confirmation -->
                 <action>
                     <dialog button-text="Hold" title="Put the selected assets on hold"/>
+                    <!-- hemp: mr-marble:outline/FindStock#ese7b -->
                     <form-single name="HoldSelected" transition="actOnSelected">
                         <field name="selectedAction" from="'hold'"><default-field><hidden/></default-field></field>
                         <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
@@ -241,7 +249,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Hold"><submit/></default-field></field>
                     </form-single>
                 </action>
-                <action><form-single name="ReleaseSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindStock#ese7b --><form-single name="ReleaseSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'release'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
@@ -249,6 +257,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single></action>
                 <action>
                     <dialog button-text="Quarantine" title="Quarantine the selected assets"/>
+                    <!-- hemp: mr-marble:outline/FindStock#ese7b -->
                     <form-single name="QuarantineSelected" transition="actOnSelected">
                         <field name="selectedAction" from="'quarantine'"><default-field><hidden/></default-field></field>
                         <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
@@ -260,6 +269,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </action>
                 <action>
                     <dialog button-text="Move" title="Move the selected assets"/>
+                    <!-- hemp: mr-marble:outline/FindStock#ese7b -->
                     <form-single name="MoveSelected" transition="actOnSelected">
                         <field name="selectedAction" from="'move'"><default-field><hidden/></default-field></field>
                         <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
@@ -278,6 +288,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </action>
                 <action>
                     <dialog button-text="Scrap" title="Scrap the selected assets"/>
+                    <!-- hemp: mr-marble:outline/FindStock#ese7b -->
                     <form-single name="ScrapSelected" transition="actOnSelected">
                         <field name="selectedAction" from="'scrap'"><default-field><hidden/></default-field></field>
                         <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>

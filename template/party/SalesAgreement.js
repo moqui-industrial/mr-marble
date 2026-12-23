@@ -7,6 +7,7 @@
 // Any other agreement (a purchase agreement, another type) keeps the screens' direct edit. The rules (SALES_AGREEMENT_EDIT, the
 // organization's scope, the revision, the activation checks) are Mantle's. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/Agreements
 const blank = value => value == null || String(value).trim() === ""
 const text = value => (blank(value) ? null : String(value).trim())
 const service = (name, parameters) => ec.service.sync().name(name).parameters(parameters).call() || {}

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Payment" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml"/>
+    <section id="sxabp" title="Head">
+        <element id="e1bvc" kind="form" label="Payment">
+            <shows>status, parties, way of payment, amounts applied and not applied, its history and files</shows>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="designs" ref="story/OpenRecords#as94b"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#EditPayment"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#PaymentStatusHistory"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#AuditLogList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#NewContentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#UpdateContentForm"/>
+        </element>
+        <element id="e6pfh" kind="form" label="Deliver, Confirm">
+            <response>a payment delivered is posted to the ledger</response>
+            <link type="designs" ref="mr-mantle:story/PayBills#am20v"/>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#a931t"/>
+            <link type="designs" ref="story/OpenRecords#a0rd3"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#DeliverPayment"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#ConfirmPayment"/>
+        </element>
+        <element id="ekwkv" kind="form" label="Cancel, Void, Cancel with invoices">
+            <interaction>a reason given</interaction>
+            <response>the payment counts no more, and what it had paid is open again; with its invoices, these are
+                cancelled too, which only who may change posted entries can do once they are posted</response>
+            <link type="designs" ref="mr-mantle:story/PayBills#a454x"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#CancelPayment"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#VoidPayment"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#CancelWithInvoices"/>
+        </element>
+    </section>
+    <section id="sfvv9" title="Applying">
+        <element id="e5ao9" kind="table" label="Applied to">
+            <shows>the invoices it paid, and those it could pay</shows>
+            <interaction>an amount applied, or taken off again</interaction>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#afnoq"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#am20v"/>
+            <link type="designs" ref="story/OpenRecords#a5kjr"/>
+            <link type="target" ref="outline/Settlement"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#PaymentApplicationList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#UnpaidInvoiceList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#UnappliedPaymentList"/>
+        </element>
+        <element id="el4tm" kind="form" label="Refund, Set Refund For Payment">
+            <interaction>an amount up to what is left of the payment given</interaction>
+            <response>a payment back to the party is made, linked to this one</response>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#awm19"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#RefundPaymentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#SetRefundForForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#RefundPaymentList"/>
+        </element>
+    </section>
+    <section id="sk32x" title="Gateway">
+        <element id="e9f7i" kind="form" label="Gateway Authorize, Capture, Release Auth, Refund, Get Gateway Status">
+            <shows>each answer of the payment processor</shows>
+            <interaction>what is normally done with the order or invoice, done by hand</interaction>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#ar93c"/>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#a1xas"/>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#awm19"/>
+            <link type="target" ref="outline/Gateways"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#GatewayAuthorizeForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#GatewayCaptureForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#GatewayRefundForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#GatewayRefundForForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#GatewayResponseList"/>
+        </element>
+    </section>
+    <section id="seqnc" title="Ledger">
+        <element id="ealzk" kind="table" label="GL Transactions">
+            <link type="designs" ref="mr-mantle:story/PostToLedger#at94c"/>
+            <link type="target" ref="outline/JournalEntries"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#PaymentTxList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#InvoiceGlaList"/>
+        </element>
+    </section>
+</screen-outline>

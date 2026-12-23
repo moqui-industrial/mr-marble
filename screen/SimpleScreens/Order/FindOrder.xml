@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/FindOrders -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Find Order" default-menu-include="false">
 
@@ -19,12 +20,15 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- The New menu's creates (MR-Upgrade D10): a sales order through create#SalesOrder, a quote through create#Quote, a
         purchase order through create#PurchaseOrder (template/order/OrderScreens.js), each answering with the new order. Quick
         create's NewSalesOrder and NewPurchaseOrder call the same functions. -->
+    <!-- hemp: mr-marble:outline/FindOrders#ejjvl -->
     <transition name="createSalesOrder"><actions>
         <set field="orderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').salesOrder(context)"/>
     </actions><default-response url="../OrderDetail"/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/FindOrders#edy7n -->
     <transition name="createQuote"><actions>
         <set field="orderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').quote(context)"/>
     </actions><default-response url="../OrderDetail"/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/FindOrders#e13xe -->
     <transition name="createPurchaseOrder"><actions>
         <set field="orderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').purchaseOrder(context)"/>
     </actions><default-response url="../OrderDetail"/><error-response url="."/></transition>
@@ -33,6 +37,7 @@ along with this software (see the LICENSE.md file). If not, see
         result: a part not in a status the action starts from, another organization's (answered as not found), a sales
         order's Send are refused by name. Hold takes its type and reason, Release its comment (the dialogs of the selection's
         Hold and Release). The find is kept (keep), the queue counts are counted again. -->
+    <!-- hemp: mr-marble:outline/FindOrders#ejjd6 -->
     <transition name="actOnSelected">
         <parameter name="selectedOrderParts"/><parameter name="selectedAction"/><parameter name="keep"/>
         <parameter name="holdTypeEnumId"/><parameter name="holdComment"/><parameter name="releaseComment"/>
@@ -186,6 +191,7 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col><row-col lg="4" md="5" style="text-right">
             <!-- one line, the buttons their own height beside the quick filter, which takes the rest of the line -->
             <container id="OrderListTools" style="row items-center no-wrap q-gutter-x-sm">
+                <!-- hemp: mr-marble:outline/FindOrders#esqpj -->
                 <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
                     <!-- Enter finds: no button; a big row, so plain html keeps the label whole -->
                     <field name="quickFilter"><default-field title="Find" tooltip="Order, their ref or party; Enter finds"><text-line size="24"/></default-field></field>
@@ -193,6 +199,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
                 <button-menu text="New" icon="sym_o_add">
                     <container-dialog id="CreateSalesOrderDialog" button-text="Sales Order">
+                        <!-- hemp: mr-marble:outline/FindOrders#ejjvl -->
                         <form-single name="CreateSalesOrder" transition="createSalesOrder">
                             <!-- one key for each render: this form sent again opens the first order (OrderScreens.js createKey) -->
                             <field name="createFormKey" from="ec.user.randomString(24)"><default-field><hidden/></default-field></field>
@@ -225,6 +232,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                     <container-dialog id="CreateQuoteDialog" button-text="Quote">
+                        <!-- hemp: mr-marble:outline/FindOrders#edy7n -->
                         <form-single name="CreateQuote" transition="createQuote">
                             <field name="createFormKey" from="ec.user.randomString(24)"><default-field><hidden/></default-field></field>
                             <field name="productStoreId" from="productStoreId || defaultProductStoreId"><default-field title="Store">
@@ -248,6 +256,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                     <container-dialog id="CreatePurchaseOrderDialog" button-text="Purchase Order">
+                        <!-- hemp: mr-marble:outline/FindOrders#e13xe -->
                         <form-single name="CreatePurchaseOrder" transition="createPurchaseOrder">
                             <field name="createFormKey" from="ec.user.randomString(24)"><default-field><hidden/></default-field></field>
                             <field name="vendorPartyId"><default-field title="Supplier"><drop-down allow-empty="true">
@@ -287,6 +296,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- One line a row (MR-Upgrade §5.3): one field a column, by importance (id, type, status, party, total, dates) so 80
             terminal columns show the first five; the rest in the column picker. A selection is of orders: an action acts on
             each part of each order selected. -->
+        <!-- hemp: mr-marble:outline/FindOrders#e8q14 -->
         <form-list name="OrderList" list="orderList" skip-form="true" header-dialog="true" select-columns="true" saved-finds="true"
                 show-csv-button="true" show-xlsx-button="true" show-all-button="true" row-open-field="orderPart" peek-url="../OrderDetail">
             <entity-find entity-name="mantle.order.OrderPartFindView" list="orderList" use-clone="true">
@@ -349,14 +359,14 @@ along with this software (see the LICENSE.md file). If not, see
                 </if>
             </row-actions>
             <row-selection id-field="orderPartKey" parameter="selectedOrderParts" list-mode="true">
-                <action><form-single name="ApproveSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindOrders#ejjd6 --><form-single name="ApproveSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'approve'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="batchKey + '-A'"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Approve"><submit/></default-field></field>
                 </form-single></action>
                 <!-- a quote is placed by its acceptance and closed by Withdraw (Order Detail): neither on the quote queues -->
-                <action condition="!showsQuotes"><form-single name="PlaceSelected" transition="actOnSelected">
+                <action condition="!showsQuotes"><!-- hemp: mr-marble:outline/FindOrders#ejjd6 --><form-single name="PlaceSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'place'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="batchKey + '-P'"><default-field><hidden/></default-field></field>
@@ -365,6 +375,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- a hold names its type and reason (hold#Order); a release its comment (release#OrderHold, a credit hold's
                     release#CreditHold), of each open hold of the part the user may release -->
                 <action><dialog button-text="Hold" button-type="default" title="Hold the selected orders"/>
+                    <!-- hemp: mr-marble:outline/FindOrders#ejjd6 -->
                     <form-single name="HoldSelected" transition="actOnSelected" focus-field="holdComment">
                     <field name="selectedAction" from="'hold'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
@@ -375,6 +386,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="submitButton"><default-field title="Hold"><submit/></default-field></field>
                 </form-single></action>
                 <action><dialog button-text="Release" button-type="default" title="Release the holds of the selected orders"/>
+                    <!-- hemp: mr-marble:outline/FindOrders#ejjd6 -->
                     <form-single name="ReleaseSelected" transition="actOnSelected" focus-field="releaseComment">
                     <field name="selectedAction" from="'release'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
@@ -382,20 +394,20 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="releaseComment"><default-field title="Comment"><text-line size="50"/></default-field></field>
                     <field name="submitButton"><default-field title="Release"><submit/></default-field></field>
                 </form-single></action>
-                <action><form-single name="SendSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindOrders#ejjd6 --><form-single name="SendSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'send'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="batchKey + '-S'"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Send"><submit
                             confirmation="Email the selected purchase orders to their suppliers?"/></default-field></field>
                 </form-single></action>
-                <action><form-single name="CompleteSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindOrders#ejjd6 --><form-single name="CompleteSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'complete'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="batchKey + '-C'"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Complete"><submit/></default-field></field>
                 </form-single></action>
-                <action condition="!showsQuotes"><form-single name="CloseSelected" transition="actOnSelected">
+                <action condition="!showsQuotes"><!-- hemp: mr-marble:outline/FindOrders#ejjd6 --><form-single name="CloseSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'close'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="batchKey + '-X'"><default-field><hidden/></default-field></field>

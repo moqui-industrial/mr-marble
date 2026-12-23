@@ -28,11 +28,13 @@ along with this software (see the LICENSE.md file). If not, see
     - a backflush (O, MR-Upgrade §6.9 C) where the run's production policy backflushes: its dialog is
       Run/EditRun/BackflushPreview.xml, the preview and its confirmation.
     Every form carries the render's operation key, so a double submit answers the first. The include needs workEffortId. -->
+<!-- hemp: mr-marble:outline/BillsOfMaterials mr-marble:outline/ProductionOrders -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
     <!-- New Run from a released BOM (MR-Upgrade D6, §6.9 B): a draft production order through
         mantle.work.ProductionServices.create#ProductionOrder (PRODUCTION_PLAN; the product's MAIN or only released BOM, or the one
         chosen; a line per component as of the method date; the organization is the facility's owner), one operation key a
         render so a double submit opens the first draft (Find Run and Edit BOM). -->
+    <!-- hemp: mr-marble:outline/ProductionOrders#ee85z -->
     <transition name="createProductionOrder">
         <actions>
             <entity-find-one entity-name="mantle.facility.Facility" value-field="runFacility"/>
@@ -75,6 +77,7 @@ along with this software (see the LICENSE.md file). If not, see
         names one; its MAIN BOM made or kept, each active PatMfgBom association a draft consumed line once; a component that
         will not go is named and left, and the BOM waits for its issues to be acknowledged before release); a pick kit keeps its
         kit components and nothing is imported -->
+    <!-- hemp: mr-marble:outline/BillsOfMaterials#ezwkw -->
     <transition name="importLegacyBom">
         <actions>
             <if condition="!organizationPartyId &amp;&amp; facilityId">
@@ -93,6 +96,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="//${appRoot}/Manufacturing/Bom/EditBom" parameter-map="{productBomId:productBomId}"/>
         <error-response url="."/>
     </transition>
+    <!-- hemp: mr-marble:outline/ProductionOrders#ep39e -->
     <transition name="transitionRun">
         <actions>
             <service-call name="mantle.work.ProductionServices.transition#ProductionOrder" out-map="moved"
@@ -104,6 +108,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
+    <!-- hemp: mr-marble:outline/ProductionOrders#e75zw -->
     <transition name="issueMaterial">
         <actions>
             <service-call name="mantle.work.ProductionServices.issue#ProductionMaterial" out-map="issued"
@@ -114,6 +119,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
+    <!-- hemp: mr-marble:outline/ProductionOrders#ek87h -->
     <transition name="returnMaterial">
         <actions>
             <service-call name="mantle.work.ProductionServices.return#UnusedMaterial" out-map="returned"
@@ -124,6 +130,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
+    <!-- hemp: mr-marble:outline/ProductionOrders#e5aor -->
     <transition name="receiveOutput">
         <actions>
             <service-call name="mantle.work.ProductionServices.receive#ProductionOutput" out-map="received"
@@ -170,6 +177,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- the lifecycle, each action open from the status; a refused one says why -->
                 <container id="ProductionOrderActions" style="m-action-row">
                     <container-dialog id="ReleaseRunDialog" button-text="Release" shortcut="a" condition="act.release?.allowed &amp;&amp; act.release?.permitted">
+                        <!-- hemp: mr-marble:outline/ProductionOrders#ep39e -->
                         <form-single name="ReleaseRunForm" transition="transitionRun">
                             <field name="workEffortId"><default-field><hidden/></default-field></field>
                             <field name="runAction" from="'release'"><default-field><hidden/></default-field></field>
@@ -184,6 +192,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <link url="transitionRun" text="Resume" shortcut="r" condition="act.resume?.allowed &amp;&amp; act.resume?.permitted"
                             parameter-map="{workEffortId:workEffortId, runAction:'resume', expectedRevision:run.revision, operationKey:runKey}"/>
                     <container-dialog id="HoldRunDialog" button-text="Hold" shortcut="h" condition="act.hold?.allowed &amp;&amp; act.hold?.permitted">
+                        <!-- hemp: mr-marble:outline/ProductionOrders#ep39e -->
                         <form-single name="HoldRunForm" transition="transitionRun">
                             <field name="workEffortId"><default-field><hidden/></default-field></field>
                             <field name="runAction" from="'hold'"><default-field><hidden/></default-field></field>
@@ -195,6 +204,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
                     <container-dialog id="CompleteRunDialog" button-text="Complete" shortcut="C" condition="act.complete?.permitted &amp;&amp; run.statusId == 'WeInProgress'">
                         <label text="${act.complete?.allowed ? 'Ready to complete.' : (act.complete?.reasonCode + ': ' + (act.complete?.message || ''))}" type="p"/>
+                        <!-- hemp: mr-marble:outline/ProductionOrders#ep39e -->
                         <form-single name="CompleteRunForm" transition="transitionRun">
                             <field name="workEffortId"><default-field><hidden/></default-field></field>
                             <field name="runAction" from="'complete'"><default-field><hidden/></default-field></field>
@@ -213,6 +223,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <dynamic-dialog id="BackflushDialog" button-text="Backflush" shortcut="O" transition="BackflushPreview"
                             condition="backflushShown" parameter-map="{workEffortId:workEffortId}"/>
                     <container-dialog id="CancelRunDialog" button-text="Cancel" shortcut="x" condition="act.cancel?.allowed &amp;&amp; act.cancel?.permitted">
+                        <!-- hemp: mr-marble:outline/ProductionOrders#ep39e -->
                         <form-single name="CancelRunForm" transition="transitionRun">
                             <field name="workEffortId"><default-field><hidden/></default-field></field>
                             <field name="runAction" from="'cancel'"><default-field><hidden/></default-field></field>
@@ -225,6 +236,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </container>
 
                 <!-- the materials: the lines are the screen -->
+                <!-- hemp: mr-marble:outline/ProductionOrders#e75zw -->
                 <form-list name="ProductionMaterials" list="materialRows" skip-form="true" paginate="false">
                     <field name="productId"><default-field title="Material"><display text="${pseudoId}: ${productName}"/></default-field></field>
                     <field name="operationName"><default-field title="Operation"><display/></default-field></field>
@@ -237,6 +249,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="held" align="right"><default-field title="Held"><display/></default-field></field>
                     <field name="issue"><default-field title="">
                         <container-dialog id="IssueMaterial_${productionRunLineId}" button-text="Issue" condition="canIssue &amp;&amp; stockOptions?.length">
+                            <!-- hemp: mr-marble:outline/ProductionOrders#e75zw -->
                             <form-single name="IssueMaterialForm" transition="issueMaterial">
                                 <field name="workEffortId"><default-field><hidden/></default-field></field>
                                 <field name="productionRunLineId"><default-field><hidden/></default-field></field>
@@ -251,6 +264,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-list>
 
                 <!-- the output, with Receive -->
+                <!-- hemp: mr-marble:outline/ProductionOrders#e5aor -->
                 <form-list name="ProductionOutput" list="outputRows" skip-form="true" paginate="false">
                     <field name="productId"><default-field title="Output"><display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
                     <field name="lineRoleEnumId"><default-field title="Kind"><display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
@@ -260,6 +274,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="receive"><default-field title="">
                         <container-dialog id="ReceiveOutput_${productionRunLineId}" button-text="Receive"
                                 condition="['WeApproved', 'WeInProgress'].includes(run.statusId)">
+                            <!-- hemp: mr-marble:outline/ProductionOrders#e5aor -->
                             <form-single name="ReceiveOutputForm" transition="receiveOutput">
                                 <field name="workEffortId"><default-field><hidden/></default-field></field>
                                 <field name="productionRunLineId"><default-field><hidden/></default-field></field>
@@ -279,6 +294,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                 <!-- the side boxes, collapsed with their counts -->
                 <container-box id="ProductionIssuancesBox" initial="closed"><box-header title="Issued material (${issuanceRows.length})"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/ProductionOrders#ek87h -->
                     <form-list name="ProductionIssuances" list="issuanceRows" skip-form="true" paginate="false">
                         <field name="assetIssuanceId"><default-field title="Issuance"><display/></default-field></field>
                         <field name="productId"><default-field title="Material"><display/></default-field></field>
@@ -289,6 +305,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="issuedDate"><default-field title="Date"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
                         <field name="return"><default-field title="">
                             <container-dialog id="ReturnMaterial_${assetIssuanceId}" button-text="Return" condition="toDecimal(returnable ?? 0).compare(0) &gt; 0">
+                                <!-- hemp: mr-marble:outline/ProductionOrders#ek87h -->
                                 <form-single name="ReturnMaterialForm" transition="returnMaterial">
                                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                                     <field name="assetIssuanceId"><default-field><hidden/></default-field></field>
@@ -305,6 +322,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-list>
                 </box-body-nopad></container-box>
                 <container-box id="ProductionReceiptsBox" initial="closed"><box-header title="Receipts (${receiptRows.length})"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/ProductionOrders#e5aor -->
                     <form-list name="ProductionReceipts" list="receiptRows" skip-form="true" paginate="false">
                         <field name="assetReceiptId"><default-field title="Receipt"><display/></default-field></field>
                         <field name="kind"><default-field title="Kind"><display/></default-field></field>
@@ -316,6 +334,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-list>
                 </box-body-nopad></container-box>
                 <container-box id="ProductionHistoryBox" initial="closed"><box-header title="Status history (${historyRows.length})"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/ProductionOrders#ep39e -->
                     <form-list name="ProductionHistory" list="historyRows" skip-form="true" paginate="false">
                         <field name="changedDateText"><default-field title="Date"><display/></default-field></field>
                         <field name="fromStatusText"><default-field title="From"><display/></default-field></field>

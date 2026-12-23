@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Physical inventory" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>What was counted, and how the records are corrected by it.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindSummary/PhysicalQuantity.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindSummary/PhysicalChange.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindSummary/AdjustStock.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/EditPhysicalInventory.xml"/>
+    <section id="sdmf9" title="Adjust">
+        <element id="e5472" kind="form" label="PhI Qty, PhI Diff, Physical Diff">
+            <interaction>for a product at a place, the quantity that is there or the difference, with the reason and
+                date</interaction>
+            <response>a preview opens; nothing is corrected yet</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#azhw9"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindSummary/PhysicalQuantity.xml#RecordQuantity"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindSummary/PhysicalChange.xml#RecordChange"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindSummary.xml#PhysicalManualChange"/>
+        </element>
+        <element id="esx97" kind="form" label="Adjust Stock">
+            <shows>the quantity before, the change and the quantity after, which assets it changes, and its value
+                for those who may see it</shows>
+            <interaction>Post adjustment</interaction>
+            <response>the records are corrected; if the stock moved since, the preview is made anew</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#ak8k2"/>
+            <link type="designs" ref="mr-mantle:story/KeepStock#aj5i4"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindSummary/AdjustStock.xml#PreviewAssets"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindSummary/AdjustStock.xml#PostAdjustment"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindSummary/AdjustStock.xml#postAdjustment:any"/>
+        </element>
+    </section>
+    <section id="slrxy" title="Counts">
+        <element id="epbix" kind="table" label="Physical Inventory">
+            <shows>the counts and corrections with their date, facility and what they changed, with queues for those
+                in planning, in progress and to validate</shows>
+            <interaction>planned counts selected and started, counted ones handed over for review, reviewed by who
+                may, or cancelled with a reason</interaction>
+            <response>a review says how many lines agree with the records and how many are in doubt; the records are
+                not corrected here</response>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/KeepStock#ak8k2"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory.xml#PhysicalInventoryList"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory.xml#actOnSelected:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory.xml#StartSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory.xml#SubmitSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory.xml#ReviewSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory.xml#CancelSelected"/>
+        </element>
+        <element id="eg1pw" kind="form" label="Edit Physical Inventory">
+            <shows>what a count changed on each asset</shows>
+            <interaction>its date corrected</interaction>
+            <response>what was posted for it is posted on the new date</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#aj5i4"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/EditPhysicalInventory.xml#UpdateMasterEntityValue"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/EditPhysicalInventory.xml#AssetDetailList"/>
+        </element>
+    </section>
+</screen-outline>

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Lots and pools" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>What stock is grouped by beside its place: the lot it came in, and the pool it is kept
+        for.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/EditLots.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/AssetPool.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/AssetPool/FindAssetPool.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/AssetPool/EditAssetPool.xml"/>
+    <link type="code" file="template/product/StockExpiry.js"/>
+    <section id="shxb3" title="Lots">
+        <element id="eoayf" kind="table" label="Lots">
+            <shows>lots with their number, manufacturer and expiration date, with queues for expired and expiring
+                ones</shows>
+            <interaction>the assets of a lot opened, or a new lot created</interaction>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/KeepStock#a3gl0"/>
+            <link type="designs" ref="mr-mantle:story/KeepStock#aewjy"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/EditLots.xml#LotList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/EditLots.xml#CreateLot"/>
+        </element>
+        <element id="ej19e" kind="form" label="Correct">
+            <interaction>its number, manufacturer or dates corrected with a reason</interaction>
+            <response>a later expiration date needs a permission of its own, and releases nothing from
+                quarantine</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#a3gl0"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/EditLots.xml#correctLot:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/EditLots.xml#CorrectLot"/>
+        </element>
+        <element id="ekpye" kind="form" label="Scrap stock">
+            <interaction>a reason given</interaction>
+            <response>each asset of the lot is written off on its own; what is reserved or in quarantine is named
+                and stays</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#auoo0"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/EditLots.xml#scrapLotStock:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/EditLots.xml#ScrapLot"/>
+        </element>
+    </section>
+    <section id="sw9nk" title="Pools">
+        <element id="e6zev" kind="table" label="Pools">
+            <shows>pools with their owner, and the parties and stores they are for</shows>
+            <link type="designs" ref="mr-mantle:story/KeepStock#ac36e"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/AssetPool/FindAssetPool.xml#AssetPoolList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/AssetPool/FindAssetPool.xml#CreateAssetPoolForm"/>
+        </element>
+        <element id="er7cz" kind="form" label="Pool">
+            <interaction>a party or store added or removed, with a reason</interaction>
+            <response>stock of the pool is reserved only for their orders</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#ac36e"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/AssetPool/EditAssetPool.xml#UpdateAssetPoolForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/AssetPool/EditAssetPool.xml#AddPartyForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/AssetPool/EditAssetPool.xml#PartyListForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/AssetPool/EditAssetPool.xml#AddStoreForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/AssetPool/EditAssetPool.xml#StoreListForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/AssetPool/EditAssetPool.xml#EndPoolPartyForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/AssetPool/EditAssetPool.xml#EndPoolStoreForm"/>
+        </element>
+    </section>
+</screen-outline>

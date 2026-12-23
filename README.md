@@ -87,6 +87,9 @@ shipment and GL account screens is Mantle's reference notes, in mr-mantle's
 `data/SimpleScreensDocumentData.xml`. The skills an agent uses on Marble's screens are in `skill/`, checked by
 `moqui test mr-marble --skills` against `test/skill-retrieval.json`.
 
+`hemp/` has the designs of Marble's screens as a [HEMP set](https://github.com/moqui/mr-moqui/blob/master/docs/tools/Dev-AIDE.md), linked to the business
+stories in mr-mantle's `hemp/`; check it with `moqui check --hemp runtime/components/addon/mr-marble`.
+
 ## Coming from Moqui Java
 
 Marble began as the port of the Java Moqui components [SimpleScreens](https://github.com/moqui/SimpleScreens) and

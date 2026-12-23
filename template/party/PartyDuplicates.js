@@ -4,6 +4,7 @@
 // parties side by side. Who may mark a pair or undo it is Mantle's rule (check#PartyMerge notDuplicateAllowed; mark# and
 // unmark#PartyNotDuplicate refuse anyone else). A party Marble keeps from the user (RecordScope.js) is left out, and
 // identifications are Accounting's masked ones, for their editor only (PartyIdentifications.js). CC0 plus patent grant.
+// hemp: mr-marble:outline/Customers mr-marble:outline/FindParties mr-marble:outline/Suppliers
 const recordScope = ec.resource.script("component://mr-marble/template/party/RecordScope.js")
 const identifications = ec.resource.script("component://mr-marble/template/party/PartyIdentifications.js")
 const sync = name => ec.service.sync().name(name)

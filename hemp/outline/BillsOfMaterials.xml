@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Bills of materials" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>What a product is made of, released from a date. Operations and work centers are not kept in
+        Marble.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/dashboard.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/FindBom.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml"/>
+    <link type="code" file="template/work/ProductionOrder.xml"/>
+    <section id="szori" title="BOMs">
+        <element id="e15or" kind="table" label="BOMs">
+            <shows>each product's bill of materials with the changes that wait and its last release</shows>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/DefineProduction#an10m"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/FindBom.xml#BomList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/FindBom.xml#QuickFilter"/>
+        </element>
+        <element id="ezwkw" kind="form" label="New BOM, From legacy components">
+            <interaction>a product with the quantity its components are for; or its components as they were recorded
+                before</interaction>
+            <response>an empty bill of materials, or a draft of the earlier components, opens; what could not be
+                taken over is named and must be acknowledged before a release</response>
+            <link type="designs" ref="mr-mantle:story/DefineProduction#an10m"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/FindBom.xml#NewBomForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/FindBom.xml#LegacyBomForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml#AcknowledgeImportForm"/>
+        </element>
+    </section>
+    <section id="sywpi" title="BOM">
+        <element id="ehdm2" kind="table" label="Components">
+            <shows>the components in effect now, and the changes that wait for a release</shows>
+            <interaction>Change or Remove on a line, with a reason</interaction>
+            <response>the change waits; the line in effect stays as it is until the release</response>
+            <link type="designs" ref="mr-mantle:story/DefineProduction#an10m"/>
+            <link type="designs" ref="mr-mantle:story/DefineProduction#a1tt7"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml#BomLines"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml#BomDrafts"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml#storeItem:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml#ChangeLineForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml#RemoveLineForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml#EditDraftForm"/>
+        </element>
+        <element id="epg1b" kind="form" label="Add">
+            <interaction>a component or by-product with its quantity, unit and scrap</interaction>
+            <response>it waits for the release, and the next one can be typed</response>
+            <link type="designs" ref="mr-mantle:story/DefineProduction#an10m"/>
+            <link type="designs" ref="mr-mantle:story/DefineProduction#aq85z"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml#AddComponentForm"/>
+        </element>
+        <element id="ertms" kind="button" label="Validate">
+            <shows>what would keep the changes from being released, or that they are ready</shows>
+            <link type="designs" ref="mr-mantle:story/DefineProduction#a4lyq"/>
+        </element>
+        <element id="e0r8k" kind="form" label="Release">
+            <interaction>from when, and the reason</interaction>
+            <response>the changes hold from that date and the lines they replace end then; earlier releases stay
+                listed; everyone who must approve has to do so first, and who wrote the changes cannot release
+                them</response>
+            <link type="designs" ref="mr-mantle:story/DefineProduction#a6216"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml#ReleaseBomForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml#BomReleases"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml#releaseBom:any"/>
+        </element>
+        <element id="e776l" kind="form" label="Edit">
+            <interaction>its name, base quantity, unit and lead time, and whether it is only a step on the way to
+                another product</interaction>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="designs" ref="mr-mantle:story/DefineProduction#an10m"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml#EditBomForm"/>
+        </element>
+        <element id="es0bb" kind="form" label="New Run">
+            <interaction>quantity, plant and dates</interaction>
+            <response>a draft production order opens</response>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#artey"/>
+            <link type="target" ref="outline/ProductionOrders"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Bom/EditBom.xml#NewRunForm"/>
+        </element>
+    </section>
+</screen-outline>

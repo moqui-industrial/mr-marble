@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Returns" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>Returns by customers and to suppliers, and the ways to start one.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Return.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Return/FindReturn.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Return/NewReturn.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Return/AddOrderItems.xml"/>
+    <link type="code" file="template/order/ReturnRecord.js"/>
+    <section id="s745t" title="Returns">
+        <element id="ezb53" kind="table" label="Returns">
+            <shows>each return with its type, status and other party, with queues for those to authorize, awaiting
+                goods and to settle</shows>
+            <interaction>a return found or opened</interaction>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#acibh"/>
+            <link type="target" ref="outline/ReturnRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/FindReturn.xml#ReturnHeaderList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/FindReturn.xml#QuickFilter"/>
+        </element>
+        <element id="elfym" kind="button" label="Request, Approve, Cancel">
+            <interaction>returns selected</interaction>
+            <response>each is changed on its own; one that needs a reason or an exception is refused by name and is
+                decided on its page</response>
+            <link type="designs" ref="story/WorkThroughLists#a1k7d"/>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#alpp0"/>
+            <link type="designs" ref="mr-mantle:story/ReturnToSupplier#afhmo"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Return/FindReturn.xml#actOnSelected:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/FindReturn.xml#RequestSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/FindReturn.xml#ApproveSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/FindReturn.xml#CancelSelected"/>
+        </element>
+    </section>
+    <section id="s8pd3" title="New">
+        <element id="e9ip7" kind="form" label="Customer Return, Supplier Return">
+            <interaction>the two parties and the facility</interaction>
+            <response>an empty return opens</response>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#ad7h7"/>
+            <link type="designs" ref="mr-mantle:story/ReturnToSupplier#a3c16"/>
+            <link type="target" ref="outline/ReturnRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/FindReturn.xml#CreateReturn"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/FindReturn.xml#CreateSupplierReturn"/>
+        </element>
+        <element id="ebfdy" kind="form" label="Request the return">
+            <shows>each line of a sales order with what was shipped, was invoiced and is on other returns, what is
+                left to return, and until when; what the return policy says of it</shows>
+            <interaction>quantities with the reason and what the customer wants for them</interaction>
+            <response>the return is requested; more than is left is refused</response>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#ad7h7"/>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#acibh"/>
+            <link type="target" ref="outline/ReturnRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/FindReturn.xml#ReturnFromSale"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/NewReturn.xml#ReturnLines"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Return/NewReturn.xml#submitReturn:any"/>
+        </element>
+        <element id="edjgl" kind="form" label="Add From Orders">
+            <shows>for an open return, the order lines between the two parties of the last days, and what is left of
+                each</shows>
+            <interaction>a line added with its quantity, reason and remedy</interaction>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#ad7h7"/>
+            <link type="designs" ref="mr-mantle:story/ReturnToSupplier#a8l29"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/AddOrderItems.xml#LookBackDaysForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/AddOrderItems.xml#AddOrderItemToReturn"/>
+        </element>
+    </section>
+</screen-outline>

@@ -1,5 +1,6 @@
 // The request pages and their standalone reply and edit dialogs use the same visibility check.
 // A thread belongs to a request through its root. A hidden ancestor hides its replies too.
+// hemp: mr-marble:outline/Requests
 const notes = ec.resource.script("component://mr-mantle/service/mantle/record/RecordNotes.js")
 const cases = ec.resource.script("component://mr-mantle/service/mantle/request/CaseAudience.js")
 const EVENT = "mantle.party.communication.CommunicationEvent"

@@ -20,6 +20,7 @@ along with this software (see the LICENSE.md file). If not, see
     Status changes go through Mantle's change#InvoiceState with the invoice's lastUpdatedStamp and an operation key, so
     a stale page, a closed period, a missing approval or a self-approval is refused there; Approve and Finalize state
     the total in their confirmation, Cancel and Resume take a reason. -->
+<!-- hemp: mr-marble:outline/InvoiceRecord -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Invoice" default-menu-index="1">
 
@@ -46,6 +47,7 @@ along with this software (see the LICENSE.md file). If not, see
         A bill is sent for approval (Receive) through request#PayableApproval, which notifies the approvers, and approved
         through approve#Payable, which clears those notices; a customer invoice is finalized through change#InvoiceState,
         approved and issued in one step when it needs approval. -->
+    <!-- hemp: mr-marble:outline/InvoiceRecord#eegfb -->
     <transition name="changeInvoiceState">
         <actions>
             <set field="stateAction" from="action || (statusId == 'InvoiceFinalized' &amp;&amp; approvalRequired == 'true' ? 'approve' : null)"/>
@@ -100,8 +102,10 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="adjustInvoice"><service-call name="mantle.account.InvoiceServices.adjust#Invoice"/>
         <default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/InvoiceRecord#eqvci -->
     <transition name="postInvoice"><service-call name="mantle.ledger.InvoiceAutoPostServices.post#Invoice"/>
         <default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/InvoiceRecord#eqvci -->
     <transition name="repostInvoice"><service-call name="mantle.ledger.InvoiceAutoPostServices.repost#Invoice"/>
         <default-response url="."/></transition>
     <!-- NOTE: needs a more generic interface to avoid dependency on mantle-edi and to support other SystemRemotes:
@@ -147,17 +151,20 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a bill's hold with its reason, comment and review date (hold#Invoice, INVOICE_HOLD), released by another user with a
         comment (release#InvoiceHold, INVOICE_HOLD_RELEASE; the payments left unapplied while held apply once the last is
         released); the reason is the confirmation -->
+    <!-- hemp: mr-marble:outline/InvoiceRecord#ec32h -->
     <transition name="holdInvoice"><parameter name="holdReasonEnumId"/><parameter name="holdComment"/><parameter name="reviewDate"/>
         <service-call name="mantle.account.InvoiceServices.hold#Invoice"
                 in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, holdReasonEnumId:holdReasonEnumId,
                     holdComment:holdComment, reviewDate:(reviewDate || null)}"/>
         <default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/InvoiceRecord#ec32h -->
     <transition name="releaseInvoiceHold"><parameter name="invoiceHoldId"/><parameter name="releaseComment"/>
         <service-call name="mantle.account.InvoiceServices.release#InvoiceHold"
                 in-map="{invoiceHoldId:invoiceHoldId, organizationPartyId:organizationPartyId, releaseComment:releaseComment}"/>
         <default-response url="."/></transition>
     <!-- a hold the user may not release (placed by themselves, or no INVOICE_HOLD_RELEASE): its release asked for with a note
         (request#HoldRelease: recorded on the hold, and the organization's releasers notified) -->
+    <!-- hemp: mr-marble:outline/InvoiceRecord#ec32h -->
     <transition name="requestHoldRelease"><parameter name="invoiceHoldId"/><parameter name="releaseRequestNote"/>
         <service-call name="mantle.account.InvoiceServices.request#HoldRelease"
                 in-map="{invoiceHoldId:invoiceHoldId, organizationPartyId:organizationPartyId, releaseRequestNote:releaseRequestNote}"/>
@@ -356,6 +363,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- status -->
             <section name="CancelSection" condition="can.canCancel"><widgets>
                 <container-dialog id="CancelInvoiceDialog" button-text="Cancel" shortcut="x" type="danger">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#esw1e -->
                     <form-single name="CancelInvoice" transition="changeInvoiceState">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
@@ -369,6 +377,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
             <section name="ResumeSection" condition="can.canResume"><widgets>
                 <container-dialog id="ResumeInvoiceDialog" button-text="Resume" shortcut="u">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#esw1e -->
                     <form-single name="ResumeInvoice" transition="changeInvoiceState">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
@@ -383,6 +392,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- an issued or applied invoice with its payments (the payments are cancelled or voided, the postings reversed) -->
             <section name="CancelWithPaymentsSection" condition="!compact &amp;&amp; can.canCancelWithPayments"><widgets>
                 <container-dialog id="CancelWithPaymentsDialog" button-text="Cancel with payments" shortcut="X" type="danger">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#esw1e -->
                     <form-single name="CancelWithPayments" transition="changeInvoiceState">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
@@ -398,6 +408,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- a cancelled invoice back to its draft status (Mantle's Uncancel) -->
             <section name="ReinstateSection" condition="can.canReinstate"><widgets>
                 <container-dialog id="ReinstateInvoiceDialog" button-text="Reinstate" shortcut="U">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#esw1e -->
                     <form-single name="ReinstateInvoice" transition="changeInvoiceState">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
@@ -412,6 +423,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- a bill's hold with its reason (h) and the release of one placed by another user, with a comment (r) -->
             <section name="HoldInvoiceSection" condition="canHoldInvoice"><widgets>
                 <container-dialog id="HoldInvoiceDialog" button-text="Hold" shortcut="h">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#ec32h -->
                     <form-single name="HoldInvoiceForm" transition="holdInvoice" focus-field="holdComment">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
@@ -425,6 +437,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
             <section name="ReleaseInvoiceHoldSection" condition="releasableInvoiceHolds.length"><widgets>
                 <container-dialog id="ReleaseInvoiceHoldDialog" button-text="Release" shortcut="r">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#ec32h -->
                     <form-single name="ReleaseInvoiceHoldForm" transition="releaseInvoiceHold" focus-field="releaseComment">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
@@ -438,6 +451,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
             <section name="RequestHoldReleaseSection" condition="requestableInvoiceHolds.length"><widgets>
                 <container-dialog id="RequestHoldReleaseDialog" button-text="Ask for release" shortcut="H">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#ec32h -->
                     <form-single name="RequestHoldReleaseForm" transition="requestHoldRelease" focus-field="releaseRequestNote">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
@@ -482,6 +496,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </if>
             </actions><widgets>
                 <container-dialog id="SendInvoiceDialog" button-text="Send" shortcut="S" width="800">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#em00s -->
                     <form-single name="SendInvoice" transition="sendInvoice">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
@@ -526,6 +541,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </if>
             </actions><widgets>
                 <container-dialog id="SendPastDueEmailDialog" button-text="Past due email" shortcut="l">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#em00s -->
                     <form-single name="SendPastDueEmailForm" transition="sendCustomerPastDueEmail">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="fromPartyId" from="invoice.fromPartyId"><default-field><hidden/></default-field></field>
@@ -549,6 +565,7 @@ along with this software (see the LICENSE.md file). If not, see
             -->
             <section name="OutMessageSection" condition="!compact &amp;&amp; (outSystemMessageList?.length > 0)"><widgets>
                 <container-dialog id="OutMessageDialog" button-text="Message history" width="800">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#em00s -->
                     <form-list name="OutSystemMessageList" list="outSystemMessageList" skip-form="true">
                         <field name="systemMessageId"><default-field title="Message ID"><display/></default-field></field>
                         <field name="systemMessageTypeId"><default-field title="Type">
@@ -569,6 +586,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- a credit linked to this issued invoice, capped at its total (§6.10 B) -->
             <section name="CreditMemoSection" condition="!compact &amp;&amp; !isCreditMemo &amp;&amp; can.canCredit &amp;&amp; creditableAmount.compare(0) &gt; 0"><widgets>
                 <container-dialog id="NewCreditMemoDialog" button-text="Credit memo" shortcut="R">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#eqkd1 -->
                     <form-single name="NewCreditMemoForm" transition="createCreditMemo" focus-field="amount">
                         <field name="originalInvoiceId" from="invoiceId"><default-field><display/></default-field></field>
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
@@ -600,6 +618,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- this credit applied to the invoice it credits, the smaller of both balances unless less is entered -->
             <section name="ApplyCreditSection" condition="!compact &amp;&amp; mayApplyCredit"><widgets>
                 <container-dialog id="ApplyCreditDialog" button-text="Apply to ${invoice.creditForInvoiceId}" shortcut="W">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#eqkd1 -->
                     <form-single name="ApplyCreditForm" transition="applyCredit" focus-field="amount">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="toInvoiceId" from="invoice.creditForInvoiceId"><default-field title="To invoice"><display/></default-field></field>
@@ -614,6 +633,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
             <section name="AdjustSection" condition="!compact &amp;&amp; ['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoiceApproved'].includes(statusId)"><widgets>
                 <container-dialog id="AdjustDialog" button-text="Adjust" shortcut="J">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#eqkd1 -->
                     <form-single name="AdjustInvoice" transition="adjustInvoice">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="itemTypeEnumId"><default-field title="Item Type" required="true">
@@ -653,6 +673,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- record a payment and apply it to this invoice in one step (Marble keeps it, plan/MR-Upgrade.md §3) -->
             <section name="RecordPaymentDialogSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; !toDecimal(unpaidTotal ?? 0).isZero()"><widgets>
                 <container-dialog id="RecordPaymentContainer" button-text="Record payment" shortcut="Y">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#ehcl3 -->
                     <form-single name="RecordPaymentForm" transition="recordPayment">
                         <!-- the side the payment is made in, for an invoice between two of our organizations -->
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
@@ -716,6 +737,7 @@ along with this software (see the LICENSE.md file). If not, see
             <link url="reverseInvoice" text="Reverse invoice" btn-type="warning" condition="!compact &amp;&amp; toDecimal(invoice.invoiceTotal ?? 0).compare(0) &lt; 0"/>
             <section name="AuditLogSection" condition="!compact"><widgets>
                 <container-dialog id="AuditLogDialog" button-text="Audit log" shortcut="z" width="960">
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#eryln -->
                     <form-list name="AuditLogList" list="auditLogList" skip-form="true">
                         <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
                             <econdition field-name="changedEntityName" operator="in"
@@ -754,6 +776,7 @@ along with this software (see the LICENSE.md file). If not, see
         </container>
 
         <!-- ===== the header fields ===== -->
+        <!-- hemp: mr-marble:outline/InvoiceRecord#elfuc -->
         <form-single name="EditInvoice" transition="${invoiceEditable ? 'updateInvoice' : 'updateInvoiceClosed'}" map="invoice">
             <field name="invoiceId"><default-field><display/></default-field></field>
             <!-- the invoice's version as shown: Mantle's update#Invoice and update#InvoiceClosed refuse a stale one -->
@@ -838,6 +861,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container-row><row-col lg="6">
             <container-box id="PaymentsBox" initial="closed"><box-header title="Payments ${paymentApplicationList?.length ?? 0} · applied ${ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId)} · unpaid ${ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)}"/>
             <box-body-nopad>
+                <!-- hemp: mr-marble:outline/InvoiceRecord#ehcl3 -->
                 <form-list name="PaymentApplicationList" list="paymentApplicationList" skip-form="true" paginate="false">
                     <row-actions>
                         <set field="otherInvoiceId" from="toInvoiceId ? (toInvoiceId == invoice.invoiceId ? invoiceId : toInvoiceId) : null"/>
@@ -870,6 +894,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <section name="RecordPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; orderPromisedPaymentList?.length"><widgets>
                 <container-box id="PromisedPaymentsBox" initial="closed"><box-header title="Promised order payments ${orderPromisedPaymentList.length}"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#ehcl3 -->
                     <form-list name="OrderPromisedPaymentList" list="orderPromisedPaymentList" transition="sendPromisedPayment">
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="direction" from="workflowPayable ? 'payable' : 'receivable'"><default-field><hidden/></default-field></field>
@@ -887,6 +912,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- one payment at a time, as Marble has done; Apply (A) does several with a write-off in one confirm -->
             <section name="ApplyPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; unappliedPaymentInfoList?.length"><widgets>
                 <container-box id="ApplicablePaymentsBox" initial="closed"><box-header title="Applicable payments ${unappliedPaymentInfoList.length}"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#ehcl3 -->
                     <form-list name="UnappliedPaymentList" list="unappliedPaymentInfoList" transition="applyInvoicePayment">
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="direction" from="workflowPayable ? 'payable' : 'receivable'"><default-field><hidden/></default-field></field>
@@ -917,6 +943,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
             <section name="ApplyToInvoiceSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; unpaidInvoiceInfoList?.length"><widgets>
                 <container-box id="ApplicableInvoicesBox" initial="closed"><box-header title="Applicable unpaid invoices ${unpaidInvoiceInfoList.length}"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#ehcl3 -->
                     <form-list name="UnpaidInvoiceList" list="unpaidInvoiceInfoList" transition="applyInvoiceToInvoice">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="toInvoiceId" from="invoice.invoiceId"><default-field title="Invoice">
@@ -944,6 +971,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <section name="StatusHistoryBox" condition="!compact"><widgets>
                 <container-box id="StatusHistoryBox" initial="closed"><box-header title="Status history ${statusHistoryList?.length ?? 0}"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#eryln -->
                     <form-list name="InvoiceStatusHistory" list="statusHistoryList" skip-form="true" paginate="false">
                         <field name="changedDate"><default-field title="Date"><display/></default-field></field>
                         <field name="changedByUserId"><default-field title="User">
@@ -965,6 +993,7 @@ along with this software (see the LICENSE.md file). If not, see
             </actions><widgets>
                 <container-box id="FilesBox" initial="closed"><box-header title="Files ${contentList.length}"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
+                        <!-- hemp: mr-marble:outline/InvoiceRecord#eryln -->
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="invoiceId"><default-field><hidden/></default-field></field>
                             <field name="contentTypeEnumId"><default-field title="Content Type">
@@ -992,6 +1021,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 parameter-map="{invoiceId:invoiceId, invoiceContentId:content.recordContentId, organizationPartyId:organizationPartyId}"
                                 text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
                         <container-dialog id="UpdateContentContainer" button-text="Edit Content" condition="content.isImmutable != 'Y' &amp;&amp; !content.contentUseId &amp;&amp; !content.importedEvidenceStatus &amp;&amp; !isClaimReceipt">
+                            <!-- hemp: mr-marble:outline/InvoiceRecord#eryln -->
                             <form-single name="UpdateContentForm" transition="updateContent"
                                     map="contentMap">
                                 <field name="invoiceContentId"><default-field><hidden/></default-field></field>
@@ -1021,6 +1051,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <script>ec.message.clearErrors()</script>
             </actions><widgets>
                 <container-box id="DeliveriesBox" initial="closed"><box-header title="Deliveries ${deliveryList.length}"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#em00s -->
                     <form-list name="DeliveryList" list="deliveryList" skip-form="true" paginate="false">
                         <field name="toAddress"><default-field title="To"><display/></default-field></field>
                         <field name="kind"><default-field title="Kind"><display/></default-field></field>
@@ -1038,6 +1069,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="invoiceId"/><order-by field-name="sentDate,emailMessageId"/></entity-find>
             </actions><widgets>
                 <container-box id="EmailsBox" initial="closed"><box-header title="Emails ${emailMessageList.length}"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#em00s -->
                     <form-list name="EmailMessageList" list="emailMessageList" skip-form="true" paginate="false">
                         <field name="emailMessageId"><default-field title="ID">
                             <link url="EmailMessage" text="${emailMessageId}" link-type="anchor" target-window="_blank"/>
@@ -1095,6 +1127,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <link url="repostInvoice" text="Re-post Invoice" condition="canPostedEdit &amp;&amp; (acctgTransList?.length > 0) &amp;&amp; !unpostableStatus"
                             confirmation="This will delete the current invoice and invoice adjustment transactions and post new ones based on the current state of the invoice. Re-post this invoice?"/>
                 </box-toolbar><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#eqvci -->
                     <form-list name="InvoiceTxList" list="acctgTransList" skip-form="true" paginate="false">
                         <row-actions>
                             <service-call name="mantle.ledger.LedgerServices.calculate#AcctgTransTrialBalance"
@@ -1121,6 +1154,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                         <field name="debitTotal" align="right"><default-field title="Total"><display currency-unit-field="amountUomId"/></default-field></field>
                     </form-list>
+                    <!-- hemp: mr-marble:outline/InvoiceRecord#eqvci -->
                     <form-list name="InvoiceGlaList" list="glaSummaryList" skip-form="true" paginate="false">
                         <field name="glAccountId"><conditional-field condition="glAccountId"><display text="GlAccountNameTemplate"/></conditional-field>
                             <default-field title="GL Account"><display text=" "/></default-field></field>

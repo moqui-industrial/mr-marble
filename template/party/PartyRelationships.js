@@ -3,6 +3,7 @@
 // IdentityServices.store#OrganizationParent (ADMIN_SETTINGS_MANAGE, both organizations internal and in the user's scope), and
 // a rollup is never changed here, nor another relationship turned into one (SEC-BAP-103 review). Any other relationship is
 // written as before. CC0 plus patent grant.
+// hemp: mr-marble:outline/PartyRecord
 const ROLLUP = "PrtOrgRollup"
 const sync = name => ec.service.sync().name(name)
 function refuse(message) {

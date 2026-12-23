@@ -3,6 +3,7 @@
 // filter, one text over a list's id fields and its parties' names. A list's own module (template/order/OrderQueues.js)
 // adds what its find fields cannot say. Marble's own entity finds, no service. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/FindInvoices
 const cf = ec.entity.conditionFactory
 // how long a user's queue counts are kept (cacheName of queueLinks), and the cache they are kept in
 const COUNT_SECONDS = 60

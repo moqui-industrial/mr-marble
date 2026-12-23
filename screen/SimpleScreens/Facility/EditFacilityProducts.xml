@@ -20,6 +20,7 @@ along with this software (see the LICENSE.md file). If not, see
     - its levels at a location of the facility (a pick face's minimum and move quantity), one line a product and location; Add,
       Edit and Remove with a reason, as Edit Product's Locations does from the product's side. A closed location takes no new
       policy; its policy may still be removed. -->
+<!-- hemp: mr-marble:outline/FacilityLocations -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Products" default-menu-index="4">
 
@@ -28,10 +29,12 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="createProductFacility"><service-call name="mantle.facility.FacilityServices.store#ProductFacilityPolicy"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'facilityId,productId,minimumStock,maximumStock,reorderQuantity,reorderMethodEnumId,daysToShip,abcClassEnumId,changeReason')"/>
         <default-response url="."/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/FacilityLocations#e1193 -->
     <transition name="updateProductFacility"><service-call name="mantle.facility.FacilityServices.store#ProductFacilityPolicy"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'facilityId,productId,minimumStock,maximumStock,reorderQuantity,reorderMethodEnumId,daysToShip,abcClassEnumId,snoozeThruDate,snoozeReason',
                 {changeReason: reason, expectedLastUpdatedStamp: lastUpdatedStamp || null})"/>
         <default-response url="."/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/FacilityLocations#ekf6a -->
     <transition name="storeProductLocation"><service-call name="mantle.facility.FacilityServices.store#ProductFacilityPolicy"
             in-map="Object.assign(ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'facilityId,productId,locationSeqId,minimumStock,moveQuantity'),
                 {changeReason: reason || changeReason, removeLocation: removeLocation == 'true', expectedLastUpdatedStamp: lastUpdatedStamp || null})"/>
@@ -50,6 +53,7 @@ along with this software (see the LICENSE.md file). If not, see
     <widgets>
         <container id="ProductPolicyActions" style="m-action-row">
             <container-dialog id="AddProductDialog" button-text="Add Product">
+                <!-- hemp: mr-marble:outline/FacilityLocations#e1193 -->
                 <form-single name="AddProductForm" transition="createProductFacility" focus-field="productId">
                     <field name="facilityId"><default-field><hidden/></default-field></field>
                     <field name="productId"><default-field title="Product">
@@ -68,6 +72,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="AddLocationDialog" button-text="Add Location Level">
+                <!-- hemp: mr-marble:outline/FacilityLocations#ekf6a -->
                 <form-single name="AddLocationForm" transition="storeProductLocation" focus-field="productId">
                     <field name="facilityId"><default-field><hidden/></default-field></field>
                     <field name="productId"><default-field title="Product">
@@ -85,6 +90,7 @@ along with this software (see the LICENSE.md file). If not, see
         </container>
 
         <!-- one line a product; each change is the product's, with its reason and its revision -->
+        <!-- hemp: mr-marble:outline/FacilityLocations#e1193 -->
         <form-list name="ProductList" list="productList" skip-form="true" header-dialog="true">
             <entity-find entity-name="mantle.facility.ProductFacility" list="productList">
                 <search-form-inputs default-order-by="productId"/>
@@ -115,6 +121,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="snoozeThruDate"><default-field title="Snoozed until"><display format="yyyy-MM-dd"/></default-field></field>
             <field name="edit"><default-field title="">
                 <container-dialog id="EditProductFacility_${productId}" button-text="Edit" title="Levels of ${productId} here">
+                    <!-- hemp: mr-marble:outline/FacilityLocations#e1193 -->
                     <form-single name="EditProductFacility" transition="updateProductFacility" focus-field="minimumStock">
                         <field name="facilityId"><default-field><hidden/></default-field></field>
                         <field name="productId"><default-field><hidden/></default-field></field>
@@ -154,6 +161,7 @@ along with this software (see the LICENSE.md file). If not, see
         </form-list>
 
         <container-box id="LocationLevelsBox"><box-header title="Location levels"/><box-body-nopad>
+            <!-- hemp: mr-marble:outline/FacilityLocations#ekf6a -->
             <form-list name="LocationLevelList" list="locationLevelList" skip-form="true" paginate="false">
                 <entity-find entity-name="mantle.facility.ProductFacilityLocation" list="locationLevelList">
                     <econdition field-name="facilityId"/>
@@ -173,6 +181,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="moveQuantity" align="right"><default-field title="Move qty"><display format="#,##0.###"/></default-field></field>
                 <field name="edit"><default-field title="">
                     <container-dialog id="EditLocationLevel_${productId}_${locationSeqId}" button-text="Edit" title="Levels of ${productId} at ${locationSeqId}">
+                        <!-- hemp: mr-marble:outline/FacilityLocations#ekf6a -->
                         <form-single name="EditLocationLevel" transition="storeProductLocation" focus-field="minimumStock">
                             <field name="facilityId"><default-field><hidden/></default-field></field>
                             <field name="productId"><default-field><hidden/></default-field></field>
@@ -187,6 +196,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </default-field></field>
                 <field name="remove"><default-field title="">
                     <container-dialog id="RemoveLocationLevel_${productId}_${locationSeqId}" button-text="Remove" title="Remove ${productId} from ${locationSeqId}">
+                        <!-- hemp: mr-marble:outline/FacilityLocations#ekf6a -->
                         <form-single name="RemoveLocationLevel" transition="storeProductLocation" focus-field="reason">
                             <field name="facilityId"><default-field><hidden/></default-field></field>
                             <field name="productId"><default-field><hidden/></default-field></field>

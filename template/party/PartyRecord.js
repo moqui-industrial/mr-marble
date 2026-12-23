@@ -4,6 +4,7 @@
 // (Mantle's FacilityScope.defaultOrganization), else the organization of the party's latest order with the user's
 // organizations, else the user's first. Mantle's services check the organization again. And the fields a contact form
 // stores (contactInfoIn). CC0 plus patent grant.
+// hemp: mr-marble:outline/Customers mr-marble:outline/PartyRecord mr-marble:outline/Suppliers
 const facilityScope = ec.resource.script("component://mr-mantle/service/mantle/facility/FacilityScope.js")
 const isInternal = partyId =>
     !!partyId &&

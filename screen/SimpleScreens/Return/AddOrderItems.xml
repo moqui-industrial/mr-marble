@@ -16,6 +16,7 @@ along with this software (see the LICENSE.md file). If not, see
     line shows what is left of it, Mantle's ceiling (evaluate#ReturnPolicy: shipped and invoiced less every other return not
     cancelled, drafts included), and is added through save#ReturnItem, which refuses more than is left; other lines (a charge,
     a supplier return's) through add#OrderItemToReturn as before. -->
+<!-- hemp: mr-marble:outline/FindReturns -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Add From Orders" default-menu-index="3"
         default-menu-include="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').anySide()">
@@ -78,12 +79,14 @@ along with this software (see the LICENSE.md file). If not, see
     <widgets>
         <context record-entity="mantle.order.return.ReturnHeader" record-id="${returnId}" title="Return ${returnId}"/>
         <section name="AddItemsSection" condition="returnChangeable"><widgets>
+            <!-- hemp: mr-marble:outline/FindReturns#edjgl -->
             <form-single name="LookBackDaysForm" transition=".">
                 <field name="returnId"><default-field><hidden/></default-field></field>
                 <field name="lookBackDays"><default-field title="Orders of the last days"><text-line size="4" default-value="30"/></default-field></field>
                 <field name="submitButton"><default-field title="Set"><submit/></default-field></field>
                 <field-layout><field-row-big><field-ref name="lookBackDays"/><field-ref name="submitButton"/></field-row-big></field-layout>
             </form-single>
+            <!-- hemp: mr-marble:outline/FindReturns#edjgl -->
             <form-list name="AddOrderItemToReturn" list="orderItemInfoList" transition="addOrderItemToReturn" select-columns="true">
                 <row-actions>
                     <set field="ceiling" from="ceilings[orderId + ':' + orderItemSeqId] ?? null"/>

@@ -3,6 +3,7 @@
 // run approver of its organization (Mantle's check#BankAccess with runApprove, the authority generating a file needs). A
 // file holds the payees' account numbers. Mantle's produce#PaymentMethodFileSystemMessage and cancel#PaymentMethodFile check
 // the same authority themselves (Big-Reviews1 C1-10); the check here also holds the file to the payment method on screen.
+// hemp: mr-marble:outline/BankAccounts
 function refused(reason, message) {
     const error = new Error(reason + ": " + message)
     error.reason = reason

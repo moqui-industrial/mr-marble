@@ -3,6 +3,7 @@
 // the readiness findings, the local rates, a simulation and a tax preview when their samples are given, and the history.
 // CC0 plus patent grant.
 
+// hemp: mr-marble:outline/StoreCheckout
 const A = "mantle.product.StoreAdminServices."
 const blank = value => value == null || String(value).trim() === ""
 const errors = []

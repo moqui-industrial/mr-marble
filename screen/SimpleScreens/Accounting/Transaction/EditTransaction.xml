@@ -21,6 +21,7 @@ along with this software (see the LICENSE.md file). If not, see
     reverse#Entry with a date, a reason and an operation key; update#PostedMetadata with a reason and the stamp). The
     posted-ledger tools show only with ACCOUNTING_POSTED_EDIT, which Mantle checks too (PostingGuard.js requirePostedEdit;
     plan/impl-access.md, D12). -->
+<!-- hemp: mr-marble:outline/JournalEntries -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Transaction" default-menu-index="1" default-menu-include="false">
@@ -207,12 +208,14 @@ along with this software (see the LICENSE.md file). If not, see
                         <label text="Debits ${ec.l10n.formatCurrency(postReview.debitTotal, acctgTrans.amountUomId)} · credits ${ec.l10n.formatCurrency(postReview.creditTotal, acctgTrans.amountUomId)} · ${postReview.valid ? ec.l10n.localize('ready to post') : ec.l10n.localize('not ready to post')}"
                                 type="strong" style="${postReview.valid ? '' : 'text-warning'}"/>
                         <section name="PostFindingsSection" condition="postFindings?.length"><widgets>
+                            <!-- hemp: mr-marble:outline/JournalEntries#eugz9 -->
                             <form-list name="PostFindings" list="postFindings" skip-form="true" paginate="false">
                                 <field name="code"><default-field title="Finding"><display/></default-field></field>
                                 <field name="message"><default-field><display/></default-field></field>
                             </form-list>
                         </widgets></section>
                         <section name="PostFormSection" condition="postReview.valid"><widgets>
+                        <!-- hemp: mr-marble:outline/JournalEntries#eugz9 -->
                         <form-single name="PostEntry" transition="postEntry">
                             <field name="acctgTransId"><default-field><hidden/></default-field></field>
                             <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>
@@ -228,6 +231,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <link url="previewEntry" text="Review again" parameter-map="{acctgTransId:acctgTransId, organizationPartyId:organizationPartyId}"/>
                     </widgets><fail-widgets>
                         <label text="Posting checks the balance, the accounts and their dimensions, the period and the locks, and shows what it finds before anything is posted." type="p"/>
+                        <!-- hemp: mr-marble:outline/JournalEntries#eugz9 -->
                         <form-single name="ReviewPosting" transition="previewEntry">
                             <field name="acctgTransId"><default-field><hidden/></default-field></field>
                             <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>
@@ -239,6 +243,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- status: a dated reversal of a posted entry -->
             <section name="ReverseSection" condition="transPosted &amp;&amp; canGlPost &amp;&amp; !acctgTrans.reversedByAcctgTransId &amp;&amp; !isClosingEntry"><widgets>
                 <container-dialog id="ReverseEntryDialog" button-text="Reverse" shortcut="R">
+                    <!-- hemp: mr-marble:outline/JournalEntries#ebss4 -->
                     <form-single name="ReverseEntry" transition="reverseEntry">
                         <field name="acctgTransId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>
@@ -251,6 +256,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
             <section name="CorrectSection" condition="transPosted &amp;&amp; canGlPost"><widgets>
                 <container-dialog id="CorrectDescriptionDialog" button-text="Correct description" shortcut="E">
+                    <!-- hemp: mr-marble:outline/JournalEntries#edpfd -->
                     <form-single name="CorrectDescription" transition="correctDescription" map="acctgTrans">
                         <field name="acctgTransId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>
@@ -271,6 +277,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="unpostAcctgTrans" text="Un-post" shortcut="u" btn-type="danger" confirmation="Un-post ${transTitle}?"
                         condition="transPosted"/>
                 <container-dialog id="UpdatePostedDialog" button-text="Edit references" title="Edit references" width="900">
+                    <!-- hemp: mr-marble:outline/JournalEntries#edpfd -->
                     <form-single name="UpdateAcctgTransPosted" map="acctgTrans" transition="updateAcctgTransPosted">
                         <field name="acctgTransId"><default-field><hidden/></default-field></field>
                         <field name="acctgTransTypeEnumId"><default-field title="TX Type">
@@ -309,6 +316,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- make: the lines of a draft, one after another (the dialog stays open, F7) -->
             <section name="AddLineSection" condition="!transPosted &amp;&amp; canGlPost"><widgets>
                 <container-dialog id="AddLineDialog" button-text="Add line" shortcut="L" keep-open="true" keep-values="costCenterId,facilityId">
+                    <!-- hemp: mr-marble:outline/JournalEntries#edpfd -->
                     <form-single name="AddLine" transition="storeDraftLine" focus-field="glAccountId">
                         <field name="acctgTransId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>
@@ -348,6 +356,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <!-- other -->
             <container-dialog id="AuditLogDialog" button-text="Audit log" shortcut="z" width="960">
+                <!-- hemp: mr-marble:outline/JournalEntries#edpfd -->
                 <form-list name="AuditLogList" list="auditLogList" skip-form="true">
                     <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
                         <econdition field-name="changedEntityName" operator="in"
@@ -377,6 +386,7 @@ along with this software (see the LICENSE.md file). If not, see
         </widgets></section-iterate>
 
         <!-- ===== the header fields: edited in place on a draft, text once posted ===== -->
+        <!-- hemp: mr-marble:outline/JournalEntries#edpfd -->
         <form-single name="TransactionHeader" map="acctgTrans" transition="storeDraftEntry">
             <field name="acctgTransId"><default-field><hidden/></default-field></field>
             <field name="organizationPartyId" from="acctgTrans.organizationPartyId"><default-field><hidden/></default-field></field>
@@ -459,6 +469,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- ===== the lines: edited in the row on a draft (store#DraftLine with the line's revision) ===== -->
         <!-- the reconciliation, product, asset, original amount, account type and invoice item in the column picker -->
+        <!-- hemp: mr-marble:outline/JournalEntries#edpfd -->
         <form-list name="EntryListForm" list="entryList" transition="storeDraftLine" paginate="false" select-columns="true">
             <row-actions>
                 <set field="lineStamp" from="String(Number(entryLastUpdatedStamp))"/>

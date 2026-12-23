@@ -22,6 +22,7 @@ along with this software (see the LICENSE.md file). If not, see
     dialog, then settle#Return with the preview's version; a supplier return through authorize#SupplierReturn. The header
     fields go through update#ReturnHeader with the page's lastUpdatedStamp. Writes that post carry an operation key of the
     render and the action. -->
+<!-- hemp: mr-marble:outline/ReturnRecord -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Return" default-menu-index="1">
 
@@ -45,6 +46,7 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="mantle.order.ReturnServices.request#Return" in-map="{returnId:returnId}"/>
         </else></if>
     </actions><default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/ReturnRecord#e4h9n -->
     <transition name="authorizeReturn"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="authorizeReturnHeader"/>
         <if condition="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(authorizeReturnHeader)"><then>
@@ -60,6 +62,7 @@ along with this software (see the LICENSE.md file). If not, see
             <message type="success">Return ${returnId}: ${authorized.result.resultCode == 'RMA_RECORDED' ? 'the supplier RMA is recorded' : 'authorized'}</message>
         </else></if>
     </actions><default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/ReturnRecord#e1zv9 -->
     <transition name="decideException">
         <service-call name="mantle.order.ReturnPolicyServices.decide#ReturnException"
                 in-map="{returnId:returnId, sourceRevision:sourceRevision, decision:decision, reason:reason || null}"/>
@@ -104,10 +107,12 @@ along with this software (see the LICENSE.md file). If not, see
             : (labeled.result.reasonCode || 'LABEL_FAILED') + ': ' + (labeled.result.message || 'the carrier refused the label')}</message>
     </actions><default-response url="."/><error-response url="."/></transition>
     <!-- the RMA as the customer reads it (Mantle's print; html, printed from the browser) -->
+    <!-- hemp: mr-marble:outline/ReturnRecord#ea6ho -->
     <transition name="printRma" read-only="true"><actions>
         <service-call name="mantle.order.ReturnPolicyServices.get#ReturnAuthorizationPrint" in-map="{returnId:returnId}" out-map="rma"/>
         <script>ec.web.sendTextResponse(rma.printHtml, "text/html", null)</script>
     </actions><default-response type="none"/></transition>
+    <!-- hemp: mr-marble:outline/ReturnRecord#eohup -->
     <transition name="settleReturn"><actions>
         <service-call name="mantle.order.ReturnServices.settle#Return" out-map="settled"
                 in-map="{returnId:returnId, previewVersion:previewVersion, receiptless:receiptless == 'true', reason:reason || null,
@@ -230,6 +235,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="AuthorizeReturnDialog" button-text="Authorize" shortcut="a" type="primary">
                     <label type="p" text="Valid until ${evaluation?.expireText}. ${evaluation?.feeText ?? ''}. Nothing is credited until the goods are received and the return is settled."
                             condition="customerReturn &amp;&amp; evaluation"/>
+                    <!-- hemp: mr-marble:outline/ReturnRecord#e4h9n -->
                     <form-single name="AuthorizeReturn" transition="authorizeReturn">
                         <field name="returnId"><default-field><hidden/></default-field></field>
                         <field name="sourceRevision"><default-field><hidden/></default-field></field>
@@ -251,6 +257,7 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="DecideExceptionSection" condition="canDecideException"><widgets>
                 <container-dialog id="DecideExceptionDialog" button-text="Decide exception" shortcut="O">
                     <label type="p" text="Needs a manager's exception: ${evaluation.exceptionText}${returnState?.exceptionApproved ? ' · approved at this revision' : ''}."/>
+                    <!-- hemp: mr-marble:outline/ReturnRecord#e1zv9 -->
                     <form-single name="DecideException" transition="decideException">
                         <field name="returnId"><default-field><hidden/></default-field></field>
                         <field name="sourceRevision"><default-field><hidden/></default-field></field>
@@ -263,6 +270,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
             <section name="CancelSection" condition="canCancel"><widgets>
                 <container-dialog id="CancelReturnDialog" button-text="Cancel" shortcut="x" type="danger">
+                    <!-- hemp: mr-marble:outline/ReturnRecord#edl1w -->
                     <form-single name="CancelReturn" transition="cancelReturn">
                         <field name="returnId"><default-field><hidden/></default-field></field>
                         <field name="reason"><default-field title="Reason" tooltip="Required once the return is authorized"><text-line size="50"/></default-field></field>
@@ -274,6 +282,7 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="CloseRemainderSection" condition="canCloseRemainder"><widgets>
                 <container-dialog id="CloseRemainderDialog" button-text="Close remainder" shortcut="C">
                     <label type="p" text="Each waiting item then authorizes only what was received; an item with nothing received is cancelled."/>
+                    <!-- hemp: mr-marble:outline/ReturnRecord#edl1w -->
                     <form-single name="CloseRemainder" transition="closeRemainder">
                         <field name="returnId"><default-field><hidden/></default-field></field>
                         <field name="reason"><default-field title="Why the rest will not come back" required="true"><text-line size="50"/></default-field></field>
@@ -291,6 +300,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="SendRmaDialog" button-text="Email RMA" shortcut="l">
                     <label type="p" text="No address of the customer or its contacts to send to, or no mail account you send from."
                             style="text-warning" condition="!rmaRecipientOptions.length || !rmaSenderOptions.length"/>
+                    <!-- hemp: mr-marble:outline/ReturnRecord#ea6ho -->
                     <form-single name="SendRma" transition="sendRma">
                         <field name="returnId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="returnOperationKey"><default-field><hidden/></default-field></field>
@@ -310,6 +320,7 @@ along with this software (see the LICENSE.md file). If not, see
                     condition="customerReturn &amp;&amp; ['ReturnApproved', 'ReturnShipped'].includes(statusId) &amp;&amp;
                         (ec.user.hasPermission('SHIPMENT_SHIP') || sideActor)">
                 <label type="p" text="One package for the whole return, on its return shipment; its label is bought from the return's carrier."/>
+                <!-- hemp: mr-marble:outline/ReturnRecord#ea6ho -->
                 <form-single name="ReturnLabel" transition="requestReturnLabel">
                     <field name="returnId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="returnOperationKey"><default-field><hidden/></default-field></field>
@@ -328,6 +339,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="SettleReturnDialog" button-text="Settle" shortcut="A" width="900">
                     <label type="strong" text="${settlement.supplierReturn ? 'Supplier credit' : 'Credit'} ${ec.l10n.formatCurrency(settlement.creditTotal ?? 0, settlement.currencyUomId)} · refund ${ec.l10n.formatCurrency(settlement.refundTotal ?? 0, settlement.currencyUomId)} · replace ${ec.l10n.format(settlement.replaceQuantity ?? 0, '#,##0.###')}${settleReceiptless == 'true' ? ' · without receipt' : ''}"/>
                     <label type="p" text="${settlement.reasonText}" style="text-warning" condition="settlement.reasonText"/>
+                    <!-- hemp: mr-marble:outline/ReturnRecord#eohup -->
                     <form-list name="SettleLines" list="settleLineList" skip-form="true" paginate="false">
                         <field name="returnItemSeqId"><default-field title="#"><display/></default-field></field>
                         <field name="productName"><default-field title="Product"><display/></default-field></field>
@@ -339,6 +351,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <link url="." text="${settleReceiptless == 'true' ? 'Preview what was received' : 'Preview a credit without receipt'}"
                             link-type="anchor" condition="canPreviewReceiptless"
                             parameter-map="{returnId:returnId, settleReceiptless:(settleReceiptless == 'true' ? '' : 'true'), _openDialog:'SettleReturnDialog'}"/>
+                    <!-- hemp: mr-marble:outline/ReturnRecord#eohup -->
                     <form-single name="SettleReturn" transition="settleReturn">
                         <field name="returnId"><default-field><hidden/></default-field></field>
                         <field name="previewVersion" from="settlement.previewVersion"><default-field><hidden/></default-field></field>
@@ -358,6 +371,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- other -->
             <section name="AuditLogSection" condition="!compact"><widgets>
                 <container-dialog id="AuditLogDialog" button-text="Audit log" shortcut="z" width="960">
+                    <!-- hemp: mr-marble:outline/ReturnRecord#e99ok -->
                     <form-list name="AuditLogList" list="auditLogList" skip-form="true">
                         <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
                             <econdition field-name="changedEntityName" operator="in"
@@ -412,6 +426,7 @@ along with this software (see the LICENSE.md file). If not, see
         </container>
 
         <!-- ===== the header fields ===== -->
+        <!-- hemp: mr-marble:outline/ReturnRecord#egtr7 -->
         <form-single name="UpdateReturn" transition="updateReturn" map="returnHeader">
             <field name="returnId"><default-field><hidden/></default-field></field>
             <field name="lastUpdatedStamp" from="returnStamp"><default-field><hidden/></default-field></field>
@@ -504,6 +519,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- ===== the side boxes, each collapsed to its title line with a count ===== -->
         <section name="DecisionsBox" condition="!compact &amp;&amp; decisionList.length"><widgets>
             <container-box id="ReturnDecisions" initial="closed"><box-header title="Decisions ${decisionList.length}"/><box-body-nopad>
+                <!-- hemp: mr-marble:outline/ReturnRecord#e99ok -->
                 <form-list name="DecisionList" list="decisionList" skip-form="true" paginate="false">
                     <field name="decisionText"><default-field title="Decision"><display/></default-field></field>
                     <field name="dateText"><default-field title="When"><display/></default-field></field>
@@ -515,6 +531,7 @@ along with this software (see the LICENSE.md file). If not, see
         </widgets></section>
         <section name="StatusHistoryBox" condition="!compact"><widgets>
             <container-box id="ReturnStatusHistory" initial="closed"><box-header title="Status history ${statusHistoryList?.length ?? 0}"/><box-body-nopad>
+                <!-- hemp: mr-marble:outline/ReturnRecord#e99ok -->
                 <form-list name="ReturnStatusHistory" list="statusHistoryList" skip-form="true" paginate="false">
                     <field name="changedDate"><default-field title="Date"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
                     <field name="changedByUserId"><default-field title="User">

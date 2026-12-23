@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Pack" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>The screen at the packing table, for one shipment.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackSummary.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackItems.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackPackages.xml"/>
+    <link type="code" file="template/shipment/ShipmentPacking.xml"/>
+    <section id="s5mxj" title="Pack">
+        <element id="euzut" kind="form" label="Pack Shipment">
+            <shows>where it goes, how, its instructions, and whether its payments are authorized</shows>
+            <interaction>the number of a shipment given</interaction>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#ae5zk"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/dashboard.xml#PackShipmentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackSummary.xml#PackShipmentInfo"/>
+        </element>
+        <element id="ejm1k" kind="form" label="Pack Item">
+            <interaction>a product scanned, with its quantity</interaction>
+            <response>it is in the active package, and how much of the shipment is packed is counted</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#ae5zk"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackSummary.xml#PackScanForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackSummary.xml#packShipmentProductScan:any"/>
+        </element>
+        <element id="e8zaw" kind="form" label="Active Package">
+            <interaction>the box and its weight, or Weigh to work the weight out from its contents</interaction>
+            <response>the package is closed, and the next product goes into a new one</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#ae5zk"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackSummary.xml#ClosePackageForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackSummary.xml#ShipmentPackageContentList"/>
+        </element>
+        <element id="e75zn" kind="table" label="Items">
+            <shows>what is left to pack, product by product</shows>
+            <interaction>a product packed from a chosen asset, or a kit by its components</interaction>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#ae5zk"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#a1aib"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackItems.xml#PackItemForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackItems.xml#AddItemToPackageForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackItems.xml#ItemSourceIssuanceList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackItems.xml#ItemAssetIssuanceList"/>
+        </element>
+    </section>
+    <section id="sy03t" title="Complete">
+        <element id="esn19" kind="form" label="Complete Pack">
+            <interaction>if not all is packed, that only what is packed is shipped</interaction>
+            <response>the shipment is packed and its invoice is made; what is missing, such as a weight, is named
+                first</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#ae5zk"/>
+            <link type="designs" ref="mr-mantle:story/BillCustomers#a2zt2"/>
+            <link type="target" ref="outline/ShipShipment"/>
+        </element>
+        <element id="ea34q" kind="table" label="Packages">
+            <shows>each package with its contents, box, label and tracking number</shows>
+            <interaction>Reopen with a reason, while the shipment is not shipped</interaction>
+            <response>what is in the package comes off the shipment, which is picked again and must be packed
+                anew</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#ajvmy"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#afp7k"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackPackages.xml#UpdatePackageForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackPackages.xml#ReopenPackageForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackPackages.xml#ShipmentPackageContentList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackPackages.xml#PrintShipmentLabel"/>
+        </element>
+    </section>
+</screen-outline>

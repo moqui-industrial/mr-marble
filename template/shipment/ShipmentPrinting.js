@@ -1,6 +1,7 @@
 // CC0 1.0 Universal plus Grant of Patent License. See LICENSE.md.
 // Marble's Buy action. A print failure is independent of the completed purchase and of the next package.
 // Keep printer names local. The server sees only the destination kind and a configured network printer id.
+// hemp: mr-marble:outline/ShipShipment
 const {checkedProbe, checkedRows} = ec.resource.script("component://framework/service/org/moqui/ScriptLib.js")
 const files = () => ec.resource.script("component://mr-mantle/service/mantle/shipment/ShipmentLabels.js")
 const check = shipmentId => ec.resource.script("component://mr-marble/template/basic/RecordContent.js").requireParent("shipment", shipmentId)

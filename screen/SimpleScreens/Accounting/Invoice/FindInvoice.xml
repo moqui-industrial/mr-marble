@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/FindInvoices -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
@@ -46,6 +47,7 @@ along with this software (see the LICENSE.md file). If not, see
         Each is given the invoice's lastUpdatedStamp as read here, so the guard is against a change during the action, not
         since the list was shown; finalize and approve post the invoice's total as it is then. Those two take an operation
         key made from the list's render key (operationKey), the invoice and the action (AccountQueues.rowOperationKey). -->
+    <!-- hemp: mr-marble:outline/FindInvoices#eupex -->
     <transition name="actOnSelected">
         <parameter name="selectedInvoiceIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <parameter name="operationKey"/><parameter name="changeReason"/><parameter name="holdReasonEnumId"/><parameter name="holdComment"/>
@@ -247,6 +249,7 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col><row-col lg="4" md="5" style="text-right">
             <!-- one line, the buttons their own height beside the quick filter, which takes the rest of the line -->
             <container id="InvoiceListTools" style="row items-center no-wrap q-gutter-x-sm">
+                <!-- hemp: mr-marble:outline/FindInvoices#etrzh -->
                 <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
                     <field name="quickFilter"><default-field title="Id, ref or party" tooltip="Invoice, their ref or party"><text-line size="24"/></default-field></field>
                     <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
@@ -254,10 +257,12 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
                 <button-menu text="New" icon="sym_o_add">
                     <container-dialog id="EnterBillDialog" button-text="New bill" width="700">
+                        <!-- hemp: mr-marble:outline/FindInvoices#eur59 -->
                         <form-single name="EnterBill" extends="component://mr-marble/template/account/BillEntry.xml#EnterBill"/>
                     </container-dialog>
                     <!-- the supplier's draft bill of a delivered receipt not billed, as Shipment Detail's Draft bill (Dec 11) -->
                     <container-dialog id="BillReceiptDialog" button-text="Bill a receipt" width="700">
+                        <!-- hemp: mr-marble:outline/FindInvoices#eur59 -->
                         <form-single name="BillReceipt" transition="billReceipt" focus-field="shipmentId">
                             <field name="operationKey" from="receiptBillKey"><default-field><hidden/></default-field></field>
                             <field name="shipmentId" from="null"><default-field title="Receipt" tooltip="A delivered receipt of a supplier with stock not yet billed">
@@ -267,6 +272,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                     <container-dialog id="NewPayableDialog" button-text="New Payable">
+                        <!-- hemp: mr-marble:outline/FindInvoices#et1dh -->
                         <form-single name="NewPayableForm" transition="createInvoice">
                             <!-- a form sent again opens the first record (CreateOnce.js) -->
                             <field name="createFormKey" from="ec.user.randomString(24)"><default-field><hidden/></default-field></field>
@@ -304,6 +310,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                     <container-dialog id="NewReceivableDialog" button-text="New Receivable">
+                        <!-- hemp: mr-marble:outline/FindInvoices#et1dh -->
                         <form-single name="NewReceivableForm" transition="createInvoice" extends="NewPayableForm">
                             <field name="fromPartyId"><default-field title="From Organization">
                                 <drop-down><entity-options key="${partyId}" text="PartyNameTemplate">
@@ -321,6 +328,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
                     <container-dialog id="NewCustCreditDialog" button-text="Customer Credit Memo">
                         <label text="A Customer Credit Memo is a Payable Invoice that may be applied to one or more Receivable Invoices" type="p"/>
+                        <!-- hemp: mr-marble:outline/FindInvoices#ezcib -->
                         <form-single name="NewCustCreditForm" transition="createInvoice" extends="NewPayableForm">
                             <field name="fromPartyId"><default-field title="From Customer"/></field>
                             <field name="invoiceTypeEnumId" from="'InvoiceCreditMemo'"><default-field><hidden/></default-field></field>
@@ -328,6 +336,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
                     <container-dialog id="NewSupCreditDialog" button-text="Supplier Credit Memo">
                         <label text="A Supplier Credit Memo is a Receivable Invoice that may be applied to one or more Payable Invoices" type="p"/>
+                        <!-- hemp: mr-marble:outline/FindInvoices#ezcib -->
                         <form-single name="NewSupCreditForm" transition="createInvoice" extends="NewReceivableForm">
                             <field name="toPartyId"><default-field title="To Supplier"/></field>
                             <field name="invoiceTypeEnumId" from="'InvoiceCreditMemo'"><default-field><hidden/></default-field></field>
@@ -335,6 +344,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
 
                     <container-dialog id="ProjectInvoiceDialog" button-text="Project Client Invoice" width="700">
+                        <!-- hemp: mr-marble:outline/FindInvoices#e69oy -->
                         <form-single name="ProjectInvoice" transition="createProjectInvoiceItems">
                             <field name="workEffortId"><default-field title="Project">
                                 <drop-down><dynamic-options transition="getProjectList" server-search="true" min-length="0"/></drop-down>
@@ -357,6 +367,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
 
                     <container-dialog id="ProjectWorkerInvoiceDialog" button-text="Project Worker Invoice" width="700">
+                        <!-- hemp: mr-marble:outline/FindInvoices#e69oy -->
                         <form-single name="ProjectWorkerInvoice" transition="createProjectInvoiceItems">
                             <field name="ratePurposeEnumId"><default-field><hidden default-value="RaprVendor"/></default-field></field>
                             <field name="workEffortId"><default-field title="Project">
@@ -382,6 +393,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
 
                     <container-dialog id="WorkerInvoiceDialog" button-text="Worker Invoice" width="700">
+                        <!-- hemp: mr-marble:outline/FindInvoices#e69oy -->
                         <form-single name="WorkerInvoice" transition="createWorkerInvoiceItems">
                             <field name="ratePurposeEnumId"><default-field><hidden default-value="RaprVendor"/></default-field></field>
                             <field name="vendorPartyId"><default-field title="Employer">
@@ -409,6 +421,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </button-menu>
                 <button-menu text="Reports" icon="sym_o_bar_chart" btn-type="default">
                     <container-dialog id="CustomerStatementDialog" button-text="Customer Statement PDF">
+                        <!-- hemp: mr-marble:outline/Collections#egydi -->
                         <form-single name="CustomerStatementForm" transition="receivableStatement">
                             <field name="fromPartyId"><default-field title="Organization">
                                 <drop-down allow-empty="true"><entity-options key="${partyId}" text="PartyNameTemplate">
@@ -448,6 +461,7 @@ along with this software (see the LICENSE.md file). If not, see
         </widgets></section>
         <label text="Overdue could not check every open invoice for an instalment or its invoice day; narrow the find to see the rest."
                 style="text-warning" condition="overdueIncomplete"/>
+        <!-- hemp: mr-marble:outline/FindInvoices#etrzh -->
         <form-list name="InvoiceList" list="invoiceList" skip-form="true" header-dialog="true" select-columns="true"
                    saved-finds="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true"
                    row-open-field="invoiceId" peek-url="../EditInvoice">
@@ -468,32 +482,32 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="otherPartyId" from="ourPartyId == fromPartyId ? toPartyId : fromPartyId"/>
             </row-actions>
             <row-selection id-field="invoiceId" parameter="selectedInvoiceIds" list-mode="true">
-                <action><form-single name="FinalizeSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindInvoices#eupex --><form-single name="FinalizeSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'finalize'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Finalize"><submit/></default-field></field>
                 </form-single></action>
-                <action><form-single name="SendForApprovalSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindInvoices#eupex --><form-single name="SendForApprovalSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'sendForApproval'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Send for Approval"><submit/></default-field></field>
                 </form-single></action>
-                <action><form-single name="ApproveSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindInvoices#eupex --><form-single name="ApproveSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'approve'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Approve"><submit/></default-field></field>
                 </form-single></action>
                 <!-- the invoice batch (§6.10 B): customer invoices sent (finalized first when a draft) or printed, each its result -->
-                <action><form-single name="SendSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindInvoices#eupex --><form-single name="SendSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'send'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
                     <field name="note"><default-field title="Message" tooltip="In each invoice's email, above the invoice"><text-line size="40"/></default-field></field>
                     <field name="submitButton"><default-field title="Send"><submit confirmation="Send the selected customer invoices to their billing addresses?"/></default-field></field>
                 </form-single></action>
-                <action><form-single name="PrintSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindInvoices#eupex --><form-single name="PrintSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'print'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
@@ -502,6 +516,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- the reason is the confirmation -->
                 <action>
                     <dialog button-text="Hold" title="Hold the Selected Bills"/>
+                    <!-- hemp: mr-marble:outline/FindInvoices#eupex -->
                     <form-single name="HoldSelected" transition="actOnSelected">
                         <field name="selectedAction" from="'hold'"><default-field><hidden/></default-field></field>
                         <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
@@ -514,6 +529,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- the reason is the confirmation -->
                 <action>
                     <dialog button-text="Cancel" title="Cancel the Selected Invoices"/>
+                    <!-- hemp: mr-marble:outline/FindInvoices#eupex -->
                     <form-single name="CancelSelected" transition="actOnSelected">
                         <field name="selectedAction" from="'cancel'"><default-field><hidden/></default-field></field>
                         <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>

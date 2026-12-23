@@ -1,6 +1,7 @@
 // Edit Return's helpers (screen/SimpleScreens/Return; plan/MR-Upgrade.md §6.4): which of Mantle's services a return's writes
 // go through, the operation keys of its writes, and the RMA mail's recipients and senders. The rules are Mantle's: these only
 // choose the service and fill the choices it checks again.
+// hemp: mr-marble:outline/FindReturns mr-marble:outline/ReturnRecord
 const isInternal = partyId =>
     !!partyId && !!ec.entity.find("mantle.party.PartyRole").condition({partyId, roleTypeId: "OrgInternal"}).useCache(true).one()
 

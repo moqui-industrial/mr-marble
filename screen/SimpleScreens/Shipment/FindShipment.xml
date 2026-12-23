@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/FindShipments -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Find Shipments" default-menu-include="false">
 
@@ -22,6 +23,7 @@ along with this software (see the LICENSE.md file). If not, see
         facilities of one owner with up to three lines (STOCK_MOVE, the user's facilities; not to the same facility, not a
         product that is not stocked, a quantity above zero), its operation key the dialog's render; then the transfer's
         Shipment Detail, where its lines are sent, shipped and received -->
+    <!-- hemp: mr-marble:outline/FindShipments#eii4h -->
     <transition name="createTransfer">
         <actions>
             <set field="transferLines" from="[[productId1, quantity1], [productId2, quantity2], [productId3, quantity3]]
@@ -57,6 +59,7 @@ along with this software (see the LICENSE.md file). If not, see
         Receive All of a purchase receipt through receive#ExpectedShipment, deliver#Shipment and cancel#Shipment; a customer
         return is received on its record. Pack is left to the record: Shipment Detail offers it only once items are
         packed, and reduces the others to what was packed. -->
+    <!-- hemp: mr-marble:outline/FindShipments#epfcf -->
     <transition name="actOnSelected">
         <parameter name="selectedShipmentIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <actions><script><![CDATA[
@@ -151,6 +154,7 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col><row-col lg="4" md="5" style="text-right">
             <!-- one line, the buttons their own height beside the quick filter, which takes the rest of the line -->
             <container id="ShipmentListTools" style="row items-center no-wrap q-gutter-x-sm">
+                <!-- hemp: mr-marble:outline/FindShipments#e466b -->
                 <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
                     <field name="quickFilter"><default-field title="Id, order or party" tooltip="Shipment, order, tracking or party"><text-line size="24"/></default-field></field>
                     <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
@@ -158,6 +162,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
                 <button-menu text="New" icon="sym_o_add">
                     <container-dialog id="NewOutgoingShipmentDialog" button-text="New Outgoing Shipment">
+                        <!-- hemp: mr-marble:outline/FindShipments#e9x37 -->
                         <form-single name="NewOutgoingShipment" transition="createShipment">
                             <field name="shipmentTypeEnumId"><default-field title="Type">
                                 <drop-down><list-options list="outgoingTypeOut.enumerationList" key="${enumId}" text="${description}"/></drop-down>
@@ -173,6 +178,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                     <container-dialog id="NewIncomingShipmentDialog" button-text="New Incoming Shipment">
+                        <!-- hemp: mr-marble:outline/FindShipments#e9x37 -->
                         <form-single name="NewIncomingShipment" transition="createShipment">
                             <field name="shipmentTypeEnumId"><default-field title="Type">
                                 <drop-down><list-options list="incomingTypeOut.enumerationList" key="${enumId}" text="${description}"/></drop-down>
@@ -188,6 +194,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                     <container-dialog id="NewTransferShipmentDialog" button-text="New Transfer">
+                        <!-- hemp: mr-marble:outline/FindShipments#eii4h -->
                         <form-single name="NewTransferShipment" transition="createTransfer" focus-field="productId1">
                             <field name="operationKey" from="newTransferKey"><default-field><hidden/></default-field></field>
                             <field name="originFacilityId" from="originFacilityId || defaultFacilityId"><default-field title="From">
@@ -229,6 +236,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- One line a row (MR-Upgrade §5.3): one field a column, by importance (id, direction, status, the other party, the
             dates, the facilities) so 80 terminal columns show the first five; the rest in the column picker. -->
+        <!-- hemp: mr-marble:outline/FindShipments#e466b -->
         <form-list name="ShipmentList" list="shipmentList" skip-form="true" header-dialog="true" select-columns="true"
                 saved-finds="true" show-csv-button="true" row-open-field="shipmentId" peek-url="../ShipmentDetail">
             <entity-find entity-name="mantle.shipment.ShipmentFindView" list="shipmentList" distinct="true" use-clone="true">
@@ -270,23 +278,23 @@ along with this software (see the LICENSE.md file). If not, see
                 </entity-find>
             </row-actions>
             <row-selection id-field="shipmentId" parameter="selectedShipmentIds" list-mode="true">
-                <action><form-single name="ShipSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindShipments#epfcf --><form-single name="ShipSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'ship'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <!-- cannot be undone from the list, and emails the customers: confirmed (the selection bar shows how many) -->
                     <field name="submitButton"><default-field title="Ship"><submit confirmation="Ship each selected shipment? Customers are emailed that it shipped where a shipped email is set up, and a shipment without labels or tracking codes ships without them."/></default-field></field>
                 </form-single></action>
-                <action><form-single name="DeliverSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindShipments#epfcf --><form-single name="DeliverSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'deliver'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Deliver"><submit/></default-field></field>
                 </form-single></action>
-                <action><form-single name="ReceiveSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindShipments#epfcf --><form-single name="ReceiveSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'receive'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Receive All"><submit/></default-field></field>
                 </form-single></action>
-                <action><form-single name="CancelSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindShipments#epfcf --><form-single name="CancelSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'cancel'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Cancel"><submit type="danger"

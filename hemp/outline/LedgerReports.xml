@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Accounting reports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>The list of reports, and those made from the ledger.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports/ReportList.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports/BalanceSheet.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports/IncomeStatement.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports/CashFlowStatement.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports/RetainedEarningsStatement.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports/FinancialRatios.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports/TrialBalance.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports/PartnerLedger.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports/AccountLedger.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports/AccountBalance.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports/PostedAmountSummary.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports/PostedBalanceSummary.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Reports/InvoiceReconciliation.xml"/>
+    <link type="code" file="template/account/LedgerCharts.xml"/>
+    <link type="code" file="template/account/LedgerReports.js"/>
+    <link type="code" file="template/ledger/LedgerReport.js"/>
+    <section id="s1utu" title="Accounting reports">
+        <element id="e2cdr" kind="form" label="Report List">
+            <shows>the reports by subject, and charts of an organization's months</shows>
+            <interaction>organization and periods given</interaction>
+            <response>the report opens</response>
+            <link type="designs" ref="story/ReportOnRecords#ahzjk"/>
+            <link type="designs" ref="story/ReportOnRecords#azb5p"/>
+            <link type="target" ref="outline/SalesAndStockReports"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/ReportList.xml#BalanceSheetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/ReportList.xml#IncomeStatementForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/ReportList.xml#CashFlowStatementForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/ReportList.xml#RetainedEarningsStatementForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/ReportList.xml#FinancialRatiosForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/ReportList.xml#CustomerStatementForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/ReportList.xml#AccountLedgerForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/ReportList.xml#AccountBalanceForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/ReportList.xml#PostedAmountSummaryForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/ReportList.xml#PostedBalanceSummaryForm"/>
+        </element>
+        <element id="ecam7" kind="table" label="Income Statement, Balance Sheet, Cash Flow, Retained Earnings, Financial Ratios">
+            <shows>one or more periods side by side</shows>
+            <interaction>an amount followed</interaction>
+            <response>the account's ledger opens with the entries it is made of</response>
+            <link type="designs" ref="mr-mantle:story/ClosePeriod#ay1uv"/>
+            <link type="designs" ref="mr-mantle:story/ClosePeriod#aq64v"/>
+            <link type="designs" ref="story/ReportOnRecords#ar6kw"/>
+            <link type="designs" ref="framework:story/PrintAndConvert#al4ug"/>
+        </element>
+        <element id="e7zoj" kind="table" label="Trial Balance, Partner Ledger">
+            <shows>debits and credits by account, or by party</shows>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#at94c"/>
+            <link type="designs" ref="mr-mantle:story/ClosePeriod#ayldf"/>
+            <link type="designs" ref="story/ReportOnRecords#azb5p"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/TrialBalance.xml#TrialBalanceOptions"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/TrialBalance.xml#TrialBalanceList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/PartnerLedger.xml#PartnerLedgerOptions"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/PartnerLedger.xml#PartnerLedgerList"/>
+        </element>
+        <element id="e31st" kind="table" label="Account Ledger, Account Balance History">
+            <shows>each entry of an account with the balance after it, or its balance at the end of each period</shows>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#ar854"/>
+            <link type="designs" ref="story/ReportOnRecords#ar6kw"/>
+            <link type="target" ref="outline/JournalEntries"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/AccountLedger.xml#AccountLedger"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/AccountBalance.xml#AccountBalanceHistory"/>
+        </element>
+        <element id="e755a" kind="table" label="Posted Amount Summary, Posted Balance Summary">
+            <shows>what was posted by account and period, to be taken out as a file</shows>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#at94c"/>
+            <link type="designs" ref="framework:story/PrintAndConvert#al4ug"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/PostedAmountSummary.xml#ResultListForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/PostedBalanceSummary.xml#ResultList"/>
+        </element>
+        <element id="ep6sh" kind="table" label="Invoice Reconciliation">
+            <shows>invoices and payments of a period beside what they posted to the ledger, and each one where the
+                two differ</shows>
+            <link type="designs" ref="mr-mantle:story/ClosePeriod#ayldf"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/InvoiceReconciliation.xml#ReportOptions"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Reports/InvoiceReconciliation.xml#CheckRows"/>
+        </element>
+    </section>
+</screen-outline>
