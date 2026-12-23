@@ -2,6 +2,8 @@
 // transition posts and records, no render (Find Project's columns are checked on WorkProjects' one html render):
 // - Edit Request's Resolve needs a resolution and a note, and completes the request with the note on its conversation; Convert to
 //   project makes the project, the request its own and In Progress, for one who manages projects, refused to one who does not;
+// - an organization's purchase request on Marble's pages is Purchasing's: its requester adds and changes a line and adds a party,
+//   which another user of the organization may not;
 // - a Work user's day: Rates' Which rate finds a project's client rate before a rate of no project and says why; Find Project's
 //   selected Hold holds the project they manage; Task Summary's Labels make and add a label of the task's organization, Repeat
 //   sets the task's rule, Related adds a dependency with its lag; My Account's Update of a contractor's expense invoice saves its
@@ -391,5 +393,41 @@ feature("a rate of no project is of the user's organization, listed for them and
         shown.length == 1 && shown[0].canChange == true
         changed.errors == ""
         Number(String(after.rateAmount)) == 90
+    }
+})
+
+feature("a purchase request's lines and parties are its requester's on the request pages, and not another's of the organization", {
+    when() {
+        const requestId = "SPEC_WT_PUR"
+        sys(() => make("mantle.request.Request", {
+            requestId,
+            organizationPartyId: ORG,
+            requestTypeEnumId: "RqtPurchase",
+            statusId: "ReqDraft",
+            requestName: "Wt spec chairs",
+            filedByPartyId: WORK
+        }))
+        const page = "apps/marble/Request/"
+        const line = () => one("mantle.request.RequestItem", {requestId})
+        const requester = asUser(WORK, () => {
+            const added = act(page + "EditRequestItems/addRequestItem", {requestId, description: "Chairs", quantity: "2", maximumAmount: "80"})
+            const changed = act(page + "EditRequestItems/updateRequestItem", {
+                requestId, requestItemSeqId: line().requestItemSeqId, description: "Chairs", quantity: "3", maximumAmount: "80"})
+            const party = act(page + "EditRequest/addParty", {requestId, partyId: CLIENT, roleTypeId: "Customer"})
+            return [added, changed, party].map(out => out.errors)
+        })
+        const other = asUser(TRIAGE, () => [
+            act(page + "EditRequestItems/addRequestItem", {requestId, description: "Desk", quantity: "1"}),
+            act(page + "EditRequest/assignToMe", {requestId})
+        ].map(out => out.errors))
+        return {requester, other, line: line(), lines: count("mantle.request.RequestItem", {requestId}),
+            customers: count("mantle.request.RequestParty", {requestId, partyId: CLIENT, roleTypeId: "Customer"}),
+            assignees: count("mantle.request.RequestParty", {requestId, roleTypeId: "Assignee"})}
+    },
+    then({requester, other, line, lines, customers, assignees}) {
+        requester == ["", "", ""]
+        lines == 1 && toDecimal(line.quantity).toNumber() == 3 && line.statusId == "ReqDraft"
+        customers == 1
+        other.every(errors => errors.includes("PERMISSION_DENIED")) && assignees == 0
     }
 })

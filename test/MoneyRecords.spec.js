@@ -300,6 +300,10 @@ feature("Edit Payment and Bulk Checks change a payment's status through Mantle's
         })
         const messages = Array.from(ec.message.messages || []).join(" | ")
         ec.message.clearAll()
+        // off its invoice, so that Deliver and then Apply take it
+        const takenOff = render(payUser, "Payment/EditPayment/takeOffInvoice", {paymentId: check})
+        const forInvoiceId = settle().lib.one("mantle.account.payment.Payment", {paymentId: check}).forInvoiceId
+        ec.message.clearAll()
         // a posted payment with the invoice it was made for
         const paid = settle().invoice(f, "60")
         const posted = settle().payment(f, "60", "receivable", {forInvoiceId: paid})
@@ -317,16 +321,19 @@ feature("Edit Payment and Bulk Checks change a payment's status through Mantle's
             proposed: statusOf(proposed),
             delivered,
             messages,
+            takenOff,
+            forInvoiceId,
             check: statusOf(check),
             withInvoices,
             posted: statusOf(posted),
             paid: invoiceRow(paid).statusId
         }
     },
-    then({stale, cancelled, proposed, delivered, messages, check, withInvoices, posted, paid}) {
+    then({stale, cancelled, proposed, delivered, messages, takenOff, forInvoiceId, check, withInvoices, posted, paid}) {
         stale.errors.includes("STALE_REVISION")
         cancelled.errors == "" && proposed == "PmntCancelled"
         check == "PmntPromised" && (messages + delivered.errors).includes("not delivered")
+        takenOff.errors == "" && forInvoiceId == null
         withInvoices.errors == "" && posted == "PmntVoid" && paid == "InvoiceCancelled"
     }
 })
@@ -452,6 +459,70 @@ feature("an issued invoice's line is changed by the organization's clerk and ref
     then({other, own, after}) {
         other.errors.includes("ORGANIZATION_DENIED")
         own.errors == "" && after.description == "Renamed by the clerk"
+    }
+})
+
+feature("Budget Details divides a draft's line: the rows given a quantity are added, one is changed and one removed", {
+    when() {
+        const {invoiceId} = settle().base.draft(f)
+        const line = settle().lib.rows("mantle.account.invoice.InvoiceItem", {invoiceId})[0]
+        const facilities = ["A", "B", "C"].map(letter => "SPEC_MNY_SPLIT_" + letter)
+        for (const facilityId of facilities)
+            settle().call("create#mantle.facility.Facility", {facilityId, facilityName: facilityId, ownerPartyId: f.org})
+        const parts = () => settle().lib.rows("mantle.account.invoice.InvoiceItemDetail", {invoiceId})
+        const partOf = facilityId => parts().find(part => part.facilityId == facilityId)
+        const side = {invoiceId, organizationPartyId: f.org}
+        // the facility list's multi form: its last row is left empty
+        const rows = Object.assign({_isMulti: "true"}, side)
+        facilities.forEach((facilityId, i) =>
+            Object.assign(rows, {
+                ["invoiceItemSeqId_" + i]: line.invoiceItemSeqId,
+                ["createNoQuantity_" + i]: "false",
+                ["facilityId_" + i]: facilityId,
+                ["quantity_" + i]: ["0.5", "0.25", ""][i]
+            })
+        )
+        const page = "Invoice/EditInvoiceItemDetails/"
+        const added = render(arUser, page + "createInvoiceItemDetail", rows).errors
+        const addedIds = parts().map(part => part.facilityId).sort()
+        const changed = render(arUser, page + "updateInvoiceItemDetail", Object.assign({_isMulti: "true",
+            invoiceItemDetailId_0: partOf(facilities[0]).invoiceItemDetailId, quantity_0: "0.75"}, side)).errors
+        const shown = render(arUser, "Invoice/EditInvoiceItemDetails", side, "get", "html")
+        // the lines' other two pages (Shipments lists product lines), with the share of each line's quantity as this one has it
+        settle().call("mantle.account.InvoiceServices.create#InvoiceItem",
+            {invoiceId, itemTypeEnumId: "ItemProduct", quantity: "2", amount: "5", description: "Spec goods"})
+        const others = ["Orders", "Shipments"].map(name => render(arUser, "Invoice/EditInvoiceItem" + name, side, "get", "html"))
+        const removed = render(arUser, page + "deleteInvoiceItemDetail",
+            Object.assign({invoiceItemDetailId: partOf(facilities[1]).invoiceItemDetailId}, side)).errors
+        return {facilities, added, addedIds, changed, shown, others, removed, left: parts()}
+    },
+    then({facilities, added, addedIds, changed, shown, others, removed, left}) {
+        shown.errors == "" && !shown.output.includes("Error rendering")
+        ["Add Detail", "Update Details", "Remove budget detail?", facilities[0]].every(text => shown.output.includes(text))
+        others[0].output.includes("Apply Invoice to Order") && others[1].output.includes("Apply Invoice to Shipment")
+        others.every(page => page.errors == "" && page.output.includes("Spec goods") && !page.output.includes("Error rendering"))
+        added == "" && changed == "" && removed == ""
+        addedIds.join() == facilities.slice(0, 2).join()
+        left.length == 1 && left[0].facilityId == facilities[0] && toDecimal(left[0].quantity).toNumber() == 0.75
+    }
+})
+
+feature("a stored-value account's page adds an adjustment and lists the account's movements", {
+    when() {
+        const {finAccountId} = settle().call("mantle.account.FinancialAccountServices.create#FinancialAccount", {
+            finAccountTypeId: "CustomerCredit",
+            finAccountName: "Spec store credit",
+            organizationPartyId: f.org,
+            ownerPartyId: f.customer,
+            currencyUomId: "USD"
+        })
+        const page = "FinancialAccount/FinancialAccountTrans"
+        const added = render(payUser, page + "/adjustFinancialAccount", {finAccountId, amount: "25", comments: "Goodwill for a late order"})
+        return {added, shown: render(payUser, page, {finAccountId}, "get", "html")}
+    },
+    then({added, shown}) {
+        added.errors == "" && shown.errors == ""
+        ["Add Adjustment", "Goodwill for a late order"].every(text => shown.output.includes(text))
     }
 })
 
