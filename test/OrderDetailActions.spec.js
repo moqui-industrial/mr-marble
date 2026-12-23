@@ -125,6 +125,15 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
         const held = one("mantle.order.OrderHeader", {orderId: ORDER}).statusId
         // a note of the user's, so the render has its Edit Note and Delete Note
         post(base + "createNote", {orderId: ORDER, noteText: "ODASPEC note"})
+        // the Audit dialog has the changes of the custom fields the user sees: specOdaShut is for the members of no group
+        sys(() => {
+            for (const [fieldKey, limitToGroups] of [["specOdaOpen", "N"], ["specOdaShut", "Y"]]) {
+                ec.entity.makeValue("moqui.entity.CustomField").setAll({customFieldId: "SPEC_" + fieldKey, entityName: "mantle.order.OrderHeader", fieldKey,
+                    label: fieldKey, fieldTypeEnumId: "CftText", limitToGroups}).create()
+            }
+            ec.entity.find("mantle.order.OrderHeader").condition("orderId", ORDER).one()
+                .set("customFields", {specOdaOpen: "ODASPEC for all", specOdaShut: "ODASPEC for few"}).update()
+        })
         // the record's html render while held: band, keys, the open hold, the lines' price source, the entry row (not while placed)
         const render = ec.screen
             .makeTest()
@@ -193,6 +202,7 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
         page.status == 200 && page.errors == "" && !/Error rendering|Exception in render/.test(page.output)
         page.output.includes("SO " + ORDER + " · ")
         page.output.includes("Holds (1)") && page.output.includes("ODASPEC customer asked to wait")
+        page.output.includes("ODASPEC for all") && !page.output.includes("ODASPEC for few")
         page.output.includes('accesskey="p"') &&
             page.output.includes('id="HoldOrderDialog-button"') &&
             page.output.includes('id="ReleaseHoldDialog-button"')
