@@ -50,6 +50,10 @@ along with this software (see the LICENSE.md file). If not, see
                             condition="childCe.communicationEventTypeId == 'Comment' &amp;&amp; childCe.fromPartyId == ec.user.userAccount.partyId">
                         <parameter name="workEffortId" from="workEffortId"/>
                         <parameter name="communicationEventId" from="childCe.communicationEventId"/></dynamic-dialog>
+                    <link text="Delete" url="deleteComment" parameter-map="{workEffortId:workEffortId, communicationEventId:childCe.communicationEventId}"
+                            condition="childCe.communicationEventTypeId == 'Comment' &amp;&amp;
+                                (childCe.fromPartyId == ec.user.userAccount.partyId || ec.user.hasPermission('RECORD_NOTE_ADMIN'))"
+                            confirmation="Delete comment ${childCe.subject}?"/>
 
                     <label text="${commentBodyHtml}" type="div" encode="false" condition="commentBodyHtml != null"/>
                     <label text="${childCe.body}" type="pre" condition="commentBodyHtml == null"/>
