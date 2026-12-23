@@ -1079,6 +1079,19 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 assetId: "SPEC_SR_EQ1",
                 end: "true"
             })
+            // a planned product of the legacy run: added, its quantity changed, ended (update#WorkEffortProduct)
+            const planOf = () => rows("mantle.work.effort.WorkEffortProduct", {workEffortId: run.workEffortId, productId: RM})[0]
+            const planned = post("Manufacturing/Run/RunProducts/addRunProduct", {
+                workEffortId: run.workEffortId,
+                productId: RM,
+                typeEnumId: "WeptConsume",
+                estimatedQuantity: "3"
+            })
+            const planKey = {workEffortId: run.workEffortId, productId: RM, workEffortProductId: planOf()?.workEffortProductId}
+            const replanned = post("Manufacturing/Run/RunProducts/updateRunProduct", {...planKey, estimatedQuantity: "4"})
+            const plan = planOf()
+            const planEnded = post("Manufacturing/Run/RunProducts/updateRunProduct", {...planKey, endLine: "Y"})
+            const planLines = {errors: planned + replanned + planEnded, plan, ended: planOf()}
             const started = post("Manufacturing/Run/EditRun/transitionRun", {
                 workEffortId: run.workEffortId,
                 operationKey: "spec-sr-legacy-start",
@@ -1126,6 +1139,7 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 })
             }))
             return {
+                planLines,
                 created,
                 run,
                 assigned,
@@ -1149,6 +1163,7 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
         })
     },
     then({
+        planLines,
         created,
         run,
         assigned,
@@ -1170,6 +1185,9 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
         parties
     }) {
         created == "" && run?.ownerPartyId == null && !run?.productBomId
+        planLines.errors == ""
+        Number(String(planLines.plan.estimatedQuantity)) == 4 && planLines.plan.thruDate == null
+        planLines.ended.workEffortProductId == planLines.plan.workEffortProductId && planLines.ended.thruDate != null
         assigned == "" && person == ""
         stale.includes("REVISION_CHANGED")
         released == ""
