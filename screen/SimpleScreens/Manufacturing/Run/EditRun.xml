@@ -51,7 +51,9 @@ along with this software (see the LICENSE.md file). If not, see
                     facilityId:ec.web.parameters.facilityId, ownerPartyId:ec.web.parameters.ownerPartyId,
                     productBomId:ec.web.parameters.productBomId}"/>
     </actions><default-response url="."/><error-response url="."/></transition>
-    <transition name="cloneWorkEffort"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"/>
+    <!-- a copy of this run, its dates cleared -->
+    <transition name="cloneWorkEffort"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"
+            in-map="{baseWorkEffortId:workEffortId, clearDates:true, copyAssetAssign:true}"/>
         <default-response url="."/></transition>
 
     <transition name="createNote"><service-call name="mantle.party.CommunicationServices.log#RecordNote"
@@ -173,7 +175,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
             </container>
             <container-row><row-col lg="5">
-                <link url="cloneWorkEffort" text="Clone Run" parameter-map="{baseWorkEffortId:workEffortId, clearDates:true, copyAssetAssign:true}"/>
+                <link url="cloneWorkEffort" text="Clone Run" parameter-map="{workEffortId:workEffortId}"/>
                 <link url="RunPickDocument.pdf" text="Run Pick PDF"/>
 
                 <!-- hemp: mr-marble:outline/ProductionOrders#eqrde -->

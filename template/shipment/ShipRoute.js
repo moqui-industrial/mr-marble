@@ -11,9 +11,10 @@ const SERVICES = {
     plain: "mantle.shipment.ShipmentServices.ship#Shipment"
 }
 
-// "outgoing", "supplierReturn" or "plain" for a shipment (null: plain, which says it is not found)
+// "outgoing", "supplierReturn" or "plain" for a shipment the user sees; null for one not found, which is not shipped
 function route(shipment) {
-    if (!shipment || PLAIN.includes(shipment.shipmentTypeEnumId)) return "plain"
+    if (!shipment) return null
+    if (PLAIN.includes(shipment.shipmentTypeEnumId)) return "plain"
     return shipment.shipmentTypeEnumId === "ShpTpPurchaseReturn" ? "supplierReturn" : "outgoing"
 }
 

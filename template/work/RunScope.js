@@ -22,12 +22,11 @@ function condition() {
     return cf.makeCondition([ownedRun, ownerlessRun], "or")
 }
 
-// Refuses, as not found, a production run outside the user's organizations
+// Refuses, as not found, what is not a production run (a task, an event, a project) and a run outside the user's organizations
 function requireRun(workEffortId) {
-    const run = ec.entity.find(WORK).condition("workEffortId", workEffortId).selectField("purposeEnumId").one()
-    if (run?.purposeEnumId !== "WepProductionRun") return
+    const run = ec.entity.find(WORK).condition({workEffortId, purposeEnumId: "WepProductionRun"})
     const own = condition()
-    if (own && !ec.entity.find(WORK).condition("workEffortId", workEffortId).condition(own).count())
+    if (!(own ? run.condition(own) : run).count())
         throw Object.assign(new Error("Production run not found"), {moquiErrorKind: "NotFound"})
 }
 

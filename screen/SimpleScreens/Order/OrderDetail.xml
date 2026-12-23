@@ -155,13 +155,15 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
-    <transition name="invoiceOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.account.InvoiceServices.create#EntireOrderPartInvoice', context)</script></actions>
+    <transition name="invoiceOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.account.InvoiceServices.create#EntireOrderPartInvoice',
+            {orderId:orderId, orderPartSeqId:orderPartSeqId})</script></actions>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
     <transition name="shipOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.shipment.ShipmentServices.create#OrderPartShipment', context)</script></actions>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
-    <transition name="addOrderPartToShipment"><service-call name="mantle.shipment.ShipmentServices.add#OrderPartToShipment"/>
+    <transition name="addOrderPartToShipment"><service-call name="mantle.shipment.ShipmentServices.add#OrderPartToShipment"
+            in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, shipmentId:shipmentId}"/>
         <default-response url="."/></transition>
     <!-- Receive a purchase order part (the receiving batch's Shipment/ReceivePurchase: the part's receipt, opened on Shipment
         Detail) -->
@@ -636,10 +638,13 @@ along with this software (see the LICENSE.md file). If not, see
                     <set field="makePartSeqId" from="makePartInfo.orderPart.orderPartSeqId"/>
                     <set field="makePartText" from="orderPartInfoList.length &gt; 1 ? ' ' + makePartSeqId : ''"/>
                     <set field="makePartAct" from="!!orderAccess.byPart[makePartSeqId]?.act"/>
+                    <!-- a purchase is billed once its order is approved -->
+                    <set field="makePartInvoice" from="!!orderAccess.byPart[makePartSeqId]?.invoice &amp;&amp; (orderAccess.byPart[makePartSeqId].side != 'purchase' ||
+                        ['OrderApproved', 'OrderSent', 'OrderProcessing', 'OrderCompleted'].includes(orderStatusId))"/>
                 </actions><widgets>
                     <link url="invoiceOrderPart" text="Invoice${makePartText}" link-type="hidden-form" shortcut="i"
                             parameter-map="{orderPartSeqId:makePartSeqId}"
-                            condition="makePartAct &amp;&amp; !isQuote &amp;&amp; !toDecimal(quantityNotBilledByPart[makePartSeqId] ?? 0).isZero() &amp;&amp; !orderRecurrence?.recurCronExpression"/>
+                            condition="makePartInvoice &amp;&amp; !isQuote &amp;&amp; !toDecimal(quantityNotBilledByPart[makePartSeqId] ?? 0).isZero() &amp;&amp; !orderRecurrence?.recurCronExpression"/>
                     <link url="shipOrderPart" text="Shipment${makePartText}" link-type="hidden-form" shortcut="d"
                             parameter-map="{orderPartSeqId:makePartSeqId}"
                             condition="makePartAct &amp;&amp; toDecimal(quantityNotShippedByPart[makePartSeqId] ?? 0).compare(0) &gt; 0 &amp;&amp; !orderRecurrence?.recurCronExpression &amp;&amp; ['OrderApproved', 'OrderSent'].includes(orderStatusId)"/>
@@ -886,7 +891,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- if address set on OrderPart that isn't in list yet, add it (could be expired, etc) -->
             <if condition="customerPartyId &amp;&amp; orderPart.postalContactMechId &amp;&amp; !shippingPostalAddressList.some(it => it.postalContactMechId == orderPart.postalContactMechId)">
                 <service-call name="mantle.party.ContactServices.get#PartyContactInfo" out-map="curPaInfo"
-                        in-map="{partyId:customerPartyId, postalContactMechId:orderPart.postalContactMechId}"/>
+                        in-map="{partyId:customerPartyId, postalContactMechId:orderPart.postalContactMechId, orderId:orderId}"/>
                 <script>shippingPostalAddressList.unshift(curPaInfo)</script>
             </if>
             <!-- trim duplicates and replaced/valid from shippingPostalAddressList -->
@@ -1170,7 +1175,12 @@ along with this software (see the LICENSE.md file). If not, see
                 </row-col>
                 <row-col lg="7">
                     <!-- Payment Information -->
-                    <section name="PaymentInfoSection"><widgets>
+                    <section name="PaymentInfoSection"><actions>
+                        <!-- a card of the customer's (Mantle's PaymentMethodAccess.js), as the dialog's service asks -->
+                        <set field="mayAddCard" from="orderPartInfo.partEditable &amp;&amp;
+                                ec.resource.script('component://mr-mantle/service/mantle/account/PaymentMethodAccess.js').mayChange(
+                                    customerPartyId, {paymentMethodTypeEnumId:'PmtCreditCard'})"/>
+                    </actions><widgets>
                         <container-box id="PartPaymentBox"><box-header title="Payment Information"/><box-toolbar>
                             <container-dialog id="AddPaymentInfo" button-text="Add Payment" condition="orderPartInfo.partEditable">
                                 <!-- hemp: mr-marble:outline/OrderTerms#eq2us -->
@@ -1226,7 +1236,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 </form-single>
                             </container-dialog>
                             <dynamic-dialog id="AddCreditCardDialog" button-text="New Credit Card"
-                                    transition="UpdatePaymentMethodInfo" width="800" condition="orderPartInfo.partEditable"
+                                    transition="UpdatePaymentMethodInfo" width="800" condition="mayAddCard"
                                     parameter-map="{partyId:customerPartyId, paymentMethodTypeEnumId:'PmtCreditCard', orderId:orderId}"/>
                         </box-toolbar><box-body>
                             <label text="OrderDetailPartPaymentIncomplete"
