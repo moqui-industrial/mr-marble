@@ -20,9 +20,11 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <set field="outList" from="[]"/>
 
-            <!-- the projects the user sees (get#VisibleProjectInfo) -->
+            <!-- the projects to bill: those the user sees (get#VisibleProjectInfo) and those of an organization the user bills for
+                (TimeBillingAccess.js) -->
             <service-call name="mantle.work.ProjectServices.get#VisibleProjectInfo" out-map="projectInfo"/>
-            <set field="visibleIds" from="projectInfo.allProjects ? null : ['_NA_'].concat(Array.from(projectInfo.visibleProjectIds || []))"/>
+            <set field="visibleIds" from="projectInfo.allProjects ? null : ['_NA_'].concat(Array.from(projectInfo.visibleProjectIds || []),
+                    ec.resource.script('component://mr-mantle/service/mantle/account/TimeBillingAccess.js').billedProjectIds())"/>
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="workEffort">
                 <field-map field-name="workEffortId" from="term"/></entity-find-one>
             <if condition="workEffort != null &amp;&amp; (!visibleIds || visibleIds.includes(workEffort.workEffortId))">
