@@ -122,7 +122,7 @@ along with this software (see the LICENSE.md file). If not, see
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('close', context)</script>
     </actions><default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderLines#eef78 -->
-    <transition name="cancelOrderItem"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.cancel#OrderItem', context)</script></actions>
+    <transition name="cancelOrderItem"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.cancel#OrderItem', {orderId:orderId, orderItemSeqId:orderItemSeqId})</script></actions>
         <default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
@@ -159,7 +159,7 @@ along with this software (see the LICENSE.md file). If not, see
             {orderId:orderId, orderPartSeqId:orderPartSeqId})</script></actions>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
-    <transition name="shipOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.shipment.ShipmentServices.create#OrderPartShipment', context)</script></actions>
+    <transition name="shipOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.shipment.ShipmentServices.create#OrderPartShipment', {orderId:orderId, orderPartSeqId:orderPartSeqId})</script></actions>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
     <transition name="addOrderPartToShipment"><service-call name="mantle.shipment.ShipmentServices.add#OrderPartToShipment"
@@ -178,9 +178,11 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateNote"><service-call name="mantle.order.OrderServices.update#OrderNote"/><default-response url="."/></transition>
     <transition name="deleteNote"><service-call name="mantle.order.OrderServices.delete#OrderNote"/><default-response url="."/></transition>
 
-    <transition name="createContent"><service-call name="mantle.order.OrderServices.create#OrderContent"/>
+    <transition name="createContent"><service-call name="mantle.order.OrderServices.create#OrderContent"
+            in-map="{orderId:orderId, contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
-    <transition name="updateContent"><service-call name="mantle.order.OrderServices.update#OrderContent"/>
+    <transition name="updateContent"><service-call name="mantle.order.OrderServices.update#OrderContent"
+            in-map="{orderContentId:orderContentId, contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
         <parameter name="orderId" required="true"/><parameter name="orderContentId" required="true"/>
@@ -216,7 +218,9 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updatePayment"><service-call name="mantle.account.PaymentServices.update#Payment"/>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderTerms#ecuik -->
-    <transition name="gatewayAuthorize"><service-call name="mantle.account.PaymentServices.authorize#SinglePayment"/>
+    <transition name="gatewayAuthorize"><service-call name="mantle.account.PaymentServices.authorize#SinglePayment"
+            in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId || null, direction:direction || null,
+                cardSecurityCode:cardSecurityCode || null}"/>
         <default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/OrderLines#ebof4 -->
@@ -281,7 +285,8 @@ along with this software (see the LICENSE.md file). If not, see
     </actions><default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/OrderLines#ey8c6 -->
-    <transition name="removeOrderItemReservations"><service-call name="mantle.product.AssetServices.remove#OrderItemReservations"/>
+    <transition name="removeOrderItemReservations"><service-call name="mantle.product.AssetServices.remove#OrderItemReservations"
+            in-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
         <default-response url="."/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
