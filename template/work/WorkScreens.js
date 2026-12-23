@@ -198,6 +198,13 @@ function commentHtml(commEvent) {
     if (!/html/i.test(type) && (type || !HTML_TAGS.test(String(body)))) return null
     return String(StringUtilities.cleanChatHtml(String(body)) || "").replace(/\{/g, "&#123;")
 }
+// What the user may do with a task's comment, as update#TaskComment and delete#TaskComment have it: its author edits it, and its
+// author or a user with RECORD_NOTE_ADMIN deletes one that has no replies. A message among the comments stays as it is.
+function commentMay(commEvent, replies) {
+    if (commEvent?.communicationEventTypeId !== "Comment") return {edit: false, delete: false}
+    const own = ec.resource.script("component://mr-mantle/service/mantle/record/RecordNotes.js").author(commEvent)
+    return {edit: own, delete: !replies?.length && (own || ec.user.hasPermission("RECORD_NOTE_ADMIN"))}
+}
 
 ;({
     visible,
@@ -213,5 +220,6 @@ function commentHtml(commEvent) {
     day,
     thisWeek,
     formKey,
-    commentHtml
+    commentHtml,
+    commentMay
 })

@@ -57,8 +57,9 @@ feature("render My Account screen (#screenPath, #containsTextList)", {
         { screenPath: "User/ContactInfo", containsTextList: ['Email Addresses', 'Phone Numbers'] },
         { screenPath: "User/Account", containsTextList: ['worker@test.com', 'Worker', 'Change Password'] },
 
-        { screenPath: "Expense/FindExpenseInvoice", containsTextList: ['Test Vendor', 'Billed Through'] },
-        { screenPath: "Expense/EditExpenseInvoice?invoiceId=55900", containsTextList: ['Test Worker', 'Billed Through', '1009.12'] },
+        // the invoice's own status; approval, payment and billing through are in the organization's books only
+        { screenPath: "Expense/FindExpenseInvoice", containsTextList: ['Test Vendor', 'Received'] },
+        { screenPath: "Expense/EditExpenseInvoice?invoiceId=55900", containsTextList: ['Test Worker', 'Received', '1009.12'] },
         { screenPath: "Expense/EditExpenseInvoiceItems?invoiceId=55900", containsTextList: ['Travel Air', 'United SFO-LAX', 'Time Entry', '240.00'] },
     ],
     expect({ screenPath, containsTextList }) {

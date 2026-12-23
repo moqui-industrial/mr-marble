@@ -485,6 +485,48 @@ feature("a confidential issue's task is not in My Tasks or Task Detail for a non
     }
 })
 
+// My Account shows its own records whatever the user's rights, so what it may read is no measure of what they may know
+feature("a task of one's own that cannot be completed yet names none of the work that holds it open", {
+    when() {
+        const task = "SPEC_MAR_OWN_TASK"
+        sys(() => {
+            const work = (workEffortId, workEffortName, more) =>
+                make("mantle.work.effort.WorkEffort", {
+                    workEffortId,
+                    workEffortTypeEnumId: "WetTask",
+                    workEffortName,
+                    statusId: "WeInProgress",
+                    ownerPartyId: OTHER,
+                    ...more
+                })
+            work(task, "Spec own task", {})
+            work("SPEC_MAR_HOLD_1", "Spec hidden part", {parentWorkEffortId: task, visibilityEnumId: "WevRestricted"})
+            work("SPEC_MAR_HOLD_2", "Spec hidden blocker", {visibilityEnumId: "WevRestricted"})
+            call("create#mantle.work.effort.WorkEffortAssoc", {
+                workEffortId: task,
+                toWorkEffortId: "SPEC_MAR_HOLD_2",
+                workEffortAssocTypeEnumId: "WeatDependsOn"
+            })
+            make("mantle.work.effort.WorkEffortParty", {
+                workEffortId: task,
+                partyId: ME,
+                roleTypeId: "Assignee",
+                statusId: "WeptAssigned",
+                fromDate: 0
+            })
+        })
+        signIn(ME.toLowerCase())
+        const done = request("apps/my/User/Task/TaskDetail/setTaskStatus", {workEffortId: task, statusId: "WeComplete"}, "post")
+        signIn("john.doe")
+        return {done, statusId: one("mantle.work.effort.WorkEffort", {workEffortId: task}).statusId}
+    },
+    then({done, statusId}) {
+        done.errors.includes("It cannot be completed yet: other work on it is still open")
+        !/SPEC_MAR_HOLD|hidden|\d you may not see/.test(done.errors)
+        statusId == "WeInProgress"
+    }
+})
+
 // My Requests is its own list (it extended Find Request's, whose selection forms are not on the screen, and failed): the
 // user's own requests, no other party's, and never a confidential HR case, even one the user is a party to (SEC-DAT-98)
 feature("My Requests lists the user's own requests and no HR case", {

@@ -211,7 +211,7 @@ feature(
 )
 
 feature(
-    "Find Task's selected status goes through set#TaskStatus: done for the Work user who manages the project, refused for the other organization's",
+    "Find Task's selected status goes through set#TaskStatus: done for the Work user who manages the project, refused for the other organization's; its assignee, who has Marble's tasks alone, is told of a change",
     {
         when() {
             const outsider = asUser(OUTSIDER, () =>
@@ -229,13 +229,26 @@ feature(
                     statusId: "WeInProgress"
                 })
             )
-            return {outsider, afterOutsider, work, task: one("mantle.work.effort.WorkEffort", "workEffortId", TASK)}
+            make("mantle.work.effort.WorkEffortParty", {workEffortId: TASK, partyId: WORK, roleTypeId: "Assignee", statusId: "WeptAssigned"})
+            const due = act("apps/marble/Task/TaskSummary/setDue", {workEffortId: TASK, estimatedCompletionDate: "2031-05-06"})
+            if (!ec.factory.waitWorkerPoolEmpty(50)) throw new Error("The notices were not sent")
+            const notices = sys(() =>
+                Array.from(
+                    ec.entity
+                        .find("moqui.security.user.NotificationMessageByUser")
+                        .condition({userId: WORK, topic: "WorkItemChanged"})
+                        .list()
+                ).map(row => JSON.parse(row.messageJson))
+            )
+            return {outsider, afterOutsider, work, due, notices, task: one("mantle.work.effort.WorkEffort", "workEffortId", TASK)}
         },
-        then({outsider, afterOutsider, work, task}) {
+        then({outsider, afterOutsider, work, due, notices, task}) {
             outsider.messages.some(message => message.startsWith(`Task ${TASK} not changed`))
             afterOutsider == "WeInPlanning"
             work.messages.includes(`Task ${TASK} changed`)
             task.statusId == "WeInProgress"
+            due.errors == ""
+            notices.map(row => [row.workEffortId, row.changeList.map(change => change.label).join()]) == [[TASK, "Due"]]
         }
     }
 )
@@ -434,6 +447,64 @@ feature("Party Time lists a person's time through find#TimeEntries with its head
         !page.includes("Wp spec hour of no client")
     }
 })
+
+feature(
+    "Task Summary offers Edit and Delete of a comment and of a reply to those who may; a task with a < in its description becomes a request",
+    {
+        when() {
+            const COMM = "mantle.party.communication.CommunicationEvent"
+            const comment = (body, parentCommEventId) =>
+                parentCommEventId
+                    ? act("apps/marble/Task/TaskSummary/TaskCommentReply/replyComment", {workEffortId: TASK, body, parentCommEventId})
+                    : act("apps/marble/Task/TaskSummary/addComment", {workEffortId: TASK, body})
+            const idOf = body => sys(() => ec.entity.find(COMM).condition("body", body).one()).communicationEventId
+            comment("Wp john alone")
+            comment("Wp john answered")
+            asUser(WORK, () => {
+                comment("Wp work alone")
+                comment("Wp work reply", idOf("Wp john answered"))
+            })
+            comment("Wp john reply", idOf("Wp work reply"))
+            comment("Wp john last", idOf("Wp work alone"))
+            asUser(WORK, () => comment("Wp work last", idOf("Wp john alone")))
+            const bodies = ["john alone", "john answered", "work alone", "work reply", "john reply", "john last", "work last"]
+            const ids = Object.fromEntries(bodies.map(name => [name, idOf("Wp " + name)]))
+            const screens = ec.resource.script("component://mr-marble/template/work/WorkScreens.js")
+            const row = name => one(COMM, "communicationEventId", ids[name])
+            // John, who administers notes: another's comment without replies, and none with them
+            const admin = [screens.commentMay(row("work last"), []), screens.commentMay(row("work reply"), [row("john reply")])]
+            const page = asUser(WORK, () => {
+                const out = ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .render("apps/marble/Task/TaskSummary", {workEffortId: TASK, lastStandalone: "true"}, null)
+                return {errors: Array.from(out.errorMessages || []).join(" | "), text: String(out.output || "")}
+            })
+            const offered = part =>
+                bodies.filter(name => page.text.split(part).slice(1).some(text => text.slice(0, 400).includes(ids[name])))
+            sys(() =>
+                ec.service
+                    .sync()
+                    .name("update#mantle.work.effort.WorkEffort")
+                    .parameters({workEffortId: TASK, description: "shown when a < b & c > d"})
+                    .call()
+            )
+            const converted = act("apps/marble/Task/TaskSummary/convertToRequest", {workEffortId: TASK})
+            const request = one("mantle.request.Request", "requestName", "Wp spec task")
+            return {page, admin, edits: offered("TaskCommentUpdate"), deletes: offered("deleteComment"), converted, request}
+        },
+        then({page, admin, edits, deletes, converted, request}) {
+            admin == [{edit: false, delete: true}, {edit: false, delete: false}]
+            page.errors == ""
+            // a reply without a subject shows none
+            !page.text.includes(">null<")
+            edits == ["work alone", "work reply", "work last"]
+            deletes == ["work last"]
+            converted.errors == ""
+            request.description == "shown when a < b & c > d"
+        }
+    }
+)
 
 // the cross-project unbilled queues of Find Project (template/work/WorkQueues.js, plan/impl-r2-stock.md): To bill finds the project
 // whose approved billable time is on no client invoice (the entry without a rate is left after the bill above), counted on its
