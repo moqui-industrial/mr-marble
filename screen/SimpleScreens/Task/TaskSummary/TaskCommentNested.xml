@@ -38,22 +38,22 @@ along with this software (see the LICENSE.md file). If not, see
                     <filter-map-list list="childCeList" to-list="childFilteredCeList">
                         <field-map field-name="parentCommEventId" from="childCe.communicationEventId"/>
                     </filter-map-list>
+                    <set field="commentMay" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').commentMay(childCe, childFilteredCeList)"/>
                 </actions>
                 <widgets>
-                    <label text="${childCe.subject}" type="strong"/>
+                    <label text="${childCe.subject}" type="strong" condition="childCe.subject"/>
                     <label text="from ${fromPerson ? fromPerson.firstName + ' ' + fromPerson?.lastName : 'Unknown'}" type="span"/>
                     <label text="at ${ec.l10n.format(childCe.entryDate, 'yyyy-MM-dd HH:mm')}" type="span"/>
                     <dynamic-dialog id="ReplyCommentContainer${uniqueExtension}" button-text="Reply" transition="TaskCommentReply">
                         <parameter name="workEffortId" from="workEffortId"/>
                         <parameter name="parentCommEventId" from="childCe.communicationEventId"/></dynamic-dialog>
                     <dynamic-dialog id="EditCommentContainer${uniqueExtension}" button-text="Edit" transition="TaskCommentUpdate"
-                            condition="childCe.communicationEventTypeId == 'Comment' &amp;&amp; childCe.fromPartyId == ec.user.userAccount.partyId">
+                            condition="commentMay.edit">
                         <parameter name="workEffortId" from="workEffortId"/>
                         <parameter name="communicationEventId" from="childCe.communicationEventId"/></dynamic-dialog>
-                    <link text="Delete" url="deleteComment" parameter-map="{workEffortId:workEffortId, communicationEventId:childCe.communicationEventId}"
-                            condition="childCe.communicationEventTypeId == 'Comment' &amp;&amp;
-                                (childCe.fromPartyId == ec.user.userAccount.partyId || ec.user.hasPermission('RECORD_NOTE_ADMIN'))"
-                            confirmation="Delete comment ${childCe.subject}?"/>
+                    <link text="Delete" url="deleteComment" parameter-map="{workEffortId:workEffortId,
+                                communicationEventId:childCe.communicationEventId}" condition="commentMay.delete"
+                            confirmation="Delete comment ${childCe.subject ?? ''}?"/>
 
                     <label text="${commentBodyHtml}" type="div" encode="false" condition="commentBodyHtml != null"/>
                     <label text="${childCe.body}" type="pre" condition="commentBodyHtml == null"/>
