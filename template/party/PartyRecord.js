@@ -3,7 +3,7 @@
 // user's organizations: the one chosen on the screen when it is the user's, else the active one or the one the user works for
 // (Mantle's FacilityScope.defaultOrganization), else the organization of the party's latest order with the user's
 // organizations, else the user's first. Mantle's services check the organization again. And the fields a contact form
-// stores (contactInfoIn). CC0 plus patent grant.
+// stores (contactInfoIn) and asks for (contactQuery). CC0 plus patent grant.
 // hemp: mr-marble:outline/Customers mr-marble:outline/PartyRecord mr-marble:outline/Suppliers
 const facilityScope = ec.resource.script("component://mr-mantle/service/mantle/facility/FacilityScope.js")
 const isInternal = partyId =>
@@ -128,4 +128,26 @@ function contactInfoIn(p) {
     for (const name of CONTACT_INFO_FIELDS) if (p[name] != null) fields[name] = p[name]
     return fields
 }
-;({organizations, organizationFor, refuseCustomerDuplicates, salesAccountOrganizations, contactInfoIn})
+
+// What a contact dialog asks get#PartyContactInfo for, from its parameters: the id and purpose of each kind for the party, and
+// nothing else the request names. contactShown is whether the answer has every contact asked for by its id: Mantle leaves out
+// one that is not the party's, or that is an employee's private one (PartyPrivacy.js), and the dialog then has no form, so
+// that no update is sent without its values.
+const CONTACT_KINDS = ["postal", "telecom", "fax", "email", "web", "other"]
+function contactQuery(p) {
+    const query = {partyId: p.partyId}
+    for (const kind of CONTACT_KINDS)
+        for (const name of [kind + "ContactMechId", kind + "ContactMechPurposeId"]) if (p[name]) query[name] = p[name]
+    return query
+}
+const contactShown = (query, info) =>
+    CONTACT_KINDS.map(kind => kind + "ContactMechId").every(name => !query[name] || info[name] === query[name])
+;({
+    organizations,
+    organizationFor,
+    refuseCustomerDuplicates,
+    salesAccountOrganizations,
+    contactInfoIn,
+    contactQuery,
+    contactShown
+})
