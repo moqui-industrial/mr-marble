@@ -247,3 +247,11 @@ Mantle's older order, shipment, invoice and payment services ask the caller's pe
 The project lists of a new task, of Edit Task and of Find Task's Move to Project name the open projects the user is on the
 team of or manages, as Mantle now asks when a task moves (mr-mantle `docs/Upgrading.md`). Someone who moves tasks between
 projects joins both teams.
+
+## A record page opens only for a record its user finds (Dec 23, 2026)
+
+A page of one record (an invoice, a payment, a financial account, an order, a product and so on), with its tabs, dialogs and
+transitions, now answers "not found" as a whole when the user's organization filters leave the record out. Before, some of
+these pages left out the record's header and still listed parts of it, such as a financial account's transactions. The areas
+and their find screens are in `template/party/RecordScope.js` (`recordPages`): a component that adds a page below one of these
+areas whose parameter is only a find field adds its name there. Nobody loses a page of a record they can find.

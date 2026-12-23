@@ -122,8 +122,7 @@ feature(
     {
         when() {
             const enter = key =>
-                render(apUser, "Invoice/EditInvoice/enterBill", {
-                    invoiceId: "none",
+                render(apUser, "Invoice/FindInvoice/enterBill", {
                     organizationPartyId: f.org,
                     supplierPartyId: f.customer,
                     referenceNumber: "SPEC-MNY-BILL-1",
