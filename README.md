@@ -59,6 +59,10 @@ everything, or one group per menu group (`MarbleErpSell`, `MarbleErpBuy`, `Marbl
 `MarbleErpAdmin` is deprecated: kept for the accounts in it with Full's grants, and given to no one new. A database
 loaded before Marble's upgrade needs the steps of [Upgrading a database](docs/Upgrading.md).
 
+An employee's birth date, home and mobile phone and home address are shown to a user who may open the Party screens (Full
+and Setup), where they are entered, and to the employee and HR; the customer, supplier, order and shipment screens leave
+them out for anyone else (`template/party/PartyPrivacy.js`, over Mantle's rule).
+
 The demo data has a user in each group, to see the app as that group does: `marble.full`, `marble.sell`, `marble.buy`,
 `marble.stock`, `marble.make`, `marble.money`, `marble.work` and `marble.setup`, each with the password `moqui`, an
 agent of Biziwork Industries and its organizations, not in `ADMIN` (`data/ZmeMarbleErpUsersDemoData.xml`). In the

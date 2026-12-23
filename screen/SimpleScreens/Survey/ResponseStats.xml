@@ -18,8 +18,14 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Response Stats" default-menu-index="5">
     <parameter name="formId" required="true"/>
 
+    <always-actions>
+        <!-- these screens work on surveys only, not on the forms of another purpose -->
+        <script>surveyRefusal = ec.resource.script("component://mr-marble/template/work/Surveys.js").refusal(context)</script>
+        <if condition="surveyRefusal"><return error="true" message="${surveyRefusal}"/></if>
+    </always-actions>
+
     <actions>
-        <service-call name="org.moqui.impl.ScreenServices.get#FormResponseStats" in-map="context" out-map="context"/>
+        <service-call name="org.moqui.impl.ScreenServices.get#FormResponseStats" in-map="{formId}" out-map="context"/>
     </actions>
     <widgets>
         <context record-entity="moqui.screen.form.DbForm" record-id="${formId}" title="Survey ${formId}"/>

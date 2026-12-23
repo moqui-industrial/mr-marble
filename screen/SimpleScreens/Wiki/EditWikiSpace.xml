@@ -63,7 +63,10 @@ along with this software (see the LICENSE.md file). If not, see
                         '', {baseWikiSpaceId, pageNames: scriptPages.slice(0, 5).join(', ') + (scriptPages.length > 5 ? ', ...' : '')}, false))
             ]]></script>
             <if condition="ec.message.hasError()"><return/></if>
-            <service-call name="org.moqui.resource.WikiServices.clone#WikiSpace" in-map="context"/>
+            <!-- only the fields of the form: where a copy's pages are stored otherwise (a repository) is not taken from a request here -->
+            <service-call name="org.moqui.resource.WikiServices.clone#WikiSpace" in-map="{baseWikiSpaceId:baseWikiSpaceId,
+                    wikiSpaceId:wikiSpaceId, description:description, rootPageDirectory:rootPageDirectory,
+                    rootPageLocation:rootPageLocation, copyAttachments:copyAttachments, publishNew:publishNew}"/>
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>

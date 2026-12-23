@@ -3,10 +3,12 @@
 // where check#PartyMerge allows it and its refusal otherwise; the pairs marked not duplicates (get#PartyNotDuplicates); and two
 // parties side by side. Who may mark a pair or undo it is Mantle's rule (check#PartyMerge notDuplicateAllowed; mark# and
 // unmark#PartyNotDuplicate refuse anyone else). A party Marble keeps from the user (RecordScope.js) is left out, and
-// identifications are Accounting's masked ones, for their editor only (PartyIdentifications.js). CC0 plus patent grant.
+// identifications are Accounting's masked ones, for their editor only (PartyIdentifications.js). An employee's private person data
+// is neither matched on nor compared for a user it is not shown to (PartyPrivacy.js; Mantle's matches by its own rule). CC0 plus patent grant.
 // hemp: mr-marble:outline/Customers mr-marble:outline/FindParties mr-marble:outline/Suppliers
 const recordScope = ec.resource.script("component://mr-marble/template/party/RecordScope.js")
 const identifications = ec.resource.script("component://mr-marble/template/party/PartyIdentifications.js")
+const privacy = ec.resource.script("component://mr-marble/template/party/PartyPrivacy.js")
 const sync = name => ec.service.sync().name(name)
 
 const matchLabels = {
@@ -150,7 +152,11 @@ function notDuplicateRows(partyId) {
 
 // One side of Compare: its values as text, lists sorted so the same values in another order read the same
 function sideOf(party) {
+    privacy.forHrWork()
     const info = sync("mantle.party.ContactServices.get#PartyContactInfoList").parameters({partyId: party.partyId, getAll: true}).call() || {}
+    const person = privacy.limits(party.partyId)
+        ? null
+        : ec.entity.find("mantle.party.Person").condition("partyId", party.partyId).selectField("partyId").selectField("birthDate").one()
     const ownerId = party.ownerPartyId && party.ownerPartyId !== "_NA_" ? party.ownerPartyId : null
     const owner = ownerId ? partyOf(ownerId) : null
     const roles = Array.from(ec.entity.find("mantle.party.PartyRole").condition("partyId", party.partyId).list()).map(row => roleText(row.roleTypeId))
@@ -158,7 +164,7 @@ function sideOf(party) {
         kind: party.partyTypeEnumId === "PtyOrganization" ? "Organization" : "Person",
         id: party.pseudoId || party.partyId,
         name: nameOf(party),
-        birthDate: day(party.birthDate),
+        birthDate: day(person?.birthDate),
         owner: owner ? nameOf(owner) : ownerId || "",
         roles: distinct(roles).join(", "),
         emails: distinct(Array.from(info.emailAddressList || []).map(row => row.emailAddress)).join(", "),

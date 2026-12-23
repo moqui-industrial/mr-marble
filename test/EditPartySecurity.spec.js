@@ -9,6 +9,7 @@
 const PARTY = "SPEC_EPS_PARTY"
 const PLAIN = "SPEC_EPS_PLAIN"
 const AR = "SPEC_EPS_AR"
+const CONTACTS = "SPEC_EPS_CONTACTS"
 const SSN = "123-45-6789"
 const PASSPORT = "P98765432"
 const root = "component://mr-marble/screen/SimpleScreens.xml"
@@ -83,6 +84,7 @@ spec({
             make("moqui.security.ArtifactAuthz", {artifactAuthzId: PLAIN + "_" + artifactGroupId, userGroupId: PLAIN, artifactGroupId,
                 authzTypeEnumId: "AUTHZT_ALLOW", authzActionEnumId: "AUTHZA_ALL"})
         makeUser(AR, ["RECEIVABLE_EDIT"])
+        makeUser(CONTACTS, ["CONTACT_ADMIN"])
         // the receivables editor works for the retail organization, whose customer the party is (check#CustomerScope)
         make("mantle.party.PartyRelationship", {relationshipTypeEnumId: "PrtAgent", fromPartyId: AR, toPartyId: "ORG_ZIZI_RETAIL",
             toRoleTypeId: "OrgInternal", fromDate: 0})
@@ -176,8 +178,8 @@ feature("Edit Party shows identifications masked and no tax one; only a receivab
     }
 })
 
-// a party with a user account is converted only when asked again, its account staying with it (decided Dec 11; Mantle's
-// convert services unchanged): refused without the check, converted with it
+// a party with a user account is converted, by a contact administrator, only when asked again, its account staying with it
+// (decided Dec 11): refused without the check, converted with it
 feature("Edit Party converts a party with a user account to an organization only when asked again", {
     when() {
         make("mantle.party.Party", {partyId: "SPEC_EPS_CONV", partyTypeEnumId: "PtyPerson"})
@@ -191,7 +193,7 @@ feature("Edit Party converts a party with a user account to an organization only
             )
         const convert = extra =>
             post(
-                PLAIN.toLowerCase(),
+                CONTACTS.toLowerCase(),
                 "convertPartyToOrganization",
                 Object.assign({partyId: "SPEC_EPS_CONV", organizationName: "Spec Converted"}, extra)
             )
@@ -286,7 +288,7 @@ feature("a party's duplicates show an identification match masked and none by SS
 })
 
 // an organization's parent (PrtOrgRollup), which printers, ledgers and party reach read as one family, is set only through
-// Mantle's store#OrganizationParent, never written as a plain relationship (template/party/PartyRelationships.js; SEC-BAP-103
+// Mantle's store#OrganizationParent, never written as a plain relationship (mantle/party/Relationships.js; SEC-BAP-103
 // review); another relationship is written as before
 feature("Edit Party sets no organization's parent outside Admin's organization rules; another relationship is made as before (SEC-BAP-103)", {
     when() {

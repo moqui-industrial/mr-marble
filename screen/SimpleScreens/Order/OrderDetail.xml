@@ -897,7 +897,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- if address set on OrderPart that isn't in list yet, add it (could be expired, etc) -->
             <if condition="customerPartyId &amp;&amp; orderPart.postalContactMechId &amp;&amp; !shippingPostalAddressList.some(it => it.postalContactMechId == orderPart.postalContactMechId)">
                 <service-call name="mantle.party.ContactServices.get#PartyContactInfo" out-map="curPaInfo"
-                        in-map="{partyId:customerPartyId, postalContactMechId:orderPart.postalContactMechId}"/>
+                        in-map="{partyId:customerPartyId, postalContactMechId:orderPart.postalContactMechId, orderId:orderId}"/>
                 <script>shippingPostalAddressList.unshift(curPaInfo)</script>
             </if>
             <!-- trim duplicates and replaced/valid from shippingPostalAddressList -->
@@ -1181,7 +1181,12 @@ along with this software (see the LICENSE.md file). If not, see
                 </row-col>
                 <row-col lg="7">
                     <!-- Payment Information -->
-                    <section name="PaymentInfoSection"><widgets>
+                    <section name="PaymentInfoSection"><actions>
+                        <!-- a card of the customer's (Mantle's PaymentMethodAccess.js), as the dialog's service asks -->
+                        <set field="mayAddCard" from="orderPartInfo.partEditable &amp;&amp;
+                                ec.resource.script('component://mr-mantle/service/mantle/account/PaymentMethodAccess.js').mayChange(
+                                    customerPartyId, {paymentMethodTypeEnumId:'PmtCreditCard'})"/>
+                    </actions><widgets>
                         <container-box id="PartPaymentBox"><box-header title="Payment Information"/><box-toolbar>
                             <container-dialog id="AddPaymentInfo" button-text="Add Payment" condition="orderPartInfo.partEditable">
                                 <!-- hemp: mr-marble:outline/OrderTerms#eq2us -->
@@ -1237,7 +1242,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 </form-single>
                             </container-dialog>
                             <dynamic-dialog id="AddCreditCardDialog" button-text="New Credit Card"
-                                    transition="UpdatePaymentMethodInfo" width="800" condition="orderPartInfo.partEditable"
+                                    transition="UpdatePaymentMethodInfo" width="800" condition="mayAddCard"
                                     parameter-map="{partyId:customerPartyId, paymentMethodTypeEnumId:'PmtCreditCard', orderId:orderId}"/>
                         </box-toolbar><box-body>
                             <label text="OrderDetailPartPaymentIncomplete"
