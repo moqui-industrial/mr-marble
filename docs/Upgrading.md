@@ -226,3 +226,18 @@ entity's records only (`EntityFilter.someRecordsOnly`), so a report that lists m
 to the user's organizations because of them. The seed load brings the first; the other two come with
 `ZmeMarbleErpSetupGroupsData.xml`, loaded as above, and until then such a report is offered as before. Load Mantle's own
 filters too (mr-mantle `docs/Upgrading.md`, Organization filters).
+
+## Orders, shipments and gateways: permissions the services ask (Dec 23, 2026)
+
+Mantle's older order, shipment, invoice and payment services ask the caller's permission themselves (mr-mantle
+`docs/Upgrading.md`, its last section), so a group that opens a page without it is refused there:
+
+- Order Detail's Invoice needs `RECEIVABLE_EDIT` or `PAYABLE_EDIT`, which the Money and Full groups have and Sell and Buy do not.
+- A customer credit memo that names no invoice is finalized or applied with `INVOICE_APPROVE`, which the Money and Full groups
+  have.
+- A request's Create Purchase Order needs `PURCHASE_ORDER_EDIT`, which the Work group does not have: its users do not see the
+  button.
+- A shipment is changed with a warehouse permission (`SHIPMENT_PACK`, `SHIPMENT_SHIP`, `STOCK_RECEIVE`), which the Stock and
+  Full groups have, and Make the last.
+- Payment and Shipping Gateway pages start and name a gateway with `ADMIN_CONNECTION_MANAGE`, which no Marble group has; `ADMIN`
+  does. Everyone else reads them.
