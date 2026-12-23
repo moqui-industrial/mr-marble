@@ -78,7 +78,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="itemType"><default-field title="Item Type"><display text="${invoiceItem.type?.description || ''}"/></default-field></field>
                     <field name="quantity"><default-field title="Quantity"><display text="${ec.l10n.format(invoiceItem.quantity, '')}"/></default-field></field>
                     <field name="applied"><default-field title="Shipments"><display text="${ec.l10n.format(sourceQuantity, '')} (${ec.l10n.format(sourceQuantity.divide((toDecimal(invoiceItem.quantity ?? 0).isZero() ? toDecimal(1) : toDecimal(invoiceItem.quantity)), 4, 'HALF_UP').multiply(100), '0.0')}%)"
-                            style="${sourceQuantity &lt; (invoiceItem.quantity || 1) ? 'text-warning' : (sourceQuantity &gt; (invoiceItem.quantity || 1) ? 'text-danger' : 'text-success')}"/></default-field></field>
+                            style="${sourceQuantity.compare(invoiceItem.quantity ?? 1) &lt; 0 ? 'text-warning' : (sourceQuantity.compare(invoiceItem.quantity ?? 1) &gt; 0 ? 'text-danger' : 'text-success')}"/></default-field></field>
                     <field name="amount"><default-field title="Amount"><display text="${ec.l10n.formatCurrency(invoiceItem.amount, invoice.currencyUomId)}"/></default-field></field>
                     <field name="total"><default-field title="Total"><display text="${ec.l10n.formatCurrency((toDecimal(invoiceItem.quantity ?? 0).isZero() ? toDecimal(1) : toDecimal(invoiceItem.quantity)).multiply(invoiceItem.amount ?? 0), invoice.currencyUomId)}"/></default-field></field>
                     <field-layout><field-row><field-ref name="itemType"/><field-ref name="quantity"/><field-ref name="applied"/></field-row>

@@ -152,7 +152,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="itemType"><default-field title="Item Type"><display text="${invoiceItem.type?.description || ''}"/></default-field></field>
                     <field name="quantity"><default-field title="Quantity"><display text="${ec.l10n.format(invoiceItem.quantity, '')}"/></default-field></field>
                     <field name="applied"><default-field title="Detail"><display text="${ec.l10n.format(detailQuantity, '')} (${ec.l10n.format(detailQuantity.divide((toDecimal(invoiceItem.quantity ?? 0).isZero() ? toDecimal(1) : toDecimal(invoiceItem.quantity)), 4, 'HALF_UP').multiply(100), '0.0')}%)"
-                            style="${detailQuantity &lt; (invoiceItem.quantity || 1) ? 'text-warning' : (detailQuantity &gt; (invoiceItem.quantity || 1) ? 'text-danger' : 'text-success')}"/></default-field></field>
+                            style="${detailQuantity.compare(invoiceItem.quantity ?? 1) &lt; 0 ? 'text-warning' : (detailQuantity.compare(invoiceItem.quantity ?? 1) &gt; 0 ? 'text-danger' : 'text-success')}"/></default-field></field>
                     <field name="amount"><default-field title="Amount"><display text="${ec.l10n.formatCurrency(invoiceItem.amount, invoice.currencyUomId)}"/></default-field></field>
                     <field name="total"><default-field title="Total"><display text="${ec.l10n.formatCurrency((toDecimal(invoiceItem.quantity ?? 0).isZero() ? toDecimal(1) : toDecimal(invoiceItem.quantity)).multiply(invoiceItem.amount ?? 0), invoice.currencyUomId)}"/></default-field></field>
                     <field name="glAccount"><default-field title="GL Account"><display text="GlAccountNameTemplate" text-map="glAccount"/></default-field></field>
