@@ -9,7 +9,7 @@
 const settle = () => ec.resource.script("component://mr-mantle/test/account/AccountingSettlementFixtures.js")
 const webroot = "component://webroot/screen/webroot.xml"
 const base = "apps/marble/Accounting/"
-let f, arUser, apUser, payUser, payReader, otherOrgUser, holdUser, releaseUser
+let f, arUser, apUser, payUser, payReader, payApprover, otherOrgUser, holdUser, releaseUser
 
 // a transition or screen of Marble's as the user, artifact authorization off (the rules are Mantle's, by permission)
 function render(username, path, parameters, method = "post", mode = null) {
@@ -67,6 +67,7 @@ spec({
             "ACCOUNTING_POSTED_EDIT"
         ])
         payReader = settle().user(f, "PAYREAD", ["PAYMENT_VIEW", "ACCOUNTING_VIEW"])
+        payApprover = settle().user(f, "PAYAPPROVE", ["ACCOUNTING_VIEW", "PAYMENT_RUN_APPROVE"])
         // a bill's hold placed by an AP clerk who may release holds but not their own, released by another user (round 2 tier B)
         holdUser = settle().user(f, "HOLD", ["INVOICE_HOLD", "INVOICE_HOLD_RELEASE", "PAYABLE_EDIT", "PAYABLE_VIEW"])
         releaseUser = settle().user(f, "RELEASE", ["INVOICE_HOLD_RELEASE", "PAYABLE_VIEW"])
@@ -259,6 +260,40 @@ feature("Edit Payment's settlement applies one payment across two invoices with 
         second.statusId == "InvoicePmtRecvd"
         credits.length == 1
         toDecimal(payment.appliedTotal ?? 0).compare(toDecimal("150")) == 0
+    }
+})
+
+// The approval of a payment above the organization's amount for a second person is asked for and given on Edit Payment (Mantle's
+// PaymentApprovals.js, whose rules AccountingPaymentApprovals tests).
+feature("Edit Payment asks for a second person's approval and gives it, and the payment may then be delivered", {
+    when() {
+        const amount = paymentApprovalAmount =>
+            settle().call("mantle.ledger.LedgerServices.store#OrganizationSwitches", {
+                organizationPartyId: f.org,
+                settings: {paymentApprovalAmount},
+                changeReason: "Spec amount"
+            })
+        const access = paymentId =>
+            settle().call("mantle.account.PaymentServices.get#PaymentFinanceDetail", {paymentId, organizationPartyId: f.org})
+        const post = (user, name, parameters) => render(user, "Payment/EditPayment/" + name, {organizationPartyId: f.org, ...parameters})
+        amount("100")
+        signIn(payUser)
+        const paymentId = settle().payment(f, "120", "payable", {statusId: "PmntPromised", paymentInstrumentEnumId: "PiOther"})
+        const before = access(paymentId).capabilities.canDeliver
+        const asked = post(payUser, "requestPaymentApproval", {paymentId})
+        const approved = post(payApprover, "approvePayment", {
+            paymentId,
+            approvalVersion: access(paymentId).paymentApproval.approvalVersion
+        })
+        signIn(payUser)
+        const after = access(paymentId)
+        signIn("john.doe")
+        amount(null)
+        return {before, asked, approved, after}
+    },
+    then({before, asked, approved, after}) {
+        before == false && asked.errors == "" && approved.errors == ""
+        after.capabilities.canDeliver == true && after.paymentApproval.text.startsWith("Approved by")
     }
 })
 

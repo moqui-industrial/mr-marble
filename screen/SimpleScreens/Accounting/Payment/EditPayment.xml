@@ -70,6 +70,27 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/>
     </transition>
+    <!-- a payment above the organization's amount for a second person: its approval asked for, given by a payment approver who
+        neither made nor changed it, at the version the page showed, and a refund that waited for it delivered
+        (Mantle's PaymentApprovals.js) -->
+    <transition name="requestPaymentApproval">
+        <parameter name="paymentId"/><parameter name="organizationPartyId"/>
+        <service-call name="mantle.account.PaymentServices.request#PaymentApproval"
+                in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId}"/>
+        <default-response url="."/>
+    </transition>
+    <transition name="approvePayment">
+        <parameter name="paymentId"/><parameter name="organizationPartyId"/><parameter name="approvalVersion"/>
+        <service-call name="mantle.account.PaymentServices.approve#Payment"
+                in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId, approvalVersion:approvalVersion}"/>
+        <default-response url="."/>
+    </transition>
+    <transition name="deliverRefund">
+        <parameter name="paymentId"/><parameter name="organizationPartyId"/><parameter name="sourceVersion"/>
+        <service-call name="mantle.account.PaymentServices.deliver#RefundPayment"
+                in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId, sourceVersion:sourceVersion}"/>
+        <default-response url="."/>
+    </transition>
     <!-- the payment with the invoices it pays (Mantle's guarded cancel#PaymentWithInvoices, the payment's side of an
         invoice's Cancel with payments): each invoice is cancelled with its payments, posted ones only with posted ledger
         edit authority -->
@@ -201,6 +222,7 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.account.PaymentServices.get#PaymentFinanceDetail" out-map="paymentAccess"
                 in-map="{paymentId:paymentId, organizationPartyId:paymentOrganizationPartyId}" transaction="force-new" ignore-error="true"/>
         <set field="payCan" from="paymentAccess?.capabilities ?? {}"/>
+        <set field="payApproval" from="paymentAccess?.paymentApproval ?? {}"/>
         <set field="paymentStamp" from="String(Number(payment.lastUpdatedStamp))"/>
         <set field="paymentVersion" from="paymentAccess?.sourceVersion ?? paymentStamp"/>
         <!-- one key per render: a second submit of the same form answers the first result -->
@@ -240,8 +262,19 @@ along with this software (see the LICENSE.md file). If not, see
                         operationKey:paymentOperationKey}"/>
         </container>
 
+        <!-- the approval of a second person, where the payment needs or had one -->
+        <label text="${payApproval.text}" condition="payApproval.text" style="${payApproval.waiting ? 'text-warning' : 'm-muted'}"/>
+
         <!-- ===== the actions, in one row by group: status, documents, make, other ===== -->
         <container style="row items-center q-gutter-xs m-record-actions">
+            <link url="requestPaymentApproval" text="Ask for approval" link-type="hidden-form" condition="!compact &amp;&amp; payApproval.canAsk"
+                    parameter-map="{paymentId:paymentId, organizationPartyId:paymentOrganizationPartyId}"/>
+            <link url="approvePayment" text="Approve" link-type="hidden-form" condition="!compact &amp;&amp; payApproval.canApprove"
+                    confirmation="Approve ${paymentTitle}?"
+                    parameter-map="{paymentId:paymentId, organizationPartyId:paymentOrganizationPartyId, approvalVersion:payApproval.approvalVersion}"/>
+            <link url="deliverRefund" text="Deliver refund" link-type="hidden-form" condition="!compact &amp;&amp; payApproval.canDeliverRefund"
+                    confirmation="Record ${paymentTitle} as delivered today?"
+                    parameter-map="{paymentId:paymentId, organizationPartyId:paymentOrganizationPartyId, sourceVersion:paymentVersion}"/>
             <!-- status: each through Mantle's lifecycle (changePaymentState) at the version shown -->
             <container-dialog id="DeliverPaymentDialog" button-text="Deliver" shortcut="S" condition="!compact &amp;&amp; payCan.canDeliver">
                 <!-- hemp: mr-marble:outline/PaymentRecord#e6pfh -->
