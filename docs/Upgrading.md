@@ -70,6 +70,10 @@ Round 2 moved the last direct writes of the ledger, parties, catalog, work and s
   (`SALES_ACCOUNT_EDIT`) and Buy (`SUPPLIER_PROFILE_EDIT`), as the owner decided in December 2026: only while it has no user
   account, works for none of the organizations and has no role but a customer's or a supplier's, each one the user's
   permission edits. Every organization that trades with the party reads the corrected name; the change is in its audit log.
+- A purchase agreement made or changed on a party's Agreements page goes through `store#PurchaseAgreement` and
+  `store#AgreementItem`: a new one is a draft with a supplier the organization may buy from, and a change of its dates, terms or
+  items counts its revision, so an approved one takes releases again once the change is approved. A term or an item it was
+  approved with is ended, not deleted. An agreement of another type is made only for an organization the user works for.
 - Catalog categories, features and feature groups need `PRODUCT_CATALOG_EDIT`, and a shared one (owned by none)
   `PRODUCT_CATALOG_ADMIN`.
 - Posting a transaction from Find Transaction needs `ACCOUNTING_GL_POST` in its organization; a financial account's
