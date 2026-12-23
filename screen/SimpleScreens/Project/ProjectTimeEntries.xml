@@ -113,6 +113,9 @@ along with this software (see the LICENSE.md file). If not, see
             // the bill dialog: the approved billable time not invoiced, each ticked unless it has no rate, which is left out and
             // counted; the project's milestone shares due; its client's open drafts to add to. For one who manages money.
             managesMoney = !!ec.service.sync().name('mantle.work.ProjectBillingServices.check#Money').parameters({need: 'none'}).call()?.managesMoney
+            // Update rates is for one who manages the project too (resetAndGet#ProjectTimeEntryRates' own check)
+            managesRates = managesMoney && !!ec.service.sync().name('mantle.work.ProjectServices.get#ProjectAccess')
+                    .parameters({workEffortId: rootWorkEffortId, need: 'none'}).call()?.canManage
             billEntryOptions = []; billSelectedIds = []; billShareOptions = []; billShareIds = []; billDraftOptions = []; billNoRateCount = 0; billSummary = ''
             if (managesMoney) {
                 ec.message.pushErrors()
@@ -174,7 +177,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <form-single name="ProjectWorkerInvoice" transition="createProjectInvoiceItems"
                         extends="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#ProjectWorkerInvoice"/>
             </container-dialog>
-            <link url="resetAndGetRates" text="Update rates" parameter-map="{rootWorkEffortId:rootWorkEffortId}" condition="managesMoney"/>
+            <link url="resetAndGetRates" text="Update rates" parameter-map="{rootWorkEffortId:rootWorkEffortId}" condition="managesRates"/>
         </container>
         <label text="${totalsText}${managesMoney ? ' · ' + billSummary : ''}" type="p"/>
 

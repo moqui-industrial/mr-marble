@@ -18,53 +18,50 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="paymentGatewayConfigId" required="true"/>
 
-    <transition name="updatePaymentGatewayConfig">
-        <service-call name="update#mantle.account.method.PaymentGatewayConfig"/>
-        <default-response url="."/>
+    <!-- its name changes as its connection's (store#Connection, ADMIN_CONNECTION_MANAGE); its services are its type's -->
+    <transition name="updatePaymentGatewayConfig"><parameter name="description"/><parameter name="expectedRevision"/><actions>
+        <service-call name="org.moqui.admin.ConfigurationServices.store#Connection" out-map="stored"
+                in-map="{adapterKey:'paymentGateway', connectionKey:paymentGatewayConfigId, expectedRevision:expectedRevision,
+                    values:{description:description}}"/>
+        <if condition="!ec.message.hasError() &amp;&amp; !stored.applied"><message type="warning">${stored.reason}</message></if>
+        </actions><default-response url="."/>
     </transition>
 
+    <transition name="connectionDetail"><default-response url="//apps/system/Integrations/ConnectionDetail"/></transition>
+
     <actions>
-        <!-- TODO limit to services that implement the interface for each field: <set field="knownServiceNames" from="ec.service.knownServiceNames"/> -->
         <entity-find-one entity-name="mantle.account.method.PaymentGatewayConfig" value-field="paymentGatewayConfig">
             <field-map field-name="paymentGatewayConfigId" from="paymentGatewayConfigId"/>
         </entity-find-one>
+        <!-- as Connections gives it to who may change it: null for another organization's -->
+        <if condition="ec.user.hasPermission('ADMIN_CONNECTION_MANAGE')">
+            <service-call name="org.moqui.admin.ConfigurationServices.get#Connection" out-map="connectionOut"
+                    in-map="{adapterKey:'paymentGateway', connectionKey:paymentGatewayConfigId}"/></if>
+        <set field="connection" from="connectionOut?.connection || null"/>
+        <set field="mayEdit" from="connection != null &amp;&amp; !connection.readOnlyReason"/>
     </actions>
     <widgets>
         <context record-entity="mantle.account.method.PaymentGatewayConfig" record-id="${paymentGatewayConfigId}" title="Payment gateway ${paymentGatewayConfig?.description || paymentGatewayConfigId}"/>
+        <link url="connectionDetail" text="Connection" parameter-map="{adapterKey:'paymentGateway', connectionKey:paymentGatewayConfigId}" condition="connection != null"/>
         <container-row><row-col lg="7">
             <!-- hemp: mr-marble:outline/Gateways#e87gk -->
             <form-single name="EditPaymentGatewayForm" map="paymentGatewayConfig" transition="updatePaymentGatewayConfig">
                 <field name="paymentGatewayConfigId"><default-field title="ID">
                     <display text="${paymentGatewayConfigId}"/>
                 </default-field></field>
+                <field name="expectedRevision" from="connection?.revision"><default-field><hidden/></default-field></field>
                 <field name="paymentGatewayTypeEnumId"><default-field title="Gateway Type">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                        <set field="enumTypeId" value="PaymentGatewayType"/>
-                    </widget-template-include>
-                </default-field></field>
-                <field name="description"><default-field title="Description"><text-line size="30"/></default-field></field>
-                <field name="authorizeServiceName"><default-field title="Authorize Service">
-                    <!-- <drop-down allow-empty="true"><list-options list="knownServiceNames" key="${entry}"/></drop-down> -->
-                    <text-line size="100"/>
-                </default-field></field>
-                <field name="captureServiceName"><default-field title="Capture Service">
-                    <!-- <drop-down allow-empty="true"><list-options list="knownServiceNames" key="${entry}"/></drop-down> -->
-                    <text-line size="100"/>
-                </default-field></field>
-                <field name="releaseServiceName"><default-field title="Release Service">
-                    <!-- <drop-down allow-empty="true"><list-options list="knownServiceNames" key="${entry}"/></drop-down> -->
-                    <text-line size="100"/>
-                </default-field></field>
-                <field name="refundServiceName"><default-field title="Refund Service">
-                    <!-- <drop-down allow-empty="true"><list-options list="knownServiceNames" key="${entry}"/></drop-down> -->
-                    <text-line size="100"/>
-                </default-field></field>
-                <field name="detailsServiceName"><default-field title="TX Details Service">
-                    <!-- <drop-down allow-empty="true"><list-options list="knownServiceNames" key="${entry}"/></drop-down> -->
-                    <text-line size="100"/>
-                </default-field></field>
-                <field name="submitButton"><default-field title="Update">
-                    <submit confirmation="WARNING: changing to incorrect or invalid services will break payment processing. Do you want to update?"/></default-field></field>
+                    <display-entity entity-name="moqui.basic.Enumeration"/></default-field></field>
+                <field name="description">
+                    <conditional-field title="Description" condition="mayEdit"><text-line size="30"/></conditional-field>
+                    <default-field title="Description"><display/></default-field></field>
+                <field name="authorizeServiceName"><default-field title="Authorize Service"><display/></default-field></field>
+                <field name="captureServiceName"><default-field title="Capture Service"><display/></default-field></field>
+                <field name="releaseServiceName"><default-field title="Release Service"><display/></default-field></field>
+                <field name="refundServiceName"><default-field title="Refund Service"><display/></default-field></field>
+                <field name="detailsServiceName"><default-field title="TX Details Service"><display/></default-field></field>
+                <field name="submitButton"><conditional-field title="Update" condition="mayEdit"><submit/></conditional-field>
+                    <default-field title=""><display text=" "/></default-field></field>
             </form-single>
         </row-col></container-row>
     </widgets>
