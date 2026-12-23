@@ -203,6 +203,14 @@ written-off invoice as invoiced (Big-Reviews1 3.4). Sales Summary gains a Curren
 every currency is listed on lines of its own, and the statistics and charts are of the currency of most of the orders.
 The top products and customer classes are of the vendors chosen, as the order and invoice lists already were.
 
+## What a Marble user may create: requests and posting operations (Dec 23, 2026)
+
+The filters of the Marble groups' grants now hold their users' writes as they hold their lists, as the conf's `write-filters`
+says. `MARBLE_USER_ORG_Request` and `MARBLE_USER_ORG_PostingOperation` say in the new field `EntityFilter.writeMap` which rows
+a user may create beside those they see. Both come with `ZmeMarbleErpSetupGroupsData.xml`, loaded as above: until then a
+user's new request or posting is a warning in the log with `write-filters="log"`, and is refused with `refuse`. Load Mantle's
+own filters too (mr-mantle `docs/Upgrading.md`, Entity filters hold writes).
+
 ## Payroll's records are payroll's in Marble too (Dec 23, 2026)
 
 Every Marble group's grants carry `MANTLE_NO_PAYROLL`: without `PAYROLL_VIEW` a user's lists, searches, record pages and
