@@ -18,35 +18,29 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="term"/>
         <parameter name="requestTypeEnumId"/>
         <parameter name="rootWorkEffortId"/>
-        <parameter name="indexName"/>
-        <parameter name="documentType"/>
         <actions>
-            <set field="indexName" from="searchIndexName || 'mantle'"/>
-            <set field="documentType" from="searchRequestDocType || 'MantleRequest'"/>
-            <!-- <log message="====== getRequestList indexName=${indexName}, documentType=${documentType}, term=${term}, requestTypeEnumId=${requestTypeEnumId}, rootWorkEffortId=${rootWorkEffortId}"/> -->
-
+            <!-- the requests the user sees: by its ID (template/party/RecordScope.js), and by a search held to the user's organizations -->
             <set field="outList" from="[]"/>
+            <set field="recordScope" from="ec.resource.script('component://mr-marble/template/party/RecordScope.js')"/>
 
             <entity-find-one entity-name="mantle.request.Request" value-field="request">
                 <field-map field-name="requestId" from="term"/></entity-find-one>
-            <if condition="request != null"><script>outList.push({value:request.requestId, label:ec.resource.expand("RequestNameTemplate", "", request)})</script></if>
+            <if condition="request != null &amp;&amp; !recordScope.requestHidden(request.requestId)"><script>outList.push({value:request.requestId, label:ec.resource.expand("RequestNameTemplate", "", request)})</script></if>
 
             <script><![CDATA[
                 let termSb = (term || '') + '*'
                 if (requestTypeEnumId) termSb += ' AND requestTypeEnumId:' + requestTypeEnumId
                 if (rootWorkEffortId) termSb += ' AND rootWorkEffortId:' + rootWorkEffortId
             ]]></script>
-            <service-call name="org.moqui.search.SearchServices.search#DataDocuments" out-map="context"
-                    in-map="{queryString:termSb.toString(), indexName:indexName, documentType:documentType}"/>
+            <service-call name="mantle.GeneralServices.search#MantleFiltered" out-map="context"
+                    in-map="{queryString:termSb.toString(), indexName:'mantle', documentType:'MantleRequest'}"/>
             <script>
-                for (const document of documentList) {
+                for (const document of (documentList ?? [])) {
+                    if (outList.some(row => row.value === document._id)) continue
                     outList.push({value:document._id, label:ec.resource.expand('${requestId}: ${name || "N/A"} - ${type || "N/A"} - ${status || "N/A"}', "", document)})
-                    // ec.logger.warn(`document: ${document}`)
                 }
                 ec.web.sendJsonResponse(outList)
             </script>
-
-            <script>ec.web.sendJsonResponse(outList)</script>
         </actions>
         <default-response type="none"/>
     </transition>
