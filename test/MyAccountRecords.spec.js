@@ -531,3 +531,24 @@ feature("a customer's upload takes a type the customer's side of the request see
         rows.length == 1 && rows[0].contentTypeEnumId == "RqCntUserDefined" && rows[0].audienceEnumId == "RecExternal"
     }
 })
+
+feature("My Account saves the request's own fields and its status, each from its form", {
+    when() {
+        signIn(ME.toLowerCase())
+        const path = "apps/my/User/Request/EditRequest/"
+        const saved = request(path + "updateRequest", {requestId: ids.myRequest, requestName: "Spec request, renamed", priority: "3"}, "post")
+        const stored = () =>
+            sys(() => ec.entity.find("mantle.request.Request").condition("requestId", ids.myRequest).useCache(false).one())
+        const afterSave = stored()
+        const cancelled = request(path + "updateStatus", {requestId: ids.myRequest, statusId: "ReqCancelled"}, "post")
+        return {saved, afterSave, cancelled, after: stored()}
+    },
+    then({saved, afterSave, cancelled, after}) {
+        saved.errors == ""
+        afterSave.requestName == "Spec request, renamed"
+        afterSave.priority == 3
+        cancelled.errors == ""
+        after.statusId == "ReqCancelled"
+        after.requestName == "Spec request, renamed"
+    }
+})
