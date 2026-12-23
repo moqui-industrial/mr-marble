@@ -106,13 +106,7 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="term"/>
         <parameter name="rootWorkEffortId"/>
         <parameter name="assignedPartyId"/>
-        <parameter name="indexName"/>
-        <parameter name="documentType"/>
         <actions>
-            <set field="indexName" from="searchIndexName || 'mantle'"/>
-            <set field="documentType" from="searchTaskDocType || 'MantleTask'"/>
-            <!-- <log message="====== getTaskList indexName=${indexName}, documentType=${documentType}, term=${term}, rootWorkEffortId=${rootWorkEffortId}"/> -->
-
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="workEffort">
                 <field-map field-name="workEffortId" from="term"/></entity-find-one>
 
@@ -127,7 +121,7 @@ along with this software (see the LICENSE.md file). If not, see
                     if (assignedPartyId) termText += ' AND parties.partyId:' + assignedPartyId
                     ]]></script>
                 <service-call name="org.moqui.search.SearchServices.search#DataDocuments" out-map="context"
-                        in-map="{queryString:termText, indexName:indexName, documentType:documentType}"/>
+                        in-map="{queryString:termText, indexName:'mantle', documentType:'MantleTask'}"/>
                 <!-- a task kept from the user inside their organizations is no choice (template/party/RecordScope.js, SEC-DAT-98) -->
                 <script>
                     const recordScope = ec.resource.script('component://mr-marble/template/party/RecordScope.js')

@@ -31,8 +31,10 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <entity-find-one entity-name="mantle.party.PartyDetail" value-field="partyDetail">
                 <field-map field-name="partyId" from="term"/></entity-find-one>
-            <!-- another user's personal contact (Party.privateOwnerUserId) is not found -->
-            <if condition="partyDetail?.privateOwnerUserId &amp;&amp; partyDetail.privateOwnerUserId != ec.user.userId"><set field="partyDetail" from="null"/></if>
+            <!-- another user's personal contact (Party.privateOwnerUserId) is not found, nor a person who is only an applicant -->
+            <if condition="(partyDetail?.privateOwnerUserId &amp;&amp; partyDetail.privateOwnerUserId != ec.user.userId) ||
+                    (partyDetail &amp;&amp; ec.resource.script('component://mr-mantle/service/mantle/humanres/Recruiting.js').hiddenApplicants([partyDetail.partyId]).length)">
+                <set field="partyDetail" from="null"/></if>
             <!-- <log message="====== ${term}:${roleTypeId}, partyDetail: ${partyDetail}"/> -->
             <if condition="partyDetail != null"><then>
                 <script>ec.web.sendJsonResponse([{value:partyDetail.partyId, label:ec.resource.expand("PartyNameTemplate", "", partyDetail)}])</script>
@@ -53,7 +55,8 @@ along with this software (see the LICENSE.md file). If not, see
                 </entity-find>
                 <script>
                     const outList = []
-                    for (const party of partyList) outList.push({value:party.partyId, label:ec.resource.expand("PartyNameTemplate", "", party)})
+                    const applicants = ec.resource.script('component://mr-mantle/service/mantle/humanres/Recruiting.js').hiddenApplicants(partyList.map(party => party.partyId))
+                    for (const party of partyList) if (!applicants.includes(party.partyId)) outList.push({value:party.partyId, label:ec.resource.expand("PartyNameTemplate", "", party)})
                     ec.web.sendJsonResponse(outList)
                 </script>
             </else></if>
@@ -71,18 +74,12 @@ along with this software (see the LICENSE.md file). If not, see
             <if condition="!term &amp;&amp; !pageIndex"><script>ec.web.sendJsonResponse([])</script><return/></if>
             <set field="term" from="term || '*'"/>
 
-            <!-- the app's party document, never a request's (SEC-DAT-81): a document of parties, else MantleParty -->
-            <set field="indexName" from="searchIndexName || 'mantle'"/>
-            <set field="documentType" from="searchPartyDocType || 'MantleParty'"/>
-            <entity-find-one entity-name="moqui.entity.document.DataDocument" value-field="partyDocument" cache="true">
-                <field-map field-name="dataDocumentId" from="documentType"/></entity-find-one>
-            <if condition="partyDocument?.primaryEntityName != 'mantle.party.Party'"><set field="documentType" value="MantleParty"/></if>
-            <!-- <log message="====== searchPartyList indexName=${indexName}, documentType=${documentType}, term=${term}"/> -->
-
             <entity-find-one entity-name="mantle.party.PartyDetail" value-field="partyDetail">
                 <field-map field-name="partyId" from="term"/></entity-find-one>
-            <!-- another user's personal contact (Party.privateOwnerUserId) is not found -->
-            <if condition="partyDetail?.privateOwnerUserId &amp;&amp; partyDetail.privateOwnerUserId != ec.user.userId"><set field="partyDetail" from="null"/></if>
+            <!-- another user's personal contact (Party.privateOwnerUserId) is not found, nor a person who is only an applicant -->
+            <if condition="(partyDetail?.privateOwnerUserId &amp;&amp; partyDetail.privateOwnerUserId != ec.user.userId) ||
+                    (partyDetail &amp;&amp; ec.resource.script('component://mr-mantle/service/mantle/humanres/Recruiting.js').hiddenApplicants([partyDetail.partyId]).length)">
+                <set field="partyDetail" from="null"/></if>
 
             <if condition="partyDetail != null"><then>
                 <script>
@@ -104,15 +101,19 @@ along with this software (see the LICENSE.md file). If not, see
                             .findOrganizations('mantle.party.Party')
                     searchFilter = orgIds ? {field: {name: 'ownerPartyId', op: 'in', values: orgIds.concat(['_NA_'])}} : null
                 ]]></script>
-                <!-- <log level="warn" message="Doing party search with queryString [${termSb.toString()}], indexName:${indexName}, documentType:${documentType}"/> -->
+                <!-- the party documents, never an index or a document type a request names (SEC-DAT-81) -->
                 <service-call name="org.moqui.search.SearchServices.search#DataDocuments" out-map="context"
-                        in-map="{queryString:termSb.toString(), indexName:indexName, documentType:documentType, filter:searchFilter}"/>
+                        in-map="{queryString:termSb.toString(), indexName:'mantle', documentType:'MantleParty', filter:searchFilter}"/>
                 <!-- <log level="warn" message="Got party search results: ${documentList}"/> -->
                 <script>
                     const outList = []
-                    for (const document of documentList) {
-                        // another user's personal contact (MantleParty privateOwnerUserId) is left out
+                    const found = Array.from(documentList ?? [])
+                    const applicants = ec.resource.script('component://mr-mantle/service/mantle/humanres/Recruiting.js').hiddenApplicants(found.map(document => document._id))
+                    for (const document of found) {
+                        // another user's personal contact (MantleParty privateOwnerUserId) is left out, and a person who is
+                        // only an applicant, as Mantle's search#Party has it
                         if (document.privateOwnerUserId &amp;&amp; document.privateOwnerUserId !== ec.user.userId) continue
+                        if (applicants.includes(document._id)) continue
                         outList.push({value:document._id, label:ec.resource.expand("PartyNameTemplate", "", document)})
                     }
                     ec.web.sendJsonResponse(outList)

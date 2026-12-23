@@ -18,18 +18,14 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="term"/>
         <parameter name="requestTypeEnumId"/>
         <parameter name="rootWorkEffortId"/>
-        <parameter name="indexName"/>
-        <parameter name="documentType"/>
         <actions>
-            <set field="indexName" from="searchIndexName || 'mantle'"/>
-            <set field="documentType" from="searchRequestDocType || 'MantleRequest'"/>
-            <!-- <log message="====== getRequestList indexName=${indexName}, documentType=${documentType}, term=${term}, requestTypeEnumId=${requestTypeEnumId}, rootWorkEffortId=${rootWorkEffortId}"/> -->
-
             <set field="outList" from="[]"/>
 
             <entity-find-one entity-name="mantle.request.Request" value-field="request">
                 <field-map field-name="requestId" from="term"/></entity-find-one>
-            <if condition="request != null"><script>outList.push({value:request.requestId, label:ec.resource.expand("RequestNameTemplate", "", request)})</script></if>
+            <!-- a request kept from the user inside their organizations is no choice, as a task is none (template/party/RecordScope.js) -->
+            <set field="recordScope" from="ec.resource.script('component://mr-marble/template/party/RecordScope.js')"/>
+            <if condition="request != null &amp;&amp; !recordScope.requestHidden(request.requestId)"><script>outList.push({value:request.requestId, label:ec.resource.expand("RequestNameTemplate", "", request)})</script></if>
 
             <script><![CDATA[
                 let termSb = (term || '') + '*'
@@ -37,16 +33,14 @@ along with this software (see the LICENSE.md file). If not, see
                 if (rootWorkEffortId) termSb += ' AND rootWorkEffortId:' + rootWorkEffortId
             ]]></script>
             <service-call name="org.moqui.search.SearchServices.search#DataDocuments" out-map="context"
-                    in-map="{queryString:termSb.toString(), indexName:indexName, documentType:documentType}"/>
+                    in-map="{queryString:termSb.toString(), indexName:'mantle', documentType:'MantleRequest'}"/>
             <script>
-                for (const document of documentList) {
+                for (const document of documentList ?? []) {
+                    if (recordScope.requestHidden(document._id)) continue
                     outList.push({value:document._id, label:ec.resource.expand('${requestId}: ${name || "N/A"} - ${type || "N/A"} - ${status || "N/A"}', "", document)})
-                    // ec.logger.warn(`document: ${document}`)
                 }
                 ec.web.sendJsonResponse(outList)
             </script>
-
-            <script>ec.web.sendJsonResponse(outList)</script>
         </actions>
         <default-response type="none"/>
     </transition>
