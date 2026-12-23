@@ -29,11 +29,13 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="!checkWepList?.length &amp;&amp; !checkOrganizer"><script>throw new Error(`You are not a party to event ${workEffortId}`)</script></if>
     </always-actions>
 
-    <transition name="updateEvent"><service-call name="update#mantle.work.effort.WorkEffort" in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId,
+    <!-- changed by its organizer or an editor of its calendar (update#WorkEffort: Mantle's WorkAccess.js); a party on it sees it -->
+    <transition name="updateEvent"><service-call name="mantle.work.WorkEffortServices.update#WorkEffort" in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId,
             workEffortName:workEffortName, purposeEnumId:purposeEnumId, facilityId:facilityId, estimatedStartDate:estimatedStartDate,
             estimatedWorkDuration:estimatedWorkDuration, description:description, statusId:statusId}).filter((entry) =&gt; entry[1] != null))"/><default-response url="."/></transition>
+    <!-- the copy is the user's own, as a new event -->
     <transition name="cloneWorkEffort"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"
-            in-map="{baseWorkEffortId:workEffortId, clearDates:true, copyAssetAssign:true}"/><default-response url="."/></transition>
+            in-map="{baseWorkEffortId:workEffortId, ownerPartyId:ec.user.userAccount?.partyId, clearDates:true, copyAssetAssign:true}"/><default-response url="."/></transition>
 
     <transition name="createNote"><service-call name="mantle.party.CommunicationServices.log#RecordNote"
             in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, body:noteText}"/><default-response url="."/></transition>
