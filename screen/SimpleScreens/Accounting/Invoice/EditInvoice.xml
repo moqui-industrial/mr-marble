@@ -97,7 +97,8 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/>
     </transition>
-    <transition name="reverseInvoice"><service-call name="mantle.account.InvoiceServices.reverse#Invoice"/>
+    <transition name="reverseInvoice"><service-call name="mantle.account.InvoiceServices.reverse#Invoice"
+            in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}"/>
         <default-response url="."/></transition>
 
     <transition name="adjustInvoice"><service-call name="mantle.account.InvoiceServices.adjust#Invoice"/>
@@ -735,7 +736,8 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <!-- other -->
-            <link url="reverseInvoice" text="Reverse invoice" btn-type="warning" condition="!compact &amp;&amp; toDecimal(invoice.invoiceTotal ?? 0).compare(0) &lt; 0"/>
+            <link url="reverseInvoice" text="Reverse invoice" btn-type="warning" parameter-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}"
+                    condition="!compact &amp;&amp; invoiceEditable &amp;&amp; toDecimal(invoice.invoiceTotal ?? 0).compare(0) &lt; 0"/>
             <section name="AuditLogSection" condition="!compact"><widgets>
                 <container-dialog id="AuditLogDialog" button-text="Audit log" shortcut="z" width="960">
                     <!-- hemp: mr-marble:outline/InvoiceRecord#eryln -->
