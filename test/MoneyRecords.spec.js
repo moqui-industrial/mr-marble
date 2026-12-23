@@ -499,6 +499,25 @@ feature("Budget Details divides a draft's line: the rows given a quantity are ad
     }
 })
 
+feature("a stored-value account's page adds an adjustment and lists the account's movements", {
+    when() {
+        const {finAccountId} = settle().call("mantle.account.FinancialAccountServices.create#FinancialAccount", {
+            finAccountTypeId: "CustomerCredit",
+            finAccountName: "Spec store credit",
+            organizationPartyId: f.org,
+            ownerPartyId: f.customer,
+            currencyUomId: "USD"
+        })
+        const page = "FinancialAccount/FinancialAccountTrans"
+        const added = render(payUser, page + "/adjustFinancialAccount", {finAccountId, amount: "25", comments: "Goodwill for a late order"})
+        return {added, shown: render(payUser, page, {finAccountId}, "get", "html")}
+    },
+    then({added, shown}) {
+        added.errors == "" && shown.errors == ""
+        ["Add Adjustment", "Goodwill for a late order"].every(text => shown.output.includes(text))
+    }
+})
+
 feature("Edit Invoice shows the header band, the status bar's move and the actions the user may take, no posted-ledger tool", {
     when() {
         signIn(arUser)
