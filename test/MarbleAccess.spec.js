@@ -87,6 +87,7 @@ const permitted = name => ec.artifactExecution.isPermitted(area(name), "AT_XML_S
 // whether a link to the area shows, asked of the user's own grants (template/basic/AreaAccess.js): the HR dashboard's
 // Employees is Party's Find Party, for Setup and not for Stock (or Work)
 const salesReports = () => ec.resource.script("component://mr-marble/template/basic/AreaAccess.js").salesReports()
+const productCosts = () => ec.resource.script("component://mr-marble/template/basic/AreaAccess.js").productCosts()
 const linkShown = name => ec.resource.script("component://mr-marble/template/basic/AreaAccess.js").area(name)
 
 // a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
@@ -479,11 +480,21 @@ feature("a MarbleErpSell user opens Sell's areas and is refused a Money screen",
             postedEdit: ec.user.hasPermission("ACCOUNTING_POSTED_EDIT"),
             // Find Order's Sales Summary Charts, refused to Sell by Mantle: no link (AreaAccess.js), where Full has it
             salesReports: salesReports(),
-            fullSalesReports: asUser(FULL, salesReports)
+            // Find Order's Sales Analysis Report: the sales, with the cost and margin columns for a reader of product costs alone
+            analysis: render("Order/SalesAnalysis"),
+            costs: productCosts(),
+            // the last ones: each signs john.doe in again after it
+            fullSalesReports: asUser(FULL, salesReports),
+            fullCosts: asUser(FULL, productCosts)
         }))
     },
-    then({order, customer, accounting, invoices, postedEdit, salesReports, fullSalesReports}) {
+    then({order, customer, accounting, invoices, postedEdit, salesReports, fullSalesReports, analysis, costs, fullCosts}) {
         !salesReports && fullSalesReports
+        analysis.status == 200 && !analysis.errors
+        // the columns' own headers: the row above them, one cell over all columns, holds the list's options
+        const columns = Array.from(analysis.output.matchAll(/<th\b(?![^>]*colspan)[\s\S]*?<\/th>/g), match => match[0]).join(" ")
+        columns.includes("Total Sales") && !columns.includes("Total Cost") && !columns.includes("Margin")
+        !costs && fullCosts
         order
         customer
         !accounting

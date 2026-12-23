@@ -122,6 +122,7 @@ const CODES = {
         icon: "sym_o_checklist",
         entity: "mantle.work.effort.WorkEffort",
         ids: ["workEffortId"],
+        visible: "picklist",
         where: {purposeEnumId: "WepShipmentShip"},
         name: "workEffortName",
         record: "Shipping/Picklist/PicklistDetail",
@@ -201,6 +202,7 @@ const CODES = {
         plural: "Facilities",
         icon: "sym_o_warehouse",
         entity: "mantle.facility.Facility",
+        visible: "facility",
         ids: ["facilityId", "pseudoId"],
         name: "facilityName",
         record: "Facility/EditFacility",
@@ -215,6 +217,7 @@ const CODES = {
         icon: "sym_o_precision_manufacturing",
         entity: "mantle.work.effort.WorkEffort",
         ids: ["workEffortId"],
+        visible: "run",
         where: {purposeEnumId: "WepProductionRun"},
         name: "workEffortName",
         record: "Manufacturing/Run/EditRun",
@@ -492,35 +495,23 @@ function hasRole(partyId, roles) {
     return ec.entity.find("mantle.party.PartyRole").condition("partyId", partyId).condition("roleTypeId", "in", roles).count() > 0
 }
 
-// The projects the user may see, as Find Task reads them: general and all-users ones and those the user is a party of.
-function visibleProjectIds(state) {
-    if (state.projectIds) return state.projectIds
-    const cf = ec.entity.conditionFactory
-    const general = cf.makeCondition("visibilityEnumId", "in", ["WevGeneral", "WevAllUsers"])
-    const mine = cf.makeCondition([
-        cf.makeConditionDate("fromDate", "thruDate", null),
-        cf.makeCondition("partyId", "equals", ec.user.userAccount ? ec.user.userAccount.partyId : "_NA_")
-    ])
-    state.projectIds = Array.from(
-        ec.entity
-            .find("mantle.work.effort.WorkEffortAndParty")
-            .condition(cf.makeCondition(general, "or", mine))
-            .condition("workEffortTypeEnumId", "WetProject")
-            .selectField("workEffortId")
-            .distinct(true)
-            .list()
-    ).map(row => row.workEffortId)
-    return state.projectIds
-}
-
 // Whether the user may see the record, beyond the entity filters on its own entity: an order with a part the filters let
-// the user read; a project or task of a project they may see; a wiki page the wiki lets them view.
-function visible(code, row, state) {
+// the user read; a project or task they see (Mantle's WorkAccess.js seenWork); a production run and a picklist by the rule of
+// their own screens; a facility a look-up names (FacilityScope.js named); a wiki page the wiki lets them view.
+function visible(code, row) {
     // an order's organizations are on its parts (the Marble groups' filters are on OrderPart, not OrderHeader)
     if (code.visible === "order") return ec.entity.find("mantle.order.OrderPart").condition("orderId", row.orderId).count() > 0
     if (code.visible === "lot") return ec.entity.find("mantle.product.asset.LotAndAsset").condition("lotId", row.lotId).count() > 0
-    if (code.visible === "project") return visibleProjectIds(state).includes(row.workEffortId)
-    if (code.visible === "task") return !row.rootWorkEffortId || visibleProjectIds(state).includes(row.rootWorkEffortId)
+    if (["project", "task"].includes(code.visible))
+        return ec.resource.script("component://mr-mantle/service/mantle/work/WorkAccess.js").seenWork([row.workEffortId]).size > 0
+    if (code.visible === "run") {
+        const own = ec.resource.script("component://mr-marble/template/work/RunScope.js").condition()
+        return !own || ec.entity.find(code.entity).condition("workEffortId", row.workEffortId).condition(own).count() > 0
+    }
+    if (code.visible === "picklist")
+        return ec.resource.script("component://mr-marble/template/shipment/Picklists.js").visibleIds([row.workEffortId]).length > 0
+    if (code.visible === "facility")
+        return ec.resource.script("component://mr-mantle/service/mantle/facility/FacilityScope.js").named(row.facilityId)
     // the wiki's own rule (restrictView through the space's and page's users; ADMIN sees all)
     if (code.visible === "wiki")
         return (
@@ -587,7 +578,7 @@ function recordRow(code, row) {
 
 // The records of the code whose id (or another id field of it) is the value, that the user may see; one of its plainIds is
 // also found by the value as it is shown, with separators (a GL account's 110-000-000).
-function recordsById(code, value, state) {
+function recordsById(code, value) {
     const found = []
     const seen = new Set()
     for (const field of code.ids) {
@@ -604,7 +595,7 @@ function recordsById(code, value, state) {
             const key = row[code.ids[0]]
             if (seen.has(key)) continue
             seen.add(key)
-            if (!fits(code, row, state)) continue
+            if (!fits(code, row)) continue
             found.push(row)
         }
     }
@@ -613,7 +604,7 @@ function recordsById(code, value, state) {
 
 // A record of the right kind for the code: an order of the code's kind (or of no known kind), a party in the code's
 // roles, a record the user may see.
-function fits(code, row, state) {
+function fits(code, row) {
     return (
         tolerant(code.label + " check", () => {
             if (code.kindOf) {
@@ -621,13 +612,13 @@ function fits(code, row, state) {
                 if (kind && kind !== code.kind) return false
             }
             if (code.roles && !hasRole(row.partyId, code.roles)) return false
-            return visible(code, row, state)
+            return visible(code, row)
         }) === true
     )
 }
 
 // The records whose name has the text, ignoring case.
-function recordsByName(code, text, limit, state) {
+function recordsByName(code, text, limit) {
     const cf = ec.entity.conditionFactory
     // the text as typed: its % and _ match themselves (a backslash escapes them, the default escape of LIKE)
     const like = "%" + String(text).replace(/[\\%_]/g, char => "\\" + char) + "%"
@@ -657,7 +648,7 @@ function recordsByName(code, text, limit, state) {
         if (code.where) find.condition(code.where)
         return Array.from(find.list())
     })
-    return (rows || []).filter(row => fits(code, row, state)).slice(0, limit)
+    return (rows || []).filter(row => fits(code, row)).slice(0, limit)
 }
 
 // Parties with the text in their name, for the find's party parameters: each in a role of one of them, by the first
@@ -702,14 +693,14 @@ function findRow(code, text) {
 }
 
 // A code and a value: the record by id first, then records and parties by name, then the find by the text.
-function byCode(code, value, limit, state) {
+function byCode(code, value, limit) {
     if (!value) return [findRow(code, null)]
     // the last row is always the find for the text
     const room = Math.max(limit - 1, 0)
     const rows = []
-    for (const row of recordsById(code, value, state)) rows.push(recordRow(code, row))
+    for (const row of recordsById(code, value)) rows.push(recordRow(code, row))
     if (rows.length < room) {
-        const named = code.party || code.name ? recordsByName(code, value, room - rows.length, state) : []
+        const named = code.party || code.name ? recordsByName(code, value, room - rows.length) : []
         const ids = new Set(rows.map(row => row.url))
         for (const row of named) {
             const shown = recordRow(code, row)
@@ -733,7 +724,7 @@ function byId(text, limit, state) {
     const add = (code, row) => {
         if (!row) return
         const shown = state.inArea(code.area, code.label + " " + row[code.ids[0]], () =>
-            fits(code, row, state) ? recordRow(code, row) : null
+            fits(code, row) ? recordRow(code, row) : null
         )
         if (shown) rows.push(shown)
     }
@@ -786,7 +777,7 @@ function search(parameters) {
     const code = match ? CODES[match[1].toLowerCase()] : null
     if (code) {
         const value = (match[2] || "").trim()
-        result.rows = state.inArea(code.area, "code " + match[1], () => byCode(code, value, limit, state)) || []
+        result.rows = state.inArea(code.area, "code " + match[1], () => byCode(code, value, limit)) || []
         if (result.rows.length && value) result.moreUrl = link("QuickSearch", {queryString: value})
         return result
     }
