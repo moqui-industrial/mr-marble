@@ -7,7 +7,7 @@
 //   sets the task's rule, Related adds a dependency with its lag; My Account's Update of a contractor's expense invoice saves its
 //   expense line and leaves its time line, which it shows read only.
 // The rules are Mantle's, tested there: who may change a task, its labels and its rule (WorkTaskAccess), who reads a rate
-// (WorkTaskAccess), a project's manager (WorkProjects), the expense lines (ExpenseInvoiceSubmit).
+// (WorkTimeAccess), a project's manager (WorkProjects), the expense lines (ExpenseInvoiceSubmit).
 // Run: ./moq test mr-marble --spec WorkTierC
 const webroot = "component://webroot/screen/webroot.xml"
 const ORG = "SPEC_WT_ORG",
