@@ -132,9 +132,11 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="{shipmentId:shipmentId, partyId:partyId, roleTypeId:roleTypeId, remove:'Y'}"/>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="createContent"><service-call name="mantle.shipment.ShipmentServices.create#ShipmentContent"/>
+    <transition name="createContent"><service-call name="mantle.shipment.ShipmentServices.create#ShipmentContent"
+            in-map="{shipmentId:shipmentId, contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
-    <transition name="updateContent"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentContent"/>
+    <transition name="updateContent"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentContent"
+            in-map="{shipmentContentId:shipmentContentId, contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
         <parameter name="shipmentId" required="true"/><parameter name="shipmentContentId" required="true"/>
@@ -144,9 +146,11 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
 
-    <transition name="addItem"><service-call name="mantle.shipment.ShipmentServices.create#ShipmentItem"/>
+    <transition name="addItem"><service-call name="mantle.shipment.ShipmentServices.create#ShipmentItem"
+            in-map="{shipmentId:shipmentId, productId:productId, quantity:quantity}"/>
         <default-response url="."/></transition>
-    <transition name="updateItem"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentItem"/>
+    <transition name="updateItem"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentItem"
+            in-map="{shipmentId:shipmentId, productId:productId, quantity:quantity}"/>
         <default-response url="."/></transition>
 
 
@@ -475,7 +479,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <if condition="lastRouteSegment.destPostalContactMechId">
                 <service-call name="mantle.party.ContactServices.get#PartyContactInfo" out-map="curDestPaInfo"
-                        in-map="{partyId:toPartyId, postalContactMechId:lastRouteSegment.destPostalContactMechId}"/>
+                        in-map="{partyId:toPartyId, postalContactMechId:lastRouteSegment.destPostalContactMechId, shipmentId:shipmentId}"/>
                 <if condition="!shippingPostalAddressList.some(it => it.postalContactMechId == lastRouteSegment.destPostalContactMechId)">
                     <script>shippingPostalAddressList.unshift(curDestPaInfo)</script>
                 </if>
@@ -491,7 +495,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <if condition="firstRouteSegment.originPostalContactMechId">
                 <service-call name="mantle.party.ContactServices.get#PartyContactInfo" out-map="curOriginPaInfo"
-                        in-map="{partyId:fromPartyId, postalContactMechId:firstRouteSegment.originPostalContactMechId}"/>
+                        in-map="{partyId:fromPartyId, postalContactMechId:firstRouteSegment.originPostalContactMechId, shipmentId:shipmentId}"/>
                 <if condition="!shippingPostalAddressList.some(it => it.postalContactMechId == firstRouteSegment.originPostalContactMechId)">
                     <script>shippingPostalAddressList.unshift(curOriginPaInfo)</script></if>
             </if>

@@ -41,7 +41,8 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Mantle's cancel#Shipment (template/shipment/ShipmentShip.xml): a shipped one only with SHIPMENT_UNSHIP -->
     <transition-include name="cancelShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
 
-    <transition name="updateItem"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentItem"/>
+    <transition name="updateItem"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentItem"
+            in-map="{shipmentId:shipmentId, productId:productId, quantity:quantity}"/>
         <default-response url="."/></transition>
     <transition name="packShipmentProduct"><service-call name="mantle.shipment.ShipmentServices.pack#ShipmentProduct"
             in-map="{productId:productId, shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackageSeqId, quantity:quantity, assetId:assetId,
@@ -103,7 +104,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <if condition="lastRouteSegment.destPostalContactMechId">
                 <service-call name="mantle.party.ContactServices.get#PartyContactInfo" out-map="curDestPaInfo"
-                        in-map="{partyId:toPartyId, postalContactMechId:lastRouteSegment.destPostalContactMechId}"/>
+                        in-map="{partyId:toPartyId, postalContactMechId:lastRouteSegment.destPostalContactMechId, shipmentId:shipmentId}"/>
                 <if condition="!shippingPostalAddressList.some(it => it.postalContactMechId == lastRouteSegment.destPostalContactMechId)">
                     <script>shippingPostalAddressList = [curDestPaInfo].concat(Array.from(shippingPostalAddressList))</script></if>
             </if>

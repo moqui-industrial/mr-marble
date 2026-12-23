@@ -21,11 +21,16 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="unremoveContactInfo"><service-call name="mantle.party.ContactServices.undelete#PartyContactMech"/>
         <default-response url=".."/></transition>
 
+    <actions>
+        <!-- an employee's private contacts are left out for a user who does no HR work (template/party/PartyPrivacy.js) -->
+        <set field="leftOutPurposeIds" from="ec.resource.script('component://mr-marble/template/party/PartyPrivacy.js').leftOut(partyId)"/>
+    </actions>
     <widgets>
         <!-- hemp: mr-marble:outline/PartyRecord#ef2al -->
         <form-list name="PcmListForm" list="pcmList" skip-form="true">
             <entity-find entity-name="mantle.party.contact.PartyContactMechPostalAddress" list="pcmList" limit="50">
                 <econdition field-name="partyId"/>
+                <econdition field-name="contactMechPurposeId" operator="not-in" from="leftOutPurposeIds" ignore="!leftOutPurposeIds.length"/>
                 <econdition field-name="contactMechTypeEnumId" value="CmtPostalAddress"/>
                 <econdition field-name="thruDate" operator="less-equals" from="ec.user.nowTimestamp"/>
                 <select-field field-name="partyContactMechId,partyId,contactMechId,contactMechPurposeId,fromDate,stateGeoName,stateGeoCodeAlpha2"/>
