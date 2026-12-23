@@ -40,8 +40,13 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
-    <transition name="updateParty"><service-call name="mantle.party.PartyServices.update#PartyDetail"/>
-        <default-response url="."/></transition>
+    <!-- whether the party is hidden and its owner organization are a decision of their own (Mantle's set#PartyVisibility), made
+        first: update#PartyDetail takes them only unchanged; Edit Customer and Edit Supplier include this -->
+    <transition name="updateParty"><actions>
+        <service-call name="mantle.party.PartyServices.set#PartyVisibility"
+                in-map="{partyId:partyId, disabled:disabled, ownerPartyId:ownerPartyId}"/>
+        <service-call name="mantle.party.PartyServices.update#PartyDetail" in-map="context"/>
+    </actions><default-response url="."/></transition>
     <!-- a party with a user account is converted only when asked again (decided Dec 11): the account stays with it, so the
         dialog says so and the conversion takes its check; Mantle's convert services are unchanged -->
     <transition name="convertPartyToOrganization"><actions>
@@ -387,10 +392,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="organizationName"><default-field><text-line size="60"/></default-field></field>
                     <field name="externalId"><default-field><text-line size="20"/></default-field></field>
 
-                    <field name="disabled"><default-field title="Hidden"><drop-down>
-                        <option key="N"/><option key="Y"/></drop-down></default-field></field>
-                    <field name="gatewayCimId"><default-field title="CIM ID"><text-line size="20"/></default-field></field>
-                    <field name="ownerPartyId"><default-field title="Owned By Org"><drop-down allow-empty="true">
+                    <field name="disabled">
+                        <conditional-field condition="ec.user.hasPermission('CONTACT_ADMIN')" title="Hidden"><drop-down>
+                            <option key="N"/><option key="Y"/></drop-down></conditional-field>
+                        <default-field title="Hidden"><display/></default-field></field>
+                    <field name="gatewayCimId"><default-field title="CIM ID"><display/></default-field></field>
+                    <field name="ownerPartyId"><conditional-field condition="ec.user.hasPermission('CONTACT_ADMIN')" title="Owned By Org"><drop-down>
                         <option key="_NA_" text="N/A"/>
                         <entity-options key="${partyId}" text="PartyNameTemplate">
                             <entity-find entity-name="mantle.party.PartyDetailAndRole">
@@ -399,7 +406,8 @@ along with this software (see the LICENSE.md file). If not, see
                                 <order-by field-name="organizationName"/>
                             </entity-find>
                         </entity-options>
-                    </drop-down></default-field></field>
+                    </drop-down></conditional-field><default-field title="Owned By Org">
+                        <display-entity entity-name="mantle.party.PartyDetail" key-field-name="partyId" text="PartyNameTemplate"/></default-field></field>
                     <field name="dataSourceId"><default-field title="Data Source"><drop-down allow-empty="true">
                         <entity-options key="${dataSourceId}" text="${description}">
                             <entity-find entity-name="moqui.basic.DataSource">
@@ -422,10 +430,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="birthDate"><default-field><date-time type="date"/></default-field></field>
                     <field name="externalId"><default-field><text-line size="20"/></default-field></field>
 
-                    <field name="disabled"><default-field title="Hidden"><drop-down>
-                        <option key="N"/><option key="Y"/></drop-down></default-field></field>
-                    <field name="gatewayCimId"><default-field title="CIM ID"><text-line size="20"/></default-field></field>
-                    <field name="ownerPartyId"><default-field title="Owned By Org"><drop-down allow-empty="true">
+                    <field name="disabled">
+                        <conditional-field condition="ec.user.hasPermission('CONTACT_ADMIN')" title="Hidden"><drop-down>
+                            <option key="N"/><option key="Y"/></drop-down></conditional-field>
+                        <default-field title="Hidden"><display/></default-field></field>
+                    <field name="gatewayCimId"><default-field title="CIM ID"><display/></default-field></field>
+                    <field name="ownerPartyId"><conditional-field condition="ec.user.hasPermission('CONTACT_ADMIN')" title="Owned By Org"><drop-down>
                         <option key="_NA_" text="N/A"/>
                         <entity-options key="${partyId}" text="PartyNameTemplate">
                             <entity-find entity-name="mantle.party.PartyDetailAndRole">
@@ -434,7 +444,8 @@ along with this software (see the LICENSE.md file). If not, see
                                 <order-by field-name="organizationName"/>
                             </entity-find>
                         </entity-options>
-                    </drop-down></default-field></field>
+                    </drop-down></conditional-field><default-field title="Owned By Org">
+                        <display-entity entity-name="mantle.party.PartyDetail" key-field-name="partyId" text="PartyNameTemplate"/></default-field></field>
                     <field name="dataSourceId"><default-field title="Data Source"><drop-down allow-empty="true">
                         <entity-options key="${dataSourceId}" text="${description}">
                             <entity-find entity-name="moqui.basic.DataSource">
