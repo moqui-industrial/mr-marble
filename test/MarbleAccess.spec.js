@@ -234,6 +234,8 @@ const LEFT_OUT = [
     "SALES_IMPORT",
     "SALES_OPPORTUNITY_EDIT",
     "SALES_TEAM_MANAGE",
+    // the private notes of work items, which Marble's screens neither show nor write: a group that is to have them is given them
+    "RECORD_NOTE_PRIVATE_*",
     // the policy editors and planning BOSS has and Marble does not
     "PRODUCTION_POLICY_EDIT",
     "PURCHASE_POLICY_EDIT",
