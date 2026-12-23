@@ -16,6 +16,10 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
 
+    <!-- the user's own party, for the page, the lists' own loads and each transition, in every render mode: MyAccount.xml's
+        pre-actions run only where the page is rendered from its root, and a partyId of the request is never taken -->
+    <always-actions><set field="partyId" from="ec.user.userAccount?.partyId"/></always-actions>
+
     <transition name="createTask">
         <!-- the form's fields, assigned to the user, never a posted project or parent (rootWorkEffortId, parentWorkEffortId)
             that would add a task to any project (SEC-RTE-81) -->
@@ -72,7 +76,7 @@ along with this software (see the LICENSE.md file). If not, see
             <entity-find entity-name="mantle.work.effort.WorkEffortAndParty" list="myTaskList">
                 <search-form-inputs default-order-by="priority"/><date-filter/>
                 <econdition field-name="workEffortTypeEnumId" value="WetTask"/>
-                <econdition field-name="partyId"/>
+                <econdition field-name="partyId" from="ec.user.userAccount?.partyId || '_NA_'"/>
                 <econdition field-name="statusId" operator="not-in" value="WeClosed,WeCancelled" ignore="statusId"/>
                 <econdition field-name="partyStatusId" operator="in" value="WeptAssigned,WeptArrived"/>
                 <econdition field-name="workEffortId" operator="not-in" from="hiddenTaskIds" ignore-if-empty="true"/>

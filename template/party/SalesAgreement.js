@@ -12,6 +12,7 @@ const blank = value => value == null || String(value).trim() === ""
 const text = value => (blank(value) ? null : String(value).trim())
 const service = (name, parameters) => ec.service.sync().name(name).parameters(parameters).call() || {}
 const failed = () => ec.message.hasError()
+const {given} = ec.resource.script("component://mr-marble/template/basic/Given.js")
 const SERVICES = "mantle.party.SalesAgreementServices"
 const TYPES = ["AgrSales", "AgrProduct"]
 
@@ -39,6 +40,8 @@ function typeOptions(customerOnly) {
         )
         .map(row => ({key: row.enumId, text: row.description || row.enumId}))
 }
+// The types a direct edit may give an agreement: those the user may make directly, never a customer agreement's
+const directTypes = () => typeOptions(false).filter(option => !isSalesType(option.key))
 
 // The agreement as get#SalesAgreement answers it for the user ({agreement, activationIssues, parties, terms, items, ...}), or
 // null: not a customer agreement, or one the user may not see (another organization's, no Sales read). A refusal is not the
@@ -111,6 +114,17 @@ function partyOptions(found) {
     })
 }
 
+// What New Agreement's form posts for a type other than a customer agreement's
+const NEW_FIELDS = [
+    "agreementTypeEnumId",
+    "description",
+    "otherPartyId",
+    "otherRoleTypeId",
+    "organizationPartyId",
+    "agreementDate",
+    "fromDate",
+    "thruDate"
+]
 // New agreement (Find Agreement): a customer agreement through create#SalesAgreement, as a draft of the organization with the
 // party as its customer; any other type through the entity's create, as before. Answers the new id, or null after an error.
 function create(p) {
@@ -119,7 +133,7 @@ function create(p) {
             ec.message.addError("You may not make an agreement of type " + (p.agreementTypeEnumId || "none"))
             return null
         }
-        const out = service("create#mantle.party.agreement.Agreement", Object.assign({}, p))
+        const out = service("create#mantle.party.agreement.Agreement", given(p, NEW_FIELDS))
         return failed() ? null : out.agreementId
     }
     const out = service(SERVICES + ".create#SalesAgreement", {
@@ -133,9 +147,32 @@ function create(p) {
     return failed() ? null : out.agreementId
 }
 
-// The direct edit of Edit Agreement (header, terms, items) for an agreement that is not a customer agreement; a customer
-// agreement is refused, as it changes only through Mantle's services (act). The agreement is read as the user.
-function direct(serviceName, p) {
+// The direct edits of Edit Agreement, each with its service and the fields its form posts (the parties and the organization
+// are shown there, not edited)
+const DIRECT = {
+    header: {
+        service: "update#mantle.party.agreement.Agreement",
+        fields: ["agreementTypeEnumId", "description", "otherRoleTypeId", "agreementDate", "fromDate", "thruDate", "textData"]
+    },
+    addTerm: {
+        service: "create#mantle.party.agreement.AgreementTerm",
+        fields: ["settlementTermId", "termTypeEnumId", "termNumber", "termText"]
+    },
+    deleteTerm: {service: "delete#mantle.party.agreement.AgreementTerm", fields: ["agreementTermId"]},
+    addItem: {
+        service: "create#mantle.party.agreement.AgreementItem",
+        fields: ["agreementItemTypeEnumId", "productId", "quantity", "fromDate", "thruDate", "itemText"]
+    },
+    deleteItem: {service: "delete#mantle.party.agreement.AgreementItem", fields: ["agreementItemSeqId"]}
+}
+// A direct edit (DIRECT) of an agreement that is not a customer agreement; a customer agreement is refused, as it changes only
+// through Mantle's services (act), and no other becomes one. The agreement is read as the user; a term is one of its own.
+function direct(verb, p) {
+    const definition = DIRECT[verb]
+    if (!definition) {
+        ec.message.addError("No agreement action " + verb)
+        return null
+    }
     const agreement = blank(p.agreementId)
         ? null
         : ec.entity.find("mantle.party.agreement.Agreement").condition("agreementId", String(p.agreementId)).one()
@@ -151,7 +188,22 @@ function direct(serviceName, p) {
         ec.message.addError("You may not change agreement " + agreement.agreementId)
         return null
     }
-    return service(serviceName, Object.assign({}, p))
+    const parameters = given(p, definition.fields, {agreementId: agreement.agreementId})
+    const typeId = parameters.agreementTypeEnumId
+    if (verb === "header" && !blank(typeId) && typeId !== agreement.agreementTypeEnumId && !mayDirect(typeId)) {
+        ec.message.addError("You may not make agreement " + agreement.agreementId + " one of type " + typeId)
+        return null
+    }
+    if (verb === "deleteTerm") {
+        const term = blank(p.agreementTermId)
+            ? null
+            : ec.entity.find("mantle.party.agreement.AgreementTerm").condition("agreementTermId", String(p.agreementTermId)).one()
+        if (term?.agreementId !== agreement.agreementId) {
+            ec.message.addError("Term " + (p.agreementTermId || "") + " is not on agreement " + agreement.agreementId)
+            return null
+        }
+    }
+    return service(definition.service, parameters)
 }
 
 // A document added to or changed on an agreement (Edit Agreement's Content): on a customer agreement only by one Mantle lets
@@ -266,4 +318,4 @@ function act(verb, p) {
     return out
 }
 
-;({TYPES, isSalesType, mayDirect, typeOptions, partyOptions, of, band, create, direct, content, act})
+;({TYPES, isSalesType, mayDirect, typeOptions, directTypes, partyOptions, of, band, create, direct, content, act})

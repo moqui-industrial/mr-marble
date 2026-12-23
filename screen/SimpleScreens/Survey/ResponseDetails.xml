@@ -20,14 +20,20 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="formResponseId" required="true"/>
     <parameter name="formId" required="true"/>
 
+    <always-actions>
+        <!-- these screens work on surveys only, not on the forms of another purpose -->
+        <script>surveyRefusal = ec.resource.script("component://mr-marble/template/work/Surveys.js").refusal(context)</script>
+        <if condition="surveyRefusal"><return error="true" message="${surveyRefusal}"/></if>
+    </always-actions>
+
     <actions>
-        <service-call name="org.moqui.impl.ScreenServices.get#FormResponse" in-map="context" out-map="context"/>
+        <service-call name="org.moqui.impl.ScreenServices.get#FormResponse" in-map="{formResponseId}" out-map="context"/>
     </actions>
     <widgets>
         <context record-entity="moqui.screen.form.FormResponse" record-id="${formResponseId}" title="Survey response ${formResponseId}"/>
         <!-- hemp: mr-marble:outline/Surveys#e3vo1 -->
         <form-single name="ResponseDetailsForm" map="responseMap"
-                     extends="${formLocation}" dynamic="true">
+                     extends="DbForm#${formId}" dynamic="true">
             <field name="formResponseId"><default-field><hidden/></default-field></field>
             <field name="formId"><default-field><hidden/></default-field></field>
         </form-single>

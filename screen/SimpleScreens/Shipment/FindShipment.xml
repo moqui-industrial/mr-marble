@@ -16,7 +16,11 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Find Shipments" default-menu-include="false">
 
-    <transition name="createShipment"><service-call name="mantle.shipment.ShipmentServices.create#Shipment"/>
+    <!-- the forms' fields only; Mantle checks the permission, the facility and the parties -->
+    <transition name="createShipment"><service-call name="mantle.shipment.ShipmentServices.create#Shipment"
+            in-map="{shipmentTypeEnumId:shipmentTypeEnumId, originFacilityId:originFacilityId || null, destinationFacilityId:destinationFacilityId || null,
+                fromPartyId:fromPartyId || null, toPartyId:toPartyId || null, estimatedReadyDate:estimatedReadyDate || null,
+                estimatedArrivalDate:estimatedArrivalDate || null}"/>
         <default-response url="../ShipmentDetail"/></transition>
     <transition name="shipmentDetail"><default-response url="../ShipmentDetail"/></transition>
     <!-- New Transfer (MR-Upgrade §6.8 C, plan/impl-r3-stock.md): WarehouseTaskServices.create#Transfer, a transfer between two

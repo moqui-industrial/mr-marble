@@ -1,8 +1,9 @@
 // Who may see a report's rows on Marble's report screens (SimpleReport ViewReport's ViewReportSection, QuickViewReport's
 // list): a data document a group of the user reads (DataDocumentUserGroup), never a business dataset's document unless the
-// user may use Tools by their own grant (Big-Reviews1 D-1). Those screens list the document's view whole, unfiltered by
-// the dataset's organization scope and row filter, as Tools' DocumentExport.json downloads it; the report engine reads such
-// a document only through its dataset, admitted and filtered, and so does the export since check#DocumentGoverned.
+// user may use Tools by their own grant (Big-Reviews1 D-1). Those screens list the document's view without the dataset's
+// organization scope and row filter; the report engine reads such a document only through its dataset, admitted and
+// filtered, and Tools' DocumentExport.json refuses it as here. Any other document lists the rows the user's own find reads
+// (their entity filters, on each entity in it), none when it lists records no filter keeps to their organizations.
 
 // The user may use Tools (its root or its Export screen) by their own grant: an administrator, who reads any document.
 // hemp: mr-marble:outline/DashboardsAndCustomReports
@@ -56,7 +57,7 @@ function viewable() {
         .filter(row => tools || !governed(row.dataDocumentId))
         .map(row => ({dataDocumentId: row.dataDocumentId, documentName: row.documentName}))
 }
-// Whether the user may view one document's rows here, with the reason when not.
+// Whether the user may view one document's rows here, with the reason (message) when there is more to say than that.
 function viewOf(dataDocumentId) {
     const groupIds = Array.from(ec.user.getUserGroupIdSet() || [])
     const grouped =
@@ -69,7 +70,11 @@ function viewOf(dataDocumentId) {
             .disableAuthz()
             .count() > 0
     if (!grouped) return {allowed: false}
-    if (!toolsUser() && governed(dataDocumentId)) return {allowed: false}
-    return {allowed: true}
+    if (toolsUser()) return {allowed: true}
+    if (governed(dataDocumentId)) return {allowed: false}
+    const message = ec.resource
+        .script("component://framework/service/org/moqui/impl/DataDocumentChange.js")
+        .readProblem(String(dataDocumentId))
+    return {allowed: !message, message}
 }
 ;({toolsUser, governed, viewable, viewOf})
