@@ -202,3 +202,13 @@ Mantle's sales summaries answer a line for each period (or product, or customer 
 written-off invoice as invoiced (Big-Reviews1 3.4). Sales Summary gains a Currency choice and column: with none chosen,
 every currency is listed on lines of its own, and the statistics and charts are of the currency of most of the orders.
 The top products and customer classes are of the vendors chosen, as the order and invoice lists already were.
+
+## Payroll's records are payroll's in Marble too (Dec 23, 2026)
+
+Every Marble group's grants carry `MANTLE_NO_PAYROLL`: without `PAYROLL_VIEW` a user's lists, searches, record pages and
+reports leave out payroll's invoices, payments and ledger transactions, as IronStone Accounting's do, so a total made from
+such a list can be less than the ledger's. The filters are the groups' seed-initial data: a database loaded before gets
+them only by loading `ZmeMarbleErpSetupGroupsData.xml` as above, and until then shows these records as before.
+
+A bank file that pays payroll is downloaded and sent with `PAYROLL_VIEW` beside `PAYMENT_RUN_APPROVE`; another approver sees
+that it is there, without its entries and totals.
