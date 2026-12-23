@@ -51,6 +51,9 @@ along with this software (see the LICENSE.md file). If not, see
         <section name="AssetSection" condition="asset != null"><actions>
             <set field="aprod" from="asset['mantle.product.Product']"/>
             <set field="facLoc" from="asset['mantle.facility.FacilityLocation']"/>
+            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="acquireWork" auto-field-map="false">
+                <field-map field-name="workEffortId" from="asset.acquireWorkEffortId"/></entity-find-one>
+            <set field="fromRun" from="acquireWork?.purposeEnumId == 'WepProductionRun'"/>
         </actions><widgets>
             <container-box><box-header title="${ec.l10n.localize('Asset')} ${assetId}"/><box-toolbar>
                 <link url="assetDetail" text="Asset"/>
@@ -65,7 +68,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <row-col md="1"><label text="ATP/QOH" type="strong"/></row-col>
                     <row-col md="2"><label text="${ec.l10n.format(asset.availableToPromiseTotal, null)}/${ec.l10n.format(asset.quantityOnHandTotal, null)} (${aprod['Amount#moqui.basic.Uom']?.description||'each'})"/></row-col>
                     <row-col md="2"><link url="editRun" text="WorkEffortNameTemplate" text-map="{workEffortId:asset.acquireWorkEffortId}"
-                            parameter-map="{workEffortId:asset.acquireWorkEffortId}" link-type="anchor" condition="asset.acquireWorkEffortId"/></row-col>
+                            parameter-map="{workEffortId:asset.acquireWorkEffortId}" link-type="anchor" condition="fromRun"/>
+                        <label text="Work ${asset.acquireWorkEffortId}" condition="asset.acquireWorkEffortId &amp;&amp; !fromRun"/></row-col>
                 </container-row>
                 <container-row>
                     <row-col md="1"><label text="Product" type="strong"/></row-col>

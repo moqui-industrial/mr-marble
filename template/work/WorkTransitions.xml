@@ -20,14 +20,20 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <set field="outList" from="[]"/>
 
+            <!-- the projects to bill: those the user sees (get#VisibleProjectInfo) and those of an organization the user bills for
+                (TimeBillingAccess.js) -->
+            <service-call name="mantle.work.ProjectServices.get#VisibleProjectInfo" out-map="projectInfo"/>
+            <set field="visibleIds" from="projectInfo.allProjects ? null : ['_NA_'].concat(Array.from(projectInfo.visibleProjectIds || []),
+                    ec.resource.script('component://mr-mantle/service/mantle/account/TimeBillingAccess.js').billedProjectIds())"/>
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="workEffort">
                 <field-map field-name="workEffortId" from="term"/></entity-find-one>
-            <if condition="workEffort != null">
+            <if condition="workEffort != null &amp;&amp; (!visibleIds || visibleIds.includes(workEffort.workEffortId))">
                 <script>outList.push({value:workEffort.workEffortId, label:ec.resource.expand("WorkEffortNameTemplate", "", workEffort)})</script>
             </if>
 
             <entity-find entity-name="mantle.work.effort.WorkEffortAndParty" list="projectList" limit="50">
                 <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
+                <econdition field-name="workEffortId" operator="in" from="visibleIds" ignore="!visibleIds"/>
                 <econdition field-name="statusId" operator="in" ignore-if-empty="true"/>
                 <econditions combine="or">
                     <econdition field-name="workEffortId" operator="like" value="%${term}%" ignore-case="true" ignore-if-empty="true"/>
@@ -52,14 +58,18 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <set field="outList" from="[]"/>
 
+            <!-- the projects the user sees (get#VisibleProjectInfo) -->
+            <service-call name="mantle.work.ProjectServices.get#VisibleProjectInfo" out-map="projectInfo"/>
+            <set field="visibleIds" from="projectInfo.allProjects ? null : ['_NA_'].concat(Array.from(projectInfo.visibleProjectIds || []))"/>
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="workEffort">
                 <field-map field-name="workEffortId" from="term"/></entity-find-one>
-            <if condition="workEffort != null">
+            <if condition="workEffort != null &amp;&amp; (!visibleIds || visibleIds.includes(workEffort.workEffortId))">
                 <script>outList.push({value:workEffort.workEffortId, label:ec.resource.expand("WorkEffortNameTemplate", "", workEffort)})</script>
             </if>
 
             <entity-find entity-name="mantle.work.effort.WorkEffortAndParty" list="projectList" limit="50">
                 <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
+                <econdition field-name="workEffortId" operator="in" from="visibleIds" ignore="!visibleIds"/>
                 <econdition field-name="statusId" operator="in" ignore-if-empty="true"/>
                 <econditions combine="or">
                     <econdition field-name="workEffortId" operator="like" value="%${term}%" ignore-case="true" ignore-if-empty="true"/>
