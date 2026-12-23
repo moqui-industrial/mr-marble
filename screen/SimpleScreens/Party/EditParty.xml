@@ -1319,25 +1319,31 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="PaymentMethodSection" condition="!compact"><actions>
                 <service-call name="mantle.account.PaymentMethodServices.get#PartyPaymentMethodInfoList"
                         in-map="{partyId:partyId}" out-map="ppmiOut"/>
+                <!-- which of them the user may add or change (Mantle's PaymentMethodAccess.js), as its services ask -->
+                <set field="mayAddMethod" from="ec.resource.script('component://mr-mantle/service/mantle/account/PaymentMethodAccess.js')
+                        .changeable(partyId)"/>
             </actions><widgets>
                 <container-box id="PaymentMethodsBox" type="success" initial="closed"><box-header title="Payment methods ${ppmiOut?.methodInfoList?.length ?? 0}"/><box-toolbar>
-                    <dynamic-dialog id="CreateCreditCardDialog" button-text="Create Credit Card"
+                    <dynamic-dialog id="CreateCreditCardDialog" button-text="Create Credit Card" condition="mayAddMethod.card"
                             transition="UpdatePaymentMethodInfo" width="800"
                             parameter-map="{partyId:partyId, paymentMethodTypeEnumId:'PmtCreditCard'}"/>
-                    <dynamic-dialog id="CreateBankAccountDialog" button-text="Create Bank Account"
+                    <dynamic-dialog id="CreateBankAccountDialog" button-text="Create Bank Account" condition="mayAddMethod.bank"
                             transition="UpdatePaymentMethodInfo" width="800"
                             parameter-map="{partyId:partyId, paymentMethodTypeEnumId:'PmtBankAccount'}"/>
                 </box-toolbar><box-body>
                     <container style="float-box" type="ul">
-                        <section-iterate name="BillingInfoSection" list="ppmiOut.methodInfoList" entry="methodInfo"><widgets>
+                        <section-iterate name="BillingInfoSection" list="ppmiOut.methodInfoList" entry="methodInfo"><actions>
+                            <set field="mayChangeMethod" from="ec.resource.script('component://mr-mantle/service/mantle/account/PaymentMethodAccess.js')
+                                    .isAmong(mayAddMethod, methodInfo.paymentMethod)"/>
+                        </actions><widgets>
                             <container type="li">
                                 <render-mode><text type="tui" location="component://mr-marble/template/party/PaymentMethodInfo.tui.fancy"/><text type="html,vuet,qvt" location="component://mr-marble/template/party/PaymentMethodInfo.html.fancy"/></render-mode>
                                 <label text="CIM ID: ${methodInfo.paymentMethod.gatewayCimId}" type="div" condition="methodInfo.paymentMethod.gatewayCimId"/>
                                 <label text="Gateway: ${methodInfo.paymentMethod.gatewayConfig?.description}" type="div" condition="methodInfo.paymentMethod?.paymentGatewayConfigId"/>
-                                <dynamic-dialog id="UpdatePaymentMethodDialog" button-text="Update"
+                                <dynamic-dialog id="UpdatePaymentMethodDialog" button-text="Update" condition="mayChangeMethod"
                                         transition="UpdatePaymentMethodInfo" width="800"
                                         parameter-map="{partyId:partyId, paymentMethodId:methodInfo.paymentMethodId}"/>
-                                <link url="removePaymentMethod" text=" " icon="fa fa-trash"
+                                <link url="removePaymentMethod" text=" " icon="fa fa-trash" condition="mayChangeMethod"
                                         parameter-map="{paymentMethodId:methodInfo.paymentMethodId}"
                                         confirmation="Really delete Payment Method ${methodInfo.paymentMethodId}?"/>
                                 <link url="editPaymentMethod" text="Detail" parameter-map="{partyId:partyId, paymentMethodId:methodInfo.paymentMethodId}"/>

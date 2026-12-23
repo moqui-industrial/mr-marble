@@ -29,6 +29,9 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <service-call name="mantle.account.PaymentMethodServices.get#PartyPaymentMethodInfo" out-map="methodInfo" in-map="context"/>
         <set field="methodInfoFlat" from="CollectionUtilities.flattenNestedMap(methodInfo)"/>
+        <!-- whether the user may add or change such a method of the party (Mantle's PaymentMethodAccess.js), as its services ask -->
+        <set field="mayChangeMethod" from="ec.resource.script('component://mr-mantle/service/mantle/account/PaymentMethodAccess.js')
+                .mayChange(partyId, methodInfo.paymentMethod || {paymentMethodTypeEnumId:methodInfo.paymentMethodTypeEnumId})"/>
         <!-- an employee's private contacts are left out for a user who does no HR work (template/party/PartyPrivacy.js) -->
         <set field="leftOutPurposeIds" from="ec.resource.script('component://mr-marble/template/party/PartyPrivacy.js').leftOut(partyId)"/>
         <entity-find entity-name="mantle.party.contact.PartyContactMechPostalAddress" list="partyPostalAddressList">

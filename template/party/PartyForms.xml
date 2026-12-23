@@ -566,8 +566,11 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="contactNumber"><default-field  title="" tooltip="Phone Number">
                 <label text="-"/><text-line size="8" maxlength="8"/></default-field></field>
 
-            <field name="submitButton"><default-field title="${paymentMethodId ? 'Update' : 'Create'}">
-                <submit/></default-field></field>
+            <!-- a page sets mayChangeMethod to false for a user who may not change the method (Mantle's PaymentMethodAccess.js) -->
+            <field name="submitButton">
+                <conditional-field condition="mayChangeMethod === false" title="">
+                    <label text="This payment method is changed by a user with its finance or sales permissions."/></conditional-field>
+                <default-field title="${paymentMethodId ? 'Update' : 'Create'}"><submit/></default-field></field>
 
             <field-layout>
                 <field-ref name="description"/>
