@@ -54,8 +54,13 @@ along with this software (see the LICENSE.md file). If not, see
                 headCommitId:repository?.headCommitId, lastUpdateDate:repository?.lastUpdateDate, fromDate:link.fromDate,
                 httpsUrl:urls?.httpsUrl, sshUrl:urls?.sshUrl})</script>
         </iterate>
-        <entity-find entity-name="moqui.resource.GitRepository" list="allRepositoryList">
-            <select-field field-name="repositoryId,description,repositoryKind"/><order-by field-name="repositoryId"/></entity-find>
+        <!-- those the user may view and that are not linked yet; one is linked by its maintainers (add#ProjectRepository) -->
+        <set field="viewableRepositoryList" from="[]"/>
+        <script>ec.message.pushErrors()
+            try { viewableRepositoryList = Array.from(ec.service.sync().name('org.moqui.git.GitServices.find#GitRepositories').parameters({pageNoLimit:true}).call()?.repositoryList || []) }
+            catch (err) { ec.logger.warn('Project repositories: those to add are not listed: ' + err) }
+            finally { ec.message.clearErrors(); ec.message.popErrors() }</script>
+        <set field="allRepositoryList" from="viewableRepositoryList.filter((row) =&gt; !repositoryList.some((linked) =&gt; linked.repositoryId === row.repositoryId))"/>
         <entity-find entity-name="mantle.work.effort.WorkEffortGitRef" list="refList">
             <date-filter from-field-name="linkedDate" thru-field-name="thruDate"/><econdition field-name="workEffortId"/>
             <order-by field-name="-linkedDate"/></entity-find>
