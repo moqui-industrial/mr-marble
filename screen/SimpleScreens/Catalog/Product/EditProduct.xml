@@ -42,7 +42,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="deleteDraft">
         <service-call name="mantle.product.CatalogRecordServices.delete#UnusedDraft" in-map="{productId:productId}"/>
         <default-response url="../FindProduct"><parameter name="productId" value=""/></default-response><error-response url="."/></transition>
-    <transition name="cloneProduct"><service-call name="mantle.product.ProductServices.clone#Product" out-map="cloned"/>
+    <transition name="cloneProduct"><service-call name="mantle.product.ProductServices.clone#Product" out-map="cloned"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'baseProductId,pseudoId,productName,copyCategories,copyFeatures,copyDimensions,copyAssocFrom,copyAssocTo,copyPrices,copyContent,copyIdentifications')"/>
         <default-response url="."><parameter name="productId" from="cloned?.productId || productId"/></default-response></transition>
 
     <transition-include name="storePrice" location="component://mr-marble/template/product/ProductPrices.xml"/>
@@ -80,12 +81,15 @@ along with this software (see the LICENSE.md file). If not, see
                 in-map="{kind:'otherIdentifier', operation:'delete', productId:productId, productIdentificationId:productIdentificationId}"/>
         <default-response url="."/></transition>
     <transition name="generateUrlSlugOtherIdent">
-        <service-call name="mantle.product.StoreServices.generate#UrlSlugFromProductName"/>
+        <service-call name="mantle.product.StoreServices.generate#UrlSlugFromProductName"
+                in-map="{productId:productId, productName:productName}"/>
         <default-response url="."/></transition>
 
-    <transition name="createProductFeature"><service-call name="mantle.product.ProductServices.create#ProductFeature"/>
+    <transition name="createProductFeature"><service-call name="mantle.product.ProductServices.create#ProductFeature"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productId,productFeatureTypeEnumId,abbrev,description,applTypeEnumId,sequenceNum,amount')"/>
         <default-response url="."/></transition>
-    <transition name="applyProductFeatures"><service-call name="mantle.product.ProductServices.apply#ProductFeatures"/>
+    <transition name="applyProductFeatures"><service-call name="mantle.product.ProductServices.apply#ProductFeatures"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productId,productFeatureIdList,applTypeEnumId,sequenceNum,amount')"/>
         <default-response url="."/></transition>
     <!-- a feature assignment through Mantle's catalog row writer (a distinguishing feature fixed once active, no dated overlap);
         Remove ends it now -->

@@ -8,7 +8,7 @@
 // ACCOUNTING_POSTED_EDIT) and one of the Close dialog. The Money user works in two organizations with none active, so a
 // transition that did not post the record's own organization would be refused ORGANIZATION_REQUIRED; the records are
 // made through Mantle's services in setupSpec, and the features post the screens' transitions. One html render of Find
-// Journal: New Journal offers no error journal.
+// Journal: New Journal offers no error journal. Recalc All and Recalc Period run as the Money user, authorization on.
 // Run: ./moq test mr-marble --spec LedgerRecords
 const settle = () => ec.resource.script("component://mr-mantle/test/account/AccountingSettlementFixtures.js")
 const webroot = "component://webroot/screen/webroot.xml"
@@ -399,6 +399,54 @@ function asUser(username, run) {
         signIn("john.doe")
     }
 }
+
+feature("the Money user recalculates an organization and a period: an account's stored balances are its ledger's", {
+    when() {
+        const call = settle().call
+        const timePeriodId = call("mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods", {
+            organizationPartyId: f.org,
+            filterDate: f.timestamp,
+            timePeriodTypeId: "FiscalMonth"
+        }).timePeriodList[0].timePeriodId
+        const errors = asUser(ledgerUser, () => {
+            ec.service.sync().name("mantle.party.PartyServices.setup#UserOrganizationInfo").disableAuthz().throwOnError(true).call()
+            return ["recalculateAllAmounts", "recalculateAmounts"].map(name => {
+                const result = ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .render(base + "TimePeriod/ViewPeriodGlAccounts/" + name, {timePeriodId, organizationPartyId: f.org}, "post")
+                return Array.from(result.errorMessages || []).join(" | ")
+            })
+        })
+        const key = {glAccountId: "111100000", organizationPartyId: f.org}
+        // posted entries of the account, all of this month in the fixture's organization
+        const posted = rows("mantle.ledger.transaction.AcctgTransAndEntry", {...key, isPosted: "Y"})
+        signIn(ledgerUser)
+        const lines = call("mantle.ledger.LedgerReportServices.get#AccountLedgerInfo", {
+            glAccountIdList: ["111100000"],
+            timePeriodId,
+            organizationPartyId: f.org
+        }).entryInfoList
+        signIn("john.doe")
+        return {
+            errors,
+            ledger: posted.reduce(
+                (total, row) => total.add(toDecimal(row.amount).multiply(row.debitCreditFlag === "D" ? 1 : -1)),
+                toDecimal(0)
+            ),
+            account: one("mantle.ledger.account.GlAccountOrganization", key),
+            month: one("mantle.ledger.account.GlAccountOrgTimePeriod", {...key, timePeriodId}),
+            shown: lines[lines.length - 1].balance
+        }
+    },
+    then({errors, ledger, account, month, shown}) {
+        errors.join("") == ""
+        ledger.compare(toDecimal(0)) > 0
+        toDecimal(account.postedBalance).compare(ledger) == 0
+        toDecimal(month.endingBalance).compare(ledger) == 0
+        toDecimal(shown).compare(ledger) == 0
+    }
+})
 
 feature("Edit GL Account lists only the user's organizations' assignments; Org Settings refuses another organization's", {
     when() {

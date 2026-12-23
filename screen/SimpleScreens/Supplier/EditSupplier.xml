@@ -32,6 +32,8 @@ along with this software (see the LICENSE.md file). If not, see
     <always-actions>
         <if condition="ec.resource.script('component://mr-marble/template/party/RecordScope.js').partyHidden(partyId)">
             <return error="true" message="RECORD_UNAVAILABLE: Party ${partyId} is not available"/></if>
+        <!-- an employee's private contacts are shown and stored for a user of the Party area (template/party/PartyPrivacy.js) -->
+        <script>ec.resource.script('component://mr-marble/template/party/PartyPrivacy.js').forHrWork()</script>
     </always-actions>
 
     <transition name="findOrder"><default-response url="../../Order/FindOrder"/></transition>
@@ -53,8 +55,7 @@ along with this software (see the LICENSE.md file). If not, see
                 in-map="{organizationPartyId:organizationPartyId, supplierPartyId:partyId, settlementTermId:settlementTermId,
                     isSelfBilling:isSelfBilling || 'N', changeReason:changeReason}"/>
         <default-response url="."/></transition>
-    <transition name="updateParty"><service-call name="mantle.party.PartyServices.update#PartyDetail"/>
-        <default-response url="."/></transition>
+    <transition-include name="updateParty" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
 
     <transition name="createPartyRole"><service-call name="mantle.party.PartyServices.ensure#PartyRole" in-map="{partyId:partyId, roleTypeId:roleTypeId}"/>
         <default-response url="."/></transition>

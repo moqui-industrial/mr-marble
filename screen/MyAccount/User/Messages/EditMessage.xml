@@ -20,8 +20,12 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="communicationEventId" required="true"/>
     <parameter name="partyId"/>
 
-    <!-- Messages.xml's always-actions refuse a message the user is not a party to; each transition takes only its form's
-        fields: the sender changes a message's text, any party its status, and a reply is from the user (SEC-RTE-81) -->
+    <!-- a message the user takes part in (its sender, To party or another of its parties; Mantle's MessageAccess.js), wherever
+        this screen is mounted, for the page and each transition. A transition takes only its form's fields: the sender
+        changes a message's text, any party its status, and a reply is from the user (SEC-RTE-81) -->
+    <always-actions>
+        <script>ec.resource.script('component://mr-mantle/service/mantle/party/MessageAccess.js').requireOwn(communicationEventId, rootCommEventId)</script>
+    </always-actions>
     <transition name="updateMessage">
         <actions>
             <entity-find-one entity-name="mantle.party.communication.CommunicationEvent" value-field="commEvent"/>

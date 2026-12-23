@@ -179,9 +179,13 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="deleteComment"><service-call name="mantle.work.TaskServices.delete#TaskComment"/>
         <default-response url="."/></transition>
 
-    <transition name="createContent"><service-call name="mantle.work.WorkEffortServices.create#WorkEffortContent"/>
+    <!-- the forms' own fields; a file stays on its task (update#WorkEffortContent) -->
+    <transition name="createContent"><service-call name="mantle.work.WorkEffortServices.create#WorkEffortContent"
+            in-map="{workEffortId:workEffortId, contentTypeEnumId:contentTypeEnumId, contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
-    <transition name="updateContent"><service-call name="mantle.work.WorkEffortServices.update#WorkEffortContent"/>
+    <transition name="updateContent"><service-call name="mantle.work.WorkEffortServices.update#WorkEffortContent"
+            in-map="{workEffortContentId:workEffortContentId, workEffortId:workEffortId, contentTypeEnumId:contentTypeEnumId,
+                contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
         <parameter name="workEffortId" required="true"/><parameter name="workEffortContentId" required="true"/>
@@ -490,9 +494,11 @@ along with this software (see the LICENSE.md file). If not, see
                     <label text="from ${fromPerson ? fromPerson.firstName + ' ' + fromPerson?.lastName : 'Unknown'}" type="span"/>
                     <label text="at ${ec.l10n.format(commEventDetail.entryDate, 'yyyy-MM-dd HH:mm')}" type="span"/>
                     <dynamic-dialog id="ReplyCommentContainer${uniqueExtension}" button-text="Reply" transition="TaskCommentReply">
+                        <parameter name="workEffortId" from="workEffortId"/>
                         <parameter name="parentCommEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
                     <dynamic-dialog id="EditCommentContainer${uniqueExtension}" button-text="Edit" transition="TaskCommentUpdate"
                             condition="commentMay.edit">
+                        <parameter name="workEffortId" from="workEffortId"/>
                         <parameter name="communicationEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
                     <link text="Delete" url="deleteComment" parameter-map="{workEffortId:workEffortId,
                                 communicationEventId:commEventDetail.communicationEventId}" condition="commentMay.delete"

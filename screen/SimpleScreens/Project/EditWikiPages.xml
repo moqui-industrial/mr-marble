@@ -19,14 +19,18 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="rootWorkEffortId" required="true"/>
 
-    <transition name="addWpwe"><service-call name="create#mantle.work.effort.WikiPageWorkEffort" in-map="context"/>
+    <!-- a page the user sees, on work they may change (link#WorkEffortRecord, whose join for a page is WikiPageWorkEffort) -->
+    <transition name="addWpwe"><service-call name="mantle.work.WorkEffortServices.link#WorkEffortRecord"
+            in-map="{workEffortId:rootWorkEffortId, recordEntityName:'moqui.resource.wiki.WikiPage', recordId:wikiPageId}"/>
         <default-response url="."/></transition>
-    <transition name="deleteWpwe"><service-call name="delete#mantle.work.effort.WikiPageWorkEffort" in-map="context"/>
+    <transition name="deleteWpwe"><service-call name="mantle.work.WorkEffortServices.unlink#WorkEffortRecord"
+            in-map="{workEffortId:rootWorkEffortId, recordEntityName:'moqui.resource.wiki.WikiPage', recordId:wikiPageId}"/>
         <default-response url="."/></transition>
 
     <transition name="getSpacePages">
         <actions>
-            <service-call name="org.moqui.resource.WikiServices.get#UserSpaceWikiPageSimpleList" in-map="context" out-map="context"/>
+            <service-call name="org.moqui.resource.WikiServices.get#UserSpaceWikiPageSimpleList" out-map="context"
+                    in-map="{userId:ec.user.userId, wikiSpaceId:wikiSpaceId}"/>
             <script>ec.web.sendJsonResponse(resultList)</script>
         </actions>
         <default-response type="none"/>

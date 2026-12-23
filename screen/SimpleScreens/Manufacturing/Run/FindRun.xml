@@ -18,7 +18,11 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="parentFacilityId"/>
 
-    <transition name="createProductionRun"><service-call name="mantle.work.ManufacturingServices.create#ProductionRun"/>
+    <!-- the form's fields only; Mantle checks PRODUCTION_PLAN and the facility -->
+    <transition name="createProductionRun"><service-call name="mantle.work.ManufacturingServices.create#ProductionRun"
+            in-map="{workEffortName:workEffortName || null, facilityId:facilityId, estimatedStartDate:estimatedStartDate || null,
+                estimatedWorkDuration:estimatedWorkDuration || null, produceProductId:produceProductId || null,
+                produceEstimatedQuantity:produceEstimatedQuantity || null}"/>
         <default-response url="../EditRun"/></transition>
     <!-- New Run from a released BOM: template/work/ProductionOrder.xml -->
     <transition-include name="createProductionOrder" location="component://mr-marble/template/work/ProductionOrder.xml"/>

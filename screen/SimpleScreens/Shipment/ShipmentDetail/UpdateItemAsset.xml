@@ -24,9 +24,13 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="filterProductId"/><parameter name="onlyRemaining"/>
     <parameter name="pageIndex"/>
 
-    <transition name="updateAsset"><service-call name="mantle.product.AssetServices.update#AssetAndReceipt"/>
-        <default-response url=".."/></transition>
-    <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
+    <!-- the form's fields, only those it gave (a field left out is kept). The owner, facility, status, expiry and cost are shown:
+        they are changed on the asset (Asset Detail). Mantle checks the rest: STOCK_RECEIVE, and for the date or accepted quantity
+        of stock already posted ACCOUNTING_POSTED_EDIT -->
+    <transition name="updateAsset"><service-call name="mantle.product.AssetServices.update#AssetAndReceipt"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context,
+                'assetId,shipmentId,productId,receivedDate,mfgPartyId,lotId,lotNumber,manufacturedDate,assetPoolId,quantityAccepted,quantityRejected,rejectionReasonEnumId,serialNumber,locationSeqId,containerId,comments')"/>
+        <default-response url=".."/><error-response url=".."/></transition>
     <transition-include name="getLotList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getAssetPoolList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
@@ -59,15 +63,90 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="originalAssetReceipt" from="assetReceiptList?.[0]"/>
         <script>if (originalAssetReceipt) Object.assign(context, originalAssetReceipt)</script>
         <set field="rejectionReasonEnumId" from="originalAssetReceipt?.rejectionReasonEnumId"/>
+        <!-- Receive (statusId AstAvailable) gives incoming stock its received date, by which it arrives; the date and accepted
+            quantity of posted stock are a posted-ledger correction -->
+        <set field="canCorrect" from="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT') ||
+                !ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js').assetPosted(assetId)"/>
+        <set field="canSetDate" from="asset?.statusId == 'AstIncoming' ? passedStatusId == 'AstAvailable' : canCorrect"/>
+        <if condition="canSetDate &amp;&amp; !receivedDate"><set field="receivedDate" from="ec.user.nowTimestamp"/></if>
     </actions>
     <widgets>
         <!-- hemp: mr-marble:outline/ReceiveShipment#ebvtz -->
-        <form-single name="UpdateForm" transition="updateAsset"
-                     extends="component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail/ReceiveItem.xml#ReceiveForm">
+        <form-single name="UpdateForm" transition="updateAsset">
+            <field name="shipmentId"><default-field><hidden/></default-field></field>
             <field name="assetId"><default-field><hidden/></default-field></field>
-            <field name="acquireCost"><default-field><display format="#,##0.00"/></default-field></field>
+            <!-- FILTER PASS THROUGH -->
+            <field name="filterProductId"><default-field><hidden/></default-field></field>
+            <field name="onlyRemaining"><default-field><hidden/></default-field></field>
+            <field name="pageIndex"><default-field><hidden/></default-field></field>
+
+            <field name="productId"><default-field title="Product">
+                <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
+            <field name="assetStatusId" from="asset?.statusId"><default-field title="Status">
+                <display-entity entity-name="moqui.basic.StatusItem" key-field-name="statusId" also-hidden="false"/></default-field></field>
+            <field name="receivedDate">
+                <conditional-field condition="canSetDate" title="Received Date"><date-time/></conditional-field>
+                <default-field title="Received Date"><display also-hidden="false"/></default-field></field>
+
+            <field name="mfgPartyId"><default-field title="Manufacturer"><drop-down allow-empty="true">
+                <dynamic-options transition="searchPartyList" server-search="true" min-length="0" parameter-map="{roleTypeId:'Supplier,Manufacturer'}"/>
+            </drop-down></default-field></field>
+            <field name="lotId"><default-field title="Lot" tooltip="Select an existing Lot, for new enter Lot Number below">
+                <drop-down allow-empty="true"><dynamic-options transition="getLotList" server-search="true" min-length="0">
+                    <depends-on field="mfgPartyId"/></dynamic-options></drop-down>
+            </default-field></field>
+            <field name="lotNumber"><default-field tooltip="For new lot enter Lot Number, for existing select above">
+                <text-line size="20"/></default-field></field>
+            <field name="manufacturedDate"><default-field title="Manufactured"><date-time type="date"/></default-field></field>
+            <field name="expectedEndOfLife"><default-field title="Expiration"><display format="yyyy-MM-dd" also-hidden="false"/></default-field></field>
+
+            <field name="ownerPartyId"><default-field title="Owner">
+                <display-entity entity-name="mantle.party.PartyDetail" key-field-name="partyId" text="PartyNameTemplate" also-hidden="false"/></default-field></field>
+            <field name="assetPoolId"><default-field title="Pool"><drop-down allow-empty="true">
+                <dynamic-options transition="getAssetPoolList" server-search="true" min-length="0"
+                        parameter-map="{ownerPartyId:asset?.ownerPartyId}"/>
+            </drop-down></default-field></field>
+            <field name="acquireCost"><default-field><display format="#,##0.00" also-hidden="false"/></default-field></field>
+
+            <field name="quantityAccepted">
+                <conditional-field condition="canCorrect" title="Quantity Accepted"><text-line size="8"/></conditional-field>
+                <default-field title="Quantity Accepted"><display also-hidden="false"/></default-field></field>
+            <field name="quantityRejected"><default-field><text-line size="8"/></default-field></field>
+            <field name="serialNumber"><default-field><text-line size="25"/></default-field></field>
+            <field name="rejectionReasonEnumId"><default-field title="Rejection Reason">
+                <drop-down allow-empty="true"><list-options list="reasonOut.enumerationList" key="${enumId}" text="${description}"/></drop-down>
+            </default-field></field>
+
+            <field name="facilityId"><default-field title="Facility">
+                <display-entity entity-name="mantle.facility.Facility" text="FacilityNameTemplate"/></default-field></field>
+            <field name="locationSeqId"><default-field title="Location"><drop-down allow-empty="true">
+                <dynamic-options transition="getLocationList" server-search="true" min-length="0">
+                    <depends-on field="facilityId"/></dynamic-options>
+            </drop-down></default-field></field>
+            <field name="containerId"><default-field title="Container"><drop-down allow-empty="true">
+                <dynamic-options transition="getContainerList" server-search="true" min-length="0">
+                    <depends-on field="facilityId"/><depends-on field="locationSeqId"/></dynamic-options>
+            </drop-down></default-field></field>
+            <field name="comments"><default-field title="Notes"><text-area cols="80" rows="3"/></default-field></field>
             <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
-            <!-- NOTE: uses field-layout from parent form, if any non-hidden fields added need to extend that too -->
+
+            <field-layout>
+                <field-ref name="productId"/>
+                <field-row><field-ref name="assetStatusId"/><field-ref name="receivedDate"/></field-row>
+                <field-ref name="mfgPartyId"/>
+                <field-ref name="lotId"/>
+                <field-ref name="lotNumber"/>
+                <field-row><field-ref name="manufacturedDate"/><field-ref name="expectedEndOfLife"/></field-row>
+                <field-ref name="ownerPartyId"/>
+                <field-ref name="assetPoolId"/>
+                <field-ref name="acquireCost"/>
+                <field-row><field-ref name="quantityAccepted"/><field-ref name="quantityRejected"/></field-row>
+                <field-row><field-ref name="serialNumber"/><field-ref name="rejectionReasonEnumId"/></field-row>
+                <field-row><field-ref name="facilityId"/><field-ref name="containerId"/></field-row>
+                <field-ref name="locationSeqId"/>
+                <field-ref name="comments"/>
+                <field-ref name="submitButton"/>
+            </field-layout>
         </form-single>
     </widgets>
 </screen>

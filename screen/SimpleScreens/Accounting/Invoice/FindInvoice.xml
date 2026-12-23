@@ -27,9 +27,13 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="receiptsToBill"><default-response url="../ReceiptsToBill"/></transition>
     <transition-include name="billReceipt" location="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/ReceiptsToBill.xml"/>
     <transition-include name="getReceiptsToBill" location="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/ReceiptsToBill.xml"/>
-    <transition name="createProjectInvoiceItems"><service-call name="mantle.account.InvoiceServices.create#ProjectInvoiceItems"/>
+    <!-- the time of a project or a worker billed: the project, the organization and the invoice are checked in Mantle -->
+    <transition name="createProjectInvoiceItems"><service-call name="mantle.account.InvoiceServices.create#ProjectInvoiceItems"
+            in-map="{invoiceId:invoiceId || null, workEffortId:workEffortId, thruDate:thruDate || null, ratePurposeEnumId:ratePurposeEnumId || null,
+                workerPartyId:workerPartyId || null, entryGrouping:entryGrouping || null}"/>
         <default-response url="."/></transition>
-    <transition name="createWorkerInvoiceItems"><service-call name="mantle.account.InvoiceServices.create#WorkerInvoiceItems"/>
+    <transition name="createWorkerInvoiceItems"><service-call name="mantle.account.InvoiceServices.create#WorkerInvoiceItems"
+            in-map="{invoiceId:invoiceId || null, workerPartyId:workerPartyId, vendorPartyId:vendorPartyId, thruDate:thruDate || null}"/>
         <default-response url="."/></transition>
     <!-- The selected invoices (row-selection, MR-Upgrade §5.3): each on its own, in a transaction of its own, with a message
         for each. An action starts only from the statuses the record offers it from, and only for its side; others are refused

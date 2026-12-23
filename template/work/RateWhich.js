@@ -3,8 +3,9 @@
 // (mantle.work.TimeServices.find#RateAmount), each with what the rate found is scoped to. Behind the checks the Rates screen
 // already uses: the client rate for one who manages money (ProjectBillingServices.check#RateAccess client), the worker rate for
 // one who manages money or payroll, and an employee's worker rate is their pay, shown only with PAYROLL_VIEW
-// (EmploymentServices.get#PayRateAccess); with payroll alone (payOnly) only an employee's. A project or a task the user does not
-// see (get#VisibleProjectInfo, get#TaskAccess) is not available. CC0 plus patent grant.
+// (EmploymentServices.get#PayRateAccess) at their employer; with payroll alone (payOnly) only an employee's. A project or a task
+// the user does not see (get#VisibleProjectInfo, get#TaskAccess) is not available, nor is a rate the Rates list would not show them
+// (Mantle's humanres/RateAccess.js readable). CC0 plus patent grant.
 
 // hemp: mr-marble:outline/ProjectTime
 const L = text => ec.l10n.localize(text)
@@ -23,10 +24,12 @@ const partyText = partyId =>
 
 // The rate found and why: its amount, then its scope (the task or project, the person, the work type, the position, the
 // organization) and its dates
-function describe(rateAmountId, effort) {
+function describe(rateAmountId, effort, access) {
     if (!rateAmountId) return {found: false, text: L("No rate applies"), why: ""}
     const rate = ec.entity.find("mantle.humanres.rate.RateAmount").condition("rateAmountId", rateAmountId).disableAuthz().one()
     if (rate == null) return {found: false, text: L("No rate applies"), why: ""}
+    if (!ec.resource.script("component://mr-mantle/service/mantle/humanres/RateAccess.js").readable([rate], access).length)
+        return {found: false, text: L("Not shown to you"), why: ""}
     const scope = []
     if (rate.workEffortId)
         scope.push(
@@ -114,9 +117,9 @@ function which(p) {
           ? hidden("Set by payroll")
           : access.payOnly && !employee
             ? hidden("Not shown to you")
-            : describe(find("RaprVendor").rateAmountId, effort)
+            : describe(find("RaprVendor").rateAmountId, effort, access)
     return {
-        client: access.client ? describe(find("RaprClient").rateAmountId, effort) : hidden("Not shown to you"),
+        client: access.client ? describe(find("RaprClient").rateAmountId, effort, access) : hidden("Not shown to you"),
         worker,
         note: L(
             "A task's rates come before its project's, and both before rates of no project; of those, a person's own rate is used when it is the greater."

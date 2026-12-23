@@ -6,7 +6,7 @@
 // client refused: "screen model json: missing field `id`"). One render of each screen in each mode it has a template for.
 // Move or rename and Restore version (plan/MR-Upgrade.md §6.13) post the framework's move#WikiPage and restore#WikiPageVersion
 // as a Marble Work user: a page renamed in its space, an old version's text back as the newest. The rules (who may move a page
-// where) are the framework's (WikiServices); here only that the transitions reach them.
+// where) are the framework's (WikiServices); here only that the transitions reach them. A blog post of a page likewise.
 // Run: ./moq test mr-marble --spec WikiPage
 const webroot = "component://webroot/screen/webroot.xml"
 const SPACE = "SPECWTUI"
@@ -209,6 +209,50 @@ feature("Move or rename renames a page, Restore version writes an old text back"
         afterRename == SPACE + "/Renamed"
         restored == ""
         text == "spec first text"
+    }
+})
+
+// The blog screens (Wiki/WikiBlogs.xml, EditWikiBlog.xml): a post of a page the user may change, its text and its category
+feature("a Work user makes a blog post of a page, changes it and gives it a category", {
+    when() {
+        const wikiPageId = sys(() => {
+            if (!ec.entity.find("moqui.resource.wiki.WikiPageCategory").condition("wikiPageCategoryId", "SPEC_WIKI_CAT").one())
+                call("create#moqui.resource.wiki.WikiPageCategory", {wikiPageCategoryId: "SPEC_WIKI_CAT", categoryName: "Spec news"})
+            return ec.entity.find("moqui.resource.wiki.WikiPage").condition({wikiSpaceId: SPACE, pagePath: "Page1"}).one().wikiPageId
+        })
+        const post = () => sys(() => ec.entity.find("moqui.resource.wiki.WikiBlog").condition("wikiPageId", wikiPageId).useCache(false).one())
+        const categories = wikiBlogId => sys(() => ec.entity.find("moqui.resource.wiki.WikiBlogCategory").condition({wikiBlogId}).count())
+        signIn(WORKER.toLowerCase())
+        const wasDisabled = ec.artifactExecution.authzDisabled()
+        ec.artifactExecution.enableAuthz()
+        const send = (path, parameters, method = "post") => {
+            const out = ec.screen.makeTest().rootScreen(webroot).render("apps/marble/Wiki/" + path, parameters, method)
+            const errors = Array.from(out.errorMessages || []).join(" | ")
+            ec.message.clearErrors()
+            return {errors, output: String(out.output || "")}
+        }
+        try {
+            const made = send("WikiBlogs/createBlog", {wikiSpaceId: SPACE, wikiPageId, title: "Spec blog", summary: "Spec summary"}).errors
+            const {wikiBlogId} = post() || {}
+            const list = send("WikiBlogs", {}, "get")
+            const changed = send("EditWikiBlog/updateBlog", {wikiBlogId, title: "Spec blog two", wikiPageId}).errors
+            const added = send("EditWikiBlog/addCategory", {wikiBlogId, wikiPageCategoryId: "SPEC_WIKI_CAT"}).errors
+            const withCategory = categories(wikiBlogId)
+            const removed = send("EditWikiBlog/removeCategory", {wikiBlogId, wikiPageCategoryId: "SPEC_WIKI_CAT"}).errors
+            return {made, list, changed, title: post()?.title, added, withCategory, removed, without: categories(wikiBlogId)}
+        } finally {
+            if (wasDisabled) ec.artifactExecution.disableAuthz()
+            signIn("john.doe")
+        }
+    },
+    then({made, list, changed, title, added, withCategory, removed, without}) {
+        made == ""
+        list.errors == ""
+        list.output.includes("Spec blog")
+        changed == ""
+        title == "Spec blog two"
+        added == "" && withCategory == 1
+        removed == "" && without == 0
     }
 })
 
