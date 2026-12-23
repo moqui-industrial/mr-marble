@@ -211,7 +211,7 @@ feature(
 )
 
 feature(
-    "Find Task's selected status goes through set#TaskStatus: done for the Work user who manages the project, refused for the other organization's",
+    "Find Task's selected status goes through set#TaskStatus: done for the Work user who manages the project, refused for the other organization's; its assignee, who has Marble's tasks alone, is told of a change",
     {
         when() {
             const outsider = asUser(OUTSIDER, () =>
@@ -229,13 +229,26 @@ feature(
                     statusId: "WeInProgress"
                 })
             )
-            return {outsider, afterOutsider, work, task: one("mantle.work.effort.WorkEffort", "workEffortId", TASK)}
+            make("mantle.work.effort.WorkEffortParty", {workEffortId: TASK, partyId: WORK, roleTypeId: "Assignee", statusId: "WeptAssigned"})
+            const due = act("apps/marble/Task/TaskSummary/setDue", {workEffortId: TASK, estimatedCompletionDate: "2031-05-06"})
+            if (!ec.factory.waitWorkerPoolEmpty(50)) throw new Error("The notices were not sent")
+            const notices = sys(() =>
+                Array.from(
+                    ec.entity
+                        .find("moqui.security.user.NotificationMessageByUser")
+                        .condition({userId: WORK, topic: "WorkItemChanged"})
+                        .list()
+                ).map(row => JSON.parse(row.messageJson))
+            )
+            return {outsider, afterOutsider, work, due, notices, task: one("mantle.work.effort.WorkEffort", "workEffortId", TASK)}
         },
-        then({outsider, afterOutsider, work, task}) {
+        then({outsider, afterOutsider, work, due, notices, task}) {
             outsider.messages.some(message => message.startsWith(`Task ${TASK} not changed`))
             afterOutsider == "WeInPlanning"
             work.messages.includes(`Task ${TASK} changed`)
             task.statusId == "WeInProgress"
+            due.errors == ""
+            notices.map(row => [row.workEffortId, row.changeList.map(change => change.label).join()]) == [[TASK, "Due"]]
         }
     }
 )
