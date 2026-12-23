@@ -18,11 +18,13 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="productId" required="true"/>
 
-    <transition name="createContent"><service-call name="mantle.product.ProductServices.create#ProductContent"/>
+    <transition name="createContent"><service-call name="mantle.product.ProductServices.create#ProductContent"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productId,productContentTypeEnumId,sequenceNum,locale,fromDate,thruDate,description,productFeatureId,contentFile,contentText')"/>
         <default-response url="."/></transition>
     <!-- through Mantle's create#ProductContent, which keeps a download's, name's or description's file in the product's
         own content folder: Shop reads no other location (SEC-PSS-82) -->
-    <transition name="createContentWithLocation"><service-call name="mantle.product.ProductServices.create#ProductContent"/>
+    <transition name="createContentWithLocation"><service-call name="mantle.product.ProductServices.create#ProductContent"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productId,productContentTypeEnumId,sequenceNum,locale,fromDate,thruDate,description,productFeatureId,contentLocation')"/>
         <default-response url="."/></transition>
 
     <transition name="downloadContent" read-only="true">
