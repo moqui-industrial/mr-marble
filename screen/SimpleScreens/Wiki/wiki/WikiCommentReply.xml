@@ -29,12 +29,14 @@ along with this software (see the LICENSE.md file). If not, see
             const join = rootId ? ec.entity.find('mantle.party.communication.WikiPageCommunicationEvent').condition('communicationEventId', rootId).list()[0] : null
             const access = join ? ec.service.sync().name('org.moqui.resource.WikiServices.get#WikiPageAccess').parameter('wikiPageId', join.wikiPageId).call() : null
             if (!access?.canView) throw new Error(`Comment ${parentCommEventId} not found`)
+            commentPageId = join.wikiPageId
         ]]></script>
     </always-actions>
 
     <transition name="replyComment">
         <service-call name="mantle.party.CommunicationServices.reply#CommunicationEvent"
-                in-map="{parentCommEventId:parentCommEventId, subject:subject, body:body, fromPartyId:ec.user.userAccount?.partyId}"/>
+                in-map="{recordEntityName:'moqui.resource.wiki.WikiPage', recordId:commentPageId, parentCommEventId:parentCommEventId,
+                    subject:subject, body:body, fromPartyId:ec.user.userAccount?.partyId}"/>
         <default-response url=".."/>
     </transition>
 
