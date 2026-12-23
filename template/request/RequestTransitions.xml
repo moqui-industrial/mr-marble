@@ -19,12 +19,12 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="requestTypeEnumId"/>
         <parameter name="rootWorkEffortId"/>
         <actions>
+            <!-- the requests the user sees: by its ID (template/party/RecordScope.js), and by a search held to the user's organizations -->
             <set field="outList" from="[]"/>
+            <set field="recordScope" from="ec.resource.script('component://mr-marble/template/party/RecordScope.js')"/>
 
             <entity-find-one entity-name="mantle.request.Request" value-field="request">
                 <field-map field-name="requestId" from="term"/></entity-find-one>
-            <!-- a request kept from the user inside their organizations is no choice, as a task is none (template/party/RecordScope.js) -->
-            <set field="recordScope" from="ec.resource.script('component://mr-marble/template/party/RecordScope.js')"/>
             <if condition="request != null &amp;&amp; !recordScope.requestHidden(request.requestId)"><script>outList.push({value:request.requestId, label:ec.resource.expand("RequestNameTemplate", "", request)})</script></if>
 
             <script><![CDATA[
@@ -32,11 +32,11 @@ along with this software (see the LICENSE.md file). If not, see
                 if (requestTypeEnumId) termSb += ' AND requestTypeEnumId:' + requestTypeEnumId
                 if (rootWorkEffortId) termSb += ' AND rootWorkEffortId:' + rootWorkEffortId
             ]]></script>
-            <service-call name="org.moqui.search.SearchServices.search#DataDocuments" out-map="context"
+            <service-call name="mantle.GeneralServices.search#MantleFiltered" out-map="context"
                     in-map="{queryString:termSb.toString(), indexName:'mantle', documentType:'MantleRequest'}"/>
             <script>
-                for (const document of documentList ?? []) {
-                    if (recordScope.requestHidden(document._id)) continue
+                for (const document of (documentList ?? [])) {
+                    if (outList.some(row => row.value === document._id)) continue
                     outList.push({value:document._id, label:ec.resource.expand('${requestId}: ${name || "N/A"} - ${type || "N/A"} - ${status || "N/A"}', "", document)})
                 }
                 ec.web.sendJsonResponse(outList)

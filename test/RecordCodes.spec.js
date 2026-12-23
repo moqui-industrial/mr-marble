@@ -198,3 +198,44 @@ feature("choosing an organization sets the active organization; another organiza
         cleared.active == null
     }
 })
+
+feature("a facility, a production run, a picklist and a project's task open for one who sees them", {
+    when() {
+        for (const userGroupId of ["MarbleErpStock", "MarbleErpMake", "MarbleErpWork"])
+            make("moqui.security.UserGroupMember", {userGroupId, userId: SELL, fromDate: 0})
+        const work = values => make("mantle.work.effort.WorkEffort", Object.assign({statusId: "WeInPlanning"}, values))
+        for (const [key, ownerPartyId] of [
+            ["A", ORG_A],
+            ["B", ORG_B],
+            ["S", SUPPLIER]
+        ])
+            make("mantle.facility.Facility", {facilityId: "SPEC_RC_FA_" + key, facilityTypeEnumId: "FcTpWarehouse", facilityName: "Spec store " + key, ownerPartyId})
+        for (const [key, ownerPartyId] of [
+            ["A", ORG_A],
+            ["B", ORG_B]
+        ]) {
+            const facilityId = "SPEC_RC_FA_" + key
+            work({workEffortId: "SPEC_RC_RN_" + key, workEffortTypeEnumId: "WetProject", purposeEnumId: "WepProductionRun", workEffortName: "Spec run", ownerPartyId, facilityId})
+            work({workEffortId: "SPEC_RC_PK_" + key, workEffortTypeEnumId: "WetTask", purposeEnumId: "WepShipmentShip", workEffortName: "Spec load", ownerPartyId, facilityId})
+            work({workEffortId: "SPEC_RC_PJ_" + key, workEffortTypeEnumId: "WetProject", workEffortName: "Spec project", ownerPartyId, visibilityEnumId: "WevWorkGroup"})
+            work({workEffortId: "SPEC_RC_TK_" + key, workEffortTypeEnumId: "WetTask", purposeEnumId: "WepTask", rootWorkEffortId: "SPEC_RC_PJ_" + key, workEffortName: "Spec task"})
+        }
+        make("mantle.work.effort.WorkEffortParty", {workEffortId: "SPEC_RC_PJ_A", partyId: SELL, roleTypeId: "Worker", fromDate: 0})
+        const opened = id => (codeUrls(id) || []).some(url => url.includes(id))
+        return asSell(() => ({
+            facilities: ["A", "B", "S"].filter(key => opened("SPEC_RC_FA_" + key)),
+            runs: ["A", "B"].filter(key => opened("SPEC_RC_RN_" + key)),
+            picklists: ["A", "B"].filter(key => opened("SPEC_RC_PK_" + key)),
+            projects: ["A", "B"].filter(key => opened("SPEC_RC_PJ_" + key)),
+            tasks: ["A", "B"].filter(key => opened("SPEC_RC_TK_" + key))
+        }))
+    },
+    then({facilities, runs, picklists, projects, tasks}) {
+        // the user's organization's, and a supplier's facility
+        facilities == ["A", "S"]
+        runs == ["A"]
+        picklists == ["A"]
+        projects == ["A"]
+        tasks == ["A"]
+    }
+})

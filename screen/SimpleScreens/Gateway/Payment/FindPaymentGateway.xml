@@ -19,26 +19,39 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editPaymentGateway">
         <default-response url="../EditPaymentGateway"/>
     </transition>
-    <transition name="createPaymentGateway">
-        <service-call name="create#mantle.account.method.PaymentGatewayConfig"/>
-        <default-response url="../EditPaymentGateway"/>
+    <!-- a gateway is started and changed as a connection (store#Connection, ADMIN_CONNECTION_MANAGE): its services are its type's,
+        and its address, credentials and test are Connections' -->
+    <transition name="createPaymentGateway"><parameter name="paymentGatewayConfigId"/><parameter name="paymentGatewayTypeEnumId"/><parameter name="description"/>
+        <actions>
+            <service-call name="org.moqui.admin.ConfigurationServices.store#Connection" out-map="stored"
+                    in-map="{adapterKey:'paymentGateway', values:{connectionId:(paymentGatewayConfigId || ''), description:description,
+                        gatewayTypeEnumId:paymentGatewayTypeEnumId}}"/>
+            <if condition="!ec.message.hasError()">
+                <script>ec.message.addMessage(stored.applied ? 'Gateway started. It is configured, tested and enabled in Connections.' : stored.reason,
+                    stored.applied ? 'success' : 'warning')</script></if>
+            <set field="paymentGatewayConfigId" from="stored?.applied ? stored.connectionKey : null"/>
+        </actions>
+        <conditional-response url="../EditPaymentGateway"><condition><expression>!!paymentGatewayConfigId</expression></condition>
+            <parameter name="paymentGatewayConfigId"/></conditional-response>
+        <default-response url="."/><error-response url="."/>
     </transition>
     <actions>
-        <set field="knownServiceNames" from="ec.service.knownServiceNames"/>
+        <!-- what a new one is started as: the provider types Connections offers -->
+        <set field="newTypes" from="[]"/>
+        <if condition="ec.user.hasPermission('ADMIN_CONNECTION_MANAGE')">
+            <service-call name="org.moqui.admin.ConfigurationServices.find#Connections" out-map="connections"
+                    out-map-add-to-existing="false" in-map="{adapterKey:'paymentGateway', pageSize:1}"/>
+            <set field="newTypes" from="Array.from(connections?.adapterList || []).find(row =&gt; row.adapterKey === 'paymentGateway' &amp;&amp; row.creatable)?.typeOptions || []"/>
+        </if>
     </actions>
 
     <widgets>
-        <container-dialog id="NewPaymentGatewayDialog" button-text="New Payment Gateway">
+        <container-dialog id="NewPaymentGatewayDialog" button-text="New Payment Gateway" condition="newTypes.length">
             <!-- hemp: mr-marble:outline/Gateways#e4laz -->
             <form-single name="NewPaymentGatewayForm" transition="createPaymentGateway">
                 <field name="paymentGatewayConfigId"><default-field title="ID"><text-line size="30"/></default-field></field>
                 <field name="paymentGatewayTypeEnumId"><default-field title="Gateway Type">
-                    <drop-down><entity-options key="${enumId}" text="EnumerationNameTemplate">
-                        <entity-find entity-name="moqui.basic.Enumeration">
-                            <econdition field-name="enumTypeId" value="PaymentGatewayType"/>
-                            <order-by field-name="enumId"/>
-                        </entity-find>
-                    </entity-options></drop-down>
+                    <drop-down><list-options list="newTypes" key="${value}" text="${label}"/></drop-down>
                 </default-field></field>
                 <field name="description"><default-field title="Description"><text-line size="30"/></default-field></field>
                 <field name="submitButton"><default-field title="Create"><submit/></default-field></field>

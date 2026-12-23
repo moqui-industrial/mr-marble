@@ -119,13 +119,21 @@ along with this software (see the LICENSE.md file). If not, see
                     termText = term + '*'
                     if (rootWorkEffortId) termText += ' AND project:' + rootWorkEffortId
                     if (assignedPartyId) termText += ' AND parties.partyId:' + assignedPartyId
+                    // the tasks of the projects the user sees, their own and those of no project, in a filter the term cannot widen
+                    const projects = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').visible()
+                    const field = (name, op, more) => ({field: Object.assign({name, op}, more)})
+                    const partyId = ec.user.userAccount?.partyId
+                    taskFilter = projects.all ? null : {bool: {any: [field('project', 'exists', {negate: true})]
+                            .concat(projects.ids.length ? [field('project', 'in', {values: projects.ids})] : [])
+                            .concat(partyId ? [field('ownerPartyId', 'eq', {value: partyId}), field('parties.partyId', 'eq', {value: partyId})] : [])}}
                     ]]></script>
                 <service-call name="org.moqui.search.SearchServices.search#DataDocuments" out-map="context"
-                        in-map="{queryString:termText, indexName:'mantle', documentType:'MantleTask'}"/>
-                <!-- a task kept from the user inside their organizations is no choice (template/party/RecordScope.js, SEC-DAT-98) -->
+                        in-map="{queryString:termText, indexName:'mantle', documentType:'MantleTask', filter:taskFilter}"/>
+                <!-- a task the user does not see is no choice (template/party/RecordScope.js, SEC-DAT-98) -->
                 <script>
-                    const recordScope = ec.resource.script('component://mr-marble/template/party/RecordScope.js')
-                    ec.web.sendJsonResponse((documentList ?? []).filter(document => !recordScope.taskHidden(document._id)).map(document => ({value:document._id,
+                    const hidden = ec.resource.script('component://mr-marble/template/party/RecordScope.js')
+                            .hiddenTasks((documentList ?? []).map(document => document._id))
+                    ec.web.sendJsonResponse((documentList ?? []).filter(document => !hidden.has(document._id)).map(document => ({value:document._id,
                         label:ec.resource.expand("WorkEffortNameTemplate", "", {workEffortName:document.name, workEffortId:document._id})})))
                 </script>
             </else></if>

@@ -9,7 +9,7 @@ spec({
         "mantle.party.communication.CommunicationEvent": 10,
         "mantle.work.effort.WorkEffort": 10 } },
     setupSpec() {
-        login("worker", "moqui1!!")
+        login("worker", "Lantern-quartz-41!")
         screens = screenTest("apps/my")
     },
     cleanupSpec() {

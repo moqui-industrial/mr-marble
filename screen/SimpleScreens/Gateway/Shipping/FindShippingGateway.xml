@@ -17,27 +17,40 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Shipping Gateways" default-menu-include="false">
 
     <transition name="editShippingGateway"><default-response url="../EditShippingGateway"/></transition>
-    <transition name="createShippingGateway">
-        <service-call name="create#mantle.shipment.carrier.ShippingGatewayConfig"/>
-        <default-response url="../EditShippingGateway"/>
+    <!-- a gateway is started and changed as a connection (store#Connection, ADMIN_CONNECTION_MANAGE): its services are its type's,
+        and its address, credentials and test are Connections' -->
+    <transition name="createShippingGateway"><parameter name="shippingGatewayConfigId"/><parameter name="shippingGatewayTypeEnumId"/><parameter name="description"/>
+        <actions>
+            <service-call name="org.moqui.admin.ConfigurationServices.store#Connection" out-map="stored"
+                    in-map="{adapterKey:'shippingGateway', values:{connectionId:(shippingGatewayConfigId || ''), description:description,
+                        gatewayTypeEnumId:shippingGatewayTypeEnumId}}"/>
+            <if condition="!ec.message.hasError()">
+                <script>ec.message.addMessage(stored.applied ? 'Gateway started. It is configured, tested and enabled in Connections.' : stored.reason,
+                    stored.applied ? 'success' : 'warning')</script></if>
+            <set field="shippingGatewayConfigId" from="stored?.applied ? stored.connectionKey : null"/>
+        </actions>
+        <conditional-response url="../EditShippingGateway"><condition><expression>!!shippingGatewayConfigId</expression></condition>
+            <parameter name="shippingGatewayConfigId"/></conditional-response>
+        <default-response url="."/><error-response url="."/>
     </transition>
 
     <actions>
-        <set field="knownServiceNames" from="ec.service.knownServiceNames"/>
+        <!-- what a new one is started as: the provider types Connections offers -->
+        <set field="newTypes" from="[]"/>
+        <if condition="ec.user.hasPermission('ADMIN_CONNECTION_MANAGE')">
+            <service-call name="org.moqui.admin.ConfigurationServices.find#Connections" out-map="connections"
+                    out-map-add-to-existing="false" in-map="{adapterKey:'shippingGateway', pageSize:1}"/>
+            <set field="newTypes" from="Array.from(connections?.adapterList || []).find(row =&gt; row.adapterKey === 'shippingGateway' &amp;&amp; row.creatable)?.typeOptions || []"/>
+        </if>
     </actions>
 
     <widgets>
-        <container-dialog id="NewShippingGatewayDialog" button-text="New Shipping Gateway">
+        <container-dialog id="NewShippingGatewayDialog" button-text="New Shipping Gateway" condition="newTypes.length">
             <!-- hemp: mr-marble:outline/Gateways#etc4o -->
             <form-single name="NewShippingGatewayForm" transition="createShippingGateway">
                 <field name="shippingGatewayConfigId"><default-field title="ID"><text-line size="30"/></default-field></field>
                 <field name="shippingGatewayTypeEnumId"><default-field title="Gateway Type">
-                    <drop-down allow-empty="true"><entity-options key="${enumId}" text="EnumerationNameTemplate">
-                        <entity-find entity-name="moqui.basic.Enumeration">
-                            <econdition field-name="enumTypeId" value="ShippingGatewayType"/>
-                            <order-by field-name="enumId"/>
-                        </entity-find>
-                    </entity-options></drop-down>
+                    <drop-down><list-options list="newTypes" key="${value}" text="${label}"/></drop-down>
                 </default-field></field>
                 <field name="description"><default-field title="Description"><text-line size="30"/></default-field></field>
                 <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
