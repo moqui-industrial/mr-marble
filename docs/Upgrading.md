@@ -236,6 +236,15 @@ to the user's organizations because of them. The seed load brings the first; the
 `ZmeMarbleErpSetupGroupsData.xml`, loaded as above, and until then such a report is offered as before. Load Mantle's own
 filters too (mr-mantle `docs/Upgrading.md`, Organization filters).
 
+## Costs and amounts are for who may see them (Dec 23, 2026)
+
+The Sales Analysis Report shows Total Cost, Margin Amount and Margin Percent with `PRODUCT_COST_VIEW` only, also in the shared
+find By Product Last Month: the Sell and Buy groups, who do not have it, see the report without the three columns. Money and
+Full see it as before.
+
+Search and Quick Search show an order's total to who reads the amounts of that order's side, and find an order, an invoice or a
+product by an amount only for them (mr-mantle `docs/Upgrading.md`, Searches and amounts).
+
 ## Orders, shipments and gateways: permissions the services ask (Dec 23, 2026)
 
 Mantle's older order, shipment, invoice and payment services ask the caller's permission themselves (mr-mantle

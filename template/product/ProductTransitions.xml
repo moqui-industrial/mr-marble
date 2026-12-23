@@ -36,14 +36,6 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="assetClassEnumId"/>
         <parameter name="pageIndex"/>
         <actions>
-            <!-- the app's product document, never a request's (SEC-DAT-81): a document of products, else MantleProduct -->
-            <set field="indexName" from="searchIndexName || 'mantle'"/>
-            <set field="documentType" from="searchProductDocType || 'MantleProduct'"/>
-            <entity-find-one entity-name="moqui.entity.document.DataDocument" value-field="productDocument" cache="true">
-                <field-map field-name="dataDocumentId" from="documentType"/></entity-find-one>
-            <if condition="productDocument?.primaryEntityName != 'mantle.product.Product'"><set field="documentType" value="MantleProduct"/></if>
-            <!-- <log message="====== getProductList indexName=${indexName}, documentType=${documentType}, term=${term}"/> -->
-
             <set field="outList" from="[]"/>
 
             <entity-find-one entity-name="mantle.product.Product" value-field="product">
@@ -70,8 +62,11 @@ along with this software (see the LICENSE.md file). If not, see
                 const orgIds = ec.resource.script('component://mr-mantle/service/mantle/search/SearchScope.js')
                         .findOrganizations('mantle.product.Product')
                 searchFilter = orgIds ? {field: {name: 'ownerPartyId', op: 'in', values: orgIds.concat(['_NA_'])}} : null
+                // the words find no product by a price the user is not shown (SearchScope.js amountScope)
+                productSearch = ec.resource.script('component://mr-mantle/service/mantle/search/SearchScope.js').amountScope()
+                        .heldSearch({queryString: termSb, orderByFields})
             ]]></script>
-            <!-- <log level="warn" message="Doing product search with queryString [${termSb.toString()}], indexName:${indexName}, documentType:${documentType}"/> -->
+            <!-- the product documents, never an index or a document type a request names (SEC-DAT-81) -->
             <!--
                 NOTE: can't order by pseudoId now that it is a 'text' type in ES instead of 'keyword', commenting as a temporary workaround, error message suggests fix:
                 "Fielddata is disabled on text fields by default. Set fielddata=true on [pseudoId] in order to load fielddata in memory by uninverting the inverted index. Note that this can however use significant memory. Alternatively use a keyword field instead."
@@ -85,8 +80,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="orderByFields" from="term ? null : ['pseudoId']"/>
             -->
             <service-call name="org.moqui.search.SearchServices.search#DataDocuments" out-map="context" ignore-error="true"
-                    in-map="{queryString:termSb.toString(), indexName:indexName, documentType:documentType, filter:searchFilter,
-                        orderByFields:orderByFields, pageIndex:pageIndex, pageSize:(pageSize||20)}"/>
+                    in-map="Object.assign({}, productSearch, {indexName:'mantle', documentType:'MantleProduct', filter:searchFilter,
+                        pageIndex:pageIndex, pageSize:(pageSize||20)})"/>
             <!-- <log level="warn" message="Got product search results: ${documentList}"/> -->
             <script>
                 // a product matched by its id or pseudoId is listed once: first on the first page, not again from the search
