@@ -29,7 +29,7 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script>
     </always-actions>
 
-    <transition name="updateAssetMaintenance"><service-call name="update#mantle.product.maintenance.AssetMaintenance"/>
+    <transition name="updateAssetMaintenance"><service-call name="mantle.product.EquipmentServices.update#AssetMaintenance"/>
         <default-response url="."/></transition>
 
     <transition name="createContent"><service-call name="mantle.product.EquipmentServices.create#AssetMaintenanceContent"/>
@@ -55,6 +55,8 @@ along with this software (see the LICENSE.md file). If not, see
 
         <set field="statusId" from="assetMaintenance?.statusId"/>
         <set field="statusChangeTransition" value="updateAssetMaintenance"/>
+        <set field="mayEdit" from="ec.user.hasPermission('MAINTENANCE_RESOURCE_EDIT')"/>
+        <set field="statusReadOnly" from="!mayEdit"/>
         <entity-find entity-name="moqui.entity.EntityAuditLog" list="statusHistoryList">
             <econdition field-name="changedEntityName" value="mantle.product.maintenance.AssetMaintenance"/>
             <econdition field-name="changedFieldName" value="statusId"/>
@@ -107,7 +109,8 @@ along with this software (see the LICENSE.md file). If not, see
 
                 <!-- TODO taskWorkEffortId, purchaseOrderId -->
 
-                <field name="submitButton"><default-field title="Create"><submit/></default-field></field>
+                <field name="submitButton"><conditional-field condition="mayEdit" title="Update"><submit/></conditional-field>
+                    <default-field title=""><ignored/></default-field></field>
             </form-single>
         </row-col><row-col lg="6">
             <section-include name="StatusChangeSection" location="component://mr-marble/template/basic/StatusWidgets.xml"/>

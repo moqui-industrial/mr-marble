@@ -441,6 +441,7 @@ feature("the picklist preview names a held order with its reason", {
     }
 })
 
+const ownMaintenanceRow = () => one("mantle.product.maintenance.AssetMaintenance", {assetId: "SPEC_SR_A2"})
 // the terminal's asset calendar (AssetCalendar.xml events): a transition runs none of the screen's actions, so it finds the
 // asset as the user itself; another organization's asset answers no events, the user's own its event
 feature("the asset's calendar, tabs and maintenance open for the user's own asset and not another organization's", {
@@ -479,6 +480,18 @@ feature("the asset's calendar, tabs and maintenance open for the user's own asse
                 assetName: "Renamed by another"
             }),
             ownTab: render("Asset/Asset/MoveAsset", {assetId: "SPEC_SR_A2"}, "html"),
+            // a maintenance of the user's own asset, made and changed
+            ownMaintenance: post("Asset/Asset/AssetMaintenance/FindAssetMaintenance/createAssetMaintenance", {
+                assetId: "SPEC_SR_A2",
+                statusId: "AsMntCreated",
+                comments: "Oil"
+            }),
+            ownChange: post("Asset/Asset/AssetMaintenance/EditAssetMaintenance/updateAssetMaintenance", {
+                assetId: "SPEC_SR_A2",
+                assetMaintenanceId: ownMaintenanceRow().assetMaintenanceId,
+                statusId: "AsMntInProcess",
+                comments: "Oil and filter"
+            }),
             // another asset's maintenance posted under the user's own asset
             otherMaintenance: post("Asset/Asset/AssetMaintenance/EditAssetMaintenance/updateAssetMaintenance", {
                 assetId: "SPEC_SR_A2",
@@ -489,12 +502,14 @@ feature("the asset's calendar, tabs and maintenance open for the user's own asse
             find: render("Asset/Asset/FindAsset", {assetId: "SPEC_SR_A", assetId_op: "contains"}, "html")
         }))
     },
-    then({own, other, otherTabs, otherExtraPath, ownTab, otherMaintenance, find}) {
+    then({own, other, otherTabs, otherExtraPath, ownTab, ownMaintenance, ownChange, otherMaintenance, find}) {
         own.output.includes("Spec booking SPEC_SR_A2")
         other.errors.includes("Asset not found") && !other.output.includes("Spec booking")
         otherTabs.every(errors => errors.includes("Asset not found"))
         otherExtraPath.includes("Asset not found")
         ownTab.errors == "" && ownTab.output.includes("Move Asset SPEC_SR_A2")
+        ownMaintenance == "" && ownChange == ""
+        ownMaintenanceRow().statusId == "AsMntInProcess" && ownMaintenanceRow().comments == "Oil and filter"
         otherMaintenance.includes("Maintenance not found")
         one("mantle.product.maintenance.AssetMaintenance", {assetMaintenanceId: "SPEC_SR_B1_MT"}).comments == "As entered"
         find.errors == ""
