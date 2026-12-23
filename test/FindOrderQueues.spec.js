@@ -218,6 +218,42 @@ feature("each queue finds its orders among the spec's", {
     }
 })
 
+feature("stock issued on a line sold by the box is shown and priced in boxes, and a receipt starts at the cost of a piece", {
+    when() {
+        const shipmentId = "SPEC_FOQ_IN",
+            productId = "SPEC_FOQ_PIECE"
+        const key = {shipmentId, productId}
+        make("mantle.shipment.Shipment", {
+            shipmentId,
+            shipmentTypeEnumId: "ShpTpIncoming",
+            statusId: "ShipScheduled",
+            fromPartyId: SELLER,
+            toPartyId: CUSTOMER
+        })
+        make("mantle.shipment.ShipmentRouteSegment", {shipmentId, shipmentRouteSegmentSeqId: "01"})
+        make("mantle.shipment.ShipmentItem", {...key, quantity: 8})
+        make("mantle.shipment.ShipmentItemSource", {...key, orderId: ORDERS.boxOpen, orderItemSeqId: "01", quantity: 8})
+        const render = (path, parameters) =>
+            sys(() =>
+                ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .renderMode("qvt")
+                    .render("apps/marble/" + path, Object.assign({lastStandalone: "true"}, parameters), null)
+            ).output
+        return {
+            report: render("Accounting/Reports/OrderIssuedInvoiced", {orderId: ORDERS.boxOpen, filterBy: "both"}),
+            receipt: render("Shipment/ShipmentDetail/ReceiveItem", key)
+        }
+    },
+    then({report, receipt}) {
+        report.includes(ORDERS.boxOpen)
+        // two boxes at 5.00, not eight
+        !report.includes("40.00")
+        receipt.includes("1.25")
+    }
+})
+
 feature("the quick filter finds an order by its id, the other party's reference or a party's name", {
     when() {
         const find = text =>

@@ -144,7 +144,10 @@ along with this software (see the LICENSE.md file). If not, see
                     <field-map field-name="orderId" from="shipmentItemSource.orderId"/>
                     <field-map field-name="orderItemSeqId" from="shipmentItemSource.orderItemSeqId"/>
                 </entity-find-one>
-                <if condition="!toNumber(acquireCost)"><set field="acquireCost" from="toNumber(orderItem?.standardCost) ? orderItem.standardCost : orderItem?.unitAmount"/></if>
+                <!-- the cost of one in stock; the line's price is for one of its own unit -->
+                <if condition="!toNumber(acquireCost) &amp;&amp; orderItem != null"><set field="acquireCost"
+                        from="ec.resource.script('component://mr-mantle/service/mantle/order/LineUnits.js').of(orderItem)
+                            .unitPrice(toNumber(orderItem.standardCost) ? orderItem.standardCost : orderItem.unitAmount)"/></if>
                 <if condition="!ownerPartyId">
                     <set field="orderPart" from="orderItem?.['mantle.order.OrderPart']"/>
                     <set field="ownerPartyId" from="orderPart?.customerPartyId"/>

@@ -82,7 +82,8 @@ const NOT_BILLED_CAP = 5000
 // The line conditions of the delivered-not-billed view (entity/MarbleOrderViews.xml): the order's kind (a purchase: the customer
 // one of ours and the vendor not, as rowKind; a sale: any other; null for any) and a line delivered (issued or received) beyond
 // what is billed. What is delivered is in the product's stock unit, what is billed in the line's own: a line in its product's
-// unit is compared in the database, one in another unit by Mantle's LineUnits, the newest CONVERTED_CAP of them
+// unit is compared in the database, one in another unit by Mantle's LineUnits, the newest CONVERTED_CAP of them (the list warns
+// when there are more)
 const CONVERTED_CAP = 1000
 function kindCondition(orderType) {
     const type = String(orderType ?? "").toLowerCase()
@@ -99,7 +100,7 @@ function kindCondition(orderType) {
         )
     return null
 }
-function deliveredCondition(kind) {
+function deliveredCondition(kind, warn = false) {
     const either = (...parts) => cf.makeCondition(parts, "or")
     const delivered = field =>
         cf.makeCondition(
@@ -125,7 +126,13 @@ function deliveredCondition(kind) {
         .condition(either(cf.makeCondition("issuedQuantity", "greater", 0), cf.makeCondition("receivedQuantity", "greater", 0)))
     if (kind) find = find.condition(kind)
     const lineUnits = ec.resource.script("component://mr-mantle/service/mantle/order/LineUnits.js")
-    for (const line of Array.from(find.orderBy("-entryDate,-orderId").limit(CONVERTED_CAP).list())) {
+    const converted = Array.from(find.orderBy("-entryDate,-orderId").limit(CONVERTED_CAP + 1).list())
+    if (warn && converted.length > CONVERTED_CAP)
+        ec.message.addMessage(
+            `More than ${CONVERTED_CAP} delivered order lines are in another unit than their product's stock; the newest ${CONVERTED_CAP} by entry date are looked at`,
+            "warning"
+        )
+    for (const line of converted.slice(0, CONVERTED_CAP)) {
         const units = lineUnits.of(line)
         const beyond = moved => units.exceeds(units.line(moved), line.billedQuantity)
         if (beyond(line.issuedQuantity) || beyond(line.receivedQuantity))
@@ -152,7 +159,7 @@ function notBilledOrderIds(orderType) {
     const kind = kindCondition(orderType)
     if (kind) find = find.condition(kind)
     const ids = find
-        .condition(deliveredCondition(kind))
+        .condition(deliveredCondition(kind, true))
         .list()
         .map(row => row.orderId)
     if (ids.length > NOT_BILLED_CAP) {
