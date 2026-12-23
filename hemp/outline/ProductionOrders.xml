@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Production runs" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>Production orders made from a released bill of materials, and legacy runs without one, which are
+        worked on in tabs of their own.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Run.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/FindRun.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/EditRun.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/EditRun/BackflushPreview.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunPickDocument.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProducts.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProducts/ConsumeAsset.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProducts/ConsumeProduct.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProducts/ProduceAsset.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunConsumed.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProduced.xml"/>
+    <link type="code" file="template/work/ProductionOrder.xml"/>
+    <link type="code" file="template/work/RunKind.js"/>
+    <link type="code" file="template/work/RunScope.js"/>
+    <section id="sc0f3" title="Runs">
+        <element id="enfld" kind="table" label="Runs">
+            <shows>runs with their status, start, line and what they make and use, with queues for those to start
+                and in progress</shows>
+            <interaction>runs selected and released, started, held, resumed, completed or cancelled</interaction>
+            <response>each is changed on its own, and each result is told; a legacy run is changed on its
+                page</response>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="story/WorkThroughLists#a1k7d"/>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#aheji"/>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#adu0s"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/FindRun.xml#RunList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/FindRun.xml#QuickFilter"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/FindRun.xml#actOnSelected:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/FindRun.xml#ReleaseSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/FindRun.xml#StartSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/FindRun.xml#HoldSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/FindRun.xml#ResumeSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/FindRun.xml#CompleteSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/FindRun.xml#CancelSelected"/>
+        </element>
+        <element id="ee85z" kind="form" label="New">
+            <interaction>product, quantity, plant or line, bill of materials and dates</interaction>
+            <response>a draft opens with a line for each component</response>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#artey"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/FindRun.xml#NewProductionOrderForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/FindRun.xml#NewRunForm"/>
+        </element>
+    </section>
+    <section id="simj7" title="Production order">
+        <element id="ep39e" kind="button" label="Release, Start, Hold, Resume, Complete, Unrelease, Cancel">
+            <shows>the stage of the order, what it makes and how much came in, and why a step is not possible
+                now</shows>
+            <interaction>a step chosen, with a reason for a hold or a cancellation; on completing, whether what is
+                left is a loss and what was not used is accepted</interaction>
+            <response>the order moves on; short components or open quantities keep it back unless the rules allow
+                it</response>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#aheji"/>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#a2b97"/>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#ac6c6"/>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#abg8l"/>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#adu0s"/>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#ah2gt"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/EditRun.xml#StoreProductionOrder"/>
+        </element>
+        <element id="e75zw" kind="table" label="Materials">
+            <shows>each component with what is required, issued, left, free and short; the list of what to pick as a
+                document</shows>
+            <interaction>Issue from a chosen asset, or Backflush for all of them at once after a preview</interaction>
+            <response>the components are taken from stock for the order</response>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#axy6b"/>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#a2b97"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/EditRun/BackflushPreview.xml#BackflushPreview"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/EditRun/BackflushPreview.xml#BackflushForm"/>
+        </element>
+        <element id="ek87h" kind="form" label="Return">
+            <interaction>how much of an issue was not used, where it goes and why</interaction>
+            <response>it is in stock again at the cost it left with</response>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#a2tuz"/>
+        </element>
+        <element id="e5aor" kind="table" label="Output">
+            <shows>what is planned and received of the product and its by-products</shows>
+            <interaction>Receive, with quantity, location, lot or serial numbers, and whether it is held for
+                inspection</interaction>
+            <response>what was made is in stock</response>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#alshp"/>
+        </element>
+        <element id="e8336" kind="table" label="Equipment, People">
+            <interaction>equipment assigned for a time, and people as operator or supervisor</interaction>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#af72w"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/EditRun.xml#AddEquipment"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/EditRun.xml#EquipmentList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/EditRun.xml#AddPerson"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/EditRun.xml#PeopleList"/>
+        </element>
+    </section>
+    <section id="s507m" title="Legacy run">
+        <element id="eqrde" kind="form" label="Legacy run">
+            <shows>that the run has no bill of materials, and that what it uses is posted to the cost of goods
+                sold</shows>
+            <interaction>its dates, line and status changed; Make BOM, so that the next run can be a production
+                order</interaction>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="designs" ref="mr-mantle:story/DefineProduction#an10m"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/EditRun.xml#UpdateRun"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/EditRun.xml#LegacyBomForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/EditRun.xml#updateRun:any"/>
+        </element>
+        <element id="em1dz" kind="table" label="Run Products, Assets Consumed, Assets Produced">
+            <shows>the products to make and to use with what is estimated and done, and where that differs from the
+                product's components</shows>
+            <interaction>a product added; an asset consumed or produced, or taken back</interaction>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#axy6b"/>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#alshp"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProducts.xml#ProduceList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProducts.xml#ConsumeList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProducts/ConsumeAsset.xml#ConsumeAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProducts/ConsumeProduct.xml#ConsumeAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProduced.xml#ReceiveAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunConsumed.xml#IssuedAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProducts.xml#AddProduceForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProducts.xml#AddConsumeForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProducts.xml#IssueAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProducts.xml#ReceiveAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunConsumed.xml#IssueAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunConsumed.xml#ConsumeAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProduced.xml#ReceivedAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Manufacturing/Run/RunProducts/ProduceAsset.xml#ReceiveAssetForm"/>
+        </element>
+    </section>
+</screen-outline>

@@ -17,6 +17,7 @@ along with this software (see the LICENSE.md file). If not, see
     Cancel x, Void V, Cancel with invoices X, each through Mantle's payment lifecycle; documents: Check PDF p; make: Apply A,
     Refund R; other: Audit z), the header fields, and the side boxes collapsed to a line with their counts. Apply applies the payment to several invoices with a discount or write-off line in one confirm, through
     Mantle's settlement (template/account/Settlement.xml). -->
+<!-- hemp: mr-marble:outline/PaymentRecord -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Payment" default-menu-index="1" default-menu-include="false">
@@ -222,6 +223,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container style="row items-center q-gutter-xs m-record-actions">
             <!-- status: each through Mantle's lifecycle (changePaymentState) at the version shown -->
             <container-dialog id="DeliverPaymentDialog" button-text="Deliver" shortcut="S" condition="!compact &amp;&amp; payCan.canDeliver">
+                <!-- hemp: mr-marble:outline/PaymentRecord#e6pfh -->
                 <form-single name="DeliverPayment" transition="changePaymentState">
                     <field name="paymentId"><default-field><hidden/></default-field></field>
                     <field name="organizationPartyId" from="paymentOrganizationPartyId"><default-field><hidden/></default-field></field>
@@ -240,6 +242,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="ConfirmPaymentDialog" button-text="Confirm" shortcut="K" condition="!compact &amp;&amp; payCan.canConfirm">
+                <!-- hemp: mr-marble:outline/PaymentRecord#e6pfh -->
                 <form-single name="ConfirmPayment" transition="changePaymentState">
                     <field name="paymentId"><default-field><hidden/></default-field></field>
                     <field name="organizationPartyId" from="paymentOrganizationPartyId"><default-field><hidden/></default-field></field>
@@ -254,6 +257,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="CancelPaymentDialog" button-text="Cancel" shortcut="x" type="danger" condition="!compact &amp;&amp; payCan.canCancel">
+                <!-- hemp: mr-marble:outline/PaymentRecord#ekwkv -->
                 <form-single name="CancelPayment" transition="changePaymentState">
                     <field name="paymentId"><default-field><hidden/></default-field></field>
                     <field name="organizationPartyId" from="paymentOrganizationPartyId"><default-field><hidden/></default-field></field>
@@ -265,6 +269,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="VoidPaymentDialog" button-text="Void" shortcut="V" type="danger" condition="!compact &amp;&amp; payCan.canVoid">
+                <!-- hemp: mr-marble:outline/PaymentRecord#ekwkv -->
                 <form-single name="VoidPayment" transition="changePaymentState">
                     <field name="paymentId"><default-field><hidden/></default-field></field>
                     <field name="organizationPartyId" from="paymentOrganizationPartyId"><default-field><hidden/></default-field></field>
@@ -278,6 +283,7 @@ along with this software (see the LICENSE.md file). If not, see
             </container-dialog>
             <container-dialog id="CancelWithInvoicesDialog" button-text="Cancel with invoices" shortcut="X" type="danger"
                     condition="canCancelWithInvoices">
+                <!-- hemp: mr-marble:outline/PaymentRecord#ekwkv -->
                 <form-single name="CancelWithInvoices" transition="cancelPaymentWithInvoices">
                     <field name="paymentId"><default-field><hidden/></default-field></field>
                     <field name="organizationPartyId" from="paymentOrganizationPartyId"><default-field><hidden/></default-field></field>
@@ -296,6 +302,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- not on an internal transfer: the organization paid itself; Mantle refuses it too (create#RefundPayment) -->
                 <container-dialog id="RefundDialog" button-text="Refund" shortcut="R"
                         condition="!compact &amp;&amp; paymentDelivered &amp;&amp; payment.paymentTypeEnumId != 'PtInternalTransfer'">
+                    <!-- hemp: mr-marble:outline/PaymentRecord#el4tm -->
                     <form-single name="RefundPaymentForm" transition="createRefundPayment">
                         <field name="paymentId"><default-field title="Original Payment"><display/></default-field></field>
                         <field name="statusId" from="paymentStatusId">
@@ -340,6 +347,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <container-dialog id="AuditLogDialog" button-text="Audit log" shortcut="z" width="960" condition="!compact">
+                    <!-- hemp: mr-marble:outline/PaymentRecord#e1bvc -->
                     <form-list name="AuditLogList" list="auditLogList" skip-form="true">
                         <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
                             <econdition field-name="changedEntityName" value="mantle.account.payment.Payment"/>
@@ -363,6 +371,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- the gateway and refund actions -->
             <section name="PaymentGatewayActionsSection" condition="!compact &amp;&amp; payment.paymentMethodId &amp;&amp; (payment.paymentGatewayConfigId || payment.paymentInstrumentEnumId == 'PiFinancialAccount')"><widgets>
                 <container-dialog id="GatewayAuthorizeDialog" button-text="Gateway Authorize" condition="['PmntPromised', 'PmntProposed', 'PmntDeclined'].includes(payment.statusId)">
+                    <!-- hemp: mr-marble:outline/PaymentRecord#e9f7i -->
                     <form-single name="GatewayAuthorizeForm" map="payment" transition="gatewayAuthorize">
                         <field name="paymentId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId" from="payment.organizationPartyId"><default-field><hidden/></default-field></field>
@@ -372,6 +381,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <container-dialog id="GatewayCaptureDialog" button-text="Gateway Capture" condition="payment.statusId == 'PmntAuthorized'">
+                    <!-- hemp: mr-marble:outline/PaymentRecord#e9f7i -->
                     <form-single name="GatewayCaptureForm" map="payment" transition="gatewayCapture">
                         <field name="paymentId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId" from="payment.organizationPartyId"><default-field><hidden/></default-field></field>
@@ -383,6 +393,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="gatewayRelease" text="Gateway Release Auth" condition="payment.statusId == 'PmntAuthorized'" parameter-map="{payment:null}"/>
                 <container-dialog id="GatewayRefundDialog" button-text="Gateway Refund"
                         condition="paymentDelivered &amp;&amp; payment.paymentTypeEnumId != 'PtInternalTransfer'">
+                    <!-- hemp: mr-marble:outline/PaymentRecord#e9f7i -->
                     <form-single name="GatewayRefundForm" map="payment" transition="gatewayRefund">
                         <field name="paymentId"><default-field><hidden/></default-field></field>
                         <field name="amount" from="unappliedTotal"><default-field><text-line size="10"/></default-field></field>
@@ -405,6 +416,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </entity-find>
             </actions><widgets>
                 <container-dialog id="SetRefundForDialog" button-text="Set Refund For Payment" condition="(originalPaymentList?.length > 0)">
+                    <!-- hemp: mr-marble:outline/PaymentRecord#el4tm -->
                     <form-list name="SetRefundForForm" list="originalPaymentList" transition="setPaymentRefundFor">
                         <row-actions>
                             <entity-find entity-name="mantle.account.payment.Payment" list="otherRefundPaymentList">
@@ -434,6 +446,7 @@ along with this software (see the LICENSE.md file). If not, see
                     parameter-map="{paymentId:payment.refundForPaymentId}"/>
             <container-dialog id="GatewayRefundForDialog" button-text="Process Gateway Refund"
                     condition="payment.refundForPaymentId &amp;&amp; ['PmntPromised', 'PmntAuthorized'].includes(payment.statusId)">
+                <!-- hemp: mr-marble:outline/PaymentRecord#e9f7i -->
                 <form-single name="GatewayRefundForForm" transition="gatewayRefund">
                     <field name="refundPaymentId" from="thisPaymentId"><default-field><hidden/></default-field></field>
                     <field name="paymentId" from="payment.refundForPaymentId"><default-field title="Original Payment"><display/></default-field></field>
@@ -455,6 +468,7 @@ along with this software (see the LICENSE.md file). If not, see
         </container>
 
         <!-- ===== the header fields ===== -->
+            <!-- hemp: mr-marble:outline/PaymentRecord#e1bvc -->
             <form-single name="EditPayment" transition="updatePayment" map="payment">
                 <field name="organizationPartyId"><default-field><hidden/></default-field></field>
                 <field name="direction"><default-field><hidden/></default-field></field>
@@ -661,6 +675,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container-row><row-col lg="6">
             <section name="StatusHistoryBox" condition="!compact"><widgets>
                 <container-box id="PaymentStatusHistory" initial="closed"><box-header title="Status history ${statusHistoryList?.length ?? 0}"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/PaymentRecord#e1bvc -->
                     <form-list name="PaymentStatusHistory" list="statusHistoryList" skip-form="true" paginate="false">
                         <field name="changedDate"><default-field title="Date"><display/></default-field></field>
                         <field name="changedByUserId"><default-field title="User">
@@ -676,6 +691,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <section name="RefundPaymentSection" condition="!compact &amp;&amp; refundPaymentList?.length > 0"><widgets>
                 <container-box id="PaymentRefunds" initial="closed"><box-header title="Refund payments ${refundPaymentList.length}"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/PaymentRecord#el4tm -->
                     <form-list name="RefundPaymentList" list="refundPaymentList" skip-form="true">
                         <field name="paymentId"><default-field title="Payment">
                             <link url="editPayment" text="${paymentId}" link-type="anchor"/></default-field></field>
@@ -693,6 +709,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <container-box id="PaymentApplications" initial="closed"><box-header title="Applications ${paymentApplicationList?.length ?? 0} · applied ${ec.l10n.formatCurrency(appliedTotal, payment.amountUomId)} · unapplied ${ec.l10n.formatCurrency(unappliedTotal, payment.amountUomId)}"/><box-body-nopad>
+                <!-- hemp: mr-marble:outline/PaymentRecord#e5ao9 -->
                 <form-list name="PaymentApplicationList" list="paymentApplicationList" skip-form="true" paginate="false">
                     <row-actions>
                         <set field="otherPaymentId" from="toPaymentId ? (toPaymentId == payment.paymentId ? paymentId : toPaymentId) : null"/>
@@ -716,6 +733,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- one invoice at a time, as Marble has done; Apply (A) does several with a write-off in one confirm -->
             <section name="ApplyToInvoiceSection" condition="!compact &amp;&amp; ((isInvoicePayment || payment?.paymentTypeEnumId == 'PtRefund') &amp;&amp; toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0) &amp;&amp; unpaidInvoiceInfoList?.length"><widgets>
                 <container-box id="PaymentUnpaidInvoices" initial="closed"><box-header title="Applicable unpaid invoices ${unpaidInvoiceInfoList.length}"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/PaymentRecord#e5ao9 -->
                     <form-list name="UnpaidInvoiceList" list="unpaidInvoiceInfoList" transition="applyInvoicePayment">
                         <!-- the side the payment is made in, for an invoice between two of our organizations -->
                         <field name="organizationPartyId" from="payment.organizationPartyId"><default-field><hidden/></default-field></field>
@@ -747,6 +765,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
             <section name="ApplyPaymentSection" condition="!compact &amp;&amp; ((isInvoicePayment || payment?.paymentTypeEnumId == 'PtRefund') &amp;&amp; toDecimal(unappliedTotal ?? 0).compare(0) &gt; 0) &amp;&amp; unappliedPaymentInfoList?.length"><widgets>
                 <container-box id="PaymentUnapplied" initial="closed"><box-header title="Applicable payments ${unappliedPaymentInfoList.length}"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/PaymentRecord#e5ao9 -->
                     <form-list name="UnappliedPaymentList" list="unappliedPaymentInfoList" transition="applyPaymentToPayment">
                         <field name="paymentId" from="thisPaymentId"><default-field><hidden/></default-field></field>
                         <field name="toPaymentId" from="payment.paymentId"><default-field title="Payment">
@@ -820,6 +839,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <link url="repostPaymentAndApplications" text="Re-post Payment and Applications" condition="canPostedEdit &amp;&amp; (acctgTransList?.length > 0) &amp;&amp; !unpostableStatus"
                             confirmation="This will delete the current payment and payment application transactions and post new ones based on the current state of the payment. Re-post this payment?"/>
                 </box-toolbar><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/PaymentRecord#ealzk -->
                     <form-list name="PaymentTxList" list="acctgTransList" skip-form="true" paginate="false">
                         <row-actions>
                             <service-call name="mantle.ledger.LedgerServices.calculate#AcctgTransTrialBalance"
@@ -846,6 +866,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                         <field name="debitTotal" align="right"><default-field title="Total"><display currency-unit-field="amountUomId"/></default-field></field>
                     </form-list>
+                    <!-- hemp: mr-marble:outline/PaymentRecord#ealzk -->
                     <form-list name="InvoiceGlaList" list="glaSummaryList" skip-form="true">
                         <field name="glAccountId"><conditional-field condition="glAccountId"><display text="GlAccountNameTemplate"/></conditional-field>
                             <default-field title="GL Account"><display text=" "/></default-field></field>
@@ -869,6 +890,7 @@ along with this software (see the LICENSE.md file). If not, see
             </actions><widgets>
                 <container-box id="PaymentFiles" initial="closed"><box-header title="Files ${contentList.length}"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
+                        <!-- hemp: mr-marble:outline/PaymentRecord#e1bvc -->
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="paymentId"><default-field><hidden/></default-field></field>
                             <field name="contentTypeEnumId"><default-field title="Content Type">
@@ -894,6 +916,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 parameter-map="{paymentContentId:content.paymentContentId}"
                                 text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
                         <container-dialog id="UpdateContentContainer" button-text="Edit Content">
+                            <!-- hemp: mr-marble:outline/PaymentRecord#e1bvc -->
                             <form-single name="UpdateContentForm" transition="updateContent" map="content">
                                 <field name="paymentContentId"><default-field><hidden/></default-field></field>
                                 <field name="paymentId"><default-field><hidden/></default-field></field>
@@ -918,6 +941,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="paymentId"/><order-by field-name="-transactionDate"/></entity-find>
             </actions><widgets>
                 <container-box id="PaymentGatewayResponses" initial="closed"><box-header title="Gateway responses ${gatewayResponseList.length}"/><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/PaymentRecord#e9f7i -->
                     <form-list name="GatewayResponseList" select-columns="true" list="gatewayResponseList" skip-form="true">
                         <field name="paymentGatewayConfigId"><default-field title="Gateway Config">
                             <display-entity entity-name="mantle.account.method.PaymentGatewayConfig" text="${description}"/></default-field></field>

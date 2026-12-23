@@ -6,6 +6,7 @@
 // promisedDate and promisedQuantity. Mantle checks PURCHASE_ORDER_EDIT, the buying organization, the order's status (sent or
 // approved) and the revision. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/OrderRecord
 const blank = value => value == null || String(value).trim() === ""
 const text = value => (blank(value) ? null : String(value).trim())
 const service = (name, parameters) => ec.service.sync().name(name).parameters(parameters).call() || {}

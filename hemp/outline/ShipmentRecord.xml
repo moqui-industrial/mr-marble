@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Shipment" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>One page for a shipment in either direction or a transfer. Receiving, picking, packing and shipping
+        have outlines of their own.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail/ItemReserve.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPick.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPack.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentByPackage.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentInsert.xml"/>
+    <link type="code" file="template/shipment/ShipmentTransfer.xml"/>
+    <link type="code" file="template/shipment/ShipmentShip.xml"/>
+    <section id="skivs" title="Head">
+        <element id="etckn" kind="label" label="Shipment">
+            <shows>the shipment with its stages, parties, facility and dates; links to its orders, return, invoices
+                and picklist</shows>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="designs" ref="story/OpenRecords#a0rd3"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#ShipmentFields"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#ShipmentStoreInfo"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#ShipmentOrderPaymentList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#ShipmentInvoicePaymentList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#EmailMessageList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#AuditLogList"/>
+        </element>
+        <element id="eam1u" kind="form" label="Edit">
+            <interaction>carrier and method, parties, facilities, dates, instructions or the address changed; Set
+                Scheduled when it is ready to be worked on</interaction>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#ajuc2"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#EditShipment"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#storeShipmentAddress:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#scheduleShipment:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#AddParty"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#RolesForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#NewContentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#UpdateContentForm"/>
+        </element>
+        <element id="e89pg" kind="link" label="Pick, Pack, Package, Insert">
+            <shows>the papers of the shipment: what to pick and where, what to pack, a slip for each package and one
+                for the customer</shows>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#ax1zo"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#akdx2"/>
+        </element>
+        <element id="e5nit" kind="button" label="Cancel Shipment">
+            <shows>what happens with invoices, stock and labels</shows>
+            <response>what was packed goes back to stock and the invoices of an outgoing shipment are cancelled;
+                what was received counts as not received</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#azux9"/>
+        </element>
+    </section>
+    <section id="svhgp" title="Lines">
+        <element id="ekth9" kind="table" label="Lines">
+            <shows>each product with how much is picked, packed and left</shows>
+            <interaction>a quantity packed in the row or by scanning the product, into a package or a new
+                one</interaction>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#ae5zk"/>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#OutgoingLines"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#PackScanForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#AddLineForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#PackScanPickingForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#AddItemForm"/>
+        </element>
+        <element id="e5n76" kind="table" label="Shipment Items">
+            <shows>for each product the order items it is for, the stock reserved, and what was issued or received
+                with its lot and ledger transaction</shows>
+            <interaction>packed from a chosen asset, a kit by its components; other stock reserved; something packed
+                by mistake unpacked</interaction>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#ae5zk"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#a1aib"/>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#aeii5"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml#ItemSourceIssuanceList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml#PackItemForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml#PackComponentsForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml#ItemAssetIssuanceList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml#ItemAssetReceiptList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail/ItemReserve.xml#ReserveItem"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#ProduceAssembliesForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#AssemblyProduceProducts"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#AssemblyConsumeProducts"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml#AddItemToPackageForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml#PaComponentPackForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml#UpdateItemForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentItems.xml#ItemSourceReceiptList"/>
+        </element>
+    </section>
+    <section id="s46v0" title="Transfer">
+        <element id="e8h2u" kind="table" label="Transfer lines">
+            <interaction>for each product the stock that is sent, then Ship transfer; what goes to a supplier who
+                works on it is moved there at once</interaction>
+            <response>what was sent is in transit; a line sent short is lowered</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#ahti5"/>
+            <link type="designs" ref="mr-mantle:story/MakeProducts#a2l05"/>
+        </element>
+        <element id="ewker" kind="table" label="Transfer lines">
+            <shows>what was sent, received and is still in transit</shows>
+            <interaction>how many are accepted and rejected, and their location</interaction>
+            <link type="designs" ref="mr-mantle:story/KeepStock#aa5kn"/>
+        </element>
+    </section>
+</screen-outline>

@@ -18,6 +18,7 @@ along with this software (see the LICENSE.md file). If not, see
     person's line, upload, reconciliation and not-reconciled mark: bank reconciliation in the bank's organization
     (check#BankAccess reconcile); Accounting's screen also checks the read (PaymentMethodFiles.js requireRead) on every
     request, and the Party one is Setup's and Full's, where Setup reads the lines and changes none. -->
+<!-- hemp: mr-marble:outline/BankAccounts -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
     <transition name="findPayment"><default-response url="//${appRoot}/Accounting/Payment/FindPayment"/></transition>
     <transition name="editPayment"><default-response url="//${appRoot}/Accounting/Payment/EditPayment"/></transition>
@@ -137,6 +138,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <link url="." text="Close the review" link-type="anchor"
                                 parameter-map="{partyId:partyId, paymentMethodId:paymentMethod?.paymentMethodId, statementImportId:''}"/>
                     </container>
+                    <!-- hemp: mr-marble:outline/BankAccounts#etqpu -->
                     <form-list name="StatementImportRows" list="statementReview.importRows" skip-form="true" paginate="false">
                         <field name="statusText"><default-field title="Row"><display/></default-field></field>
                         <field name="sourceRow" align="right"><default-field title="#"><display/></default-field></field>
@@ -151,6 +153,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section>
                 <section name="WaitingImports" condition="statementReview == null &amp;&amp; waitingImportCount"><widgets>
                     <label text="Statement imports waiting for review" type="strong"/>
+                    <!-- hemp: mr-marble:outline/BankAccounts#etqpu -->
                     <form-list name="WaitingImportList" list="waitingImportList" skip-form="true" paginate="false" row-open-field="statementImportId">
                         <field name="statementImportId"><default-field title="Import">
                             <link url="." text="${statementImportId}" link-type="anchor"
@@ -164,6 +167,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section>
 
                 <container-dialog id="AddTransDialog" button-text="Add Transaction" condition="canReconcileLines">
+                    <!-- hemp: mr-marble:outline/BankAccounts#eglai -->
                     <form-single name="AddTransForm" transition="createPaymentMethodTrans">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="paymentMethodId"><default-field><hidden/></default-field></field>
@@ -186,6 +190,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <container-dialog id="ImportStatementDialog" button-text="Import statement" condition="canReconcileLines">
+                    <!-- hemp: mr-marble:outline/BankAccounts#etqpu -->
                     <form-single name="ImportStatementForm" transition="reviewStatementImport">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="paymentMethodId"><default-field><hidden/></default-field></field>
@@ -210,6 +215,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <container-dialog id="AutoMatchReconcileDialog" button-text="Auto Match and Reconcile" condition="canReconcileLines">
+                    <!-- hemp: mr-marble:outline/BankAccounts#et99d -->
                     <form-single name="AutoMatchReconcileForm" transition="matchReconcile">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="paymentMethodId"><default-field><hidden/></default-field></field>
@@ -226,6 +232,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="findTransactionEntry" text="GL Trans Not Rec" condition="paymentMethod?.glAccountId"
                         parameter-map="{glAccountId:paymentMethod?.glAccountId, onlyNotRec:'Y'}"/>
 
+                <!-- hemp: mr-marble:outline/BankAccounts#eglai -->
                 <form-list name="TransList" list="transList" transition="updatePaymentMethodTrans" skip-form="true"
                            header-dialog="true" saved-finds="true" select-columns="true" show-csv-button="true" show-xlsx-button="true">
                     <entity-find entity-name="mantle.account.method.PaymentMethodTrans" list="transList">
@@ -348,6 +355,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <label text="${ec.l10n.localize('Name')}: ${transName}" type="p" condition="transName"/>
                             <label text="${ec.l10n.localize('Memo')}: ${transMemo}" type="p" condition="transMemo"/>
                             <label text="Ref: ${refNumber}" type="p" condition="refNumber"/>
+                            <!-- hemp: mr-marble:outline/BankAccounts#eglai -->
                             <form-single name="ReconcileLine" transition="reconcileLine">
                                 <field name="partyId"><default-field><hidden/></default-field></field>
                                 <field name="paymentMethodId"><default-field><hidden/></default-field></field>
@@ -360,6 +368,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </container-dialog>
                         <container-dialog id="NoRecDialog_${fitId}" button-text="Not reconciled"
                                 condition="canReconcileLines &amp;&amp; !(paymentId || acctgTransId || paymentDepositId || noReconcile == 'Y')">
+                            <!-- hemp: mr-marble:outline/BankAccounts#eglai -->
                             <form-single name="NoReconcileLine" transition="noReconcile">
                                 <field name="partyId"><default-field><hidden/></default-field></field>
                                 <field name="paymentMethodId"><default-field><hidden/></default-field></field>

@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/OrderRecord -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Order Detail" default-menu-index="1">
 
@@ -42,6 +43,7 @@ along with this software (see the LICENSE.md file). If not, see
         on an approved sales order makes a copy its base and opens the base; Schedule changes a base's schedule at its revision;
         Pause, Resume, End and Make now through change#SalesRecurrence, Make now opening the order it made. Marble's own schedule
         on the order (updateOrderRecur, the Recurring dialog) stays for the orders Sales' recurrence does not take. -->
+    <!-- hemp: mr-marble:outline/RecurringOrder#e4d6l -->
     <transition name="storeRecurrence"><parameter name="recurRevision"/><actions>
         <script>
             const recurrenceModule = ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js')
@@ -49,6 +51,7 @@ along with this software (see the LICENSE.md file). If not, see
             else { const baseOrderId = recurrenceModule.repeat(context); if (baseOrderId) orderId = baseOrderId }
         </script>
     </actions><default-response url="." parameter-map="{orderId:orderId}"/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/RecurringOrder#emnu0 -->
     <transition name="changeRecurrence"><parameter name="operation"/><parameter name="recurRevision"/><parameter name="reason"/>
         <parameter name="endDate"/><parameter name="operationKey"/><actions>
         <set field="madeOrderId" from="ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js').change(context)"/>
@@ -56,6 +59,7 @@ along with this software (see the LICENSE.md file). If not, see
     </actions><default-response url="." parameter-map="{orderId:orderId}"/><error-response url="."/></transition>
     <!-- the supplier's acknowledgement of a purchase order and a line's promise (§6.3 C), through record#Acknowledgement
         (template/order/PurchaseAcknowledgement.js) -->
+    <!-- hemp: mr-marble:outline/OrderRecord#eul6i -->
     <transition name="recordAcknowledgement"><parameter name="orderRevision"/><parameter name="orderItemSeqId"/>
         <parameter name="promisedDate"/><parameter name="promisedQuantity"/><parameter name="operationKey"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/PurchaseAcknowledgement.js').record(context)</script>
@@ -80,6 +84,7 @@ along with this software (see the LICENSE.md file). If not, see
     </actions><default-response url="."/></transition>
     <!-- the status verbs through Mantle's apply#OrderBatchItem, as Find Order's selection: the order's organization, the
         operation's permission (the edit permission by direction for un-approve, send, complete and close) and status -->
+    <!-- hemp: mr-marble:outline/OrderRecord#e25eh -->
     <transition name="unapproveOrder"><parameter name="orderPartSeqId"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('unapprove', context)</script>
     </actions><default-response url="."/></transition>
@@ -88,31 +93,39 @@ along with this software (see the LICENSE.md file). If not, see
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approve(context)</script>
     </actions><default-response url="."/></transition>
     <!-- the status bar's moves: Place, Approve and Send by the status moved to (OrderScreens.changeStatus), the same verbs -->
+    <!-- hemp: mr-marble:outline/OrderRecord#e25eh -->
     <transition name="changeOrderStatus"><parameter name="statusId"/><parameter name="orderRevision"/><parameter name="operationKey"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').changeStatus(context)</script>
     </actions><default-response url="."/></transition>
     <!-- a hold names one of the types the user may place (OrderScreens.holdTypes) and its reason, through apply#OrderBatchItem
         (the organization, then hold#Order's permission of the type); the reason is its own confirmation -->
+    <!-- hemp: mr-marble:outline/OrderRecord#efbde -->
     <transition name="holdOrder"><parameter name="orderPartSeqId"/><parameter name="holdTypeEnumId"/><parameter name="holdComment"/><actions>
         <if condition="!holdComment || !String(holdComment).trim()"><then><message error="true">Give the reason for the hold</message></then>
             <else><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('hold', context)</script></else></if>
     </actions><default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/OrderRecord#efbde -->
     <transition name="releaseHold"><parameter name="orderHoldReasonId"/><parameter name="releaseComment"/><parameter name="expireDate"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').release(context)</script>
     </actions><default-response url="."/></transition>
 
+    <!-- hemp: mr-marble:outline/OrderRecord#elc2n -->
     <transition name="completeOrderPart"><parameter name="orderPartSeqId"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('complete', context)</script>
     </actions><default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/OrderRecord#elc2n -->
     <transition name="cancelOrder"><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('close', {orderId: orderId})</script>
     </actions><default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/OrderRecord#elc2n -->
     <transition name="cancelOrderPart"><parameter name="orderPartSeqId"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('close', context)</script>
     </actions><default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/OrderLines#eef78 -->
     <transition name="cancelOrderItem"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.cancel#OrderItem', context)</script></actions>
         <default-response url="."/></transition>
 
+    <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
     <transition name="cloneOrder"><actions>
         <set field="clonedOrderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').clone(context)"/>
         <if condition="clonedOrderId"><set field="orderId" from="clonedOrderId"/></if>
@@ -141,10 +154,13 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="recalcOrderPartItemAmounts"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.recalc#OrderPartItemAmounts', context)</script></actions>
         <default-response url="."/></transition>
 
+    <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
     <transition name="invoiceOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.account.InvoiceServices.create#EntireOrderPartInvoice', context)</script></actions>
         <default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
     <transition name="shipOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.shipment.ShipmentServices.create#OrderPartShipment', context)</script></actions>
         <default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
     <transition name="addOrderPartToShipment"><service-call name="mantle.shipment.ShipmentServices.add#OrderPartToShipment"/>
         <default-response url="."/></transition>
     <!-- Receive a purchase order part (the receiving batch's Shipment/ReceivePurchase: the part's receipt, opened on Shipment
@@ -174,12 +190,14 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="setOrderBillingShippingInfo"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.set#OrderBillingShippingInfo', context)</script></actions>
         <default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/OrderTerms#egdnj -->
     <transition name="validateAddress"><service-call name="mantle.shipment.CarrierServices.validate#PostalAddress"/>
         <default-response url="."/></transition>
     <!-- the ship-to dialogs (Add Shipping Address, Update Address; UpdateContactInfo posts here for an order): Mantle's
         store#OrderPartAddress checks the order's organization, the edit permission of its direction and that the part is still
         editable, then stores the address (PartyRecord.contactInfoIn) for the order's customer or ship-to party and sends the
         parts to it; an updated address goes to each part that had the old one (mr-moqui plans/Big-Reviews1.md 2.1) -->
+    <!-- hemp: mr-marble:outline/OrderTerms#egdnj -->
     <transition name="storeOrderAddress"><actions>
         <service-call name="mantle.order.OrderServices.store#OrderPartAddress"
                 in-map="{orderId:orderId, orderPartSeqId:(orderPartSeqId || null),
@@ -195,9 +213,11 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="updatePayment"><service-call name="mantle.account.PaymentServices.update#Payment"/>
         <default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/OrderTerms#ecuik -->
     <transition name="gatewayAuthorize"><service-call name="mantle.account.PaymentServices.authorize#SinglePayment"/>
         <default-response url="."/></transition>
 
+    <!-- hemp: mr-marble:outline/OrderLines#ebof4 -->
     <transition name="createReturnFromOrder"><service-call name="mantle.order.ReturnServices.create#ReturnFromOrder"/>
         <default-response url="."/></transition>
     <transition name="editReturn"><default-response url="//${appRoot}/Return/EditReturn"/></transition>
@@ -216,14 +236,17 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a line edited in its row: an entered price takes its reason (requirePriceReason), the order's revision as the page read
         it is the stale guard (expectedOrderRevision); back to the calculated price (useCalculatedPrice) -->
     <!-- a quote's line through store#QuoteLine (SALES_QUOTE_EDIT, a draft, the revision; OrderScreens.updateLine) -->
+    <!-- hemp: mr-marble:outline/OrderLines#eef78 -->
     <transition name="updateItem"><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').updateLine(context)</script>
     </actions><default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/OrderLines#eef78 -->
     <transition name="calcItemPrice"><parameter name="orderItemSeqId"/><parameter name="expectedOrderRevision"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').calcLine(context)</script>
     </actions><default-response url="."/></transition>
     <!-- the entry row (§5.4): product, quantity, price with its reason; Enter adds the line and the page comes back with the
         cursor on the product (focus-field). A draft purchase order's line through store#PurchaseOrderItem. -->
+    <!-- hemp: mr-marble:outline/OrderLines#enxnl -->
     <transition name="addLine"><parameter name="orderPartSeqId"/><actions>
         <entity-find-one entity-name="mantle.order.OrderHeader" value-field="lineOrder"/>
         <entity-find-one entity-name="mantle.order.OrderPart" value-field="linePart"/>
@@ -240,6 +263,7 @@ along with this software (see the LICENSE.md file). If not, see
         decide its approval (request#QuoteApproval, decide#Quote), Send (send#Quote, the organization's mail), Accept, which
         places it as an order, and Decline (respond#Quote), Withdraw and Revise (withdraw#, revise#Quote), each at the revision
         the page read and checked in Mantle; a reason is the confirmation of Decline, Withdraw and Revise. -->
+    <!-- hemp: mr-marble:outline/QuoteRecord#ek0qj -->
     <transition name="actOnQuote"><parameter name="quoteAction"/><parameter name="orderRevision"/><parameter name="recipientPartyIds"/>
         <actions>
             <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').quoteAct(quoteAction, context)</script>
@@ -254,6 +278,7 @@ along with this software (see the LICENSE.md file). If not, see
             <message>Confirmation of order ${orderId} ${resent.status == 'failed' ? 'not sent' : (resent.alreadyApplied ? 'already sent' : 'sent')} to ${resent.recipient}</message></if>
     </actions><default-response url="."/></transition>
 
+    <!-- hemp: mr-marble:outline/OrderLines#ey8c6 -->
     <transition name="removeOrderItemReservations"><service-call name="mantle.product.AssetServices.remove#OrderItemReservations"/>
         <default-response url="."/></transition>
 
@@ -463,6 +488,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="mayEdit &amp;&amp; !recurrence.row &amp;&amp; orderStatusId == 'OrderApproved'"/>
                 <!-- Hold with its type and reason (hold#Order), of the order or one part -->
                 <container-dialog id="HoldOrderDialog" button-text="Hold" shortcut="h" condition="mayHold">
+                    <!-- hemp: mr-marble:outline/OrderRecord#efbde -->
                     <form-single name="HoldOrderForm" transition="holdOrder" focus-field="holdComment">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="holdTypeEnumId"><default-field title="Hold type"><drop-down no-current-selected-key="${holdTypeOptions[0]?.key}">
@@ -476,6 +502,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
                 <!-- Release one open hold with a comment: a credit hold through release#CreditHold, the others release#OrderHold -->
                 <container-dialog id="ReleaseHoldDialog" button-text="Release" shortcut="r" condition="releasableHoldList.length">
+                    <!-- hemp: mr-marble:outline/OrderRecord#efbde -->
                     <form-single name="ReleaseHoldForm" transition="releaseHold" focus-field="releaseComment">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="orderHoldReasonId" from="releasableHoldList[0]?.orderHoldReasonId"><default-field title="Hold"><drop-down>
@@ -491,6 +518,7 @@ along with this software (see the LICENSE.md file). If not, see
                     promised date for every line; once recorded, a line's own promise is its row's Promise -->
                 <container-dialog id="AcknowledgeDialog" button-text="Acknowledgement" shortcut="K" width="700"
                         condition="mayEdit &amp;&amp; ackState?.canRecord">
+                    <!-- hemp: mr-marble:outline/OrderRecord#eul6i -->
                     <form-single name="AcknowledgeForm" transition="recordAcknowledgement" focus-field="otherPartyOrderId">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="orderRevision" from="orderHeader.orderRevision"><default-field><hidden/></default-field></field>
@@ -513,6 +541,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <set field="partProductItems" from="orderPartInfo.partNoParentOrderItemList?.filter(it => productItemTypes.includes(it.itemTypeEnumId))"/>
                     </actions><widgets>
                         <label text="${ec.l10n.localize('Order Part')} ${orderPartInfo.orderPart.orderPartSeqId}${orderPartInfo.facility ? ' · ' + ec.l10n.localize('Facility') + ' ' + ec.resource.expand('FacilityNameTemplate', '', orderPartInfo.facility) : ''}" type="h4"/>
+                        <!-- hemp: mr-marble:outline/OrderRecord#elc2n -->
                         <form-list name="CloseOrderPartItems" list="partProductItems" skip-form="true">
                             <row-actions>
                                 <set field="itemQuantityNotShipped" from="toDecimal(quantityNotShippedByItem[orderItemSeqId] ?? 0)"/>
@@ -553,6 +582,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="PrintOrder.pdf" text="PDF" shortcut="p"/>
                 <container-dialog id="SendPlacedEmailDialog" button-text="Email" shortcut="l"
                         condition="mayAct &amp;&amp; !isQuote &amp;&amp; !recurrence.row &amp;&amp; orderHeader.statusId != 'OrderBeingChanged'">
+                    <!-- hemp: mr-marble:outline/OrderRecord#eyasp -->
                     <form-single name="SendPlacedEmailForm" transition="sendOrderStoreEmail">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="forceByType"><default-field><hidden default-value="true"/></default-field></field>
@@ -564,6 +594,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- the confirmation as it was placed, sent again (resend#OrderConfirmation) to the customer or its contacts -->
                 <container-dialog id="ResendConfirmationDialog" button-text="Resend confirmation" shortcut="M"
                         condition="mayAct &amp;&amp; !isQuote &amp;&amp; orderBand.sales &amp;&amp; orderHeader.placedDate">
+                    <!-- hemp: mr-marble:outline/OrderRecord#eyasp -->
                     <form-single name="ResendConfirmationForm" transition="resendConfirmation" focus-field="toAddress">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="formKey + '-RC'"><default-field><hidden/></default-field></field>
@@ -574,6 +605,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <container-dialog id="AuditLogDialog" button-text="Audit" width="960" shortcut="z">
+                    <!-- hemp: mr-marble:outline/OrderRecord#ej3v9 -->
                     <form-list name="AuditLogList" list="auditLogList" skip-form="true">
                         <entity-find entity-name="moqui.entity.EntityAuditLog" list="auditLogList">
                             <econdition field-name="changedEntityName" operator="in"
@@ -628,6 +660,7 @@ along with this software (see the LICENSE.md file). If not, see
                         condition="orderEditable &amp;&amp; !isQuote" parameter-map="{orderId:orderId, orderPartSeqId:quickPartSeqId || firstPartInfo?.orderPart?.orderPartSeqId, productCategoryId:productCategoryId}"/>
                 <container-dialog id="AddPartDialog" button-text="Add Part"
                         condition="mayEdit &amp;&amp; !isQuote &amp;&amp; ['OrderOpen', 'OrderProposed', 'OrderBeingChanged', 'OrderPlaced'].includes(orderHeader.statusId)">
+                    <!-- hemp: mr-marble:outline/OrderTerms#eu9eq -->
                     <form-single name="AddPartForm" transition="createOrderPart">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <!-- the first part's parties; an order with no part yet names them -->
@@ -653,6 +686,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="RecurDialog" button-text="Recurring" condition="mayEdit &amp;&amp; recurrence.inPlace" type="${orderRecurrence?.recurCronExpression ? (orderHeader.statusId == 'OrderApproved' ? 'success' : 'warning') : 'primary'}">
                     <label text="Order is not in Approved status" type="p" style="text-warning" condition="orderHeader.statusId != 'OrderApproved'"/>
                     <label text="Recurring orders in the Approved status will be automatically cloned according to the schedule and the clone will be automatically Placed. If there are no Approve Warnings the cloned order will be automatically Approved. If Auto Invoice is set to Y then if Approved will also create an Invoice for the Order." type="p"/>
+                    <!-- hemp: mr-marble:outline/RecurringOrder#evbl3 -->
                     <form-single name="RecurOptions" map="recurOptions" transition="updateOrderRecur">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="recurCronExpression"><default-field title="Recur Schedule"><drop-down allow-empty="true">
@@ -676,6 +710,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <container-dialog id="EditHeaderDialog" button-text="Edit header" condition="orderEditable &amp;&amp; !isQuote">
+                    <!-- hemp: mr-marble:outline/OrderRecord#eu76c -->
                     <form-single name="EditHeaderForm" transition="updateOrderHeader" map="orderHeader">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="placedDate"><default-field title="Placed"><date-time/></default-field></field>
@@ -703,6 +738,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <!-- the header's fields as label and value text in three columns (F1 under compact; full width, so the terminal
                 keeps the three side by side at 132 columns) -->
+            <!-- hemp: mr-marble:outline/OrderRecord#eu76c -->
             <form-single name="HeaderForm" map="orderHeader">
                 <field name="placedDate"><conditional-field title="Placed" condition="placedDate"><display format="yyyy-MM-dd HH:mm"/></conditional-field></field>
                 <field name="entryDate"><default-field title="Entered"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
@@ -751,6 +787,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <box-body-nopad>
                             <label text="${orderBand.noPurpose ? 'Approve waits: the seller approves its sales orders in Sales, and this order was made without a Sales purpose' : 'Approve waits for an approver who may decide each rule'}"
                                     type="p" style="text-warning q-px-sm" condition="approveBlocked"/>
+                            <!-- hemp: mr-marble:outline/OrderRecord#egnef -->
                             <form-list name="ApprovalRules" list="approvalRows" skip-form="true" paginate="false">
                                 <field name="ruleText"><default-field title="Rule"><display/></default-field></field>
                                 <field name="inputsText"><default-field title="Met by"><display/></default-field></field>
@@ -759,6 +796,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <field name="decidedText"><default-field title="Decided"><display/></default-field></field>
                                 <field name="decide"><default-field title="">
                                     <container-dialog id="DecideRule_${approvalPolicyId}" button-text="Decide" condition="isQuote &amp;&amp; canDecide">
+                                        <!-- hemp: mr-marble:outline/OrderRecord#egnef -->
                                         <form-single name="DecideRuleForm" transition="actOnQuote" focus-field="reason">
                                             <field name="orderId"><default-field><hidden/></default-field></field>
                                             <field name="quoteAction" from="'decide'"><default-field><hidden/></default-field></field>
@@ -888,6 +926,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </actions><widgets>
                         <section name="AddPartToShipmentSection" condition="(ssfsList?.length > 0)"><widgets>
                             <container-dialog id="AddOrderPartToShipmentDialog" button-text="Add Part to Shipment">
+                                <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
                                 <form-single name="AddOrderPartToShipmentForm" transition="addOrderPartToShipment">
                                     <field name="orderId"><default-field><hidden/></default-field></field>
                                     <field name="orderPartSeqId" from="orderPart.orderPartSeqId">
@@ -909,6 +948,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <section name="PartActionsSection" condition="!isQuote &amp;&amp; partMayEdit &amp;&amp; !recurrence.row"><widgets>
                     <section name="EditPartSection" condition="orderPartInfo.partEditable"><widgets>
                         <container-dialog id="EditPartDialog" button-text="Edit Part ${orderPart.orderPartSeqId}" width="960">
+                            <!-- hemp: mr-marble:outline/OrderTerms#eu9eq -->
                             <form-single name="EditPartForm" transition="updateOrderPart" map="orderPart">
                                 <field name="orderId"><default-field><hidden/></default-field></field>
                                 <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
@@ -964,6 +1004,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </container-dialog>
                     </widgets><fail-widgets>
                         <container-dialog id="EditPartNonEdDialog" button-text="Edit Part ${orderPart.orderPartSeqId}" width="960">
+                            <!-- hemp: mr-marble:outline/OrderTerms#eu9eq -->
                             <form-single name="EditPartNonEdForm" transition="updateOrderPart" map="orderPart">
                                 <field name="orderId"><default-field><hidden/></default-field></field>
                                 <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
@@ -991,6 +1032,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </container-dialog>
                     </fail-widgets></section>
                     <container-dialog id="AddPartPartyDialog" button-text="Add Party">
+                        <!-- hemp: mr-marble:outline/OrderTerms#egdc1 -->
                         <form-single name="CreateOrderPartParty" transition="createOrderPartParty" map="orderPart">
                             <field name="orderId"><default-field><hidden/></default-field></field>
                             <field name="orderPartSeqId"><default-field><hidden/></default-field></field>
@@ -1065,6 +1107,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 confirmation="Force complete order part? This normally happens automatically and only when all items are shipped."/>
                     </container>
                     <!-- the part's fields as label and value (F1 under compact) -->
+                    <!-- hemp: mr-marble:outline/OrderTerms#eu9eq -->
                     <form-single name="PartInfoForm" map="orderPartInfo.orderPart">
                         <field name="customerPartyId"><conditional-field title="Customer" condition="orderPartInfo.customerDetail != null &amp;&amp; orderPartInfo.isCustomerInternalOrg">
                                 <link url="editParty" text="PartyNameTemplate" text-map="orderPartInfo.customerDetail" link-type="anchor" parameter-map="{partyId:orderPartInfo.customerDetail.partyId}"/></conditional-field>
@@ -1113,6 +1156,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container>
                     <!-- the part's other parties, a row each: one line in the terminal, where a container's labels stack -->
                     <section name="OrderPartRolesSection" condition="orderPartInfo.orderPartPartyList?.length"><widgets>
+                        <!-- hemp: mr-marble:outline/OrderTerms#egdc1 -->
                         <form-list name="OrderPartRoles" list="orderPartInfo.orderPartPartyList" skip-form="true" paginate="false">
                             <field name="description"><default-field title="Role"><display/></default-field></field>
                             <field name="partyId"><default-field title="Party">
@@ -1129,6 +1173,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <section name="PaymentInfoSection"><widgets>
                         <container-box id="PartPaymentBox"><box-header title="Payment Information"/><box-toolbar>
                             <container-dialog id="AddPaymentInfo" button-text="Add Payment" condition="orderPartInfo.partEditable">
+                                <!-- hemp: mr-marble:outline/OrderTerms#eq2us -->
                                 <form-single name="AddPaymentForm" transition="addOrderPartPayment" focus-field="paymentMethodId">
                                     <field name="orderId"><default-field><hidden/></default-field></field>
                                     <field name="orderPartSeqId" from="orderPartInfo.orderPart.orderPartSeqId"><default-field><hidden/></default-field></field>
@@ -1207,6 +1252,7 @@ along with this software (see the LICENSE.md file). If not, see
                                             condition="partPaymentInfo.partPayment.dueDate"/>
                                     <container-dialog id="UpdatePaymentDialog" button-text="Update"
                                             condition="orderPartInfo.partEditable &amp;&amp; ['PmntProposed', 'PmntPromised'].includes(partPaymentInfo.partPayment.statusId)">
+                                        <!-- hemp: mr-marble:outline/OrderTerms#eq2us -->
                                         <form-single name="UpdatePaymentForm" transition="updatePayment"
                                                 map="partPaymentInfo.partPayment" extends="AddPaymentForm">
                                             <field name="orderId"><default-field><hidden/></default-field></field>
@@ -1219,6 +1265,7 @@ along with this software (see the LICENSE.md file). If not, see
                                         </form-single>
                                     </container-dialog>
                                     <container-dialog id="GatewayAuthorizeDialog" button-text="Gateway Authorize" condition="['PmntPromised', 'PmntProposed', 'PmntDeclined'].includes(partPaymentInfo.partPayment.statusId)">
+                                        <!-- hemp: mr-marble:outline/OrderTerms#ecuik -->
                                         <form-single name="GatewayAuthorizeForm" map="partPaymentInfo.partPayment" transition="gatewayAuthorize">
                                             <field name="orderId"><default-field><hidden/></default-field></field>
                                             <field name="paymentId"><default-field><hidden/></default-field></field>
@@ -1229,6 +1276,7 @@ along with this software (see the LICENSE.md file). If not, see
                                         </form-single>
                                     </container-dialog>
                                     <container-dialog id="GatewayHistoryDialog" button-text="Gateway History" condition="(gatewayResponseList?.length > 0)" width="900">
+                                        <!-- hemp: mr-marble:outline/OrderTerms#ecuik -->
                                         <form-list name="GatewayResponseList" skip-form="true"
                                                 extends="component://mr-marble/screen/SimpleScreens/Accounting/Payment/EditPayment.xml#GatewayResponseList"/>
                                     </container-dialog>
@@ -1283,6 +1331,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                         <container type="hr"/>
 
+                        <!-- hemp: mr-marble:outline/OrderTerms#egdnj -->
                         <form-single name="SetOrderInfoForm" transition="setOrderBillingShippingInfo" map="orderPartInfo.orderPart">
                             <field name="orderId"><default-field><hidden/></default-field></field>
                             <field name="orderPartSeqId"><default-field><hidden/></default-field></field>
@@ -1318,6 +1367,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <section name="AddItemsSection" condition="orderPartInfo.partEditable &amp;&amp; !isQuote"><widgets>
                 <container-dialog id="AddProductItemContainer" button-text="Add Product Item">
+                    <!-- hemp: mr-marble:outline/OrderLines#efa0b -->
                     <form-single name="AddProductItemForm" transition="addProductItem" focus-field="productId">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="orderPartSeqId" from="orderPartInfo.orderPart.orderPartSeqId"><default-field><hidden/></default-field></field>
@@ -1367,6 +1417,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <container-dialog id="AddOtherItemContainer" button-text="Add Other Item">
+                    <!-- hemp: mr-marble:outline/OrderLines#efa0b -->
                     <form-single name="AddOtherItemForm" transition="createItem" focus-field="itemTypeEnumId">
                         <field name="orderId"><default-field><hidden/></default-field></field>
                         <field name="orderPartSeqId" from="orderPartInfo.orderPart.orderPartSeqId"><default-field><hidden/></default-field></field>
@@ -1427,6 +1478,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- The lines are the screen (§5.4): one line an item, edited in the row (product, description, quantity with its
                 reason, price with its reason); what was stacked in the cells (reservations, lots, price and quantity history,
                 returns) is behind the row's Details, and its actions (reserve, return, close, delete) are at its end. -->
+            <!-- hemp: mr-marble:outline/OrderLines#eef78 -->
             <form-list name="OrderItems" list="orderPartInfo.partOrderItemList" list-entry="orderItem" transition="updateItem">
                 <row-actions>
                     <service-call name="mantle.order.OrderServices.get#OrderItemTotal"
@@ -1550,6 +1602,7 @@ along with this software (see the LICENSE.md file). If not, see
                 the cursor on the product. F7 (a dialog that stays open after a create) is not needed here: the form is on the
                 page, so focus-field puts the cursor back. -->
             <section name="EntryRowSection" condition="orderPartInfo.partEditable &amp;&amp; (!isQuote || quoteEditable)"><widgets>
+                <!-- hemp: mr-marble:outline/OrderLines#enxnl -->
                 <form-single name="AddLineForm" transition="addLine" focus-field="productId">
                     <field name="orderId"><default-field><hidden/></default-field></field>
                     <field name="orderRevision" from="orderHeader.orderRevision"><default-field><hidden/></default-field></field>
@@ -1574,6 +1627,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- the order's shipments (§6.2 B, Marble's own find): each with its kind, status, lines and tracking -->
                 <section name="OrderShipmentsSection" condition="orderShipments.length"><widgets>
                     <container-box id="OrderShipmentsBox" initial="closed"><box-header title="Shipments (${orderShipments.length})"/><box-body-nopad>
+                        <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
                         <form-list name="OrderShipmentList" list="orderShipments" skip-form="true" paginate="false">
                             <field name="shipmentId"><default-field title="Shipment">
                                 <link url="shipmentDetail" text="${shipmentId}" link-type="anchor" parameter-map="{shipmentId:shipmentId}"/></default-field></field>
@@ -1588,6 +1642,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section>
                 <section name="OrderChangesSection" condition="orderChangeList.length"><widgets>
                     <container-box id="OrderChangesBox" initial="closed"><box-header title="Changes (${orderChangeList.length})"/><box-body-nopad>
+                        <!-- hemp: mr-marble:outline/OrderChange#erf4e -->
                         <form-list name="OrderChangeList" list="orderChangeList" skip-form="true">
                             <field name="requestId"><default-field title="Change">
                                 <dynamic-dialog id="OpenChangeDialog_${requestId}" button-text="${requestId}" transition="ProposeChange" width="960"
@@ -1609,6 +1664,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </actions><widgets>
                     <container-box id="OrderPromoCodesBox" initial="closed"><box-header title="Promo Codes (${orderPromoCodeDetailList?.length ?? 0})"/><box-toolbar>
                         <container-dialog id="AddPromoCodeDialog" button-text="Add Promo Code" condition="mayEdit">
+                            <!-- hemp: mr-marble:outline/OrderTerms#e3oq4 -->
                             <form-single name="AddPromoCode" transition="addOrderPromoCode">
                                 <field name="orderId"><default-field><hidden/></default-field></field>
                                 <field name="promoCode"><default-field title="Any Promo Code"><text-line size="8"/></default-field></field>
@@ -1616,6 +1672,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <field-layout><field-row-big><field-ref name="promoCode"/><field-ref name="addButton"/></field-row-big></field-layout>
                             </form-single>
                             <section name="AddPartyPromoCodeSection" condition="(partyPromoCodeDetailList?.length > 0)"><widgets>
+                                <!-- hemp: mr-marble:outline/OrderTerms#e3oq4 -->
                                 <form-single name="AddPartyPromoCode" transition="addOrderPromoCode">
                                     <field name="orderId"><default-field><hidden/></default-field></field>
                                     <field name="promoCode"><default-field title="Customer Promo Code"><drop-down>
@@ -1627,6 +1684,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </widgets></section>
                         </container-dialog>
                     </box-toolbar><box-body-nopad>
+                        <!-- hemp: mr-marble:outline/OrderTerms#e3oq4 -->
                         <form-list name="OrderPromoCodeList" list="orderPromoCodeDetailList" transition="removeOrderPromoCode">
                             <field name="orderId"><default-field><hidden/></default-field></field>
                             <field name="promoCodeId"><default-field><hidden/></default-field></field>
@@ -1655,6 +1713,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <order-map-list list="orderStatusHistory"><order-by field-name="-changedDate"/></order-map-list>
                 </actions><widgets>
                     <container-box id="OrderStatusHistoryBox" initial="closed"><box-header title="Status History (${orderStatusHistory.length})"/><box-body-nopad>
+                        <!-- hemp: mr-marble:outline/OrderRecord#ej3v9 -->
                         <form-list name="OrderStatusHistory" list="orderStatusHistory" skip-form="true" paginate="false">
                             <field name="changedDate"><default-field title="Date"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
                             <field name="newValueText"><default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem" key-field-name="statusId"/></default-field></field>
@@ -1666,6 +1725,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <section name="NotesSection" condition="!compact"><widgets>
                     <container-box id="OrderNotesBox" initial="closed"><box-header title="Order Notes (${noteCount})"/><box-toolbar>
                         <container-dialog id="NewNoteDialog" button-text="Add Note">
+                            <!-- hemp: mr-marble:outline/OrderRecord#ej3v9 -->
                             <form-single name="NewNoteForm" transition="createNote">
                                 <field name="orderId"><default-field><hidden/></default-field></field>
                                 <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
@@ -1687,6 +1747,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}" type="strong"/>
                             <section name="UpdateNoteSection" condition="note.userId == ec.user.userId || ec.user.hasPermission('RECORD_NOTE_ADMIN')"><widgets>
                                 <container-dialog id="UpdateNoteContainer" button-text="Edit Note">
+                                    <!-- hemp: mr-marble:outline/OrderRecord#ej3v9 -->
                                     <form-single name="UpdateNoteForm" transition="updateNote" map="note">
                                         <field name="orderId"><default-field><hidden/></default-field></field>
                                         <field name="communicationEventId"><default-field><hidden/></default-field></field>
@@ -1711,6 +1772,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </actions><widgets>
                     <container-box id="OrderContentBox" initial="closed"><box-header title="Attachments (${contentList?.length ?? 0})"/><box-toolbar>
                         <container-dialog id="NewContentDialog" button-text="Add Attachment">
+                            <!-- hemp: mr-marble:outline/OrderRecord#ej3v9 -->
                             <form-single name="NewContentForm" transition="createContent">
                                 <field name="orderId"><default-field><hidden/></default-field></field>
                                 <field name="contentFile"><default-field><file/></default-field></field>
@@ -1732,6 +1794,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
                             <section name="UpdateContentContainerSection" condition="orderEditable"><widgets>
                                 <container-dialog id="UpdateContentContainer" button-text="Edit Attachment">
+                                    <!-- hemp: mr-marble:outline/OrderRecord#ej3v9 -->
                                     <form-single name="UpdateContentForm" transition="updateContent" map="content">
                                         <field name="orderContentId"><default-field><hidden/></default-field></field>
                                         <field name="orderId"><default-field><hidden/></default-field></field>
@@ -1748,6 +1811,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section>
                 <section name="EmailMessageSection" condition="!compact"><widgets>
                     <container-box id="OrderEmailsBox" initial="closed"><box-header title="Email Messages (${emailCount})"/><box-body-nopad>
+                        <!-- hemp: mr-marble:outline/OrderRecord#eyasp -->
                         <form-list name="EmailMessageList" list="emailMessageList" skip-form="true">
                             <entity-find entity-name="mantle.order.OrderEmailMessageDetail" list="emailMessageList">
                                 <econdition field-name="orderId"/><order-by field-name="sentDate,emailMessageId"/></entity-find>
@@ -1771,6 +1835,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section>
                 <section name="SystemMessageSection" condition="!compact &amp;&amp; systemMessageList?.length"><widgets>
                     <container-box id="OrderSystemMessagesBox" initial="closed"><box-header title="System Messages (${systemMessageList?.length ?? 0})"/><box-body-nopad>
+                        <!-- hemp: mr-marble:outline/OrderRecord#eyasp -->
                         <form-list name="SystemMessageList" list="systemMessageList" skip-form="true">
                             <field name="systemMessageId"><default-field title="Message">
                                 <link url="systemMessageDetail" text="${systemMessageId}" link-type="anchor"/>
@@ -1789,6 +1854,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section>
                 <section name="ChildOrders" condition="!compact &amp;&amp; childOrderList?.length"><widgets>
                     <container-box id="OrderChildOrdersBox" initial="closed"><box-header title="Child/Cloned Orders (${childOrderList?.length ?? 0})"/><box-body>
+                        <!-- hemp: mr-marble:outline/OrderRecord#eu76c -->
                         <form-list name="ChildOrderList" list="childOrderList" skip-form="true">
                             <field name="orderId"><default-field title="Order">
                                 <link url="." text="${orderId}" link-type="anchor"/></default-field></field>

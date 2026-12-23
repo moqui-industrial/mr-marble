@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Asset" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>One page for one asset: stock of a product, or a piece of equipment. What is only for equipment is
+        in an outline of its own.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Asset/DetailHistory.xml"/>
+    <section id="sxx3y" title="Head">
+        <element id="ei36h" kind="label" label="Asset">
+            <shows>the asset with its status, product, place, quantities and owner; its lot, serial number, cost,
+                and the order, shipment or production run it came from</shows>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#AssetFields"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#AssetStatusHistory"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#AuditLogList"/>
+        </element>
+        <element id="etpms" kind="form" label="Edit">
+            <interaction>its name and comments changed, and for equipment its class and serial number</interaction>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="designs" ref="mr-mantle:story/PlanMaintenance#alrgy"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#EditStock"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#EditEquipment"/>
+        </element>
+    </section>
+    <section id="sem1v" title="Actions">
+        <element id="e9f8j" kind="form" label="Hold, Release Hold, Quarantine">
+            <interaction>a reason given</interaction>
+            <response>the stock is set aside, and orders that counted on it get other stock where there is
+                some</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#aqeu3"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#HoldAsset"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#QuarantineAsset"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#changeStatus:any"/>
+        </element>
+        <element id="eebjv" kind="form" label="Scrap">
+            <interaction>a reason and how much of it</interaction>
+            <response>it is taken out of stock and posted by its reason; stock reserved for orders stays</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#auoo0"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#ScrapAsset"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#scrapAsset:any"/>
+        </element>
+        <element id="eqt7s" kind="form" label="Correct Cost &amp; Owner, Depreciation">
+            <shows>only for who may change what is posted</shows>
+            <interaction>the right cost or owner; for equipment how it is depreciated, until when and what is left
+                of it then</interaction>
+            <response>every ledger transaction of the asset is posted anew when its cost or owner is
+                corrected</response>
+            <link type="designs" ref="mr-mantle:story/AccountForAssets#azqby"/>
+            <link type="designs" ref="mr-mantle:story/AccountForAssets#aol97"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#UpdateAssetAcquireCost"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#EditDepreciation"/>
+        </element>
+    </section>
+    <section id="sfx4d" title="History">
+        <element id="ezltl" kind="table" label="Recent Detail History, Detail History">
+            <shows>each change of its quantity with the shipment, order, production run or count it came from</shows>
+            <interaction>one of them opened</interaction>
+            <link type="designs" ref="mr-mantle:story/KeepStock#aewjy"/>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#AssetDetailList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/DetailHistory.xml#AssetDetailList"/>
+        </element>
+        <element id="eeicg" kind="table" label="Reservations">
+            <shows>the orders it is reserved for, and how much of that is not available</shows>
+            <interaction>Check Reservations, to have them compared with the stock again</interaction>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#ReservationsListForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#checkAssetReservations:any"/>
+        </element>
+        <element id="erltf" kind="table" label="Depreciation">
+            <shows>what the asset loses a month and a year, its book value, and what was posted</shows>
+            <link type="designs" ref="mr-mantle:story/AccountForAssets#aq10d"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/AssetDetail.xml#AssetDepreciationList"/>
+        </element>
+    </section>
+</screen-outline>

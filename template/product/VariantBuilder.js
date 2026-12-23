@@ -3,6 +3,7 @@
 // row's result a message. The rules (catalog authority over the owner, the organization's variant policy, the preview's
 // revision) are Mantle's. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/ProductRecord
 const PS = "mantle.product.ProductServices."
 const truthy = value => value === true || value === "true" || value === "Y"
 const keys = text => ec.resource.script("component://mr-marble/template/basic/ListSelection.js").keys(text)

@@ -2,6 +2,7 @@
 // (AccountTransitions.xml getGlAccountListPaginated), by the rule Mantle checks the save with (AccountingPolicy.js account):
 // an account that allows posting and whose assignment, the organization's own else its nearest parent's, is in effect on the
 // date. CC0 plus patent grant.
+// hemp: mr-marble:outline/AccountingSettings
 const policy = ec.resource.script("component://mr-mantle/service/mantle/ledger/AccountingPolicy.js")
 
 // The date of a chooser's request, its milliseconds as sent (an entry's own date), else now

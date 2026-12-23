@@ -20,6 +20,7 @@ along with this software (see the LICENSE.md file). If not, see
     change#BudgetState (approval by another user than the drafter unless self approval is allowed; Cancel and Close with a
     reason), and an approved budget's amounts through revise#Budget with a reason and the revision the page showed
     (lastRevisionSeqId), so a revision made since is refused (STALE_REVISION). -->
+<!-- hemp: mr-marble:outline/Budgets -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-index="1" default-menu-title="Budget">
 
@@ -122,6 +123,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- a draft is cancelled, an approved budget closed, each with a reason -->
             <section name="EndSection" condition="(isDraft || isApproved) &amp;&amp; canEdit"><widgets>
                 <container-dialog id="EndBudgetDialog" button-text="${isDraft ? 'Cancel' : 'Close'}" shortcut="x" type="danger">
+                    <!-- hemp: mr-marble:outline/Budgets#ezpqy -->
                     <form-single name="EndBudget" transition="changeBudgetState">
                         <field name="budgetId"><default-field><hidden/></default-field></field>
                         <field name="action" from="isDraft ? 'cancel' : 'close'"><default-field><hidden/></default-field></field>
@@ -134,6 +136,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- make: a draft's lines one after another (the dialog stays open, F7) -->
             <section name="AddLineSection" condition="isDraft &amp;&amp; canEdit"><widgets>
                 <container-dialog id="AddLineDialog" button-text="Add line" shortcut="L" keep-open="true" keep-values="glAccountId">
+                    <!-- hemp: mr-marble:outline/Budgets#eqf95 -->
                     <form-single name="AddLine" transition="storeBudgetItem" focus-field="glAccountId">
                         <field name="budgetId"><default-field><hidden/></default-field></field>
                         <field name="glAccountId"><default-field title="GL account" required="true"><drop-down allow-empty="true">
@@ -155,6 +158,7 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="ReviseSection" condition="isApproved &amp;&amp; canEdit"><widgets>
                 <container-dialog id="ReviseBudgetDialog" button-text="Revise" shortcut="Q" width="900">
                     <label text="An account's total and its periods' amounts; an empty amount is left as it is, and the periods add up to the total." type="p"/>
+                    <!-- hemp: mr-marble:outline/Budgets#eqtla -->
                     <form-single name="ReviseBudget" transition="reviseBudget" focus-field="glAccountId">
                         <field name="budgetId"><default-field><hidden/></default-field></field>
                         <field name="lastRevisionSeqId"><default-field><hidden/></default-field></field>
@@ -190,6 +194,7 @@ along with this software (see the LICENSE.md file). If not, see
         </container>
 
         <!-- ===== the header fields: changed against the budget's revision; the period only on a draft ===== -->
+        <!-- hemp: mr-marble:outline/Budgets#eqf95 -->
         <form-single name="UpdateBudgetForm" transition="updateBudget" map="budget">
             <field name="budgetId"><default-field><hidden/></default-field></field>
             <field name="lastUpdatedStamp" from="budgetStamp"><default-field><hidden/></default-field></field>
@@ -232,6 +237,7 @@ along with this software (see the LICENSE.md file). If not, see
         </form-single>
 
         <!-- ===== the lines as of the revision: a draft's edited in the row (an empty amount removes the line) ===== -->
+        <!-- hemp: mr-marble:outline/Budgets#eqf95 -->
         <form-list name="BudgetLineList" list="budgetLineList" transition="storeBudgetItem" paginate="false">
             <field name="budgetId"><default-field><hidden/></default-field></field>
             <field name="lastUpdatedStamp"><default-field><hidden/></default-field></field>
@@ -255,6 +261,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- ===== the revisions, collapsed ===== -->
         <container-box id="RevisionsBox" initial="closed"><box-header title="Revisions ${revisionList.length}"/><box-body-nopad>
+            <!-- hemp: mr-marble:outline/Budgets#eqtla -->
             <form-list name="RevisionList" list="revisionList" skip-form="true" paginate="false">
                 <field name="revisionSeqId"><default-field title="Revision"><display/></default-field></field>
                 <field name="dateRevisedText"><default-field title="When"><display/></default-field></field>

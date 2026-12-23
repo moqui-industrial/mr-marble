@@ -9,6 +9,7 @@
 // Shipment that lists order parts, not shipments: receiveCondition, receiveFind.
 // The queues and the quick filter through template/basic/ListFind.js. Marble's own entity finds, no service. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/FindShipments mr-marble:outline/ReceiveShipment
 const listFind = ec.resource.script("component://mr-marble/template/basic/ListFind.js")
 const cf = ec.entity.conditionFactory
 const DAY = 24 * 60 * 60 * 1000

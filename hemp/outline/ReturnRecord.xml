@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Return" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>One page for a customer's return or a return to a supplier.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Return/EditReturnItems.xml"/>
+    <link type="code" file="template/order/ReturnRecord.js"/>
+    <section id="stpxb" title="Head">
+        <element id="ez574" kind="label" label="Return">
+            <shows>the return with its status, parties and dates, what the policy says of it, and whether its
+                authorization has run out or a settlement is pending</shows>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#acibh"/>
+        </element>
+        <element id="egtr7" kind="form" label="Update">
+            <interaction>warehouse, address, shipping method and the other party's reference changed</interaction>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="designs" ref="mr-mantle:story/ReturnToSupplier#afhmo"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#UpdateReturn"/>
+        </element>
+    </section>
+    <section id="shfye" title="Decide">
+        <element id="e1zv9" kind="form" label="Decide exception">
+            <shows>what in the return goes beyond the policy</shows>
+            <interaction>Approve, or Refuse with a reason, by someone else than who entered the return</interaction>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#a5v7w"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#DecideException"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#decideException:any"/>
+        </element>
+        <element id="e4h9n" kind="form" label="Authorize">
+            <interaction>for a customer whether they get their credit or replacement at once, where that is allowed;
+                for a supplier its return number</interaction>
+            <response>the return is authorized, a customer's until a date; the shipment it is expected with is
+                made</response>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#alpp0"/>
+            <link type="designs" ref="mr-mantle:story/ReturnToSupplier#afhmo"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#AuthorizeReturn"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#authorizeReturn:any"/>
+        </element>
+        <element id="ea6ho" kind="button" label="RMA, Email RMA, Return label">
+            <shows>the authorization as it was given</shows>
+            <interaction>it is mailed to the customer; a label is bought for the way back, by weight</interaction>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#alpp0"/>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#aq8y7"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#SendRma"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#ReturnLabel"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#printRma:any"/>
+        </element>
+        <element id="edl1w" kind="form" label="Cancel, Close remainder">
+            <interaction>a reason given</interaction>
+            <response>the return is cancelled, or closed for what did not come back</response>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#a4z9w"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#CancelReturn"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#CloseRemainder"/>
+        </element>
+    </section>
+    <section id="sj27j" title="Lines">
+        <element id="euv5c" kind="table" label="Items">
+            <shows>each product with its quantity, price, reason and remedy, what was received and what was given
+                for it</shows>
+            <interaction>a line changed while the return is open; Create return shipment, or Receive without
+                shipment</interaction>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#azpl2"/>
+            <link type="designs" ref="mr-mantle:story/ReturnToSupplier#avskd"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/EditReturnItems.xml#ReturnItemList"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Return/EditReturnItems.xml#receiveReturnWithoutShipment:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Return/EditReturnItems.xml#createReturnShipment:any"/>
+        </element>
+    </section>
+    <section id="s3n0t" title="Settle">
+        <element id="eohup" kind="form" label="Settle">
+            <shows>before anything is done, what each line gets: credit, refund or replacement, and the totals</shows>
+            <interaction>Settle as previewed</interaction>
+            <response>the credit memo, refund or replacement order is made and linked on the page; if more was
+                received since, it is refused; a refund the payment processor has not answered waits, one it declines is
+                said; a credit for products that did not come back is given only by who may</response>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#a3dzh"/>
+            <link type="designs" ref="mr-mantle:story/ReturnToSupplier#a7w4x"/>
+            <link type="designs" ref="mr-mantle:story/ReturnToSupplier#a95p9"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#SettleLines"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#SettleReturn"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#settleReturn:any"/>
+        </element>
+        <element id="e99ok" kind="table" label="Decisions, Status history">
+            <shows>who decided what, when and why</shows>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#DecisionList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#ReturnStatusHistory"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Return/EditReturn.xml#AuditLogList"/>
+        </element>
+    </section>
+</screen-outline>

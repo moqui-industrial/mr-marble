@@ -2,6 +2,7 @@
 // screens (Manufacturing/Run.xml): a run whose owner is one of them, in one of their facilities or in none; an older run with
 // no owner takes its facility's organization, as Mantle's production services read it (ProductionOrders.js resourceRunOf).
 // Every run for a user whose facility scope is every organization. CC0 plus patent grant.
+// hemp: mr-marble:outline/ProductionOrders
 const cf = ec.entity.conditionFactory
 const WORK = "mantle.work.effort.WorkEffort"
 

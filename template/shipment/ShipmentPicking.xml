@@ -22,7 +22,9 @@ along with this software (see the LICENSE.md file). If not, see
     - putBack: picked stock returned to where it was picked from, once confirmed (reverse#Pick);
     - finishPick: the shipment set Picked, what is left unpicked backordered (finish#Pick).
     Each form carries the operation key of its render (pickKey). -->
+<!-- hemp: mr-marble:outline/Picklists -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
+    <!-- hemp: mr-marble:outline/Picklists#ey4gs -->
     <transition name="pickLine">
         <actions>
             <!-- a row's line knows its product: a scan there is optional, and only a scan is looked up -->
@@ -107,6 +109,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the pick actions, in Shipment Detail's action row while the shipment is not yet picked -->
         <section name="PickActionsSection" condition="pickOpen"><widgets>
             <container-dialog id="FinishPickDialog" button-text="Finish pick" shortcut="F">
+                <!-- hemp: mr-marble:outline/Picklists#efxxy -->
                 <form-single name="FinishPickForm" transition="finishPick" focus-field="submitButton">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="pickKey"><default-field><hidden/></default-field></field>
@@ -117,6 +120,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="ShortPickDialog" button-text="Short pick" shortcut="M">
+                <!-- hemp: mr-marble:outline/Picklists#e1fzk -->
                 <form-single name="ShortPickForm" transition="shortPick" focus-field="shipmentItemSourceId">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="pickKey"><default-field><hidden/></default-field></field>
@@ -139,6 +143,7 @@ along with this software (see the LICENSE.md file). If not, see
         </widgets></section>
         <section name="PutBackActionSection" condition="(isOutgoing || isTransfer) &amp;&amp; anyPicked &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId)"><widgets>
             <container-dialog id="PutBackDialog" button-text="Put back">
+                <!-- hemp: mr-marble:outline/Picklists#e1fzk -->
                 <form-single name="PutBackForm" transition="putBack" focus-field="shipmentItemSourceId">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="pickKey"><default-field><hidden/></default-field></field>
@@ -159,6 +164,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the lines to pick, each with its own pick (its product is the line's; a scan there only checks it), then the scan row,
             which picks the line of whatever product is scanned: Enter picks and answers with the cursor on the product -->
         <section name="PickLinesSection" condition="pickOpen"><widgets>
+            <!-- hemp: mr-marble:outline/Picklists#ey4gs -->
             <form-list name="PickLines" list="pickLineList" transition="pickLine">
                 <field name="shipmentId"><default-field><hidden/></default-field></field>
                 <field name="operationKey" from="pickKey + '/' + shipmentItemSourceId"><default-field><hidden/></default-field></field>
@@ -181,6 +187,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="pickButton"><conditional-field condition="left &gt; 0" title=""><submit text="Pick"/></conditional-field>
                     <default-field title=""><display text=" "/></default-field></field>
             </form-list>
+            <!-- hemp: mr-marble:outline/Picklists#ey4gs -->
             <form-single name="PickScanForm" transition="pickLine" focus-field="scanProduct">
                 <field name="shipmentId"><default-field><hidden/></default-field></field>
                 <field name="operationKey" from="pickKey"><default-field><hidden/></default-field></field>

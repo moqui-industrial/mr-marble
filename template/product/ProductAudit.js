@@ -2,6 +2,7 @@
 // first. A price's are those of a price the user may read (Mantle's PricePolicy findPrices, so no supplier price without its
 // view permission), and only when every scope the row had before is readable too (earlierScopesVisible). A new price is one
 // row, its amount; the reason is on each row, so the changeReason field's own rows are left out. CC0 plus patent grant.
+// hemp: mr-marble:outline/ProductRecord
 const PRODUCT = "mantle.product.Product"
 const PRICE = "mantle.product.ProductPrice"
 const LIMIT = 200

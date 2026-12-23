@@ -26,7 +26,9 @@ along with this software (see the LICENSE.md file). If not, see
     - reopenPackage: a package's contents taken back off a packed shipment that has not shipped, with a reason (its own
       confirmation), reopen#ShipmentPackage (a finalized invoice keeps the package closed).
     Each answer is reported by package, with Mantle's reason codes. -->
+<!-- hemp: mr-marble:outline/PackShipment mr-marble:outline/ShipShipment -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
+    <!-- hemp: mr-marble:outline/PackShipment#e8zaw -->
     <transition name="editPackage">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.edit#ShipmentPackage" out-map="edited"
@@ -86,6 +88,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
+    <!-- hemp: mr-marble:outline/PackShipment#ea34q -->
     <transition name="reopenPackage">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.reopen#ShipmentPackage" out-map="reopened"
@@ -108,6 +111,7 @@ along with this software (see the LICENSE.md file). If not, see
                     condition="statusPrePacked &amp;&amp; anyItemPacked">
                 <label text="Not all quantity of all items is packed: complete only with Ship only what is packed, and the lines are lowered to it."
                         condition="!allItemsPacked" style="text-warning" type="p"/>
+                <!-- hemp: mr-marble:outline/PackShipment#esn19 -->
                 <form-single name="CompletePackForm" transition="completePack">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="packKey"><default-field><hidden/></default-field></field>
@@ -122,6 +126,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container-dialog id="RefundLabelsDialog" button-text="Refund Labels"
                     condition="hasAnyLabels &amp;&amp; ['ShipPacked'].includes(shipment.statusId)">
                 <label text="A refund voids the labels and changes nothing else: the shipment then needs a new label or a tracking code to ship." type="p"/>
+                <!-- hemp: mr-marble:outline/ShipShipment#etgye -->
                 <form-single name="RefundLabelsForm" transition="refundLabels">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="packKey"><default-field><hidden/></default-field></field>
@@ -143,6 +148,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container-dialog id="ReturnLabelsDialog" button-text="Return Labels"
                     condition="isOutgoing &amp;&amp; shippingGatewayConfigId &amp;&amp; shipment.statusId == 'ShipPacked' &amp;&amp; hasAnyLabels &amp;&amp; returnLabelsMissing">
                 <label text="Buys a return label for each package of the shipment that has none, from the shipment's carrier." type="p"/>
+                <!-- hemp: mr-marble:outline/ShipShipment#etgye -->
                 <form-single name="ReturnLabelsForm" transition="requestLabels">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="returnLabelKey"><default-field><hidden/></default-field></field>

@@ -3,6 +3,7 @@
 // each blocker; a supplier return through ship#SupplierReturn, which checks what was issued and advances the return for its
 // settlement; an incoming shipment (the supplier's dispatch), a drop and a transfer through ship#Shipment, as
 // ship#OutgoingShipment refuses them. CC0 plus patent grant.
+// hemp: mr-marble:outline/FindShipments mr-marble:outline/ShipShipment
 const PLAIN = ["ShpTpPurchase", "ShpTpSalesReturn", "ShpTpDrop", "ShpTpTransfer", "ShpTpIncoming"]
 const SERVICES = {
     outgoing: "mantle.shipment.WarehouseTaskServices.ship#OutgoingShipment",

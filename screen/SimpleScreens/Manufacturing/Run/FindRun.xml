@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/ProductionOrders -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Production Runs" default-menu-include="false">
 
@@ -30,6 +31,7 @@ along with this software (see the LICENSE.md file). If not, see
         gates (shortage, quantities, quality) checked there, and a result for each; Hold and Cancel take a reason. A legacy
         run is refused here: its status is changed on its own page. Each run is found as the user first. One operation key a
         render, so a double submit answers the first batch. -->
+    <!-- hemp: mr-marble:outline/ProductionOrders#enfld -->
     <transition name="actOnSelected">
         <parameter name="selectedRunIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <parameter name="operationKey"/><parameter name="reason"/>
@@ -121,6 +123,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </container>
                 <button-menu text="New" icon="sym_o_add">
                     <container-dialog id="NewProductionOrderDialog" button-text="Production order from a BOM">
+                        <!-- hemp: mr-marble:outline/ProductionOrders#ee85z -->
                         <form-single name="NewProductionOrderForm" transition="createProductionOrder" focus-field="productId">
                             <field name="operationKey" from="newRunKey"><default-field><hidden/></default-field></field>
                             <field name="productId"><default-field title="Product"><drop-down>
@@ -141,6 +144,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
                     <container-dialog id="NewRunContainer" button-text="Legacy run">
                         <label text="Warehouse: ${warehouseFacility?.facilityName || ''}" condition="warehouseFacility" type="strong"/>
+                        <!-- hemp: mr-marble:outline/ProductionOrders#ee85z -->
                         <form-single name="NewRunForm" transition="createProductionRun">
                             <field name="workEffortName"><default-field title="Name"><text-line size="60"/></default-field></field>
                             <field name="facilityId"><default-field title="WH/Line">
@@ -160,6 +164,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </button-menu>
             </box-toolbar>
             <box-body-nopad>
+                <!-- hemp: mr-marble:outline/ProductionOrders#enfld -->
                 <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
                     <field name="quickFilter"><default-field title="Run id or name"><text-line size="20"/></default-field></field>
                     <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
@@ -167,6 +172,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
                 <!-- One line a row (MR-Upgrade §5.3): run, status, date, line, then what it produces and consumes, a line each;
                     the selected production orders' lifecycle actions (actOnSelected) -->
+                <!-- hemp: mr-marble:outline/ProductionOrders#enfld -->
                 <form-list name="RunList" list="runList" skip-form="true" header-dialog="true" saved-finds="true" select-columns="true"
                         row-open-field="workEffortId">
                     <entity-find entity-name="mantle.work.effort.WorkEffortProductionRunFind" list="runList" distinct="true">
@@ -190,13 +196,13 @@ along with this software (see the LICENSE.md file). If not, see
                     </row-actions>
                     <!-- a production order's lifecycle (actOnSelected); a reason is Hold's and Cancel's confirmation, Complete asks -->
                     <row-selection id-field="workEffortId" parameter="selectedRunIds" list-mode="true">
-                        <action><form-single name="ReleaseSelected" transition="actOnSelected">
+                        <action><!-- hemp: mr-marble:outline/ProductionOrders#enfld --><form-single name="ReleaseSelected" transition="actOnSelected">
                             <field name="selectedAction" from="'release'"><default-field><hidden/></default-field></field>
                             <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                             <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
                             <field name="submitButton"><default-field title="Release"><submit/></default-field></field>
                         </form-single></action>
-                        <action><form-single name="StartSelected" transition="actOnSelected">
+                        <action><!-- hemp: mr-marble:outline/ProductionOrders#enfld --><form-single name="StartSelected" transition="actOnSelected">
                             <field name="selectedAction" from="'start'"><default-field><hidden/></default-field></field>
                             <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                             <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
@@ -204,6 +210,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single></action>
                         <action>
                             <dialog button-text="Hold" title="Put the selected runs on hold"/>
+                            <!-- hemp: mr-marble:outline/ProductionOrders#enfld -->
                             <form-single name="HoldSelected" transition="actOnSelected">
                                 <field name="selectedAction" from="'hold'"><default-field><hidden/></default-field></field>
                                 <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
@@ -212,13 +219,13 @@ along with this software (see the LICENSE.md file). If not, see
                                 <field name="submitButton"><default-field title="Hold"><submit/></default-field></field>
                             </form-single>
                         </action>
-                        <action><form-single name="ResumeSelected" transition="actOnSelected">
+                        <action><!-- hemp: mr-marble:outline/ProductionOrders#enfld --><form-single name="ResumeSelected" transition="actOnSelected">
                             <field name="selectedAction" from="'resume'"><default-field><hidden/></default-field></field>
                             <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                             <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
                             <field name="submitButton"><default-field title="Resume"><submit/></default-field></field>
                         </form-single></action>
-                        <action><form-single name="CompleteSelected" transition="actOnSelected">
+                        <action><!-- hemp: mr-marble:outline/ProductionOrders#enfld --><form-single name="CompleteSelected" transition="actOnSelected">
                             <field name="selectedAction" from="'complete'"><default-field><hidden/></default-field></field>
                             <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                             <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
@@ -227,6 +234,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single></action>
                         <action>
                             <dialog button-text="Cancel" title="Cancel the selected runs"/>
+                            <!-- hemp: mr-marble:outline/ProductionOrders#enfld -->
                             <form-single name="CancelSelected" transition="actOnSelected">
                                 <field name="selectedAction" from="'cancel'"><default-field><hidden/></default-field></field>
                                 <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>

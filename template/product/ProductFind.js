@@ -3,6 +3,7 @@
 // (for a user who may read supplier prices) and an exact identifier (the id, the pseudo id, or a product or other
 // identification's value). Marble's own entity finds, no service. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/FindProducts
 const cf = ec.entity.conditionFactory
 // the most products a supplier item code or an identifier brings into the find
 const MATCH_CAP = 500

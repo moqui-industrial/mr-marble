@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Recurring order" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>The base of a recurring order: a copy of an approved sales order that is never shipped itself, with
+        the schedule its orders are made by.</description>
+    <link type="code" file="template/order/RecurrenceActions.xml"/>
+    <link type="code" file="template/order/OrderRecurrence.js"/>
+    <section id="sdulm" title="Schedule">
+        <element id="e4d6l" kind="form" label="Recurring">
+            <interaction>how often, on what day and hour, from when until when, under which agreement, and whether
+                each order is billed by itself</interaction>
+            <response>a copy of the order becomes the base and opens; the order itself goes on as before</response>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#aqhwf"/>
+            <link type="designs" ref="mr-mantle:story/SellSubscriptions#ay6b9"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#storeRecurrence:any"/>
+        </element>
+        <element id="elrw7" kind="form" label="Recurrence">
+            <shows>the schedule, the next order, the last one made, and why one could not be made</shows>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#aqhwf"/>
+        </element>
+        <element id="epclm" kind="form" label="Schedule">
+            <interaction>the schedule changed, with the reason</interaction>
+            <link type="designs" ref="mr-mantle:story/SellSubscriptions#ady4t"/>
+        </element>
+    </section>
+    <section id="sa4in" title="Run">
+        <element id="emnu0" kind="button" label="Pause, Resume">
+            <response>no orders are made until it is resumed</response>
+            <link type="designs" ref="mr-mantle:story/SellSubscriptions#ady4t"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#changeRecurrence:any"/>
+        </element>
+        <element id="e5uuq" kind="button" label="Make now">
+            <interaction>chosen when an order is due that was not made</interaction>
+            <response>the due order is made and placed</response>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#aqhwf"/>
+        </element>
+        <element id="e1nai" kind="form" label="End">
+            <interaction>the last day and the reason</interaction>
+            <link type="designs" ref="mr-mantle:story/SellSubscriptions#agm5g"/>
+        </element>
+        <element id="evbl3" kind="form" label="Recurring">
+            <shows>the schedule kept on the order itself, for an order the recurrence above does not take</shows>
+            <response>the order is cloned on its schedule, and each clone is placed</response>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#aqhwf"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#RecurOptions"/>
+        </element>
+    </section>
+</screen-outline>

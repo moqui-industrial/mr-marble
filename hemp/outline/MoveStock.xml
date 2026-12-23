@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Move stock" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>Moves within a warehouse, by what is scanned or by what a list asks for. The handheld has narrower
+        screens for the same.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Asset/SelectAsset.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Asset/MoveAsset.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Container.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Container/FindContainer.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Container/EditContainer.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Container/MoveContainer.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/PickLocationMoves.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/PickLocationMoves/QuickMove.xml"/>
+    <link type="code" file="template/shipment/StockMoves.js"/>
+    <section id="snhs9" title="Move">
+        <element id="ewc5z" kind="form" label="Scan Asset, Container, Location, Product">
+            <shows>what is at the location or in the container, where else the product is, and where it is picked
+                from</shows>
+            <interaction>the warehouse chosen once; then what is to be moved is scanned or selected</interaction>
+            <link type="designs" ref="mr-mantle:story/KeepStock#a3g32"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#a8n7p"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/SelectAsset.xml#ScanAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/SelectAsset.xml#SelectLocationForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/SelectAsset.xml#ActiveFacilityForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/SelectAsset.xml#SelectAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/SelectAsset.xml#LocationAssetList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/SelectAsset.xml#ContainerAssetList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/SelectAsset.xml#ProductNoLocAssetList"/>
+        </element>
+        <element id="ed1kn" kind="form" label="Move Asset(s)">
+            <interaction>a quantity of the product, and the location or container it goes to</interaction>
+            <response>the assets with the most available are moved first; what could not be moved, or was not there,
+                is told</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#a3g32"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#a8n7p"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/SelectAsset.xml#ScanMoveAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/SelectAsset.xml#EnterMoveAssetForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/Asset/SelectAsset.xml#moveProduct:any"/>
+        </element>
+        <element id="eyjm4" kind="form" label="Move Asset">
+            <shows>where the asset is, and where its product is picked from</shows>
+            <interaction>a quantity, the place it goes to and a reason; equipment also to another facility</interaction>
+            <response>stock moves with its reservations; to another facility it needs a transfer</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#a3g32"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#aobjr"/>
+            <link type="designs" ref="mr-mantle:story/PlanMaintenance#alrgy"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/MoveAsset.xml#ScanMoveAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/MoveAsset.xml#EnterMoveAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/MoveAsset.xml#MoveEquipment"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/MoveAsset.xml#AssetInfoForm"/>
+        </element>
+        <element id="ewom0" kind="table" label="Recent Asset Moves, Recent Container Moves">
+            <shows>what the user moved last</shows>
+            <interaction>Move Again</interaction>
+            <link type="designs" ref="mr-mantle:story/KeepStock#a3g32"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/SelectAsset.xml#RecentMoveForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/SelectAsset.xml#RecentContainerMoveForm"/>
+        </element>
+    </section>
+    <section id="sc04z" title="Pick Location Moves">
+        <element id="eoir2" kind="table" label="Pick faces below minimum">
+            <shows>the locations for picking with less than the least to keep, and where to fill them from</shows>
+            <interaction>Move on a row</interaction>
+            <response>the quantity suggested is moved there</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#afofr"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PickLocationMoves.xml#ReplenishList"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Shipping/PickLocationMoves.xml#replenish:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PickLocationMoves.xml#BelowMinimumFind"/>
+        </element>
+        <element id="epd7y" kind="table" label="Pick Location Moves">
+            <shows>stock reserved for orders that is not at a location for picking, with how much is needed
+                there</shows>
+            <interaction>the location it comes from and the one it goes to scanned</interaction>
+            <response>it is moved; a wrong location is refused</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#afofr"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#apofn"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PickLocationMoves.xml#PickMoveList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PickLocationMoves/QuickMove.xml#ScanMoveAssetForm"/>
+        </element>
+    </section>
+    <section id="siljr" title="Containers">
+        <element id="ehiuq" kind="table" label="Containers">
+            <shows>containers with their serial number, type, place and products</shows>
+            <interaction>one created or opened</interaction>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/KeepStock#ali56"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Container/FindContainer.xml#ContainerList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Container/FindContainer.xml#CreateContainerForm"/>
+        </element>
+        <element id="ejnrj" kind="form" label="Container">
+            <interaction>an asset put in or taken out; the container moved; if shipments are picked into it,
+                products picked into it by scanning</interaction>
+            <response>all that is in the container moves with it, or nothing does</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#ali56"/>
+            <link type="designs" ref="mr-mantle:story/KeepStock#a3g32"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#akdx2"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Container/EditContainer.xml#UpdateContainerForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Container/EditContainer.xml#AddAssetForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Container/EditContainer.xml#AssetListForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Container/EditContainer.xml#PickScanForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Container/MoveContainer.xml#ScanMoveContainerForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Container/MoveContainer.xml#EnterMoveContainerForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Container/MoveContainer.xml#ContainerInfoForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Container/MoveContainer.xml#AssetListForm"/>
+        </element>
+    </section>
+</screen-outline>

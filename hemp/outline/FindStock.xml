@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Stock" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>Stock by product and place, and asset by asset.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/dashboard.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Asset.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindSummary.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindAsset.xml"/>
+    <link type="code" file="template/product/StockExpiry.js"/>
+    <section id="swtlt" title="Asset Summary">
+        <element id="eba0a" kind="table" label="Asset Summary">
+            <shows>for each product, place, lot and status how much is on hand and how much is available</shows>
+            <interaction>the assets of a row opened, moved, or their counted quantity recorded</interaction>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/PlaceOrder#all7a"/>
+            <link type="designs" ref="mr-mantle:story/KeepStock#azhw9"/>
+            <link type="target" ref="outline/CountStock"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindSummary.xml#AssetSummary"/>
+        </element>
+        <element id="esfzm" kind="form" label="Receive Direct">
+            <interaction>product, quantity, facility, owner, lot or serial numbers, cost and the reason, for stock
+                that comes without an order or shipment</interaction>
+            <response>the stock is received and its record opens</response>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#aenzt"/>
+            <link type="target" ref="outline/StockRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindSummary.xml#ReceiveAssetForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindSummary.xml#receiveAsset:any"/>
+        </element>
+    </section>
+    <section id="s69hf" title="Assets">
+        <element id="eddsw" kind="table" label="Assets">
+            <shows>each asset with its product, status, place and quantities, with queues for available, incoming,
+                on hold, defective or quarantined, expired and expiring</shows>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/KeepStock#a3gl0"/>
+            <link type="target" ref="outline/StockRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindAsset.xml#ListAssets"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindAsset.xml#QuickFilter"/>
+        </element>
+        <element id="ese7b" kind="button" label="Hold, Make Available, Quarantine, Move, Scrap">
+            <interaction>assets selected, with a reason or the place they go to</interaction>
+            <response>each is changed on its own, and each result is told; quarantined stock is released only by its
+                inspection</response>
+            <link type="designs" ref="story/WorkThroughLists#a1k7d"/>
+            <link type="designs" ref="mr-mantle:story/KeepStock#aqeu3"/>
+            <link type="designs" ref="mr-mantle:story/KeepStock#a3g32"/>
+            <link type="designs" ref="mr-mantle:story/KeepStock#auoo0"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindAsset.xml#actOnSelected:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindAsset.xml#HoldSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindAsset.xml#ReleaseSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindAsset.xml#QuarantineSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindAsset.xml#MoveSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindAsset.xml#ScrapSelected"/>
+        </element>
+        <element id="ejhr5" kind="form" label="New Equipment">
+            <interaction>equipment the organization has already: its name, class, serial number, owner and
+                facility</interaction>
+            <link type="designs" ref="mr-mantle:story/PlanMaintenance#alrgy"/>
+            <link type="target" ref="outline/Equipment"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindAsset.xml#CreateEquipment"/>
+        </element>
+        <element id="eqw3x" kind="form" label="Bulk Cost Update">
+            <interaction>a product, a facility and the days it was received on; the right cost or owner</interaction>
+            <response>every ledger transaction of these assets is posted anew</response>
+            <link type="designs" ref="mr-mantle:story/AccountForAssets#azqby"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindAsset.xml#UpdateProductCost"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/Asset/FindAsset.xml#updateProductAcquireCost:any"/>
+        </element>
+    </section>
+</screen-outline>

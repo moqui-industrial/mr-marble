@@ -4,6 +4,7 @@
 // CustomerFinanceServices.xml store#CustomerIdentification (RECEIVABLE_EDIT in an organization the party is a customer of,
 // PAYABLE_EDIT for a supplier's; never a tax type or a masked value; check#CustomerScope refuses an employee, whose
 // identifications are People's, and an internal organization). A removal asks the same scope. CC0 plus patent grant.
+// hemp: mr-marble:outline/PartyRecord
 const finance = ec.resource.script("component://mr-mantle/service/mantle/account/CustomerFinance.js")
 const taxIdTypes = Array.from(finance.taxIdTypes)
 const sync = name => ec.service.sync().name(name)

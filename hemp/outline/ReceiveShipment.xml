@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Receive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>From the purchase order that is expected to the receipt that is finished. A receipt is the incoming
+        shipment of one part of a purchase order, and is worked on at the shipment's page.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/PurchasesToReceive.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/ReceivePurchase.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail/ReceiveItem.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail/UpdateItemAsset.xml"/>
+    <link type="code" file="template/shipment/ShipmentReceive.xml"/>
+    <link type="code" file="template/shipment/ShipmentQueues.js"/>
+    <link type="code" file="template/shipment/StockMoves.js"/>
+    <section id="s2748" title="Expected">
+        <element id="enrc0" kind="table" label="Purchase orders to receive">
+            <shows>approved or sent purchase orders with something still to receive, the earliest expected first</shows>
+            <interaction>Receive on one</interaction>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#am55b"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/PurchasesToReceive.xml#ReceiveList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/PurchasesToReceive.xml#QuickFilter"/>
+        </element>
+        <element id="eqcen" kind="form" label="Start receipt">
+            <shows>what was ordered and received so far, and the receipts there are</shows>
+            <interaction>the facility and the day it is expected given, or the open receipt opened</interaction>
+            <response>the one open receipt of the order opens</response>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#achmk"/>
+            <link type="target" ref="outline/ShipmentRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ReceivePurchase.xml#PartLines"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ReceivePurchase.xml#PartReceipts"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ReceivePurchase.xml#EnsureReceipt"/>
+        </element>
+    </section>
+    <section id="sh31b" title="Receive">
+        <element id="elko5" kind="form" label="Receive">
+            <shows>each product with what is expected, accepted, rejected and still due</shows>
+            <interaction>a product scanned, how many are accepted and rejected with the reason, and its lot,
+                expiration date, serial numbers or location</interaction>
+            <response>the stock is received, to the place the warehouse's rules give if no location is named, and
+                the next product can be scanned; more than the order allows, or a lot that is missing, is
+                refused</response>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#achmk"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#azyi2"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#ag9g5"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#az1bj"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#a8n7p"/>
+        </element>
+        <element id="e7h6e" kind="button" label="Receive all">
+            <response>all that is due is accepted and the receipt is delivered; products with lots or serial numbers
+                must be received by line first</response>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#achmk"/>
+        </element>
+        <element id="etdgv" kind="form" label="Finish receipt">
+            <interaction>for what did not arrive, whether it is still expected or closed on the order, with the
+                reason</interaction>
+            <response>the receipt is delivered, and what is still expected waits on the next one</response>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#aoanf"/>
+            <link type="designs" ref="mr-mantle:story/BuyProducts#azqfv"/>
+        </element>
+        <element id="ebzfr" kind="button" label="Draft bill">
+            <response>a draft of the supplier's bill is made for what was accepted</response>
+            <link type="designs" ref="mr-mantle:story/PayBills#aidhj"/>
+        </element>
+    </section>
+    <section id="szwu8" title="Other incoming shipments">
+        <element id="elvkj" kind="form" label="Receive Product">
+            <interaction>one product of the shipment received, or all with Receive Entire Shipment</interaction>
+            <response>what a customer returns goes into quarantine until it is inspected; a transfer keeps the rest
+                in transit</response>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#azpl2"/>
+            <link type="designs" ref="mr-mantle:story/KeepStock#aa5kn"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#azyi2"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail/ReceiveItem.xml#ReceiveForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail/ReceiveItem.xml#receive:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail.xml#receiveEntireShipment:any"/>
+        </element>
+        <element id="ebvtz" kind="form" label="Update">
+            <interaction>what was recorded at a receipt corrected</interaction>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="designs" ref="mr-mantle:story/ReceiveShipments#achmk"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentDetail/UpdateItemAsset.xml#UpdateForm"/>
+        </element>
+    </section>
+</screen-outline>

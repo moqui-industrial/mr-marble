@@ -18,11 +18,13 @@ along with this software (see the LICENSE.md file). If not, see
     mark or undo is Mantle's rule (mark# and unmark#PartyNotDuplicate, check#PartyMerge notDuplicateAllowed); the rows come from
     template/party/PartyDuplicates.js. The render only reads (find#PartyDuplicateMatches); Check again (refreshDuplicateFlags) sets
     the duplicate flags of the party and its matches again (find#PartyDuplicates), as Mantle's nightly job does. -->
+<!-- hemp: mr-marble:outline/FindParties -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" standalone="true">
 
     <parameter name="partyId" required="true"/>
 
+    <!-- hemp: mr-marble:outline/FindParties#elgmv -->
     <transition name="mergeParties"><service-call name="mantle.party.DuplicateServices.merge#Parties"/>
         <default-response url=".."/><error-response url=".."/></transition>
     <transition name="markNotDuplicate">
@@ -47,6 +49,7 @@ along with this software (see the LICENSE.md file). If not, see
                 tooltip="Check this party for duplicates again and update its Duplicates found flag"/></container>
         <label text="No likely duplicates of this party." type="p" condition="!dupRowList.length"/>
         <section name="DuplicatesSection" condition="dupRowList.length"><widgets>
+            <!-- hemp: mr-marble:outline/FindParties#e6vv5 -->
             <form-list name="DupPartyList" list="dupRowList" skip-form="true" paginate="false">
                 <field name="partyId"><default-field title="Party">
                     <link url="//${appRoot}/Party/EditParty" text="${name}" link-type="anchor" parameter-map="{partyId:partyId}"/></default-field></field>
@@ -63,6 +66,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="notDuplicate">
                     <conditional-field condition="canDecide" title="">
                         <container-dialog id="NotDuplicateDialog" button-text="Not a duplicate">
+                            <!-- hemp: mr-marble:outline/FindParties#e6vv5 -->
                             <form-single name="NotDuplicateForm" transition="markNotDuplicate">
                                 <field name="partyId" from="toPartyId"><default-field><hidden/></default-field></field>
                                 <field name="otherPartyId" from="partyId"><default-field><hidden/></default-field></field>
@@ -84,6 +88,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <section name="NotDuplicatesSection" condition="notDupRowList.length"><widgets>
             <label text="Marked not duplicates" type="h6"/>
+            <!-- hemp: mr-marble:outline/FindParties#e6vv5 -->
             <form-list name="NotDupPartyList" list="notDupRowList" skip-form="true" paginate="false">
                 <field name="otherPartyId"><default-field title="Party">
                     <link url="//${appRoot}/Party/EditParty" text="${otherName}" link-type="anchor" parameter-map="{partyId:otherPartyId}"/></default-field></field>

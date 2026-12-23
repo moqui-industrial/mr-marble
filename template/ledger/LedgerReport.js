@@ -22,6 +22,7 @@
 // A row is {label, indent (em, or null), strong, rowClass, rowStyle, cells}; a cell is {text, href, pad, cls, italic}.
 // Amounts are host decimals; they stay decimals here and are formatted at the end.
 
+// hemp: mr-marble:outline/LedgerReports
 const dec = (value) => toDecimal(value ?? 0)
 const isZero = (value) => dec(value).isZero()
 const multiPeriod = () => (timePeriodIdList?.length ?? 0) > 1

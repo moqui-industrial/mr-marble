@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Invoice" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>One page for a customer invoice or a supplier bill. Its lines and the settling of what is open have
+        outlines of their own.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml"/>
+    <link type="code" file="template/account/InvoiceRecord.js"/>
+    <section id="sxfdo" title="Head">
+        <element id="elfuc" kind="form" label="Invoice">
+            <shows>status, parties, dates, terms, reference, total and what is unpaid, with the orders, shipments
+                and returns it is for</shows>
+            <interaction>changed; once the invoice is posted, only what does not touch the books</interaction>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="designs" ref="story/OpenRecords#a5kjr"/>
+            <link type="designs" ref="story/OpenRecords#as94b"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#EditInvoice"/>
+        </element>
+        <element id="eegfb" kind="button" label="Finalize, Approve">
+            <interaction>the next stage chosen; a bill is sent for approval first</interaction>
+            <response>it is posted to the ledger; who may approve bills is told of one that waits</response>
+            <link type="designs" ref="mr-mantle:story/BillCustomers#abci4"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#at5ph"/>
+            <link type="designs" ref="mr-mantle:story/ApproveRequests#a5ckl"/>
+            <link type="designs" ref="mr-mantle:story/ApproveRequests#atklo"/>
+            <link type="designs" ref="story/OpenRecords#a0rd3"/>
+            <link type="designs" ref="mr-mantle:story/ClaimExpenses#awhso"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#changeInvoiceState:any"/>
+        </element>
+        <element id="ec32h" kind="form" label="Hold, Release, Ask for release">
+            <interaction>a reason, a comment and a day to look at it again given</interaction>
+            <response>while it is on hold the bill is neither approved nor paid; someone else than who put it on
+                hold releases it, and payments that waited are applied</response>
+            <link type="designs" ref="mr-mantle:story/PayBills#akkja"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#a34n9"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#a22dh"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#HoldInvoiceForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#ReleaseInvoiceHoldForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#RequestHoldReleaseForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#holdInvoice:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#releaseInvoiceHold:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#requestHoldRelease:any"/>
+        </element>
+        <element id="esw1e" kind="form" label="Cancel, Resume, Cancel with payments, Reinstate">
+            <interaction>a reason given</interaction>
+            <response>an invoice that is not posted is cancelled or a draft again; a posted one is cancelled with
+                its payments only by who may change what is posted, and its entries are reversed; a cancelled one can be
+                made a draft again</response>
+            <link type="designs" ref="mr-mantle:story/BillCustomers#ao3y7"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#CancelInvoice"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#ResumeInvoice"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#CancelWithPayments"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#ReinstateInvoice"/>
+        </element>
+        <element id="eqkd1" kind="form" label="Credit memo, Apply to, Adjust">
+            <interaction>after posting, the amount to credit with its reason, or an adjustment</interaction>
+            <response>a credit memo is a draft beside the invoice; all its credits together are never more than its
+                total. Someone else than who wrote it approves a customer's credit, unless it is within the amount that
+                may be written off. Then it is applied to the invoice; an adjustment is posted by itself</response>
+            <link type="designs" ref="mr-mantle:story/BillCustomers#aff4z"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#NewCreditMemoForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#ApplyCreditForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#AdjustInvoice"/>
+        </element>
+        <element id="envog" kind="button" label="Reverse invoice">
+            <shows>on a draft with a total below zero</shows>
+            <response>it becomes an invoice of the other side, with the amounts turned round</response>
+            <link type="designs" ref="mr-mantle:story/BillCustomers#aff4z"/>
+        </element>
+    </section>
+    <section id="s28zy" title="Sending">
+        <element id="em00s" kind="form" label="Send, PDF, Past due email">
+            <shows>every message sent about it</shows>
+            <interaction>the addresses, a note and the files to send along chosen</interaction>
+            <response>the invoice is mailed as a document and kept as it was sent</response>
+            <link type="designs" ref="mr-mantle:story/BillCustomers#a3omt"/>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#aiqy1"/>
+            <link type="target" ref="outline/DocumentsAndMails"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#SendInvoice"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#SendPastDueEmailForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#EmailMessageList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#DeliveryList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#OutSystemMessageList"/>
+        </element>
+    </section>
+    <section id="sneij" title="Payments">
+        <element id="ehcl3" kind="table" label="Payments">
+            <shows>what was applied to it, and the payments and credits that could be</shows>
+            <interaction>a payment recorded, applied or taken off again</interaction>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#afnoq"/>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#a931t"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#art4d"/>
+            <link type="designs" ref="story/OpenRecords#a5kjr"/>
+            <link type="target" ref="outline/Settlement"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#PaymentApplicationList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#RecordPaymentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#OrderPromisedPaymentList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#UnappliedPaymentList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#UnpaidInvoiceList"/>
+        </element>
+    </section>
+    <section id="s1wkn" title="More">
+        <element id="eqvci" kind="table" label="GL Transactions">
+            <shows>the entries it was posted with, and the total for each account</shows>
+            <interaction>Post, if that failed before</interaction>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#at94c"/>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#adwyr"/>
+            <link type="target" ref="outline/JournalEntries"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#InvoiceTxList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#InvoiceGlaList"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#postInvoice:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#repostInvoice:any"/>
+        </element>
+        <element id="eryln" kind="table" label="Status history, Content, Audit log">
+            <shows>who changed what and when, and the files kept with it</shows>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="designs" ref="mr-mantle:story/PostToLedger#asg5x"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#InvoiceStatusHistory"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#AuditLogList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#NewContentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#UpdateContentForm"/>
+        </element>
+    </section>
+</screen-outline>

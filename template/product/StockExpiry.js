@@ -8,6 +8,7 @@
 // (AssetFindView's expirationDate), the earlier counting, as Mantle's get#AssetExpiry reads them. An asset's queues count only
 // stock on hand. Marble's own entity finds, no service. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/FindStock mr-marble:outline/LotsAndPools
 const cf = ec.entity.conditionFactory
 // a date field's calendar day, as Mantle reads it (EntityLib.calendarDateText)
 const calendarDay = ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js").calendarDateText

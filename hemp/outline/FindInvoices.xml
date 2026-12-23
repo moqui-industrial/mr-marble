@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Invoices" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>Customer invoices and supplier bills in one list; a queue shows one side.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Invoice.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/ReceiptsToBill.xml"/>
+    <link type="code" file="template/account/BillEntry.xml"/>
+    <link type="code" file="template/account/AccountQueues.js"/>
+    <link type="code" file="template/basic/ListFind.js"/>
+    <link type="code" file="template/basic/ListSelection.js"/>
+    <section id="sqx0n" title="Find">
+        <element id="e332l" kind="link" label="Queues">
+            <shows>the invoices and bills that wait for something, each with its count: drafts, bills incoming,
+                awaiting approval, held, unpaid, due, overdue, credits</shows>
+            <interaction>a queue chosen</interaction>
+            <response>the list shows its invoices</response>
+            <link type="designs" ref="story/WorkThroughLists#a1xou"/>
+            <link type="designs" ref="story/WorkThroughLists#a28gu"/>
+            <link type="designs" ref="mr-mantle:story/BillCustomers#ayvvr"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#at5ph"/>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#ad1vf"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#akx9g"/>
+        </element>
+        <element id="etrzh" kind="table" label="Invoices">
+            <shows>each with its status, parties, dates, total and what is unpaid; the invoice can be read beside
+                the list</shows>
+            <interaction>found by a part of a number, a reference or a name, or by any of its fields; a row
+                opened</interaction>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="story/WorkThroughLists#az1pi"/>
+            <link type="target" ref="outline/InvoiceRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#QuickFilter"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#InvoiceList"/>
+        </element>
+        <element id="e5jrz" kind="table" label="Received, not billed">
+            <shows>what suppliers delivered and no bill covers yet</shows>
+            <interaction>Bill</interaction>
+            <response>a bill is made from what was received</response>
+            <link type="designs" ref="mr-mantle:story/PayBills#aidhj"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#az2um"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/ReceiptsToBill.xml#QuickFilter"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/ReceiptsToBill.xml#ReceiptList"/>
+        </element>
+    </section>
+    <section id="sv43x" title="New">
+        <element id="et1dh" kind="form" label="New Receivable, New Payable">
+            <response>an invoice with no lines opens</response>
+            <link type="designs" ref="mr-mantle:story/BillCustomers#ahd1b"/>
+            <link type="target" ref="outline/InvoiceRecord"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#NewReceivableForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#NewPayableForm"/>
+        </element>
+        <element id="eur59" kind="form" label="New bill">
+            <interaction>supplier, the supplier's number, dates, terms and lines given at once</interaction>
+            <response>the bill is recorded; the same number from the same supplier a second time is refused</response>
+            <link type="designs" ref="mr-mantle:story/PayBills#aa969"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#EnterBill"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#BillReceipt"/>
+        </element>
+        <element id="ezcib" kind="form" label="Customer Credit Memo, Supplier Credit Memo">
+            <link type="designs" ref="mr-mantle:story/BillCustomers#aff4z"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#art4d"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#NewCustCreditForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#NewSupCreditForm"/>
+        </element>
+        <element id="e69oy" kind="form" label="Project Client Invoice, Project Worker Invoice">
+            <interaction>a project or a worker chosen, with a day up to which</interaction>
+            <response>the time and expenses not yet invoiced are lines of a new invoice to the customer, or of one
+                from the worker</response>
+            <link type="designs" ref="mr-mantle:story/BillCustomers#auro8"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#ak4ev"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#ProjectInvoice"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#ProjectWorkerInvoice"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#WorkerInvoice"/>
+        </element>
+    </section>
+    <section id="s78kv" title="Selected invoices">
+        <element id="eupex" kind="form" label="Finalize, Send for approval, Approve, Send, Print, Hold, Cancel">
+            <interaction>invoices selected and an action chosen, with a reason to hold or cancel</interaction>
+            <response>each is changed on its own, and the result is told for each: one that cannot be finalized or
+                approved says why</response>
+            <link type="designs" ref="story/WorkThroughLists#a1k7d"/>
+            <link type="designs" ref="story/WorkThroughLists#ad2qz"/>
+            <link type="designs" ref="mr-mantle:story/BillCustomers#abci4"/>
+            <link type="designs" ref="mr-mantle:story/BillCustomers#a3omt"/>
+            <link type="designs" ref="mr-mantle:story/BillCustomers#ao3y7"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#at5ph"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#akkja"/>
+            <link type="designs" ref="mr-mantle:story/ApproveRequests#a5ckl"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#FinalizeSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#SendForApprovalSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#ApproveSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#SendSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#PrintSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#HoldSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#CancelSelected"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/FindInvoice.xml#actOnSelected:any"/>
+        </element>
+    </section>
+</screen-outline>

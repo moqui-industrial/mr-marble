@@ -21,6 +21,7 @@ along with this software (see the LICENSE.md file). If not, see
         settleAnchorRole    source (a payment or credit applied to invoices) or target (an invoice paid by them)
         settleOrganizationPartyId, settlePartyId, settleDirection (receivable or payable), settleCurrencyUomId
     The review comes back in the same dialog: the page is answered with settlePreviewId and _openDialog=SettleDialog. -->
+<!-- hemp: mr-marble:outline/Settlement -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
@@ -171,11 +172,13 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="SettleDialog" button-text="Apply" shortcut="A" width="1100">
                     <section name="SettleReviewSection" condition="settleReviewing"><widgets>
                         <label text="${settleReview.partyName ?? ''}: booked ${settleReview.accountingDateText ?? ''}" type="strong"/>
+                        <!-- hemp: mr-marble:outline/Settlement#en2na -->
                         <form-list name="SettleReviewAllocations" list="settleAllocationRows" skip-form="true" paginate="false">
                             <field name="sourceId"><default-field title="From"><display text="${sourceKind} ${sourceId}"/></default-field></field>
                             <field name="targetId"><default-field title="To"><display text="${targetKind} ${targetId}"/></default-field></field>
                             <field name="amount" align="right"><default-field><display currency-unit-field="currencyUomId"/></default-field></field>
                         </form-list>
+                        <!-- hemp: mr-marble:outline/Settlement#en2na -->
                         <form-list name="SettleReviewAdjustments" list="settleAdjustmentRows" skip-form="true" paginate="false">
                             <field name="invoiceId"><default-field title="Invoice"><display/></default-field></field>
                             <field name="itemTypeDescription"><default-field title="Adjustment"><display/></default-field></field>
@@ -183,17 +186,20 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="accountName"><default-field title="Account"><display text="${accountCode ?? ''} ${accountName ?? ''}"/></default-field></field>
                             <field name="reason"><default-field><display/></default-field></field>
                         </form-list>
+                        <!-- hemp: mr-marble:outline/Settlement#en2na -->
                         <form-list name="SettleReviewBalances" list="settleBalanceRows" skip-form="true" paginate="false">
                             <field name="sourceId"><default-field title="Record"><display text="${sourceKind} ${sourceId}"/></default-field></field>
                             <field name="original" align="right"><default-field title="Total"><display currency-unit-field="currencyUomId"/></default-field></field>
                             <field name="remaining" align="right"><default-field title="Open now"><display currency-unit-field="currencyUomId"/></default-field></field>
                             <field name="after" align="right"><default-field title="Open after"><display currency-unit-field="currencyUomId"/></default-field></field>
                         </form-list>
+                        <!-- hemp: mr-marble:outline/Settlement#en2na -->
                         <form-list name="SettleReviewLedger" list="settleLedgerRows" skip-form="true" paginate="false">
                             <field name="glAccountId"><default-field title="GL account"><display/></default-field></field>
                             <field name="debitCreditFlag"><default-field title="D/C"><display/></default-field></field>
                             <field name="amount" align="right"><default-field><display format="#,##0.00"/></default-field></field>
                         </form-list>
+                        <!-- hemp: mr-marble:outline/Settlement#e7wdm -->
                         <form-single name="ApplySettlement" transition="applySettlement">
                             <!-- the record's own parameter, so the page comes back on the record -->
                             <field name="paymentId" from="String(settleAnchorKey).startsWith('payment:') ? decodeURIComponent(String(settleAnchorKey).slice(8)) : ''">
@@ -209,6 +215,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </widgets></section>
                     <section name="SettleEntrySection" condition="!settleReviewing"><widgets>
                         <label text="Open ${ec.l10n.formatCurrency(settleAnchorRemaining, settleCurrencyUomId)}: enter an amount on each line to apply, and a discount or write-off and the day to book it on the last line" type="p"/>
+                        <!-- hemp: mr-marble:outline/Settlement#erlsd -->
                         <form-list name="SettleEntry" list="settleRowList" transition="previewSettlement" multi="true" paginate="false">
                             <hidden-parameters>
                                 <parameter name="settleAnchorKey"/><parameter name="settleAnchorVersion"/>

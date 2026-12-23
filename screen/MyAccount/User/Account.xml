@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/MyAccountSettings -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Account" default-menu-index="9">
@@ -29,7 +30,8 @@ along with this software (see the LICENSE.md file). If not, see
             emailAddress:emailAddress, locale:locale, timeZone:timeZone}"/>
         <default-response url="."/></transition>
     <transition name="changePassword"><service-call name="org.moqui.impl.UserServices.update#Password" in-map="{userId:ec.user.userId,
-            oldPassword:oldPassword, newPassword:newPassword, newPasswordVerify:newPasswordVerify, code:code}"/>
+            oldPassword:oldPassword, newPassword:newPassword, newPasswordVerify:newPasswordVerify, code:code,
+            endCredentials:endCredentials == 'true'}"/>
         <default-response url="."/><error-response url="."/></transition>
 
     <transition name="createUserAuthcFactorTotp"><service-call name="org.moqui.impl.UserServices.create#UserAuthcFactorTotp"
@@ -123,6 +125,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container-panel id="UserInfoContainer">
             <panel-center>
                 <container-dialog id="change-password" button-text="Change Password">
+                    <!-- hemp: mr-marble:outline/MyAccountSettings#e7077 -->
                     <form-single name="ChangePasswordForm" transition="changePassword">
                         <field name="oldPassword"><default-field><password size="20"/></default-field></field>
                         <field name="newPassword"><default-field><password size="20"/></default-field></field>
@@ -130,6 +133,8 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="code"><conditional-field condition="secondFactorRequired" title="Auth Code">
                             <text-line size="10"/>
                         </conditional-field></field>
+                        <field name="endCredentials"><default-field title=""><check><option key="true"
+                                text="Also end my keys, app passwords and connected AI clients"/></check></default-field></field>
                         <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
                     </form-single>
                     <section name="SecondFactorSection" condition="secondFactorRequired"><widgets>
@@ -139,6 +144,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <label text="${factorTypeDescriptions.join(', ')}" type="strong"/>
                         </container>
                         <section-iterate name="SecondFactorSendSection" list="sendableFactors" entry="userAuthcFactor"><widgets>
+                            <!-- hemp: mr-marble:outline/MyAccountSettings#e7077 -->
                             <form-single name="SecondFactorSendForm" transition="sendOtp">
                                 <field name="factorId" from="userAuthcFactor.factorId">
                                     <default-field><hidden/></default-field></field>
@@ -150,6 +156,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </widgets></section>
                 </container-dialog>
 
+                <!-- hemp: mr-marble:outline/MyAccountSettings#ezyml -->
                 <form-single name="EditUser" transition="updateUser" map="personAndUserAccount">
                     <field name="userId"><default-field><hidden/></default-field></field>
                     <!-- NOTE: don't allow username change, too easy to fish for existing usernames -->
@@ -204,12 +211,14 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-box><box-header title="Authentication Methods"/>
                     <box-toolbar>
                         <container-dialog id="CreateTotpDialog" button-text="Add Authenticator App">
+                            <!-- hemp: mr-marble:outline/MyAccountSettings#e7077 -->
                             <form-single name="CreateUserAuthcFactorTotp" transition="createUserAuthcFactorTotp">
                                 <field name="userId"><default-field><hidden/></default-field></field>
                                 <field name="thruDate" from="String(Number(ec.user.nowTimestamp) + 365 * 86400000)"><default-field><date-time/></default-field></field>
                                 <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
                             </form-single></container-dialog>
                         <container-dialog id="AddSingleUseDialog" button-text="Add Single Use Codes">
+                            <!-- hemp: mr-marble:outline/MyAccountSettings#e7077 -->
                             <form-single name="CreateUserAuthcFactorSingleUse" transition="createUserAuthcFactorSingleUse">
                                 <field name="userId"><default-field><hidden/></default-field></field>
                                 <field name="thruDate" from="String(Number(ec.user.nowTimestamp) + 365 * 86400000)"><default-field><date-time/></default-field></field>
@@ -217,6 +226,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <field name="submitButton"><default-field title="Add" ><submit/></default-field></field>
                             </form-single></container-dialog>
                         <container-dialog id="AddEmailFactor" button-text="Add Email Factor">
+                            <!-- hemp: mr-marble:outline/MyAccountSettings#e7077 -->
                             <form-single name="CreateUserAuthcFactorEmail" transition="createUserAuthcFactorEmail">
                                 <field name="userId"><default-field><hidden/></default-field></field>
                                 <field name="thruDate" from="String(Number(ec.user.nowTimestamp) + 365 * 86400000)"><default-field><date-time/></default-field></field>
@@ -225,6 +235,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog>
                         <container-dialog id="AddSmsFactor" button-text="Add SMS Factor" condition="isSmsActive">
+                            <!-- hemp: mr-marble:outline/MyAccountSettings#e7077 -->
                             <form-single name="CreateUserAuthcFactorSms" transition="createUserAuthcFactorSms">
                                 <field name="userId"><default-field><hidden/></default-field></field>
                                 <field name="thruDate" from="String(Number(ec.user.nowTimestamp) + 365 * 86400000)"><default-field><date-time/></default-field></field>
@@ -234,6 +245,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </container-dialog>
                     </box-toolbar>
                     <box-body-nopad>
+                        <!-- hemp: mr-marble:outline/MyAccountSettings#e7077 -->
                         <form-list name="UserAuthcFactorList" list="userAuthcFactorList" transition="factorSubmit">
                             <entity-find entity-name="moqui.security.UserAuthcFactor" list="userAuthcFactorList">
                                 <date-filter/><econdition field-name="userId"/>
@@ -272,9 +284,10 @@ along with this software (see the LICENSE.md file). If not, see
                                 condition="sessionList.some((row) =&gt; !row.current)"/>
                     </box-toolbar>
                     <box-body-nopad>
+                        <!-- hemp: mr-marble:outline/MyAccountSettings#e80ei -->
                         <form-list name="SessionList" list="sessionList" skip-form="true" paginate="false">
                             <row-selection id-field="sessionKey" parameter="selectedSessionKeys" list-mode="true">
-                                <action><form-single name="SignOutSelected" transition="signOutSessions">
+                                <action><!-- hemp: mr-marble:outline/MyAccountSettings#e80ei --><form-single name="SignOutSelected" transition="signOutSessions">
                                     <field name="submitButton"><default-field title="Sign out"><submit/></default-field></field>
                                 </form-single></action>
                             </row-selection>

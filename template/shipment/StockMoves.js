@@ -9,6 +9,7 @@
 // receiveReturn and receiveTransfer: a return's or a transfer's line received on Shipment Detail through receive#ReturnItems
 // (the Warehouse return receipt: quarantine and its inspection) and receive#TransferStock; receiveAll the whole shipment.
 // CC0 plus patent grant.
+// hemp: mr-marble:outline/Handheld mr-marble:outline/MoveStock mr-marble:outline/ReceiveShipment
 const blank = value => value == null || String(value).trim() === ""
 const dec = value => toDecimal(blank(value) ? 0 : value)
 const key = (formKey, part) => String(formKey || "").slice(0, 150) + "/" + part

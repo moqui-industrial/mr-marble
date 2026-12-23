@@ -19,6 +19,7 @@ along with this software (see the LICENSE.md file). If not, see
     The lifecycle moves are Mantle's transition#ProductStatus (an activation runs the catalog checks and names what fails) and
     delete#UnusedDraft. Identifiers, features, dimensions (ProductUomDimension; the legacy ProductDimension is retired,
     Data-Model-Review 12 #43), meters and maintenance are written through Mantle's catalog services, their removals too. -->
+<!-- hemp: mr-marble:outline/ProductRecord -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Product" default-menu-index="1">
 
@@ -32,10 +33,12 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="updateProduct"><service-call name="mantle.product.CatalogRecordServices.store#Product" in-map="context"/>
         <default-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/ProductRecord#e27ru -->
     <transition name="transitionStatus">
         <service-call name="mantle.product.CatalogRecordServices.transition#ProductStatus"
                 in-map="{productId:productId, statusId:statusId, expectedStatusId:expectedStatusId}"/>
         <default-response url="."/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/ProductRecord#e27ru -->
     <transition name="deleteDraft">
         <service-call name="mantle.product.CatalogRecordServices.delete#UnusedDraft" in-map="{productId:productId}"/>
         <default-response url="../FindProduct"><parameter name="productId" value=""/></default-response><error-response url="."/></transition>
@@ -226,6 +229,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <container-dialog id="CloneProductDialog" button-text="Clone" shortcut="y">
+                <!-- hemp: mr-marble:outline/ProductRecord#e84ka -->
                 <form-single name="CloneProductForm" transition="cloneProduct">
                     <field name="productId"><default-field><hidden/></default-field></field>
                     <field name="baseProductId" from="productId"><default-field><hidden/></default-field></field>
@@ -259,6 +263,7 @@ along with this software (see the LICENSE.md file). If not, see
         </container>
 
         <!-- ===== the product's fields, saved with the page's revision ===== -->
+        <!-- hemp: mr-marble:outline/ProductRecord#e84ka -->
         <form-single name="EditProductForm" map="product" transition="updateProduct">
             <field name="productId"><default-field><hidden/></default-field></field>
             <field name="expectedLastUpdatedStamp" from="productStamp"><default-field><hidden/></default-field></field>
@@ -361,6 +366,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- ===== the side boxes, closed, each with its count ===== -->
         <container-box id="IdentificationBox" initial="closed"><box-header title="Identification ${productIdentificationList.length}"/><box-toolbar>
             <container-dialog id="AddIdentificationDialog" button-text="Add Identification">
+                <!-- hemp: mr-marble:outline/ProductRecord#eplyl -->
                 <form-single name="AddIdentificationForm" transition="storeProductIdentification">
                     <field name="productId"><default-field><hidden/></default-field></field>
                     <field name="productIdTypeEnumId"><default-field title="ID Type">
@@ -371,6 +377,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="CheckIdentifierDialog" button-text="Check">
+                <!-- hemp: mr-marble:outline/ProductRecord#eplyl -->
                 <form-single name="CheckIdentifierForm" transition="checkIdentifier">
                     <field name="productId"><default-field><hidden/></default-field></field>
                     <field name="productIdTypeEnumId" from="null"><default-field title="ID Type">
@@ -381,6 +388,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="GenerateIdentifierDialog" button-text="Generate">
+                <!-- hemp: mr-marble:outline/ProductRecord#eplyl -->
                 <form-single name="GenerateIdentifierForm" transition="generateIdentifier">
                     <field name="productId"><default-field><hidden/></default-field></field>
                     <field name="productIdTypeEnumId" from="null"><default-field title="ID Type"
@@ -391,6 +399,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
         </box-toolbar><box-body>
+            <!-- hemp: mr-marble:outline/ProductRecord#eplyl -->
             <form-list name="IdentificationsForm" list="productIdentificationList" transition="storeProductIdentification">
                 <field name="productId"><default-field><hidden/></default-field></field>
                 <field name="productIdTypeEnumId"><default-field title="ID Type">
@@ -404,6 +413,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <section name="OtherIdentificationBox" condition="!compact"><widgets>
             <container-box id="OtherIdentificationBox" initial="closed"><box-header title="Other Identification ${productOtherIdentificationList.length}"/><box-toolbar>
+                <!-- hemp: mr-marble:outline/ProductRecord#eplyl -->
                 <form-single name="GenerateOtherIdentification" transition="generateUrlSlugOtherIdent">
                     <field name="productId"><default-field><hidden/></default-field></field>
                     <field name="productName" from="product?.productName"><default-field><hidden/></default-field></field>
@@ -411,6 +421,7 @@ along with this software (see the LICENSE.md file). If not, see
                         condition="!productOtherIdentificationList?.some(it => it.productIdTypeEnumId == 'PidtUrlSlug')">
                         <submit/></conditional-field></field></form-single>
                 <container-dialog id="AddOtherIdentificationDialog" button-text="Add Other Identification">
+                    <!-- hemp: mr-marble:outline/ProductRecord#eplyl -->
                     <form-single name="AddOtherIdentificationForm" transition="storeProductOtherIdentification">
                         <field name="productId"><default-field><hidden/></default-field></field>
                         <field name="productIdTypeEnumId"><default-field title="ID Type">
@@ -427,6 +438,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
             </box-toolbar><box-body>
+                <!-- hemp: mr-marble:outline/ProductRecord#eplyl -->
                 <form-list name="OtherIdentificationsForm" list="productOtherIdentificationList" transition="storeProductOtherIdentification">
                     <field name="productIdentificationId"><default-field><hidden/></default-field></field>
                     <field name="productId"><default-field><hidden/></default-field></field>
@@ -454,6 +466,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <container-box id="FeaturesBox" initial="closed"><box-header title="Features ${featureCount}"/><box-toolbar>
             <container-dialog id="NewFeatureDialog" button-text="Apply New Feature">
+                <!-- hemp: mr-marble:outline/ProductRecord#e4ls6 -->
                 <form-single name="NewFeatureForm" transition="createProductFeature">
                     <field name="productId"><default-field><hidden/></default-field></field>
                     <field name="productFeatureTypeEnumId"><default-field title="Feature Type">
@@ -474,6 +487,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="AddFeatureDialog" button-text="Apply Feature">
+                <!-- hemp: mr-marble:outline/ProductRecord#e4ls6 -->
                 <form-single name="AddFeatureForm" transition="applyProductFeatures">
                     <field name="productId"><default-field><hidden/></default-field></field>
                     <field name="productFeatureTypeEnumId"><default-field title="Type">
@@ -496,6 +510,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
         </box-toolbar><box-body-nopad>
+            <!-- hemp: mr-marble:outline/ProductRecord#e4ls6 -->
             <form-list name="FeaturesForm" list="pfaaList" transition="updateProductFeatureAppl">
                 <entity-find entity-name="mantle.product.feature.ProductFeatureAndAppl" list="pfaaList">
                     <date-filter/><econdition field-name="productId"/>
@@ -526,6 +541,7 @@ along with this software (see the LICENSE.md file). If not, see
         <section name="DimensionBoxes" condition="!compact"><widgets>
             <container-box id="UomDimensionsBox" initial="closed"><box-header title="Dimensions ${uomDimensionCount}"/><box-toolbar>
                 <container-dialog id="AddUomDimensionDialog" button-text="Add Dimension">
+                    <!-- hemp: mr-marble:outline/ProductRecord#e84ka -->
                     <form-single name="AddUomDimensionForm" transition="storeProductUomDimension">
                         <field name="productId"><default-field><hidden/></default-field></field>
                         <field name="uomDimensionTypeId"><default-field title="Type">
@@ -545,6 +561,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
             </box-toolbar><box-body-nopad>
+                <!-- hemp: mr-marble:outline/ProductRecord#e84ka -->
                 <form-list name="UomDimensionsForm" list="uomDimensionList" transition="storeProductUomDimension">
                     <entity-find entity-name="mantle.product.ProductUomDimensionAndType" list="uomDimensionList">
                         <econdition field-name="productId"/><order-by field-name="description"/></entity-find>
@@ -569,6 +586,7 @@ along with this software (see the LICENSE.md file). If not, see
         <section name="FacilityLocationSection" condition="!compact &amp;&amp; isInventory"><widgets>
             <container-box id="LocationsBox" initial="closed"><box-header title="Facility Locations ${locationCount}"/><box-toolbar>
                 <container-dialog id="AddLocationDialog" button-text="Add Location" condition="canStockPolicy">
+                    <!-- hemp: mr-marble:outline/ProductRecord#eyeyl -->
                     <form-single name="CreateProductLocation" transition="storeProductLocation">
                         <field name="productId"><default-field><hidden/></default-field></field>
 
@@ -588,6 +606,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
             </box-toolbar><box-body-nopad>
+                <!-- hemp: mr-marble:outline/ProductRecord#eyeyl -->
                 <form-list name="ProductLocationList" list="productLocationList" transition="storeProductLocation">
                     <entity-find entity-name="mantle.facility.ProductFacilityLocation" list="productLocationList">
                         <econdition field-name="productId"/><order-by field-name="facilityId,locationSeqId"/></entity-find>
@@ -638,6 +657,7 @@ along with this software (see the LICENSE.md file). If not, see
         <section name="MeterSection" condition="!compact &amp;&amp; isEquipment"><widgets>
             <container-box id="MetersBox" initial="closed"><box-header title="Meters ${meterCount}"/><box-toolbar>
                 <container-dialog id="AddMeterDialog" button-text="Add Meter" condition="isMaintainable">
+                    <!-- hemp: mr-marble:outline/ProductRecord#eyeyl -->
                     <form-single name="CreateProductMeter" transition="storeProductMeter">
                         <field name="productId"><default-field><hidden/></default-field></field>
 
@@ -660,6 +680,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
             </box-toolbar><box-body-nopad>
+                <!-- hemp: mr-marble:outline/ProductRecord#eyeyl -->
                 <form-list name="ProductMeterList" list="productMeterList" transition="storeProductMeter">
                     <entity-find entity-name="mantle.product.maintenance.ProductMeter" list="productMeterList">
                         <econdition field-name="productId"/><order-by field-name="productMeterTypeId"/></entity-find>
@@ -694,6 +715,7 @@ along with this software (see the LICENSE.md file). If not, see
         <section name="MaintenanceSection" condition="!compact &amp;&amp; isEquipment"><widgets>
             <container-box id="MaintenanceBox" initial="closed"><box-header title="Scheduled Maintenance ${maintenanceCount}"/><box-toolbar>
                 <container-dialog id="AddMaintenanceDialog" button-text="Add Maintenance" condition="isMaintainable">
+                    <!-- hemp: mr-marble:outline/ProductRecord#eyeyl -->
                     <form-single name="CreateProductMaintenance" transition="storeProductMaintenance">
                         <field name="productId"><default-field><hidden/></default-field></field>
                         <field name="productMaintenanceId"><default-field><hidden/></default-field></field>
@@ -725,6 +747,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
             </box-toolbar><box-body-nopad>
+                <!-- hemp: mr-marble:outline/ProductRecord#eyeyl -->
                 <form-list name="ProductMaintenanceList" list="productMaintenanceList" transition="storeProductMaintenance">
                     <entity-find entity-name="mantle.product.maintenance.ProductMaintenance" list="productMaintenanceList">
                         <econdition field-name="productId"/><order-by field-name="maintenanceTypeEnumId"/></entity-find>

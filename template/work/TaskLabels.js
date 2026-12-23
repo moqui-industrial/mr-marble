@@ -4,6 +4,7 @@
 // or of the series it was made from). The writes are Mantle's (TaskServices add#TaskLabel, remove#TaskLabel, create#Label,
 // set#TaskRecurrence). CC0 plus patent grant.
 
+// hemp: mr-marble:outline/Tasks
 const cf = ec.entity.conditionFactory
 const task = workEffortId =>
     ec.entity.find("mantle.work.effort.WorkEffort").condition("workEffortId", workEffortId).disableAuthz().one()

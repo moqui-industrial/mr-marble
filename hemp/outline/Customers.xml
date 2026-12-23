@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Customers" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>Customers and one customer's page. What the page shares with every other party (roles, contact
+        information, notes, payment methods, files) is designed with parties.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Customer.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Customer/FindCustomer.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Customer/CustomerData.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Customer/EditCustomer.xml"/>
+    <link type="code" file="template/party/PartyRecord.js"/>
+    <link type="code" file="template/party/PartyDuplicates.js"/>
+    <section id="swgg2" title="Customers">
+        <element id="e78ss" kind="table" label="Customers">
+            <shows>customers found by words, with queues for possible duplicates and hidden ones</shows>
+            <interaction>a search given; a customer opened, or their orders</interaction>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/ManageParties#aw6rl"/>
+            <link type="designs" ref="mr-mantle:story/ManageParties#ai8w5"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Customer/FindCustomer.xml#CustomerListForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Customer/FindCustomer.xml#OuterSearchForm"/>
+        </element>
+        <element id="e8a34" kind="form" label="New">
+            <interaction>a person, an organization as a sales account, or a contact of one</interaction>
+            <response>if someone like that is known already they are named, and nothing is recorded unless it is
+                asked for anyway</response>
+            <link type="designs" ref="mr-mantle:story/ManageParties#a9viu"/>
+            <link type="designs" ref="mr-mantle:story/ManageParties#aw6rl"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Customer/FindCustomer.xml#CreatePersonForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Customer/FindCustomer.xml#CreateAccountForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Customer/FindCustomer.xml#CreateContactForm"/>
+        </element>
+        <element id="eqy1f" kind="table" label="Customer Data">
+            <shows>customers by what is recorded about them: state, birthday, class, email address</shows>
+            <link type="designs" ref="mr-mantle:story/ManageParties#aqa28"/>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Customer/CustomerData.xml#CustomerDataList"/>
+        </element>
+    </section>
+    <section id="soo37" title="Customer">
+        <element id="erhu3" kind="label" label="Customer">
+            <shows>the customer with their roles, their credit limit, what they owe and what is left of the limit,
+                how long they are overdue, and the orders held for credit</shows>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#ait01"/>
+        </element>
+        <element id="eo904" kind="link" label="Orders, Requests, Shipments To, Statement PDF">
+            <interaction>one chosen</interaction>
+            <response>the list opens with this customer's records, or the statement of what is open as a
+                document</response>
+            <link type="designs" ref="story/OpenRecords#aegs7"/>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#az8dz"/>
+            <link type="target" ref="outline/FindOrders"/>
+        </element>
+    </section>
+    <section id="sgahp" title="Credit">
+        <element id="ehvwc" kind="form" label="Credit limit, End credit limit">
+            <interaction>how much they may owe, for how many days they may be overdue, whether an order over it is
+                held or only warned of, and the reason</interaction>
+            <response>the limit holds from now on; when it ends, the organization's default does</response>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#ait01"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Customer/EditCustomer.xml#CreditPolicyForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Customer/EditCustomer.xml#EndCreditPolicyForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Customer/EditCustomer.xml#CreditOrganization"/>
+        </element>
+        <element id="evv58" kind="form" label="Release credit hold">
+            <interaction>a held order, the reason, and until when the decision stands</interaction>
+            <response>the order goes on, once all who must approve did; who entered or placed the order cannot
+                release it</response>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#amr73"/>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#asmd1"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Customer/EditCustomer.xml#ReleaseCreditHold"/>
+        </element>
+        <element id="eofq1" kind="table" label="Credit holds">
+            <shows>the orders on hold and why, and those released before with the reason</shows>
+            <link type="designs" ref="mr-mantle:story/ManageOrders#asmd1"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Customer/EditCustomer.xml#CreditHoldList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Customer/EditCustomer.xml#CreditDecisionList"/>
+        </element>
+    </section>
+</screen-outline>

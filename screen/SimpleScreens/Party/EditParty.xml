@@ -17,6 +17,7 @@ along with this software (see the LICENSE.md file). If not, see
     here directly (Marble keeps them, MR-Upgrade §3; Mantle has no rule-bearing service for a role or a note, so those stay
     entity writes), and the side boxes collapsed to a line with their counts. Its sections are Edit Customer's and Edit
     Supplier's too. -->
+<!-- hemp: mr-marble:outline/PartyRecord -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Party" default-menu-index="1">
 
@@ -94,6 +95,7 @@ along with this software (see the LICENSE.md file). If not, see
         <script>identificationRule.remove(context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
 
+    <!-- hemp: mr-marble:outline/PartyRecord#ezs9h -->
     <transition name="createUserAccount"><service-call name="mantle.party.PartyServices.create#PartyUserAccount"/>
         <default-response url="."/></transition>
     <transition name="updateUserAccount"><service-call name="mantle.party.PartyServices.update#PartyUserAccount"/>
@@ -104,10 +106,12 @@ along with this software (see the LICENSE.md file). If not, see
         <condition><expression>ec.user.hasPermission('ADMIN_IDENTITY_MANAGE')</expression></condition>
         <service-call name="org.moqui.impl.UserServices.enable#UserAccount"/>
         <default-response url="."/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/PartyRecord#ezs9h -->
     <transition name="disableUserAccount">
         <condition><expression>ec.user.hasPermission('ADMIN_IDENTITY_MANAGE')</expression></condition>
         <service-call name="org.moqui.impl.UserServices.disable#UserAccount"/>
         <default-response url="."/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/PartyRecord#ezs9h -->
     <transition name="resetPassword"><service-call name="org.moqui.impl.UserServices.reset#Password"/>
         <default-response url="."/></transition>
     <!-- a membership is given and ended through Admin's access rules (org.moqui.admin.AccessServices store#Membership and
@@ -300,6 +304,7 @@ along with this software (see the LICENSE.md file). If not, see
             </actions><widgets>
                 <container-dialog id="CreateUserAccountDialog" button-text="Create User" type="success">
                     <label text="User must change password before first login, even if password is set here." type="p"/>
+                    <!-- hemp: mr-marble:outline/PartyRecord#ezs9h -->
                     <form-single name="CreateUserAccount" transition="createUserAccount">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="username"><default-field><text-line size="20"/></default-field></field>
@@ -323,6 +328,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="ConvertToPersonSection" button-text="Convert To Person">
                     <label text="This party has the user account ${userAccount.username}, which stays with it after the change." type="p"
                             style="text-warning" condition="userAccount"/>
+                    <!-- hemp: mr-marble:outline/PartyRecord#eypkx -->
                     <form-single name="ConvertToPersonForm" map="party" transition="convertPartyToPerson">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="firstName" from="party.organizationName.includes(' ') ? party.organizationName.substring(0, party.organizationName.lastIndexOf(' ')) : party.organizationName">
@@ -341,6 +347,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-dialog id="ConvertToOrganizationSection" button-text="Convert To Organization">
                     <label text="This party has the user account ${userAccount.username}, which stays with it after the change." type="p"
                             style="text-warning" condition="userAccount"/>
+                    <!-- hemp: mr-marble:outline/PartyRecord#eypkx -->
                     <form-single name="ConvertToOrganizationForm" map="party" transition="convertPartyToOrganization">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="organizationName"><default-field>
@@ -375,6 +382,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <section name="EditPartySection" condition="party?.partyTypeEnumId == 'PtyOrganization'"><widgets>
+                <!-- hemp: mr-marble:outline/PartyRecord#eypkx -->
                 <form-single name="EditOrganizationForm" map="party" transition="updateParty">
                     <field name="partyId"><default-field><hidden/></default-field></field>
                     <field name="pseudoId"><default-field title="ID"><text-line size="15"/></default-field></field>
@@ -406,6 +414,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="submitButton"><default-field title="Update Organization"><submit/></default-field></field>
                 </form-single>
             </widgets><fail-widgets>
+                <!-- hemp: mr-marble:outline/PartyRecord#eypkx -->
                 <form-single name="EditPersonForm" map="party" transition="updateParty">
                     <field name="partyId"><default-field><hidden/></default-field></field>
                     <field name="pseudoId"><default-field title="ID"><text-line size="15"/></default-field></field>
@@ -458,6 +467,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <container-dialog id="AddDirectRoleDialog" button-text="Add Direct Role">
                         <label text="Roles applied directly describe how the system should treat the Party, or what the Party is to users of the system." type="p"/>
                         <label text="These Roles enable system functionality when directly applied to a Party." type="p"/>
+                        <!-- hemp: mr-marble:outline/PartyRecord#efwfo -->
                         <form-single name="AddDirectRoleForm" transition="createPartyRole">
                             <field name="partyId"><default-field><hidden/></default-field></field>
                             <!-- no role chosen for the user: the first is Bad Actor (Banned) (SET-UI-002) -->
@@ -474,6 +484,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <container-dialog id="AddOtherRoleDialog" button-text="Add Other Role">
                         <label text="Roles applied directly describe how the system should treat the Party, or what the Party is to users of the system." type="p"/>
                         <label text="Any Role may be added here to organize parties for searching, etc but many are used to describe a Party's relationship to, or involvement with, other things in the system and have no effect when applied directly." type="p"/>
+                        <!-- hemp: mr-marble:outline/PartyRecord#efwfo -->
                         <form-single name="AddOtherRoleForm" transition="createPartyRole">
                             <field name="partyId"><default-field><hidden/></default-field></field>
                             <field name="roleTypeId"><default-field title="Role">
@@ -485,6 +496,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                 </box-toolbar><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/PartyRecord#efwfo -->
                     <form-list name="RolesForm" list="partyRoleList" transition="deletePartyRole" skip-header="true">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="roleTypeId"><default-field title="Role">
@@ -501,6 +513,7 @@ along with this software (see the LICENSE.md file). If not, see
             </actions><widgets>
                 <container-box id="ClassificationsBox" type="warning"><box-header title="Classifications"/><box-toolbar>
                     <container-dialog id="SetClassificationDialog" button-text="Set Classification">
+                        <!-- hemp: mr-marble:outline/PartyRecord#efwfo -->
                         <form-single name="SetClassificationForm" transition="setPartyClassification">
                             <field name="partyId"><default-field><hidden/></default-field></field>
                             <field name="classificationTypeEnumId"><default-field title="Type">
@@ -516,6 +529,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                 </box-toolbar><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/PartyRecord#efwfo -->
                     <form-list name="ClassificationsForm" list="pcaaList" transition="removePartyClassification" skip-header="true">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="partyClassificationId"><default-field><hidden/></default-field></field>
@@ -539,6 +553,7 @@ along with this software (see the LICENSE.md file). If not, see
             </actions><widgets>
                 <container-box id="IdentificationBox"><box-header title="Identification"/><box-toolbar>
                     <container-dialog id="AddIdentificationDialog" button-text="Add Identification" condition="identificationEdit">
+                        <!-- hemp: mr-marble:outline/PartyRecord#efwfo -->
                         <form-single name="AddIdentificationForm" transition="createPartyIdentification">
                             <field name="partyId"><default-field><hidden/></default-field></field>
                             <field name="partyIdTypeEnumId"><default-field title="ID Type">
@@ -558,6 +573,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                 </box-toolbar><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/PartyRecord#efwfo -->
                     <form-list name="IdentificationsForm" list="partyIdentificationList" transition="updatePartyIdentification">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="partyIdentificationId"><default-field><hidden/></default-field></field>
@@ -589,6 +605,7 @@ along with this software (see the LICENSE.md file). If not, see
             </actions><widgets>
                 <container-box id="SettingsBox" initial="closed"><box-header title="Settings ${settingList?.length ?? 0}"/><box-toolbar>
                     <container-dialog id="AddSettingDialog" button-text="Select Setting">
+                        <!-- hemp: mr-marble:outline/PartyRecord#efwfo -->
                         <form-single name="AddSettingForm" transition="storePartySetting">
                             <field name="partyId"><default-field><hidden/></default-field></field>
                             <field name="partySettingTypeId"><default-field title="Type">
@@ -608,6 +625,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                     <container-dialog id="AddSettingTextDialog" button-text="Enter Setting">
+                        <!-- hemp: mr-marble:outline/PartyRecord#efwfo -->
                         <form-single name="AddSettingTextForm" transition="storePartySetting">
                             <field name="partyId"><default-field><hidden/></default-field></field>
                             <field name="partySettingTypeId"><default-field title="Type">
@@ -624,6 +642,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                 </box-toolbar><box-body-nopad>
+                    <!-- hemp: mr-marble:outline/PartyRecord#efwfo -->
                     <form-list name="SettingsForm" list="settingList" transition="deletePartySetting" skip-header="true">
                         <row-actions>
                             <entity-find-one entity-name="moqui.basic.Enumeration" value-field="valueEnum">
@@ -659,6 +678,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <label text="The account's sign-in fields are changed by an account administrator." type="p"
                             condition="!identityManage &amp;&amp; !ownAccount"/>
                     <section name="UpdateUserAccountShown" condition="identityManage || ownAccount"><widgets>
+                    <!-- hemp: mr-marble:outline/PartyRecord#ezs9h -->
                     <form-single name="UpdateUserAccount" map="userAccount" transition="updateUserAccount">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="userId"><default-field><hidden/></default-field></field>
@@ -712,6 +732,7 @@ along with this software (see the LICENSE.md file). If not, see
             </actions><widgets>
                 <container-box id="SecurityGroupsBox" initial="closed"><box-header title="Security groups ${userGroupMemberList?.length ?? 0}"/><box-toolbar>
                     <container-dialog id="AddGroupDialog" button-text="Add to Group">
+                        <!-- hemp: mr-marble:outline/PartyRecord#ekb20 -->
                         <form-single name="AddGroupForm" transition="createUserGroupMember">
                             <field name="partyId"><default-field><hidden/></default-field></field>
                             <field name="userId" from="userAccount.userId"><default-field><hidden/></default-field></field>
@@ -727,6 +748,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                 </box-toolbar><box-body>
+                    <!-- hemp: mr-marble:outline/PartyRecord#ekb20 -->
                     <form-list name="GroupsForm" list="userGroupMemberList" transition="updateUserGroupMember" skip-header="true">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="userId"><default-field><hidden/></default-field></field>
@@ -740,6 +762,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body></container-box>
                 <container-box id="OrgRelsBox" initial="closed"><box-header title="Internal organization relationships ${userOrgRelList?.length ?? 0}"/><box-toolbar>
                     <container-dialog id="AddOrgDialog" button-text="Add to Organization">
+                        <!-- hemp: mr-marble:outline/PartyRecord#ecyfe -->
                         <form-single name="NewToRelForm" transition="createPartyRelationship">
                             <field name="partyId"><default-field><hidden/></default-field></field>
                             <field name="fromPartyId" from="partyId"><default-field><hidden/></default-field></field>
@@ -769,6 +792,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                 </box-toolbar><box-body>
+                    <!-- hemp: mr-marble:outline/PartyRecord#ecyfe -->
                     <form-list name="UserOrgRelList" list="userOrgRelList" transition="updatePartyRelationship" header-dialog="false">
                         <field name="partyRelationshipId"><default-field><hidden/></default-field></field>
                         <field name="partyId"><header-field><hidden/></header-field><default-field><hidden/></default-field></field>
@@ -800,6 +824,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <section name="AccountRelListSection" condition="isSalesContact"><widgets>
                     <container-box id="AccountOfBox" initial="closed"><box-header title="Contact of sales accounts ${accountRelList?.length ?? 0}"/><box-toolbar>
                         <container-dialog id="AddSalesAccountDialog" button-text="Add to Sales Account">
+                            <!-- hemp: mr-marble:outline/PartyRecord#e4qsh -->
                             <form-single name="AddSalesAccount" transition="addContact">
                                 <field name="partyId"><default-field><hidden/></default-field></field>
                                 <field name="accountPartyId"><default-field title="Sales Account"><drop-down>
@@ -815,6 +840,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog>
                     </box-toolbar><box-body>
+                        <!-- hemp: mr-marble:outline/PartyRecord#e4qsh -->
                         <form-list name="AccountRelList" list="accountRelList" list-entry="accountRel" skip-header="true" skip-form="true">
                             <field name="fromRoleTypeId" from="accountRel.fromRoleTypeId"><default-field title="Role">
                                 <display-entity entity-name="mantle.party.RoleType"/></default-field></field>
@@ -836,6 +862,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </actions><widgets>
                     <container-box id="AccountContactsBox" initial="closed"><box-header title="Sales account contacts ${contactRelList?.length ?? 0}"/><box-toolbar>
                         <container-dialog id="AddContactAssignDialog" button-text="Add Contact">
+                            <!-- hemp: mr-marble:outline/PartyRecord#e4qsh -->
                             <form-single name="AddContactAssignForm" transition="addContact">
                                 <field name="partyId" from="contactPartyId"><default-field title="Contact"><drop-down>
                                     <dynamic-options transition="searchPartyList" server-search="true" min-length="2" parameter-map="{roleTypeId:null}"/>
@@ -853,6 +880,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog>
                         <container-dialog id="CreateContactDialog" button-text="New Contact">
+                            <!-- hemp: mr-marble:outline/PartyRecord#e4qsh -->
                             <form-single name="CreateContactForm" transition="createContact">
                                 <field name="firstName"><default-field><text-line size="30"/></default-field></field>
                                 <field name="lastName"><default-field><text-line size="30"/></default-field></field>
@@ -871,6 +899,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog>
                     </box-toolbar><box-body>
+                        <!-- hemp: mr-marble:outline/PartyRecord#e4qsh -->
                         <form-list name="ContactRelList" list="contactRelList" list-entry="contactRel" skip-form="true" skip-header="true">
                             <field name="fromPartyId"><default-field><link url="." text="PartyNameTemplate" text-map="contactRel"
                                     link-type="anchor" parameter-map="{partyId:contactRel.fromPartyId}"/></default-field></field>
@@ -892,6 +921,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </actions><widgets>
                     <container-box id="ParentAccountBox" initial="closed"><box-header title="Parent sales account ${parentAccountRelList?.length ?? 0}"/><box-toolbar>
                         <container-dialog id="AddParentAccountDialog" button-text="Add Parent Account">
+                            <!-- hemp: mr-marble:outline/PartyRecord#e4qsh -->
                             <form-single name="AddParentAccount" transition="createPartyRelationship">
                                 <field name="partyId"><default-field><hidden/></default-field></field>
                                 <field name="fromPartyId" from="partyId"><default-field><hidden/></default-field></field>
@@ -908,6 +938,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog>
                     </box-toolbar><box-body>
+                        <!-- hemp: mr-marble:outline/PartyRecord#e4qsh -->
                         <form-list name="ParentAccountRelList" list="parentAccountRelList" list-entry="accountRel" skip-form="true" skip-header="true">
                             <field name="toPartyId"><default-field><link url="." text="PartyNameTemplate" text-map="accountRel"
                                     link-type="anchor" parameter-map="{partyId:accountRel.toPartyId}"/></default-field></field>
@@ -925,6 +956,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </actions><widgets>
                     <container-box id="ChildAccountsBox" initial="closed"><box-header title="Child sales accounts ${childAccountRelList?.length ?? 0}"/><box-toolbar>
                         <container-dialog id="AddChildAccountDialog" button-text="Add Child Account">
+                            <!-- hemp: mr-marble:outline/PartyRecord#e4qsh -->
                             <form-single name="AddChildAccount" transition="createPartyRelationship">
                                 <field name="partyId"><default-field><hidden/></default-field></field>
                                 <field name="toPartyId" from="partyId"><default-field><hidden/></default-field></field>
@@ -941,6 +973,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog>
                     </box-toolbar><box-body>
+                        <!-- hemp: mr-marble:outline/PartyRecord#e4qsh -->
                         <form-list name="ChildAccountRelList" list="childAccountRelList" list-entry="accountRel" skip-form="true" skip-header="true">
                             <field name="fromPartyId"><default-field><link url="." text="PartyNameTemplate" text-map="accountRel" link-type="anchor"
                                     parameter-map="{partyId:accountRel.fromPartyId}"/></default-field></field>
@@ -960,6 +993,7 @@ along with this software (see the LICENSE.md file). If not, see
             </actions><widgets>
                 <container-box id="NotesBox" initial="closed"><box-header title="Notes ${partyNoteList?.length ?? 0}"/><box-toolbar>
                     <container-dialog id="NewNoteDialog" button-text="Add Note">
+                        <!-- hemp: mr-marble:outline/PartyRecord#e3xx6 -->
                         <form-single name="NewNoteForm" transition="createPartyNote">
                             <field name="partyId"><default-field><hidden/></default-field></field>
                             <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
@@ -978,6 +1012,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <label text="By ${noteByFirst} ${noteByLast} (${noteByUser}) at ${noteByWhen}" type="strong"/>
                         <section name="UpdateNoteSection" condition="partyNote.canEdit"><widgets>
                             <container-dialog id="UpdateNoteContainer" button-text="Edit Note">
+                                <!-- hemp: mr-marble:outline/PartyRecord#e3xx6 -->
                                 <form-single name="UpdateNoteForm" transition="updatePartyNote" map="partyNote">
                                     <field name="partyId"><default-field><hidden/></default-field></field>
                                     <field name="communicationEventId"><default-field><hidden/></default-field></field>
@@ -1019,6 +1054,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <dynamic-dialog id="AddWebUrlInfo" button-text="URL" transition="UpdateContactInfo"
                                 parameter-map="{partyId:partyId, createWeb:'true'}"/>
                         <container-dialog id="OtherCreateDialog" button-text="Other">
+                            <!-- hemp: mr-marble:outline/PartyRecord#ef2al -->
                             <form-single name="OtherCreateForm" transition="createContactMechOther">
                                 <field name="partyId"><default-field><hidden/></default-field></field>
                                 <field name="contactMechTypeEnumId"><default-field title="Type">
@@ -1048,6 +1084,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     parameter-map="{partyId:partyId, telecomContactMechId:contactInfo.telecomContactMechId,
                                         telecomContactMechPurposeId:contactInfo.telecomContactMechPurposeId, telecomPartyContactMechId:contactInfo.telecomPartyContactMech?.partyContactMechId}"/>
                             <container-dialog id="PhonePurposeDialog" button-text="Purpose">
+                                <!-- hemp: mr-marble:outline/PartyRecord#ef2al -->
                                 <form-single name="PhonePurposeForm" transition="storePartyContactMech">
                                     <field name="partyId"><default-field><hidden/></default-field></field>
                                     <field name="partyContactMechId" from="contactInfo.telecomPartyContactMech?.partyContactMechId"><default-field><hidden/></default-field></field>
@@ -1085,6 +1122,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     parameter-map="{partyId:partyId, emailContactMechId:contactInfo.emailContactMechId,
                                         emailContactMechPurposeId:contactInfo.emailContactMechPurposeId, emailPartyContactMechId:contactInfo.emailPartyContactMech?.partyContactMechId}"/>
                             <container-dialog id="EmailPurposeDialog" button-text="Purpose">
+                                <!-- hemp: mr-marble:outline/PartyRecord#ef2al -->
                                 <form-single name="EmailPurposeForm" transition="storePartyContactMech">
                                     <field name="partyId"><default-field><hidden/></default-field></field>
                                     <field name="partyContactMechId" from="contactInfo.emailPartyContactMech?.partyContactMechId"><default-field><hidden/></default-field></field>
@@ -1120,6 +1158,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     parameter-map="{partyId:partyId, webContactMechId:contactInfo.webContactMechId,
                                         webContactMechPurposeId:contactInfo.webContactMechPurposeId, webPartyContactMechId:contactInfo.webPartyContactMech?.partyContactMechId}"/>
                             <container-dialog id="WebPurposeDialog" button-text="Purpose">
+                                <!-- hemp: mr-marble:outline/PartyRecord#ef2al -->
                                 <form-single name="WebPurposeForm" transition="storePartyContactMech">
                                     <field name="partyId"><default-field><hidden/></default-field></field>
                                     <field name="partyContactMechId" from="contactInfo.webPartyContactMech?.partyContactMechId"><default-field><hidden/></default-field></field>
@@ -1157,6 +1196,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </actions><widgets>
                         <container-row><row-col lg="6">
                             <container-dialog id="OtherUpdateDialog" button-text="Update">
+                                <!-- hemp: mr-marble:outline/PartyRecord#ef2al -->
                                 <form-single name="OtherUpdateForm" transition="updatePartyContactOther">
                                     <field name="partyId"><default-field><hidden/></default-field></field>
                                     <field name="partyContactMechId" from="otherPcmi.partyContactMechId"><default-field><hidden/></default-field></field>
@@ -1170,6 +1210,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 </form-single>
                             </container-dialog>
                             <container-dialog id="OtherPurposeDialog" button-text="Purpose">
+                                <!-- hemp: mr-marble:outline/PartyRecord#ef2al -->
                                 <form-single name="OtherPurposeForm" transition="storePartyContactMech">
                                     <field name="partyId"><default-field><hidden/></default-field></field>
                                     <field name="partyContactMechId" from="otherPcmi.partyContactMechId"><default-field><hidden/></default-field></field>
@@ -1215,6 +1256,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     parameter-map="{partyId:partyId, postalContactMechId:contactInfo.postalContactMechId,
                                         postalContactMechPurposeId:contactInfo.postalContactMechPurposeId, postalPartyContactMechId:contactInfo.postalPartyContactMech?.partyContactMechId}"/>
                             <container-dialog id="PostalPurposeDialog" button-text="Purpose">
+                                <!-- hemp: mr-marble:outline/PartyRecord#ef2al -->
                                 <form-single name="PostalPurposeForm" transition="storePartyContactMech">
                                     <field name="partyId"><default-field><hidden/></default-field></field>
                                     <field name="partyContactMechId" from="contactInfo.postalPartyContactMech?.partyContactMechId"><default-field><hidden/></default-field></field>
@@ -1302,6 +1344,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <link url="findFinancialAccount" text="Create Account"
                             parameter-map="{ownerPartyId:partyId, _openDialog:'NewFinancialAccountDialog'}"/>
                 </box-toolbar><box-body>
+                    <!-- hemp: mr-marble:outline/PartyRecord#eqhel -->
                     <form-list name="FinancialAccountList" list="financialAccountList" skip-form="true">
                         <field name="finAccountName"><default-field title="Account">
                             <link url="editFinancialAccount" text="FinancialAccountNameTemplate" link-type="anchor"/></default-field></field>
@@ -1334,6 +1377,7 @@ along with this software (see the LICENSE.md file). If not, see
             </actions><widgets>
                 <container-box id="FilesBox" initial="closed"><box-header title="Files ${contentList?.length ?? 0}"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
+                        <!-- hemp: mr-marble:outline/PartyRecord#e3xx6 -->
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="partyId"><default-field><hidden/></default-field></field>
                             <field name="partyContentTypeEnumId"><default-field title="Content Type">
@@ -1359,6 +1403,7 @@ along with this software (see the LICENSE.md file). If not, see
                                   parameter-map="{partyId:partyId,partyContentId:content.partyContentId,recordContentId:content.recordContentId}"
                                   text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
                             <container-dialog id="UpdateContentContainer" button-text="Edit Content" condition="!content.contentUseId &amp;&amp; !content.importedEvidenceStatus &amp;&amp; content.isImmutable !== 'Y'">
+                                <!-- hemp: mr-marble:outline/PartyRecord#e3xx6 -->
                                 <form-single name="UpdateContentForm" transition="updateContent" map="content">
                                     <field name="partyContentId"><default-field><hidden/></default-field></field>
                                     <field name="recordContentId"><default-field><hidden/></default-field></field>

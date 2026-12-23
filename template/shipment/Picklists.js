@@ -5,6 +5,7 @@
 // (STK-UI-012), and read nothing of its facility; so these finds run with authorization off and this condition in the
 // filters' place, always the two together. Every picklist for a user whose shipment finds have no organization filter (an
 // administrator with no active organization). CC0 plus patent grant.
+// hemp: mr-marble:outline/Picklists
 const cf = ec.entity.conditionFactory
 const LOAD_FIND = "mantle.work.effort.WorkEffortShipmentLoadFind"
 

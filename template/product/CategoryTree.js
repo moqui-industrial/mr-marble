@@ -6,6 +6,7 @@
 // URI-encoded JSON list of [productCategoryId, productCategoryRollupId], the root's with null. CC0 plus patent
 // grant.
 
+// hemp: mr-marble:outline/Categories
 const R = "mantle.product.category.ProductCategoryRollup"
 // the most rows a tree shows, and the deepest a path goes (a cycle Mantle refuses could not loop here either)
 const ROW_CAP = 1000

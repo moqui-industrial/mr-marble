@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Bank accounts and payment methods" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>The lines and files of a bank account, reached from accounting and from the party, and the accounts
+        and cards of any party.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Payment/BankLines.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/Payment/BankFiles.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/EditPaymentMethod.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/PaymentMethodTrans.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/PaymentMethodChecks.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/PaymentMethodFiles.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/PaymentGatewayResponses.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/PaymentMethodTrans/CreatePayment.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Party/EditParty/UpdatePaymentMethodInfo.xml"/>
+    <link type="code" file="template/account/BankLines.xml"/>
+    <link type="code" file="template/account/PaymentMethodFiles.xml"/>
+    <link type="code" file="template/account/PaymentMethodFiles.js"/>
+    <link type="code" file="template/party/PartyForms.xml"/>
+    <section id="sl3sk" title="Bank Lines">
+        <element id="eies3" kind="table" label="Bank Lines, Bank Files">
+            <shows>the bank accounts of the organization</shows>
+            <interaction>one opened</interaction>
+            <link type="designs" ref="mr-mantle:story/ManageCash#ac7rm"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#a9fqb"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/BankLines.xml#BankAccountList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Payment/BankFiles.xml#BankAccountList"/>
+        </element>
+        <element id="etqpu" kind="form" label="Import statement">
+            <shows>each row as new, already taken in, or refused with the reason</shows>
+            <interaction>the bank's file given</interaction>
+            <response>the new rows are lines of the account</response>
+            <link type="designs" ref="mr-mantle:story/ManageCash#ac7rm"/>
+        </element>
+        <element id="eglai" kind="table" label="Lines">
+            <shows>each line, with the payments or entries it could stand for</shows>
+            <interaction>one of these chosen, a payment recorded from the line, or the line left out with a reason;
+                a match undone</interaction>
+            <link type="designs" ref="mr-mantle:story/ManageCash#apv80"/>
+            <link type="designs" ref="mr-mantle:story/ManageCash#a00et"/>
+            <link type="designs" ref="mr-mantle:story/ManageCash#an6l0"/>
+            <link type="designs" ref="mr-mantle:story/ManageCash#adv17"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/PaymentMethodTrans/CreatePayment.xml#CreatePaymentForm"/>
+        </element>
+        <element id="et99d" kind="form" label="Match automatically">
+            <response>a line with just one sure match is matched; the others are left for a person</response>
+            <link type="designs" ref="mr-mantle:story/ManageCash#apv80"/>
+        </element>
+    </section>
+    <section id="svwkb" title="Files for the bank">
+        <element id="eeq9p" kind="table" label="Files">
+            <shows>each file with its payments and where it stands</shows>
+            <interaction>a file of transfers, or of the checks the bank is to expect, made from the payments that
+                are due</interaction>
+            <interaction>sent to the bank, downloaded or cancelled</interaction>
+            <link type="designs" ref="mr-mantle:story/PayBills#a9fqb"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#am20v"/>
+        </element>
+    </section>
+    <section id="snvhx" title="Payment methods">
+        <element id="e5bv8" kind="form" label="Payment Method">
+            <interaction>a card, bank account or other way to pay, with its name and address; for an own bank
+                account also its ledger account, last check number and what the bank's files need; or
+                ended</interaction>
+            <response>a change of number, name or address is kept as a new method: payments made keep the old one,
+                those still open get the new one</response>
+            <link type="designs" ref="mr-mantle:story/ManageParties#andcr"/>
+            <link type="designs" ref="mr-mantle:story/SetUpAccounting#ag7ng"/>
+            <link type="designs" ref="mr-mantle:story/PayBills#azvg1"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/EditParty/UpdatePaymentMethodInfo.xml#PaymentMethodInfoForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/EditPaymentMethod.xml#PaymentMethodInfoForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/EditPaymentMethod.xml#UpdateBankAccountMutable"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/EditPaymentMethod.xml#UpdatePaymentMethodMutable"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/EditPaymentMethod.xml#NewContentForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/EditPaymentMethod.xml#UpdateContentForm"/>
+        </element>
+        <element id="ejciz" kind="table" label="Checks, Gateway Responses">
+            <shows>the checks written from the account, and what the payment processor answered</shows>
+            <link type="designs" ref="mr-mantle:story/ManageCash#adv17"/>
+            <link type="designs" ref="mr-mantle:story/CollectPayments#ar93c"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/PaymentMethodChecks.xml#CheckList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Party/PaymentMethod/PaymentGatewayResponses.xml#GatewayResponseList"/>
+        </element>
+    </section>
+</screen-outline>

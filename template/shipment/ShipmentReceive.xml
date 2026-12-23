@@ -27,7 +27,9 @@ along with this software (see the LICENSE.md file). If not, see
     - draftBill: the supplier's draft bill of a delivered receipt's accepted quantity (InvoiceServices.create#InvoiceFromSource,
       basis received; PAYABLE_EDIT in Mantle).
     Each form carries the operation key of its render (receiveKey), so a double submit answers the first result. -->
+<!-- hemp: mr-marble:outline/ReceiveShipment -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
+    <!-- hemp: mr-marble:outline/ReceiveShipment#elko5 -->
     <transition name="receiveLine">
         <actions>
             <!-- the product as scanned or typed: its id, pseudo id or another identifier of a product on the receipt -->
@@ -83,6 +85,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
         <error-response url="."/>
     </transition>
+    <!-- hemp: mr-marble:outline/ReceiveShipment#etdgv -->
     <transition name="finishReceipt">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.close#ReceiptRemainder" out-map="closed"
@@ -136,6 +139,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <section name="ReceiveAllFormSection" condition="!trackedDueText"><widgets>
                     <label text="Every unit still due arrived as expected: it is accepted to the receipt step of the policy, and the
                             receipt is delivered." type="p"/>
+                    <!-- hemp: mr-marble:outline/ReceiveShipment#e7h6e -->
                     <form-single name="ReceiveAllForm" transition="receiveAll" focus-field="submitButton">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="receiveKey"><default-field><hidden/></default-field></field>
@@ -147,6 +151,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container-dialog id="FinishReceiptDialog" button-text="Finish receipt" shortcut="F"
                     condition="receivingOpen &amp;&amp; (anyDue || anyReceived)">
                 <section name="FinishShortSection" condition="anyDue"><widgets>
+                    <!-- hemp: mr-marble:outline/ReceiveShipment#etdgv -->
                     <form-single name="FinishReceiptForm" transition="finishReceipt" focus-field="reason">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="receiveKey"><default-field><hidden/></default-field></field>
@@ -159,6 +164,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </widgets><fail-widgets>
                     <label text="Every line is received: the receipt is delivered." type="p"/>
+                    <!-- hemp: mr-marble:outline/ReceiveShipment#etdgv -->
                     <form-single name="DeliverReceiptForm" transition="deliverShipment" focus-field="submitButton">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
                         <field name="actualArrivalDate" from="ec.user.nowTimestamp"><default-field title="Arrived"><date-time/></default-field></field>
@@ -169,6 +175,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container-dialog id="DraftBillDialog" button-text="Draft bill" shortcut="i"
                     condition="shipment.statusId == 'ShipDelivered' &amp;&amp; receiptUnbilled">
                 <label text="A draft bill of the supplier for the quantity accepted on this receipt." type="p"/>
+                <!-- hemp: mr-marble:outline/ReceiveShipment#ebzfr -->
                 <form-single name="DraftBillForm" transition="draftBill" focus-field="submitButton">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="receiveKey"><default-field><hidden/></default-field></field>
@@ -179,6 +186,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- the lines of a purchase receipt, then the entry row: Enter receives and answers with the cursor on the product -->
         <section name="ReceiptLinesSection" condition="isPurchaseReceipt"><widgets>
+            <!-- hemp: mr-marble:outline/ReceiveShipment#elko5 -->
             <form-list name="ReceiptLines" list="receiptLineList" skip-form="true">
                 <field name="productId"><default-field title="Product">
                     <link url="editProduct" text="ProductNameTemplate" text-map="productDetail" link-type="anchor"/></default-field></field>
@@ -190,6 +198,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="unitText"><default-field title="Unit"><display/></default-field></field>
             </form-list>
             <section name="ReceiveEntrySection" condition="receivingOpen"><widgets>
+                <!-- hemp: mr-marble:outline/ReceiveShipment#elko5 -->
                 <form-single name="ReceiveLineForm" transition="receiveLine" focus-field="receiveProductId">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="receiveKey"><default-field><hidden/></default-field></field>

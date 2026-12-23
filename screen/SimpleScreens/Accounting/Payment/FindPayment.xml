@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/FindPayments -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
@@ -145,6 +146,7 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col><row-col lg="4" md="5" style="text-right">
             <!-- one line, the buttons their own height beside the quick filter, which takes the rest of the line (as Find Invoice) -->
             <container id="PaymentListTools" style="row items-center no-wrap q-gutter-x-sm">
+                <!-- hemp: mr-marble:outline/FindPayments#ebo8d -->
                 <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
                     <field name="quickFilter"><default-field title="Id, ref or party" tooltip="Payment, its reference or party"><text-line size="24"/></default-field></field>
                     <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
@@ -154,6 +156,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <button-menu text="New" icon="sym_o_add"
                         condition="ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js').has('PAYMENT_EDIT')">
                     <container-dialog id="NewInPaymentDialog" button-text="New Incoming Payment">
+                        <!-- hemp: mr-marble:outline/FindPayments#e6lwj -->
                         <form-single name="NewInPaymentForm" transition="createPayment">
                             <!-- a form sent again opens the first record (CreateOnce.js) -->
                             <field name="createFormKey" from="ec.user.randomString(24)"><default-field><hidden/></default-field></field>
@@ -187,6 +190,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                     <container-dialog id="NewOutPaymentDialog" button-text="New Outgoing Payment">
+                        <!-- hemp: mr-marble:outline/FindPayments#e6lwj -->
                         <form-single name="NewOutPaymentForm" transition="createPayment" extends="NewInPaymentForm">
                             <field name="fromPartyId"><default-field title="From">
                                 <drop-down>
@@ -206,6 +210,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </container-dialog>
                     <!-- between two of the organization's own accounts: reviewed first (previewTransfer), then confirmed -->
                     <container-dialog id="TransferDialog" button-text="Transfer between accounts" width="700">
+                        <!-- hemp: mr-marble:outline/FindPayments#ev01p -->
                         <form-single name="TransferForm" transition="previewTransfer" focus-field="fromPaymentMethodId">
                             <field name="organizationPartyId" from="activeOrgId"><default-field title="Organization">
                                 <drop-down>
@@ -260,6 +265,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <container-dialog id="TransferReviewDialog" button-text="Review transfer" condition="transferReviewing" width="800">
                         <label text="${transferReview.maskedMethods?.from?.label ?? ''} → ${transferReview.maskedMethods?.to?.label ?? ''}: ${ec.l10n.formatCurrency(transferReview.principalAmount, transferReview.currencyUomId)} on ${transferReview.accountingDateText ?? ''}" type="strong"/>
                         <label text="Reference ${transferReview.referenceNumber ?? ''}: ${transferReview.reason ?? ''}" type="p"/>
+                        <!-- hemp: mr-marble:outline/FindPayments#ev01p -->
                         <form-list name="TransferLedger" list="transferLedgerRows" skip-form="true" paginate="false">
                             <field name="leg"><default-field title="Side"><display/></default-field></field>
                             <field name="glAccountId"><default-field title="GL account">
@@ -267,6 +273,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="debitCreditFlag"><default-field title="D/C"><display/></default-field></field>
                             <field name="amount" align="right"><default-field><display currency-unit-field="currencyUomId"/></default-field></field>
                         </form-list>
+                        <!-- hemp: mr-marble:outline/FindPayments#ev01p -->
                         <form-single name="ConfirmTransfer" transition="confirmTransfer" focus-field="submitButton">
                             <field name="previewId" from="transferReview.previewId"><default-field><hidden/></default-field></field>
                             <field name="inputHash" from="transferReview.inputHash"><default-field><hidden/></default-field></field>
@@ -285,6 +292,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- One line a row (MR-Upgrade §5.3): id, direction, status, the other party, the amounts, the date; the rest in the
             column picker -->
+        <!-- hemp: mr-marble:outline/FindPayments#ebo8d -->
         <form-list name="PaymentList" list="paymentList" skip-form="true" header-dialog="true" select-columns="true"
                saved-finds="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true"
                row-open-field="paymentId" peek-url="../EditPayment">
@@ -304,7 +312,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="otherPartyId" from="legRole == 'incoming' || (!legRole &amp;&amp; direction == 'receivable') ? fromPartyId : toPartyId"/>
             </row-actions>
             <row-selection id-field="paymentId" parameter="selectedPaymentIds" list-mode="true">
-                <action><form-single name="ValidateSelected" transition="actOnSelected">
+                <action><!-- hemp: mr-marble:outline/FindPayments#eavw1 --><form-single name="ValidateSelected" transition="actOnSelected">
                     <field name="selectedAction" from="'validate'"><default-field><hidden/></default-field></field>
                     <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="selectionOperationKey"><default-field><hidden/></default-field></field>
@@ -313,6 +321,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- the reason is the confirmation -->
                 <action>
                     <dialog button-text="Cancel" title="Cancel the Selected Payments"/>
+                    <!-- hemp: mr-marble:outline/FindPayments#eavw1 -->
                     <form-single name="CancelSelected" transition="actOnSelected">
                         <field name="selectedAction" from="'cancel'"><default-field><hidden/></default-field></field>
                         <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>

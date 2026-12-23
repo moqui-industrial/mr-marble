@@ -5,6 +5,7 @@
 // a document only through its dataset, admitted and filtered, and so does the export since check#DocumentGoverned.
 
 // The user may use Tools (its root or its Export screen) by their own grant: an administrator, who reads any document.
+// hemp: mr-marble:outline/DashboardsAndCustomReports
 function toolsUser() {
     return ["component://tools/screen/Tools.xml", "component://tools/screen/Tools/Data/Export.xml"].some(location =>
         ec.artifactExecution.isPermittedOwn(location, "AT_XML_SCREEN", "view")

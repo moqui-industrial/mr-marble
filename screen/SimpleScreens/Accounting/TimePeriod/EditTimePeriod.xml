@@ -20,6 +20,7 @@ along with this software (see the LICENSE.md file). If not, see
     block it, and closes with a reason once nothing blocks (close#Period, FISCAL_CLOSE, an operation key of the dialog's
     render); Reopen takes a reason (reopen#Period, FISCAL_REOPEN). A fiscal year also has Close year (C), its open periods
     closed in order in one action (close#Year). Each is refused in Mantle without the permission. -->
+<!-- hemp: mr-marble:outline/TimePeriods -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Time Period" default-menu-index="1">
@@ -146,6 +147,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <parameter name="timePeriodId"/></dynamic-dialog>
             <container-dialog id="CloseYearDialog" button-text="Close year" shortcut="C" condition="canCloseYear">
                 <label text="Closes the year's open periods in order, each month before its quarter and the year last, each after its own checklist. It stops at the first period that cannot close." type="p"/>
+                <!-- hemp: mr-marble:outline/TimePeriods#ek4fo -->
                 <form-single name="CloseYear" transition="closeYear">
                     <field name="timePeriodId"><default-field><hidden/></default-field></field>
                     <field name="organizationPartyId" from="timePeriod.partyId"><default-field><hidden/></default-field></field>
@@ -162,6 +164,7 @@ along with this software (see the LICENSE.md file). If not, see
             </container-dialog>
             <section name="ReopenSection" condition="canReopen"><widgets>
                 <container-dialog id="ReopenPeriodDialog" button-text="Reopen" shortcut="u" type="danger">
+                    <!-- hemp: mr-marble:outline/TimePeriods#ek4fo -->
                     <form-single name="ReopenPeriod" transition="reopenPeriod">
                         <field name="timePeriodId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId" from="timePeriod.partyId"><default-field><hidden/></default-field></field>
@@ -173,6 +176,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <!-- make: one period at a time (Marble keeps single-period create, plan/MR-Upgrade.md §3) -->
             <container-dialog id="CreateNextDialog" button-text="Create next period" condition="nextPeriod == null">
+                <!-- hemp: mr-marble:outline/TimePeriods#ek4fo -->
                 <form-single name="CreateNextPeriod" transition="createNextTimePeriod">
                     <field name="previousPeriodId" from="timePeriodId"><default-field><hidden/></default-field></field>
                     <field name="timePeriodTypeId"><default-field title="Type">
@@ -184,6 +188,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="CreatePreviousDialog" button-text="Create previous period" condition="previousPeriod == null">
+                <!-- hemp: mr-marble:outline/TimePeriods#ek4fo -->
                 <form-single name="CreatePreviousPeriod" transition="createPreviousTimePeriod">
                     <field name="nextPeriodId" from="timePeriodId"><default-field><hidden/></default-field></field>
                     <field name="timePeriodTypeId"><default-field title="Type">
@@ -196,6 +201,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="CreateChildDialog" button-text="Create first period within" condition="!childTimePeriodList?.length &amp;&amp; childPeriodTypeList?.length">
+                <!-- hemp: mr-marble:outline/TimePeriods#ek4fo -->
                 <form-single name="CreateChild" transition="createTimePeriod">
                     <field name="parentPeriodId" from="timePeriodId"><default-field><hidden/></default-field></field>
                     <field name="partyId" from="timePeriod.partyId"><default-field><hidden/></default-field></field>
@@ -217,6 +223,7 @@ along with this software (see the LICENSE.md file). If not, see
         </container>
 
         <!-- ===== the period's fields, with its neighbors ===== -->
+        <!-- hemp: mr-marble:outline/TimePeriods#ek4fo -->
         <form-single name="ViewTimePeriod" map="timePeriod">
             <field name="partyId"><default-field title="Organization"><display text="${orgName}" also-hidden="false"/></default-field></field>
             <field name="timePeriodTypeId"><default-field title="Type"><display text="${timePeriodType?.description ?? ''}" also-hidden="false"/></default-field></field>
@@ -242,6 +249,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- ===== the side boxes, collapsed: the periods within it, the close history ===== -->
         <container-box id="ChildPeriodsBox" initial="closed"><box-header title="Periods within ${childTimePeriodList.length}"/><box-body-nopad>
+            <!-- hemp: mr-marble:outline/TimePeriods#ek4fo -->
             <form-list name="TimePeriodList" list="childTimePeriodList" skip-form="true" paginate="false">
                 <field name="periodNum"><default-field title="#"><display format="####"/></default-field></field>
                 <field name="periodName"><default-field title="Period">
@@ -253,6 +261,7 @@ along with this software (see the LICENSE.md file). If not, see
         </box-body-nopad></container-box>
         <section name="CloseHistorySection" condition="isFiscal"><widgets>
             <container-box id="CloseHistoryBox" initial="closed"><box-header title="Close history ${closeRunList.length}"/><box-body-nopad>
+                <!-- hemp: mr-marble:outline/TimePeriods#ek4fo -->
                 <form-list name="CloseRunList" list="closeRunList" skip-form="true" paginate="false">
                     <field name="accountingCloseRunId"><default-field title="Run"><display/></default-field></field>
                     <field name="statusId"><default-field title="Status"><display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Time periods" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/FindTimePeriod.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/EditTimePeriod.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/ViewPeriodGlAccounts.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/EditTimePeriod/ClosePeriod.xml"/>
+    <section id="s0z7m" title="Time periods">
+        <element id="ewax5" kind="table" label="Time Periods">
+            <shows>the periods of each organization, open and closed</shows>
+            <interaction>Generate fiscal periods for a year, or one period given</interaction>
+            <link type="designs" ref="mr-mantle:story/SetUpAccounting#a4r9w"/>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/FindTimePeriod.xml#TimePeriodList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/FindTimePeriod.xml#EnsurePeriods"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/FindTimePeriod.xml#CreatePeriod"/>
+        </element>
+        <element id="ek4fo" kind="form" label="Time Period">
+            <shows>the period with those before, after and within it, and each time it was closed</shows>
+            <interaction>the year closed, or the period reopened with a reason</interaction>
+            <response>a period is opened again only while the one after it and the year are open; the year closes
+                its open periods one after the other, up to the first that something stands against</response>
+            <link type="designs" ref="mr-mantle:story/ClosePeriod#aauvx"/>
+            <link type="designs" ref="mr-mantle:story/ClosePeriod#aons8"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/EditTimePeriod.xml#ViewTimePeriod"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/EditTimePeriod.xml#TimePeriodList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/EditTimePeriod.xml#CreateNextPeriod"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/EditTimePeriod.xml#CreatePreviousPeriod"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/EditTimePeriod.xml#CreateChild"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/EditTimePeriod.xml#CloseYear"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/EditTimePeriod.xml#ReopenPeriod"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/EditTimePeriod.xml#CloseRunList"/>
+        </element>
+        <element id="e5s6u" kind="form" label="Close period">
+            <shows>what is still open in the period, each point with the way to it</shows>
+            <response>the period is closed; while a point stands against it, closing is refused</response>
+            <link type="designs" ref="mr-mantle:story/ClosePeriod#ayldf"/>
+            <link type="designs" ref="mr-mantle:story/ClosePeriod#ak9zw"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/EditTimePeriod/ClosePeriod.xml#CloseChecklist"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/EditTimePeriod/ClosePeriod.xml#ClosePeriod"/>
+        </element>
+        <element id="et4tu" kind="table" label="Accounts of the period">
+            <shows>for each account what was posted in the period, and its balance</shows>
+            <interaction>depreciation posted, the entries that close income and expenses made, or the sums worked
+                out again</interaction>
+            <link type="designs" ref="mr-mantle:story/ClosePeriod#ay1uv"/>
+            <link type="designs" ref="mr-mantle:story/AccountForAssets#aq10d"/>
+            <link type="designs" ref="mr-mantle:story/ClosePeriod#aauvx"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/ViewPeriodGlAccounts.xml#PeriodGlAccountList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/TimePeriod/ViewPeriodGlAccounts.xml#ClosingTransForm"/>
+        </element>
+    </section>
+</screen-outline>

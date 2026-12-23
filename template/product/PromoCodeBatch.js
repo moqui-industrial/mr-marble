@@ -2,6 +2,7 @@
 // GenerateCodes.xml): Mantle's generate#PromoCodes, previewed (nothing written), then made with the render's operation key,
 // each code's refusal a message. CC0 plus patent grant.
 
+// hemp: mr-marble:outline/Promotions
 const SERVICE = "mantle.product.StorePromotionServices.generate#PromoCodes"
 const blank = value => value == null || String(value).trim() === ""
 const truthy = value => value === true || value === "true" || value === "Y"

@@ -23,6 +23,7 @@ along with this software (see the LICENSE.md file). If not, see
       transaction with its own result.
     A new lot through AssetRecordServices.create#Lot (STOCK_RECEIVE, a number its manufacturer does not have yet). Each form
     carries the operation key of its render, so a form sent twice answers the first result. -->
+<!-- hemp: mr-marble:outline/LotsAndPools -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
@@ -31,6 +32,7 @@ along with this software (see the LICENSE.md file). If not, see
                 in-map="{lotNumber:lotNumber, mfgPartyId:mfgPartyId || null, manufacturedDate:manufacturedDate || null,
                     expirationDate:expirationDate || null}"/>
         <default-response url="."/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/LotsAndPools#ej19e -->
     <transition name="correctLot">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.correct#LotMetadata" out-map="corrected"
@@ -42,6 +44,7 @@ along with this software (see the LICENSE.md file). If not, see
             <message type="success">${corrected.result.alreadyApplied ? 'Already corrected' : 'Corrected'} lot ${lotId}: ${correctedText}</message>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/LotsAndPools#ekpye -->
     <transition name="scrapLotStock">
         <parameter name="lotId"/><parameter name="operationKey"/><parameter name="varianceReasonEnumId"/><parameter name="comments"/>
         <actions><script><![CDATA[
@@ -89,6 +92,7 @@ along with this software (see the LICENSE.md file). If not, see
             </container>
         </row-col><row-col lg="5" md="6" style="text-right">
             <container-dialog id="CreateLotDialog" button-text="New Lot">
+                <!-- hemp: mr-marble:outline/LotsAndPools#eoayf -->
                 <form-single name="CreateLot" transition="createLot" focus-field="lotNumber">
                     <field name="lotNumber"><default-field title="Lot number"><text-line size="20"/></default-field></field>
                     <field name="mfgPartyId"><default-field title="Manufacturer"><drop-down allow-empty="true">
@@ -101,6 +105,7 @@ along with this software (see the LICENSE.md file). If not, see
             </container-dialog>
         </row-col></container-row>
 
+        <!-- hemp: mr-marble:outline/LotsAndPools#eoayf -->
         <form-list name="LotList" list="lotList" skip-form="true" header-dialog="true" saved-finds="true" show-csv-button="true"
                 row-open-field="lotId">
             <entity-find entity-name="mantle.product.asset.Lot" list="lotList">
@@ -140,6 +145,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="correct"><default-field title="">
                 <container-dialog id="CorrectLot_${lotId}" button-text="Correct" title="Correct lot ${lotNumber || lotId}">
                     <label text="Now: number ${lotNumber || 'none'}, manufactured ${manufacturedDate ? ec.l10n.format(manufacturedDate, 'yyyy-MM-dd') : 'none'}, expires ${expiryLabel.text || 'never'}. Only the fields you fill change; extending the expiry releases no quarantine." type="p"/>
+                    <!-- hemp: mr-marble:outline/LotsAndPools#ej19e -->
                     <form-single name="CorrectLot" transition="correctLot" focus-field="changeReason">
                         <field name="lotId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="formKey + '/correct/' + lotId"><default-field><hidden/></default-field></field>
@@ -158,6 +164,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="scrap"><default-field title="">
                 <container-dialog id="ScrapLot_${lotId}" button-text="Scrap stock" title="Scrap the stock of lot ${lotNumber || lotId}">
                     <label text="Each asset of the lot with stock on hand is scrapped whole: out of stock, posted by the reason. Reserved or quarantined stock is not scrapped." type="p"/>
+                    <!-- hemp: mr-marble:outline/LotsAndPools#ekpye -->
                     <form-single name="ScrapLot" transition="scrapLotStock" focus-field="varianceReasonEnumId">
                         <field name="lotId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="formKey + '/scrap/' + lotId"><default-field><hidden/></default-field></field>

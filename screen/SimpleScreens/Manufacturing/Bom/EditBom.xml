@@ -23,6 +23,7 @@ along with this software (see the LICENSE.md file). If not, see
     METHOD_* permission, and the BOM's organization must be one of the user's. A BOM made from legacy associations
     (import#LegacyBom, §6.9 C) with components that did not go names them; Acknowledge (A, store#Bom acknowledgeImportIssues,
     with a reason) lets it release. -->
+<!-- hemp: mr-marble:outline/BillsOfMaterials -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="BOM" default-menu-index="2">
 
@@ -43,6 +44,7 @@ along with this software (see the LICENSE.md file). If not, see
                 in-map="{productBomId:productBomId, expectedRevision:expectedRevision, acknowledgeImportIssues:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
+    <!-- hemp: mr-marble:outline/BillsOfMaterials#ehdm2 -->
     <transition name="storeItem">
         <actions>
             <set field="given" from="Object.fromEntries(['productBomId', 'bomItemId', 'productId', 'quantity', 'quantityUomId',
@@ -52,6 +54,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
+    <!-- hemp: mr-marble:outline/BillsOfMaterials#e0r8k -->
     <transition name="releaseBom">
         <service-call name="mantle.product.BomServices.release#BomDraft"
                 in-map="{productBomId:productBomId, expectedRevision:expectedRevision, changeReason:changeReason, fromDate:fromDate || null}"/>
@@ -106,6 +109,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="." text="Validate" shortcut="V" parameter-map="{productBomId:productBomId, validateDraft:'Y'}"/>
                 <container-dialog id="ReleaseBomDialog" button-text="Release" shortcut="a" type="success" condition="draftRows.length &amp;&amp; canApprove">
                     <label text="Releases the ${draftRows.length} change(s) from the date: the lines they replace end then." type="p"/>
+                    <!-- hemp: mr-marble:outline/BillsOfMaterials#e0r8k -->
                     <form-single name="ReleaseBomForm" transition="releaseBom">
                         <field name="productBomId"><default-field><hidden/></default-field></field>
                         <field name="expectedRevision"><default-field><hidden/></default-field></field>
@@ -115,6 +119,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <container-dialog id="EditBomDialog" button-text="Edit" shortcut="E" condition="canEdit">
+                    <!-- hemp: mr-marble:outline/BillsOfMaterials#e776l -->
                     <form-single name="EditBomForm" transition="storeBom" map="bom">
                         <field name="productBomId"><default-field><hidden/></default-field></field>
                         <field name="expectedRevision" from="expectedRevision"><default-field><hidden/></default-field></field>
@@ -134,6 +139,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <container-dialog id="NewRunDialog" button-text="New Run" shortcut="P" condition="released">
+                    <!-- hemp: mr-marble:outline/BillsOfMaterials#es0bb -->
                     <form-single name="NewRunForm" transition="createProductionOrder" focus-field="quantity">
                         <field name="operationKey" from="'mpo-' + ec.user.randomString(24)"><default-field><hidden/></default-field></field>
                         <field name="productId" from="bom.productId"><default-field><hidden/></default-field></field>
@@ -150,6 +156,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
                 <container-dialog id="AcknowledgeImportDialog" button-text="Acknowledge import" shortcut="A" condition="canEdit &amp;&amp; bom.legacyImportComplete == 'N'">
                     <label text="The legacy import left out: ${importIssueText || 'components not named'}" type="p"/>
+                    <!-- hemp: mr-marble:outline/BillsOfMaterials#ezwkw -->
                     <form-single name="AcknowledgeImportForm" transition="acknowledgeImport">
                         <field name="productBomId"><default-field><hidden/></default-field></field>
                         <field name="expectedRevision"><default-field><hidden/></default-field></field>
@@ -170,6 +177,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <!-- the released lines as of now: the lines are the screen -->
+            <!-- hemp: mr-marble:outline/BillsOfMaterials#ehdm2 -->
             <form-list name="BomLines" list="lineRows" skip-form="true" paginate="false">
                 <field name="sequenceNum" align="right"><default-field title="#"><display/></default-field></field>
                 <field name="productId"><default-field title="Component">
@@ -182,6 +190,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="pending"><default-field title=""><display text="${replacedIds.includes(bomItemId) ? 'changes at release' : ''}"/></default-field></field>
                 <field name="change"><default-field title="">
                     <container-dialog id="ChangeLine_${bomItemId}" button-text="Change" condition="canEdit &amp;&amp; !replacedIds.includes(bomItemId)">
+                        <!-- hemp: mr-marble:outline/BillsOfMaterials#ehdm2 -->
                         <form-single name="ChangeLineForm" transition="storeItem">
                             <field name="productBomId"><default-field><hidden/></default-field></field>
                             <field name="bomItemId"><default-field><hidden/></default-field></field>
@@ -194,6 +203,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                     <container-dialog id="RemoveLine_${bomItemId}" button-text="Remove" condition="canEdit &amp;&amp; !replacedIds.includes(bomItemId)">
+                        <!-- hemp: mr-marble:outline/BillsOfMaterials#ehdm2 -->
                         <form-single name="RemoveLineForm" transition="storeItem">
                             <field name="productBomId"><default-field><hidden/></default-field></field>
                             <field name="bomItemId"><default-field><hidden/></default-field></field>
@@ -208,6 +218,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <!-- the entry row: a new component, staged; the cursor comes back to the product -->
             <section name="AddComponentSection" condition="canEdit"><widgets>
+                <!-- hemp: mr-marble:outline/BillsOfMaterials#epg1b -->
                 <form-single name="AddComponentForm" transition="storeItem" focus-field="productId">
                     <field name="productBomId"><default-field><hidden/></default-field></field>
                     <field name="expectedRevision"><default-field><hidden/></default-field></field>
@@ -232,6 +243,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <!-- the changes waiting for release -->
             <container-box id="BomDraftsBox"><box-header title="Changes to release (${draftRows.length})"/><box-body-nopad>
+                <!-- hemp: mr-marble:outline/BillsOfMaterials#ehdm2 -->
                 <form-list name="BomDrafts" list="draftRows" skip-form="true" paginate="false">
                     <field name="productId"><default-field title="Component">
                         <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
@@ -243,6 +255,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="changeReason"><default-field title="Reason"><display/></default-field></field>
                     <field name="edit"><default-field title="">
                         <container-dialog id="EditDraft_${bomItemId}" button-text="Edit" condition="canEdit &amp;&amp; removeOnRelease != 'Y'">
+                            <!-- hemp: mr-marble:outline/BillsOfMaterials#ehdm2 -->
                             <form-single name="EditDraftForm" transition="storeItem">
                                 <field name="productBomId"><default-field><hidden/></default-field></field>
                                 <field name="bomItemId"><default-field><hidden/></default-field></field>
@@ -258,6 +271,7 @@ along with this software (see the LICENSE.md file). If not, see
             </box-body-nopad></container-box>
 
             <container-box id="BomReleasesBox" initial="closed"><box-header title="Releases (${releaseRows.length})"/><box-body-nopad>
+                <!-- hemp: mr-marble:outline/BillsOfMaterials#e0r8k -->
                 <form-list name="BomReleases" list="releaseRows" skip-form="true" paginate="false">
                     <field name="fromDate"><default-field title="From"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
                     <field name="approvedDate"><default-field title="Approved"><display format="yyyy-MM-dd HH:mm"/></default-field></field>

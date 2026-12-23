@@ -12,6 +12,7 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- hemp: mr-marble:outline/Tasks -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Task Summary" default-menu-index="0">
 
@@ -146,6 +147,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="stopTimer"><service-call name="mantle.work.TimesheetServices.stop#Timer" in-map="{timeEntryId:timeEntryId}"/>
         <default-response url="."/><error-response url="."/></transition>
     <!-- the timer key: stops the user's timer when it runs on this task, else starts it here (a timer elsewhere stops first) -->
+    <!-- hemp: mr-marble:outline/Tasks#esa0y -->
     <transition name="toggleTimer">
         <actions><script><![CDATA[
             const timer = ec.service.sync().name('mantle.work.TimesheetServices.get#Timer').call()?.timer
@@ -311,6 +313,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- who -->
             <link url="assignToMe" text="Assign to me" link-type="hidden-form" shortcut="m" condition="canUpdate &amp;&amp; !assignedToMe"/>
             <container-dialog id="ReassignDialog" button-text="Reassign" shortcut="I" condition="canUpdate">
+                <!-- hemp: mr-marble:outline/Tasks#e6l52 -->
                 <form-single name="ReassignForm" transition="reassignTask" focus-field="partyId">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                     <field name="partyId"><default-field title="Assignee">
@@ -322,6 +325,7 @@ along with this software (see the LICENSE.md file). If not, see
             </container-dialog>
             <!-- when and where -->
             <container-dialog id="SetDueDialog" button-text="Set due" shortcut="D" condition="canUpdate">
+                <!-- hemp: mr-marble:outline/Tasks#e8hbv -->
                 <form-single name="SetDueForm" transition="setDue" focus-field="estimatedCompletionDate">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                     <field name="estimatedCompletionDate" from="task.estimatedCompletionDate ? ec.l10n.format(task.estimatedCompletionDate, 'yyyy-MM-dd') : ''">
@@ -330,6 +334,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="MoveProjectDialog" button-text="Move to project" shortcut="M" condition="canUpdate">
+                <!-- hemp: mr-marble:outline/Tasks#e8hbv -->
                 <form-single name="MoveProjectForm" transition="moveToProject" focus-field="rootWorkEffortId">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                     <field name="rootWorkEffortId" from="null"><default-field title="Project"><drop-down>
@@ -344,6 +349,7 @@ along with this software (see the LICENSE.md file). If not, see
             <link url="toggleTimer" text="${timerHere ? ec.l10n.localize('Stop timer') + ' (' + (timer?.elapsedMinutes ?? 0) + ' min)' : ec.l10n.localize('Start timer')}"
                     link-type="hidden-form" shortcut="t" btn-type="${timerHere ? 'warning' : 'success'}"/>
             <container-dialog id="ClockInDialog" button-text="Clock in" shortcut="W">
+                <!-- hemp: mr-marble:outline/Tasks#esa0y -->
                 <form-single name="ClockInForm" transition="clockInTimeEntry">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                     <field name="partyId" from="ec.user.userAccount.partyId"><default-field><hidden/></default-field></field>
@@ -360,6 +366,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <link url="removeLabel" text="Remove" link-type="hidden-form-link"
                                 parameter-map="{workEffortId:workEffortId, workEffortCategoryId:labelRow.workEffortCategoryId}"/></container>
                 </widgets></section-iterate>
+                <!-- hemp: mr-marble:outline/Tasks#e8hbv -->
                 <form-single name="AddLabelForm" transition="addLabel" focus-field="workEffortCategoryId">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                     <field name="workEffortCategoryId" from="null"><default-field title="Label"><drop-down allow-empty="true">
@@ -369,6 +376,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <container-dialog id="TaskRepeatDialog" button-text="Repeat" shortcut="Y" condition="canUpdate">
+                <!-- hemp: mr-marble:outline/Tasks#e7joy -->
                 <form-single name="RepeatForm" transition="setRepeat" focus-field="frequency">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                     <field name="frequency" from="taskRepeat?.frequency ?? ''"><default-field title="Repeats"><drop-down allow-empty="true">
@@ -384,6 +392,7 @@ along with this software (see the LICENSE.md file). If not, see
             <link url="editTask" text="Edit" shortcut="E" condition="canUpdate"/>
             <link url="cloneTask" text="Clone" link-type="hidden-form" shortcut="y" condition="canUpdate"/>
             <container-dialog id="ConvertRequestDialog" button-text="To request" shortcut="Q" condition="canUpdate">
+                <!-- hemp: mr-marble:outline/Tasks#e7joy -->
                 <form-single name="ConvertRequestForm" transition="convertToRequest">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                     <field name="requestTypeEnumId"><default-field title="Type">
@@ -396,6 +405,7 @@ along with this software (see the LICENSE.md file). If not, see
         </container>
 
         <!-- the fields as text (F1 draws them as label and value under compact) -->
+        <!-- hemp: mr-marble:outline/Tasks#e8hbv -->
         <form-single name="TaskInfo" map="task">
             <field name="rootWorkEffortId"><conditional-field title="Project" condition="project != null">
                     <link url="projectSummary" text="${project.workEffortId} ${project.workEffortName ?? ''}" link-type="anchor"
@@ -453,6 +463,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the comments stay in a peek (plan/impl-context.md) -->
         <container-box id="TaskComments"><box-header title="Comments (${commEventDetailList.length})"/><box-toolbar>
             <container-dialog id="AddCommentDialog" button-text="Add Comment">
+                <!-- hemp: mr-marble:outline/Tasks#ec5ew -->
                 <form-single name="AddCommentForm" transition="addComment">
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                     <field name="subject"><default-field><text-line/></default-field></field>
@@ -559,6 +570,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </actions>
                         <widgets>
                             <container-dialog id="NewChildTaskContainer" button-text="New Child Task">
+                                <!-- hemp: mr-marble:outline/Tasks#e8hbv -->
                                 <form-single name="NewChildTaskForm" transition="createTask"
                                         extends="component://mr-marble/screen/SimpleScreens/Task/FindTask.xml#NewTaskForm">
                                 </form-single>
@@ -667,6 +679,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                 <container-box id="TaskContent" initial="closed"><box-header title="Content (${contentList.length})"/><box-toolbar>
                     <container-dialog id="NewContentDialog" button-text="Add Content">
+                        <!-- hemp: mr-marble:outline/Tasks#ec5ew -->
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="workEffortId"><default-field><hidden/></default-field></field>
                             <field name="contentTypeEnumId"><default-field title="Content Type">
@@ -691,6 +704,7 @@ along with this software (see the LICENSE.md file). If not, see
                                   parameter-map="{workEffortContentId:content.workEffortContentId}"
                                   text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
                             <container-dialog id="UpdateContentContainer" button-text="Edit Content">
+                                <!-- hemp: mr-marble:outline/Tasks#ec5ew -->
                                 <form-single name="UpdateContentForm" transition="updateContent" map="content">
                                     <field name="workEffortContentId"><default-field><hidden/></default-field></field>
                                     <field name="workEffortId"><default-field><hidden/></default-field></field>

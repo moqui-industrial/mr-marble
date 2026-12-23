@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Labels, shipping and tracking" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>From a packed shipment to a delivered one: on the shipment's page, its packages and the packing
+        screen alike.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipment/PackageTracking.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackSummary/ShipmentRates.xml"/>
+    <link type="code" file="template/shipment/ShipmentShip.xml"/>
+    <link type="code" file="template/shipment/ShipmentPrinting.js"/>
+    <link type="code" file="template/shipment/ShipRoute.js"/>
+    <link type="code" file="template/shipment/ShipmentPacking.xml"/>
+    <section id="syxpo" title="Labels">
+        <element id="e9r4o" kind="table" label="Rates &amp; Labels">
+            <shows>what each carrier and method costs for the packages and how long it takes; a carrier that does
+                not answer is named</shows>
+            <interaction>where labels are printed chosen, then Buy</interaction>
+            <response>a label is bought for each package, with a return label where the store wants one, and
+                printed</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#afp7k"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackSummary/ShipmentRates.xml#RateRows"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackSummary/ShipmentRates.xml#buyLabels:any"/>
+        </element>
+        <element id="etgye" kind="button" label="Refund Labels, Return Labels, Net Print Labels">
+            <interaction>labels given back before the shipment leaves, return labels bought, or labels printed
+                again</interaction>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#afp7k"/>
+            <link type="designs" ref="mr-mantle:story/ReturnProducts#aq8y7"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml#PrintAllShipmentLabels"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/PackShipment/PackSummary.xml#PrintAllShipmentLabels"/>
+        </element>
+        <element id="ehvse" kind="table" label="Packages">
+            <shows>each package with its box, weight, contents, labels past and present, and where it is</shows>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#afp7k"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#aooo8"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml#UpdatePackageForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml#PackageInfo"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml#EarlierLabelList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml#ShipmentPackageContentList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml#PrintShipmentLabel"/>
+        </element>
+        <element id="eyxd0" kind="form" label="Tracking">
+            <interaction>for a carrier without a gateway, the tracking number and the cost</interaction>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#afp7k"/>
+        </element>
+    </section>
+    <section id="sdk81" title="Ship">
+        <element id="ek8nv" kind="form" label="Ship, Set Shipped">
+            <shows>if the shipment is not ready, each thing that is missing</shows>
+            <interaction>the date it left</interaction>
+            <response>the shipment is shipped, and the customer gets the message set up for it</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#aquab"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#apcmp"/>
+            <link type="designs" ref="mr-mantle:story/ReturnToSupplier#avskd"/>
+        </element>
+        <element id="e3iwr" kind="form" label="Un-Ship, Un-deliver">
+            <interaction>the reason, by who may take a shipment back</interaction>
+            <response>the shipment goes one step back, except the delivery of what came in, which stays; what was
+                sent because of it stays sent</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#arb1n"/>
+        </element>
+    </section>
+    <section id="saayt" title="Track">
+        <element id="eq3zh" kind="table" label="Package Tracking">
+            <shows>packages on their way with their tracking state and expected arrival, found by how late or how
+                silent they are</shows>
+            <interaction>packages selected, and Refresh tracking</interaction>
+            <response>each shipment is asked for at its carrier; one that fails is named</response>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#aooo8"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/PackageTracking.xml#EtaPackageList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/PackageTracking.xml#TrackSelected"/>
+        </element>
+        <element id="e7v7c" kind="form" label="Record delivery">
+            <interaction>who received a package, or a note, and when</interaction>
+            <response>once all packages are delivered, so is the shipment</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#aooo8"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#auwpm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/ShipmentPackages.xml#PackageDeliveryForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipment/PackageTracking.xml#PackageDeliveryForm"/>
+        </element>
+    </section>
+</screen-outline>

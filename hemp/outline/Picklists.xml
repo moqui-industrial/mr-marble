@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<screen-outline title="Picklists and picking" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
+    <description>Which orders are picked together, by whom, and the picking of one shipment at its page.</description>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/dashboard.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/Picklist.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/FindPicklist.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/BulkPicklist.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/PicklistDetail.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/AddOrder.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/AddShipment.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/ShipmentLoadPick.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/ShipmentLoadPickAndPack.xml"/>
+    <link type="code" file="template/shipment/ShipmentPicking.xml"/>
+    <link type="code" file="template/shipment/Picklists.js"/>
+    <section id="skgtn" title="Picklists">
+        <element id="efzkb" kind="table" label="Dashboard">
+            <shows>for each facility and shipping method how much is approved to go out, is not available, and is at
+                the locations for picking</shows>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#apofn"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/dashboard.xml#FacilitySummary"/>
+        </element>
+        <element id="eo46h" kind="table" label="Picklists">
+            <shows>picklists with their status, start, people and shipments, with queues for planned, in progress
+                and on hold</shows>
+            <interaction>one opened or created; those selected started, held, completed or cancelled</interaction>
+            <link type="designs" ref="story/WorkThroughLists#add1d"/>
+            <link type="designs" ref="story/WorkThroughLists#a1k7d"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#apofn"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/FindPicklist.xml#PicklistList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/FindPicklist.xml#NewPicklist"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/FindPicklist.xml#actOnSelected:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/FindPicklist.xml#QuickFilter"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/FindPicklist.xml#StartSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/FindPicklist.xml#HoldSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/FindPicklist.xml#CompleteSelected"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/FindPicklist.xml#CancelSelected"/>
+        </element>
+        <element id="etgfy" kind="form" label="Preview Picklists, Create Picklists">
+            <shows>the picklists they would make, and each order left out with the reason</shows>
+            <interaction>the orders found that are to go out, and how many go on one picklist</interaction>
+            <response>the picklists are created with a shipment for each order</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#apofn"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/BulkPicklist.xml#AddOrderList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/BulkPicklist.xml#CreatePicklistsForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/BulkPicklist.xml#PreviewGroups"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/BulkPicklist.xml#PreviewExcluded"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/BulkPicklist.xml#CreatePreviewedPicklists"/>
+        </element>
+    </section>
+    <section id="ss9cz" title="Picklist">
+        <element id="efsm6" kind="form" label="Picklist">
+            <shows>its dates, status, people and equipment; as a document with the locations in their order, with or
+                without a packing sheet for each order</shows>
+            <interaction>people and equipment assigned; the picklist started or completed</interaction>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#apofn"/>
+            <link type="designs" ref="story/OpenRecords#a7q1u"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/PicklistDetail.xml#UpdateShipmentLoad"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/PicklistDetail.xml#AddPartyAssignForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/PicklistDetail.xml#AddAsset"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/PicklistDetail.xml#changeLoadStatus:any"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/PicklistDetail.xml#UpdateAssignForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/PicklistDetail.xml#UpdateAssetAssign"/>
+        </element>
+        <element id="ell2e" kind="table" label="Shipments">
+            <shows>the shipments with their bin and how much of them is at the locations for picking</shows>
+            <interaction>orders or shipments added with a bin, or a shipment removed</interaction>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#apofn"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/PicklistDetail.xml#ListShipments"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/AddOrder.xml#AddOrderList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Shipping/Picklist/AddShipment.xml#AddShipmentList"/>
+        </element>
+    </section>
+    <section id="sz2jq" title="Pick">
+        <element id="ey4gs" kind="table" label="Pick lines">
+            <shows>each product of a shipment with how much is picked, short and left</shows>
+            <interaction>product and location scanned, with the quantity</interaction>
+            <response>the stock is picked and the next product can be scanned; a product that is not on the shipment
+                is refused</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#akdx2"/>
+        </element>
+        <element id="e1fzk" kind="form" label="Short pick, Put back">
+            <interaction>how many were not found, where and why; or how many go back to their location</interaction>
+            <response>for what was not found a new count is asked for, and the stock record stays as it is until
+                then</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#auuaf"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#annca"/>
+        </element>
+        <element id="efxxy" kind="form" label="Finish pick">
+            <interaction>whether what was not picked is left for a later shipment</interaction>
+            <response>the shipment is picked and waits to be packed</response>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#apzzc"/>
+            <link type="designs" ref="mr-mantle:story/FulfillOrder#akdx2"/>
+            <link type="target" ref="outline/PackShipment"/>
+        </element>
+    </section>
+</screen-outline>

@@ -29,6 +29,7 @@ along with this software (see the LICENSE.md file). If not, see
       line went this way. Send and Ship are its other route.
     A transfer packed on the Pack screen before this keeps Mantle's Set Shipped (template/shipment/ShipmentShip.xml). Each form
     carries the operation key of its render (transferKey). -->
+<!-- hemp: mr-marble:outline/ShipmentRecord -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
     <transition name="sendTransferLine">
         <actions>
@@ -41,6 +42,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
         <error-response url="."/>
     </transition>
+    <!-- hemp: mr-marble:outline/ShipmentRecord#e8h2u -->
     <transition name="moveTransferLine">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.dispatch#SubcontractStock" out-map="moved"
@@ -62,6 +64,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
         <error-response url="."/>
     </transition>
+    <!-- hemp: mr-marble:outline/ShipmentRecord#ewker -->
     <transition name="receiveTransferLine">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.receive#TransferStock" out-map="received"
@@ -82,6 +85,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container-dialog id="ShipTransferDialog" button-text="Ship transfer" shortcut="d">
                 <label text="Ship the transfer? What was sent is then in transit to ${destinationFacility?.facilityName || destinationFacility?.facilityId || 'the destination'} until it is received there." type="p"/>
                 <label text="Not all was sent: ${transferLeftText}. Ship short lowers each line to what was sent." type="p" style="text-warning" condition="transferLeft"/>
+                <!-- hemp: mr-marble:outline/ShipmentRecord#e8h2u -->
                 <form-single name="ShipTransferForm" transition="shipTransfer" focus-field="submitButton">
                     <field name="shipmentId"><default-field><hidden/></default-field></field>
                     <field name="operationKey" from="transferKey + '/ship'"><default-field><hidden/></default-field></field>
@@ -96,6 +100,7 @@ along with this software (see the LICENSE.md file). If not, see
         <section name="TransferLinesSection" condition="isTransfer"><widgets>
             <container-box id="TransferLinesBox"><box-header title="Transfer lines"/><box-body-nopad>
                 <section name="TransferSendSection" condition="transferOpen"><widgets>
+                    <!-- hemp: mr-marble:outline/ShipmentRecord#e8h2u -->
                     <form-list name="TransferSendLines" list="transferLineList" transition="sendTransferLine" paginate="false">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="transferKey + '/send/' + shipmentItemSourceId"><default-field><hidden/></default-field></field>
@@ -135,6 +140,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-list>
                 </widgets></section>
                 <section name="TransferReceiveSection" condition="!transferOpen"><widgets>
+                    <!-- hemp: mr-marble:outline/ShipmentRecord#ewker -->
                     <form-list name="TransferReceiveLines" list="transferLineList" transition="receiveTransferLine" paginate="false">
                         <field name="shipmentId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="transferKey + '/receive/' + shipmentItemSourceId"><default-field><hidden/></default-field></field>

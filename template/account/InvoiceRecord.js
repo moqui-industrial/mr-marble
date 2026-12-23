@@ -4,6 +4,7 @@
 // organization is its to-party (plan/ui-review-money.md MNY-UI-005). The parties' side (get#InvoiceDisplayInfo's
 // isPayableInvoice) stands in when Mantle gave no answer (the user may not read the invoice). CC0 plus patent grant.
 
+// hemp: mr-marble:outline/InvoiceRecord
 const PAYABLE_STAGES = ["InvoiceIncoming", "InvoiceReceived", "InvoiceApproved", "InvoicePmtSent"]
 const RECEIVABLE_STAGES = ["InvoiceInProcess", "InvoiceFinalized", "InvoiceSent", "InvoicePmtRecvd"]
 
