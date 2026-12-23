@@ -455,6 +455,50 @@ feature("an issued invoice's line is changed by the organization's clerk and ref
     }
 })
 
+feature("Budget Details divides a draft's line: the rows given a quantity are added, one is changed and one removed", {
+    when() {
+        const {invoiceId} = settle().base.draft(f)
+        const line = settle().lib.rows("mantle.account.invoice.InvoiceItem", {invoiceId})[0]
+        const facilities = ["A", "B", "C"].map(letter => "SPEC_MNY_SPLIT_" + letter)
+        for (const facilityId of facilities)
+            settle().call("create#mantle.facility.Facility", {facilityId, facilityName: facilityId, ownerPartyId: f.org})
+        const parts = () => settle().lib.rows("mantle.account.invoice.InvoiceItemDetail", {invoiceId})
+        const partOf = facilityId => parts().find(part => part.facilityId == facilityId)
+        const side = {invoiceId, organizationPartyId: f.org}
+        // the facility list's multi form: its last row is left empty
+        const rows = Object.assign({_isMulti: "true"}, side)
+        facilities.forEach((facilityId, i) =>
+            Object.assign(rows, {
+                ["invoiceItemSeqId_" + i]: line.invoiceItemSeqId,
+                ["createNoQuantity_" + i]: "false",
+                ["facilityId_" + i]: facilityId,
+                ["quantity_" + i]: ["0.5", "0.25", ""][i]
+            })
+        )
+        const page = "Invoice/EditInvoiceItemDetails/"
+        const added = render(arUser, page + "createInvoiceItemDetail", rows).errors
+        const addedIds = parts().map(part => part.facilityId).sort()
+        const changed = render(arUser, page + "updateInvoiceItemDetail", Object.assign({_isMulti: "true",
+            invoiceItemDetailId_0: partOf(facilities[0]).invoiceItemDetailId, quantity_0: "0.75"}, side)).errors
+        const shown = render(arUser, "Invoice/EditInvoiceItemDetails", side, "get", "html")
+        // the lines' other two pages (Shipments lists product lines), with the share of each line's quantity as this one has it
+        settle().call("mantle.account.InvoiceServices.create#InvoiceItem",
+            {invoiceId, itemTypeEnumId: "ItemProduct", quantity: "2", amount: "5", description: "Spec goods"})
+        const others = ["Orders", "Shipments"].map(name => render(arUser, "Invoice/EditInvoiceItem" + name, side, "get", "html"))
+        const removed = render(arUser, page + "deleteInvoiceItemDetail",
+            Object.assign({invoiceItemDetailId: partOf(facilities[1]).invoiceItemDetailId}, side)).errors
+        return {facilities, added, addedIds, changed, shown, others, removed, left: parts()}
+    },
+    then({facilities, added, addedIds, changed, shown, others, removed, left}) {
+        shown.errors == "" && !shown.output.includes("Error rendering")
+        ["Add Detail", "Update Details", "Remove budget detail?", facilities[0]].every(text => shown.output.includes(text))
+        others.every(page => page.errors == "" && page.output.includes("Spec goods") && !page.output.includes("Error rendering"))
+        added == "" && changed == "" && removed == ""
+        addedIds.join() == facilities.slice(0, 2).join()
+        left.length == 1 && left[0].facilityId == facilities[0] && toDecimal(left[0].quantity).toNumber() == 0.75
+    }
+})
+
 feature("Edit Invoice shows the header band, the status bar's move and the actions the user may take, no posted-ledger tool", {
     when() {
         signIn(arUser)
