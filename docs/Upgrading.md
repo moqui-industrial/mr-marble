@@ -207,8 +207,14 @@ The top products and customer classes are of the vendors chosen, as the order an
 
 Every Marble group's grants carry `MANTLE_NO_PAYROLL`: without `PAYROLL_VIEW` a user's lists, searches, record pages and
 reports leave out payroll's invoices, payments and ledger transactions, as IronStone Accounting's do, so a total made from
-such a list can be less than the ledger's. The filters are the groups' seed-initial data: a database loaded before gets
-them only by loading `ZmeMarbleErpSetupGroupsData.xml` as above, and until then shows these records as before.
+such a list can be less than the ledger's. The Account Ledger shows an account's payroll entries as one "Payroll" line, so
+its balance is the account's, and an account's stored balances hold every entry, whoever recalculates them. The filters are
+the groups' seed-initial data: a database loaded before gets them only by loading `ZmeMarbleErpSetupGroupsData.xml` as above
+(and `ZmeMarbleErpSetupData.xml` for `ADMIN`'s), and until then shows these records as before.
+
+Recalc All and Recalc Period on a period's accounts need `FISCAL_CLOSE` in the period's organization, which the Money and
+Full groups have.
 
 A bank file that pays payroll is downloaded and sent with `PAYROLL_VIEW` beside `PAYMENT_RUN_APPROVE`; another approver sees
-that it is there, without its entries and totals.
+that it is there, without its entries and totals, and does not search or order the files by them. Match on Bank Lines
+leaves a line that only payroll's payment or entry matches for a reader of payroll's.
