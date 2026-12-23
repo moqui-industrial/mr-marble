@@ -83,6 +83,15 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
     </transition>
 
+    <!-- a payment made for an invoice is delivered off it, then applied to it (Mantle's change#PaymentState and apply services): off
+        it by an ordinary update, once a bill that needs an approval has it (Mantle's requirePersonUpdate) -->
+    <transition name="takeOffInvoice"><actions>
+            <entity-find-one entity-name="mantle.account.payment.Payment" value-field="takenPayment"><field-map field-name="paymentId"/></entity-find-one>
+            <set field="takenInvoiceId" from="takenPayment?.forInvoiceId"/>
+            <service-call name="mantle.account.PaymentServices.update#Payment" in-map="{paymentId:paymentId, forInvoiceId:''}"/>
+            <message type="success">Payment ${paymentId} is no longer tied to invoice ${takenInvoiceId}. Deliver it, then apply it to the invoice.</message>
+        </actions>
+        <default-response url="."/></transition>
     <transition name="postPayment"><service-call name="mantle.ledger.PaymentAutoPostServices.post#Payment"/>
         <default-response url="."/></transition>
     <transition name="repostPaymentAndApplications"><service-call name="mantle.ledger.PaymentAutoPostServices.repost#PaymentAndApplications"/>
@@ -249,6 +258,17 @@ along with this software (see the LICENSE.md file). If not, see
                         <text-line size="30"/></default-field></field>
                     <field name="reason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
                     <field name="submitButton"><default-field title="Deliver ${paymentTitle}"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <!-- a payment made for an invoice, not yet sent (one the user could cancel) and no gateway's: taken off the invoice here, then
+                delivered above and applied below -->
+            <container-dialog id="TakeOffInvoiceDialog" button-text="Take off invoice" condition="!compact &amp;&amp; payment.forInvoiceId &amp;&amp;
+                    payCan.canCancel &amp;&amp; !payment.paymentGatewayConfigId">
+                <!-- hemp: mr-marble:outline/PaymentRecord#e6pfh -->
+                <label text="This payment is made for invoice ${payment.forInvoiceId}, so it is not delivered here as it is. Take it off the invoice, deliver it, then apply it to the invoice. A bill that needs an approval must have it first." type="p"/>
+                <form-single name="TakeOffInvoice" transition="takeOffInvoice">
+                    <field name="paymentId"><default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Take off invoice ${payment.forInvoiceId}"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
             <container-dialog id="ConfirmPaymentDialog" button-text="Confirm" shortcut="K" condition="!compact &amp;&amp; payCan.canConfirm">

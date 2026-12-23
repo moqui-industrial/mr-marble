@@ -300,6 +300,10 @@ feature("Edit Payment and Bulk Checks change a payment's status through Mantle's
         })
         const messages = Array.from(ec.message.messages || []).join(" | ")
         ec.message.clearAll()
+        // off its invoice, so that Deliver and then Apply take it
+        const takenOff = render(payUser, "Payment/EditPayment/takeOffInvoice", {paymentId: check})
+        const forInvoiceId = settle().lib.one("mantle.account.payment.Payment", {paymentId: check}).forInvoiceId
+        ec.message.clearAll()
         // a posted payment with the invoice it was made for
         const paid = settle().invoice(f, "60")
         const posted = settle().payment(f, "60", "receivable", {forInvoiceId: paid})
@@ -317,16 +321,19 @@ feature("Edit Payment and Bulk Checks change a payment's status through Mantle's
             proposed: statusOf(proposed),
             delivered,
             messages,
+            takenOff,
+            forInvoiceId,
             check: statusOf(check),
             withInvoices,
             posted: statusOf(posted),
             paid: invoiceRow(paid).statusId
         }
     },
-    then({stale, cancelled, proposed, delivered, messages, check, withInvoices, posted, paid}) {
+    then({stale, cancelled, proposed, delivered, messages, takenOff, forInvoiceId, check, withInvoices, posted, paid}) {
         stale.errors.includes("STALE_REVISION")
         cancelled.errors == "" && proposed == "PmntCancelled"
         check == "PmntPromised" && (messages + delivered.errors).includes("not delivered")
+        takenOff.errors == "" && forInvoiceId == null
         withInvoices.errors == "" && posted == "PmntVoid" && paid == "InvoiceCancelled"
     }
 })
