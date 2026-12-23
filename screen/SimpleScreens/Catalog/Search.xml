@@ -24,13 +24,17 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getFeatureList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getCategoryList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
-    <transition name="addProductCategory"><service-call name="mantle.product.ProductServices.add#ProductsToCategory"/>
+    <transition name="addProductCategory"><service-call name="mantle.product.ProductServices.add#ProductsToCategory"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productIdList')"/>
         <default-response url="."/></transition>
-    <transition name="removeProductCategory"><service-call name="mantle.product.ProductServices.remove#ProductsFromCategory"/>
+    <transition name="removeProductCategory"><service-call name="mantle.product.ProductServices.remove#ProductsFromCategory"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productIdList')"/>
         <default-response url="."/></transition>
-    <transition name="addProductFeature"><service-call name="mantle.product.ProductServices.add#FeatureToProducts"/>
+    <transition name="addProductFeature"><service-call name="mantle.product.ProductServices.add#FeatureToProducts"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productFeatureId,applTypeEnumId,productIdList')"/>
         <default-response url="."/></transition>
-    <transition name="removeProductFeature"><service-call name="mantle.product.ProductServices.remove#FeatureFromProducts"/>
+    <transition name="removeProductFeature"><service-call name="mantle.product.ProductServices.remove#FeatureFromProducts"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productFeatureId,productIdList')"/>
         <default-response url="."/></transition>
 
     <actions>
@@ -66,7 +70,9 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="orderByField"><set field="orderByFields" from="[orderByField]"/></if>
         <if condition="queryString">
             <service-call name="org.moqui.search.SearchServices.search#DataDocuments" out-map="context"
-                    in-map="Object.assign({}, context, {indexName:indexName, documentType:documentType, filter:searchFilter})"/>
+                    in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context,
+                        'queryString,orderByFields,pageIndex,pageSize,pageNoLimit',
+                        {indexName:indexName, documentType:documentType, filter:searchFilter})"/>
         </if>
 
         <set field="productIds" from="documentList?.length ? documentList.map(it => it._id) : null"/>

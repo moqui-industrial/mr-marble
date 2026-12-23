@@ -202,3 +202,27 @@ Mantle's sales summaries answer a line for each period (or product, or customer 
 written-off invoice as invoiced (Big-Reviews1 3.4). Sales Summary gains a Currency choice and column: with none chosen,
 every currency is listed on lines of its own, and the statistics and charts are of the currency of most of the orders.
 The top products and customer classes are of the vendors chosen, as the order and invoice lists already were.
+
+## Payroll's records are payroll's in Marble too (Dec 23, 2026)
+
+Every Marble group's grants carry `MANTLE_NO_PAYROLL`: without `PAYROLL_VIEW` a user's lists, searches, record pages and
+reports leave out payroll's invoices, payments and ledger transactions, as IronStone Accounting's do, so a total made from
+such a list can be less than the ledger's. The Account Ledger shows an account's payroll entries as one "Payroll" line, so
+its balance is the account's, and an account's stored balances hold every entry, whoever recalculates them. The filters are
+the groups' seed-initial data: a database loaded before gets them only by loading `ZmeMarbleErpSetupGroupsData.xml` as above
+(and `ZmeMarbleErpSetupData.xml` for `ADMIN`'s), and until then shows these records as before.
+
+Recalc All and Recalc Period on a period's accounts need `FISCAL_CLOSE` in the period's organization, which the Money and
+Full groups have.
+
+A bank file that pays payroll is downloaded and sent with `PAYROLL_VIEW` beside `PAYMENT_RUN_APPROVE`; another approver sees
+that it is there, without its entries and totals, and does not search or order the files by them. Match on Bank Lines
+leaves a line that only payroll's payment or entry matches for a reader of payroll's.
+
+## Filters that hold some records only (Dec 23, 2026)
+
+`MARBLE_USER_ORG_NoteWriter`, `MARBLE_USER_ORG_NoteOrder` and `MARBLE_USER_ORG_ContactBook` are marked as holding some of an
+entity's records only (`EntityFilter.someRecordsOnly`), so a report that lists messages or contacts is not taken as limited
+to the user's organizations because of them. The seed load brings the first; the other two come with
+`ZmeMarbleErpSetupGroupsData.xml`, loaded as above, and until then such a report is offered as before. Load Mantle's own
+filters too (mr-mantle `docs/Upgrading.md`, Organization filters).

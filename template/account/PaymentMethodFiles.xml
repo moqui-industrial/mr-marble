@@ -42,6 +42,8 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="paymentMethodFileId" required="true"/>
         <actions>
             <set field="paymentMethodFile" from="ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js').fileOf(paymentMethodId, paymentMethodFileId)"/>
+            <!-- one that pays payroll only to a reader of payroll's, as Mantle sends it -->
+            <script>ec.resource.script('component://mr-mantle/service/mantle/account/PayrollOrigin.js').requireFile(paymentMethodFile)</script>
             <if condition="paymentMethodFile"><script>ec.web.sendTextResponse(paymentMethodFile.fileText, "text/plain", `PaymentFile${paymentMethodFileId}.txt`)</script></if>
         </actions>
         <default-response type="none"/>
@@ -96,13 +98,21 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- hemp: mr-marble:outline/BankAccounts#eeq9p -->
             <form-list name="FileList" list="fileList" skip-form="true" header-dialog="true" saved-finds="true">
                 <entity-find entity-name="mantle.account.method.PaymentMethodFile" list="fileList">
-                    <search-form-inputs default-order-by="-fileDate"/>
+                    <!-- the entry count and totals are hidden for a file that pays payroll (row-actions): without PAYROLL_VIEW they are
+                        not found or ordered by either -->
+                    <search-form-inputs default-order-by="-fileDate" skip-fields="${ec.resource.script('component://mr-mantle/service/mantle/account/PayrollOrigin.js').canRead()
+                            ? '' : 'entryCount,debitAmountTotal,creditAmountTotal'}"/>
                     <!-- no payment method (Bank Files' choice): no file -->
                     <econdition field-name="paymentMethodId" from="paymentMethodId || '_NA_'"/></entity-find>
 
                 <row-actions>
+                    <!-- of a file that pays payroll, one without PAYROLL_VIEW sees that it is there -->
+                    <set field="payrollHidden" from="ec.resource.script('component://mr-mantle/service/mantle/account/PayrollOrigin.js')
+                            .hiddenFileIds([{paymentMethodFileId, payrollOrigin}]).length &gt; 0"/>
+                    <if condition="payrollHidden"><set field="entryCount" from="null"/><set field="debitAmountTotal" from="null"/>
+                        <set field="creditAmountTotal" from="null"/></if>
                     <set field="methodFileType" from="allMethodFileTypeList.find(it => it.fileTypeEnumId == fileTypeEnumId)"/>
-                    <set field="canSendSystemMessage" from="methodFileType?.systemMessageTypeId &amp;&amp; methodFileType?.systemMessageRemoteId"/>
+                    <set field="canSendSystemMessage" from="!payrollHidden &amp;&amp; methodFileType?.systemMessageTypeId &amp;&amp; methodFileType?.systemMessageRemoteId"/>
                     <if condition="canSendSystemMessage">
                         <entity-find entity-name="moqui.service.message.SystemMessage" list="existingMessageList">
                             <econdition field-name="paymentMethodFileId"/>
@@ -117,6 +127,8 @@ along with this software (see the LICENSE.md file). If not, see
 
                 <hidden-parameters><parameter name="paymentMethodId"/></hidden-parameters>
 
+                <!-- found with the row, for payrollHidden -->
+                <field name="payrollOrigin"><default-field><ignored/></default-field></field>
                 <field name="paymentMethodFileId">
                     <header-field show-order-by="true" title="File ID"><text-find size="20" hide-options="true" default-operator="begins"/></header-field>
                     <default-field><display/></default-field>
@@ -151,7 +163,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </field>
                 <field name="downloadButton"><header-field title="Find"><submit/></header-field>
                     <default-field title=""><link url="downloadFileText" text="Download File ${paymentMethodFileId}"
-                            condition="canActOnFiles"/></default-field></field>
+                            condition="canActOnFiles &amp;&amp; !payrollHidden"/></default-field></field>
             </form-list>
         </widgets></section>
     </widgets>

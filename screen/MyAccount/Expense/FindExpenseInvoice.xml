@@ -17,11 +17,14 @@ along with this software (see the LICENSE.md file). If not, see
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
+    <!-- the user's own party, for the page, the lists' own loads and each transition, in every render mode: MyAccount.xml's
+        pre-actions run only where the page is rendered from its root, and a partyId of the request is never taken -->
+    <always-actions><set field="partyId" from="ec.user.userAccount?.partyId"/></always-actions>
+
     <transition name="findInvoice"><default-response url="."/></transition>
     <transition name="editInvoice"><default-response url="../EditExpenseInvoice"/></transition>
-    <!-- the user's own invoices: the party is the user's, never a posted fromPartyId or workerPartyId (the partyId of
-        MyAccount.xml's pre-actions is not set for a transition), and an existing invoice time goes on is the user's own open
-        one (plans/archive/Security-Review.md SEC-RTE-81) -->
+    <!-- the user's own invoices: the party is the user's, never a posted fromPartyId or workerPartyId, and an existing invoice
+        time goes on is the user's own open one (plans/archive/Security-Review.md SEC-RTE-81) -->
     <transition name="createInvoice">
         <service-call name="mantle.account.InvoiceServices.create#ProjectExpenseInvoice" in-map="{fromPartyId:ec.user.userAccount?.partyId,
                 workEffortId:workEffortId, invoiceDate:invoiceDate, description:description}"/>
@@ -53,7 +56,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <actions>
         <entity-find entity-name="mantle.work.effort.WorkEffortAndParty" list="myProjectList">
-            <date-filter/><econdition field-name="partyId"/>
+            <date-filter/><econdition field-name="partyId" from="ec.user.userAccount?.partyId || '_NA_'"/>
             <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
         </entity-find>
 
@@ -80,7 +83,7 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script>
         <entity-find entity-name="mantle.account.invoice.Invoice" list="invoiceList">
             <econdition field-name="invoiceTypeEnumId" value="InvoiceSales"/>
-            <econdition field-name="fromPartyId" from="partyId"/>
+            <econdition field-name="fromPartyId" from="ec.user.userAccount?.partyId || '_NA_'"/>
             <order-by field-name="-invoiceDate"/>
         </entity-find>
         <filter-map-list list="invoiceList" to-list="openInvoiceList">

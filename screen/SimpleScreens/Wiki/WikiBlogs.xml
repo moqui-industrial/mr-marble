@@ -21,6 +21,15 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="getSpacePages" location="component://mr-marble/screen/SimpleScreens/Wiki/wiki.xml"/>
 
+    <actions><script><![CDATA[
+        // the posts of pages the user may view: the spaces with posts, and the pages restricted on their own, by the wiki's
+        // rule (get#WikiPageAccess), a few of each
+        const viewed = (parameters) => ec.service.sync().name('org.moqui.resource.WikiServices.get#WikiPageAccess').parameters(parameters).call()?.canView === true
+        const posts = (field, conditions) => Array.from(ec.entity.find('moqui.resource.wiki.WikiBlogFindView').condition(conditions)
+                .selectField(field).distinct(true).list()).map((row) => row[field]).filter((id) => id)
+        hiddenSpaceIds = posts('wikiSpaceId', {}).filter((wikiSpaceId) => !viewed({wikiSpaceId}))
+        hiddenPageIds = posts('wikiPageId', {restrictView: 'Y'}).filter((wikiPageId) => !viewed({wikiPageId}))
+    ]]></script></actions>
     <widgets>
         <!-- one New menu (MR-Upgrade §5.3) -->
         <button-menu text="New" icon="sym_o_add">
@@ -61,6 +70,8 @@ along with this software (see the LICENSE.md file). If not, see
                 saved-finds="true" row-open-field="title">
             <entity-find entity-name="moqui.resource.wiki.WikiBlogFindView" list="blogsList">
                 <search-form-inputs default-order-by="-publishDate"/>
+                <econdition field-name="wikiSpaceId" operator="not-in" from="hiddenSpaceIds" ignore-if-empty="true"/>
+                <econdition field-name="wikiPageId" operator="not-in" from="hiddenPageIds" ignore-if-empty="true"/>
                 <select-field field-name="wikiBlogId,wikiPageId,wikiSpaceId,pagePath"/>
             </entity-find>
             <row-actions>

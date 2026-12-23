@@ -214,6 +214,9 @@ const LEFT_OUT = [
     "REPORT_SAVE_LOCATION",
     "ORG_CONSTITUTION_EDIT",
     "EDI_ADMIN",
+    // making pictures and videos with the server's GPU or a paid model, which a site grants to whom it wants
+    "ImageGenerate",
+    "VideoGenerate",
     // domains with no Marble screen (MR-Upgrade §3): storefront, marketing, messaging, maintenance work, people and payroll,
     // insights, resource booking, support cases and warranty, work processes, the sales pipeline
     "COMMERCE_*",

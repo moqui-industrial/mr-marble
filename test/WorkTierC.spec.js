@@ -5,7 +5,7 @@
 // - a Work user's day: Rates' Which rate finds a project's client rate before a rate of no project and says why; Find Project's
 //   selected Hold holds the project they manage; Task Summary's Labels make and add a label of the task's organization, Repeat
 //   sets the task's rule, Related adds a dependency with its lag; My Account's Update of a contractor's expense invoice saves its
-//   expense line and leaves its time line, which it shows read only.
+//   expense line and leaves its time line, which it shows read only; a rate they make of no project is their organization's.
 // The rules are Mantle's, tested there: who may change a task, its labels and its rule (WorkTaskAccess), who reads a rate
 // (WorkTaskAccess), a project's manager (WorkProjects), the expense lines (ExpenseInvoiceSubmit).
 // Run: ./moq test mr-marble --spec WorkTierC
@@ -354,5 +354,42 @@ feature("a task rate saves only against a task in the chosen project", {
         const row = one("mantle.humanres.rate.RateAmount", {workEffortId: TASK, ratePurposeEnumId: "RaprClient"})
         String(row.rateAmount) == "179.25"
         count("mantle.humanres.rate.RateAmount", {workEffortId: TASK, ratePurposeEnumId: "RaprClient"}) == 1
+    }
+})
+
+feature("a rate of no project is of the user's organization, listed for them and changed by them", {
+    when() {
+        return asUser(WORK, () => {
+            const created = act("apps/marble/HumanRes/EditRateAmounts/createRateAmount", {
+                ratePurposeEnumId: "RaprClient",
+                rateTypeEnumId: "RatpStandard",
+                partyId: TRIAGE,
+                rateAmount: "88",
+                rateCurrencyUomId: "USD"
+            })
+            const RATE = {partyId: TRIAGE, ratePurposeEnumId: "RaprClient"}
+            const made = one("mantle.humanres.rate.RateAmount", RATE)
+            // the screen's own reads, without the screen's grant
+            const shown = sys(() => {
+                const may = ec.service
+                    .sync()
+                    .name("mantle.work.ProjectBillingServices.check#RateAccess")
+                    .parameters({need: "none"})
+                    .call()
+                return ec.resource.script("component://mr-mantle/service/mantle/humanres/RateAccess.js").readable([made], may)
+            })
+            const changed = act("apps/marble/HumanRes/EditRateAmounts/updateRateAmount", {
+                rateAmountId: made.rateAmountId,
+                rateAmount: "90"
+            })
+            return {created, made, shown, changed, after: one("mantle.humanres.rate.RateAmount", RATE)}
+        })
+    },
+    then({created, made, shown, changed, after}) {
+        created.errors == ""
+        made.organizationPartyId == ORG
+        shown.length == 1 && shown[0].canChange == true
+        changed.errors == ""
+        Number(String(after.rateAmount)) == 90
     }
 })

@@ -28,6 +28,8 @@ along with this software (see the LICENSE.md file). If not, see
     <always-actions>
         <if condition="ec.resource.script('component://mr-marble/template/party/RecordScope.js').partyHidden(partyId)">
             <return error="true" message="RECORD_UNAVAILABLE: Party ${partyId} is not available"/></if>
+        <!-- an employee's private contacts are shown and stored for a user of the Party area (template/party/PartyPrivacy.js) -->
+        <script>ec.resource.script('component://mr-marble/template/party/PartyPrivacy.js').forHrWork()</script>
     </always-actions>
 
     <transition name="findOrder"><default-response url="//${appRoot}/Order/FindOrder"/></transition>
@@ -40,8 +42,13 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
-    <transition name="updateParty"><service-call name="mantle.party.PartyServices.update#PartyDetail"/>
-        <default-response url="."/></transition>
+    <!-- whether the party is hidden and its owner organization are a decision of their own (Mantle's set#PartyVisibility), made
+        first: update#PartyDetail takes them only unchanged; Edit Customer and Edit Supplier include this -->
+    <transition name="updateParty"><actions>
+        <service-call name="mantle.party.PartyServices.set#PartyVisibility"
+                in-map="{partyId:partyId, disabled:disabled, ownerPartyId:ownerPartyId}"/>
+        <service-call name="mantle.party.PartyServices.update#PartyDetail" in-map="context"/>
+    </actions><default-response url="."/></transition>
     <!-- a party with a user account is converted only when asked again (decided Dec 11): the account stays with it, so the
         dialog says so and the conversion takes its check; Mantle's convert services are unchanged -->
     <transition name="convertPartyToOrganization"><actions>
@@ -95,6 +102,7 @@ along with this software (see the LICENSE.md file). If not, see
         <script>identificationRule.remove(context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
 
+    <!-- a user account is made by an account administrator, without a password (Mantle's Identity.js requireNewAccount) -->
     <!-- hemp: mr-marble:outline/PartyRecord#ezs9h -->
     <transition name="createUserAccount"><service-call name="mantle.party.PartyServices.create#PartyUserAccount"/>
         <default-response url="."/></transition>
@@ -138,9 +146,9 @@ along with this software (see the LICENSE.md file). If not, see
             <return error="true" message="${membership?.reasonCode || 'REFUSED'}: ${membership?.reason || 'The membership was not ended'}"/></if>
     </actions><default-response url="."/><error-response url="."/></transition>
 
-    <transition name="createPartyRelationship"><actions><script>ec.resource.script('component://mr-marble/template/party/PartyRelationships.js').create(context)</script></actions>
+    <transition name="createPartyRelationship"><service-call name="mantle.party.PartyServices.create#PartyRelationship"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updatePartyRelationship"><actions><script>ec.resource.script('component://mr-marble/template/party/PartyRelationships.js').update(context)</script></actions>
+    <transition name="updatePartyRelationship"><service-call name="mantle.party.PartyServices.update#PartyRelationship"/>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="addContact"><service-call name="mantle.sales.AccountServices.add#Contact"/>
         <default-response url="."/></transition>
@@ -182,9 +190,12 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="{partyId:partyId, communicationEventId:communicationEventId}"/>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="createContent"><service-call name="mantle.party.PartyServices.create#PartyContent"/>
+    <!-- by who may change the party, and the types given here (mantle/party/PartyContent.js) -->
+    <transition name="createContent"><service-call name="mantle.party.PartyServices.create#PartyContent"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'partyId,partyContentTypeEnumId,contentFile,description')"/>
         <default-response url="."/></transition>
-    <transition name="updateContent"><service-call name="mantle.party.PartyServices.update#PartyContent"/>
+    <transition name="updateContent"><service-call name="mantle.party.PartyServices.update#PartyContent"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'partyContentId,recordContentId,partyId,partyContentTypeEnumId,contentFile,description')"/>
         <default-response url="."/></transition>
     <transition name="downloadContent" read-only="true">
         <parameter name="partyId" required="true"/><parameter name="partyContentId" required="true"/>
@@ -294,24 +305,24 @@ along with this software (see the LICENSE.md file). If not, see
                     parameter-map="{toPartyId:partyId, orderByField:'-effectiveDate,-paymentId', statusId:'PmntCancelled,PmntVoid', statusId_not:'Y', statusId_op:'in'}"/>
             <link url="receivableStatement" text="Statement PDF" shortcut="p" parameter-map="{toPartyId:partyId}" condition="toInvoiceCount || fromPaymentCount"/>
 
-            <section name="NonUserPerson" condition="!userAccount"><actions><!-- NOTE: allowing accounts for Organization too: party?.partyTypeEnumId == 'PtyPerson' &amp;&amp;  -->
+            <section name="NonUserPerson" condition="!userAccount &amp;&amp; ec.user.hasPermission('ADMIN_IDENTITY_MANAGE')"><actions><!-- NOTE: allowing accounts for Organization too: party?.partyTypeEnumId == 'PtyPerson' &amp;&amp;  -->
+                <!-- an employee's private contacts are left out for a user who does no HR work (template/party/PartyPrivacy.js) -->
+                <set field="leftOutPurposeIds" from="ec.resource.script('component://mr-marble/template/party/PartyPrivacy.js').leftOut(partyId)"/>
                 <entity-find entity-name="mantle.party.contact.PartyContactMechInfo" list="primaryEmailList">
                     <date-filter/><econdition field-name="partyId"/>
                     <econdition field-name="contactMechPurposeId" value="EmailPrimary"/>
+                    <econdition field-name="contactMechPurposeId" operator="not-in" from="leftOutPurposeIds" ignore="!leftOutPurposeIds.length"/>
                     <order-by field-name="-fromDate"/>
                 </entity-find>
                 <set field="emailAddress" from="primaryEmailList?.first?.infoString"/>
             </actions><widgets>
                 <container-dialog id="CreateUserAccountDialog" button-text="Create User" type="success">
-                    <label text="User must change password before first login, even if password is set here." type="p"/>
+                    <label text="The new user has no password: Reset Password then sends one by email, to change at the first login." type="p"/>
                     <!-- hemp: mr-marble:outline/PartyRecord#ezs9h -->
                     <form-single name="CreateUserAccount" transition="createUserAccount">
                         <field name="partyId"><default-field><hidden/></default-field></field>
                         <field name="username"><default-field><text-line size="20"/></default-field></field>
                         <field name="emailAddress"><default-field title="System Email"><text-line size="60"/></default-field></field>
-                        <field name="newPassword"><default-field title="Password"><password size="15"/></default-field></field>
-                        <field name="newPasswordVerify"><default-field title="Password Verify"><password size="15"/></default-field></field>
-                        <field name="requirePasswordChange"><default-field><hidden default-value="Y"/></default-field></field>
                         <field name="userGroupId"><default-field title="Group">
                             <drop-down allow-empty="true"><entity-options key="${userGroupId}" text="${description}">
                                 <entity-find entity-name="moqui.security.UserGroup">
@@ -381,7 +392,11 @@ along with this software (see the LICENSE.md file). If not, see
                 </container>
             </widgets></section>
 
-            <section name="EditPartySection" condition="party?.partyTypeEnumId == 'PtyOrganization'"><widgets>
+            <section name="EditPartySection" condition="party?.partyTypeEnumId == 'PtyOrganization'"><actions>
+                <set field="birthDateLeftOut" from="party?.partyTypeEnumId != 'PtyOrganization' &amp;&amp; ec.resource.script('component://mr-marble/template/party/PartyPrivacy.js').limits(partyId)"/>
+                <entity-find-one entity-name="mantle.party.Person" value-field="person" auto-field-map="false"><field-map field-name="partyId"/>
+                    <select-field field-name="partyId,birthDate"/></entity-find-one>
+            </actions><widgets>
                 <!-- hemp: mr-marble:outline/PartyRecord#eypkx -->
                 <form-single name="EditOrganizationForm" map="party" transition="updateParty">
                     <field name="partyId"><default-field><hidden/></default-field></field>
@@ -389,10 +404,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="organizationName"><default-field><text-line size="60"/></default-field></field>
                     <field name="externalId"><default-field><text-line size="20"/></default-field></field>
 
-                    <field name="disabled"><default-field title="Hidden"><drop-down>
-                        <option key="N"/><option key="Y"/></drop-down></default-field></field>
-                    <field name="gatewayCimId"><default-field title="CIM ID"><text-line size="20"/></default-field></field>
-                    <field name="ownerPartyId"><default-field title="Owned By Org"><drop-down allow-empty="true">
+                    <field name="disabled">
+                        <conditional-field condition="ec.user.hasPermission('CONTACT_ADMIN')" title="Hidden"><drop-down>
+                            <option key="N"/><option key="Y"/></drop-down></conditional-field>
+                        <default-field title="Hidden"><display/></default-field></field>
+                    <field name="gatewayCimId"><default-field title="CIM ID"><display/></default-field></field>
+                    <field name="ownerPartyId"><conditional-field condition="ec.user.hasPermission('CONTACT_ADMIN')" title="Owned By Org"><drop-down>
                         <option key="_NA_" text="N/A"/>
                         <entity-options key="${partyId}" text="PartyNameTemplate">
                             <entity-find entity-name="mantle.party.PartyDetailAndRole">
@@ -401,7 +418,8 @@ along with this software (see the LICENSE.md file). If not, see
                                 <order-by field-name="organizationName"/>
                             </entity-find>
                         </entity-options>
-                    </drop-down></default-field></field>
+                    </drop-down></conditional-field><default-field title="Owned By Org">
+                        <display-entity entity-name="mantle.party.PartyDetail" key-field-name="partyId" text="PartyNameTemplate"/></default-field></field>
                     <field name="dataSourceId"><default-field title="Data Source"><drop-down allow-empty="true">
                         <entity-options key="${dataSourceId}" text="${description}">
                             <entity-find entity-name="moqui.basic.DataSource">
@@ -421,13 +439,17 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="firstName"><default-field><text-line size="30"/></default-field></field>
                     <field name="middleName"><default-field><text-line size="20"/></default-field></field>
                     <field name="lastName"><default-field><text-line size="30"/></default-field></field>
-                    <field name="birthDate"><default-field><date-time type="date"/></default-field></field>
+                    <!-- an employee's is left out for a user who does no HR work (template/party/PartyPrivacy.js), so an update keeps it -->
+                    <field name="birthDate" from="person?.birthDate"><conditional-field condition="!birthDateLeftOut"><date-time type="date"/></conditional-field>
+                        <default-field><ignored/></default-field></field>
                     <field name="externalId"><default-field><text-line size="20"/></default-field></field>
 
-                    <field name="disabled"><default-field title="Hidden"><drop-down>
-                        <option key="N"/><option key="Y"/></drop-down></default-field></field>
-                    <field name="gatewayCimId"><default-field title="CIM ID"><text-line size="20"/></default-field></field>
-                    <field name="ownerPartyId"><default-field title="Owned By Org"><drop-down allow-empty="true">
+                    <field name="disabled">
+                        <conditional-field condition="ec.user.hasPermission('CONTACT_ADMIN')" title="Hidden"><drop-down>
+                            <option key="N"/><option key="Y"/></drop-down></conditional-field>
+                        <default-field title="Hidden"><display/></default-field></field>
+                    <field name="gatewayCimId"><default-field title="CIM ID"><display/></default-field></field>
+                    <field name="ownerPartyId"><conditional-field condition="ec.user.hasPermission('CONTACT_ADMIN')" title="Owned By Org"><drop-down>
                         <option key="_NA_" text="N/A"/>
                         <entity-options key="${partyId}" text="PartyNameTemplate">
                             <entity-find entity-name="mantle.party.PartyDetailAndRole">
@@ -436,7 +458,8 @@ along with this software (see the LICENSE.md file). If not, see
                                 <order-by field-name="organizationName"/>
                             </entity-find>
                         </entity-options>
-                    </drop-down></default-field></field>
+                    </drop-down></conditional-field><default-field title="Owned By Org">
+                        <display-entity entity-name="mantle.party.PartyDetail" key-field-name="partyId" text="PartyNameTemplate"/></default-field></field>
                     <field name="dataSourceId"><default-field title="Data Source"><drop-down allow-empty="true">
                         <entity-options key="${dataSourceId}" text="${description}">
                             <entity-find entity-name="moqui.basic.DataSource">
@@ -1308,25 +1331,31 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="PaymentMethodSection" condition="!compact"><actions>
                 <service-call name="mantle.account.PaymentMethodServices.get#PartyPaymentMethodInfoList"
                         in-map="{partyId:partyId}" out-map="ppmiOut"/>
+                <!-- which of them the user may add or change (Mantle's PaymentMethodAccess.js), as its services ask -->
+                <set field="mayAddMethod" from="ec.resource.script('component://mr-mantle/service/mantle/account/PaymentMethodAccess.js')
+                        .changeable(partyId)"/>
             </actions><widgets>
                 <container-box id="PaymentMethodsBox" type="success" initial="closed"><box-header title="Payment methods ${ppmiOut?.methodInfoList?.length ?? 0}"/><box-toolbar>
-                    <dynamic-dialog id="CreateCreditCardDialog" button-text="Create Credit Card"
+                    <dynamic-dialog id="CreateCreditCardDialog" button-text="Create Credit Card" condition="mayAddMethod.card"
                             transition="UpdatePaymentMethodInfo" width="800"
                             parameter-map="{partyId:partyId, paymentMethodTypeEnumId:'PmtCreditCard'}"/>
-                    <dynamic-dialog id="CreateBankAccountDialog" button-text="Create Bank Account"
+                    <dynamic-dialog id="CreateBankAccountDialog" button-text="Create Bank Account" condition="mayAddMethod.bank"
                             transition="UpdatePaymentMethodInfo" width="800"
                             parameter-map="{partyId:partyId, paymentMethodTypeEnumId:'PmtBankAccount'}"/>
                 </box-toolbar><box-body>
                     <container style="float-box" type="ul">
-                        <section-iterate name="BillingInfoSection" list="ppmiOut.methodInfoList" entry="methodInfo"><widgets>
+                        <section-iterate name="BillingInfoSection" list="ppmiOut.methodInfoList" entry="methodInfo"><actions>
+                            <set field="mayChangeMethod" from="ec.resource.script('component://mr-mantle/service/mantle/account/PaymentMethodAccess.js')
+                                    .isAmong(mayAddMethod, methodInfo.paymentMethod)"/>
+                        </actions><widgets>
                             <container type="li">
                                 <render-mode><text type="tui" location="component://mr-marble/template/party/PaymentMethodInfo.tui.fancy"/><text type="html,vuet,qvt" location="component://mr-marble/template/party/PaymentMethodInfo.html.fancy"/></render-mode>
                                 <label text="CIM ID: ${methodInfo.paymentMethod.gatewayCimId}" type="div" condition="methodInfo.paymentMethod.gatewayCimId"/>
                                 <label text="Gateway: ${methodInfo.paymentMethod.gatewayConfig?.description}" type="div" condition="methodInfo.paymentMethod?.paymentGatewayConfigId"/>
-                                <dynamic-dialog id="UpdatePaymentMethodDialog" button-text="Update"
+                                <dynamic-dialog id="UpdatePaymentMethodDialog" button-text="Update" condition="mayChangeMethod"
                                         transition="UpdatePaymentMethodInfo" width="800"
                                         parameter-map="{partyId:partyId, paymentMethodId:methodInfo.paymentMethodId}"/>
-                                <link url="removePaymentMethod" text=" " icon="fa fa-trash"
+                                <link url="removePaymentMethod" text=" " icon="fa fa-trash" condition="mayChangeMethod"
                                         parameter-map="{paymentMethodId:methodInfo.paymentMethodId}"
                                         confirmation="Really delete Payment Method ${methodInfo.paymentMethodId}?"/>
                                 <link url="editPaymentMethod" text="Detail" parameter-map="{partyId:partyId, paymentMethodId:methodInfo.paymentMethodId}"/>
@@ -1371,8 +1400,10 @@ along with this software (see the LICENSE.md file). If not, see
                 <script><![CDATA[
                     const uploads = Array.from(ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js').find('mantle.party.Party', partyId).list(),
                         row => ({...row.getMap(), partyId, partyContentId:row.recordContentId, partyContentTypeEnumId:row.contentTypeEnumId}))
-                    contentList = Array.from(contentList, row => row.getMap()).concat(uploads)
+                    const {withheld} = ec.resource.script('component://mr-marble/template/basic/RecordContent.js')
+                    contentList = Array.from(contentList).filter(row => !withheld('party', row)).map(row => row.getMap()).concat(uploads)
                         .sort((left, right) => Number(right.contentDate) - Number(left.contentDate))
+                    contentTypeIds = ec.resource.script('component://mr-mantle/service/mantle/party/PartyContent.js').choices(partyId)
                 ]]></script>
             </actions><widgets>
                 <container-box id="FilesBox" initial="closed"><box-header title="Files ${contentList?.length ?? 0}"/><box-toolbar>
@@ -1381,8 +1412,10 @@ along with this software (see the LICENSE.md file). If not, see
                         <form-single name="NewContentForm" transition="createContent">
                             <field name="partyId"><default-field><hidden/></default-field></field>
                             <field name="partyContentTypeEnumId"><default-field title="Content Type">
-                                <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                                    <set field="enumTypeId" value="PartyContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                                <drop-down allow-empty="true"><entity-options key="${enumId}" text="EnumerationNameTemplate">
+                                    <entity-find entity-name="moqui.basic.Enumeration" cache="true">
+                                        <econdition field-name="enumId" operator="in" from="contentTypeIds"/>
+                                        <order-by field-name="sequenceNum,description"/></entity-find></entity-options></drop-down>
                             </default-field></field>
                             <field name="contentFile"><default-field><file/></default-field></field>
                             <field name="description"><default-field tooltip="Put text content here or upload">
@@ -1402,15 +1435,17 @@ along with this software (see the LICENSE.md file). If not, see
                             <link url="downloadContent" condition="content.contentLocation"
                                   parameter-map="{partyId:partyId,partyContentId:content.partyContentId,recordContentId:content.recordContentId}"
                                   text="Download ${content.contentLocation.substring(content.contentLocation.lastIndexOf('/')+1)}"/>
-                            <container-dialog id="UpdateContentContainer" button-text="Edit Content" condition="!content.contentUseId &amp;&amp; !content.importedEvidenceStatus &amp;&amp; content.isImmutable !== 'Y'">
+                            <container-dialog id="UpdateContentContainer" button-text="Edit Content" condition="!content.contentUseId &amp;&amp; !content.importedEvidenceStatus &amp;&amp; content.isImmutable !== 'Y' &amp;&amp; contentTypeIds.includes(content.partyContentTypeEnumId)">
                                 <!-- hemp: mr-marble:outline/PartyRecord#e3xx6 -->
                                 <form-single name="UpdateContentForm" transition="updateContent" map="content">
                                     <field name="partyContentId"><default-field><hidden/></default-field></field>
                                     <field name="recordContentId"><default-field><hidden/></default-field></field>
                                     <field name="partyId"><default-field><hidden/></default-field></field>
                                     <field name="partyContentTypeEnumId"><default-field title="Content Type">
-                                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
-                                            <set field="enumTypeId" value="PartyContentType"/><set field="allowEmpty" value="true"/></widget-template-include>
+                                        <drop-down allow-empty="true"><entity-options key="${enumId}" text="EnumerationNameTemplate">
+                                            <entity-find entity-name="moqui.basic.Enumeration" cache="true">
+                                                <econdition field-name="enumId" operator="in" from="contentTypeIds"/>
+                                                <order-by field-name="sequenceNum,description"/></entity-find></entity-options></drop-down>
                                     </default-field></field>
                                     <field name="contentFile"><default-field><file/></default-field></field>
                                     <field name="description"><default-field tooltip="Put text content here or upload">

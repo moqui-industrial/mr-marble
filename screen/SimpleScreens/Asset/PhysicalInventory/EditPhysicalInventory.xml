@@ -22,11 +22,23 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
     <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
 
-    <transition name="updatePhysicalInventoryDate"><service-call name="mantle.product.AssetServices.update#PhysicalInventoryDate"/>
-        <default-response url="."/></transition>
+    <!-- the date of a count that changed stock is a correction of posted history (ACCOUNTING_POSTED_EDIT, checked in Mantle);
+        without it the form gives the comments alone and the count keeps its date -->
+    <transition name="updatePhysicalInventoryDate">
+        <actions>
+            <entity-find-one entity-name="mantle.product.asset.PhysicalInventory" value-field="physicalInventory"/>
+            <if condition="physicalInventory == null">
+                <return error="true" message="RECORD_UNAVAILABLE: Count ${physicalInventoryId} is not available"/></if>
+            <service-call name="mantle.product.AssetServices.update#PhysicalInventoryDate" in-map="{physicalInventoryId:physicalInventoryId,
+                    physicalInventoryDate:physicalInventoryDate || physicalInventory.physicalInventoryDate, comments:comments}"/>
+        </actions>
+        <default-response url="."/><error-response url="."/></transition>
 
     <actions>
         <entity-find-one entity-name="mantle.product.asset.PhysicalInventory" value-field="physicalInventory"/>
+        <entity-find-count entity-name="mantle.product.asset.AssetDetail" count-field="stockChangeCount">
+            <econdition field-name="physicalInventoryId"/></entity-find-count>
+        <set field="canChangeDate" from="!stockChangeCount || ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
     </actions>
     <widgets>
         <context record-entity="mantle.product.asset.PhysicalInventory" record-id="${physicalInventoryId}" title="Physical inventory ${physicalInventoryId}"/>
@@ -38,8 +50,9 @@ along with this software (see the LICENSE.md file). If not, see
                     <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
                 <field name="facilityId"><default-field title="Facility">
                     <link url="editFacility" entity-name="mantle.facility.Facility" text="FacilityNameTemplate" link-type="anchor"/></default-field></field>
-                <field name="physicalInventoryDate"><default-field title="Date">
-                    <date-time type="date-time"/></default-field></field>
+                <field name="physicalInventoryDate">
+                    <conditional-field condition="canChangeDate" title="Date"><date-time type="date-time"/></conditional-field>
+                    <default-field title="Date"><display also-hidden="false"/></default-field></field>
                 <field name="comments"><default-field><text-area cols="100" rows="4"/></default-field></field>
                 <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
             </form-single>
