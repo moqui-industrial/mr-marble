@@ -28,6 +28,8 @@ along with this software (see the LICENSE.md file). If not, see
     <always-actions>
         <if condition="ec.resource.script('component://mr-marble/template/party/RecordScope.js').partyHidden(partyId)">
             <return error="true" message="RECORD_UNAVAILABLE: Party ${partyId} is not available"/></if>
+        <!-- an employee's private contacts are shown and stored for a user of the Party area (template/party/PartyPrivacy.js) -->
+        <script>ec.resource.script('component://mr-marble/template/party/PartyPrivacy.js').forHrWork()</script>
     </always-actions>
 
     <transition name="findOrder"><default-response url="//${appRoot}/Order/FindOrder"/></transition>
@@ -295,9 +297,12 @@ along with this software (see the LICENSE.md file). If not, see
             <link url="receivableStatement" text="Statement PDF" shortcut="p" parameter-map="{toPartyId:partyId}" condition="toInvoiceCount || fromPaymentCount"/>
 
             <section name="NonUserPerson" condition="!userAccount"><actions><!-- NOTE: allowing accounts for Organization too: party?.partyTypeEnumId == 'PtyPerson' &amp;&amp;  -->
+                <!-- an employee's private contacts are left out for a user who does no HR work (template/party/PartyPrivacy.js) -->
+                <set field="leftOutPurposeIds" from="ec.resource.script('component://mr-marble/template/party/PartyPrivacy.js').leftOut(partyId)"/>
                 <entity-find entity-name="mantle.party.contact.PartyContactMechInfo" list="primaryEmailList">
                     <date-filter/><econdition field-name="partyId"/>
                     <econdition field-name="contactMechPurposeId" value="EmailPrimary"/>
+                    <econdition field-name="contactMechPurposeId" operator="not-in" from="leftOutPurposeIds" ignore="!leftOutPurposeIds.length"/>
                     <order-by field-name="-fromDate"/>
                 </entity-find>
                 <set field="emailAddress" from="primaryEmailList?.first?.infoString"/>
@@ -381,7 +386,11 @@ along with this software (see the LICENSE.md file). If not, see
                 </container>
             </widgets></section>
 
-            <section name="EditPartySection" condition="party?.partyTypeEnumId == 'PtyOrganization'"><widgets>
+            <section name="EditPartySection" condition="party?.partyTypeEnumId == 'PtyOrganization'"><actions>
+                <set field="birthDateLeftOut" from="party?.partyTypeEnumId != 'PtyOrganization' &amp;&amp; ec.resource.script('component://mr-marble/template/party/PartyPrivacy.js').limits(partyId)"/>
+                <entity-find-one entity-name="mantle.party.Person" value-field="person" auto-field-map="false"><field-map field-name="partyId"/>
+                    <select-field field-name="partyId,birthDate"/></entity-find-one>
+            </actions><widgets>
                 <!-- hemp: mr-marble:outline/PartyRecord#eypkx -->
                 <form-single name="EditOrganizationForm" map="party" transition="updateParty">
                     <field name="partyId"><default-field><hidden/></default-field></field>
@@ -421,7 +430,9 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="firstName"><default-field><text-line size="30"/></default-field></field>
                     <field name="middleName"><default-field><text-line size="20"/></default-field></field>
                     <field name="lastName"><default-field><text-line size="30"/></default-field></field>
-                    <field name="birthDate"><default-field><date-time type="date"/></default-field></field>
+                    <!-- an employee's is left out for a user who does no HR work (template/party/PartyPrivacy.js), so an update keeps it -->
+                    <field name="birthDate" from="person?.birthDate"><conditional-field condition="!birthDateLeftOut"><date-time type="date"/></conditional-field>
+                        <default-field><ignored/></default-field></field>
                     <field name="externalId"><default-field><text-line size="20"/></default-field></field>
 
                     <field name="disabled"><default-field title="Hidden"><drop-down>
