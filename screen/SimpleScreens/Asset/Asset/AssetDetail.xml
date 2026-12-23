@@ -115,6 +115,10 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <service-call name="mantle.product.AssetServices.get#AssetDisplayInfo" in-map="context" out-map="context"/>
         <set field="isStock" from="['AstTpInventory', 'AstTpSupplies'].includes(asset.assetTypeEnumId)"/>
+        <!-- only a production run has a page; stock is made by a conversion's or a kit's work too -->
+        <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="acquireWork" auto-field-map="false">
+            <field-map field-name="workEffortId" from="asset.acquireWorkEffortId"/></entity-find-one>
+        <set field="fromRun" from="acquireWork?.purposeEnumId == 'WepProductionRun'"/>
         <set field="operationKey" from="ec.user.randomString(24)"/>
         <set field="expectedLastUpdatedStamp" from="asset.lastUpdatedStamp"/>
         <set field="canPostedEdit" from="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
@@ -313,9 +317,9 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="acquireShipmentId"><conditional-field title="From Shipment" condition="acquireShipmentId">
                 <link url="shipmentDetail" text="${asset.acquireShipmentId}" link-type="anchor" parameter-map="{shipmentId:asset.acquireShipmentId}"/>
             </conditional-field></field>
-            <field name="acquireWorkEffortId"><conditional-field title="From Run" condition="acquireWorkEffortId">
+            <field name="acquireWorkEffortId"><conditional-field title="From Run" condition="fromRun">
                 <link url="productionRun" text="${asset.acquireWorkEffortId}" link-type="anchor" parameter-map="{workEffortId:asset.acquireWorkEffortId}"/>
-            </conditional-field></field>
+            </conditional-field><conditional-field title="From Work" condition="acquireWorkEffortId"><display/></conditional-field></field>
             <field name="receivedDate"><default-field title="Received"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
             <field name="acquiredDate"><default-field title="Acquired"><display format="yyyy-MM-dd"/></default-field></field>
             <field name="manufacturedDate"><default-field title="Manufactured"><display format="yyyy-MM-dd"/></default-field></field>
