@@ -241,3 +241,9 @@ Mantle's older order, shipment, invoice and payment services ask the caller's pe
   Full groups have, and Make the last.
 - Payment and Shipping Gateway pages start and name a gateway with `ADMIN_CONNECTION_MANAGE`, which no Marble group has; `ADMIN`
   does. Everyone else reads them.
+
+## A task's project is one the user works on (Dec 23, 2026)
+
+The project lists of a new task, of Edit Task and of Find Task's Move to Project name the open projects the user is on the
+team of or manages, as Mantle now asks when a task moves (mr-mantle `docs/Upgrading.md`). Someone who moves tasks between
+projects joins both teams.

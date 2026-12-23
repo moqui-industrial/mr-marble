@@ -291,7 +291,7 @@ along with this software (see the LICENSE.md file). If not, see
                     .map(row => [row.firstName, row.lastName, row.organizationName].filter(Boolean).join(' ')).join(', ')
             assignedToMe = Array.from(weapdList).some(row => row.roleTypeId === 'Assignee' && row.partyId === ec.user.userAccount?.partyId)
             taskBand = work.band(task, ec.l10n.localize(currentStatus?.description ?? task.statusId), project, assigneeNames)
-            moveProjectList = canUpdate ? work.projectList().filter(row => row.workEffortId !== task.rootWorkEffortId) : []
+            moveProjectList = canUpdate ? work.taskProjectList().filter(row => row.workEffortId !== task.rootWorkEffortId) : []
             const heldLabels = taskLabelRows.map(row => row.workEffortCategoryId)
             taskLabelOptions = canUpdate ? ec.resource.script('component://mr-marble/template/work/TaskLabels.js').offered(workEffortId)
                 .filter(row => !heldLabels.includes(row.workEffortCategoryId)) : []
@@ -576,7 +576,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <set field="rootWorkEffortId" from="task.rootWorkEffortId"/>
                             <set field="milestoneWorkEffortId" from="milestone?.workEffortId"/>
                             <set field="parentWorkEffortId" from="workEffortId"/>
-                            <set field="myProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectList()"/>
+                            <set field="taskProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').taskProjectList()"/>
                         </actions>
                         <widgets>
                             <container-dialog id="NewChildTaskContainer" button-text="New Child Task">

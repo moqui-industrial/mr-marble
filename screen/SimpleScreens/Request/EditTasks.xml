@@ -74,8 +74,9 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find entity-name="mantle.request.RequestWorkEffortDetail" list="rwedList">
             <econdition field-name="requestId"/>
         </entity-find>
-        <!-- the projects the user sees (get#VisibleProjectInfo) -->
+        <!-- the projects the user sees (get#VisibleProjectInfo), and those they may make a task in -->
         <set field="myProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectList()"/>
+        <set field="taskProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').taskProjectList()"/>
     </actions>
     <widgets>
         <context record-entity="mantle.request.Request" record-id="${requestId}" title="Request ${requestId}${request?.requestName ? ': ' + request.requestName : ''}"/>
@@ -104,7 +105,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="requestId"><default-field><hidden/></default-field></field>
 
                 <field name="rootWorkEffortId"><default-field title="Project">
-                    <drop-down><list-options list="myProjectList" key="${workEffortId}" text="${workEffortId}: ${workEffortName}"/></drop-down>
+                    <drop-down><list-options list="taskProjectList" key="${workEffortId}" text="${workEffortId}: ${workEffortName}"/></drop-down>
                 </default-field></field>
                 <field name="milestoneWorkEffortId"><default-field title="Milestone">
                     <drop-down allow-empty="true">
