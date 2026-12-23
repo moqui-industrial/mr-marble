@@ -286,7 +286,7 @@ feature("a party's duplicates show an identification match masked and none by SS
 })
 
 // an organization's parent (PrtOrgRollup), which printers, ledgers and party reach read as one family, is set only through
-// Mantle's store#OrganizationParent, never written as a plain relationship (template/party/PartyRelationships.js; SEC-BAP-103
+// Mantle's store#OrganizationParent, never written as a plain relationship (mantle/party/Relationships.js; SEC-BAP-103
 // review); another relationship is written as before
 feature("Edit Party sets no organization's parent outside Admin's organization rules; another relationship is made as before (SEC-BAP-103)", {
     when() {
