@@ -274,3 +274,22 @@ Mantle's older order, shipment, invoice and payment services ask the caller's pe
 
 Nothing to load. My Account's Change Password offers "Also end my keys, app passwords, connected AI clients and mesh
 radios" ticked: whoever wants to keep them unticks it.
+
+## A task's project is one the user works on (Dec 23, 2026)
+
+The project lists of a new task, of Edit Task and of Find Task's Move to Project name the open projects the user is on the
+team of or manages, as Mantle now asks when a task moves (mr-mantle `docs/Upgrading.md`). Someone who moves tasks between
+projects joins both teams.
+
+## A record page opens only for a record its user finds (Dec 23, 2026)
+
+A page of one record (an invoice, a payment, a financial account, an order, a product and so on), with its tabs, dialogs and
+transitions, now answers "not found" as a whole when the user's organization filters leave the record out. Before, some of
+these pages left out the record's header and still listed parts of it, such as a financial account's transactions. The areas
+and their find screens are in `template/party/RecordScope.js` (`recordPages`): a component that adds a page below one of these
+areas whose parameter is only a find field adds its name there. Nobody loses a page of a record they can find.
+
+## A project's managers label its tasks as its owner does (Dec 23, 2026)
+
+Task Summary's Labels offers one who manages the task's project the labels of the project's owner, and makes a new one for
+that owner, whichever organization it is (mr-mantle `docs/Upgrading.md`). For anyone else it is as before.

@@ -92,7 +92,9 @@ along with this software (see the LICENSE.md file). If not, see
 
         <if condition="paymentMethodId">
             <entity-find-one entity-name="mantle.account.method.PaymentMethodAndType" value-field="paymentMethod"/>
-            <entity-find-one entity-name="mantle.account.method.BankAccount" value-field="bankAccount"/>
+            <!-- the account's own number only of a payment method the user finds -->
+            <if condition="paymentMethod">
+                <entity-find-one entity-name="mantle.account.method.BankAccount" value-field="bankAccount"/></if>
             <set field="lastCheckNumber" from="bankAccount?.lastCheckNumber"/>
             <!-- set a placeholder Map to be used in the loop (since row-actions are in a sub-context) -->
             <set field="phMap" from="{lastCheckNumber:lastCheckNumber}"/>

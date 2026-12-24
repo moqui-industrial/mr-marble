@@ -52,16 +52,17 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
     <!-- labels and the repeat rule (MR-Upgrade §6.12 C): add#TaskLabel (a label of the task's organization, or a new one made
-        there by create#Label) and remove#TaskLabel, set#TaskRecurrence (a frequency and interval, from the due date or from
-        completion; no frequency stops it); Mantle's services check the label, the rule and the user's right to change the task
+        there by create#Label, of the project's owner for one who manages the project) and remove#TaskLabel, set#TaskRecurrence
+        (a frequency and interval, from the due date or from completion; no frequency stops it); Mantle's services check the label, the rule and the user's right to change the task
         (WorkAccess.js requireChange, get#TaskAccess); a label made for a refused task goes back with the refusal -->
     <transition name="addLabel">
         <actions><script><![CDATA[
             let labelId = workEffortCategoryId || null
             const name = String(newLabelName || '').trim()
             if (!labelId && name) {
-                const owner = ec.resource.script('component://mr-marble/template/work/TaskLabels.js').ownerOf(workEffortId)
-                labelId = ec.service.sync().name('mantle.work.TaskServices.create#Label').parameters({description: name, ownerPartyId: owner}).call()?.workEffortCategoryId
+                const {ownerOf, projectOf} = ec.resource.script('component://mr-marble/template/work/TaskLabels.js')
+                labelId = ec.service.sync().name('mantle.work.TaskServices.create#Label').parameters({description: name,
+                    ownerPartyId: ownerOf(workEffortId), rootWorkEffortId: projectOf(workEffortId)}).call()?.workEffortCategoryId
                 if (ec.message.hasError()) return
             }
             if (!labelId) { ec.message.addError(ec.l10n.localize('Choose a label or name a new one')); return }
@@ -291,7 +292,7 @@ along with this software (see the LICENSE.md file). If not, see
                     .map(row => [row.firstName, row.lastName, row.organizationName].filter(Boolean).join(' ')).join(', ')
             assignedToMe = Array.from(weapdList).some(row => row.roleTypeId === 'Assignee' && row.partyId === ec.user.userAccount?.partyId)
             taskBand = work.band(task, ec.l10n.localize(currentStatus?.description ?? task.statusId), project, assigneeNames)
-            moveProjectList = canUpdate ? work.projectList().filter(row => row.workEffortId !== task.rootWorkEffortId) : []
+            moveProjectList = canUpdate ? work.taskProjectList().filter(row => row.workEffortId !== task.rootWorkEffortId) : []
             const heldLabels = taskLabelRows.map(row => row.workEffortCategoryId)
             taskLabelOptions = canUpdate ? ec.resource.script('component://mr-marble/template/work/TaskLabels.js').offered(workEffortId)
                 .filter(row => !heldLabels.includes(row.workEffortCategoryId)) : []
@@ -574,7 +575,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <set field="rootWorkEffortId" from="task.rootWorkEffortId"/>
                             <set field="milestoneWorkEffortId" from="milestone?.workEffortId"/>
                             <set field="parentWorkEffortId" from="workEffortId"/>
-                            <set field="myProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').projectList()"/>
+                            <set field="taskProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').taskProjectList()"/>
                         </actions>
                         <widgets>
                             <container-dialog id="NewChildTaskContainer" button-text="New Child Task">
