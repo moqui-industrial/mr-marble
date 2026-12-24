@@ -141,8 +141,9 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the cost Mantle's receipt takes when none is given (the order item's, else the newest stock's) is shown to who reads
             product costs; another receives without a cost. A cost is given only by who reads the accounting
             (StockScope.requireCostRead) -->
-        <set field="costShown" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').productCosts()"/>
-        <set field="costEntered" from="ec.user.hasPermission('ACCOUNTING_VIEW')"/>
+        <set field="areaAccess" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js')"/>
+        <set field="costShown" from="areaAccess.productCosts()"/>
+        <set field="costEntered" from="areaAccess.givesCosts()"/>
         <!-- try to get the default acquireCost from order items -->
         <set field="orderShipmentItemSourceList" from="shipmentItemSourceList.filter(it => it.orderId &amp;&amp; it.orderItemSeqId)"/>
         <iterate list="orderShipmentItemSourceList" entry="shipmentItemSource">
