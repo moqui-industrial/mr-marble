@@ -19,12 +19,12 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="workEffortId" required="true"/>
 
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
-    <transition name="findAsset"><default-response url="//${appRoot}/Asset/Asset/FindAsset"/></transition>
-    <transition name="assetDetail"><default-response url="//${appRoot}/Asset/Asset/AssetDetail"/></transition>
-    <transition name="containerDetail"><default-response url="//${appRoot}/Asset/Container/ContainerDetail"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="findAsset" method="get"><default-response url="//${appRoot}/Asset/Asset/FindAsset"/></transition>
+    <transition name="assetDetail" method="get"><default-response url="//${appRoot}/Asset/Asset/AssetDetail"/></transition>
+    <transition name="containerDetail" method="get"><default-response url="//${appRoot}/Asset/Container/ContainerDetail"/></transition>
 
-    <transition name="issueAssetToWorkEffort"><actions>
+    <transition name="issueAssetToWorkEffort" method="post"><actions>
             <!-- a production order (made from a released BOM) changes only through Mantle's production services, on Edit Run -->
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
             <if condition="ec.resource.script('component://mr-marble/template/work/RunKind.js').productionOrder(guardRun?.workEffortId)"><return error="true"
@@ -33,7 +33,7 @@ along with this software (see the LICENSE.md file). If not, see
                     in-map="{workEffortId:workEffortId, assetId:assetId, quantity:quantity, noConsumeProduct:noConsumeProduct,
                         noOriginFacility:noOriginFacility}"/></actions>
         <default-response url="."/></transition>
-    <transition name="receiveAsset"><actions>
+    <transition name="receiveAsset" method="post"><actions>
             <!-- a production order (made from a released BOM) changes only through Mantle's production services, on Edit Run -->
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardRun"/>
             <if condition="ec.resource.script('component://mr-marble/template/work/RunKind.js').productionOrder(guardRun?.workEffortId)"><return error="true"

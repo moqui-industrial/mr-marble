@@ -30,7 +30,7 @@ along with this software (see the LICENSE.md file). If not, see
 <!-- hemp: mr-marble:outline/ReceiveShipment -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
     <!-- hemp: mr-marble:outline/ReceiveShipment#elko5 -->
-    <transition name="receiveLine">
+    <transition name="receiveLine" method="post">
         <actions>
             <!-- the product as scanned or typed: its id, pseudo id or another identifier of a product on the receipt -->
             <service-call name="mantle.product.ProductServices.find#ProductByIdValue" out-map="scanned"
@@ -75,7 +75,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
         <error-response url="."/>
     </transition>
-    <transition name="receiveAll">
+    <transition name="receiveAll" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.receive#ExpectedShipment" out-map="receivedAll"
                     in-map="{operationKey:operationKey, shipmentId:shipmentId, confirmed:true}"/>
@@ -86,7 +86,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
     <!-- hemp: mr-marble:outline/ReceiveShipment#etdgv -->
-    <transition name="finishReceipt">
+    <transition name="finishReceipt" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.close#ReceiptRemainder" out-map="closed"
                     in-map="{operationKey:operationKey, shipmentId:shipmentId, choice:choice, reason:reason}"/>
@@ -99,7 +99,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
         <error-response url="."/>
     </transition>
-    <transition name="draftBill">
+    <transition name="draftBill" method="post">
         <actions>
             <!-- the receipt's purchase order part: a purchase receipt is one part's (ensure#PurchaseReceipt) -->
             <entity-find entity-name="mantle.shipment.ShipmentItemSource" list="billSources" limit="1">

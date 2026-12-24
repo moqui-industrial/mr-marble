@@ -17,18 +17,18 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Find Shipments" default-menu-include="false">
 
     <!-- the forms' fields only; Mantle checks the permission, the facility and the parties -->
-    <transition name="createShipment"><service-call name="mantle.shipment.ShipmentServices.create#Shipment"
+    <transition name="createShipment" method="post"><service-call name="mantle.shipment.ShipmentServices.create#Shipment"
             in-map="{shipmentTypeEnumId:shipmentTypeEnumId, originFacilityId:originFacilityId || null, destinationFacilityId:destinationFacilityId || null,
                 fromPartyId:fromPartyId || null, toPartyId:toPartyId || null, estimatedReadyDate:estimatedReadyDate || null,
                 estimatedArrivalDate:estimatedArrivalDate || null}"/>
         <default-response url="../ShipmentDetail"/></transition>
-    <transition name="shipmentDetail"><default-response url="../ShipmentDetail"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="../ShipmentDetail"/></transition>
     <!-- New Transfer (MR-Upgrade §6.8 C, plan/impl-r3-stock.md): WarehouseTaskServices.create#Transfer, a transfer between two
         facilities of one owner with up to three lines (STOCK_MOVE, the user's facilities; not to the same facility, not a
         product that is not stocked, a quantity above zero), its operation key the dialog's render; then the transfer's
         Shipment Detail, where its lines are sent, shipped and received -->
     <!-- hemp: mr-marble:outline/FindShipments#eii4h -->
-    <transition name="createTransfer">
+    <transition name="createTransfer" method="post">
         <actions>
             <set field="transferLines" from="[[productId1, quantity1], [productId2, quantity2], [productId3, quantity3]]
                     .filter(row =&gt; row[0]).map(row =&gt; ({productId: row[0], quantity: row[1]}))"/>
@@ -43,15 +43,15 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
     <!-- Stock's purchase orders to receive, a queue of its own list (template/shipment/ShipmentQueues.js receiveFind) -->
-    <transition name="purchasesToReceive"><default-response url="../PurchasesToReceive"/></transition>
-    <transition name="packShipmentScreen"><default-response url="//${appRoot}/Shipping/PackShipment"/></transition>
-    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
-    <transition name="picklistDetail"><default-response url="//${appRoot}/Shipping/Picklist/PicklistDetail"/></transition>
+    <transition name="purchasesToReceive" method="get"><default-response url="../PurchasesToReceive"/></transition>
+    <transition name="packShipmentScreen" method="get"><default-response url="//${appRoot}/Shipping/PackShipment"/></transition>
+    <transition name="orderDetail" method="get"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition name="picklistDetail" method="get"><default-response url="//${appRoot}/Shipping/Picklist/PicklistDetail"/></transition>
 
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="editSupplier"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
-    <transition name="editCustomer"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editSupplier" method="get"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
+    <transition name="editCustomer" method="get"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
 
     <!-- The selected shipments (row-selection, MR-Upgrade §5.3): each on its own, in a transaction of its own, with a message
         for each. An action starts only from the statuses Shipment Detail offers it from, for the kinds of shipment it offers it
@@ -64,7 +64,7 @@ along with this software (see the LICENSE.md file). If not, see
         return is received on its record. Pack is left to the record: Shipment Detail offers it only once items are
         packed, and reduces the others to what was packed. -->
     <!-- hemp: mr-marble:outline/FindShipments#epfcf -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedShipmentIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')

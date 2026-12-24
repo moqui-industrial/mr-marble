@@ -30,7 +30,7 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="productBomId" required="true"/>
 
     <!-- store#Bom and store#BomItem read a field given as empty as cleared: only the fields the form gave are sent -->
-    <transition name="storeBom">
+    <transition name="storeBom" method="post">
         <actions>
             <set field="given" from="Object.fromEntries(['productBomId', 'bomName', 'baseQuantity', 'quantityUomId', 'isPhantom',
                     'leadTimeDays', 'prepareDays', 'expectedRevision', 'changeReason'].filter(name =&gt; context[name] != null &amp;&amp;
@@ -39,13 +39,13 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="acknowledgeImport">
+    <transition name="acknowledgeImport" method="post">
         <service-call name="mantle.product.BomServices.store#Bom"
                 in-map="{productBomId:productBomId, expectedRevision:expectedRevision, acknowledgeImportIssues:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
     <!-- hemp: mr-marble:outline/BillsOfMaterials#ehdm2 -->
-    <transition name="storeItem">
+    <transition name="storeItem" method="post">
         <actions>
             <set field="given" from="Object.fromEntries(['productBomId', 'bomItemId', 'productId', 'quantity', 'quantityUomId',
                     'roleEnumId', 'scrapFactor', 'sequenceNum', 'removeOnRelease', 'expectedRevision', 'changeReason']
@@ -55,12 +55,12 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/><error-response url="."/>
     </transition>
     <!-- hemp: mr-marble:outline/BillsOfMaterials#e0r8k -->
-    <transition name="releaseBom">
+    <transition name="releaseBom" method="post">
         <service-call name="mantle.product.BomServices.release#BomDraft"
                 in-map="{productBomId:productBomId, expectedRevision:expectedRevision, changeReason:changeReason, fromDate:fromDate || null}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
     <transition-include name="createProductionOrder" location="component://mr-marble/template/work/ProductionOrder.xml"/>
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
 

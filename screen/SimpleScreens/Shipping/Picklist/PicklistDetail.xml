@@ -19,65 +19,65 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="workEffortId" from="workEffortId || workEffortId_0" required="true"/>
     <parameter name="workEffortId_0"/>
 
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
-    <transition name="packShipment"><default-response url="//${appRoot}/Shipping/PackShipment"/></transition>
-    <transition name="equipmentDetail"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
-    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
-    <transition name="editCustomer"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="packShipment" method="get"><default-response url="//${appRoot}/Shipping/PackShipment"/></transition>
+    <transition name="equipmentDetail" method="get"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
+    <transition name="orderDetail" method="get"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition name="editCustomer" method="get"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
 
-    <transition name="addShipment"><default-response url="../AddShipment"/></transition>
+    <transition name="addShipment" method="get"><default-response url="../AddShipment"/></transition>
     <!-- the load's shipments, header and people through ShipmentWorkServices' guarded load services (SHIPMENT_LOAD_EDIT, the
         load's facility of the user's organizations, an open load): edit#ShipmentLoadMember (remove a shipment nothing of which
         is picked; a staging bin), store#ShipmentLoad (name, dates, description), store#ShipmentLoadAssignment (a picker or
         equipment, and its end). The status links stay on Mantle's update#WorkEffort, guarded by its
         check#ShipmentLoadStatusChange rule. -->
-    <transition name="removeShipment">
+    <transition name="removeShipment" method="post">
         <parameter name="shipmentId"/>
         <service-call name="mantle.work.ShipmentWorkServices.edit#ShipmentLoadMember"
                 in-map="{workEffortId:workEffortId, shipmentId:shipmentId, memberAction:'remove'}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
 
-    <transition name="completeShipmentLoadShip"><condition><expression>ec.resource.script('component://mr-marble/template/shipment/Picklists.js').mayEdit(workEffortId)</expression></condition>
+    <transition name="completeShipmentLoadShip" method="post"><condition><expression>ec.resource.script('component://mr-marble/template/shipment/Picklists.js').mayEdit(workEffortId)</expression></condition>
         <service-call name="mantle.work.ShipmentWorkServices.complete#ShipmentLoadShip"/>
         <default-response url="."/></transition>
-    <transition name="closeShipmentLoadShip"><condition><expression>ec.resource.script('component://mr-marble/template/shipment/Picklists.js').mayEdit(workEffortId)</expression></condition>
+    <transition name="closeShipmentLoadShip" method="post"><condition><expression>ec.resource.script('component://mr-marble/template/shipment/Picklists.js').mayEdit(workEffortId)</expression></condition>
         <service-call name="mantle.work.ShipmentWorkServices.close#ShipmentLoadShip"/>
         <default-response url="."/></transition>
-    <transition name="setStatusFromShipments"><condition><expression>ec.resource.script('component://mr-marble/template/shipment/Picklists.js').mayEdit(workEffortId)</expression></condition>
+    <transition name="setStatusFromShipments" method="post"><condition><expression>ec.resource.script('component://mr-marble/template/shipment/Picklists.js').mayEdit(workEffortId)</expression></condition>
         <service-call name="mantle.work.ShipmentWorkServices.set#ShipmentLoadStatusFromShipments"/>
         <default-response url="."/></transition>
 
-    <transition name="updateShipmentLoad"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoad"
+    <transition name="updateShipmentLoad" method="post"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoad"
             in-map="{workEffortId:workEffortId, workEffortName:workEffortName, estimatedStartDate:estimatedStartDate,
                 estimatedCompletionDate:estimatedCompletionDate, description:description}"/>
         <default-response url="."/><error-response url="."/></transition>
     <!-- the status through Mantle (change#ShipmentLoadStatus: SHIPMENT_LOAD_EDIT, the facility scope, the status flow, the
         page's lastUpdatedStamp) -->
     <!-- hemp: mr-marble:outline/Picklists#efsm6 -->
-    <transition name="changeLoadStatus"><service-call name="mantle.work.ShipmentWorkServices.change#ShipmentLoadStatus"
+    <transition name="changeLoadStatus" method="post"><service-call name="mantle.work.ShipmentWorkServices.change#ShipmentLoadStatus"
             in-map="{workEffortId:workEffortId, statusId:statusId, lastUpdatedStamp:lastUpdatedStamp}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateShipment"><service-call name="mantle.work.ShipmentWorkServices.edit#ShipmentLoadMember"/>
+    <transition name="updateShipment" method="post"><service-call name="mantle.work.ShipmentWorkServices.edit#ShipmentLoadMember"/>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="addAssetAssign"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
+    <transition name="addAssetAssign" method="post"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
             in-map="{workEffortId:workEffortId, assignmentKind:'equipment', assetId:assetId}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="removeAssetAssign"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
+    <transition name="removeAssetAssign" method="post"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
             in-map="{workEffortId:workEffortId, assignmentKind:'equipment', assetId:assetId, workEffortAssetAssignId:workEffortAssetAssignId, endAssignment:'Y'}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateAssetAssign"><actions>
+    <transition name="updateAssetAssign" method="post"><actions>
         <if condition="!workEffortAssetAssignId"><return error="true" message="Choose the current equipment assignment"/></if>
         <service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
             in-map="{workEffortId:workEffortId, assignmentKind:'equipment', assetId:assetId, workEffortAssetAssignId:workEffortAssetAssignId, comments:comments ?? ''}"/></actions>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="addAssignment"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
+    <transition name="addAssignment" method="post"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
             in-map="{workEffortId:workEffortId, assignmentKind:'party', partyId:partyId, roleTypeId:roleTypeId || 'Worker'}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="removeAssignment"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
+    <transition name="removeAssignment" method="post"><service-call name="mantle.work.ShipmentWorkServices.store#ShipmentLoadAssignment"
             in-map="{workEffortId:workEffortId, assignmentKind:'party', partyId:partyId, roleTypeId:roleTypeId, workEffortPartyId:workEffortPartyId,
                 endAssignment:'Y'}"/>
         <default-response url="."/><error-response url="."/></transition>
@@ -86,13 +86,13 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <transition-include name="getAssetList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
-    <transition name="Picklist.pdf">
+    <transition name="Picklist.pdf" method="get">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Shipping/Picklist/ShipmentLoadPick" url-type="plain">
             <parameter name="renderMode" value="xsl-fo"/><parameter name="pageNoLimit" value="true"/>
             <parameter name="workEffortId"/><parameter name="filename" value="Picklist-${workEffortId}.pdf"/>
         </default-response>
     </transition>
-    <transition name="PicklistAndPackSheets.pdf">
+    <transition name="PicklistAndPackSheets.pdf" method="get">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Shipping/Picklist/ShipmentLoadPickAndPack" url-type="plain">
             <parameter name="renderMode" value="xsl-fo"/><parameter name="pageNoLimit" value="true"/>
             <parameter name="workEffortId"/><parameter name="filename" value="PicklistAndPackSheets-${workEffortId}.pdf"/>

@@ -19,7 +19,7 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="parentFacilityId"/>
 
     <!-- the form's fields only; Mantle checks PRODUCTION_PLAN and the facility -->
-    <transition name="createProductionRun"><service-call name="mantle.work.ManufacturingServices.create#ProductionRun"
+    <transition name="createProductionRun" method="post"><service-call name="mantle.work.ManufacturingServices.create#ProductionRun"
             in-map="{workEffortName:workEffortName || null, facilityId:facilityId, estimatedStartDate:estimatedStartDate || null,
                 estimatedWorkDuration:estimatedWorkDuration || null, produceProductId:produceProductId || null,
                 produceEstimatedQuantity:produceEstimatedQuantity || null}"/>
@@ -27,7 +27,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- New Run from a released BOM: template/work/ProductionOrder.xml -->
     <transition-include name="createProductionOrder" location="component://mr-marble/template/work/ProductionOrder.xml"/>
     <transition-include name="getReleasedBoms" location="component://mr-marble/template/work/ProductionOrder.xml"/>
-    <transition name="runDetail"><default-response url="../EditRun"/></transition>
+    <transition name="runDetail" method="get"><default-response url="../EditRun"/></transition>
 
     <!-- The selected runs (row-selection, MR-Upgrade §5.3): a work order (get#RunKind: a BOM or run lines, D6) through Mantle's
         batch#ProductionAction, each run in a transaction of its own through transition#ProductionOrder at its current
@@ -36,7 +36,7 @@ along with this software (see the LICENSE.md file). If not, see
         run is refused here: its status is changed on its own page. Each run is found as the user first. One operation key a
         render, so a double submit answers the first batch. -->
     <!-- hemp: mr-marble:outline/ProductionOrders#enfld -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedRunIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <parameter name="operationKey"/><parameter name="reason"/>
         <actions><script><![CDATA[
@@ -86,8 +86,8 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
 
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
 
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
