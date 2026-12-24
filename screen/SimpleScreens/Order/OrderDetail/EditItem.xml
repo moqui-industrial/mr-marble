@@ -49,6 +49,8 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the line's edits only for a holder of the edit permission of the order's direction (OrderScreens.partAccess), a quote's
             for a holder of SALES_QUOTE_EDIT (store#QuoteLine checks the rest) -->
         <set field="itemKind" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').kindOf(orderHeader, orderPart)"/>
+        <!-- an approved order's line is changed by a proposed change (OrderScreens.approvedOrder) -->
+        <if condition="!itemKind.quote"><set field="partEditable" from="partEditable &amp;&amp; !ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approvedOrder(orderId, [orderPart]).text"/></if>
         <set field="mayEditLine" from="itemKind.quote ? ec.user.hasPermission('SALES_QUOTE_EDIT') : ec.resource.script('component://mr-marble/template/order/OrderScreens.js').partAccess(orderPart).edit"/>
     </actions>
     <widgets>

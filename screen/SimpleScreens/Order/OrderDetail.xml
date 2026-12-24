@@ -395,6 +395,11 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="orderEditable" from="orderEditable &amp;&amp; mayEdit"/>
         <!-- a quote's lines are keyed on its own edit (SALES_QUOTE_EDIT through get#Quote, quoteEditable), not on SALES_ORDER_EDIT -->
         <script>if (!orderBand.quote) for (const info of orderPartInfoList) if (!orderAccess.byPart[info.orderPart.orderPartSeqId]?.edit) info.partEditable = false</script>
+        <!-- what an approved order keeps, on hold too (OrderScreens.approvedOrder): no edit of its terms, address, facility or
+            lines and no Close of them, but Propose change, with the reason in one line under the header band -->
+        <set field="approvedOrder" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approvedOrder(orderId, orderBand.quote ? [] : orderPartList)"/>
+        <set field="orderEditable" from="orderEditable &amp;&amp; !approvedOrder.text"/>
+        <script>for (const info of orderPartInfoList) if (approvedOrder.byPart[info.orderPart.orderPartSeqId]?.terms) info.partEditable = false</script>
         <set field="releasableHoldList" from="mayAct &amp;&amp; !recurrence.row ? openHoldList.filter(hold => hold.canRelease) : []"/>
         <!-- round 2 tier B (plan/impl-r2-tierb.md): a quote's state and the verbs Mantle allows the user now (get#QuoteIssues);
             why an order or a quote waits, each approval rule with its approver and state (OrderScreens.approvalOf); the order's
@@ -477,6 +482,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <label text="${ackState?.text}" condition="ackState?.text" type="span" style="${ackState?.warning ? 'text-warning' : 'text-success'}"/>
                 <label text="Valid ${quoteInfo?.validFromText ?? ''} to ${quoteInfo?.validThruText ?? ''}${quoteInfo?.expired ? ' (expired)' : ''}${quoteCan.standingIssueId ? ' · sent as issue ' + quoteCan.standingIssueId : ''}"
                         condition="isQuote &amp;&amp; quoteInfo" type="span" style="${quoteInfo?.expired ? 'text-negative' : ''}"/>
+                <label text="${approvedOrder.text}" condition="mayEdit &amp;&amp; !recurrence.row &amp;&amp; approvedOrder.text &amp;&amp; orderHeader.statusId != 'OrderCompleted'" type="span"/>
             </container>
             <!-- the stages, and the moves Place, Approve and Send with their keys (orderStatusMoves); the other status actions
                 are the keyed buttons below -->
@@ -1042,7 +1048,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog>
                     </fail-widgets></section>
-                    <container-dialog id="AddPartPartyDialog" button-text="Add Party">
+                    <container-dialog id="AddPartPartyDialog" button-text="Add Party" condition="!approvedOrder.byPart[orderPart.orderPartSeqId]?.terms">
                         <!-- hemp: mr-marble:outline/OrderTerms#egdc1 -->
                         <form-single name="CreateOrderPartParty" transition="createOrderPartParty" map="orderPart">
                             <field name="orderId"><default-field><hidden/></default-field></field>
@@ -1075,7 +1081,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </widgets></section-iterate>
 
                     <container-dialog id="ClosePartDialog" button-text="Close Part" type="warning"
-                            condition="!recurrence.row &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)">
+                            condition="!recurrence.row &amp;&amp; !approvedOrder.byPart[orderPartInfo.orderPart.orderPartSeqId]?.closePart &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)">
                         <!-- show Facility, OrderItems with Item #, Quantity, Quantity Shipped, Quantity to Cancel -->
                         <section name="ClosePartInfo"><actions>
                             <set field="partProductItems" from="orderPartInfo.partNoParentOrderItemList?.filter(it => productItemTypes.includes(it.itemTypeEnumId))"/>
@@ -1174,6 +1180,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <link url="editParty" text="PartyNameTemplate" link-type="anchor" parameter-map="{partyId:partyId}"/></default-field></field>
                             <field name="remove"><default-field title="">
                                 <link url="deleteOrderPartParty" text="Remove" link-type="hidden-form-link"
+                                        condition="!approvedOrder.byPart[orderPartSeqId]?.terms || approvedOrder.roles.includes(roleTypeId)"
                                         parameter-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, partyId:partyId, roleTypeId:roleTypeId}"/>
                             </default-field></field>
                         </form-list>
@@ -1606,7 +1613,7 @@ along with this software (see the LICENSE.md file). If not, see
                             parameter-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
                     <link url="cancelOrderItem" text="Close" btn-type="warning" link-type="hidden-form"
                             confirmation="Really close item? Quantity will be reduced to quantity shipped and remaining quantity (${ec.l10n.format(itemQuantityNotShipped, null)}) will be cancelled."
-                            condition="partMayEdit &amp;&amp; isProductItemType &amp;&amp; !toDecimal(itemQuantityNotShipped ?? 0).isZero() &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)"
+                            condition="partMayEdit &amp;&amp; isProductItemType &amp;&amp; !approvedOrder.byPart[orderPartInfo.orderPart.orderPartSeqId]?.close &amp;&amp; !toDecimal(itemQuantityNotShipped ?? 0).isZero() &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)"
                             parameter-map="{orderItem:null}"/>
                     <link url="deleteItem" text="" btn-type="danger" icon="fa fa-trash" link-type="hidden-form"
                             condition="orderPartInfo.partEditable &amp;&amp; itemCanDelete &amp;&amp; (!isQuote || quoteEditable)" confirmation="Delete item ${orderItemSeqId}?"
@@ -1679,7 +1686,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </entity-find>
                 </actions><widgets>
                     <container-box id="OrderPromoCodesBox" initial="closed"><box-header title="Promo Codes (${orderPromoCodeDetailList?.length ?? 0})"/><box-toolbar>
-                        <container-dialog id="AddPromoCodeDialog" button-text="Add Promo Code" condition="mayEdit">
+                        <container-dialog id="AddPromoCodeDialog" button-text="Add Promo Code" condition="mayEdit &amp;&amp; !approvedOrder.text">
                             <!-- hemp: mr-marble:outline/OrderTerms#e3oq4 -->
                             <form-single name="AddPromoCode" transition="addOrderPromoCode">
                                 <field name="orderId"><default-field><hidden/></default-field></field>
@@ -1711,7 +1718,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="thruDate"><default-field title="Code Expires"><display/></default-field></field>
                             <field name="promoThruDate"><default-field title="Promo Expires"><display/></default-field></field>
                             <field name="promoThruDate"><default-field title="Promo Expires"><display/></default-field></field>
-                            <field name="removeButton"><conditional-field title="" condition="mayEdit"><submit icon="fa fa-trash"/></conditional-field>
+                            <field name="removeButton"><conditional-field title="" condition="mayEdit &amp;&amp; !approvedOrder.text"><submit icon="fa fa-trash"/></conditional-field>
                                 <default-field title=""><display text=" "/></default-field></field>
                         </form-list>
                     </box-body-nopad></container-box>

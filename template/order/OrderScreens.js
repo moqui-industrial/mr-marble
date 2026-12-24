@@ -99,6 +99,26 @@ function orderAccess(parts, orderHeader) {
     return {edit: all("edit"), approve: all("approve"), act: all("act"), byPart}
 }
 
+// What stays as it is on an approved order (Mantle's ApprovedOrders.js), so that the screens offer only what Mantle takes: by
+// part seq id, why its terms, ship-to, facility and lines do not change (terms), why its lines are not closed (close) and why it
+// is not closed as one part of several (closePart), each null when it may be; text is the first of the terms' reasons, for the
+// page. A sales order's changes are then proposed. roles are the roles of a part that change all the same.
+function approvedOrder(orderId, parts) {
+    const rules = ec.resource.script("component://mr-mantle/service/mantle/order/ApprovedOrders.js")
+    const byPart = {}
+    for (const {orderPartSeqId} of Array.from(parts || []))
+        byPart[orderPartSeqId] = {
+            terms: rules.refusalOf(orderId, orderPartSeqId)?.message || null,
+            close: rules.cancelRefusal(orderId, orderPartSeqId)?.message || null,
+            closePart: rules.partCancelRefusal(orderId, orderPartSeqId)?.message || null
+        }
+    const text =
+        Object.values(byPart)
+            .map(part => part.terms)
+            .find(Boolean) || null
+    return {byPart, text, roles: rules.ASSIGNMENT_ROLES}
+}
+
 // Whether the user may receive a purchase order part from Order Detail (Receive, the user's call of Dec 11, 2026,
 // plan/impl-d11-paths.md): Mantle's ensure#PurchaseReceipt takes STOCK_RECEIVE or PURCHASE_ORDER_EDIT, and Receive opens
 // Stock's Receive Purchase, so the user must also open the Shipment screens by their own grants (AreaAccess.area, as the home
@@ -785,6 +805,7 @@ function shipmentsOf(orderId) {
     band,
     partAccess,
     orderAccess,
+    approvedOrder,
     mayReceivePurchase,
     holdTypes,
     openHolds,
