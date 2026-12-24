@@ -45,10 +45,13 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the statuses that the user may move it to -->
         <service-call name="mantle.work.TaskServices.get#TaskStatusFlow" in-map="{workEffortId:task.workEffortId}" out-map="taskFlow"/>
         <set field="taskMoves" from="Array.from(taskFlow.transitionList || [])"/>
+        <!-- which fields its status flow requires in the status, and which keep their value there -->
+        <set field="fieldRuleText" from="task ? ec.resource.script('component://mr-mantle/service/mantle/work/WorkFieldRules.js').textsOf(task).join('; ') : ''"/>
         <entity-find-one entity-name="moqui.basic.StatusItem" value-field="currentStatus">
             <field-map field-name="statusId" from="task?.statusId"/></entity-find-one>
     </actions>
     <widgets>
+        <label type="p" text="${fieldRuleText}" condition="fieldRuleText"/>
         <!-- hemp: mr-marble:outline/Tasks#e8hbv -->
         <form-single name="EditTask" transition="updateTask" map="task">
             <field name="workEffortId"><default-field title="Task ID"><display/></default-field></field>
