@@ -25,6 +25,11 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <entity-find-one entity-name="mantle.product.asset.Asset" value-field="asset"/>
         <set field="productId" from="asset.productId"/>
+        <!-- the plans and meters of the found asset's own product, whichever organization has the product -->
+        <entity-find entity-name="mantle.product.maintenance.ProductMaintenanceDetail" list="modelPlanList" disable-authz="true">
+            <econdition field-name="productId"/><order-by field-name="description,maintTypeDescription"/></entity-find>
+        <entity-find entity-name="mantle.product.maintenance.ProductMeterAndUom" list="modelMeterList" disable-authz="true">
+            <econdition field-name="productId"/><order-by field-name="meterName"/></entity-find>
     </actions>
     <widgets>
         <label text="Scheduled Maintenance" type="h3"/>
@@ -42,9 +47,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="maintenanceDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
 
                     <field name="productMaintenanceId"><default-field title="Planned Maintenance"><drop-down>
-                        <entity-options key="${productMaintenanceId}" text="${description || maintTypeDescription || ''} - ${ec.l10n.format(intervalQuantity, null)} ${uomDescription || meterUomDescription || ''}">
-                            <entity-find entity-name="mantle.product.maintenance.ProductMaintenanceDetail">
-                                <econdition field-name="productId"/><order-by field-name="description,maintTypeDescription"/></entity-find></entity-options>
+                        <list-options list="modelPlanList" key="${productMaintenanceId}" text="${description || maintTypeDescription || ''} - ${ec.l10n.format(intervalQuantity, null)} ${uomDescription || meterUomDescription || ''}"/>
                     </drop-down></default-field></field>
 
                     <field name="intervalQuantity"><default-field><text-line size="10"/></default-field></field>
@@ -71,10 +74,8 @@ along with this software (see the LICENSE.md file). If not, see
                     </default-field></field>
 
                     <field name="intervalProductMeterId"><default-field title="Interval Meter">
-                        <drop-down allow-empty="true"><entity-options key="${productMeterId}" text="${meterName}${description ? ' - ' + description : ''}">
-                            <entity-find entity-name="mantle.product.maintenance.ProductMeterAndUom">
-                                <econdition field-name="productId"/><order-by field-name="meterName"/></entity-find>
-                        </entity-options></drop-down>
+                        <drop-down allow-empty="true"><list-options list="modelMeterList" key="${productMeterId}"
+                                text="${meterName}${description ? ' - ' + description : ''}"/></drop-down>
                     </default-field></field>
                     <field name="intervalUomId"><default-field title="or Interval UOM">
                         <drop-down allow-empty="true"><entity-options key="${uomId}" text="${description}">
@@ -98,11 +99,12 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- hemp: mr-marble:outline/Equipment#elw5b -->
         <form-list name="ProductMaintenanceList" list="productMaintenanceList" transition="createAssetMaintenance">
-            <entity-find entity-name="mantle.product.maintenance.ProductMaintenance" list="productMaintenanceList">
+            <entity-find entity-name="mantle.product.maintenance.ProductMaintenance" list="productMaintenanceList" disable-authz="true">
                 <econdition field-name="productId"/><order-by field-name="maintenanceTypeEnumId"/></entity-find>
             <row-actions>
                 <service-call name="mantle.product.EquipmentServices.get#AssetMaintenanceNeeded"
                               in-map="{assetId:assetId, productMaintenanceId:productMaintenanceId}" out-map="context"/>
+                <set field="intervalMeter" from="Array.from(modelMeterList).find(meter =&gt; meter.productMeterId === intervalProductMeterId)"/>
             </row-actions>
 
             <field name="assetId"><default-field><hidden/></default-field></field>
@@ -114,14 +116,14 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="description"><default-field><display/></default-field></field>
 
             <field name="intervalProductMeterId"><default-field title="Interval Meter">
-                <display-entity entity-name="mantle.product.maintenance.ProductMeter" text="${meterName}"/></default-field></field>
+                <display text="${intervalMeter?.meterName || ''}"/></default-field></field>
             <field name="schedIntervalQuantity" from="intervalQuantity"><default-field title="Interval"><display/></default-field></field>
             <field name="intervalUomId"><default-field title="Interval UOM">
                 <display-entity entity-name="moqui.basic.Uom"/></default-field></field>
 
             <field name="nextMaint"><default-field title="Last/Next:Diff">
                 <label text="${ec.l10n.format(lastMeterValue, null)}/${ec.l10n.format(nextMaintenanceInterval, null)}:${ec.l10n.format(remainingInterval, null)}"
-                       style="${remainingInterval &gt; 0 ? 'text-success' : 'text-danger'}"/>
+                       style="${toDecimal(remainingInterval ?? 0).compare(0) &gt; 0 ? 'text-success' : 'text-danger'}"/>
             </default-field></field>
 
             <field name="repeatCount"><default-field title="Repeat"><display/></default-field></field>
@@ -145,6 +147,10 @@ along with this software (see the LICENSE.md file). If not, see
                 <search-form-inputs default-order-by="-maintenanceDate"/>
                 <econdition field-name="assetId"/>
             </entity-find>
+            <row-actions>
+                <set field="plan" from="Array.from(modelPlanList).find(row =&gt; row.productMaintenanceId === productMaintenanceId)"/>
+                <set field="intervalMeter" from="Array.from(modelMeterList).find(meter =&gt; meter.productMeterId === intervalProductMeterId)"/>
+            </row-actions>
 
             <field name="maintenanceDate" print-width="10" print-width-type="characters"><header-field title="Maint Date" show-order-by="true"><date-period/></header-field>
                 <default-field><display format="yyyy-MM-dd"/></default-field>
@@ -166,12 +172,16 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display-entity entity-name="moqui.basic.Enumeration"/></default-field>
             </field>
 
-            <field name="productMaintenanceId"><default-field title="Planned Maintenance">
+            <field name="productMaintenanceId"><conditional-field condition="plan" title="Planned Maintenance">
+                <display text="${plan.description || plan.maintTypeDescription || ''} - ${ec.l10n.format(plan.intervalQuantity, null)} ${plan.uomDescription || plan.meterUomDescription || ''}"/>
+            </conditional-field><default-field title="Planned Maintenance">
                 <display-entity entity-name="mantle.product.maintenance.ProductMaintenanceDetail"
                         text="${description || maintTypeDescription || ''} - ${ec.l10n.format(intervalQuantity, null)} ${uomDescription || meterUomDescription || ''}"/>
             </default-field></field>
 
-            <field name="intervalProductMeterId"><default-field title="Interval Meter">
+            <field name="intervalProductMeterId"><conditional-field condition="intervalMeter" title="Interval Meter">
+                <display text="${intervalMeter.meterName} - ${intervalMeter.description || ''}"/>
+            </conditional-field><default-field title="Interval Meter">
                 <display-entity entity-name="mantle.product.maintenance.ProductMeterAndUom" text="${meterName} - ${description || ''}"/>
             </default-field></field>
             <field name="intervalQuantity"><header-field><range-find/></header-field><default-field><display/></default-field></field>

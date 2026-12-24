@@ -31,7 +31,7 @@ before a grant or a queue was added or changed, gets them only by loading the fi
 ```
 
 The first writes the groups' rows as the file has them again: their permissions (among the later ones `SHIPMENT_UNSHIP`,
-`COMMERCE_MERCHANDISE`, `SALES_TEAM_VIEW`; Money's Return screens, where it settles returns), their filter sets (`MARBLE_USER_ORG` with its asset filter) and their
+`COMMERCE_MERCHANDISE`, `SALES_TEAM_VIEW`; Money's Return screens, where it settles returns), their filter sets and their
 compact-density preferences; the other two the queues, their fields and the groups they are listed for. Redo an
 administrator's own changes to those groups and queues afterwards. Without them a Marble area user has no queues. The
 last file also corrects Find Financial Account's Negative queue, which found nothing before Dec 12, 2026.
@@ -220,11 +220,10 @@ The top products and customer classes are of the vendors chosen, as the order an
 ## What a Marble user may create: requests and posting operations (Dec 23, 2026)
 
 The filters of the Marble groups' grants now hold their users' writes as they hold their lists, as the conf's `write-filters`
-says. `MARBLE_USER_ORG_Request` and `MARBLE_USER_ORG_PostingOperation` say in the new field `EntityFilter.writeMap` which rows
-a user may create beside those they see. Both come with `ZmeMarbleErpSetupGroupsData.xml`, loaded as above: until then a
-user's new request or posting is refused, as `write-filters` is `refuse` by default (with `log` it is made, with a warning in
-the log). Load Mantle's own filters too (mr-mantle `docs/Upgrading.md`, Entity filters hold writes). What a person sees when a
-write is refused, the log's line and how to set it back are in mr-moqui `docs/Run-Deploy.md`, Upgrading.
+says. `MANTLE_USER_ORG_Request` and `MANTLE_USER_ORG_PostingOperation`, which Marble's set includes, say in the new field
+`EntityFilter.writeMap` which rows a user may create beside those they see. Load them as Mantle's `docs/Upgrading.md`, Entity
+filters hold writes, says: until then a user's new request or posting is refused, as `write-filters` is `refuse` by default. What a
+person sees when a write is refused, the log's line and how to set it back are in mr-moqui `docs/Run-Deploy.md`, Upgrading.
 
 ## Payroll's records are payroll's in Marble too (Dec 23, 2026)
 
@@ -242,13 +241,18 @@ A bank file that pays payroll is downloaded and sent with `PAYROLL_VIEW` beside 
 that it is there, without its entries and totals, and does not search or order the files by them. Match on Bank Lines
 leaves a line that only payroll's payment or entry matches for a reader of payroll's.
 
-## Filters that hold some records only (Dec 23, 2026)
+## Marble's organization filters are Mantle's (Dec 23, 2026)
 
-`MARBLE_USER_ORG_NoteWriter`, `MARBLE_USER_ORG_NoteOrder` and `MARBLE_USER_ORG_ContactBook` are marked as holding some of an
-entity's records only (`EntityFilter.someRecordsOnly`), so a report that lists messages or contacts is not taken as limited
-to the user's organizations because of them. The seed load brings the first; the other two come with
-`ZmeMarbleErpSetupGroupsData.xml`, loaded as above, and until then such a report is offered as before. Load Mantle's own
-filters too (mr-mantle `docs/Upgrading.md`, Organization filters).
+`MARBLE_USER_ORG` has no filters of its own any more: it includes `MANTLE_USER_ORG` (`EntityFilterSet.includeFilterSetId`), so a
+Marble user is held to their organizations as a user of MR BOSS is, also by the filters Mantle adds later. What a Marble user
+notices: Find Facility and the facility choices leave out the facilities of another internal organization; those of suppliers,
+customers and other third parties stay. With an organization chosen, lists of facilities and stock are that organization's.
+A user's own party, contact books, message labels and followed records are found by the same filters.
+
+On a database made before, load Mantle's filters (mr-mantle `docs/Upgrading.md`, Organization filters) and then
+`ZmeMarbleErpSetupGroupsData.xml`, as above. The set's rows of before stay in such a database and go on counting in place of
+Mantle's on the same entities; delete those the deployment did not write itself (Entity Data in the Tools app,
+`moqui.security.EntityFilter` with `entityFilterSetId` `MARBLE_USER_ORG`).
 
 ## Costs and amounts are for who may see them (Dec 23, 2026)
 
@@ -276,7 +280,8 @@ Edit Party and Edit Customer show the end date and Require Password Change of an
 Mantle's older order, shipment, invoice and payment services ask the caller's permission themselves (mr-mantle
 `docs/Upgrading.md`, its last section), so a group that opens a page without it is refused there:
 
-- Order Detail's Invoice needs `RECEIVABLE_EDIT` or `PAYABLE_EDIT`, which the Money and Full groups have and Sell and Buy do not.
+- Order Detail's Invoice needs `RECEIVABLE_EDIT` or `PAYABLE_EDIT`, which the Money and Full groups have and Sell and Buy do not. A
+  cancelled sale has none, and where the seller's approval setting is on a sale has it once it is approved.
 - A customer credit memo that names no invoice is finalized or applied with `INVOICE_APPROVE`, which the Money and Full groups
   have.
 - A request's Create Purchase Order needs `PURCHASE_ORDER_EDIT`, which the Work group does not have: its users do not see the
@@ -340,3 +345,9 @@ case stay with its people on these pages too.
 
 A comment on a request is offered for deletion only while it has no replies, as on a task; before, the page offered it and
 the deletion was refused.
+
+## A public site belongs to an organization (December 2026)
+
+Marble's organization filter finds a public site by its owner organization, by the rule of Mantle's set, which it includes
+(mr-mantle `docs/Upgrading.md`, A public site belongs to an organization, with the file to load,
+`data/15-seed-initial/OrganizationFilters.xml`). Marble has no rows of its own for it.

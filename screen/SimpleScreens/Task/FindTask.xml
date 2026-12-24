@@ -191,10 +191,12 @@ along with this software (see the LICENSE.md file). If not, see
         </script>
 
         <if condition="!queryString"><then>
-            <!-- pure DB query -->
+            <!-- pure DB query; at first every status but Closed and Cancelled -->
+            <set field="notClosedIds" from="Array.from(ec.entity.find('moqui.basic.StatusItem').condition('statusTypeId', 'WorkEffort').orderBy('sequenceNum').useCache(true).list(),
+                row => row.statusId).filter(id => !['WeClosed', 'WeCancelled'].includes(id)).join()"/>
             <entity-find entity-name="mantle.work.effort.PartyTaskSummary" list="taskList">
                 <search-form-inputs default-order-by="priority,workEffortId">
-                    <default-parameters statusId="WeInPlanning,WeApproved,WeInProgress,WeOnHold,WeComplete" statusId_op="in"/></search-form-inputs>
+                    <default-parameters statusId="${notClosedIds}" statusId_op="in"/></search-form-inputs>
                 <econdition field-name="workEffortTypeEnumId" value="WetTask"/>
                 <!-- assigned to me, unassigned, due, overdue (template/work/WorkQueues.js) -->
                 <econdition-object field="taskListCondition"/>
@@ -331,9 +333,13 @@ along with this software (see the LICENSE.md file). If not, see
                             </entity-options>
                         </drop-down>
                     </default-field></field>
-                    <field name="statusId" from="null"><default-field title="Status">
-                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                            <set field="statusTypeId" value="WorkEffort"/></widget-template-include>
+                    <field name="statusId" from="null"><default-field title="Status (empty: the first of its flow)">
+                        <drop-down allow-empty="true"><entity-options key="${statusId}" text="StatusItemNameTemplate">
+                            <entity-find entity-name="moqui.basic.StatusItem">
+                                <econdition field-name="statusTypeId" value="WorkEffort"/>
+                                <econdition field-name="statusId" operator="not-in" value="WeComplete,WeClosed,WeCancelled"/>
+                                <order-by field-name="sequenceNum"/></entity-find>
+                        </entity-options></drop-down>
                     </default-field></field>
                     <field name="estimatedCompletionDate">
                         <default-field title="Due Date"><date-time type="date" format="yyyy-MM-dd"/></default-field>
@@ -604,7 +610,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- D13: board (by status), calendar (by due date) and tree (by parent), a second view of the same find; the list
                 is what opens -->
             <view-board group-field="statusId" card-title-field="workEffortName" card-fields="workEffortId,assigned" badge-field="priority"
-                    sum-field="estimatedWorkTime" key-fields="workEffortId" transition="moveCard" all-rows="true"/>
+                    sum-field="estimatedWorkTime" key-fields="workEffortId" transition="moveCard" status-flow-id="_NA_" all-rows="true"/>
             <view-calendar start-field="estimatedCompletionDate" title-field="workEffortName" color-field="statusId" key-fields="workEffortId"
                     transition="moveDue" card-fields="workEffortId,assigned"/>
             <view-tree parent-field="parentWorkEffortId" key-fields="workEffortId" rollup-fields="estimatedWorkTime,actualWorkTime"

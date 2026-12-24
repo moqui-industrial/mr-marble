@@ -223,6 +223,25 @@ along with this software (see the LICENSE.md file). If not, see
                 in-map="{paymentId:paymentId, organizationPartyId:paymentOrganizationPartyId}" transaction="force-new" ignore-error="true"/>
         <set field="payCan" from="paymentAccess?.capabilities ?? {}"/>
         <set field="payApproval" from="paymentAccess?.paymentApproval ?? {}"/>
+        <!-- what its gateway may still have of it: an operation with no answer yet, and what it did after it was recorded as not
+            done. Settled on the payment's Gateway tab in Accounting, where that is installed -->
+        <set field="gatewayOpen" from="paymentAccess?.gatewayActions?.openOperation"/>
+        <script><![CDATA[
+            const l10n = ec.l10n
+            gatewayNotes = Array.from(paymentAccess?.gatewayActions?.approvedLater ?? []).map(late => (late.refund
+                ? l10n.localize('The gateway gave back more than is left of this payment')
+                : l10n.localize('The gateway approved this payment after it was recorded as not done')) +
+                ': ' + l10n.formatCurrency(late.amount, late.amountUomId || payment.amountUomId) + ' ' + (late.referenceNum ?? ''))
+            const voidedThere = paymentAccess?.gatewayActions?.voidedThere
+            if (voidedThere) gatewayNotes.push(l10n.localize('The gateway voided this payment and no refund here says so') +
+                ': ' + l10n.formatCurrency(voidedThere.amount, voidedThere.amountUomId) + ' ' + (voidedThere.referenceNum ?? ''))
+            if (gatewayOpen) gatewayNotes.unshift(gatewayOpen.held
+                ? l10n.localize('The gateway has not decided the last operation of this payment yet.')
+                : gatewayOpen.authorized
+                    ? l10n.localize('The gateway can do nothing more with this authorization here: record what became of it.')
+                    : l10n.localize("The gateway's answer to the last operation of this payment is not known."))
+        ]]></script>
+        <set field="gatewaySettleHere" from="!!ec.factory.getComponentBaseLocations()?.['mr-boss']"/>
         <set field="paymentStamp" from="String(Number(payment.lastUpdatedStamp))"/>
         <set field="paymentVersion" from="paymentAccess?.sourceVersion ?? paymentStamp"/>
         <!-- one key per render: a second submit of the same form answers the first result -->
@@ -234,7 +253,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="mayPostPayment" from="mayEditPayment || ec.resource.script('component://mr-mantle/service/mantle/ledger/PostingGuard.js').mayPostDocument()"/>
         <set field="canCancelWithInvoices" from="!compact &amp;&amp; (Array.from(invoiceIdSet ?? []).length &gt; 0)
             &amp;&amp; ['PmntProposed', 'PmntPromised', 'PmntAuthorized', 'PmntDelivered'].includes(statusId)
-            &amp;&amp; mayEditPayment"/>
+            &amp;&amp; mayEditPayment &amp;&amp; !payCan.sentToGateway"/>
 
         <!-- the settlement dialog's anchor: a delivered payment with something left to apply, to or from one of the
             organizations (not between two of them) -->
@@ -264,6 +283,16 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- the approval of a second person, where the payment needs or had one -->
         <label text="${payApproval.text}" condition="payApproval.text" style="${payApproval.waiting ? 'text-warning' : 'm-muted'}"/>
+
+        <!-- hemp: mr-marble:outline/PaymentRecord#e9f7i -->
+        <section name="GatewayOpenSection" condition="gatewayNotes.length"><widgets>
+            <section-iterate name="GatewayNotes" list="gatewayNotes" entry="gatewayNote"><widgets>
+                <label type="p" style="text-warning" text="${gatewayNote}"/>
+            </widgets></section-iterate>
+            <link url="/qapps/Accounting/Payments/PaymentDetail/Gateway" url-type="plain" text="Settle it in Accounting"
+                    condition="gatewaySettleHere"
+                    parameter-map="{paymentId:paymentId, organizationPartyId:paymentOrganizationPartyId}"/>
+        </widgets></section>
 
         <!-- ===== the actions, in one row by group: status, documents, make, other ===== -->
         <container style="row items-center q-gutter-xs m-record-actions">
@@ -468,7 +497,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <link url="gatewayDetails" text="Get Gateway Status" parameter-map="{payment:null}"
-                        condition="payment.paymentRefNum &amp;&amp; (mayEditPayment || payment.orderId)"/>
+                        condition="(payment.paymentRefNum || gatewayOpen) &amp;&amp; (mayEditPayment || payment.orderId)"/>
             </widgets></section>
 
             <section name="SetRefundForSection" condition="mayEditPayment &amp;&amp; isFromPartyOrgInternal &amp;&amp; !payment.refundForPaymentId &amp;&amp; ['PmntPromised', 'PmntAuthorized'].includes(payment.statusId)"><actions>

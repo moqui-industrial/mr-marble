@@ -37,7 +37,8 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="excludeOnPicklist" from="excludeOnPicklist || 'true'"/>
         <set field="includeOnPicklist" from="excludeOnPicklist == 'false'"/>
 
-        <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="workEffort"/>
+        <!-- past the user's filters: Picklist.xml's requirePicklists has answered, as a load with a shipment of theirs may be another's -->
+        <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="workEffort" disable-authz="true"/>
         <entity-find-related-one value-field="workEffort" relationship-name="mantle.facility.Facility" to-value-field="facility"/>
         <set field="originFacilityId" from="originFacilityId != null ? originFacilityId : (facility?.parentFacilityId || facility?.facilityId)"/>
 
@@ -68,8 +69,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- Shipment method description -->
                 <entity-find-one entity-name="moqui.basic.Enumeration" value-field="shipMethEnum" cache="true">
                     <field-map field-name="enumId" from="shipmentMethodEnumId"/></entity-find-one>
-                <!-- Customer Classification -->
-                <entity-find entity-name="mantle.party.PartyClassificationAndAppl" list="custPcaaList">
+                <!-- Customer Classification, shown as the customer's name is, whichever organization has them -->
+                <entity-find entity-name="mantle.party.PartyClassificationAndAppl" list="custPcaaList" disable-authz="true">
                     <date-filter/><econdition field-name="partyId" from="toPartyId"/>
                     <econdition field-name="classificationTypeEnumId" value="PcltCustomer"/></entity-find>
                 <!-- Order IDs from ShipmentItemSource -->

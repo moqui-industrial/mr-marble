@@ -674,22 +674,14 @@ feature(
                 ec.entity.find("moqui.security.CapabilityBundle").condition("userGroupId", legacy).one()
             )
             if (legacyBundle?.disabled !== "Y") problems.push(`${legacy}'s bundle is not disabled`)
-            // MARBLE_USER_ORG is MANTLE_USER_ORG but for Facility and the personal-contact filter (MANTLE_PRIVATE_CONTACT's).
-            const terms = setId =>
-                system(() =>
-                    Array.from(ec.entity.find("moqui.security.EntityFilter").condition("entityFilterSetId", setId).list())
-                        .filter(
-                            row =>
-                                row.entityName !== "mantle.facility.Facility" &&
-                                !String(row.filterMap).includes("privateOwnerUserId")
-                        )
-                        .map(row => row.entityName + " " + row.filterMap)
-                        .sort()
-                )
-            if (JSON.stringify(terms("MANTLE_USER_ORG")) !== JSON.stringify(terms("MARBLE_USER_ORG")))
-                problems.push(
-                    `MARBLE_USER_ORG differs from MANTLE_USER_ORG. Missing ${terms("MANTLE_USER_ORG").filter(term => !terms("MARBLE_USER_ORG").includes(term))}. Extra ${terms("MARBLE_USER_ORG").filter(term => !terms("MANTLE_USER_ORG").includes(term))}`
-                )
+            // Marble holds a user to their organizations as Mantle does: its set is Mantle's, with no filter of its own.
+            const marbleSet = system(() =>
+                ec.entity.find("moqui.security.EntityFilterSet").condition("entityFilterSetId", "MARBLE_USER_ORG").one()
+            )
+            if (marbleSet.includeFilterSetId !== "MANTLE_USER_ORG")
+                problems.push(`MARBLE_USER_ORG includes ${marbleSet.includeFilterSetId}, not MANTLE_USER_ORG`)
+            const ownFilters = ids("moqui.security.EntityFilter", "entityName", {entityFilterSetId: "MARBLE_USER_ORG"})
+            if (ownFilters.length) problems.push(`MARBLE_USER_ORG has filters of its own: ${ownFilters}`)
             const postedEdit = ids("moqui.security.UserGroupPermission", "userGroupId", {
                 userPermissionId: "ACCOUNTING_POSTED_EDIT"
             }).filter(id => id.startsWith("MarbleErp"))

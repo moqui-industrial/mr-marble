@@ -199,6 +199,15 @@ feature(
             const base = baseOf()
             const rowOf = () => sys(() => recurrence().baseRow(base.orderId, header(base.orderId)))
             const first = rowOf()
+            // an approved base keeps its lines: a change of them is proposed
+            const proposal = sys(() => {
+                const parts = rows("mantle.order.OrderPart", {orderId: base.orderId})
+                const {sales} = screens().kindOf(header(base.orderId), parts[0])
+                const {text, byPart} = screens().approvedOrder(base.orderId, parts)
+                const {statusId} = header(base.orderId)
+                const offered = screens().offersChange({act: true, sales, statusId, editable: !text, lineLocked: false})
+                return {text, close: byPart[parts[0].orderPartSeqId].close, offered}
+            })
             const viewerRow = asViewer(() => recurrence().baseRow(base.orderId, header(base.orderId)))
             const otherForViewer = asViewer(() => recurrence().baseRow(OTHER_BASE, header(OTHER_BASE)))
             const otherForAdmin = sys(() => recurrence().baseRow(OTHER_BASE, header(OTHER_BASE)))
@@ -260,6 +269,7 @@ feature(
                 started,
                 base,
                 first,
+                proposal,
                 viewerRow,
                 otherForViewer,
                 otherForAdmin,
@@ -287,6 +297,7 @@ feature(
             started,
             base,
             first,
+            proposal,
             viewerRow,
             otherForViewer,
             otherForAdmin,
@@ -313,6 +324,8 @@ feature(
             !offers.purchase.repeat && offers.purchase.inPlace
             started.errors == "" && base != null && base.orderId != SOURCE && cadenceOf(SOURCE) == null
             first.state == "active" && first.canPause && first.canRetry
+            proposal.text.endsWith("; propose a change of it. Warehouse moves where it ships from")
+            proposal.close.includes("; propose a change of it") && proposal.offered == true
             // the reader sees the base and may not change it; another organization's base is not the reader's
             viewerRow != null && !viewerRow.canPause && otherForViewer == null && otherForAdmin != null
             // the due order made once for its occurrence (or its failure recorded on the base), the second click the same

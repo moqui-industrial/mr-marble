@@ -184,14 +184,17 @@ along with this software (see the LICENSE.md file). If not, see
             <section-iterate name="ShipmentItemsSection" list="shipmentItemDetailList" entry="sid" paginate="true"><actions>
                 <if condition="isOutgoing || isTransfer">
                     <set field="quantityPackRemaining" from="toDecimal(sid.quantity ?? 0).subtract(sid.quantityTotal ?? 0)"/>
-                    <entity-find entity-name="mantle.product.issuance.AssetAndIssuance" list="assetIssuanceList">
-                        <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/></entity-find>
+                    <!-- the shipment is found by now; what was issued and received for it may be another company's of ours -->
+                    <entity-find entity-name="mantle.product.issuance.AssetAndIssuance" list="assetIssuanceList" disable-authz="true">
+                        <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/>
+                        <select-field field-name="assetIssuanceId,issuedDate,quantity,assetId,assetReservationId,orderId,orderItemSeqId,invoiceId,invoiceItemSeqId,facilityId,locationSeqId,lotId,shipmentId,productId"/></entity-find>
                 </if>
                 <set field="allowPack" from="(isOutgoing || isTransfer) &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId) &amp;&amp; quantityPackRemaining.compare(0) &gt; 0"/>
                 <if condition="isIncoming || isTransfer">
                     <set field="quantityRecRemaining" from="toDecimal(sid.quantity ?? 0).subtract(sid.quantityAcceptedTotal ?? 0).subtract(sid.quantityRejectedTotal ?? 0)"/>
-                    <entity-find entity-name="mantle.product.asset.AssetAndReceipt" list="assetReceiptList">
-                        <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/></entity-find>
+                    <entity-find entity-name="mantle.product.asset.AssetAndReceipt" list="assetReceiptList" disable-authz="true">
+                        <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/>
+                        <select-field field-name="assetReceiptId,statusId,receivedDate,quantityOnHandTotal,quantityAccepted,quantityRejected,assetId,orderId,orderItemSeqId,facilityId,locationSeqId,lotId,serialNumber,shipmentId,productId"/></entity-find>
                 </if>
                 <set field="allowReceive" from="((isIncoming &amp;&amp; ['ShipScheduled', 'ShipShipped'].includes(shipment.statusId)) ||
                         (isTransfer &amp;&amp; shipment.statusId == 'ShipShipped')) &amp;&amp; quantityRecRemaining.compare(0) &gt; 0"/>
@@ -239,14 +242,16 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog>
                         <section name="PackComponentsSection" condition="product.productTypeEnumId == 'PtPickAssembly'"><actions>
-                            <entity-find entity-name="mantle.product.ProductAssoc" list="bomAssocList">
+                            <!-- the parts of the found shipment's own product -->
+                            <entity-find entity-name="mantle.product.ProductAssoc" list="bomAssocList" disable-authz="true">
                                 <date-filter/>
                                 <econdition field-name="productId" from="product.productId"/>
                                 <econdition field-name="productAssocTypeEnumId" value="PatMfgBom"/>
                             </entity-find>
                             <if condition="shipment.assemblyWorkEffortId">
-                                <entity-find entity-name="mantle.product.issuance.AssetIssuance" list="issuanceList">
-                                    <econdition field-name="workEffortId" from="shipment.assemblyWorkEffortId"/></entity-find>
+                                <entity-find entity-name="mantle.product.issuance.AssetIssuance" list="issuanceList" disable-authz="true">
+                                    <econdition field-name="workEffortId" from="shipment.assemblyWorkEffortId"/>
+                                    <select-field field-name="productId,quantity"/></entity-find>
                                 <set field="componentIssuedQtyByProduct" from="{}"/>
                                 <iterate list="issuanceList" entry="weIssuance">
                                     <script>componentIssuedQtyByProduct[weIssuance.productId] = toDecimal(componentIssuedQtyByProduct[weIssuance.productId] ?? 0).add(weIssuance.quantity ?? 0)</script></iterate>
@@ -524,8 +529,9 @@ along with this software (see the LICENSE.md file). If not, see
                                 <if condition="isTransfer">
                                     <!-- for isTransfer ShipmentItemSource based sisList quantityNotHandled gets updated on pack so can't use on receipt-->
                                     <set field="quantityNotHandled" from="quantity"/>
-                                    <entity-find entity-name="mantle.product.receipt.AssetReceipt" list="assetReceiptList">
-                                        <econdition field-name="shipmentItemSourceId"/></entity-find>
+                                    <entity-find entity-name="mantle.product.receipt.AssetReceipt" list="assetReceiptList" disable-authz="true">
+                                        <econdition field-name="shipmentItemSourceId"/>
+                                        <select-field field-name="quantityAccepted,quantityRejected"/></entity-find>
                                     <iterate list="assetReceiptList" entry="assetReceipt">
                                         <set field="quantityNotHandled" from="toDecimal(quantityNotHandled ?? 0).subtract(assetReceipt.quantityAccepted ?? 0).subtract(assetReceipt.quantityRejected ?? 0)"/>
                                     </iterate>

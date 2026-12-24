@@ -303,10 +303,10 @@ feature("the party screens' contact transitions work for the group whose party i
     }
 })
 
-// the rates of the two pages' method drop-downs are read by GET (getShippingOptions), as the page is drawn and again on each
-// change: an address the carrier corrects (test/service's CorrectedRates) stays off the order and the shipment, where it was
-// written. Mantle's services keep it for a caller that does not say otherwise, which is the control
-feature("the rates read by GET keep no address a carrier corrects", {
+// the rates of the two pages' method drop-downs are read by POST (getShippingOptions: the carriers are asked), as the page
+// is drawn and again on each change: an address the carrier corrects (test/service's CorrectedRates) stays off the order and
+// the shipment, where it was written. Mantle's services keep it for a caller that does not say otherwise, which is the control
+feature("the rates of the method drop-downs keep no address a carrier corrects", {
     given() {
         const carrier = {carrierPartyId: "SPEC_STA_CARR", shipmentMethodEnumId: "ShMthGround"}
         const productStoreId = "SPEC_STA_STORE",
@@ -372,7 +372,7 @@ feature("the rates read by GET keep no address a carrier corrects", {
         const order = {orderId: ORDER + "_RATE", orderPartSeqId: "01"},
             shipment = {shipmentId: SHIP + "_RATE"}
         const read = (path, parameters) => {
-            const out = ec.screen.makeTest().rootScreen(webroot).render("apps/marble/" + path, parameters, "get")
+            const out = ec.screen.makeTest().rootScreen(webroot).render("apps/marble/" + path, parameters, "post")
             return JSON.parse(String(out.output))
         }
         const kept = () => [

@@ -65,7 +65,11 @@ function band(orderHeader, firstPartInfo, statusText) {
 // neither, either (OrderBatch.js requireEdit); the approval is Mantle's own answer for the part (PurchaseOrders.js mayApprovePart:
 // its side and its organization's approval setting, SALES_ORDER_APPROVE in a sales scope that covers the seller, ORDER_APPROVE on
 // a purchase part while its buyer's gate is off, as approve#Order takes them). {edit, approve, act: edit or approve, invoice:
-// whether Invoice is offered, accounting's edit permission of the side (create#EntireOrderPartInvoice)}.
+// whether Invoice is offered, accounting's edit permission of the side and for a sale what Mantle invoices of it (Payables.js
+// saleInvoiceRefusal: create#EntireOrderPartInvoice)}.
+// an administrator holds each permission (has)
+const access = () => ec.resource.script("component://mr-mantle/service/mantle/Access.js")
+const payables = () => ec.resource.script("component://mr-mantle/service/mantle/account/Payables.js")
 const purchaseOrders = () => ec.resource.script("component://mr-mantle/service/mantle/order/PurchaseOrders.js")
 const EDIT_PERMISSIONS = {
     sales: ["SALES_ORDER_EDIT"],
@@ -79,7 +83,10 @@ function partAccess(part) {
     const side = vendorInternal && !customerInternal ? "sales" : customerInternal && !vendorInternal ? "purchase" : "other"
     const edit = holdsAny(EDIT_PERMISSIONS[side])
     const approve = !!part && !!purchaseOrders().mayApprovePart(part)
-    const invoice = ec.user.hasPermission(side === "purchase" ? "PAYABLE_EDIT" : "RECEIVABLE_EDIT")
+    const invoice =
+        side === "purchase"
+            ? access().has("PAYABLE_EDIT")
+            : access().has("RECEIVABLE_EDIT") && !(part && payables().saleInvoiceRefusal(part))
     return {side, edit, approve, act: edit || approve, invoice}
 }
 // The order's: what the user may do on every part, and each part's own by its seq id. An order with no part yet is edited (Add
@@ -98,6 +105,44 @@ function orderAccess(parts, orderHeader) {
     const all = key => list.every(part => byPart[part.orderPartSeqId][key])
     return {edit: all("edit"), approve: all("approve"), act: all("act"), byPart}
 }
+
+// What stays as it is on an approved order (Mantle's ApprovedOrders.js), so that the screens offer only what Mantle takes: by
+// part seq id, why its terms, ship-to, facility and lines do not change (terms), why its lines are not closed (close) and why it
+// is not closed as one part of several (closePart), each null when it may be; text is the first of the terms' reasons, for the
+// page. A sales order's changes are then proposed, but for its facility, which text says Warehouse moves. roles are the roles of
+// a part that change all the same; place is why the order does not go back to Placed (a sales order's approval is not taken back).
+function approvedOrder(orderId, parts) {
+    const rules = ec.resource.script("component://mr-mantle/service/mantle/order/ApprovedOrders.js")
+    const list = Array.from(parts || [])
+    // the order's facts, read once for all of its parts
+    const facts = list.length
+        ? ec.resource.script("component://mr-mantle/service/mantle/order/OrderFacts.js").factsOf(orderId)
+        : null
+    const byPart = {}
+    let text = null
+    for (const {orderPartSeqId} of list) {
+        const terms = rules.refusalOf(orderId, orderPartSeqId, "part", facts)?.message || null
+        byPart[orderPartSeqId] = {
+            terms,
+            close: rules.cancelRefusal(orderId, orderPartSeqId, facts)?.message || null,
+            closePart: rules.partCancelRefusal(orderId, orderPartSeqId, [], facts)?.message || null
+        }
+        if (!terms || text) continue
+        const facility = rules.refusalOf(orderId, orderPartSeqId, "facility", facts)?.message
+        text = terms + (facility === terms ? "" : ". " + ec.l10n.localize("Warehouse moves where it ships from"))
+    }
+    const place = facts ? rules.statusRefusal(orderId, null, "OrderPlaced", null, facts)?.message || null : null
+    return {byPart, text, place, roles: rules.ASSIGNMENT_ROLES}
+}
+// Whether Order Detail offers Propose change to one who may act on the order: on a sales order placed, in processing, approved or
+// held, the base of a recurring one too, once an edit of it (editable), or of a line of it (lineLocked), is closed.
+const changeableStatuses = ["OrderPlaced", "OrderProcessing", "OrderApproved", "OrderHold"]
+const offersChange = ({act, sales, statusId, editable, lineLocked}) =>
+    !!act &&
+    !!sales &&
+    changeableStatuses.includes(statusId) &&
+    (!editable || !!lineLocked) &&
+    (ec.user.hasPermission("ORDER_CHANGE_REQUEST") || ec.user.hasPermission("SALES_ORDER_CHANGE"))
 
 // Whether the user may receive a purchase order part from Order Detail (Receive, the user's call of Dec 11, 2026,
 // plan/impl-d11-paths.md): Mantle's ensure#PurchaseReceipt takes STOCK_RECEIVE or PURCHASE_ORDER_EDIT, and Receive opens
@@ -484,7 +529,11 @@ function clone(p) {
           : kind.purchase && kind.noPurpose
             ? service("mantle.order.PurchaseServices.clone#PurchaseOrder", {orderId: order.orderId})
             : service("mantle.order.OrderServices.clone#Order", {baseOrderId: order.orderId})
-    return failed() ? null : out.orderId
+    if (failed()) return null
+    // clone#Order says it itself when it is called from here
+    if (kind.salesPurpose || kind.quote || (kind.purchase && kind.noPurpose))
+        ec.message.addMessage("Created Order " + out.orderId + " as a clone of Order " + order.orderId, "success")
+    return out.orderId
 }
 
 // ===== a quote is its own verbs' (round 2 tier B, plan/impl-r2-tierb.md) =====
@@ -785,6 +834,8 @@ function shipmentsOf(orderId) {
     band,
     partAccess,
     orderAccess,
+    approvedOrder,
+    offersChange,
     mayReceivePurchase,
     holdTypes,
     openHolds,

@@ -5,6 +5,7 @@
 // - onlyRefunds: a refund (of the Refund type, or refunding another payment);
 // - onlyOverdue: unpaid and overdue (from the day after its due day, or by an earlier instalment: overdueCondition);
 //   dueSoon: unpaid and due within a week, or overdue;
+// - onlyCredits: a credit memo or a return's credit (Mantle's InvoiceBalances.js);
 // - onlyHeld: a bill with an open hold (InvoiceHold not released);
 // - quickFilter: the text in the id, their reference or order, or a party's name or id.
 // And Money's receipts not billed, a queue of Find Invoice that opens its own list (receiptCondition, receiptFind).
@@ -97,8 +98,11 @@ function invoiceCondition(parameters) {
     const unpaid = cf.makeCondition("unpaidTotal", "greater", 0)
     const parts = []
     if (p.onlyUnpaid === "true") parts.push(unpaid)
-    if ((p.onlyUnpaid === "true" || p.onlyOverdue === "true") && p.invoiceTypeEnumId !== "InvoiceCreditMemo")
-        parts.push(cf.makeCondition("invoiceTypeEnumId", "not-equals", "InvoiceCreditMemo"))
+    const {creditCondition} = ec.resource.script("component://mr-mantle/service/mantle/ledger/InvoiceBalances.js")
+    const creditsAsked = p.onlyCredits === "true" || ["InvoiceCreditMemo", "InvoiceReturn"].includes(p.invoiceTypeEnumId)
+    if (p.onlyCredits === "true") parts.push(creditCondition())
+    // a credit is no unpaid invoice, unless credits are asked for
+    if ((p.onlyUnpaid === "true" || p.onlyOverdue === "true") && !creditsAsked) parts.push(creditCondition(false))
     if (p.onlyOverdue === "true") parts.push(unpaid, overdueCondition(p))
     if (p.dueSoon === "true")
         parts.push(
