@@ -71,11 +71,11 @@ function rowKind(vendorPartyId, customerPartyId, orderPurposeEnumId, placedDate)
     return {kind: purchase ? "PO" : quote ? "QT" : "SO", otherPartyId: purchase ? vendorPartyId : customerPartyId}
 }
 
-// The most orders the delivered-not-billed condition names (the queue's own size; past it the newest are kept and the
+// The most order parts the delivered-not-billed condition names (the queue's own size; past it the newest are kept and the
 // screen says so)
 const NOT_BILLED_CAP = 5000
 
-// The orders (of orderType, Sales or Purchase, or any) in a status after approval with a line delivered (issued or
+// The order parts (of orderType, Sales or Purchase, or any) in a status after approval with a line delivered (issued or
 // received) beyond what is billed, found in the database (entity/MarbleOrderViews.xml: each sum is its member's sub-select,
 // so the comparison is a condition on each line), the newest NOT_BILLED_CAP of them by entry date, with a warning when
 // there are more
@@ -180,28 +180,42 @@ function deliveredCondition(kind, warn = false) {
     }
     return either(...open)
 }
-function notBilledOrderIds(orderType) {
+function notBilledParts(orderType) {
     let find = ec.entity
         .find("marble.order.OrderItemDeliveryBilling")
         .condition("partStatusId", "in", DELIVERY_STATUSES)
-        .selectField("orderId,entryDate")
+        .selectField("orderId,orderPartSeqId,entryDate")
         .distinct(true)
-        .orderBy("-entryDate,-orderId")
+        .orderBy("-entryDate,-orderId,orderPartSeqId")
         .limit(NOT_BILLED_CAP + 1)
     const kind = kindCondition(orderType)
     if (kind) find = find.condition(kind)
-    const ids = find
-        .condition(deliveredCondition(kind, true))
-        .list()
-        .map(row => row.orderId)
-    if (ids.length > NOT_BILLED_CAP) {
+    const parts = Array.from(find.condition(deliveredCondition(kind, true)).list())
+    if (parts.length > NOT_BILLED_CAP) {
         ec.message.addMessage(
-            `More than ${NOT_BILLED_CAP} orders are delivered and not billed; the newest ${NOT_BILLED_CAP} by entry date are listed`,
+            `More than ${NOT_BILLED_CAP} order parts are delivered and not billed; the newest ${NOT_BILLED_CAP} by entry date are listed`,
             "warning"
         )
-        ids.length = NOT_BILLED_CAP
+        parts.length = NOT_BILLED_CAP
     }
-    return ids
+    return parts
+}
+// The condition that names order parts, by their place in the order: few orders have more than one or two
+function partsCondition(parts) {
+    const orderIds = new Map()
+    for (const {orderId, orderPartSeqId} of parts)
+        if (orderIds.has(orderPartSeqId)) orderIds.get(orderPartSeqId).push(orderId)
+        else orderIds.set(orderPartSeqId, [orderId])
+    // no part: a condition nothing matches
+    if (!orderIds.size) return cf.makeCondition("orderId", "equals", "_NA_")
+    return either(
+        ...Array.from(orderIds, ([orderPartSeqId, ids]) =>
+            cf.makeCondition(
+                [cf.makeCondition("orderPartSeqId", "equals", orderPartSeqId), cf.makeCondition("orderId", "in", ids)],
+                "and"
+            )
+        )
+    )
 }
 
 // The list's conditions beyond its find fields (null for none), from the request's or a saved find's parameters
@@ -246,11 +260,7 @@ function condition(parameters) {
                 "or"
             )
         )
-    if (p.notBilled === "true") {
-        const ids = notBilledOrderIds(p.orderType)
-        // no order: a condition nothing matches
-        parts.push(cf.makeCondition("orderId", "in", ids.length ? ids : ["_NA_"]))
-    }
+    if (p.notBilled === "true") parts.push(partsCondition(notBilledParts(p.orderType)))
     const quick = listFind.quickCondition(
         p.quickFilter,
         ["orderId", "otherPartyOrderId", "externalId"],
@@ -276,7 +286,7 @@ function queueFind(formListFindId) {
 
 // A queue's count: the order parts its find names. A billing queue (notBilled) is counted on the delivered-not-billed view
 // itself, its distinct order parts in one query with the saved find's fields the view has (the part's status) and its kind:
-// exact, with no list of ids (the list itself names the newest NOT_BILLED_CAP orders)
+// exact, with no list of ids (the list itself names the newest NOT_BILLED_CAP parts)
 function queueCount(formListFindId) {
     const p = listFind.findParameters(formListFindId)
     if (p.notBilled !== "true") return queueFind(formListFindId).count()
@@ -302,7 +312,7 @@ function queueLinks(activeFindId) {
     defaultType,
     internalOrgIds,
     rowKind,
-    notBilledOrderIds,
+    notBilledParts,
     notIssuedOrBilled,
     condition,
     queueFind,
