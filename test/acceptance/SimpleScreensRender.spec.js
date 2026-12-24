@@ -449,7 +449,7 @@ feature("getProductPrice formats the price to three decimals by default", {
         const str = screens.render(
             "Order/OrderItems/getProductPrice",
             {productId: "DEMO_1_1", quantity: "1", pricePurposeEnumId: "PppPurchase", lastStandalone: "-2"},
-            null
+            "post"
         )
         const threeDecimals = /^\d[\d,]*\.\d{3}$/
         !str.errorMessages.length
