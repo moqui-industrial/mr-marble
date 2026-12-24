@@ -583,6 +583,8 @@ feature("Edit Invoice shows the header band, the status bar's move and the actio
         output.includes("Files 0")
         // the invoice's posting, in its collapsed box
         output.includes("GL transactions 1")
+        // no date shows as milliseconds
+        !RegExp(">\\s*1[0-9]{12}\\s*<").test(output)
         // a payment recorded here names the side it is made in
         RegExp('<form[^>]*RecordPaymentForm(?:(?!</form>)[^])*name="direction"[^>]*value="receivable"').test(output)
     }
