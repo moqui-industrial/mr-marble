@@ -97,7 +97,8 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/>
     </transition>
-    <transition name="reverseInvoice"><service-call name="mantle.account.InvoiceServices.reverse#Invoice"/>
+    <transition name="reverseInvoice"><service-call name="mantle.account.InvoiceServices.reverse#Invoice"
+            in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}"/>
         <default-response url="."/></transition>
 
     <transition name="adjustInvoice"><service-call name="mantle.account.InvoiceServices.adjust#Invoice"/>
@@ -181,7 +182,9 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="unapplyPaymentApplication"><service-call name="mantle.account.PaymentServices.unapply#PaymentApplication"/>
         <default-response url="."/></transition>
 
-    <transition name="sendCustomerPastDueEmail"><service-call name="mantle.account.InvoiceServices.send#CustomerPastDueEmail"/>
+    <transition name="sendCustomerPastDueEmail"><service-call name="mantle.account.InvoiceServices.send#CustomerPastDueEmail"
+            in-map="{fromPartyId:fromPartyId, toPartyId:toPartyId, toAddresses:toAddresses || null, toAddressList:toAddressList || null,
+                daysPastDue:daysPastDue || null, daysPastInvoice:daysPastInvoice || null, daysLastEmail:daysLastEmail || null}"/>
         <default-response url="."/></transition>
     <!-- sends again only a message of this invoice, as its list finds them, never any message by its id
         (plans/archive/Security-Review-Medium.md SEC-MAIL-64) -->
@@ -252,6 +255,9 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="invoice == null"><return error="true" message="Invoice ${invoiceId} not found"/></if>
         <set field="statusId" from="invoice?.statusId"/>
         <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true"/>
+        <!-- un-applying and sending a payment are its edits; the invoice's side applies one too (Mantle's PaymentRuns.js personPayments,
+            personSend, personApply) -->
+        <set field="mayEditPayments" from="ec.resource.script('component://mr-mantle/service/mantle/Access.js').has('PAYMENT_EDIT')"/>
         <!-- Record Payment: a person's payment from one of the organizations (the invoice's to party internal) starts proposed or
             promised (Mantle's payment rule, PaymentRuns.js requirePersonPayment); a system administrator, and a payment the
             other party makes, keep the other statuses -->
@@ -271,6 +277,10 @@ along with this software (see the LICENSE.md file). If not, see
             receivable:invoiceAccess?.receivable, isPayableInvoice:isPayableInvoice, statusFlowId:statusFlowId,
             statusId:statusId, capabilities:can})"/>
         <set field="workflowPayable" from="invoiceBar.payable"/>
+        <!-- posting an issued invoice that is not posted: its side's edit permission or the ledger's authority (Mantle's
+            InvoiceWorkflow.js posting) -->
+        <set field="mayPostInvoice" from="ec.resource.script('component://mr-mantle/service/mantle/Access.js').has(workflowPayable ? 'PAYABLE_EDIT' : 'RECEIVABLE_EDIT') ||
+                ec.resource.script('component://mr-mantle/service/mantle/ledger/PostingGuard.js').mayPostDocument()"/>
         <!-- the header and lines are edited only where Mantle allows a draft's edit (its side's permission, no posting) -->
         <set field="invoiceEditable" from="!!can.canDraftEdit"/>
         <set field="invoiceStamp" from="String(Number(invoiceAccess?.lastUpdatedStamp ?? invoice.lastUpdatedStamp))"/>
@@ -521,7 +531,7 @@ along with this software (see the LICENSE.md file). If not, see
             <link url="Invoice.pdf" text="PDF" shortcut="p" link-type="anchor-button"><parameter name="invoiceId"/></link>
             <link url="Invoice.pdf" text="Original PDF" link-type="anchor-button">
                 <parameter name="invoiceId"/><parameter name="original" value="true"/></link>
-            <section name="PastDueEmailSection" condition="!compact &amp;&amp; !workflowPayable &amp;&amp; !isCreditMemo &amp;&amp; ['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoicePmtRecvd'].includes(statusId)"><actions>
+            <section name="PastDueEmailSection" condition="!compact &amp;&amp; ec.resource.script('component://mr-mantle/service/mantle/Access.js').has('RECEIVABLE_EDIT') &amp;&amp; !workflowPayable &amp;&amp; !isCreditMemo &amp;&amp; ['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoicePmtRecvd'].includes(statusId)"><actions>
                 <set field="emailAddressList" from="[]"/>
                 <if condition="invoice.toPartyId">
                     <service-call name="mantle.party.ContactServices.get#PartyContactInfoList" out-map="emailInfo"
@@ -735,7 +745,8 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <!-- other -->
-            <link url="reverseInvoice" text="Reverse invoice" btn-type="warning" condition="!compact &amp;&amp; toDecimal(invoice.invoiceTotal ?? 0).compare(0) &lt; 0"/>
+            <link url="reverseInvoice" text="Reverse invoice" btn-type="warning" parameter-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}"
+                    condition="!compact &amp;&amp; invoiceEditable &amp;&amp; toDecimal(invoice.invoiceTotal ?? 0).compare(0) &lt; 0"/>
             <section name="AuditLogSection" condition="!compact"><widgets>
                 <container-dialog id="AuditLogDialog" button-text="Audit log" shortcut="z" width="960">
                     <!-- hemp: mr-marble:outline/InvoiceRecord#eryln -->
@@ -745,6 +756,8 @@ along with this software (see the LICENSE.md file). If not, see
                                     from="['mantle.account.invoice.Invoice', 'mantle.account.invoice.InvoiceItem']"/>
                             <econdition field-name="changedFieldName" operator="not-equals" value="statusId"/>
                             <econdition field-name="pkPrimaryValue" from="invoiceId"/>
+                            <!-- not the changes of a custom field the user does not see -->
+                            <econdition-object field="ec.entity.customFieldAuditCondition(['mantle.account.invoice.Invoice', 'mantle.account.invoice.InvoiceItem'])"/>
                             <select-field field-name="changedEntityName"/>
                             <order-by field-name="-changedDate,pkSecondaryValue"/>
                         </entity-find>
@@ -888,12 +901,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="statusId" from="payment?.statusId || otherInvoice?.statusId"><default-field title="Status">
                         <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
                     <field name="refNum" from="payment?.paymentRefNum || otherInvoice?.referenceNumber"><default-field title="Ref/Check"><display/></default-field></field>
-                    <field name="unapply"><default-field title=""><link url="unapplyPaymentApplication" text="Un-apply" condition="amountApplied"
+                    <field name="unapply"><default-field title=""><link url="unapplyPaymentApplication" text="Un-apply" condition="amountApplied &amp;&amp; (!paymentId || mayEditPayments)"
                             confirmation="This will reduce the amount paid (applied) on this invoice possibly changing it back to an un-paid status, reverse the payment application GL transaction, and free up the payment to be applied to another invoice. Un-apply payment?"/></default-field></field>
                 </form-list>
             </box-body-nopad></container-box>
 
-            <section name="RecordPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; orderPromisedPaymentList?.length"><widgets>
+            <section name="RecordPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; mayEditPayments &amp;&amp; paymentAnyStatus &amp;&amp; orderPromisedPaymentList?.length"><widgets>
                 <container-box id="PromisedPaymentsBox" initial="closed"><box-header title="Promised order payments ${orderPromisedPaymentList.length}"/><box-body-nopad>
                     <!-- hemp: mr-marble:outline/InvoiceRecord#ehcl3 -->
                     <form-list name="OrderPromisedPaymentList" list="orderPromisedPaymentList" transition="sendPromisedPayment">
@@ -911,7 +924,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body-nopad></container-box>
             </widgets></section>
             <!-- one payment at a time, as Marble has done; Apply (A) does several with a write-off in one confirm -->
-            <section name="ApplyPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; unappliedPaymentInfoList?.length"><widgets>
+            <section name="ApplyPaymentSection" condition="!compact &amp;&amp; canRecordPayments &amp;&amp; (mayEditPayments || ec.resource.script('component://mr-mantle/service/mantle/Access.js').has(workflowPayable ? 'PAYABLE_EDIT' : 'RECEIVABLE_EDIT')) &amp;&amp; unappliedPaymentInfoList?.length"><widgets>
                 <container-box id="ApplicablePaymentsBox" initial="closed"><box-header title="Applicable payments ${unappliedPaymentInfoList.length}"/><box-body-nopad>
                     <!-- hemp: mr-marble:outline/InvoiceRecord#ehcl3 -->
                     <form-list name="UnappliedPaymentList" list="unappliedPaymentInfoList" transition="applyInvoicePayment">
@@ -1122,7 +1135,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
             </actions><widgets>
                 <container-box id="GlTransBox" initial="closed"><box-header title="GL transactions ${acctgTransList.length}"/><box-toolbar>
-                    <link url="postInvoice" text="Post Invoice" condition="!acctgTransList?.length &amp;&amp; !unpostableStatus"
+                    <link url="postInvoice" text="Post Invoice" condition="mayPostInvoice &amp;&amp; !acctgTransList?.length &amp;&amp; !unpostableStatus"
                             confirmation="This will attempt to create and post a GL transaction for this invoice, and one for each invoice adjustment item if there are any. Post now?"/>
                     <!-- a posted-ledger tool: only for a holder of ACCOUNTING_POSTED_EDIT, which Mantle checks too -->
                     <link url="repostInvoice" text="Re-post Invoice" condition="canPostedEdit &amp;&amp; (acctgTransList?.length > 0) &amp;&amp; !unpostableStatus"

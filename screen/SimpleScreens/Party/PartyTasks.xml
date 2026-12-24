@@ -42,12 +42,16 @@ along with this software (see the LICENSE.md file). If not, see
         </entity-find>
         <!-- a task kept from the user inside their organizations is not listed (template/party/RecordScope.js, SEC-DAT-98) -->
         <set field="recordScope" from="ec.resource.script('component://mr-marble/template/party/RecordScope.js')"/>
-        <set field="weapList" from="Array.from(weapList).filter((row) =&gt; !recordScope.taskHidden(row.workEffortId))"/>
+        <set field="hiddenIds" from="recordScope.hiddenTasks(Array.from(weapList, (row) =&gt; row.workEffortId))"/>
+        <set field="weapList" from="Array.from(weapList).filter((row) =&gt; !hiddenIds.has(row.workEffortId))"/>
         <entity-find entity-name="mantle.work.effort.WorkEffortAndParty" list="myProjectList">
             <date-filter/>
             <econdition field-name="partyId"/>
             <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
         </entity-find>
+        <!-- of the party's projects those the user sees -->
+        <set field="hiddenIds" from="recordScope.hiddenTasks(Array.from(myProjectList, (row) =&gt; row.workEffortId))"/>
+        <set field="myProjectList" from="Array.from(myProjectList).filter((row) =&gt; !hiddenIds.has(row.workEffortId))"/>
     </actions>
     <widgets>
         <container-dialog id="AddUserAssignDialog" button-text="Add Task Assignment">

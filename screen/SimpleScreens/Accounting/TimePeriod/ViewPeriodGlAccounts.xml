@@ -19,7 +19,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="timePeriodId" required="true"/>
     
-    <transition name="postFaDepreciations"><service-call name="mantle.ledger.AssetAutoPostServices.calculateAndPost#AllFixedAssetDepreciations"/>
+    <transition name="postFaDepreciations"><service-call name="mantle.ledger.AssetAutoPostServices.calculateAndPost#AllFixedAssetDepreciations"
+            in-map="{timePeriodId:timePeriodId}"/>
         <default-response url="."/></transition>
     <transition name="recalculateAllAmounts"><service-call name="mantle.ledger.LedgerServices.recalculate#GlAccountOrgSummaries"/>
         <default-response url="."/></transition>
@@ -61,7 +62,8 @@ along with this software (see the LICENSE.md file). If not, see
             <link url="editTimePeriod" text="Reopen on the period" condition="ec.user.hasPermission('FISCAL_REOPEN')"/>
         </widgets><fail-widgets>
             <link url="recalculateAmounts" text="Recalc Period" parameter-map="{timePeriodId:timePeriodId}"/>
-            <link url="postFaDepreciations" text="Post Depreciation"/>
+            <link url="postFaDepreciations" text="Post Depreciation"
+                    condition="ec.resource.script('component://mr-mantle/service/mantle/Access.js').has('ACCOUNTING_GL_POST')"/>
             <link url="editTimePeriod" text="Close on the period"/>
         </fail-widgets></section>
         <container-dialog id="ClosingTransDialog" button-text="Net Income Closing Transactions">

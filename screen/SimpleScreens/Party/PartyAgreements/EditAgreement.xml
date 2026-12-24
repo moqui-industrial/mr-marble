@@ -20,13 +20,15 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="agreementId" required="true"/>
 
     <always-actions>
+        <!-- a record the user does not find has no page, part or transition here (RecordScope.js requireRecord) -->
+        <script>ec.resource.script('component://mr-marble/template/party/RecordScope.js').requireRecord('EditAgreement', sri)</script>
         <entity-find-one entity-name="mantle.party.agreement.Agreement" value-field="agreement"/>
         <set field="partyId" from="agreement?.otherPartyId"/>
     </always-actions>
 
     <!-- A customer agreement (AgrSales, AgrProduct; §6.5 C, plan/impl-r3-sell.md) goes through Mantle's SalesAgreementServices at
         the revision the page read (template/party/SalesAgreement.js): its header, parties, terms, items with their prices,
-        Activate, End and Renew. Any other agreement keeps the direct edit below. -->
+        Activate, End and Renew. Any other agreement has the forms below; a purchase agreement's go through Mantle's services too. -->
     <transition name="storeSalesAgreement"><parameter name="agreementRevision"/><actions>
         <script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').act('header', context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
@@ -51,7 +53,8 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="renewed?.agreementId"><set field="agreementId" from="renewed.agreementId"/></if>
     </actions><default-response url="." parameter-map="{agreementId:agreementId}"/><error-response url="."/></transition>
 
-    <!-- the direct edit of an agreement that is not a customer agreement (SalesAgreement.js direct refuses a customer one) -->
+    <!-- the direct edit of an agreement that is not a customer agreement (SalesAgreement.js direct refuses a customer one, and
+        changes a purchase agreement through Mantle's services, which count its revision for a new approval) -->
     <transition name="updateAgreement"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').direct('header', context)</script></actions>
         <default-response url="."/></transition>
     <transition name="createTerm"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').direct('addTerm', context)</script></actions>
@@ -86,7 +89,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="agreementPartyOptions" from="salesAgreement ? ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').partyOptions(salesAgreement) : []"/>
         <!-- another type's direct edit: a purchase agreement Buy's, any other Setup's party administrator's (SalesAgreement.mayDirect) -->
         <set field="directAllowed" from="ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').mayDirect(agreement?.agreementTypeEnumId)"/>
-        <set field="directTypeOptions" from="ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').directTypes()"/>
+        <set field="directTypeOptions" from="ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').directTypes(agreement?.agreementTypeEnumId)"/>
         <set field="customerAgreement" from="ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').isSalesType(agreement?.agreementTypeEnumId)"/>
         <set field="agreementBand" from="ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').band(salesAgreement)"/>
     </actions>

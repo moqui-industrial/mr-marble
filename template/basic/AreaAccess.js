@@ -22,5 +22,9 @@ function salesReports() {
     const access = ec.resource.script("component://mr-mantle/service/mantle/product/ProductAccess.js")
     return access.has("ACCOUNTING_VIEW") || access.has("SALES_REPORT_VIEW")
 }
+// Whether the user may read what products cost, and the margins that tell it, for a report whose other columns are for more users.
+function productCosts() {
+    return ec.resource.script("component://mr-mantle/service/mantle/product/ProductAccess.js").has("PRODUCT_COST_VIEW")
+}
 
-;({wholeApp, opens, area, salesReports})
+;({wholeApp, opens, area, salesReports, productCosts})

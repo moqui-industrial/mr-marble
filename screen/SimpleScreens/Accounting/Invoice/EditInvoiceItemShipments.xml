@@ -34,6 +34,12 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="invoice == null"><return error="true" message="Invoice ${invoiceId} not found"/></if>
         <entity-find entity-name="mantle.account.invoice.InvoiceItem" list="invoiceItemList">
             <econdition field-name="invoiceId"/></entity-find>
+        <!-- the edit permission of the invoice's side links its lines, whatever its status (Mantle's InvoiceWorkflow.js linkEdit) -->
+        <service-call name="mantle.account.InvoiceServices.get#InvoiceCapabilities" out-map="invoiceAccess"
+                in-map="{invoiceId:invoiceId}" transaction="force-new" ignore-error="true"/>
+        <set field="organizationPartyId" from="invoiceAccess?.organizationPartyId"/>
+        <set field="canLink" from="!!organizationPartyId &amp;&amp;
+                ec.resource.script('component://mr-mantle/service/mantle/Access.js').has(invoiceAccess.receivable ? 'RECEIVABLE_EDIT' : 'PAYABLE_EDIT')"/>
 
         <entity-find entity-name="moqui.basic.EnumGroupMember" list="productItemTypeEgms" cache="true">
             <econdition field-name="enumGroupEnumId" value="EngItemsProduct"/></entity-find>
@@ -41,10 +47,11 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
     <widgets>
         <context record-entity="mantle.account.invoice.Invoice" record-id="${invoiceId}" title="Invoice ${invoiceId}"/>
-        <container-dialog id="ApplyToShipmentDialog" button-text="Apply Invoice to Shipment">
+        <container-dialog id="ApplyToShipmentDialog" button-text="Apply Invoice to Shipment" condition="canLink">
             <!-- hemp: mr-marble:outline/InvoiceLines#eh532 -->
             <form-single name="ApplyToShipment" transition="applyInvoiceToShipment">
                 <field name="invoiceId"><default-field><hidden/></default-field></field>
+                <field name="organizationPartyId"><default-field><hidden/></default-field></field>
                 <field name="shipmentId"><default-field>
                     <!-- TODO: change this to drop-down, maybe server-search, for shipments matching from/to parties and with sources with no invoiceId (subselect) -->
                     <text-line size="20"/>
@@ -60,10 +67,11 @@ along with this software (see the LICENSE.md file). If not, see
             <iterate list="itemSourceList" entry="itemSource"><set field="sourceQuantity" from="sourceQuantity.add(itemSource.quantity ?? 0)"/></iterate>
         </actions><widgets><section name="ItemListInner" condition="productItemTypes.includes(invoiceItem.itemTypeEnumId)"><widgets>
             <container-box id="ItemShipmentsBox"><box-header title="Item ${invoiceItem.invoiceItemSeqId}: ${invoiceItem.description}"/><box-toolbar>
-                <container-dialog id="ApplyItemToShipmentDialog" button-text="Apply Item to Shipment">
+                <container-dialog id="ApplyItemToShipmentDialog" button-text="Apply Item to Shipment" condition="canLink">
                     <!-- hemp: mr-marble:outline/InvoiceLines#eh532 -->
                     <form-single name="ApplyItemToShipment" transition="applyInvoiceItemToShipment">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
+                        <field name="organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="invoiceItemSeqId" from="invoiceItem.invoiceItemSeqId"><default-field><hidden/></default-field></field>
                         <field name="shipmentId"><default-field>
                             <!-- TODO: change this to drop-down, maybe server-search, for shipments matching from/to parties and with sources with no invoiceId (subselect) -->
@@ -78,7 +86,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="itemType"><default-field title="Item Type"><display text="${invoiceItem.type?.description || ''}"/></default-field></field>
                     <field name="quantity"><default-field title="Quantity"><display text="${ec.l10n.format(invoiceItem.quantity, '')}"/></default-field></field>
                     <field name="applied"><default-field title="Shipments"><display text="${ec.l10n.format(sourceQuantity, '')} (${ec.l10n.format(sourceQuantity.divide((toDecimal(invoiceItem.quantity ?? 0).isZero() ? toDecimal(1) : toDecimal(invoiceItem.quantity)), 4, 'HALF_UP').multiply(100), '0.0')}%)"
-                            style="${sourceQuantity &lt; (invoiceItem.quantity || 1) ? 'text-warning' : (sourceQuantity &gt; (invoiceItem.quantity || 1) ? 'text-danger' : 'text-success')}"/></default-field></field>
+                            style="${sourceQuantity.compare(invoiceItem.quantity ?? 1) &lt; 0 ? 'text-warning' : (sourceQuantity.compare(invoiceItem.quantity ?? 1) &gt; 0 ? 'text-danger' : 'text-success')}"/></default-field></field>
                     <field name="amount"><default-field title="Amount"><display text="${ec.l10n.formatCurrency(invoiceItem.amount, invoice.currencyUomId)}"/></default-field></field>
                     <field name="total"><default-field title="Total"><display text="${ec.l10n.formatCurrency((toDecimal(invoiceItem.quantity ?? 0).isZero() ? toDecimal(1) : toDecimal(invoiceItem.quantity)).multiply(invoiceItem.amount ?? 0), invoice.currencyUomId)}"/></default-field></field>
                     <field-layout><field-row><field-ref name="itemType"/><field-ref name="quantity"/><field-ref name="applied"/></field-row>
@@ -103,8 +111,8 @@ along with this software (see the LICENSE.md file). If not, see
                         <display currency-unit-field="invoice.currencyUomId"/></default-field></field>
 
                     <field name="deleteButton" align="right"><default-field title="">
-                        <link url="unapplyInvoiceItemFromShipment" text="" icon="fa fa-trash" confirmation="Unapply item from Shipment?"
-                                parameter-map="{invoiceId:invoiceId, shipmentItemSourceId:shipmentItemSourceId}"/>
+                        <link url="unapplyInvoiceItemFromShipment" text="" icon="fa fa-trash" condition="canLink" confirmation="Unapply item from Shipment?"
+                                parameter-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, shipmentItemSourceId:shipmentItemSourceId}"/>
                     </default-field></field>
                 </form-list>
             </box-body-nopad></container-box>

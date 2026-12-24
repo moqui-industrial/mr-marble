@@ -50,9 +50,11 @@ along with this software (see the LICENSE.md file). If not, see
             in-map="{recordEntityName:'mantle.facility.Facility', recordId:facilityId, communicationEventId:communicationEventId, body:noteText}"/>
         <default-response url="."/></transition>
 
-    <transition name="createFacilityBoxType"><service-call name="create#mantle.facility.FacilityBoxType"/>
+    <transition name="createFacilityBoxType"><service-call name="mantle.shipment.PackagingServices.store#FacilityBoxType"
+            in-map="{facilityId:facilityId, shipmentBoxTypeId:shipmentBoxTypeId}"/>
         <default-response url="."/></transition>
-    <transition name="deleteFacilityBoxType"><service-call name="delete#mantle.facility.FacilityBoxType"/>
+    <transition name="deleteFacilityBoxType"><service-call name="mantle.shipment.PackagingServices.store#FacilityBoxType"
+            in-map="{facilityId:facilityId, shipmentBoxTypeId:shipmentBoxTypeId, remove:true}"/>
         <default-response url="."/></transition>
     <transition name="createFacilityLocationType"><service-call name="mantle.facility.FacilityServices.store#FacilityLocationType"
             in-map="{facilityId:facilityId, locationTypeEnumId:locationTypeEnumId, autoStatusId:autoStatusId || null, changeReason:changeReason}"/>
@@ -295,6 +297,8 @@ along with this software (see the LICENSE.md file). If not, see
                                 <drop-down>
                                     <entity-options key="${shipmentBoxTypeId}" text="${description}">
                                         <entity-find entity-name="mantle.shipment.ShipmentBoxType">
+                                            <!-- the box types in use, as store#FacilityBoxType takes them -->
+                                            <econdition field-name="thruDate" operator="greater" from="ec.user.nowTimestamp" or-null="true"/>
                                             <order-by field-name="description"/></entity-find></entity-options>
                                 </drop-down>
                             </default-field></field>

@@ -27,21 +27,14 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getTaskList" location="component://mr-marble/template/work/WorkTransitions.xml"/>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <actions>
-        <!-- the projects the user may see, as Find Task lists them for its Project drop-down -->
-        <entity-find entity-name="mantle.work.effort.WorkEffortAndParty" list="myProjectList">
-            <econditions combine="or">
-                <econdition field-name="visibilityEnumId" operator="in" value="WevGeneral,WevAllUsers"/>
-                <econditions><date-filter/><econdition field-name="partyId" from="ec.user.userAccount.partyId"/></econditions>
-            </econditions>
-            <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
-            <order-by field-name="workEffortId"/>
-        </entity-find>
+        <!-- the projects the user may make a task in, as Find Task lists them for its Project drop-down -->
+        <set field="taskProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').taskProjectList()"/>
         <!-- the project of the record on screen: a project, or a task's project -->
         <if condition="!rootWorkEffortId &amp;&amp; recordEntity == 'mantle.work.effort.WorkEffort' &amp;&amp; recordId">
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="recordEffort">
                 <field-map field-name="workEffortId" from="recordId"/></entity-find-one>
             <set field="rootWorkEffortId" from="recordEffort?.workEffortTypeEnumId == 'WetProject' ? recordEffort.workEffortId : recordEffort?.rootWorkEffortId"/>
-            <if condition="!myProjectList.some(project => project.workEffortId == rootWorkEffortId)"><set field="rootWorkEffortId" from="null"/></if>
+            <if condition="!taskProjectList.some(project => project.workEffortId == rootWorkEffortId)"><set field="rootWorkEffortId" from="null"/></if>
         </if>
     </actions>
     <widgets>
