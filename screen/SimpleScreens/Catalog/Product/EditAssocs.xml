@@ -18,9 +18,9 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="productId" required="true"/>
 
-    <transition name="editProduct"><default-response url="../EditProduct"/></transition>
-    <transition name="editFeature"><default-response url="../../Feature/EditFeature"/></transition>
-    <transition name="editFeatureGroup"><default-response url="../../FeatureGroup/EditFeatureGroup"/></transition>
+    <transition name="editProduct" method="get"><default-response url="../EditProduct"/></transition>
+    <transition name="editFeature" method="get"><default-response url="../../Feature/EditFeature"/></transition>
+    <transition name="editFeatureGroup" method="get"><default-response url="../../FeatureGroup/EditFeatureGroup"/></transition>
 
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
@@ -29,19 +29,19 @@ along with this software (see the LICENSE.md file). If not, see
         writer (the products readable, not itself) and a pick assembly's component through its kit writer (no cycle). The
         variant and packaging links are read-only here. A legacy BOM or configuration goes through the ordinary entity
         services after Mantle's catalog edit check of the product (the other product readable). endNow ends the row now. -->
-    <transition name="storeProductAssoc">
+    <transition name="storeProductAssoc" method="post">
         <actions>
             <script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js')
                 .association(context, endNow == 'Y' ? 'expire' : productAssocId ? 'update' : null)</script>
         </actions>
         <default-response url="."/></transition>
-    <transition name="updateProductAssoc">
+    <transition name="updateProductAssoc" method="post">
         <actions>
             <script>ec.resource.script('component://mr-marble/template/product/CatalogAuthority.js')
                 .association(context, endNow == 'Y' ? 'expire' : 'update')</script>
         </actions>
         <default-response url="."/></transition>
-    <transition name="variantBuilder"><default-response url="../VariantBuilder"/></transition>
+    <transition name="variantBuilder" method="get"><default-response url="../VariantBuilder"/></transition>
 
     <actions>
         <service-call name="mantle.product.ProductServices.find#ProductFeatures" out-map="selectableFeatureOut"

@@ -16,17 +16,17 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- a product in a category, from a date, through Mantle's catalog row writer (both readable and editable, no dated
         overlap, the change audited); End ends it now (Edit Categories of a product, Edit Products of a category) -->
-    <transition name="storeCategoryMember">
+    <transition name="storeCategoryMember" method="post">
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                 in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context,
                     'productCategoryMemberId,productId,productCategoryId,fromDate,thruDate,sequenceNum,quantity,comments', {kind:'category'})"/>
         <default-response url="."/></transition>
-    <transition name="endCategoryMember">
+    <transition name="endCategoryMember" method="post">
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                 in-map="{kind:'category', operation:'expire', productId:productId, productCategoryId:productCategoryId, productCategoryMemberId:productCategoryMemberId}"/>
         <default-response url="."/></transition>
 
-    <transition name="getProductList">
+    <transition name="getProductList" method="get" read-only="true">
         <parameter name="term"/>
         <parameter name="productFeatureIds"/>
         <parameter name="productTypeEnumId"/>
@@ -98,7 +98,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getProductPrice">
+    <transition name="getProductPrice" method="post">
         <parameter name="productId" required="true"/><parameter name="quantity"/>
         <parameter name="priceUomId"/><parameter name="pricePurposeEnumId"/>
         <parameter name="productStoreId"/><parameter name="vendorPartyId"/><parameter name="customerPartyId"/>
@@ -120,7 +120,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getProductAmount">
+    <transition name="getProductAmount" method="post">
         <!-- Return base amount and uom for a product -->
         <parameter name="productId" required="true"/>
         <actions>
@@ -133,7 +133,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getCategoryList">
+    <transition name="getCategoryList" method="get" read-only="true">
         <parameter name="term"/>
         <parameter name="productCategoryTypeEnumId"/>
         <actions>
@@ -166,7 +166,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getFeatureList">
+    <transition name="getFeatureList" method="get" read-only="true">
         <parameter name="term"/>
         <parameter name="productFeatureTypeEnumId"/>
         <actions>
@@ -200,7 +200,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
 
-    <transition name="getAssetList">
+    <transition name="getAssetList" method="get" read-only="true">
         <parameter name="term"/>
         <parameter name="productId"/>
         <parameter name="facilityId"/>
@@ -248,7 +248,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getAssetAmount">
+    <transition name="getAssetAmount" method="post">
         <!-- Return base amount and uom for product on an asset -->
         <parameter name="assetId" required="true"/>
         <actions>
@@ -265,7 +265,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getAssetAvailableToPromiseTotal">
+    <transition name="getAssetAvailableToPromiseTotal" method="post">
         <parameter name="assetId" required="true"/>
         <actions>
             <entity-find-one entity-name="mantle.product.asset.Asset" value-field="asset"/>
@@ -276,7 +276,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
 
-    <transition name="getAssetPoolList">
+    <transition name="getAssetPoolList" method="get" read-only="true">
         <parameter name="term"/>
         <parameter name="ownerPartyId"/>
         <parameter name="partyId"/>
@@ -318,7 +318,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
 
-    <transition name="getLotList">
+    <transition name="getLotList" method="get" read-only="true">
         <parameter name="term"/>
         <parameter name="mfgPartyId"/>
         <actions>

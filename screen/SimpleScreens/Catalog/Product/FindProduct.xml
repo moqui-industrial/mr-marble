@@ -16,10 +16,10 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
-    <transition name="editProduct"><default-response url="../EditProduct"/></transition>
+    <transition name="editProduct" method="get"><default-response url="../EditProduct"/></transition>
     <!-- a new product through Mantle's store#Product: a draft of the organization, which Edit Product activates (a) once the
         catalog checks pass -->
-    <transition name="createProduct">
+    <transition name="createProduct" method="post">
         <service-call name="mantle.product.CatalogRecordServices.store#Product" out-map="created"
                 in-map="{productName:productName, productTypeEnumId:productTypeEnumId, ownerPartyId:ownerPartyId, createOnly:true,
                     operationKey:ec.resource.script('component://mr-marble/template/basic/CreateOnce.js').key('product')}"/>
@@ -32,7 +32,7 @@ along with this software (see the LICENSE.md file). If not, see
         price, a percent or an amount), and the review opens on Price Change, where Apply replaces each row with its
         successor on the date, each on its own. Category and feature: CatalogRecordServices.ensure#CatalogAssignment for
         each product, each in a transaction of its own with its result. -->
-    <transition name="previewPriceChanges">
+    <transition name="previewPriceChanges" method="post">
         <parameter name="selectedProductIds"/>
         <actions>
             <set field="changeKind" from="['fixed', 'percent', 'amount'].includes(changeKind) ? changeKind : 'percent'"/>
@@ -47,7 +47,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="../PriceChange"><parameter name="operationKey" from="previewed.operationKey"/></default-response>
         <error-response url="."/>
     </transition>
-    <transition name="assignSelected">
+    <transition name="assignSelected" method="post">
         <parameter name="selectedProductIds"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')

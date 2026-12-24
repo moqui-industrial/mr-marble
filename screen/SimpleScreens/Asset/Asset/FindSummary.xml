@@ -16,17 +16,17 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" default-menu-index="2">
 
-    <transition name="findAsset"><default-response url="../FindAsset"/></transition>
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="editContainer"><default-response url="//${appRoot}/Asset/Container/EditContainer"/></transition>
-    <transition name="assetOnHand"><default-response url="//${appRoot}/Accounting/Reports/AssetOnHand"/></transition>
+    <transition name="findAsset" method="get"><default-response url="../FindAsset"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editContainer" method="get"><default-response url="//${appRoot}/Asset/Container/EditContainer"/></transition>
+    <transition name="assetOnHand" method="get"><default-response url="//${appRoot}/Accounting/Reports/AssetOnHand"/></transition>
 
     <!-- stock received with no order or shipment through mantle.shipment.WarehouseTaskServices.receive#AdHocStock (MR-Upgrade
         §6.8 A): STOCK_RECEIVE, the facility scope, a reason kept on the receipt, the unit, lot, expiry and serial policy, the
         receipt step's destination (a putaway suggestion when no location is given), a cost only with financial read -->
     <!-- hemp: mr-marble:outline/FindStock#esfzm -->
-    <transition name="receiveAsset">
+    <transition name="receiveAsset" method="post">
         <actions>
             <set field="serialList" from="String(serialNumbers || '').split(/[\r\n,]+/).map(value =&gt; value.trim()).filter(Boolean)"/>
             <service-call name="mantle.shipment.WarehouseTaskServices.receive#AdHocStock" out-map="received"
@@ -46,7 +46,7 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <!-- the adjustment previewed before it posts (FindSummary/AdjustStock.xml: preview#StockAdjustment, then adjust#Stock with
         its fingerprint, MR-Upgrade §6.1) -->
-    <transition name="previewAdjustment">
+    <transition name="previewAdjustment" method="post">
         <actions>
             <set field="mode" value="delta"/>
             <set field="quantity" from="quantityChange"/>

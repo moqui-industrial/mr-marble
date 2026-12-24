@@ -16,16 +16,16 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
-    <transition name="assetDetail"><default-response url="../AssetDetail"/></transition>
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="editContainer"><default-response url="//${appRoot}/Asset/Container/EditContainer"/></transition>
-    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition name="assetDetail" method="get"><default-response url="../AssetDetail"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editContainer" method="get"><default-response url="//${appRoot}/Asset/Container/EditContainer"/></transition>
+    <transition name="orderDetail" method="get"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
 
     <!-- New Equipment registered through MaintenanceResourceServices.store#MaintenanceEquipment (MR-Upgrade §6.8 C:
         MAINTENANCE_RESOURCE_EDIT; the owner one of the user's internal organizations, a facility of theirs, a type that is not
         stock, a name; in use, with no quantity) -->
-    <transition name="createEquipment">
+    <transition name="createEquipment" method="post">
         <service-call name="mantle.product.MaintenanceResourceServices.store#MaintenanceEquipment" out-map="registered"
                 in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context,
                     'assetName,classEnumId,productId,ownerPartyId,facilityId,acquiredDate,serialNumber')"/>
@@ -34,7 +34,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- hemp: mr-marble:outline/FindStock#eqw3x -->
     <!-- the cost of a product's stock corrected, with its posted history: ACCOUNTING_POSTED_EDIT, the assets and the new owner of
         the user's organizations, checked in Mantle -->
-    <transition name="updateProductAcquireCost"><service-call name="mantle.product.AssetServices.update#ProductAcquireCost"
+    <transition name="updateProductAcquireCost" method="post"><service-call name="mantle.product.AssetServices.update#ProductAcquireCost"
             in-map="{productId:productId, facilityId:facilityId || null, receivedDate_from:receivedDate_from || null,
                 receivedDate_thru:receivedDate_thru || null, acquireCost:acquireCost, ownerPartyId:ownerPartyId || null}"/>
         <default-response url="." parameter-map="{productId:productId, facilityId:facilityId}"/></transition>
@@ -48,7 +48,7 @@ along with this software (see the LICENSE.md file). If not, see
         (§6.8 C) takes each visible asset out of stock whole through scrap#Asset with a scrap reason, each in its own transaction
         (STOCK_ADJUST, free stock only, never quarantined stock: plan/impl-r3-stock.md). -->
     <!-- hemp: mr-marble:outline/FindStock#ese7b -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedAssetIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <parameter name="operationKey"/><parameter name="reason"/>
         <parameter name="toFacilityId"/><parameter name="toLocationSeqId"/><parameter name="toContainerId"/>

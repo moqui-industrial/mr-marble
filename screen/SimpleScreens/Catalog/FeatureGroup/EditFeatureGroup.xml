@@ -18,22 +18,22 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="productFeatureGroupId" required="true"/>
 
-    <transition name="editFeature"><default-response url="../../Feature/EditFeature"/></transition>
-    <transition name="editCategory"><default-response url="../../Category/EditCategory"/></transition>
+    <transition name="editFeature" method="get"><default-response url="../../Feature/EditFeature"/></transition>
+    <transition name="editCategory" method="get"><default-response url="../../Category/EditCategory"/></transition>
 
     <!-- the group's master data and links through Mantle (store#CatalogMaster) -->
-    <transition name="updateFeatureGroup"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+    <transition name="updateFeatureGroup" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productFeatureGroupId,description,ownerPartyId,lastUpdatedStamp', {kind:'featureGroup', operation:'update'})"/>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="createProductCategoryFeatGrpAppl"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+    <transition name="createProductCategoryFeatGrpAppl" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productFeatureGroupId,fromDate,thruDate,applTypeEnumId', {kind:'categoryFeatureGroup'})"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateProductCategoryFeatGrpAppl"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+    <transition name="updateProductCategoryFeatGrpAppl" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryFeatGrpApplId,productCategoryId,productFeatureGroupId,thruDate,applTypeEnumId', {operation:'update',kind:'categoryFeatureGroup'})"/>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="createProductFeatureGroupAppl">
+    <transition name="createProductFeatureGroupAppl" method="post">
         <actions>
             <!-- the browser posts repeated values as an array, the TUI one comma-joined string, one choice a single value -->
             <set field="featureIdList" from="Array.isArray(productFeatureId) ? productFeatureId : String(productFeatureId ?? '').split(',').filter(it => it)"/>
@@ -44,7 +44,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="updateProductFeatureGroupAppl"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+    <transition name="updateProductFeatureGroupAppl" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productFeatureGroupApplId,productFeatureGroupId,productFeatureId,thruDate,sequenceNum', {operation:'update',kind:'groupFeature'})"/>
         <default-response url="."/><error-response url="."/></transition>
 

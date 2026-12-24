@@ -18,13 +18,13 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="facilityId" required="true"/>
 
-    <transition name="findAsset"><default-response url="//${appRoot}/Asset/FindAsset"/></transition>
+    <transition name="findAsset" method="get"><default-response url="//${appRoot}/Asset/FindAsset"/></transition>
     <!-- a location through Mantle (store#FacilityLocation: FACILITY_EDIT in one of the user's facilities; a change at the row's
         lastUpdatedStamp; only the fields a form gave) -->
-    <transition name="createFacilityLocation"><service-call name="mantle.facility.FacilityServices.store#FacilityLocation"
+    <transition name="createFacilityLocation" method="post"><service-call name="mantle.facility.FacilityServices.store#FacilityLocation"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'facilityId,locationSeqId,locationTypeEnumId,description,areaId,aisleId,sectionId,levelId,positionId', {isNew:true})"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateFacilityLocation"><service-call name="mantle.facility.FacilityServices.store#FacilityLocation"
+    <transition name="updateFacilityLocation" method="post"><service-call name="mantle.facility.FacilityServices.store#FacilityLocation"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'facilityId,locationSeqId,locationTypeEnumId,description,areaId,aisleId,sectionId,levelId,positionId,capacity,capacityUomId,sequenceNum,lastUpdatedStamp')"/>
         <default-response url="."/><error-response url="."/></transition>
     <!-- Close and Reopen (MR-Upgrade §6.8 C, plan/impl-r3-stock.md): close#FacilityLocation ends a location now with a reason
@@ -32,7 +32,7 @@ along with this software (see the LICENSE.md file). If not, see
         counts, product policies, operation policies, putaway rules), so the stock is moved out first; reopen#FacilityLocation
         opens a closed one again with a reason. A closed location takes no receipt, move or putaway. -->
     <!-- hemp: mr-marble:outline/FacilityLocations#eqhqu -->
-    <transition name="closeLocation">
+    <transition name="closeLocation" method="post">
         <actions>
             <service-call name="mantle.facility.FacilityServices.close#FacilityLocation"
                     in-map="{facilityId:facilityId, locationSeqId:locationSeqId, changeReason:reason}"/>
@@ -40,7 +40,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/></transition>
     <!-- hemp: mr-marble:outline/FacilityLocations#eqhqu -->
-    <transition name="reopenLocation">
+    <transition name="reopenLocation" method="post">
         <actions>
             <service-call name="mantle.facility.FacilityServices.reopen#FacilityLocation"
                     in-map="{facilityId:facilityId, locationSeqId:locationSeqId, changeReason:reason}"/>
