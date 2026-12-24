@@ -233,6 +233,12 @@ The Sales Analysis Report shows Total Cost, Margin Amount and Margin Percent wit
 find By Product Last Month: the Sell and Buy groups, who do not have it, see the report without the three columns. Money and
 Full see it as before.
 
+What an asset cost is for the same readers, on Find Asset, Asset Summary, the asset's page, a shipment's receipt and asset
+forms and the Asset Receipt report, in their exports, searches and sorting: the Stock group and any other without
+`PRODUCT_COST_VIEW` no longer see it, nor an equipment's depreciation and salvage value. They still receive stock: with no
+cost entered it takes the order's, else that of the newest stock. A warehouse that works with costs is given the permission.
+Correcting an asset's cost on its page needs it beside `ACCOUNTING_POSTED_EDIT`.
+
 Search and Quick Search show an order's total to who reads the amounts of that order's side, and find an order, an invoice or a
 product by an amount only for them, as Catalog Search finds a product by a price (mr-mantle `docs/Upgrading.md`, Searches and
 amounts).

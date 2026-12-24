@@ -513,6 +513,8 @@ feature("the asset's calendar, tabs and maintenance open for the user's own asse
         otherMaintenance.includes("Maintenance not found")
         one("mantle.product.maintenance.AssetMaintenance", {assetMaintenanceId: "SPEC_SR_B1_MT"}).comments == "As entered"
         find.errors == ""
+        // what an asset cost is for who reads product costs, which the Stock group does not
+        !find.output.includes("Acquire Cost")
     }
 })
 
