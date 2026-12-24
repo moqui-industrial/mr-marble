@@ -94,6 +94,7 @@ spec({
             requestId: "SPEC_LDT_REQ",
             requestTypeEnumId: "RqtSupport",
             statusId: "ReqSubmitted",
+            organizationPartyId: "ORG_ZIZI_SERVICES",
             requestName: "Zlookrequest"
         })
         sys(() => ec.service.sync().name("org.moqui.EntityServices.process#DataFeedPending").call())
