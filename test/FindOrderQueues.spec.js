@@ -38,7 +38,7 @@ const TWO = "SPEC_FOQ_TWO"
 function order(
     orderId,
     statusId,
-    {purchase = false, otherPartyOrderId = null, estimatedDeliveryDate = null, channel = null} = {}
+    {purchase = false, otherPartyOrderId = null, estimatedDeliveryDate = null, channel = null, line = {}} = {}
 ) {
     make("mantle.order.OrderHeader", {
         orderId,
@@ -58,15 +58,21 @@ function order(
         customerPartyId: purchase ? SELLER : CUSTOMER,
         partTotal: 10
     })
-    make("mantle.order.OrderItem", {
-        orderId,
-        orderItemSeqId: "01",
-        orderPartSeqId: "01",
-        itemTypeEnumId: "ItemProduct",
-        itemDescription: "FOQSPEC line",
-        quantity: 2,
-        unitAmount: 5
-    })
+    make(
+        "mantle.order.OrderItem",
+        Object.assign(
+            {
+                orderId,
+                orderItemSeqId: "01",
+                orderPartSeqId: "01",
+                itemTypeEnumId: "ItemProduct",
+                itemDescription: "FOQSPEC line",
+                quantity: 2,
+                unitAmount: 5
+            },
+            line
+        )
+    )
 }
 const ORDERS = {
     placed: "SPEC_FOQ_PLACED",
@@ -74,6 +80,8 @@ const ORDERS = {
     toShip: "SPEC_FOQ_SHIP",
     shipped: "SPEC_FOQ_SHIPPED",
     billed: "SPEC_FOQ_BILLED",
+    boxBilled: "SPEC_FOQ_BOX_BILL",
+    boxOpen: "SPEC_FOQ_BOX_OPEN",
     draft: "SPEC_FOQ_DRAFT",
     cart: "SPEC_FOQ_CART",
     completed: "SPEC_FOQ_DONE",
@@ -96,6 +104,13 @@ spec({
         order(ORDERS.toShip, "OrderApproved")
         order(ORDERS.shipped, "OrderCompleted")
         order(ORDERS.billed, "OrderCompleted")
+        // two boxes of four pieces
+        const box = {productId: "SPEC_FOQ_PIECE", quantityUomId: "SPEC_FOQ_bx4"}
+        make("mantle.product.Product", {productId: box.productId, productName: "Foqspec piece", amountUomId: "OTH_ea"})
+        make("moqui.basic.Uom", {uomId: box.quantityUomId, abbreviation: "bx4", uomTypeEnumId: "UT_OTHER_MEASURE"})
+        make("moqui.basic.UomConversion", {uomId: box.quantityUomId, toUomId: "OTH_ea", conversionFactor: 4})
+        order(ORDERS.boxBilled, "OrderCompleted", {line: box})
+        order(ORDERS.boxOpen, "OrderCompleted", {line: box})
         order(ORDERS.draft, "OrderOpen")
         order(ORDERS.cart, "OrderOpen", {channel: "ScWeb"})
         order(ORDERS.completed, "OrderCompleted")
@@ -111,8 +126,8 @@ spec({
             vendorPartyId: SELLER,
             customerPartyId: CUSTOMER
         })
-        // delivered: two shipped of the sale (none billed), one and one of the billed sale (two billed), three received of the
-        // purchase
+        // delivered: two shipped of the sale (none billed), one and one of the billed sale (two billed), eight pieces of each
+        // sale of two boxes (two boxes billed, and one), three received of the purchase
         const asset = sys(() => ec.entity.find("mantle.product.asset.Asset").limit(1).list()[0])
         make("mantle.product.issuance.AssetIssuance", {
             assetIssuanceId: "SPEC_FOQ_ISS1",
@@ -139,15 +154,31 @@ spec({
             issuedDate: ec.user.nowTimestamp
         })
         const invoiceItem = sys(() => ec.entity.find("mantle.account.invoice.InvoiceItem").limit(1).list()[0])
-        make("mantle.order.OrderItemBilling", {
-            orderItemBillingId: "SPEC_FOQ_BIL",
-            orderId: ORDERS.billed,
-            orderItemSeqId: "01",
-            invoiceId: invoiceItem.invoiceId,
-            invoiceItemSeqId: invoiceItem.invoiceItemSeqId,
-            quantity: 2,
-            amount: 10
-        })
+        const billed = (orderItemBillingId, orderId, quantity) =>
+            make("mantle.order.OrderItemBilling", {
+                orderItemBillingId,
+                orderId,
+                orderItemSeqId: "01",
+                invoiceId: invoiceItem.invoiceId,
+                invoiceItemSeqId: invoiceItem.invoiceItemSeqId,
+                quantity,
+                amount: 10
+            })
+        billed("SPEC_FOQ_BIL", ORDERS.billed, 2)
+        for (const [orderId, boxes] of [
+            [ORDERS.boxBilled, 2],
+            [ORDERS.boxOpen, 1]
+        ]) {
+            make("mantle.product.issuance.AssetIssuance", {
+                assetIssuanceId: orderId,
+                assetId: asset.assetId,
+                orderId,
+                orderItemSeqId: "01",
+                quantity: 8,
+                issuedDate: ec.user.nowTimestamp
+            })
+            billed(orderId, orderId, boxes)
+        }
         make("mantle.product.receipt.AssetReceipt", {
             assetReceiptId: "SPEC_FOQ_RCV",
             assetId: asset.assetId,
@@ -178,12 +209,48 @@ feature("each queue finds its orders among the spec's", {
         found.MARBLE_ORD_APPROVE == [ORDERS.placed]
         found.MARBLE_ORD_HELD == [ORDERS.held]
         found.MARBLE_ORD_SHIP == [ORDERS.toShip]
-        found.MARBLE_ORD_INVOICE == [ORDERS.shipped]
+        found.MARBLE_ORD_INVOICE == [ORDERS.shipped, ORDERS.boxOpen].sort()
         found.MARBLE_ORD_DRAFTS == [ORDERS.draft]
         found.MARBLE_PO_APPROVE == [ORDERS.poPlaced]
         found.MARBLE_PO_SEND == [ORDERS.poLate, ORDERS.poSoon].sort()
         found.MARBLE_PO_LATE == [ORDERS.poLate]
         found.MARBLE_PO_BILL == [ORDERS.poReceived]
+    }
+})
+
+feature("stock issued on a line sold by the box is shown and priced in boxes, and a receipt starts at the cost of a piece", {
+    when() {
+        const shipmentId = "SPEC_FOQ_IN",
+            productId = "SPEC_FOQ_PIECE"
+        const key = {shipmentId, productId}
+        make("mantle.shipment.Shipment", {
+            shipmentId,
+            shipmentTypeEnumId: "ShpTpIncoming",
+            statusId: "ShipScheduled",
+            fromPartyId: SELLER,
+            toPartyId: CUSTOMER
+        })
+        make("mantle.shipment.ShipmentRouteSegment", {shipmentId, shipmentRouteSegmentSeqId: "01"})
+        make("mantle.shipment.ShipmentItem", {...key, quantity: 8})
+        make("mantle.shipment.ShipmentItemSource", {...key, orderId: ORDERS.boxOpen, orderItemSeqId: "01", quantity: 8})
+        const render = (path, parameters) =>
+            sys(() =>
+                ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .renderMode("qvt")
+                    .render("apps/marble/" + path, Object.assign({lastStandalone: "true"}, parameters), null)
+            ).output
+        return {
+            report: render("Accounting/Reports/OrderIssuedInvoiced", {orderId: ORDERS.boxOpen, filterBy: "both"}),
+            receipt: render("Shipment/ShipmentDetail/ReceiveItem", key)
+        }
+    },
+    then({report, receipt}) {
+        report.includes(ORDERS.boxOpen)
+        // two boxes at 5.00, not eight
+        !report.includes("40.00")
+        receipt.includes("1.25")
     }
 })
 
@@ -212,7 +279,7 @@ feature("the quick filter finds an order by its id, the other party's reference 
         byId == [ORDERS.poLate]
         byRef == [ORDERS.placed]
         // every sale is to the spec customer, none of the purchases
-        byName.length == 8 && byName.includes(ORDERS.placed) && !byName.includes(ORDERS.poLate)
+        byName.length == 10 && byName.includes(ORDERS.placed) && !byName.includes(ORDERS.poLate)
         byNone.length == 0
     }
 })

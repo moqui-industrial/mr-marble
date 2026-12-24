@@ -214,6 +214,8 @@ const LEFT_OUT = [
     "REST_SCHEMA",
     "REPORT_SAVE_LOCATION",
     "ORG_CONSTITUTION_EDIT",
+    // the custom fields every app shares; an app's own are its settings administrator's
+    "CUSTOM_FIELD_ADMIN",
     "EDI_ADMIN",
     // making pictures and videos with the server's GPU or a paid model, which a site grants to whom it wants
     "ImageGenerate",
@@ -441,13 +443,16 @@ feature("the payment gateways' services are Full's: a Setup user opens Party, no
         const afterSetup = service()
         return {
             party: asUser(SETUP, () => permitted("Party") && linkShown("Party")),
+            // Find Party's New Employee
+            staff: asUser(SETUP, () => ec.user.hasPermission("PEOPLE_HR_EDIT")),
             gateway: asUser(SETUP, () => permitted("Gateway")),
             setupUpdate,
             afterSetup
         }
     },
-    then({party, gateway, setupUpdate, afterSetup}) {
+    then({party, staff, gateway, setupUpdate, afterSetup}) {
         party
+        staff
         !gateway
         setupUpdate.includes("not authorized")
         afterSetup == "mantle.account.PaymentTestServices.alwaysApprove#PaymentAuthorization"
@@ -613,7 +618,8 @@ feature(
                 const carried = ids("moqui.security.CapabilityBundlePermission", "userPermissionId", {userGroupId})
                 if (JSON.stringify(granted) !== JSON.stringify(carried))
                     problems.push(`${userGroupId}: granted ${granted}, carried ${carried}`)
-                const beyond = granted.filter(id => !full.includes(id))
+                // making people staff is Setup's alone
+                const beyond = granted.filter(id => !full.includes(id) && !(userGroupId === "MarbleErpSetup" && id === "PEOPLE_HR_EDIT"))
                 if (beyond.length) problems.push(`${userGroupId} holds what Full does not: ${beyond}`)
                 const preferences = preferencesOf(userGroupId)
                 if (preferences !== "QUASAR_LEFT_OPEN=false,SHELL_DENSITY=compact,TUI_DRAWER_OPEN=false")

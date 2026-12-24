@@ -513,6 +513,8 @@ feature("the asset's calendar, tabs and maintenance open for the user's own asse
         otherMaintenance.includes("Maintenance not found")
         one("mantle.product.maintenance.AssetMaintenance", {assetMaintenanceId: "SPEC_SR_B1_MT"}).comments == "As entered"
         find.errors == ""
+        // what an asset cost is for who reads product costs, which the Stock group does not
+        !find.output.includes("Acquire Cost")
     }
 })
 
@@ -934,6 +936,12 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
             )
             const weighed = Array.from(ec.message.messages || []).join(" | ")
             ec.message.clearAll()
+            // with no box there is no weight to calculate: the page is told the one entered
+            const told = ec.screen.makeTest().rootScreen(webroot).render(
+                "apps/marble/Shipping/PackShipment/PackSummary/getPackageWeight",
+                {shipmentId: "SPEC_SR_OUT", shipmentPackageSeqId: "01"}
+            ).output
+            ec.message.clearAll()
             // a pick line's row knows its product: no scan is looked up (Mantle's pick then answers for the shipment, picked
             // already); the scan row without a scan asks for one
             const rowPick = post("Shipment/ShipmentDetail/pickLine", {
@@ -949,14 +957,16 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
             ec.message.clearAll()
             return Object.assign(render("Shipment/ShipmentDetail", {shipmentId: "SPEC_SR_OUT"}, "tui"), {
                 weighed,
+                told,
                 rowPick,
                 scanPick,
                 packages: render("Shipment/ShipmentPackages", {shipmentId: "SPEC_SR_OUT"}, "tui")
             })
         })
     },
-    then({output, errors, weighed, packages, rowPick, scanPick}) {
+    then({output, errors, weighed, told, packages, rowPick, scanPick}) {
         weighed.includes("Package 01: 3 lb")
+        told == "3.0"
         !rowPick.includes("ID Value") && !rowPick.includes("cannot be empty")
         scanPick.includes("Scan the product to pick")
         // the Packages tab's package details: label and value on a line, three a row (round 2's validation)
