@@ -100,8 +100,61 @@ function kindCondition(orderType) {
         )
     return null
 }
+const either = (...parts) => cf.makeCondition(parts, "or")
+const sameUnit = () =>
+    either(
+        cf.makeCondition("quantityUomId", "is-null", null),
+        cf.makeCondition("productAmountUomId", "is-null", null),
+        cf.makeConditionToField("quantityUomId", "equals", "productAmountUomId")
+    )
+const otherUnit = () => cf.makeConditionToField("quantityUomId", "not-equals", "productAmountUomId")
+const lineCondition = ({orderId, orderItemSeqId}) => cf.makeCondition({orderId, orderItemSeqId})
+// the find's lines in another unit than their product's, the newest CONVERTED_CAP by the date field
+function convertedLines(find, dateField, kind, warn) {
+    const lines = Array.from(
+        find
+            .orderBy("-" + dateField + ",-orderId")
+            .limit(CONVERTED_CAP + 1)
+            .list()
+    )
+    if (warn && lines.length > CONVERTED_CAP)
+        ec.message.addMessage(
+            `More than ${CONVERTED_CAP} ${kind} order lines are in another unit than their product's stock; the newest ${CONVERTED_CAP} are looked at`,
+            "warning"
+        )
+    return lines.slice(0, CONVERTED_CAP)
+}
+const unitsOf = line => ec.resource.script("component://mr-mantle/service/mantle/order/LineUnits.js").of(line)
+
+// The lines of the report Order Issued and Invoiced (mantle.order.OrderItemShipBillSummary): not issued, or issued in another
+// quantity than ordered (filterBy issued), the same of what is billed (billed), or either
+function notIssuedOrBilled(filterBy, itemTypeEnumIds) {
+    const parts = []
+    if (filterBy !== "issued")
+        parts.push(
+            cf.makeCondition("billedQuantity", "is-null", null),
+            cf.makeConditionToField("quantity", "not-equals", "billedQuantity")
+        )
+    if (filterBy !== "billed") {
+        parts.push(
+            cf.makeCondition("issuedQuantity", "is-null", null),
+            cf.makeCondition([sameUnit(), cf.makeConditionToField("quantity", "not-equals", "issuedQuantity")], "and")
+        )
+        const find = ec.entity
+            .find("mantle.order.OrderItemShipBillSummary")
+            .condition("vendorRoleTypeId", "OrgInternal")
+            .condition("itemTypeEnumId", "in", itemTypeEnumIds)
+            .condition(otherUnit())
+            .condition("issuedQuantity", "is-not-null", null)
+            .selectField("orderId,orderItemSeqId,productId,quantity,quantityUomId,selectedAmount,issuedQuantity,placedDate")
+        for (const line of convertedLines(find, "placedDate", "issued", true)) {
+            const units = unitsOf(line)
+            if (!units.line(line.issuedQuantity).eq(units.quantity)) parts.push(lineCondition(line))
+        }
+    }
+    return either(...parts)
+}
 function deliveredCondition(kind, warn = false) {
-    const either = (...parts) => cf.makeCondition(parts, "or")
     const delivered = field =>
         cf.makeCondition(
             [
@@ -113,38 +166,17 @@ function deliveredCondition(kind, warn = false) {
             ],
             "or"
         )
-    const sameUnit = either(
-        cf.makeCondition("quantityUomId", "is-null", null),
-        cf.makeCondition("productAmountUomId", "is-null", null),
-        cf.makeConditionToField("quantityUomId", "equals", "productAmountUomId")
-    )
-    const open = [cf.makeCondition([sameUnit, either(delivered("issuedQuantity"), delivered("receivedQuantity"))], "and")]
+    const open = [cf.makeCondition([sameUnit(), either(delivered("issuedQuantity"), delivered("receivedQuantity"))], "and")]
     let find = ec.entity
         .find("marble.order.OrderItemDeliveryBilling")
         .condition("partStatusId", "in", DELIVERY_STATUSES)
-        .condition(cf.makeConditionToField("quantityUomId", "not-equals", "productAmountUomId"))
+        .condition(otherUnit())
         .condition(either(cf.makeCondition("issuedQuantity", "greater", 0), cf.makeCondition("receivedQuantity", "greater", 0)))
     if (kind) find = find.condition(kind)
-    const lineUnits = ec.resource.script("component://mr-mantle/service/mantle/order/LineUnits.js")
-    const converted = Array.from(find.orderBy("-entryDate,-orderId").limit(CONVERTED_CAP + 1).list())
-    if (warn && converted.length > CONVERTED_CAP)
-        ec.message.addMessage(
-            `More than ${CONVERTED_CAP} delivered order lines are in another unit than their product's stock; the newest ${CONVERTED_CAP} by entry date are looked at`,
-            "warning"
-        )
-    for (const line of converted.slice(0, CONVERTED_CAP)) {
-        const units = lineUnits.of(line)
+    for (const line of convertedLines(find, "entryDate", "delivered", warn)) {
+        const units = unitsOf(line)
         const beyond = moved => units.exceeds(units.line(moved), line.billedQuantity)
-        if (beyond(line.issuedQuantity) || beyond(line.receivedQuantity))
-            open.push(
-                cf.makeCondition(
-                    [
-                        cf.makeCondition("orderId", "equals", line.orderId),
-                        cf.makeCondition("orderItemSeqId", "equals", line.orderItemSeqId)
-                    ],
-                    "and"
-                )
-            )
+        if (beyond(line.issuedQuantity) || beyond(line.receivedQuantity)) open.push(lineCondition(line))
     }
     return either(...open)
 }
@@ -265,4 +297,15 @@ function queueLinks(activeFindId) {
     return listFind.queueLinks(QUEUES, activeFindId, queueCount, {cacheName: "FindOrder"})
 }
 
-;({QUEUES, defaultType, internalOrgIds, rowKind, notBilledOrderIds, condition, queueFind, queueCount, queueLinks})
+;({
+    QUEUES,
+    defaultType,
+    internalOrgIds,
+    rowKind,
+    notBilledOrderIds,
+    notIssuedOrBilled,
+    condition,
+    queueFind,
+    queueCount,
+    queueLinks
+})

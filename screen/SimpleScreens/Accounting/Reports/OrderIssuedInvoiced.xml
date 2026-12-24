@@ -27,6 +27,8 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find entity-name="moqui.basic.EnumGroupMember" list="productItemTypeEgms" cache="true">
             <econdition field-name="enumGroupEnumId" value="EngItemsProduct"/></entity-find>
         <set field="productItemTypes" from="productItemTypeEgms.map(it => it.enumId)"/>
+        <set field="notIssuedOrBilled" from="ec.resource.script('component://mr-marble/template/order/OrderQueues.js')
+                .notIssuedOrBilled(filterBy, productItemTypes)"/>
     </actions>
     <widgets>
         <!-- hemp: mr-marble:outline/SalesAndStockReports#e3mfs -->
@@ -39,12 +41,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </search-form-inputs>
                 <econdition field-name="vendorRoleTypeId" value="OrgInternal"/>
                 <econdition field-name="itemTypeEnumId" operator="in" from="productItemTypes"/>
-                <econditions combine="or">
-                    <econdition field-name="issuedQuantity" operator="is-null" ignore="filterBy == 'billed'"/>
-                    <econdition field-name="quantity" operator="not-equals" to-field-name="issuedQuantity" ignore="filterBy == 'billed'"/>
-                    <econdition field-name="billedQuantity" operator="is-null" ignore="filterBy == 'issued'"/>
-                    <econdition field-name="quantity" operator="not-equals" to-field-name="billedQuantity" ignore="filterBy == 'issued'"/>
-                </econditions>
+                <econdition-object field="notIssuedOrBilled"/>
                 <select-field field-name="productId,unitAmount,quantityUomId,selectedAmount"/>
             </entity-find>
             <!-- issued in the product's stock unit, shown and priced in the line's -->
