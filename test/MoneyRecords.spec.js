@@ -597,6 +597,11 @@ feature("Edit Payment's gateway capture of an internal sale names the side of th
         settle().call("create#mantle.account.method.PaymentMethod", {paymentMethodId, ownerPartyId: other, paymentMethodTypeEnumId: "PmtOther"})
         const paymentId = settle().payment(f, "30", "receivable", {fromPartyId: other, forInvoiceId: invoiceId, paymentMethodId,
             statusId: "PmntAuthorized", paymentRefNum: "REF", paymentGatewayConfigId: "TEST_APPROVE"})
+        // approved by the gateway once more, after that was recorded as not done
+        settle().call("create#mantle.account.method.PaymentGatewayResponse", {paymentId, paymentGatewayConfigId: "TEST_APPROVE",
+            paymentOperationEnumId: "PgoAuthorize", amount: "30", amountUomId: "USD", referenceNum: "SPEC-LATE",
+            transactionDate: ec.user.nowTimestamp, outcomeResolvedDate: ec.user.nowTimestamp, outcomeFound: "N", outcomeByHand: "Y",
+            approvedLaterDate: ec.user.nowTimestamp})
         // the payer's page, which has the card
         const shown = render("john.doe", "Payment/EditPayment",
             {paymentId, paymentOrganizationId: other, paymentDirection: "payable"}, "get", "html")
@@ -608,6 +613,10 @@ feature("Edit Payment's gateway capture of an internal sale names the side of th
     then({shown, unnamed, captured, status}) {
         shown.errors == ""
         RegExp('<form[^>]*GatewayCaptureForm(?:(?!</form>)[^])*name="direction"[^>]*value="payable"').test(shown.output)
+        shown.output.includes("after it was recorded as not done: $30.00 SPEC-LATE")
+        // settled in Accounting, where it is installed
+        const linked = shown.output.includes("/qapps/Accounting/Payments/PaymentDetail/Gateway")
+        linked == !!ec.factory.getComponentBaseLocations()["mr-boss"]
         unnamed.includes("ORGANIZATION_REQUIRED")
         captured == "" && status == "PmntDelivered"
     }
