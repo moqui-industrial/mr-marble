@@ -29,10 +29,10 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="includeZeroBalance"/>
     <parameter name="showStatements"/>
 
-    <transition name="financialInfo"><default-response url="//${appRoot}/Accounting/PartyFinancialInfo"/></transition>
-    <transition name="findInvoice"><default-response url="../FindInvoice"/></transition>
+    <transition name="financialInfo" method="get"><default-response url="//${appRoot}/Accounting/PartyFinancialInfo"/></transition>
+    <transition name="findInvoice" method="get"><default-response url="../FindInvoice"/></transition>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
-    <transition name="receivableStatement">
+    <transition name="receivableStatement" method="get">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Accounting/Invoice/ReceivableStatement" url-type="plain">
             <parameter name="renderMode" value="xsl-fo"/><parameter name="pageNoLimit" value="true"/>
             <parameter name="toPartyId"/><parameter name="fromPartyId"/><parameter name="asOfDate"/>
@@ -40,7 +40,7 @@ along with this software (see the LICENSE.md file). If not, see
         </default-response>
     </transition>
     <!-- each statement emailed with its PDF; a statement with no address and an address that fails are named, the others sent -->
-    <transition name="sendStatements">
+    <transition name="sendStatements" method="post">
         <actions>
             <service-call name="mantle.account.CollectionServices.send#Statements" out-map="delivery"
                     in-map="{organizationPartyId:organizationPartyId, customerPartyIdList:(customerPartyId ? [customerPartyId] : null),

@@ -18,13 +18,13 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="facilityId" required="true"/>
 
-    <transition name="editFacility"><default-response url="."/></transition>
+    <transition name="editFacility" method="get"><default-response url="."/></transition>
     <!-- The facility record (MR-Upgrade §5.4, §6.1; plan/impl-stock.md): the core fields through
         FacilityServices.store#Facility (FACILITY_EDIT, a facility of the user's organizations, an owner of theirs with a reason
         when it changes, no parent cycle), then the contact details and the warehouse flags through update#Facility, which
         store#Facility leaves to it; a refused store changes nothing. Location types through store#FacilityLocationType (with a
         reason, which the audit log keeps). -->
-    <transition name="updateFacility">
+    <transition name="updateFacility" method="post">
         <actions>
             <service-call name="mantle.facility.FacilityServices.store#Facility"
                     in-map="{facilityId:facilityId, facilityName:facilityName, facilityTypeEnumId:facilityTypeEnumId,
@@ -41,25 +41,25 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="mantle.facility.FacilityServices.update#Facility" in-map="contactFields"/>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="validateAddress"><service-call name="mantle.shipment.CarrierServices.validate#PostalAddress"/>
+    <transition name="validateAddress" method="post"><service-call name="mantle.shipment.CarrierServices.validate#PostalAddress"/>
         <default-response url="."/></transition>
 
-    <transition name="createFacilityNote"><service-call name="mantle.facility.FacilityServices.create#FacilityNote"/>
+    <transition name="createFacilityNote" method="post"><service-call name="mantle.facility.FacilityServices.create#FacilityNote"/>
         <default-response url="."/></transition>
-    <transition name="updateFacilityNote"><service-call name="mantle.party.CommunicationServices.update#RecordNote"
+    <transition name="updateFacilityNote" method="post"><service-call name="mantle.party.CommunicationServices.update#RecordNote"
             in-map="{recordEntityName:'mantle.facility.Facility', recordId:facilityId, communicationEventId:communicationEventId, body:noteText}"/>
         <default-response url="."/></transition>
 
-    <transition name="createFacilityBoxType"><service-call name="mantle.shipment.PackagingServices.store#FacilityBoxType"
+    <transition name="createFacilityBoxType" method="post"><service-call name="mantle.shipment.PackagingServices.store#FacilityBoxType"
             in-map="{facilityId:facilityId, shipmentBoxTypeId:shipmentBoxTypeId}"/>
         <default-response url="."/></transition>
-    <transition name="deleteFacilityBoxType"><service-call name="mantle.shipment.PackagingServices.store#FacilityBoxType"
+    <transition name="deleteFacilityBoxType" method="post"><service-call name="mantle.shipment.PackagingServices.store#FacilityBoxType"
             in-map="{facilityId:facilityId, shipmentBoxTypeId:shipmentBoxTypeId, remove:true}"/>
         <default-response url="."/></transition>
-    <transition name="createFacilityLocationType"><service-call name="mantle.facility.FacilityServices.store#FacilityLocationType"
+    <transition name="createFacilityLocationType" method="post"><service-call name="mantle.facility.FacilityServices.store#FacilityLocationType"
             in-map="{facilityId:facilityId, locationTypeEnumId:locationTypeEnumId, autoStatusId:autoStatusId || null, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateFacilityLocationType"><service-call name="mantle.facility.FacilityServices.store#FacilityLocationType"
+    <transition name="updateFacilityLocationType" method="post"><service-call name="mantle.facility.FacilityServices.store#FacilityLocationType"
             in-map="{facilityId:facilityId, locationTypeEnumId:locationTypeEnumId, autoStatusId:autoStatusId || null, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
 

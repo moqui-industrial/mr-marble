@@ -28,21 +28,21 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="priceAsOfDate"/>
     <parameter name="priceEnded"/>
 
-    <transition name="findAssetSummary"><default-response url="//${appRoot}/Asset/FindSummary"/></transition>
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="findAssetSummary" method="get"><default-response url="//${appRoot}/Asset/FindSummary"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
 
-    <transition name="updateProduct"><service-call name="mantle.product.CatalogRecordServices.store#Product" in-map="context"/>
+    <transition name="updateProduct" method="post"><service-call name="mantle.product.CatalogRecordServices.store#Product" in-map="context"/>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/ProductRecord#e27ru -->
-    <transition name="transitionStatus">
+    <transition name="transitionStatus" method="post">
         <service-call name="mantle.product.CatalogRecordServices.transition#ProductStatus"
                 in-map="{productId:productId, statusId:statusId, expectedStatusId:expectedStatusId}"/>
         <default-response url="."/><error-response url="."/></transition>
     <!-- hemp: mr-marble:outline/ProductRecord#e27ru -->
-    <transition name="deleteDraft">
+    <transition name="deleteDraft" method="post">
         <service-call name="mantle.product.CatalogRecordServices.delete#UnusedDraft" in-map="{productId:productId}"/>
         <default-response url="../FindProduct"><parameter name="productId" value=""/></default-response><error-response url="."/></transition>
-    <transition name="cloneProduct"><service-call name="mantle.product.ProductServices.clone#Product" out-map="cloned"
+    <transition name="cloneProduct" method="post"><service-call name="mantle.product.ProductServices.clone#Product" out-map="cloned"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'baseProductId,pseudoId,productName,copyCategories,copyFeatures,copyDimensions,copyAssocFrom,copyAssocTo,copyPrices,copyContent,copyIdentifications')"/>
         <default-response url="."><parameter name="productId" from="cloned?.productId || productId"/></default-response></transition>
 
@@ -54,71 +54,71 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- identifiers through Mantle's store#ProductIdentifier (the type's format and uniqueness checked), removed through its
         catalog row writer (audit-logged); Check and Generate are its validate#ProductIdentifier, for a value as typed or the
         one the organization's identifier policy makes (plan/MR-Upgrade.md §6.6 C), Generate then assigning it -->
-    <transition name="storeProductIdentification">
+    <transition name="storeProductIdentification" method="post">
         <service-call name="mantle.product.ProductServices.store#ProductIdentifier"
                 in-map="{productId:productId, productIdTypeEnumId:productIdTypeEnumId, idValue:idValue}"/>
         <default-response url="."/></transition>
-    <transition name="deleteProductIdentification">
+    <transition name="deleteProductIdentification" method="post">
         <parameter name="productIdTypeEnumId"/>
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                 in-map="{kind:'identifier', operation:'delete', productId:productId, productIdTypeEnumId:productIdTypeEnumId}"/>
         <default-response url="."/></transition>
-    <transition name="checkIdentifier">
+    <transition name="checkIdentifier" method="post">
         <actions><script>ec.resource.script('component://mr-marble/template/product/ProductIdentifiers.js').check(context)</script></actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="generateIdentifier">
+    <transition name="generateIdentifier" method="post">
         <actions><script>ec.resource.script('component://mr-marble/template/product/ProductIdentifiers.js').generate(context)</script></actions>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="storeProductOtherIdentification"><parameter name="idValue" required="true"/>
+    <transition name="storeProductOtherIdentification" method="post"><parameter name="idValue" required="true"/>
         <service-call name="mantle.product.ProductServices.store#ProductIdentifier"
                 in-map="{productId:productId, productIdentificationId:productIdentificationId, other:true, productIdTypeEnumId:productIdTypeEnumId,
                     idValue:idValue, productStoreId:productStoreId, marketSegmentId:marketSegmentId}"/>
         <default-response url="."/></transition>
-    <transition name="deleteProductOtherIdentification">
+    <transition name="deleteProductOtherIdentification" method="post">
         <parameter name="productIdentificationId"/><parameter name="productIdTypeEnumId"/>
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                 in-map="{kind:'otherIdentifier', operation:'delete', productId:productId, productIdentificationId:productIdentificationId}"/>
         <default-response url="."/></transition>
-    <transition name="generateUrlSlugOtherIdent">
+    <transition name="generateUrlSlugOtherIdent" method="post">
         <service-call name="mantle.product.StoreServices.generate#UrlSlugFromProductName"
                 in-map="{productId:productId, productName:productName}"/>
         <default-response url="."/></transition>
 
-    <transition name="createProductFeature"><service-call name="mantle.product.ProductServices.create#ProductFeature"
+    <transition name="createProductFeature" method="post"><service-call name="mantle.product.ProductServices.create#ProductFeature"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productId,productFeatureTypeEnumId,abbrev,description,applTypeEnumId,sequenceNum,amount')"/>
         <default-response url="."/></transition>
-    <transition name="applyProductFeatures"><service-call name="mantle.product.ProductServices.apply#ProductFeatures"
+    <transition name="applyProductFeatures" method="post"><service-call name="mantle.product.ProductServices.apply#ProductFeatures"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productId,productFeatureIdList,applTypeEnumId,sequenceNum,amount')"/>
         <default-response url="."/></transition>
     <!-- a feature assignment through Mantle's catalog row writer (a distinguishing feature fixed once active, no dated overlap);
         Remove ends it now -->
-    <transition name="updateProductFeatureAppl">
+    <transition name="updateProductFeatureAppl" method="post">
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                 in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context,
                     'productId,productFeatureApplId,productFeatureId,fromDate,sequenceNum,amount,applTypeEnumId', {kind:'feature', operation:'update'})"/>
         <default-response url="."/></transition>
-    <transition name="endProductFeatureAppl">
+    <transition name="endProductFeatureAppl" method="post">
         <actions>
             <script>if (!productFeatureApplId) throw new Error("RECORD_UNAVAILABLE: Select an application to end")</script>
             <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                 in-map="{kind:'feature', operation:'expire', productId, productFeatureId, productFeatureApplId}"/>
         </actions>
         <default-response url="."/></transition>
-    <transition name="editFeature"><default-response url="../../Feature/EditFeature"/></transition>
+    <transition name="editFeature" method="get"><default-response url="../../Feature/EditFeature"/></transition>
 
-    <transition name="storeProductUomDimension">
+    <transition name="storeProductUomDimension" method="post">
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                 in-map="{kind:'dimension', productId:productId, productUomDimensionId:productUomDimensionId, uomDimensionTypeId:uomDimensionTypeId,
                     value:value, uomId:uomId}"/>
         <default-response url="."/></transition>
-    <transition name="deleteProductUomDimension"><service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+    <transition name="deleteProductUomDimension" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
             in-map="{kind:'dimension', operation:'delete', productId:productId, productUomDimensionId:productUomDimensionId}"/>
         <default-response url="."/></transition>
 
     <!-- a product's place in a facility location through Mantle's warehouse policy (STOCK_POLICY_PLAN or _MANAGE, an open
         location, audit-logged with the reason, a stale row refused); Remove takes its reason -->
-    <transition name="storeProductLocation">
+    <transition name="storeProductLocation" method="post">
         <service-call name="mantle.facility.FacilityServices.store#ProductFacilityPolicy"
                 in-map="{productId:productId, facilityId:facilityId, locationSeqId:locationSeqId, minimumStock:minimumStock,
                     moveQuantity:moveQuantity, removeLocation:(removeLocation == 'true'), changeReason:changeReason,
@@ -127,21 +127,21 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- meters and maintenance defaults through Mantle's catalog row writer (an equipment product, a positive interval, a
         maintenance procedure as the template, the interval meter on this product); a removal too, refused while in use -->
-    <transition name="storeProductMeter">
+    <transition name="storeProductMeter" method="post">
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                 in-map="{kind:'meter', productId:productId, productMeterId:productMeterId, productMeterTypeId:productMeterTypeId,
                     meterUomId:meterUomId, meterName:meterName}"/>
         <default-response url="."/></transition>
-    <transition name="deleteProductMeter"><service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+    <transition name="deleteProductMeter" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
             in-map="{kind:'meter', operation:'delete', productId:productId, productMeterId:productMeterId}"/>
         <default-response url="."/></transition>
-    <transition name="storeProductMaintenance">
+    <transition name="storeProductMaintenance" method="post">
         <service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
                 in-map="{kind:'maintenance', productId:productId, productMaintenanceId:productMaintenanceId,
                     maintenanceTypeEnumId:maintenanceTypeEnumId, description:description, intervalQuantity:intervalQuantity,
                     intervalProductMeterId:intervalProductMeterId, intervalUomId:intervalUomId, repeatCount:repeatCount}"/>
         <default-response url="."/></transition>
-    <transition name="deleteProductMaintenance"><service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
+    <transition name="deleteProductMaintenance" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogRow"
             in-map="{kind:'maintenance', operation:'delete', productId:productId, productMaintenanceId:productMaintenanceId}"/>
         <default-response url="."/></transition>
 

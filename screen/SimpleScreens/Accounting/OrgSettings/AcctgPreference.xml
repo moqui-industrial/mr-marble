@@ -18,14 +18,14 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="partyId" required="true"/>
 
-    <transition name="editAcctgPreferences"><default-response url="."/></transition>
+    <transition name="editAcctgPreferences" method="get"><default-response url="."/></transition>
     <!-- the preferences through Mantle's store#Preferences (finance administration, ACCOUNTING_ADMIN): the fields of this form
         as settings, with a reason and the revision the page showed, so a stale page is refused; Mantle turns self approval on
         only for a holder of ACCOUNTING_SELF_APPROVAL (SEC-BOS-06), and this form does not set it. The posting controls
         (§6.11 C): the posting guard, the account dimensions it requires, a customer invoice's approval before it is
         finalized, the write-off tolerance and the amount above which a payment needs a second person (amounts Mantle checks;
         empty for none) -->
-    <transition name="updatePartyAcctgPreference">
+    <transition name="updatePartyAcctgPreference" method="post">
         <actions>
             <set field="settings" from="Object.fromEntries(['settlementTermId', 'hourlyTimePeriodTypeId', 'salaryTimePeriodTypeId',
                 'errorGlJournalId', 'realTimeGlSummary', 'taxClassificationEnumId', 'taxFormEnumId', 'employerClassEnumId',
@@ -43,7 +43,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
     </transition>
 
-    <transition name="initPartyAccountingConfiguration">
+    <transition name="initPartyAccountingConfiguration" method="post">
         <service-call name="mantle.ledger.LedgerServices.init#PartyAccountingConfiguration"
                 in-map="Object.assign({}, context, {organizationPartyId:partyId})"/>
         <default-response url="."/>

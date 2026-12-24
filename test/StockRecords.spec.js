@@ -984,7 +984,8 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
             // with no box there is no weight to calculate: the page is told the one entered
             const told = ec.screen.makeTest().rootScreen(webroot).render(
                 "apps/marble/Shipping/PackShipment/PackSummary/getPackageWeight",
-                {shipmentId: "SPEC_SR_OUT", shipmentPackageSeqId: "01"}
+                {shipmentId: "SPEC_SR_OUT", shipmentPackageSeqId: "01"},
+                "post"
             ).output
             ec.message.clearAll()
             // a pick line's row knows its product: no scan is looked up (Mantle's pick then answers for the shipment, picked

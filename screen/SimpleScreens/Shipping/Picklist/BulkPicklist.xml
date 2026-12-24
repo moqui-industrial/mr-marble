@@ -16,13 +16,13 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Bulk Create Picklists" default-menu-include="false">
 
-    <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
-    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="orderDetail" method="get"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
 
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="editSupplier"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
-    <transition name="editCustomer"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editSupplier" method="get"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
+    <transition name="editCustomer" method="get"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
 
     <!-- Preview, then create (MR-Upgrade §6.8 B): Preview Picklists shows the groups the find's order parts make and each order
         part left out with its reason (ShipmentWorkServices.preview#ShipmentLoadsForOrders: held, not approved, another
@@ -30,7 +30,7 @@ along with this software (see the LICENSE.md file). If not, see
         makes those groups through the guarded create#ShipmentLoadsForOrders (SHIPMENT_LOAD_EDIT, the facility's organization,
         each group checked again under its locks and created in its own transaction, a group that fails named). One operation
         key a preview, so a double submit answers the first wave. -->
-    <transition name="createPicklists" begin-transaction="false">
+    <transition name="createPicklists" method="post" begin-transaction="false">
         <parameter name="groupsJson"/>
         <actions>
             <service-call name="mantle.work.ShipmentWorkServices.create#ShipmentLoadsForOrders" out-map="created"

@@ -25,16 +25,16 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="quantity"/>
     <parameter name="toScanLocation"/>
 
-    <transition name="moveAsset"><default-response url="../MoveAsset"/></transition>
-    <transition name="assetDetail"><default-response url="../AssetDetail"/></transition>
-    <transition name="findAsset"><default-response url="../FindAsset"/></transition>
+    <transition name="moveAsset" method="get"><default-response url="../MoveAsset"/></transition>
+    <transition name="assetDetail" method="get"><default-response url="../AssetDetail"/></transition>
+    <transition name="findAsset" method="get"><default-response url="../FindAsset"/></transition>
 
-    <transition name="setActiveFacility">
+    <transition name="setActiveFacility" method="post">
         <actions><script>ec.user.setPreference('FacilityActive', facilityId)</script></actions>
         <default-response url="."/>
     </transition>
 
-    <transition name="checkScanInput" read-only="true">
+    <transition name="checkScanInput" method="post" read-only="true">
         <service-call name="mantle.facility.FacilityServices.get#ScannedIdGeneral"/>
         <conditional-response url="../MoveAsset"><condition><expression>assetId</expression></condition></conditional-response>
         <!-- stay on this screen to choose move container or asset in container, ie don't do this:
@@ -45,15 +45,15 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the move through Mantle's move#Stock, an asset at a time with the form's operation key (template/shipment/StockMoves.js
         moveProduct: STOCK_MOVE, the facility scope; a form sent twice answers the first moves) -->
     <!-- hemp: mr-marble:outline/MoveStock#ed1kn -->
-    <transition name="moveProduct"><actions>
+    <transition name="moveProduct" method="post"><actions>
         <script>ec.resource.script('component://mr-marble/template/shipment/StockMoves.js').moveProduct(context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
 
-    <transition name="editContainer"><default-response url="../../Container/EditContainer"/></transition>
-    <transition name="moveContainer"><default-response url="../../Container/MoveContainer"/></transition>
+    <transition name="editContainer" method="get"><default-response url="../../Container/EditContainer"/></transition>
+    <transition name="moveContainer" method="get"><default-response url="../../Container/MoveContainer"/></transition>
 
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
 
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
     <transition-include name="getContainerList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
@@ -64,7 +64,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getLotList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getAssetPoolList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
-    <transition name="assetMove">
+    <transition name="assetMove" method="post">
         <actions>
             <entity-find-one entity-name="mantle.product.asset.Asset" value-field="asset">
                 <field-map field-name="assetId" from="scanId"/></entity-find-one>

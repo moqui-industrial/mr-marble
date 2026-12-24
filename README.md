@@ -88,6 +88,10 @@ Read mr-moqui's [AGENTS.md](https://github.com/moqui/mr-moqui/blob/master/AGENTS
 ./moq accept mr-mantle mr-marble   # The acceptance suite (the screen sweeps), when asked
 ```
 
+Every transition names the HTTP method it takes: `post` when it changes something, `get` for a link or a drop-down's read
+([which to name](https://github.com/moqui/mr-moqui/blob/master/docs/dev/Practices-App-Dev.md)). `TransitionMethods` refuses one
+that names none, and a GET that writes.
+
 The suites and their specs are in [test/README.md](test/README.md). The help on the order, invoice, payment,
 shipment and GL account screens is Mantle's reference notes, in mr-mantle's
 [docs/screen/](https://github.com/moqui/mr-mantle/tree/master/docs/screen), attached to the screens in

@@ -18,11 +18,11 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="partyId" required="true"/>
 
-    <transition name="editAgreement"><default-response url="../EditAgreement"/></transition>
+    <transition name="editAgreement" method="get"><default-response url="../EditAgreement"/></transition>
     <!-- a customer agreement (AgrSales, AgrProduct) is made a draft through Mantle's create#SalesAgreement, with the party as
         its customer (§6.5 C, template/party/SalesAgreement.js), a purchase agreement a draft with the party as its supplier; any
         other type is made for an organization of the user's -->
-    <transition name="createAgreement"><actions>
+    <transition name="createAgreement" method="post"><actions>
         <set field="agreementId" from="ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').create(context)"/>
     </actions><default-response url="../EditAgreement" parameter-map="{agreementId:agreementId}"/><error-response url="."/></transition>
 

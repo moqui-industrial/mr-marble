@@ -18,19 +18,19 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="shipmentId" required="true"/>
 
-    <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
 
-    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
-    <transition name="editInvoice"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
-    <transition name="editPayment"><default-response url="//${appRoot}/Accounting/Payment/EditPayment"/></transition>
-    <transition name="editTransaction"><default-response url="//${appRoot}/Accounting/Transaction/EditTransaction"/></transition>
-    <transition name="assetDetail"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
-    <transition name="picklistDetail"><default-response url="//${appRoot}/Shipping/Picklist/PicklistDetail"/></transition>
+    <transition name="orderDetail" method="get"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition name="editInvoice" method="get"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
+    <transition name="editPayment" method="get"><default-response url="//${appRoot}/Accounting/Payment/EditPayment"/></transition>
+    <transition name="editTransaction" method="get"><default-response url="//${appRoot}/Accounting/Transaction/EditTransaction"/></transition>
+    <transition name="assetDetail" method="get"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
+    <transition name="picklistDetail" method="get"><default-response url="//${appRoot}/Shipping/Picklist/PicklistDetail"/></transition>
 
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="editSupplier"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
-    <transition name="editCustomer"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editSupplier" method="get"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
+    <transition name="editCustomer" method="get"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
 
     <!-- Ship through the Warehouse posting guard when ready, tracking by hand and Un-Ship (template/shipment/ShipmentShip.xml) -->
     <transition-include name="shipShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
@@ -41,43 +41,43 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Mantle's cancel#Shipment (template/shipment/ShipmentShip.xml): a shipped one only with SHIPMENT_UNSHIP -->
     <transition-include name="cancelShipment" location="component://mr-marble/template/shipment/ShipmentShip.xml"/>
 
-    <transition name="updateItem"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentItem"
+    <transition name="updateItem" method="post"><service-call name="mantle.shipment.ShipmentServices.update#ShipmentItem"
             in-map="{shipmentId:shipmentId, productId:productId, quantity:quantity}"/>
         <default-response url="."/></transition>
-    <transition name="packShipmentProduct"><service-call name="mantle.shipment.ShipmentServices.pack#ShipmentProduct"
+    <transition name="packShipmentProduct" method="post"><service-call name="mantle.shipment.ShipmentServices.pack#ShipmentProduct"
             in-map="{productId:productId, shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackageSeqId, quantity:quantity, assetId:assetId,
                 refuseExcess:true}"/><!-- a typed quantity over what is left is refused, not packed short (STK-UI-003) -->
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/PackShipment#ejm1k -->
-    <transition name="packShipmentProductScan"><service-call name="mantle.shipment.ShipmentServices.pack#ShipmentProductScan"/>
+    <transition name="packShipmentProductScan" method="post"><service-call name="mantle.shipment.ShipmentServices.pack#ShipmentProductScan"/>
         <default-response url="."/></transition>
-    <transition name="produceAvailableAssemblies"><service-call name="mantle.work.ManufacturingServices.produce#AvailableAssemblies"/>
+    <transition name="produceAvailableAssemblies" method="post"><service-call name="mantle.work.ManufacturingServices.produce#AvailableAssemblies"/>
         <default-response url="."/></transition>
 
     <!-- the package's box type and weight, Complete Pack, labels and their refund (template/shipment/ShipmentPacking.xml) -->
     <transition-include name="editPackage" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
     <transition-include name="completePack" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
     <transition-include name="refundLabels" location="component://mr-marble/template/shipment/ShipmentPacking.xml"/>
-    <transition name="printShipmentLabels"><service-call name="mantle.shipment.ShipmentServices.print#ShipmentLabels"/>
+    <transition name="printShipmentLabels" method="post"><service-call name="mantle.shipment.ShipmentServices.print#ShipmentLabels"/>
         <default-response url="."/></transition>
-    <transition name="removeShipmentLabelInfo"><service-call name="mantle.shipment.CarrierServices.remove#ShipmentLabelInfo"/>
+    <transition name="removeShipmentLabelInfo" method="post"><service-call name="mantle.shipment.CarrierServices.remove#ShipmentLabelInfo"/>
         <default-response url="."/></transition>
-    <transition name="removeShipmentReturnLabelInfo"><service-call name="mantle.shipment.CarrierServices.remove#ShipmentReturnLabelInfo"/>
+    <transition name="removeShipmentReturnLabelInfo" method="post"><service-call name="mantle.shipment.CarrierServices.remove#ShipmentReturnLabelInfo"/>
         <default-response url="."/></transition>
 
     <transition-include name="getAssetList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getPackageWeight" location="component://mr-marble/template/shipment/ShipmentTransitions.xml"/>
     <transition-include name="getShipmentLabel" location="component://mr-marble/template/shipment/ShipmentTransitions.xml"/>
 
-    <transition name="ShipmentPack.pdf">
+    <transition name="ShipmentPack.pdf" method="get">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Shipping/ShipmentPack" url-type="plain">
             <parameter name="shipmentId"/><parameter name="filename" value="ShipmentPack-${shipmentId}.pdf"/></default-response>
     </transition>
-    <transition name="ShipmentByPackage.pdf">
+    <transition name="ShipmentByPackage.pdf" method="get">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Shipping/ShipmentByPackage" url-type="plain">
             <parameter name="shipmentId"/><parameter name="filename" value="ShipmentByPackage-${shipmentId}.pdf"/></default-response>
     </transition>
-    <transition name="ShipmentInsert.pdf">
+    <transition name="ShipmentInsert.pdf" method="get">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Shipping/ShipmentInsert" url-type="plain">
             <parameter name="shipmentId"/><parameter name="filename" value="ShipmentInsert-${shipmentId}.pdf"/></default-response>
     </transition>

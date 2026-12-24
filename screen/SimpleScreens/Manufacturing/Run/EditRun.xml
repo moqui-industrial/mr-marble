@@ -18,9 +18,9 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="workEffortId" required="true"/>
 
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="equipmentDetail"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="equipmentDetail" method="get"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
 
     <!-- Two kinds of run (MR-Upgrade D6, §6.9; plan/impl-stock.md): a production order, made from a released BOM
         (WorkEffort.productBomId), or any run with run lines (get#RunKind), runs on Mantle's production services (template/work/ProductionOrder.xml: lifecycle,
@@ -33,7 +33,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="receiveOutput" location="component://mr-marble/template/work/ProductionOrder.xml"/>
     <transition-include name="getLocationList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
     <!-- a production order's header while it is a draft (store#ProductionOrder: PRODUCTION_PLAN, its revision) -->
-    <transition name="storeProductionOrder">
+    <transition name="storeProductionOrder" method="post">
         <service-call name="mantle.work.ProductionServices.store#ProductionOrder"
                 in-map="{operationKey:operationKey, workEffortId:workEffortId, expectedRevision:expectedRevision,
                     workEffortName:workEffortName, estimatedStartDate:estimatedStartDate || null,
@@ -43,7 +43,7 @@ along with this software (see the LICENSE.md file). If not, see
         description, dates, hours and status in its organization (its facility's when it has no owner); a work order, another
         organization's run, and a change of its facility, owner or BOM (sent so Mantle refuses them) are refused there -->
     <!-- hemp: mr-marble:outline/ProductionOrders#eqrde -->
-    <transition name="updateRun"><actions>
+    <transition name="updateRun" method="post"><actions>
         <service-call name="mantle.work.ProductionServices.update#LegacyRun"
                 in-map="{workEffortId:workEffortId, workEffortName:workEffortName, description:description,
                     estimatedStartDate:estimatedStartDate, estimatedCompletionDate:estimatedCompletionDate,
@@ -52,13 +52,13 @@ along with this software (see the LICENSE.md file). If not, see
                     productBomId:ec.web.parameters.productBomId}"/>
     </actions><default-response url="."/><error-response url="."/></transition>
     <!-- a copy of this run, its dates cleared -->
-    <transition name="cloneWorkEffort"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"
+    <transition name="cloneWorkEffort" method="post"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"
             in-map="{baseWorkEffortId:workEffortId, clearDates:true, copyAssetAssign:true}"/>
         <default-response url="."/></transition>
 
-    <transition name="createNote"><service-call name="mantle.party.CommunicationServices.log#RecordNote"
+    <transition name="createNote" method="post"><service-call name="mantle.party.CommunicationServices.log#RecordNote"
             in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, body:noteText}"/><default-response url="."/></transition>
-    <transition name="updateNote"><service-call name="mantle.party.CommunicationServices.update#RecordNote"
+    <transition name="updateNote" method="post"><service-call name="mantle.party.CommunicationServices.update#RecordNote"
             in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, communicationEventId:communicationEventId, body:noteText}"/>
         <default-response url="."/></transition>
 
@@ -66,7 +66,7 @@ along with this software (see the LICENSE.md file). If not, see
         PRODUCTION_PLAN, or PRODUCTION_SUPERVISE for people; the run's organization, an open run, its revision, the equipment's
         availability and overlap, a person of the organization as supervisor or operator), each with the operation key of the
         form's render and the revision the page read (resourceRevision) -->
-    <transition name="storeEquipment"><actions>
+    <transition name="storeEquipment" method="post"><actions>
         <if condition="end == 'true' &amp;&amp; !workEffortAssetAssignId">
                 <return error="true" message="Choose the current equipment assignment"/></if>
             <service-call name="mantle.work.ProductionServices.store#ProductionEquipment" out-map="stored"
@@ -75,7 +75,7 @@ along with this software (see the LICENSE.md file). If not, see
                     end:end == 'true', comments:comments || null}"/>
         <message type="success">Equipment ${assetId} ${stored.result.resultCode == 'ENDED' ? 'released from' : 'assigned to'} run ${workEffortId}</message>
     </actions><default-response url="."/><error-response url="."/></transition>
-    <transition name="storeParty"><actions>
+    <transition name="storeParty" method="post"><actions>
         <if condition="remove == 'true' &amp;&amp; !workEffortPartyId"><return error="true" message="Choose an assignment to end"/></if>
             <service-call name="mantle.work.ProductionServices.store#ProductionParty" out-map="stored"
                 in-map="{operationKey:operationKey + ':' + (partyId || '') + ':' + (roleTypeId || '') + (remove == 'true' ? ':remove' : ''),
@@ -85,7 +85,7 @@ along with this software (see the LICENSE.md file). If not, see
         <iterate list="stored.result.warnings || []" entry="warning"><message type="warning">${warning}</message></iterate>
     </actions><default-response url="."/><error-response url="."/></transition>
 
-    <transition name="RunPickDocument.pdf">
+    <transition name="RunPickDocument.pdf" method="get">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Manufacturing/Run/RunPickDocument" url-type="plain">
             <parameter name="renderMode" value="xsl-fo"/><parameter name="pageNoLimit" value="true"/>
             <parameter name="workEffortId"/><parameter name="filename" value="RunPick-${workEffortId}.pdf"/>

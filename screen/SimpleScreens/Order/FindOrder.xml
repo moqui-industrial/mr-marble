@@ -16,20 +16,20 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Find Order" default-menu-include="false">
 
-    <transition name="orderDetail"><default-response url="../OrderDetail"/></transition>
+    <transition name="orderDetail" method="get"><default-response url="../OrderDetail"/></transition>
     <!-- The New menu's creates (MR-Upgrade D10): a sales order through create#SalesOrder, a quote through create#Quote, a
         purchase order through create#PurchaseOrder (template/order/OrderScreens.js), each answering with the new order. Quick
         create's NewSalesOrder and NewPurchaseOrder call the same functions. -->
     <!-- hemp: mr-marble:outline/FindOrders#ejjvl -->
-    <transition name="createSalesOrder"><actions>
+    <transition name="createSalesOrder" method="post"><actions>
         <set field="orderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').salesOrder(context)"/>
     </actions><default-response url="../OrderDetail"/><error-response url="."/></transition>
     <!-- hemp: mr-marble:outline/FindOrders#edy7n -->
-    <transition name="createQuote"><actions>
+    <transition name="createQuote" method="post"><actions>
         <set field="orderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').quote(context)"/>
     </actions><default-response url="../OrderDetail"/><error-response url="."/></transition>
     <!-- hemp: mr-marble:outline/FindOrders#e13xe -->
-    <transition name="createPurchaseOrder"><actions>
+    <transition name="createPurchaseOrder" method="post"><actions>
         <set field="orderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').purchaseOrder(context)"/>
     </actions><default-response url="../OrderDetail"/><error-response url="."/></transition>
     <!-- The selected order parts (row-selection, MR-Upgrade §5.3, "orderId:orderPartSeqId"): one call of Mantle's
@@ -38,7 +38,7 @@ along with this software (see the LICENSE.md file). If not, see
         order's Send are refused by name. Hold takes its type and reason, Release its comment (the dialogs of the selection's
         Hold and Release). The find is kept (keep), the queue counts are counted again. -->
     <!-- hemp: mr-marble:outline/FindOrders#ejjd6 -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedOrderParts"/><parameter name="selectedAction"/><parameter name="keep"/>
         <parameter name="holdTypeEnumId"/><parameter name="holdComment"/><parameter name="releaseComment"/>
         <parameter name="operationKey"/>
@@ -93,11 +93,11 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
 
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="editSupplier"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
-    <transition name="editCustomer"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
-    <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editSupplier" method="get"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
+    <transition name="editCustomer" method="get"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
@@ -105,7 +105,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getGeoCountryStates" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <transition-include name="getWhFacilitiesByOwner" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
-    <transition name="getStoreOrgOrAllOrgInternal"><parameter name="productStoreId"/><actions>
+    <transition name="getStoreOrgOrAllOrgInternal" method="get" read-only="true"><parameter name="productStoreId"/><actions>
         <if condition="productStoreId">
             <entity-find-one entity-name="mantle.product.store.ProductStore" value-field="productStore">
                 <field-map field-name="productStoreId"/></entity-find-one>

@@ -18,15 +18,15 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="productStoreId" required="true"/>
 
-    <transition name="editPromotion"><default-response url="../EditPromotion"/></transition>
+    <transition name="editPromotion" method="get"><default-response url="../EditPromotion"/></transition>
     <!-- promotions through Mantle's store#Promotion (a registered rule, the store's scope, whole-number limits) -->
-    <transition name="createPromotion">
+    <transition name="createPromotion" method="post">
         <service-call name="mantle.product.StorePromotionServices.store#Promotion" out-map="created"
                 in-map="{productStoreId:productStoreId, serviceRegisterId:serviceRegisterId, itemDescription:itemDescription, fromDate:fromDate}"/>
         <default-response url="../EditPromotion"><parameter name="storePromotionId" from="created.storePromotionId"/></default-response>
         <error-response url="."/>
     </transition>
-    <transition name="updatePromotion">
+    <transition name="updatePromotion" method="post">
         <service-call name="mantle.product.StorePromotionServices.store#Promotion" multi="true"/>
         <default-response url="."/>
     </transition>

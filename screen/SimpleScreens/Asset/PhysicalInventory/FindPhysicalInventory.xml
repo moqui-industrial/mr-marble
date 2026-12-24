@@ -16,16 +16,16 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" default-menu-title="Find Physical Inventory">
 
-    <transition name="editPhysicalInventory"><default-response url="../EditPhysicalInventory"/></transition>
-    <transition name="editAsset"><default-response url="../../Asset/AssetDetail"/></transition>
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editPhysicalInventory" method="get"><default-response url="../EditPhysicalInventory"/></transition>
+    <transition name="editAsset" method="get"><default-response url="../../Asset/AssetDetail"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
 
     <transition-include name="getAssetList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
     <transition-include name="getLocationList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
 
-    <transition name="updatePhysicalInventoryDate"><service-call name="mantle.product.AssetServices.update#PhysicalInventoryDate"
+    <transition name="updatePhysicalInventoryDate" method="post"><service-call name="mantle.product.AssetServices.update#PhysicalInventoryDate"
             in-map="{physicalInventoryId:physicalInventoryId, physicalInventoryDate:physicalInventoryDate, comments:comments}"/>
         <default-response url="."/></transition>
 
@@ -36,7 +36,7 @@ along with this software (see the LICENSE.md file). If not, see
         STOCK_COUNT_REVIEW, the facility's organization and the status, and refuses a physical inventory that is not a count
         (one posted by hand) as not available. Posting stays a reviewed count's own step. -->
     <!-- hemp: mr-marble:outline/CountStock#epbix -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedPhysicalInventoryIds"/><parameter name="selectedAction"/><parameter name="keep"/><parameter name="reason"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')

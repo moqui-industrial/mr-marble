@@ -26,27 +26,27 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="budgetId" required="true"/>
 
-    <transition name="updateBudget">
+    <transition name="updateBudget" method="post">
         <service-call name="mantle.other.BudgetServices.update#Budget"
                 in-map="{budgetId:budgetId, description:description ?? '', comments:comments ?? '', budgetTypeEnumId:budgetTypeEnumId,
                     timePeriodId:timePeriodId, lastUpdatedStamp:lastUpdatedStamp}"/>
         <default-response url="."/>
     </transition>
     <!-- a draft's line: added or changed, and removed when its amount is empty -->
-    <transition name="storeBudgetItem">
+    <transition name="storeBudgetItem" method="post">
         <service-call name="mantle.other.BudgetServices.store#BudgetItem"
                 in-map="{budgetId:budgetId, budgetItemSeqId:budgetItemSeqId || null, glAccountId:glAccountId,
                     subTimePeriodId:subTimePeriodId || null, amount:(amount === '' ? null : amount), purpose:purpose || null,
                     lastUpdatedStamp:lastUpdatedStamp || null}"/>
         <default-response url="."/>
     </transition>
-    <transition name="changeBudgetState">
+    <transition name="changeBudgetState" method="post">
         <service-call name="mantle.other.BudgetServices.change#BudgetState"
                 in-map="{budgetId:budgetId, action:action, changeReason:changeReason || null}"/>
         <default-response url="."/>
     </transition>
     <!-- an approved budget's account: its total and its periods' amounts, with a reason, against the revision shown -->
-    <transition name="reviseBudget">
+    <transition name="reviseBudget" method="post">
         <actions>
             <set field="revision" from="{budgetId:budgetId, glAccountId:glAccountId, changeReason:changeReason,
                 lastRevisionSeqId:lastRevisionSeqId}"/>
@@ -57,7 +57,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/>
     </transition>
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
     <transition-include name="getOrgFiscalPeriods" location="component://mr-marble/template/party/PartyTransitions.xml"/>
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>

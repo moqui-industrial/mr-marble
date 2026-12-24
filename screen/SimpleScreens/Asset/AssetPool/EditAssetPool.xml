@@ -18,30 +18,30 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="assetPoolId" required="true"/>
 
-    <transition name="findSummary"><default-response url="../../Asset/FindSummary"/></transition>
-    <transition name="findAsset"><default-response url="../../Asset/FindAsset"/></transition>
+    <transition name="findSummary" method="get"><default-response url="../../Asset/FindSummary"/></transition>
+    <transition name="findAsset" method="get"><default-response url="../../Asset/FindAsset"/></transition>
 
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="editProductStore"><default-response url="//${appRoot}/ProductStore/EditProductStore"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editProductStore" method="get"><default-response url="//${appRoot}/ProductStore/EditProductStore"/></transition>
 
     <!-- a pool, its parties and its stores through Mantle's pool services (STOCK_POLICY_MANAGE, a reason each, audit-logged;
         AssetPools.js); a member is ended (endNow), not deleted, and the lists show the current ones -->
-    <transition name="updateAssetPool"><service-call name="mantle.product.AssetPoolServices.store#AssetPool"
+    <transition name="updateAssetPool" method="post"><service-call name="mantle.product.AssetPoolServices.store#AssetPool"
             in-map="{assetPoolId:assetPoolId, pseudoId:pseudoId, description:description, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="createAssetPoolParty"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolParty"
+    <transition name="createAssetPoolParty" method="post"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolParty"
             in-map="{assetPoolId:assetPoolId, partyId:partyId, roleTypeId:roleTypeId || null, addOnly:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="deleteAssetPoolParty"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolParty"
+    <transition name="deleteAssetPoolParty" method="post"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolParty"
             in-map="{assetPoolId:assetPoolId, partyId:partyId, assetPoolPartyId:assetPoolPartyId, endNow:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
 
     <!-- an Add is an add (addOnly): a party or store already in the pool is refused by name (MEMBER_EXISTS), never changed -->
-    <transition name="createAssetPoolStore"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolStore"
+    <transition name="createAssetPoolStore" method="post"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolStore"
             in-map="{assetPoolId:assetPoolId, productStoreId:productStoreId, addOnly:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="deleteAssetPoolStore"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolStore"
+    <transition name="deleteAssetPoolStore" method="post"><service-call name="mantle.product.AssetPoolServices.store#AssetPoolStore"
             in-map="{assetPoolId:assetPoolId, productStoreId:productStoreId, assetPoolStoreId:assetPoolStoreId, endNow:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
 

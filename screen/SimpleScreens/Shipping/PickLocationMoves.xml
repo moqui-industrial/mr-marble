@@ -16,19 +16,19 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Pick Location Moves" default-menu-index="4">
 
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="findSummary"><default-response url="//${appRoot}/Asset/Asset/FindSummary"/></transition>
-    <transition name="assetDetail"><default-response url="//${appRoot}/Asset/Asset/AssetDetail"/></transition>
-    <transition name="moveAsset"><default-response url="//${appRoot}/Asset/Asset/MoveAsset"/></transition>
-    <transition name="selectAsset"><default-response url="//${appRoot}/Asset/Asset/SelectAsset"/></transition>
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="findSummary" method="get"><default-response url="//${appRoot}/Asset/Asset/FindSummary"/></transition>
+    <transition name="assetDetail" method="get"><default-response url="//${appRoot}/Asset/Asset/AssetDetail"/></transition>
+    <transition name="moveAsset" method="get"><default-response url="//${appRoot}/Asset/Asset/MoveAsset"/></transition>
+    <transition name="selectAsset" method="get"><default-response url="//${appRoot}/Asset/Asset/SelectAsset"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
 
     <!-- Pick faces below minimum (MR-Upgrade §6.8 B): the pick locations of a facility whose available stock is under their
         minimum, each with its bulk sources and the quantity to move (WarehouseTaskServices.find#PickFaceReplenishment), and a
         one-step Move of a source to the face through move#Stock (STOCK_MOVE, held stock kept held, the reservations moved and
         checked again), with the render's operation key so a double submit moves once. -->
     <!-- hemp: mr-marble:outline/MoveStock#eoir2 -->
-    <transition name="replenish">
+    <transition name="replenish" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.move#Stock" out-map="moved"
                     in-map="{operationKey:operationKey, assetId:assetId, quantity:quantity || null, toLocationSeqId:toLocationSeqId,

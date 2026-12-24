@@ -23,13 +23,13 @@ along with this software (see the LICENSE.md file). If not, see
         whose model has none), in its unit; never in the future, never over another reading; a cumulative meter does not go
         down unless it is a reset. A reading is never overwritten: Correct posts a correction of it, which needs a reason, as a
         reset does (the audit log keeps it with the value). -->
-    <transition name="createAssetMeter">
+    <transition name="createAssetMeter" method="post">
         <service-call name="mantle.product.MaintenanceResourceServices.record#MaintenanceMeter"
                 in-map="{assetId:assetId, productMeterId:productMeterId || null, productMeterTypeId:productMeterTypeId || null,
                     meterValue:meterValue, readingDate:readingDate || null, readingReasonEnumId:readingReasonEnumId || null,
                     changeReason:changeReason || null}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="correctAssetMeter">
+    <transition name="correctAssetMeter" method="post">
         <service-call name="mantle.product.MaintenanceResourceServices.record#MaintenanceMeter"
                 in-map="{assetId:assetId, productMeterId:productMeterId || null, productMeterTypeId:productMeterTypeId || null,
                     meterValue:meterValue, readingReasonEnumId:'AmrCorrection', assetMeterId:assetMeterId, changeReason:changeReason}"/>

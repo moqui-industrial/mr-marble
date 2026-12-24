@@ -35,7 +35,7 @@ along with this software (see the LICENSE.md file). If not, see
         chosen; a line per component as of the method date; the organization is the facility's owner), one operation key a
         render so a double submit opens the first draft (Find Run and Edit BOM). -->
     <!-- hemp: mr-marble:outline/ProductionOrders#ee85z -->
-    <transition name="createProductionOrder">
+    <transition name="createProductionOrder" method="post">
         <actions>
             <entity-find-one entity-name="mantle.facility.Facility" value-field="runFacility"/>
             <if condition="runFacility == null"><return error="true" message="RECORD_UNAVAILABLE: Facility ${facilityId || ''} is not available"/></if>
@@ -51,7 +51,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
     <!-- the released BOMs of a product, for New Run's BOM choice (find#Boms: the method organization's) -->
-    <transition name="getReleasedBoms">
+    <transition name="getReleasedBoms" method="get" read-only="true">
         <parameter name="productId"/>
         <actions>
             <script><![CDATA[
@@ -78,7 +78,7 @@ along with this software (see the LICENSE.md file). If not, see
         will not go is named and left, and the BOM waits for its issues to be acknowledged before release); a pick kit keeps its
         kit components and nothing is imported -->
     <!-- hemp: mr-marble:outline/BillsOfMaterials#ezwkw -->
-    <transition name="importLegacyBom">
+    <transition name="importLegacyBom" method="post">
         <actions>
             <if condition="!organizationPartyId &amp;&amp; facilityId">
                 <entity-find-one entity-name="mantle.facility.Facility" value-field="bomFacility"/>
@@ -97,7 +97,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
     <!-- hemp: mr-marble:outline/ProductionOrders#ep39e -->
-    <transition name="transitionRun">
+    <transition name="transitionRun" method="post">
         <actions>
             <service-call name="mantle.work.ProductionServices.transition#ProductionOrder" out-map="moved"
                     in-map="{operationKey:runAction + ':' + operationKey, workEffortId:workEffortId, action:runAction,
@@ -109,7 +109,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/><error-response url="."/>
     </transition>
     <!-- hemp: mr-marble:outline/ProductionOrders#e75zw -->
-    <transition name="issueMaterial">
+    <transition name="issueMaterial" method="post">
         <actions>
             <service-call name="mantle.work.ProductionServices.issue#ProductionMaterial" out-map="issued"
                     in-map="{operationKey:operationKey + ':' + productionRunLineId + ':' + assetId, workEffortId:workEffortId,
@@ -120,7 +120,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/><error-response url="."/>
     </transition>
     <!-- hemp: mr-marble:outline/ProductionOrders#ek87h -->
-    <transition name="returnMaterial">
+    <transition name="returnMaterial" method="post">
         <actions>
             <service-call name="mantle.work.ProductionServices.return#UnusedMaterial" out-map="returned"
                     in-map="{operationKey:operationKey + ':' + assetIssuanceId, assetIssuanceId:assetIssuanceId, quantity:quantity,
@@ -131,7 +131,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/><error-response url="."/>
     </transition>
     <!-- hemp: mr-marble:outline/ProductionOrders#e5aor -->
-    <transition name="receiveOutput">
+    <transition name="receiveOutput" method="post">
         <actions>
             <service-call name="mantle.work.ProductionServices.receive#ProductionOutput" out-map="received"
                     in-map="{operationKey:operationKey + ':' + (productionRunLineId || 'out'), workEffortId:workEffortId,

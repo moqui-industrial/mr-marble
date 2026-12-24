@@ -24,7 +24,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="returnId" required="true"/>
 
-    <transition name="updateReturnItem"><actions>
+    <transition name="updateReturnItem" method="post"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
         <!-- a customer return's lines change only while it is open, through save#ReturnItem -->
         <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
@@ -40,7 +40,7 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="mantle.order.ReturnServices.update#ReturnItem" in-map="context"/>
         </else></if>
     </actions><default-response url="."/></transition>
-    <transition name="deleteReturnItem"><actions>
+    <transition name="deleteReturnItem" method="post"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="itemReturnHeader"/>
         <!-- a customer return's lines change only while it is open, through save#ReturnItem -->
         <if condition="itemReturnHeader != null &amp;&amp; ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
@@ -58,21 +58,21 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- the legacy responses, receipt and return shipment are the return's side's, as its lines are (Mantle's
         ReturnHeaders.js requirePersonWrite) -->
-    <transition name="processReturnItemResponses"><service-call name="mantle.order.ReturnServices.process#ReturnItemResponses"/>
+    <transition name="processReturnItemResponses" method="post"><service-call name="mantle.order.ReturnServices.process#ReturnItemResponses"/>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/ReturnRecord#euv5c -->
-    <transition name="receiveReturnWithoutShipment"><service-call name="mantle.order.ReturnServices.receive#ReturnWithoutShipment"/>
+    <transition name="receiveReturnWithoutShipment" method="post"><service-call name="mantle.order.ReturnServices.receive#ReturnWithoutShipment"/>
         <default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/ReturnRecord#euv5c -->
-    <transition name="createReturnShipment"><service-call name="mantle.order.ReturnServices.create#ReturnShipment"/>
+    <transition name="createReturnShipment" method="post"><service-call name="mantle.order.ReturnServices.create#ReturnShipment"/>
         <default-response url="."/></transition>
 
-    <transition name="salesOrderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
-    <transition name="editFinancialAccount"><default-response url="//${appRoot}/Accounting/FinancialAccount/EditFinancialAccount"/></transition>
-    <transition name="editPayment"><default-response url="//${appRoot}/Accounting/Payment/EditPayment"/></transition>
-    <transition name="editInvoice"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
-    <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="salesOrderDetail" method="get"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition name="editFinancialAccount" method="get"><default-response url="//${appRoot}/Accounting/FinancialAccount/EditFinancialAccount"/></transition>
+    <transition name="editPayment" method="get"><default-response url="//${appRoot}/Accounting/Payment/EditPayment"/></transition>
+    <transition name="editInvoice" method="get"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
 
     <actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="returnHeader"/>

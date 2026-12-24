@@ -99,12 +99,17 @@ function detailOf(match) {
             return ""
     }
 }
-// check#PartyMerge for the pair: whether fromPartyId may be merged into toPartyId (else its refusal), and whether the user may mark
-// the pair not duplicates or undo it
+// check#PartyMerge for the pair: whether fromPartyId may be merged into toPartyId (else its refusal), whether that asks for a
+// recent sign-in (one of them has a bank account), and whether the user may mark the pair not duplicates or undo it
 function decisions(toPartyId, fromPartyId) {
     const out = sync("mantle.party.DuplicateServices.check#PartyMerge").parameters({toPartyId, fromPartyId}).call() || {}
     const canMerge = out.allowed === true
-    return {canMerge, mergeMessage: canMerge ? "" : out.message || "Not merged", canDecide: out.notDuplicateAllowed === true}
+    return {
+        canMerge,
+        recentAuth: out.recentAuth === true,
+        mergeMessage: canMerge ? "" : out.message || "Not merged",
+        canDecide: out.notDuplicateAllowed === true
+    }
 }
 
 // Find Duplicates' rows: one a matched party the user may see, with what matched, best matched first

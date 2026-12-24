@@ -17,22 +17,22 @@ along with this software (see the LICENSE.md file). If not, see
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
-    <transition name="findRequest"><default-response url="."/></transition>
-    <transition name="editRequest"><default-response url="../EditRequest"/></transition>
-    <transition name="createRequest"><service-call name="mantle.request.RequestServices.create#Request"
+    <transition name="findRequest" method="get"><default-response url="."/></transition>
+    <transition name="editRequest" method="get"><default-response url="../EditRequest"/></transition>
+    <transition name="createRequest" method="post"><service-call name="mantle.request.RequestServices.create#Request"
             in-map="Object.assign({}, context, {operationKey:ec.resource.script('component://mr-marble/template/basic/CreateOnce.js').key('request')})"/>
         <default-response url="."/></transition>
 
-    <transition name="projectSummary"><default-response url="//${appRoot}/Project/ProjectSummary"/></transition>
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="editStore"><default-response url="//apps/${appRoot}/ProductStore/EditStore"/></transition>
+    <transition name="projectSummary" method="get"><default-response url="//${appRoot}/Project/ProjectSummary"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editStore" method="get"><default-response url="//apps/${appRoot}/ProductStore/EditStore"/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <!-- The selected requests (row-selection, MR-Upgrade §5.3): each on its own, with a message for each; one hidden from the
         user (SEC-DAT-98) or not in a status the action starts from is refused here. The status is set as Edit Request sets it
         (update#Request). The find is kept (keep). -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedRequestIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')

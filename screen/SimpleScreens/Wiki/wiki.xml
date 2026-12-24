@@ -21,18 +21,18 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="wikiPageId"/>
     <parameter name="versionName"/>
 
-    <transition name="editPage"><default-response url="../EditWikiPage"/></transition>
-    <transition name="createPage"><default-response url="../EditWikiPage"/></transition>
+    <transition name="editPage" method="get"><default-response url="../EditWikiPage"/></transition>
+    <transition name="createPage" method="get"><default-response url="../EditWikiPage"/></transition>
 
-    <transition name="projectSummary"><default-response url="//${appRoot}/Project/ProjectSummary"/></transition>
-    <transition name="editTask"><default-response url="//${appRoot}/Task/TaskSummary"/></transition>
-    <transition name="editRequest"><default-response url="//${appRoot}/Request/EditRequest"/></transition>
+    <transition name="projectSummary" method="get"><default-response url="//${appRoot}/Project/ProjectSummary"/></transition>
+    <transition name="editTask" method="get"><default-response url="//${appRoot}/Task/TaskSummary"/></transition>
+    <transition name="editRequest" method="get"><default-response url="//${appRoot}/Request/EditRequest"/></transition>
 
-    <transition name="setPublishedVersion"><service-call name="org.moqui.resource.WikiServices.set#PublishedVersion"/>
+    <transition name="setPublishedVersion" method="post"><service-call name="org.moqui.resource.WikiServices.set#PublishedVersion"/>
         <default-response url="."/></transition>
-    <transition name="cloneWikiPage"><service-call name="org.moqui.resource.WikiServices.clone#WikiPage"/>
+    <transition name="cloneWikiPage" method="post"><service-call name="org.moqui.resource.WikiServices.clone#WikiPage"/>
         <default-response url="."/></transition>
-    <transition name="deletePage">
+    <transition name="deletePage" method="post">
         <service-call name="org.moqui.resource.WikiServices.delete#WikiPage"/>
         <!-- delete#WikiPage will return parent (or empty) page path, make sure wikiPageId is null -->
         <actions><set field="wikiPageId" from="null"/></actions>
@@ -42,33 +42,33 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Move and rename (plan/MR-Upgrade.md §6.13): the framework's move#WikiPage, with its child pages, files and history, to
         another parent or space and name; it checks that the user may change the page and the target space, refuses the root
         page and leaves an alias at the old path. The form's fields only; the page opens at its new place. -->
-    <transition name="movePage">
+    <transition name="movePage" method="post">
         <service-call name="org.moqui.resource.WikiServices.move#WikiPage" in-map="{wikiPageId:wikiPageId,
                 toWikiSpaceId:toWikiSpaceId || null, toParentPath:toParentPath || null, toPageName:toPageName || null,
                 versionNote:versionNote || null}"/>
         <default-response url="."/><error-response url="."/></transition>
     <!-- Restore a version: its text written back as the newest version (restore#WikiPageVersion through update#WikiPage, which
         checks that the user may change the page), so nothing in the history is lost -->
-    <transition name="restoreVersion">
+    <transition name="restoreVersion" method="post">
         <service-call name="org.moqui.resource.WikiServices.restore#WikiPageVersion" in-map="{wikiPageId:wikiPageId,
                 versionName:versionName, versionNote:versionNote || null}"/>
         <actions><set field="versionName" from="null"/></actions>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="uploadAttachment"><service-call name="org.moqui.resource.WikiServices.upload#WikiPageAttachment"/>
+    <transition name="uploadAttachment" method="post"><service-call name="org.moqui.resource.WikiServices.upload#WikiPageAttachment"/>
         <default-response url="."/></transition>
-    <transition name="deleteAttachment"><service-call name="org.moqui.resource.WikiServices.delete#WikiPageAttachment"/>
+    <transition name="deleteAttachment" method="post"><service-call name="org.moqui.resource.WikiServices.delete#WikiPageAttachment"/>
         <default-response url="."/></transition>
-    <transition name="downloadAttachment" read-only="true"><actions>
+    <transition name="downloadAttachment" method="get" read-only="true"><actions>
         <service-call name="org.moqui.resource.WikiServices.get#WikiPageAttachment" in-map="context" out-map="attachmentOut"/>
         <if condition="ec.message.hasError() || !attachmentOut?.attachmentReference"><return/></if>
         <script>ec.web.sendResourceResponse(attachmentOut.attachmentReference.location)</script>
     </actions><default-response type="none"/></transition>
 
-    <transition name="wikiCommentReply"><default-response url="WikiCommentReply"/></transition>
+    <transition name="wikiCommentReply" method="get"><default-response url="WikiCommentReply"/></transition>
     <!-- a comment on a page the user may view, a category on one the user may change (get#WikiPageAccess), with the forms'
         fields only (plans/archive/Security-Review.md SEC-RTE-81) -->
-    <transition name="addComment">
+    <transition name="addComment" method="post">
         <actions>
             <service-call name="org.moqui.resource.WikiServices.get#WikiPageAccess" in-map="{wikiPageId:wikiPageId}" out-map="commentAccess"/>
             <if condition="!wikiPageId || !commentAccess?.canView"><return error="true" message="Page not found"/></if>
@@ -76,7 +76,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/></transition>
 
-    <transition name="addCategory">
+    <transition name="addCategory" method="post">
         <actions>
             <service-call name="org.moqui.resource.WikiServices.get#WikiPageAccess" in-map="{wikiPageId:wikiPageId}" out-map="categoryAccess"/>
             <if condition="!wikiPageId || !categoryAccess?.canUpdate"><return error="true" message="You may not change the categories of this page"/></if>
@@ -84,7 +84,7 @@ along with this software (see the LICENSE.md file). If not, see
                     wikiPageCategoryId:wikiPageCategoryId, fromDate:fromDate, thruDate:thruDate}"/>
         </actions>
         <default-response url="."/></transition>
-    <transition name="removeCategory">
+    <transition name="removeCategory" method="post">
         <actions>
             <service-call name="org.moqui.resource.WikiServices.get#WikiPageAccess" in-map="{wikiPageId:wikiPageId}" out-map="categoryAccess"/>
             <if condition="!wikiPageId || !categoryAccess?.canUpdate"><return error="true" message="You may not change the categories of this page"/></if>
@@ -93,7 +93,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/></transition>
 
-    <transition name="getSpacePages">
+    <transition name="getSpacePages" method="get" read-only="true">
         <parameter name="wikiSpaceId"/>
         <parameter name="term"/>
         <parameter name="currentPagePath"/>

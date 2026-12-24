@@ -36,10 +36,10 @@ along with this software (see the LICENSE.md file). If not, see
         <script>ec.resource.script('component://mr-marble/template/party/PartyPrivacy.js').forHrWork()</script>
     </always-actions>
 
-    <transition name="findOrder"><default-response url="../../Order/FindOrder"/></transition>
+    <transition name="findOrder" method="get"><default-response url="../../Order/FindOrder"/></transition>
     <!-- the buying profile (Purchasing's fields) and the buyer, in one dialog: the profile when it differs, the buyer when it
         changes; and the terms (Accounting's fields) -->
-    <transition name="storeBuyingProfile"><actions>
+    <transition name="storeBuyingProfile" method="post"><actions>
         <service-call name="mantle.party.SupplierServices.store#SupplierProfile" out-map="storedProfile"
                 in-map="{organizationPartyId:organizationPartyId, supplierPartyId:partyId, approvalStatusId:approvalStatusId,
                     currencyUomId:currencyUomId, incotermEnumId:incotermEnumId, purchaseBlockFromDate:purchaseBlockFromDate || null,
@@ -50,14 +50,14 @@ along with this software (see the LICENSE.md file). If not, see
                     in-map="{organizationPartyId:organizationPartyId, supplierPartyId:partyId, buyerPartyId:buyerPartyId || null}"/>
         </if>
     </actions><default-response url="."/></transition>
-    <transition name="storeSupplierTerms">
+    <transition name="storeSupplierTerms" method="post">
         <service-call name="mantle.party.SupplierServices.store#SupplierProfile"
                 in-map="{organizationPartyId:organizationPartyId, supplierPartyId:partyId, settlementTermId:settlementTermId,
                     isSelfBilling:isSelfBilling || 'N', changeReason:changeReason}"/>
         <default-response url="."/></transition>
     <transition-include name="updateParty" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
 
-    <transition name="createPartyRole"><service-call name="mantle.party.PartyServices.ensure#PartyRole" in-map="{partyId:partyId, roleTypeId:roleTypeId}"/>
+    <transition name="createPartyRole" method="post"><service-call name="mantle.party.PartyServices.ensure#PartyRole" in-map="{partyId:partyId, roleTypeId:roleTypeId}"/>
         <default-response url="."/></transition>
     <transition-include name="deletePartyRole" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
 
@@ -66,24 +66,24 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="updatePartyIdentification" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
     <transition-include name="deletePartyIdentification" location="component://mr-marble/screen/SimpleScreens/Party/EditParty.xml"/>
 
-    <transition name="updatePaymentMethodInfo"><default-response url="UpdatePaymentMethodInfo"/></transition>
-    <transition name="removePaymentMethod"><service-call name="mantle.account.PaymentMethodServices.delete#PaymentMethod"/>
+    <transition name="updatePaymentMethodInfo" method="get"><default-response url="UpdatePaymentMethodInfo"/></transition>
+    <transition name="removePaymentMethod" method="post"><service-call name="mantle.account.PaymentMethodServices.delete#PaymentMethod"/>
         <default-response url="."/></transition>
-    <transition name="findFinancialAccount"><default-response url="//${appRoot}/Accounting/FinancialAccount/FindFinancialAccount"/></transition>
-    <transition name="editFinancialAccount"><default-response url="//${appRoot}/Accounting/FinancialAccount/EditFinancialAccount"/></transition>
+    <transition name="findFinancialAccount" method="get"><default-response url="//${appRoot}/Accounting/FinancialAccount/FindFinancialAccount"/></transition>
+    <transition name="editFinancialAccount" method="get"><default-response url="//${appRoot}/Accounting/FinancialAccount/EditFinancialAccount"/></transition>
 
-    <transition name="storePartyContactMech"><service-call name="mantle.party.ContactServices.store#PartyContactMech"/>
+    <transition name="storePartyContactMech" method="post"><service-call name="mantle.party.ContactServices.store#PartyContactMech"/>
         <default-response url="."/></transition>
-    <transition name="removeContactInfo"><service-call name="mantle.party.ContactServices.delete#PartyContactMech"/>
+    <transition name="removeContactInfo" method="post"><service-call name="mantle.party.ContactServices.delete#PartyContactMech"/>
         <default-response url="."/></transition>
-    <transition name="updateContactMechMutable"><service-call name="mantle.party.ContactServices.update#ContactMechMutable"/>
+    <transition name="updateContactMechMutable" method="post"><service-call name="mantle.party.ContactServices.update#ContactMechMutable"/>
         <default-response url="."/></transition>
-    <transition name="validateAddress"><service-call name="mantle.shipment.CarrierServices.validate#PostalAddress"/>
+    <transition name="validateAddress" method="post"><service-call name="mantle.shipment.CarrierServices.validate#PostalAddress"/>
         <default-response url="."/></transition>
 
-    <transition name="createContactMechOther"><service-call name="mantle.party.ContactServices.create#ContactMechOther"/>
+    <transition name="createContactMechOther" method="post"><service-call name="mantle.party.ContactServices.create#ContactMechOther"/>
         <default-response url="."/></transition>
-    <transition name="updatePartyContactOther"><service-call name="mantle.party.ContactServices.update#PartyContactOther"/>
+    <transition name="updatePartyContactOther" method="post"><service-call name="mantle.party.ContactServices.update#PartyContactOther"/>
         <default-response url="."/></transition>
     <transition-include name="getContactMechPurposesByType" location="component://mr-marble/template/party/PartyForms.xml"/>
 

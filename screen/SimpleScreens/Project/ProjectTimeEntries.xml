@@ -20,15 +20,15 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="rootWorkEffortId" required="true" from="rootWorkEffortId || workEffortId"/>
     <parameter name="timeList"/>
 
-    <transition name="editInvoice"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
-    <transition name="editTimeEntry"><default-response url="../../Party/PartyTimeEntries/EditTimeEntry"/></transition>
-    <transition name="resetAndGetRates"><service-call name="mantle.work.TimeServices.resetAndGet#ProjectTimeEntryRates"/>
+    <transition name="editInvoice" method="get"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
+    <transition name="editTimeEntry" method="get"><default-response url="../../Party/PartyTimeEntries/EditTimeEntry"/></transition>
+    <transition name="resetAndGetRates" method="post"><service-call name="mantle.work.TimeServices.resetAndGet#ProjectTimeEntryRates"/>
         <default-response url="."/></transition>
 
     <!-- Bill the project (MR-Upgrade §6.12): a client invoice of the approved billable time ticked in the dialog and its milestone
         shares due, through mantle.work.ProjectBillingServices.create#ProjectInvoice, which checks the user manages money and the
         project (check#Money, get#ProjectAccess) and refuses an entry with no rate; the dialog leaves those out -->
-    <transition name="createProjectInvoice">
+    <transition name="createProjectInvoice" method="post">
         <actions>
             <service-call name="mantle.work.ProjectBillingServices.create#ProjectInvoice" out-map="invoiceOut"
                     in-map="{workEffortId:rootWorkEffortId, timeEntryIds:timeEntryIds, milestoneIds:milestoneIds, selection:true,
@@ -39,7 +39,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/><error-response url="."/>
     </transition>
     <!-- a worker invoice of the project's time (Kept, MR-Upgrade §3): Find Invoice's form -->
-    <transition name="createProjectInvoiceItems"><service-call name="mantle.account.InvoiceServices.create#ProjectInvoiceItems"
+    <transition name="createProjectInvoiceItems" method="post"><service-call name="mantle.account.InvoiceServices.create#ProjectInvoiceItems"
             in-map="{invoiceId:invoiceId || null, workEffortId:workEffortId, thruDate:thruDate || null, ratePurposeEnumId:'RaprVendor',
                 workerPartyId:workerPartyId || null}"/>
         <default-response url="."/></transition>
@@ -47,7 +47,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- The selected entries (row-selection, MR-Upgrade §6.12): each on its own through store#TimeEntry, which refuses an entry of
         a locked week or an invoiced one and a rate change without TIME_ENTRY_RATE: move to a task of the project, billable or not
         (the no-charge rate type), the rate type -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedTimeEntryIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
