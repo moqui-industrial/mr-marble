@@ -75,6 +75,8 @@ const INVOICES = {
     overdue: ["SPEC_FWQ_INV_LATE", SELLER, CUSTOMER, "InvoiceSent", 10, 10, -5],
     paid: ["SPEC_FWQ_INV_PAID", SELLER, CUSTOMER, "InvoiceFinalized", 10, 0, -5],
     credit: ["SPEC_FWQ_INV_CREDIT", CUSTOMER, SELLER, "InvoiceFinalized", 5, 5, 30, "InvoiceCreditMemo"],
+    // a return's credit, on the books of the invoice it credits
+    returned: ["SPEC_FWQ_INV_RETURN", CUSTOMER, SELLER, "InvoiceFinalized", 5, 5, -5, "InvoiceReturn", "SPEC_FWQ_INV_UNPAID"],
     billIn: ["SPEC_FWQ_BILL_IN", SUPPLIER, SELLER, "InvoiceIncoming", 10, 10, 30],
     billReceived: ["SPEC_FWQ_BILL_RCV", SUPPLIER, SELLER, "InvoiceReceived", 10, 10, 30],
     billHeld: ["SPEC_FWQ_BILL_HELD", SUPPLIER, SELLER, "InvoiceApproved", 10, 10, 30],
@@ -161,11 +163,12 @@ spec({
             toRoleTypeId: "OrgInternal",
             fromDate: 0
         })
-        for (const [invoiceId, fromPartyId, toPartyId, statusId, total, unpaid, dueDays, type] of Object.values(INVOICES)) {
+        for (const [invoiceId, fromPartyId, toPartyId, statusId, total, unpaid, dueDays, type, creditForInvoiceId] of Object.values(INVOICES)) {
             const received = ["InvoiceReceived", "InvoiceApproved"].includes(statusId)
             make("mantle.account.invoice.Invoice", {
                 invoiceId,
                 invoiceTypeEnumId: type || "InvoiceSales",
+                creditForInvoiceId: creditForInvoiceId || null,
                 fromPartyId,
                 toPartyId,
                 statusId: received ? "InvoiceFinalized" : statusId,
@@ -308,7 +311,7 @@ feature("each invoice queue finds its invoices among the spec's", {
         out.MARBLE_INV_DRAFT == [INVOICES.draft[0]]
         out.MARBLE_INV_UNPAID == [INVOICES.unpaid[0], INVOICES.overdue[0]].sort()
         out.MARBLE_INV_OVERDUE == [INVOICES.overdue[0]]
-        out.MARBLE_INV_CREDITS == [INVOICES.credit[0]]
+        out.MARBLE_INV_CREDITS == [INVOICES.credit[0], INVOICES.returned[0]].sort()
         out.MARBLE_BILL_INCOMING == [INVOICES.billIn[0]]
         out.MARBLE_BILL_APPROVE == [INVOICES.billReceived[0]]
         out.MARBLE_BILL_HELD == [INVOICES.billHeld[0]]

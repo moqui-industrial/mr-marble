@@ -289,9 +289,10 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="invoiceOperationKey" from="'invoice-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
         <set field="canPostedEdit" from="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
         <set field="isDraft" from="['InvoiceInProcess', 'InvoiceIncoming', 'InvoiceReceived'].includes(statusId)"/>
-        <set field="isCreditMemo" from="invoice.invoiceTypeEnumId == 'InvoiceCreditMemo'"/>
-        <!-- also a customer return's credit, which the settlement review (settleAnchorKey) takes as an invoice -->
-        <set field="isCredit" from="isCreditMemo || invoice.invoiceTypeEnumId == 'InvoiceReturn'"/>
+        <!-- a credit memo or a return's credit in this book; its parties are the other way round -->
+        <set field="invoiceBalances" from="ec.resource.script('component://mr-mantle/service/mantle/ledger/InvoiceBalances.js')"/>
+        <set field="isCredit" from="invoiceBalances.isCredit(invoice)"/>
+        <set field="otherPartyId" from="invoiceBalances.counterparty(invoice, isPayableInvoice)"/>
         <!-- round 2 tier B (plan/impl-r2-tierb.md): a bill's holds and what the user may do with them (get#InvoiceHolds); a
             credit's invoices and the most it applies to each -->
         <if condition="workflowPayable">
@@ -318,7 +319,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field-map field-name="partyId" from="organizationPartyId"/></entity-find-one>
         <!-- the other party, for the context's title and the header band -->
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="otherPartyDetail">
-            <field-map field-name="partyId" from="isPayableInvoice ? invoice.fromPartyId : invoice.toPartyId"/></entity-find-one>
+            <field-map field-name="partyId" from="otherPartyId"/></entity-find-one>
         <set field="organizationName" from="organizationParty ? ec.resource.expand('PartyNameTemplate', '', organizationParty) : organizationPartyId"/>
         <set field="otherPartyName" from="otherPartyDetail ? ec.resource.expand('PartyNameTemplate', '', otherPartyDetail) : ''"/>
 
@@ -331,10 +332,10 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- the settlement dialog's anchor: this invoice paid by payments and credits, or this credit applied to invoices -->
         <set field="settleAnchorKey" from="!compact &amp;&amp; !isDraft &amp;&amp; statusId != 'InvoiceCancelled' &amp;&amp;
-            toDecimal(unpaidTotal ?? 0).compare(0) &gt; 0 ? (isCreditMemo ? 'credit:' : 'invoice:') + encodeURIComponent(invoiceId) : null"/>
-        <set field="settleAnchorRole" from="isCreditMemo ? 'source' : 'target'"/>
+            toDecimal(unpaidTotal ?? 0).compare(0) &gt; 0 ? (isCredit ? 'credit:' : 'invoice:') + encodeURIComponent(invoiceId) : null"/>
+        <set field="settleAnchorRole" from="isCredit ? 'source' : 'target'"/>
         <set field="settleOrganizationPartyId" from="organizationPartyId"/>
-        <set field="settlePartyId" from="isPayableInvoice ? invoice.fromPartyId : invoice.toPartyId"/>
+        <set field="settlePartyId" from="otherPartyId"/>
         <set field="settleDirection" from="workflowPayable ? 'payable' : 'receivable'"/>
         <set field="settleCurrencyUomId" from="invoice.currencyUomId"/>
 
@@ -351,7 +352,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- ===== the header band: kind, id, status, parties, total, paid and unpaid; then the status bar ===== -->
         <container style="m-record-header">
-            <label type="h6" text="${isCredit ? 'Credit' : (isPayableInvoice ? 'Bill' : 'Invoice')} ${invoiceId} · ${statusItem?.description ?? statusId} · ${isPayableInvoice ? otherPartyName + ' → ' + organizationName : organizationName + ' → ' + otherPartyName} · ${ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)} · paid ${ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId)} · unpaid ${ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)}"/>
+            <label type="h6" text="${isCredit ? 'Credit' : (isPayableInvoice ? 'Bill' : 'Invoice')} ${invoiceId} · ${statusItem?.description ?? statusId} · ${otherPartyId == invoice.fromPartyId ? otherPartyName + ' → ' + organizationName : organizationName + ' → ' + otherPartyName} · ${ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)} · paid ${ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId)} · unpaid ${ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)}"/>
             <status-bar id="InvoiceStatusBar" status-id="${statusId}" status-flow-id="${invoiceBar.flowId || 'Default'}" stages="${statusStages}"
                     transition="changeInvoiceState" allowed-status-ids="${statusMoves}" title="${invoiceTitle}"
                     shortcuts="InvoiceApproved:a, InvoiceFinalized:F"
