@@ -293,3 +293,12 @@ areas whose parameter is only a find field adds its name there. Nobody loses a p
 
 Task Summary's Labels offers one who manages the task's project the labels of the project's owner, and makes a new one for
 that owner, whichever organization it is (mr-mantle `docs/Upgrading.md`). For anyone else it is as before.
+
+## A public site belongs to an organization (Dec 24, 2026)
+
+`MARBLE_USER_ORG_PublicSite` and `MARBLE_USER_ORG_PublicSiteApp` find a public site by its owner organization, as Mantle's own set
+does (mr-mantle `docs/Upgrading.md`, A public site belongs to an organization). Load them with Mantle's:
+
+```
+moqui load location=runtime/components/addon/mr-marble/data/ZmeMarbleErpSetupGroupsData.xml
+```
