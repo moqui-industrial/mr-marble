@@ -83,6 +83,20 @@ spec({
                 ownerPartyId
             })
         }
+        // a task and a request, for their lookups
+        make("mantle.work.effort.WorkEffort", {
+            workEffortId: "SPEC_LDT_TASK",
+            workEffortTypeEnumId: "WetTask",
+            statusId: "WeInProgress",
+            workEffortName: "Zlooktask"
+        })
+        make("mantle.request.Request", {
+            requestId: "SPEC_LDT_REQ",
+            requestTypeEnumId: "RqtSupport",
+            statusId: "ReqSubmitted",
+            organizationPartyId: "ORG_ZIZI_SERVICES",
+            requestName: "Zlookrequest"
+        })
         sys(() => ec.service.sync().name("org.moqui.EntityServices.process#DataFeedPending").call())
     },
     cleanup() {
@@ -137,6 +151,25 @@ feature("a Marble user's lookups find their organization's and shared records, n
         parties == "SPEC_LDT_PTY_OWN,SPEC_LDT_PTY_SHARED"
         exact.split(",").filter(productId => productId == "SPEC_LDT_PRD_OWN").length == 1
         !foreign.includes("SPEC_LDT_PRD_FOREIGN")
+    }
+})
+
+feature("a task lookup answers tasks and a request lookup requests, by name and by id", {
+    when() {
+        signIn("john.doe")
+        const values = (path, term) => lookup("apps/marble/Task/" + path, {term}).map(option => option.value)
+        return {
+            tasks: values("EditTask/getTaskList", "Zlooktask"),
+            task: values("EditTask/getTaskList", "SPEC_LDT_TASK"),
+            requests: values("EditRequests/getRequestList", "Zlookrequest"),
+            request: values("EditRequests/getRequestList", "SPEC_LDT_REQ")
+        }
+    },
+    then({tasks, task, requests, request}) {
+        tasks.join() == "SPEC_LDT_TASK"
+        task.join() == "SPEC_LDT_TASK"
+        requests.join() == "SPEC_LDT_REQ"
+        request.includes("SPEC_LDT_REQ")
     }
 })
 

@@ -1,8 +1,8 @@
 // A task's labels and its repeat rule as Task Summary shows them (MR-Upgrade §6.12 C; plan/impl-r3-work.md): the labels it has
 // (WorkEffortCategoryAppl of WcatLabel categories), the labels it may be given (its organization's, the project's owner's when
-// the task has none, and the shared ones of no organization), and the repeat rule of its series (WorkEffortRecurrence of the task,
-// or of the series it was made from). The writes are Mantle's (TaskServices add#TaskLabel, remove#TaskLabel, create#Label,
-// set#TaskRecurrence). CC0 plus patent grant.
+// the task has none or the user manages the project, and the shared ones of no organization), and the repeat rule of its series
+// (WorkEffortRecurrence of the task, or of the series it was made from). The writes are Mantle's (TaskServices add#TaskLabel,
+// remove#TaskLabel, create#Label, set#TaskRecurrence). CC0 plus patent grant.
 
 // hemp: mr-marble:outline/Tasks
 const cf = ec.entity.conditionFactory
@@ -16,6 +16,12 @@ function ownerOf(workEffortId) {
     if (row.ownerPartyId) return row.ownerPartyId
     const root = row.rootWorkEffortId ? task(row.rootWorkEffortId) : null
     return root?.ownerPartyId || null
+}
+
+// the project the task is in, null for none
+function projectOf(workEffortId) {
+    const root = task(task(workEffortId)?.rootWorkEffortId || "")
+    return root?.workEffortTypeEnumId === "WetProject" ? root.workEffortId : null
 }
 
 // the labels a task has: [{workEffortCategoryId, description, colorName}]
@@ -40,7 +46,8 @@ function of(workEffortId) {
     ).map(row => ({workEffortCategoryId: row.workEffortCategoryId, description: row.description, colorName: row.colorName}))
 }
 
-// the labels a task may be given: its organization's and the shared ones
+// the labels a task may be given: its organization's and the shared ones, and for one who manages its project those of the
+// project's owner
 function offered(workEffortId) {
     const owner = ownerOf(workEffortId)
     const ownerCondition = owner
@@ -49,7 +56,7 @@ function offered(workEffortId) {
               "or"
           )
         : cf.makeCondition("ownerPartyId", "is-null", null)
-    return Array.from(
+    const rows = Array.from(
         ec.entity
             .find("mantle.work.effort.WorkEffortCategory")
             .condition("categoryTypeEnumId", "WcatLabel")
@@ -58,7 +65,12 @@ function offered(workEffortId) {
             .limit(200)
             .disableAuthz()
             .list()
-    ).map(row => ({workEffortCategoryId: row.workEffortCategoryId, description: row.description}))
+    )
+    const ids = new Set(rows.map(row => row.workEffortCategoryId))
+    const {ofManaged} = ec.resource.script("component://mr-mantle/service/mantle/work/WorkLabels.js")
+    return rows
+        .concat(ofManaged(projectOf(workEffortId)).filter(row => !ids.has(row.workEffortCategoryId)))
+        .map(row => ({workEffortCategoryId: row.workEffortCategoryId, description: row.description}))
 }
 
 // the repeat rule of the task's series: {text, frequency, interval, fromCompletion, seriesWorkEffortId} or null
@@ -100,4 +112,4 @@ function repeatOf(workEffortId) {
     return {text, frequency: parts.FREQ || "", interval, fromCompletion, seriesWorkEffortId: seriesId, rrule: rule.rrule}
 }
 
-;({ownerOf, of, offered, repeatOf})
+;({ownerOf, projectOf, of, offered, repeatOf})

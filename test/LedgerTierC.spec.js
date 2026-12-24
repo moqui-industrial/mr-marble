@@ -134,26 +134,30 @@ feature("Accounting Preferences saves the posting controls with a reason; a save
                 postingGuardEnabled: "Y",
                 requiredLedgerDimensionsEnabled: "N",
                 invoiceApprovalRequired: "Y",
-                writeOffToleranceAmount: "25"
+                writeOffToleranceAmount: "25",
+                paymentApprovalAmount: "5000"
             },
             "Spec controls"
         )
         const others = save({settlementTermId: "Net15", realTimeGlSummary: "N"}, "Spec terms")
         const invalid = save({writeOffToleranceAmount: "-3"}, "Spec invalid")
+        const invalidAmount = save({paymentApprovalAmount: "-3"}, "Spec invalid")
         return {
             controls,
             others,
             invalid,
+            invalidAmount,
             preference: one("mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: f.org}),
             switches: ec.resource.script("component://mr-mantle/service/mantle/ledger/OrganizationPolicies.js").accounting(f.org)
         }
     },
-    then({controls, others, invalid, preference, switches}) {
+    then({controls, others, invalid, invalidAmount, preference, switches}) {
         controls.errors == "" && others.errors == ""
-        invalid.errors.includes("TOLERANCE_INVALID")
+        invalid.errors.includes("TOLERANCE_INVALID") && invalidAmount.errors.includes("APPROVAL_AMOUNT_INVALID")
         switches.postingGuardEnabled == "Y"
         preference.invoiceApprovalRequired == "Y"
         toDecimal(switches.writeOffToleranceAmount).compare(toDecimal("25")) == 0
+        toDecimal(switches.paymentApprovalAmount).compare(toDecimal("5000")) == 0
         preference.settlementTermId == "Net15"
     }
 })

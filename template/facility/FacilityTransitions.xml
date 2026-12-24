@@ -20,9 +20,12 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="parentFacilityId"/>
         <parameter name="ownerPartyId"/>
         <actions>
+            <!-- in My Account the facilities of the user's own organizations -->
+            <set field="myOrgIds" from="ec.resource.script('component://mr-marble/template/party/RecordScope.js').myAccountOrganizations()"/>
+            <set field="myFacilityIds" from="myOrgIds &amp;&amp; ec.resource.script('component://mr-mantle/service/mantle/facility/FacilityScope.js').facilityIdsFor(myOrgIds)"/>
             <entity-find-one entity-name="mantle.facility.Facility" value-field="facility">
                 <field-map field-name="facilityId" from="term"/></entity-find-one>
-            <if condition="facility != null">
+            <if condition="facility != null &amp;&amp; (!myFacilityIds || myFacilityIds.includes(facility.facilityId))">
                 <script>ec.web.sendJsonResponse([{value:facility.facilityId, label:`${ec.resource.expand('FacilityNameTemplate','',facility)}`.toString()}])</script>
                 <return/>
             </if>
@@ -30,6 +33,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition field-name="facilityTypeEnumId" operator="in" ignore-if-empty="true"/>
                 <econdition field-name="parentFacilityId" ignore-if-empty="true"/>
                 <econdition field-name="ownerPartyId" ignore-if-empty="true"/>
+                <econdition field-name="facilityId" operator="in" from="myFacilityIds?.length ? myFacilityIds : ['_NA_']" ignore="!myFacilityIds"/>
                 <econditions combine="or">
                     <econdition field-name="pseudoId" operator="like" value="%${term}%" ignore-case="true"/>
                     <econdition field-name="facilityName" operator="like" value="%${term}%" ignore-case="true"/>

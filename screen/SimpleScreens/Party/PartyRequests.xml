@@ -19,12 +19,23 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="partyId" required="true"/>
 
-    <!-- a party is put on a request only that the user's organizations' rules admit (SEC-DAT-98) -->
-    <transition name="addUser"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').requestHidden(requestId)</expression></condition><service-call name="create#mantle.request.RequestParty"
-                in-map="{requestId, partyId, roleTypeId, fromDate, thruDate, receiveNotifications}"/>
+    <!-- a party is put on a request only that the user's organizations' rules admit (SEC-DAT-98), and on an organization's
+        purchase request by its requester or a buyer, until it is approved (Mantle's requirePeople) -->
+    <transition name="addUser"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').requestHidden(requestId)</expression></condition>
+        <actions>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
+                .requirePeople({requestId, roleTypeId})</script>
+            <service-call name="create#mantle.request.RequestParty"
+                    in-map="{requestId, partyId, roleTypeId, fromDate, thruDate, receiveNotifications}"/>
+        </actions>
         <default-response url="."/></transition>
-    <transition name="updateUser"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').requestHidden(requestId)</expression></condition><service-call name="mantle.request.RequestServices.update#RequestParty"
-                in-map="{requestPartyId, requestId, partyId, roleTypeId, receiveNotifications, thruDate, clearThruDate:thruDate === ''}"/>
+    <transition name="updateUser"><condition><expression>!ec.resource.script('component://mr-marble/template/party/RecordScope.js').requestHidden(requestId)</expression></condition>
+        <actions>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
+                .requirePeople({requestId, roleTypeId})</script>
+            <service-call name="mantle.request.RequestServices.update#RequestParty"
+                    in-map="{requestPartyId, requestId, partyId, roleTypeId, receiveNotifications, thruDate, clearThruDate:thruDate === ''}"/>
+        </actions>
         <default-response url="."/></transition>
     <transition name="editRequest"><default-response url="//${appRoot}/Request/EditRequest"/></transition>
 

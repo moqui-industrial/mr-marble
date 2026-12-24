@@ -19,24 +19,23 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="finAccountId" required="true"/>
 
-    <transition name="adjustFinancialAccount"><service-call name="mantle.account.FinancialAccountServices.adjust#FinancialAccount"/>
+    <transition name="adjustFinancialAccount"><service-call name="mantle.account.FinancialAccountServices.adjust#FinancialAccount"
+            in-map="{finAccountId:finAccountId, amount:amount, reasonEnumId:reasonEnumId || null, comments:comments || null}"/>
         <default-response url="."/></transition>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
-    <pre-actions>
-        <if condition="!finAccountId &amp;&amp; finAccountTransId">
-            <entity-find-one entity-name="mantle.account.financial.FinancialAccountTrans" value-field="financialAccountTrans"/>
-            <set field="finAccountId" from="financialAccountTrans.finAccountId"/>
-        </if>
-    </pre-actions>
     <actions>
+        <!-- the movements of an account the user reads, as its statement shows them -->
+        <service-call name="mantle.account.FinancialAccountServices.check#FinancialAccountAccess"
+                in-map="{finAccountId:finAccountId}" out-map="accountAccess"/>
+        <if condition="ec.message.hasError()"><return/></if>
         <entity-find-one entity-name="mantle.account.financial.FinancialAccount" value-field="financialAccount"/>
         <entity-find entity-name="mantle.account.financial.FinancialAccountTrans" list="financialAccountTransList">
             <search-form-inputs default-order-by="-transactionDate"/><econdition field-name="finAccountId"/></entity-find>
     </actions>
     <widgets>
         <context record-entity="mantle.account.financial.FinancialAccount" record-id="${finAccountId}" title="Financial account ${financialAccount?.finAccountName || finAccountId}"/>
-        <section name="AdjustSection" condition="['FaNegPendRepl', 'FaActive'].includes(financialAccount.statusId)">
+        <section name="AdjustSection" condition="accountAccess?.canEdit &amp;&amp; ['FaNegPendRepl', 'FaActive'].includes(financialAccount.statusId)">
             <widgets>
                 <container-dialog id="AdjustDialog" button-text="Add Adjustment" width="700">
                     <!-- hemp: mr-marble:outline/FinancialAccounts#eoyig -->

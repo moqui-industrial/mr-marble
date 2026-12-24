@@ -18,11 +18,30 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="requestId" required="true"/>
 
-    <transition name="addRequestItem"><service-call name="create#mantle.request.RequestItem" in-map="context"/>
+    <!-- the lines of an organization's purchase request are Purchasing's: its requester's or a buyer's, fixed once approved but
+        for a line's supplier (Mantle's store# and delete#PurchaseRequestItem); another request's are written as they are. A change
+        is of the fields it gives (an empty one is cleared) -->
+    <transition name="addRequestItem"><actions>
+            <set field="purchase" from="ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js').governs(requestId)"/>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js').requirePersonQuantity({quantity, maximumAmount})</script>
+            <service-call name="${purchase ? 'mantle.request.RequestServices.store#PurchaseRequestItem' : 'create#mantle.request.RequestItem'}"
+                    in-map="{requestId:requestId, requiredByDate:requiredByDate, productId:productId, quantity:quantity,
+                        maximumAmount:maximumAmount, description:description, supplierPartyId:supplierPartyId}"/>
+        </actions>
         <default-response url="."/></transition>
-    <transition name="updateRequestItem"><service-call name="update#mantle.request.RequestItem" in-map="context"/>
+    <transition name="updateRequestItem"><actions>
+            <set field="purchase" from="ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js').governs(requestId)"/>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js').requirePersonQuantity({quantity, maximumAmount})</script>
+            <service-call name="${purchase ? 'mantle.request.RequestServices.store#PurchaseRequestItem' : 'update#mantle.request.RequestItem'}"
+                    in-map="Object.fromEntries(Object.entries({requestId, requestItemSeqId, requiredByDate, productId, quantity, maximumAmount,
+                        description, supplierPartyId}).filter((entry) =&gt; entry[1] != null))"/>
+        </actions>
         <default-response url="."/></transition>
-    <transition name="deleteRequestItem"><service-call name="delete#mantle.request.RequestItem" in-map="context"/>
+    <transition name="deleteRequestItem"><actions>
+            <set field="purchase" from="ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js').governs(requestId)"/>
+            <service-call name="${purchase ? 'mantle.request.RequestServices.delete#PurchaseRequestItem' : 'delete#mantle.request.RequestItem'}"
+                    in-map="{requestId:requestId, requestItemSeqId:requestItemSeqId}"/>
+        </actions>
         <default-response url="."/></transition>
     <transition name="createPurchaseOrder"><service-call name="mantle.order.OrderServices.create#PurchaseRequestOrder" in-map="context"/>
         <default-response url="."/></transition>
@@ -62,7 +81,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="submit"><default-field><submit text="Add"/></default-field></field>
             </form-single>
         </container-dialog>
-        <link url="createPurchaseOrder" text="Create Purchase Order" link-type="hidden-form">
+        <!-- the service asks the buyer's purchase order edit permission -->
+        <link url="createPurchaseOrder" text="Create Purchase Order" link-type="hidden-form"
+                condition="ec.user.hasPermission('PURCHASE_ORDER_EDIT')">
             <parameter name="customerPartyId" from="customerRp?.partyId"/></link>
 
         <section-iterate name="OrderSection" list="requestItemOrderList" entry="item"><widgets>

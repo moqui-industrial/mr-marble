@@ -18,6 +18,15 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Financial Accounts" default-menu-index="3">
 
     <subscreens default-item="FindFinancialAccount"/>
+    <!-- a record the user does not find has no page, part or transition here (RecordScope.js requireRecord); a payment's link may
+        name the account's transaction alone -->
+    <always-actions>
+        <if condition="!finAccountId &amp;&amp; finAccountTransId">
+            <entity-find-one entity-name="mantle.account.financial.FinancialAccountTrans" value-field="financialAccountTrans"/>
+            <set field="finAccountId" from="financialAccountTrans?.finAccountId"/>
+        </if>
+        <script>ec.resource.script('component://mr-marble/template/party/RecordScope.js').requireRecord('FinancialAccount', sri)</script>
+    </always-actions>
     <widgets>
         <subscreens-panel id="FinancialAccountPanel" type="tab"/>
     </widgets>

@@ -549,7 +549,7 @@ feature(
             })
         },
         then({outsider, listDeliver, tracking, refreshed, noEvidence, first, afterFirst, rest, status, routeSeg}) {
-            outsider.includes("RECORD_UNAVAILABLE")
+            outsider.includes("Shipment not found")
             listDeliver.messages.includes("Shipment SPEC_ST3_SHP not delivered: it has packages")
             tracking.errors == ""
             !tracking.output.includes("Error rendering")
@@ -629,7 +629,7 @@ feature("a transfer is made, a line sent and shipped short, then received; anoth
     then({created, shipmentId, outsider, sent, outstanding, shipped, received, status, shortLine, origin, arrived}) {
         created == ""
         !!shipmentId
-        outsider.includes("RECORD_UNAVAILABLE")
+        outsider.includes("Shipment not found")
         sent.errors == ""
         sent.messages.includes("Sent 3 of " + RM + "; 0 left to send")
         origin == 2

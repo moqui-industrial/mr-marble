@@ -58,9 +58,15 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <set field="outList" from="[]"/>
 
-            <!-- the projects the user sees (get#VisibleProjectInfo) -->
-            <service-call name="mantle.work.ProjectServices.get#VisibleProjectInfo" out-map="projectInfo"/>
-            <set field="visibleIds" from="projectInfo.allProjects ? null : ['_NA_'].concat(Array.from(projectInfo.visibleProjectIds || []))"/>
+            <!-- a task's Project: the open projects the user may put a task in (WorkScreens.js taskProjectIds), and by its id any they
+                see, so that the project the task is in keeps its name -->
+            <script>
+                const work = ec.resource.script('component://mr-marble/template/work/WorkScreens.js')
+                const vis = work.visible()
+                visibleIds = vis.ids
+                const taskIds = work.taskProjectIds(vis)
+                taskProjectIds = taskIds == null ? null : ['_NA_'].concat(taskIds)
+            </script>
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="workEffort">
                 <field-map field-name="workEffortId" from="term"/></entity-find-one>
             <if condition="workEffort != null &amp;&amp; (!visibleIds || visibleIds.includes(workEffort.workEffortId))">
@@ -69,8 +75,9 @@ along with this software (see the LICENSE.md file). If not, see
 
             <entity-find entity-name="mantle.work.effort.WorkEffortAndParty" list="projectList" limit="50">
                 <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
-                <econdition field-name="workEffortId" operator="in" from="visibleIds" ignore="!visibleIds"/>
+                <econdition field-name="workEffortId" operator="in" from="taskProjectIds" ignore="!taskProjectIds"/>
                 <econdition field-name="statusId" operator="in" ignore-if-empty="true"/>
+                <econdition field-name="statusId" operator="not-equals" value="WeClosed"/>
                 <econditions combine="or">
                     <econdition field-name="workEffortId" operator="like" value="%${term}%" ignore-case="true" ignore-if-empty="true"/>
                     <econdition field-name="workEffortName" operator="like" value="%${term}%" ignore-case="true" ignore-if-empty="true"/>
@@ -106,13 +113,7 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="term"/>
         <parameter name="rootWorkEffortId"/>
         <parameter name="assignedPartyId"/>
-        <parameter name="indexName"/>
-        <parameter name="documentType"/>
         <actions>
-            <set field="indexName" from="searchIndexName || 'mantle'"/>
-            <set field="documentType" from="searchTaskDocType || 'MantleTask'"/>
-            <!-- <log message="====== getTaskList indexName=${indexName}, documentType=${documentType}, term=${term}, rootWorkEffortId=${rootWorkEffortId}"/> -->
-
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="workEffort">
                 <field-map field-name="workEffortId" from="term"/></entity-find-one>
 
@@ -125,13 +126,21 @@ along with this software (see the LICENSE.md file). If not, see
                     termText = term + '*'
                     if (rootWorkEffortId) termText += ' AND project:' + rootWorkEffortId
                     if (assignedPartyId) termText += ' AND parties.partyId:' + assignedPartyId
+                    // the tasks of the projects the user sees, their own and those of no project, in a filter the term cannot widen
+                    const projects = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').visible()
+                    const field = (name, op, more) => ({field: Object.assign({name, op}, more)})
+                    const partyId = ec.user.userAccount?.partyId
+                    taskFilter = projects.all ? null : {bool: {any: [field('project', 'exists', {negate: true})]
+                            .concat(projects.ids.length ? [field('project', 'in', {values: projects.ids})] : [])
+                            .concat(partyId ? [field('ownerPartyId', 'eq', {value: partyId}), field('parties.partyId', 'eq', {value: partyId})] : [])}}
                     ]]></script>
                 <service-call name="org.moqui.search.SearchServices.search#DataDocuments" out-map="context"
-                        in-map="{queryString:termText, indexName:indexName, documentType:documentType}"/>
-                <!-- a task kept from the user inside their organizations is no choice (template/party/RecordScope.js, SEC-DAT-98) -->
+                        in-map="{queryString:termText, indexName:'mantle', documentType:'MantleTask', filter:taskFilter}"/>
+                <!-- a task the user does not see is no choice (template/party/RecordScope.js, SEC-DAT-98) -->
                 <script>
-                    const recordScope = ec.resource.script('component://mr-marble/template/party/RecordScope.js')
-                    ec.web.sendJsonResponse((documentList ?? []).filter(document => !recordScope.taskHidden(document._id)).map(document => ({value:document._id,
+                    const hidden = ec.resource.script('component://mr-marble/template/party/RecordScope.js')
+                            .hiddenTasks((documentList ?? []).map(document => document._id))
+                    ec.web.sendJsonResponse((documentList ?? []).filter(document => !hidden.has(document._id)).map(document => ({value:document._id,
                         label:ec.resource.expand("WorkEffortNameTemplate", "", {workEffortName:document.name, workEffortId:document._id})})))
                 </script>
             </else></if>

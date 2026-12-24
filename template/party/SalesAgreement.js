@@ -4,8 +4,10 @@
 // their negotiated prices, what the user may do) and changes it through the services that carry the rules: the header
 // (store#SalesAgreement), a party (store#AgreementParty), a term (store#AgreementTerm), an item and its price (store#AgreementItem),
 // Activate, End and Renew, each at the revision the page read. Find Agreement's New makes one through create#SalesAgreement.
-// Any other agreement (a purchase agreement, another type) keeps the screens' direct edit. The rules (SALES_AGREEMENT_EDIT, the
-// organization's scope, the revision, the activation checks) are Mantle's. CC0 plus patent grant.
+// A purchase agreement is Mantle's too (AgreementServices store#PurchaseAgreement, store#AgreementItem): its dates, terms and items
+// count its revision, which its approvers approve again. An agreement of any other type keeps the screens' direct edit. The rules
+// (SALES_AGREEMENT_EDIT, PURCHASE_ORDER_EDIT, the organization's scope, the revision, the activation checks) are Mantle's. CC0
+// plus patent grant.
 
 // hemp: mr-marble:outline/Agreements
 const blank = value => value == null || String(value).trim() === ""
@@ -16,12 +18,14 @@ const {given} = ec.resource.script("component://mr-marble/template/basic/Given.j
 const SERVICES = "mantle.party.SalesAgreementServices"
 const TYPES = ["AgrSales", "AgrProduct"]
 
+const PURCHASE_TYPE = "AgrPurchase"
+
 const isSalesType = agreementTypeEnumId => TYPES.includes(agreementTypeEnumId)
-// Who changes an agreement of another type directly: a purchase agreement Buy's (PURCHASE_ORDER_EDIT, Purchasing's), any other
+// Who changes an agreement of another type on the direct forms: a purchase agreement Buy's (PURCHASE_ORDER_EDIT, Purchasing's), any other
 // type Setup's party administrator (CONTACT_ADMIN); a customer agreement never (Mantle's services, act)
 function mayDirect(agreementTypeEnumId) {
     if (isSalesType(agreementTypeEnumId)) return false
-    if (agreementTypeEnumId === "AgrPurchase") return ec.user.hasPermission("PURCHASE_ORDER_EDIT")
+    if (agreementTypeEnumId === PURCHASE_TYPE) return ec.user.hasPermission("PURCHASE_ORDER_EDIT")
     return ec.user.hasPermission("CONTACT_ADMIN")
 }
 // The types New Agreement offers: under Customer the customer agreements alone; elsewhere each type the user may make (a
@@ -40,8 +44,14 @@ function typeOptions(customerOnly) {
         )
         .map(row => ({key: row.enumId, text: row.description || row.enumId}))
 }
-// The types a direct edit may give an agreement: those the user may make directly, never a customer agreement's
-const directTypes = () => typeOptions(false).filter(option => !isSalesType(option.key))
+// The types a direct edit may give an agreement of a type: those the user may make directly, never a customer agreement's; a
+// purchase agreement stays one, and no other becomes one
+const directTypes = agreementTypeEnumId =>
+    typeOptions(false).filter(
+        option =>
+            !isSalesType(option.key) &&
+            (option.key === PURCHASE_TYPE) === (agreementTypeEnumId === PURCHASE_TYPE)
+    )
 
 // The agreement as get#SalesAgreement answers it for the user ({agreement, activationIssues, parties, terms, items, ...}), or
 // null: not a customer agreement, or one the user may not see (another organization's, no Sales read). A refusal is not the
@@ -125,12 +135,33 @@ const NEW_FIELDS = [
     "fromDate",
     "thruDate"
 ]
+// Whether an agreement of the organization is the user's to make: one they work for, any for a system administrator
+const ownOrganization = organizationPartyId => {
+    const access = ec.resource.script("component://mr-mantle/service/mantle/Access.js")
+    return access.systemAdmin() || Array.from(access.organizations().userOrgIds || []).includes(organizationPartyId)
+}
 // New agreement (Find Agreement): a customer agreement through create#SalesAgreement, as a draft of the organization with the
-// party as its customer; any other type through the entity's create, as before. Answers the new id, or null after an error.
+// party as its customer; a purchase agreement through store#PurchaseAgreement, as a draft with the party as its supplier; any
+// other type through the entity's create, for an organization of the user's. Answers the new id, or null after an error.
 function create(p) {
     if (!isSalesType(text(p.agreementTypeEnumId))) {
         if (!mayDirect(text(p.agreementTypeEnumId))) {
             ec.message.addError("You may not make an agreement of type " + (p.agreementTypeEnumId || "none"))
+            return null
+        }
+        if (text(p.agreementTypeEnumId) === PURCHASE_TYPE) {
+            const drafted = service(PURCHASE + "store#PurchaseAgreement", {
+                organizationPartyId: text(p.organizationPartyId),
+                otherPartyId: text(p.otherPartyId) || text(p.partyId),
+                description: text(p.description),
+                agreementDate: text(p.agreementDate),
+                fromDate: text(p.fromDate),
+                thruDate: text(p.thruDate)
+            })
+            return failed() ? null : drafted.agreementId
+        }
+        if (!blank(p.organizationPartyId) && !ownOrganization(text(p.organizationPartyId))) {
+            ec.message.addError("Organization " + text(p.organizationPartyId) + " is not available")
             return null
         }
         const out = service("create#mantle.party.agreement.Agreement", given(p, NEW_FIELDS))
@@ -165,6 +196,26 @@ const DIRECT = {
     },
     deleteItem: {service: "delete#mantle.party.agreement.AgreementItem", fields: ["agreementItemSeqId"]}
 }
+// The same forms on a purchase agreement, through Mantle's services, which count the revision: a term or an item it was approved
+// with is ended now, as they remove only one never approved. One with no status, from before Marble made it a draft, takes no
+// release and has no approval to renew: it keeps the direct edit.
+const PURCHASE = "mantle.party.AgreementServices."
+function purchase(verb, agreement, p) {
+    const fields = given(p, DIRECT[verb].fields)
+    const {agreementId} = agreement
+    const removal = agreement.approvedRevision == null ? {remove: true} : {thruDate: ec.user.nowTimestamp}
+    delete fields.agreementTypeEnumId
+    delete fields.otherRoleTypeId
+    delete fields.agreementItemTypeEnumId
+    if (verb === "addItem" || verb === "deleteItem")
+        return service(PURCHASE + "store#AgreementItem", Object.assign({agreementId}, fields, verb === "deleteItem" ? removal : {}))
+    return service(
+        PURCHASE + "store#PurchaseAgreement",
+        verb === "header"
+            ? Object.assign({agreementId}, fields)
+            : {agreementId, terms: [Object.assign(fields, verb === "deleteTerm" ? removal : {})]}
+    )
+}
 // A direct edit (DIRECT) of an agreement that is not a customer agreement; a customer agreement is refused, as it changes only
 // through Mantle's services (act), and no other becomes one. The agreement is read as the user; a term is one of its own.
 function direct(verb, p) {
@@ -190,7 +241,12 @@ function direct(verb, p) {
     }
     const parameters = given(p, definition.fields, {agreementId: agreement.agreementId})
     const typeId = parameters.agreementTypeEnumId
-    if (verb === "header" && !blank(typeId) && typeId !== agreement.agreementTypeEnumId && !mayDirect(typeId)) {
+    if (
+        verb === "header" &&
+        !blank(typeId) &&
+        typeId !== agreement.agreementTypeEnumId &&
+        !directTypes(agreement.agreementTypeEnumId).some(option => option.key === typeId)
+    ) {
         ec.message.addError("You may not make agreement " + agreement.agreementId + " one of type " + typeId)
         return null
     }
@@ -203,6 +259,7 @@ function direct(verb, p) {
             return null
         }
     }
+    if (agreement.agreementTypeEnumId === PURCHASE_TYPE && agreement.statusId) return purchase(verb, agreement, p)
     return service(definition.service, parameters)
 }
 

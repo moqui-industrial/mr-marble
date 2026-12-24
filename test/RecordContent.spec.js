@@ -119,12 +119,12 @@ feature("a party's and an invoice's files: only the content of a record the user
     then(r) {
         served(r.partyOwn) && r.partyOwn.errors == ""
         !served(r.partyOtherContent) && r.partyOtherContent.errors.includes("CONTENT_UNAVAILABLE")
-        !served(r.partyOtherRecord) && r.partyOtherRecord.errors.includes("RECORD_UNAVAILABLE")
+        !served(r.partyOtherRecord) && r.partyOtherRecord.errors.includes("Party not found")
         // the parent id is a required parameter: the transition answers 400 before its actions
         !served(r.partyNoParent) && r.partyNoParent.output.includes("Missing required parameter partyId")
         served(r.invoiceOwn) && r.invoiceOwn.errors == ""
         !served(r.invoiceOtherContent) && r.invoiceOtherContent.errors.includes("CONTENT_UNAVAILABLE")
-        !served(r.invoiceOtherRecord) && r.invoiceOtherRecord.errors.includes("RECORD_UNAVAILABLE")
+        !served(r.invoiceOtherRecord) && r.invoiceOtherRecord.errors.includes("Invoice not found")
     }
 })
 
