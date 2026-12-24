@@ -329,17 +329,8 @@ areas whose parameter is only a find field adds its name there. Nobody loses a p
 Task Summary's Labels offers one who manages the task's project the labels of the project's owner, and makes a new one for
 that owner, whichever organization it is (mr-mantle `docs/Upgrading.md`). For anyone else it is as before.
 
-## A support case's internal notes on the request and task pages (December 2026)
+## A public site belongs to an organization (December 2026)
 
-Nothing to load. Where Customer Service is set up, the request page, My Account's request page and Task Summary show the internal notes
-and messages of a support case only to the people who may open the case, the members of its queue's service team and the person it is
-assigned to (the owner's decisions of December 2026; the rule is Mantle's, mr-mantle `docs/Upgrading.md`). Anybody else who sees the
-request reads what was said with the customer, their own notes and the messages they take part in. In a restricted queue the assignment
-alone is not enough. A request that is no support case shows its notes as before.
-
-No Marble group has a support permission, so a Marble user who works cases reads the notes as a member of the team or as the
-assignee: make them a member of the queue's service team in Customer Service, which needs `SUPPORT_POLICY_EDIT`. The messages of a confidential People
-case stay with its people on these pages too.
-
-A comment on a request is offered for deletion only while it has no replies, as on a task; before, the page offered it and
-the deletion was refused.
+Marble's organization filter finds a public site by its owner organization, by the rule of Mantle's set, which it includes
+(mr-mantle `docs/Upgrading.md`, A public site belongs to an organization, with the file to load,
+`data/15-seed-initial/OrganizationFilters.xml`). Marble has no rows of its own for it.
