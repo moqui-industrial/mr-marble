@@ -32,6 +32,8 @@ function signIn(username) {
 }
 function asUser(userId, run) {
     signIn(userId.toLowerCase())
+    // the organizations the filters hold to, as marble.xml sets them for each page
+    sys(() => ec.service.sync().name("mantle.party.PartyServices.setup#UserOrganizationInfo").call())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
