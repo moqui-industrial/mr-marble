@@ -137,8 +137,10 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="ownerPartyId" from="assetOwnerPartyList?.length ? assetOwnerPartyList[0].partyId : null"/>
 
         <!-- the cost Mantle's receipt takes when none is given (the order item's, else the newest stock's) is shown to who reads
-            product costs; another receives without a cost, or enters one -->
+            product costs; another receives without a cost. A cost is given only by who reads the accounting
+            (StockScope.requireCostRead) -->
         <set field="costShown" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').productCosts()"/>
+        <set field="costEntered" from="ec.user.hasPermission('ACCOUNTING_VIEW')"/>
         <!-- try to get the default acquireCost from order items -->
         <set field="orderShipmentItemSourceList" from="shipmentItemSourceList.filter(it => it.orderId &amp;&amp; it.orderItemSeqId)"/>
         <iterate list="orderShipmentItemSourceList" entry="shipmentItemSource">
@@ -147,7 +149,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field-map field-name="orderId" from="shipmentItemSource.orderId"/>
                     <field-map field-name="orderItemSeqId" from="shipmentItemSource.orderItemSeqId"/>
                 </entity-find-one>
-                <if condition="costShown &amp;&amp; !toNumber(acquireCost)"><set field="acquireCost" from="toNumber(orderItem?.standardCost) ? orderItem.standardCost : orderItem?.unitAmount"/></if>
+                <if condition="costShown &amp;&amp; costEntered &amp;&amp; !toNumber(acquireCost)"><set field="acquireCost" from="toNumber(orderItem?.standardCost) ? orderItem.standardCost : orderItem?.unitAmount"/></if>
                 <if condition="!ownerPartyId">
                     <set field="orderPart" from="orderItem?.['mantle.order.OrderPart']"/>
                     <set field="ownerPartyId" from="orderPart?.customerPartyId"/>
@@ -176,7 +178,7 @@ along with this software (see the LICENSE.md file). If not, see
         <iterate list="assetIssuanceList" entry="assetIssuance">
             <set field="asset" from="assetIssuance.asset"/>
             <if condition="!lotId &amp;&amp; asset?.lotId"><set field="lotId" from="asset.lotId"/></if>
-            <if condition="costShown &amp;&amp; !toNumber(acquireCost) &amp;&amp; toNumber(asset?.acquireCost)"><set field="acquireCost" from="asset.acquireCost"/></if>
+            <if condition="costShown &amp;&amp; costEntered &amp;&amp; !toNumber(acquireCost) &amp;&amp; toNumber(asset?.acquireCost)"><set field="acquireCost" from="asset.acquireCost"/></if>
         </iterate>
     </actions>
     <widgets>
@@ -234,7 +236,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <depends-on field="ownerPartyId"/></dynamic-options>
             </drop-down></conditional-field><default-field><ignored/></default-field></field>
 
-            <field name="acquireCost"><conditional-field condition="!isPurchaseReceipt" tooltip="Defaults to Standard Cost or Price (Unit Amount) on related order item">
+            <field name="acquireCost"><conditional-field condition="!isPurchaseReceipt &amp;&amp; costEntered" tooltip="Defaults to Standard Cost or Price (Unit Amount) on related order item">
                 <text-line size="8" format="#,##0.00"/></conditional-field><default-field><ignored/></default-field></field>
 
             <field name="quantityAccepted"><default-field><text-line size="8"/></default-field></field>
