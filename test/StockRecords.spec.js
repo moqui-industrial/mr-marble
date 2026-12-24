@@ -441,6 +441,51 @@ feature("the picklist preview names a held order with its reason", {
     }
 })
 
+feature("the user's own equipment shows its model's meters and maintenance plans, also when another organization has the model", {
+    when() {
+        const productId = "SPEC_SR_MODEL",
+            assetId = "SPEC_SR_PRESS",
+            assetMaintenanceId = "SPEC_SR_PRESS_MT"
+        system(() => {
+            make("mantle.product.Product", {productId, pseudoId: productId, productName: "Spec model", productTypeEnumId: "PtAsset", ownerPartyId: OTHER})
+            make("mantle.product.maintenance.ProductMeter", {productMeterId: productId, productId, meterName: "Spec strokes", meterUomId: "OTH_ea"})
+            make("mantle.product.maintenance.ProductMaintenance", {
+                productMaintenanceId: productId,
+                productId,
+                description: "Spec press check",
+                intervalProductMeterId: productId,
+                intervalQuantity: 500
+            })
+            make("mantle.product.asset.Asset", {
+                assetId,
+                productId,
+                assetName: "Spec stamping press",
+                assetTypeEnumId: "AstTpEquipment",
+                statusId: "AstInUse",
+                ownerPartyId: ORG,
+                facilityId: FACILITY
+            })
+            make("mantle.product.maintenance.AssetMeter", {assetId, productMeterId: productId, readingDate: since, meterValue: 20})
+            make("mantle.product.maintenance.AssetMaintenance", {
+                assetMaintenanceId,
+                assetId,
+                productMaintenanceId: productId,
+                intervalProductMeterId: productId
+            })
+        })
+        return asUser(STOCK, () => ({
+            meters: render("Asset/Asset/AssetMeters", {assetId}, "html"),
+            maintenance: render("Asset/Asset/AssetMaintenance/FindAssetMaintenance", {assetId}, "html"),
+            edit: render("Asset/Asset/AssetMaintenance/EditAssetMaintenance", {assetId, assetMaintenanceId}, "html")
+        }))
+    },
+    then({meters, maintenance, edit}) {
+        meters.errors == "" && meters.output.includes("Spec strokes")
+        maintenance.errors == "" && maintenance.output.includes("Spec strokes") && maintenance.output.includes("Spec press check")
+        edit.errors == "" && edit.output.includes("Spec strokes") && edit.output.includes("Spec press check")
+    }
+})
+
 const ownMaintenanceRow = () => one("mantle.product.maintenance.AssetMaintenance", {assetId: "SPEC_SR_A2"})
 // the terminal's asset calendar (AssetCalendar.xml events): a transition runs none of the screen's actions, so it finds the
 // asset as the user itself; another organization's asset answers no events, the user's own its event

@@ -87,14 +87,15 @@ along with this software (see the LICENSE.md file). If not, see
 
                 <field name="productMaintenanceId"><default-field title="Planned Maint"><drop-down allow-empty="true">
                     <entity-options key="${productMaintenanceId}" text="${description || maintTypeDescription || ''} - ${ec.l10n.format(intervalQuantity, null)} ${uomDescription || meterUomDescription || 'N/A'}">
-                        <entity-find entity-name="mantle.product.maintenance.ProductMaintenanceDetail">
+                        <!-- of the found asset's own product, whichever organization has the product -->
+                        <entity-find entity-name="mantle.product.maintenance.ProductMaintenanceDetail" disable-authz="true">
                             <econdition field-name="productId" from="asset.productId"/></entity-find>
                     </entity-options>
                 </drop-down></default-field></field>
 
                 <field name="intervalProductMeterId"><default-field title="Interval Meter"><drop-down allow-empty="true">
                     <entity-options key="${productMeterId}" text="${meterName} - ${description || ''}">
-                        <entity-find entity-name="mantle.product.maintenance.ProductMeterAndUom">
+                        <entity-find entity-name="mantle.product.maintenance.ProductMeterAndUom" disable-authz="true">
                             <econdition field-name="productId" from="asset.productId"/><order-by field-name="meterName"/></entity-find></entity-options>
                 </drop-down></default-field></field>
                 <field name="intervalQuantity"><default-field><text-line size="10"/></default-field></field>
