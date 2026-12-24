@@ -250,3 +250,10 @@ Mantle's older order, shipment, invoice and payment services ask the caller's pe
   Full groups have, and Make the last.
 - Payment and Shipping Gateway pages start and name a gateway with `ADMIN_CONNECTION_MANAGE`, which no Marble group has; `ADMIN`
   does. Everyone else reads them.
+
+## MarbleErpWork is given by an access administrator (December 2026)
+
+`MarbleErpWork` approves time, allocations and milestones and sees and sets rates, so its bundle now names
+`ADMIN_ACCESS_MANAGE`: Admin's access screens give it, and change the sign-in of who holds it, only for somebody with the
+access management permission, no longer for an identity operator. The memberships people have stay. Load
+`ZmeMarbleErpSetupGroupsData.xml` as above for it.
