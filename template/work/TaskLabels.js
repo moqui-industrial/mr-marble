@@ -24,6 +24,11 @@ function projectOf(workEffortId) {
     return root?.workEffortTypeEnumId === "WetProject" ? root.workEffortId : null
 }
 
+// whether the user may name a new label for the task: one of its organization's, or a shared one where they make those
+const mayName = workEffortId =>
+    !!ownerOf(workEffortId) ||
+    ec.resource.script("component://mr-mantle/service/mantle/work/WorkLabels.js").mayChange({ownerPartyId: null})
+
 // the labels a task has: [{workEffortCategoryId, description, colorName}]
 function of(workEffortId) {
     const ids = Array.from(
@@ -112,4 +117,4 @@ function repeatOf(workEffortId) {
     return {text, frequency: parts.FREQ || "", interval, fromCompletion, seriesWorkEffortId: seriesId, rrule: rule.rrule}
 }
 
-;({ownerOf, projectOf, of, offered, repeatOf})
+;({ownerOf, projectOf, mayName, of, offered, repeatOf})
