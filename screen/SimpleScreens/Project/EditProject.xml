@@ -74,10 +74,11 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="mantle.work.ProjectServices.get#ProjectAccess" in-map="{workEffortId:workEffortId, need:'none'}" out-map="projectAccess"/>
         <set field="canManage" from="!!projectAccess.canManage"/>
         <entity-find entity-name="moqui.basic.StatusFlowTransition" list="projectNextList" cache="true">
-            <econdition field-name="statusFlowId" from="workEffort?.statusFlowId || 'Default'"/>
+            <econdition field-name="statusFlowId" value="Default"/>
             <econdition field-name="statusId" from="workEffort?.statusId"/></entity-find>
         <set field="projectNextIds" from="canManage ? Array.from(projectNextList).map(row => row.toStatusId) : []"/>
         <script><![CDATA[
+            taskFlows = ec.resource.script('component://mr-mantle/service/mantle/work/WorkRules.js').choices(workEffort?.statusFlowId)
             const partyName = (partyId) => partyId ? ec.resource.expand('PartyNameTemplate', '', ec.entity.find('mantle.party.PartyDetail').condition('partyId', partyId).one() || {}) : ''
             projectBand = ['Project ' + workEffortId, ec.l10n.localize(currentStatus?.description ?? workEffort?.statusId ?? ''),
                 [partyName(vendorWep?.partyId), partyName(clientWep?.partyId)].filter(Boolean).join(' → '),
@@ -90,7 +91,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the record (MR-Upgrade §5.4): the header band, the stages with the next statuses (update#Project; a status change is
             taken back by another, so it asks nothing), the actions with their keys; then the summary and the edit form -->
         <container id="ProjectBand" style="m-record-header"><label text="${projectBand}" type="h5"/></container>
-        <status-bar id="ProjectStatusBar" status-id="${workEffort?.statusId ?? ''}" status-flow-id="${workEffort?.statusFlowId || 'Default'}"
+        <status-bar id="ProjectStatusBar" status-id="${workEffort?.statusId ?? ''}" status-flow-id="Default"
                 transition="setProjectStatus" parameter-map="{workEffortId:workEffortId}" allowed-status-ids="${projectNextIds}"
                 read-only="${!canManage}" confirm="false" title="Project ${workEffortId}"/>
         <container id="ProjectActions" style="m-record-actions">
@@ -158,14 +159,11 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="statusId"><default-field title="Status">
                 <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusTransitionWithFlowDropDown">
                     <set field="currentDescription" from="currentStatus?.description"/>
-                    <set field="statusId" from="workEffort.statusId"/><set field="statusFlowId" from="workEffort.statusFlowId || 'Default'"/>
+                    <set field="statusId" from="workEffort.statusId"/><set field="statusFlowId" value="Default"/>
                 </widget-template-include>
             </default-field></field>
-            <field name="statusFlowId"><default-field title="Status Flow">
-                <drop-down allow-empty="true"><entity-options key="${statusFlowId}" text="${description} [${statusFlowId}]">
-                    <entity-find entity-name="moqui.basic.StatusFlow">
-                        <econdition field-name="statusTypeId" value="WorkEffort" or-null="true"/></entity-find>
-                </entity-options></drop-down>
+            <field name="statusFlowId"><default-field title="Status Flow of Tasks">
+                <drop-down allow-empty="true"><list-options list="taskFlows" key="${statusFlowId}" text="${description} [${statusFlowId}]"/></drop-down>
             </default-field></field>
             <field name="estimatedStartDate"><default-field title="Start Date">
                 <date-time type="date" format="yyyy-MM-dd"/></default-field></field>
