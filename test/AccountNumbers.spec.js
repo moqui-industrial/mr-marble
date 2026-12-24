@@ -1,7 +1,7 @@
 // A financial account's number (its code, encrypted) in the five places Marble shows it: Edit Financial Account, the column of
 // Find Financial Account that a user may add, and the statement, payment detail and check stub prints. It is whole for the
-// account owner's own user and a holder of PAYMENT_NUMBER_VIEW, masked for anyone else who may see the account and where there
-// is no user. The list neither finds nor sorts by it. The PIN is shown nowhere. The rule is Mantle's (EntityLib.js
+// account owner's own user and a holder of PAYMENT_NUMBER_VIEW, masked for anyone else who may see the account, for an owner
+// the account was given to later, and where there is no user; the check stub has it masked for all. The list neither finds nor sorts by it. The PIN is shown nowhere. The rule is Mantle's (EntityLib.js
 // accountCodeText). Renders: the edit page (qvt), the list's CSV and the three prints for three users, and the list (qvt) once.
 // Run: ./moq test mr-marble --spec AccountNumbers
 const CODE = "GIFT-CODE-7731"
@@ -141,7 +141,7 @@ feature("an account's number is whole for its owner and a holder of the permissi
         }
     },
     then({seen, noUser}) {
-        const all = text => ({edit: text, list: text, statement: text, detail: text, stub: text})
+        const all = text => ({edit: text, list: text, statement: text, detail: text, stub: "masked"})
         seen[OWNER] == all("whole")
         seen[HOLDER] == all("whole")
         seen[CLERK] == all("masked")
@@ -180,5 +180,33 @@ feature("saving the page as someone who sees the number masked keeps the number"
     then({errors, stored}) {
         errors == ""
         stored == ["Spec gift 2", CODE]
+    }
+})
+
+feature("an owner the account is given to needs the permission to see its number, and anyone who edits the account may give it", {
+    when() {
+        const lib = ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js")
+        const give = ownerPartyId => {
+            signIn(CLERK)
+            const {errors} = render(
+                "FinancialAccount/EditFinancialAccount/updateFinancialAccount",
+                {finAccountId: ACCOUNT, lastUpdatedStamp: String(Number(account().lastUpdatedStamp)), ownerPartyId},
+                "qvt",
+                "post"
+            )
+            return [
+                errors,
+                ...[OWNER, HOLDER, CLERK].map(who => {
+                    signIn(who)
+                    return lib.accountCodeText(account())
+                })
+            ]
+        }
+        return {same: give(OWNER), given: give(CLERK), back: give(OWNER)}
+    },
+    then({same, given, back}) {
+        same == ["", CODE, CODE, MASKED]
+        given == ["", MASKED, CODE, MASKED]
+        back == ["", MASKED, CODE, MASKED]
     }
 })
