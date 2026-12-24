@@ -253,6 +253,43 @@ feature(
     }
 )
 
+feature("the task form, the status button, the board and the selected rows refuse a move that the task's own flow has not", {
+    when() {
+        const statusId = "WeComplete"
+        const ways = {
+            form: workEffortId => act("apps/marble/Task/EditTask/updateTask", {workEffortId, workEffortName: "Wp spec flow", statusId}).errors,
+            button: workEffortId => act("apps/marble/Task/TaskSummary/setStatus", {workEffortId, statusId}).errors,
+            board: workEffortId => {
+                const {errors, text} = act("apps/marble/Task/FindTask/moveCard", {workEffortId, statusId})
+                return errors || text
+            },
+            rows: selectedTaskIds => {
+                const {errors, messages} = act("apps/marble/Task/FindTask/actOnSelected", {selectedTaskIds, selectedAction: "status", statusId})
+                return errors + JSON.stringify(messages)
+            }
+        }
+        return {
+            tried: Object.entries(ways).map(([way, move]) => {
+                const {workEffortId} = make("mantle.work.effort.WorkEffort", {
+                    workEffortTypeEnumId: "WetTask",
+                    workEffortName: "Wp spec flow",
+                    rootWorkEffortId: PROJECT,
+                    statusFlowId: "WorkEffortDevelopment",
+                    statusId: "WeInPlanning",
+                    ownerPartyId: ORG
+                })
+                const answer = asUser(WORK, () => move(workEffortId))
+                return {way, answer, status: one("mantle.work.effort.WorkEffort", "workEffortId", workEffortId).statusId}
+            })
+        }
+    },
+    then({tried}) {
+        tried.length == 4
+        tried.filter(({answer}) => !answer.includes("Status change not allowed from In Planning to Complete")) == []
+        tried.every(({status}) => status == "WeInPlanning")
+    }
+})
+
 feature("Edit Party's Projects offers and changes only the projects the user manages", {
     when() {
         const SETUP = "SPEC_WP_SETUP"
