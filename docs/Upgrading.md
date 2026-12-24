@@ -240,9 +240,9 @@ leaves a line that only payroll's payment or entry matches for a reader of payro
 
 ## Filters that hold some records only (Dec 23, 2026)
 
-`MARBLE_USER_ORG_NoteWriter`, `MARBLE_USER_ORG_NoteOrder` and `MARBLE_USER_ORG_ContactBook` are marked as holding some of an
-entity's records only (`EntityFilter.someRecordsOnly`), so a report that lists messages or contacts is not taken as limited
-to the user's organizations because of them. The seed load brings the first; the other two come with
+`MARBLE_USER_ORG_NoteWriter` and `MARBLE_USER_ORG_NoteOrder` are marked as holding some of an entity's records only
+(`EntityFilter.someRecordsOnly`), so a report that lists messages is not taken as limited to the user's organizations because
+of them. The seed load brings the first; the other, and the filters of contact books, labels and followers, come with
 `ZmeMarbleErpSetupGroupsData.xml`, loaded as above, and until then such a report is offered as before. Load Mantle's own
 filters too (mr-mantle `docs/Upgrading.md`, Organization filters).
 
