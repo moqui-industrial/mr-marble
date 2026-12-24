@@ -141,6 +141,8 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="scrapReasonList" from="Array.from(ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId', 'InventoryVarianceReason')
                 .orderBy('sequenceNum,description').useCache(true).list()).filter(reason =&gt; reason.enumCode == 'scrap' || reason.enumId == 'InVrDamaged')"/>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
+        <!-- what an asset cost is for who reads product costs: no column, search or order by it for another -->
+        <set field="costShown" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').productCosts()"/>
     </actions>
     <widgets>
         <!-- one line: the queues, then the quick filter, New and the other asset screens (MR-Upgrade §5.3) -->
@@ -190,7 +192,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <link url="../../EditLots" text="Lots"/>
                     <link url="../../AssetPool" text="Pools"/>
                     <container-dialog id="UpdateProductCostDialog" button-text="Bulk Cost Update"
-                            condition="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')">
+                            condition="costShown &amp;&amp; ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')">
                         <label text="This will update all GL transactions for this Asset including receipt, issuance, and physical inventory changes."/>
                         <label text="NOTE: this should only be used to correct data as it rewrites the accounting history for this asset. Do not use to change ownership for a business transaction like a sale." type="p"/>
                         <!-- hemp: mr-marble:outline/FindStock#eqw3x -->
@@ -222,11 +224,11 @@ along with this software (see the LICENSE.md file). If not, see
             <entity-find entity-name="mantle.product.asset.AssetFindView" list="assetList" use-clone="true">
                 <!-- a quick filter is a find of its own -->
                 <search-form-inputs default-order-by="-receivedDate,-assetId" require-parameters="${quickFilter || expiry || onlyOnHand ? 'false' : 'true'}"
-                        skip-fields="expiry,onlyOnHand"/>
+                        skip-fields="expiry,onlyOnHand${costShown ? '' : ',acquireCost,acquireUnitAmount'}"/>
                 <econditions combine="or">
-                    <econdition field-name="acquireCost" operator="is-null" ignore="onlyNoAcquireCost != 'true'"/>
-                    <econdition field-name="acquireCost" from="0.0" ignore="onlyNoAcquireCost != 'true'"/>
-                    <econdition field-name="acquireCost" to-field-name="acquireUnitAmount" ignore="onlyAcquireMatchPo != 'true'"/>
+                    <econdition field-name="acquireCost" operator="is-null" ignore="!costShown || onlyNoAcquireCost != 'true'"/>
+                    <econdition field-name="acquireCost" from="0.0" ignore="!costShown || onlyNoAcquireCost != 'true'"/>
+                    <econdition field-name="acquireCost" to-field-name="acquireUnitAmount" ignore="!costShown || onlyAcquireMatchPo != 'true'"/>
                 </econditions>
                 <econdition field-name="locationSeqId" operator="is-null" ignore="onlyNoLocation != 'true'"/>
                 <!-- unlike Asset/FindSummary show all asset history here:
@@ -329,7 +331,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field>
                 <default-field><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field>
             </field>
-            <field name="acquireCost" align="right"><header-field title="Acquire Cost"><range-find size="5"/></header-field>
+            <field name="acquireCost" align="right" hide="!costShown"><header-field title="Acquire Cost"><range-find size="5"/></header-field>
                 <default-field><display format="#,##0.00"/></default-field></field>
 
             <field name="assetTypeEnumId">
@@ -419,9 +421,9 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="amountUomId"><default-field title="Unit">
                 <display text="${amountUom?.description || 'each'}"/></default-field></field>
 
-            <field name="onlyNoAcquireCost"><header-field title="Acquire Cost">
+            <field name="onlyNoAcquireCost" hide="!costShown"><header-field title="Acquire Cost">
                 <check><option key="true" text="Only No Cost"/></check></header-field></field>
-            <field name="onlyAcquireMatchPo"><header-field title="Acquire Cost">
+            <field name="onlyAcquireMatchPo" hide="!costShown"><header-field title="Acquire Cost">
                 <check><option key="true" text="Only Cost Matches PO Amount"/></check></header-field></field>
 
             <field name="submitButton"><header-field title="Find"><submit/></header-field></field>

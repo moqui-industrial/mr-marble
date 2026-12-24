@@ -218,6 +218,9 @@ feature("each queue finds its orders among the spec's", {
     }
 })
 
+// Receive Item offers the cost, started at the order's for one piece, to who reads product costs and the accounting (Full, Money)
+// and to an administrator, as whom it renders here. Stock and Make receive with no cost field, and Mantle takes the order's cost
+// for a piece by itself (mr-mantle test/shipment/WarehouseReceiving)
 feature("stock issued on a line sold by the box is shown and priced in boxes, and a receipt starts at the cost of a piece", {
     when() {
         const shipmentId = "SPEC_FOQ_IN",
@@ -241,12 +244,23 @@ feature("stock issued on a line sold by the box is shown and priced in boxes, an
                     .renderMode("qvt")
                     .render("apps/marble/" + path, Object.assign({lastStandalone: "true"}, parameters), null)
             ).output
+        const costOffered = username => {
+            ec.user.internalLoginUser(username)
+            try {
+                const access = ec.resource.script("component://mr-marble/template/basic/AreaAccess.js")
+                return access.productCosts() && access.givesCosts()
+            } finally {
+                ec.user.internalLoginUser("john.doe")
+            }
+        }
         return {
             report: render("Accounting/Reports/OrderIssuedInvoiced", {orderId: ORDERS.boxOpen, filterBy: "both"}),
-            receipt: render("Shipment/ShipmentDetail/ReceiveItem", key)
+            receipt: render("Shipment/ShipmentDetail/ReceiveItem", key),
+            offered: ["john.doe", "marble.full", "marble.money", "marble.stock", "marble.make"].filter(costOffered)
         }
     },
-    then({report, receipt}) {
+    then({report, receipt, offered}) {
+        offered == ["john.doe", "marble.full", "marble.money"]
         report.includes(ORDERS.boxOpen)
         // two boxes at 5.00, not eight
         !report.includes("40.00")
