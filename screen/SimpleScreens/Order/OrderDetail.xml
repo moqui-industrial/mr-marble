@@ -71,10 +71,9 @@ along with this software (see the LICENSE.md file). If not, see
         (OrderScreens.generic; Mantle's update#OrderStatus and place#Order refuse a quote too) -->
     <transition name="requestOrder" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderRequested'})</script></actions>
         <default-response url="."/></transition>
-    <transition name="proposeOrder" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderProposed'})</script></actions>
+    <transition name="proposeOrder" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.propose#Order', {orderId:orderId, orderPartSeqId:orderPartSeqId})</script></actions>
         <default-response url="."/></transition>
-    <!-- TODO: consider using cancel#Order service with parameter to reject instead of cancel, but rejected should always happen before Approved so nothing should be shipped, unless the order goes backward through statuses... -->
-    <transition name="rejectOrder" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderRejected'})</script></actions>
+    <transition name="rejectOrder" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.reject#' + (orderPartSeqId ? 'OrderPart' : 'Order'), {orderId:orderId, orderPartSeqId:orderPartSeqId})</script></actions>
         <default-response url="."/></transition>
     <!-- Place, Approve, Clone and Release by the order's purpose and the hold's type (MR-Upgrade D10, §6.1, §6.2;
         template/order/OrderScreens.js): a direct sales order through Sales' verbs, a draft purchase order through
