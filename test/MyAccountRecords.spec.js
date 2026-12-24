@@ -485,6 +485,48 @@ feature("a confidential issue's task is not in My Tasks or Task Detail for a non
     }
 })
 
+// My Account shows its own records whatever the user's rights, so what it may read is no measure of what they may know
+feature("a task of one's own that cannot be completed yet names none of the work that holds it open", {
+    when() {
+        const task = "SPEC_MAR_OWN_TASK"
+        sys(() => {
+            const work = (workEffortId, workEffortName, more) =>
+                make("mantle.work.effort.WorkEffort", {
+                    workEffortId,
+                    workEffortTypeEnumId: "WetTask",
+                    workEffortName,
+                    statusId: "WeInProgress",
+                    ownerPartyId: OTHER,
+                    ...more
+                })
+            work(task, "Spec own task", {})
+            work("SPEC_MAR_HOLD_1", "Spec hidden part", {parentWorkEffortId: task, visibilityEnumId: "WevRestricted"})
+            work("SPEC_MAR_HOLD_2", "Spec hidden blocker", {visibilityEnumId: "WevRestricted"})
+            call("create#mantle.work.effort.WorkEffortAssoc", {
+                workEffortId: task,
+                toWorkEffortId: "SPEC_MAR_HOLD_2",
+                workEffortAssocTypeEnumId: "WeatDependsOn"
+            })
+            make("mantle.work.effort.WorkEffortParty", {
+                workEffortId: task,
+                partyId: ME,
+                roleTypeId: "Assignee",
+                statusId: "WeptAssigned",
+                fromDate: 0
+            })
+        })
+        signIn(ME.toLowerCase())
+        const done = request("apps/my/User/Task/TaskDetail/setTaskStatus", {workEffortId: task, statusId: "WeComplete"}, "post")
+        signIn("john.doe")
+        return {done, statusId: one("mantle.work.effort.WorkEffort", {workEffortId: task}).statusId}
+    },
+    then({done, statusId}) {
+        done.errors.includes("It cannot be completed yet: other work on it is still open")
+        !/SPEC_MAR_HOLD|hidden|\d you may not see/.test(done.errors)
+        statusId == "WeInProgress"
+    }
+})
+
 // My Requests is its own list (it extended Find Request's, whose selection forms are not on the screen, and failed): the
 // user's own requests, no other party's, and never a confidential HR case, even one the user is a party to (SEC-DAT-98)
 feature("My Requests lists the user's own requests and no HR case", {
@@ -529,5 +571,63 @@ feature("a customer's upload takes a type the customer's side of the request see
         untyped.errors == ""
         internal.errors.includes("Choose a content type to share")
         rows.length == 1 && rows[0].contentTypeEnumId == "RqCntUserDefined" && rows[0].audienceEnumId == "RecExternal"
+    }
+})
+
+feature("My Account saves the request's own fields and its status, each from its form", {
+    when() {
+        signIn(ME.toLowerCase())
+        const path = "apps/my/User/Request/EditRequest/"
+        const saved = request(path + "updateRequest", {requestId: ids.myRequest, requestName: "Spec request, renamed", priority: "3"}, "post")
+        const stored = () =>
+            sys(() => ec.entity.find("mantle.request.Request").condition("requestId", ids.myRequest).useCache(false).one())
+        const afterSave = stored()
+        const cancelled = request(path + "updateStatus", {requestId: ids.myRequest, statusId: "ReqCancelled"}, "post")
+        return {saved, afterSave, cancelled, after: stored()}
+    },
+    then({saved, afterSave, cancelled, after}) {
+        saved.errors == ""
+        afterSave.requestName == "Spec request, renamed"
+        afterSave.priority == 3
+        cancelled.errors == ""
+        after.statusId == "ReqCancelled"
+        after.requestName == "Spec request, renamed"
+    }
+})
+
+feature("My Account's look-ups find the people, facilities and tasks of the user's own organizations", {
+    when() {
+        signIn("john.doe")
+        const work = values => make("mantle.work.effort.WorkEffort", Object.assign({statusId: "WeInPlanning"}, values))
+        for (const key of ["A", "B"]) {
+            const partyId = "SPEC_MAR_ORG_" + key
+            make("mantle.party.Party", {partyId, partyTypeEnumId: "PtyOrganization"})
+            make("mantle.party.Organization", {partyId, organizationName: "Spec organization " + key})
+            make("mantle.party.PartyRole", {partyId, roleTypeId: "OrgInternal"})
+            make("mantle.party.Party", {partyId: "SPEC_MAR_P_" + key, partyTypeEnumId: "PtyPerson", ownerPartyId: partyId})
+            make("mantle.party.Person", {partyId: "SPEC_MAR_P_" + key, firstName: "Spec", lastName: "Colleague " + key})
+            make("mantle.facility.Facility", {facilityId: "SPEC_MAR_FA_" + key, facilityTypeEnumId: "FcTpOffice", facilityName: "Spec office " + key, ownerPartyId: partyId})
+            work({workEffortId: "SPEC_MAR_PJ_" + key, workEffortTypeEnumId: "WetProject", workEffortName: "Spec project " + key, ownerPartyId: partyId, visibilityEnumId: "WevWorkGroup"})
+            work({workEffortId: "SPEC_MAR_TK_" + key, workEffortTypeEnumId: "WetTask", purposeEnumId: "WepTask", rootWorkEffortId: "SPEC_MAR_PJ_" + key, workEffortName: "Spec task " + key})
+        }
+        sys(() => call("create#mantle.party.PartyRelationship", {relationshipTypeEnumId: "PrtEmployee", fromPartyId: ME, fromRoleTypeId: "Employee",
+            toPartyId: "SPEC_MAR_ORG_A", toRoleTypeId: "OrgInternal", fromDate: 0}))
+        make("mantle.work.effort.WorkEffortParty", {workEffortId: "SPEC_MAR_PJ_A", partyId: ME, roleTypeId: "Worker", fromDate: 0})
+        signIn(ME.toLowerCase())
+        // each is asked by its own id: the choices it answers
+        const found = (path, id) => JSON.parse(request("apps/my/User/" + path, {term: id}).output || "[]").some(row => (row.value ?? row.partyId) === id)
+        const both = (path, prefix) => ["A", "B"].filter(key => found(path, prefix + key))
+        return {
+            people: both("Messages/FindMessage/searchPartyList", "SPEC_MAR_P_"),
+            facilities: both("TimeEntries/getFacilityList", "SPEC_MAR_FA_"),
+            tasks: both("TimeEntries/getTaskList", "SPEC_MAR_TK_"),
+            self: found("Messages/FindMessage/searchPartyList", ME)
+        }
+    },
+    then({people, facilities, tasks, self}) {
+        people == ["A"]
+        facilities == ["A"]
+        tasks == ["A"]
+        self == true
     }
 })

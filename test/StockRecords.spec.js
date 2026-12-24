@@ -248,7 +248,14 @@ feature("Find Asset holds the user's own asset and not another organization's; s
 
 feature("Stock finds and makes its own facilities and cannot open another organization's facility tab", {
     when() {
+        make("mantle.shipment.ShipmentBoxType", {shipmentBoxTypeId: "SPEC_SR_BOX", description: "Spec box"})
         return asUser(STOCK, () => {
+            // a box type of the facility added and removed
+            const boxKey = {facilityId: FACILITY, shipmentBoxTypeId: "SPEC_SR_BOX"}
+            const boxCount = () => rows("mantle.facility.FacilityBoxType", boxKey).length
+            const boxAdded = post("Facility/EditFacility/createFacilityBoxType", boxKey)
+            const boxHeld = boxCount()
+            const boxRemoved = post("Facility/EditFacility/deleteFacilityBoxType", boxKey)
             const create = (facilityName, ownerPartyId) =>
                 post("Facility/FindFacility/createFacility", {
                     facilityName,
@@ -257,6 +264,7 @@ feature("Stock finds and makes its own facilities and cannot open another organi
                     facilityTypeEnumId: "FcTpWarehouse"
                 })
             return {
+                box: {errors: boxAdded + boxRemoved, held: boxHeld, left: boxCount()},
                 ownerless: create("Spec made ownerless", ""),
                 foreign: create("Spec made foreign", OTHER),
                 refusedRows: rows("mantle.facility.Facility", {pseudoId: "SPEC_SR_NEW"}).length,
@@ -268,7 +276,8 @@ feature("Stock finds and makes its own facilities and cannot open another organi
             }
         })
     },
-    then({ownerless, foreign, refusedRows, created, createdRow, list, own, other}) {
+    then({box, ownerless, foreign, refusedRows, created, createdRow, list, own, other}) {
+        box.errors == "" && box.held == 1 && box.left == 0
         ownerless.includes("OWNER_REQUIRED")
         foreign.includes("OWNER_UNAVAILABLE")
         refusedRows == 0
@@ -432,6 +441,52 @@ feature("the picklist preview names a held order with its reason", {
     }
 })
 
+feature("the user's own equipment shows its model's meters and maintenance plans, also when another organization has the model", {
+    when() {
+        const productId = "SPEC_SR_MODEL",
+            assetId = "SPEC_SR_PRESS",
+            assetMaintenanceId = "SPEC_SR_PRESS_MT"
+        system(() => {
+            make("mantle.product.Product", {productId, pseudoId: productId, productName: "Spec model", productTypeEnumId: "PtAsset", ownerPartyId: OTHER})
+            make("mantle.product.maintenance.ProductMeter", {productMeterId: productId, productId, meterName: "Spec strokes", meterUomId: "OTH_ea"})
+            make("mantle.product.maintenance.ProductMaintenance", {
+                productMaintenanceId: productId,
+                productId,
+                description: "Spec press check",
+                intervalProductMeterId: productId,
+                intervalQuantity: 500
+            })
+            make("mantle.product.asset.Asset", {
+                assetId,
+                productId,
+                assetName: "Spec stamping press",
+                assetTypeEnumId: "AstTpEquipment",
+                statusId: "AstInUse",
+                ownerPartyId: ORG,
+                facilityId: FACILITY
+            })
+            make("mantle.product.maintenance.AssetMeter", {assetId, productMeterId: productId, readingDate: since, meterValue: 20})
+            make("mantle.product.maintenance.AssetMaintenance", {
+                assetMaintenanceId,
+                assetId,
+                productMaintenanceId: productId,
+                intervalProductMeterId: productId
+            })
+        })
+        return asUser(STOCK, () => ({
+            meters: render("Asset/Asset/AssetMeters", {assetId}, "html"),
+            maintenance: render("Asset/Asset/AssetMaintenance/FindAssetMaintenance", {assetId}, "html"),
+            edit: render("Asset/Asset/AssetMaintenance/EditAssetMaintenance", {assetId, assetMaintenanceId}, "html")
+        }))
+    },
+    then({meters, maintenance, edit}) {
+        meters.errors == "" && meters.output.includes("Spec strokes")
+        maintenance.errors == "" && maintenance.output.includes("Spec strokes") && maintenance.output.includes("Spec press check")
+        edit.errors == "" && edit.output.includes("Spec strokes") && edit.output.includes("Spec press check")
+    }
+})
+
+const ownMaintenanceRow = () => one("mantle.product.maintenance.AssetMaintenance", {assetId: "SPEC_SR_A2"})
 // the terminal's asset calendar (AssetCalendar.xml events): a transition runs none of the screen's actions, so it finds the
 // asset as the user itself; another organization's asset answers no events, the user's own its event
 feature("the asset's calendar, tabs and maintenance open for the user's own asset and not another organization's", {
@@ -470,6 +525,18 @@ feature("the asset's calendar, tabs and maintenance open for the user's own asse
                 assetName: "Renamed by another"
             }),
             ownTab: render("Asset/Asset/MoveAsset", {assetId: "SPEC_SR_A2"}, "html"),
+            // a maintenance of the user's own asset, made and changed
+            ownMaintenance: post("Asset/Asset/AssetMaintenance/FindAssetMaintenance/createAssetMaintenance", {
+                assetId: "SPEC_SR_A2",
+                statusId: "AsMntCreated",
+                comments: "Oil"
+            }),
+            ownChange: post("Asset/Asset/AssetMaintenance/EditAssetMaintenance/updateAssetMaintenance", {
+                assetId: "SPEC_SR_A2",
+                assetMaintenanceId: ownMaintenanceRow().assetMaintenanceId,
+                statusId: "AsMntInProcess",
+                comments: "Oil and filter"
+            }),
             // another asset's maintenance posted under the user's own asset
             otherMaintenance: post("Asset/Asset/AssetMaintenance/EditAssetMaintenance/updateAssetMaintenance", {
                 assetId: "SPEC_SR_A2",
@@ -480,15 +547,19 @@ feature("the asset's calendar, tabs and maintenance open for the user's own asse
             find: render("Asset/Asset/FindAsset", {assetId: "SPEC_SR_A", assetId_op: "contains"}, "html")
         }))
     },
-    then({own, other, otherTabs, otherExtraPath, ownTab, otherMaintenance, find}) {
+    then({own, other, otherTabs, otherExtraPath, ownTab, ownMaintenance, ownChange, otherMaintenance, find}) {
         own.output.includes("Spec booking SPEC_SR_A2")
         other.errors.includes("Asset not found") && !other.output.includes("Spec booking")
         otherTabs.every(errors => errors.includes("Asset not found"))
         otherExtraPath.includes("Asset not found")
         ownTab.errors == "" && ownTab.output.includes("Move Asset SPEC_SR_A2")
+        ownMaintenance == "" && ownChange == ""
+        ownMaintenanceRow().statusId == "AsMntInProcess" && ownMaintenanceRow().comments == "Oil and filter"
         otherMaintenance.includes("Maintenance not found")
         one("mantle.product.maintenance.AssetMaintenance", {assetMaintenanceId: "SPEC_SR_B1_MT"}).comments == "As entered"
         find.errors == ""
+        // what an asset cost is for who reads product costs, which the Stock group does not
+        !find.output.includes("Acquire Cost")
     }
 })
 
@@ -910,6 +981,12 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
             )
             const weighed = Array.from(ec.message.messages || []).join(" | ")
             ec.message.clearAll()
+            // with no box there is no weight to calculate: the page is told the one entered
+            const told = ec.screen.makeTest().rootScreen(webroot).render(
+                "apps/marble/Shipping/PackShipment/PackSummary/getPackageWeight",
+                {shipmentId: "SPEC_SR_OUT", shipmentPackageSeqId: "01"}
+            ).output
+            ec.message.clearAll()
             // a pick line's row knows its product: no scan is looked up (Mantle's pick then answers for the shipment, picked
             // already); the scan row without a scan asks for one
             const rowPick = post("Shipment/ShipmentDetail/pickLine", {
@@ -925,14 +1002,16 @@ feature("Shipment Detail lists an outgoing shipment's lines with what is packed 
             ec.message.clearAll()
             return Object.assign(render("Shipment/ShipmentDetail", {shipmentId: "SPEC_SR_OUT"}, "tui"), {
                 weighed,
+                told,
                 rowPick,
                 scanPick,
                 packages: render("Shipment/ShipmentPackages", {shipmentId: "SPEC_SR_OUT"}, "tui")
             })
         })
     },
-    then({output, errors, weighed, packages, rowPick, scanPick}) {
+    then({output, errors, weighed, told, packages, rowPick, scanPick}) {
         weighed.includes("Package 01: 3 lb")
+        told == "3.0"
         !rowPick.includes("ID Value") && !rowPick.includes("cannot be empty")
         scanPick.includes("Scan the product to pick")
         // the Packages tab's package details: label and value on a line, three a row (round 2's validation)
@@ -1079,6 +1158,19 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 assetId: "SPEC_SR_EQ1",
                 end: "true"
             })
+            // a planned product of the legacy run: added, its quantity changed, ended (update#WorkEffortProduct)
+            const planOf = () => rows("mantle.work.effort.WorkEffortProduct", {workEffortId: run.workEffortId, productId: RM})[0]
+            const planned = post("Manufacturing/Run/RunProducts/addRunProduct", {
+                workEffortId: run.workEffortId,
+                productId: RM,
+                typeEnumId: "WeptConsume",
+                estimatedQuantity: "3"
+            })
+            const planKey = {workEffortId: run.workEffortId, productId: RM, workEffortProductId: planOf()?.workEffortProductId}
+            const replanned = post("Manufacturing/Run/RunProducts/updateRunProduct", {...planKey, estimatedQuantity: "4"})
+            const plan = planOf()
+            const planEnded = post("Manufacturing/Run/RunProducts/updateRunProduct", {...planKey, endLine: "Y"})
+            const planLines = {errors: planned + replanned + planEnded, plan, ended: planOf()}
             const started = post("Manufacturing/Run/EditRun/transitionRun", {
                 workEffortId: run.workEffortId,
                 operationKey: "spec-sr-legacy-start",
@@ -1126,6 +1218,7 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
                 })
             }))
             return {
+                planLines,
                 created,
                 run,
                 assigned,
@@ -1149,6 +1242,7 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
         })
     },
     then({
+        planLines,
         created,
         run,
         assigned,
@@ -1170,6 +1264,9 @@ feature("a legacy run's equipment and people go through Mantle in its facility's
         parties
     }) {
         created == "" && run?.ownerPartyId == null && !run?.productBomId
+        planLines.errors == ""
+        Number(String(planLines.plan.estimatedQuantity)) == 4 && planLines.plan.thruDate == null
+        planLines.ended.workEffortProductId == planLines.plan.workEffortProductId && planLines.ended.thruDate != null
         assigned == "" && person == ""
         stale.includes("REVISION_CHANGED")
         released == ""

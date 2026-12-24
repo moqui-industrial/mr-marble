@@ -30,8 +30,13 @@ along with this software (see the LICENSE.md file). If not, see
             <script>throw new Error(`RECORD_UNAVAILABLE: Request ${requestId} is not available`)</script></if>
     </always-actions>
 
-    <transition name="updateRequest"><service-call name="mantle.request.RequestServices.update#Request"/><default-response url="."/></transition>
-    <transition name="updateStatus"><service-call name="mantle.request.RequestServices.update#Request"/><default-response url="."/></transition>
+    <!-- the fields the form edits, those it gives (an empty one is cleared), and the status alone -->
+    <transition name="updateRequest"><service-call name="mantle.request.RequestServices.update#Request"
+            in-map="Object.fromEntries(Object.entries({requestId, requestName, description, productStoreId, rootWorkEffortId, priority,
+                responseRequiredDate, requestTypeEnumId, requestResolutionEnumId}).filter((entry) =&gt; entry[1] != null))"/>
+        <default-response url="."/></transition>
+    <transition name="updateStatus"><service-call name="mantle.request.RequestServices.update#Request"
+            in-map="{requestId:requestId, statusId:statusId}"/><default-response url="."/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 

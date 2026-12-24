@@ -33,6 +33,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <field-map field-name="partyId" from="term"/></entity-find-one>
             <!-- another user's personal contact (Party.privateOwnerUserId) is not found -->
             <if condition="partyDetail?.privateOwnerUserId &amp;&amp; partyDetail.privateOwnerUserId != ec.user.userId"><set field="partyDetail" from="null"/></if>
+            <!-- nor a person who is only an applicant, but by who recruits them -->
+            <set field="partyReach" from="ec.resource.script('component://mr-mantle/service/mantle/party/PartyReach.js')"/>
+            <if condition="partyDetail != null &amp;&amp; !partyReach.withoutApplicants([partyDetail]).length"><set field="partyDetail" from="null"/></if>
             <!-- <log message="====== ${term}:${roleTypeId}, partyDetail: ${partyDetail}"/> -->
             <if condition="partyDetail != null"><then>
                 <script>ec.web.sendJsonResponse([{value:partyDetail.partyId, label:ec.resource.expand("PartyNameTemplate", "", partyDetail)}])</script>
@@ -53,7 +56,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </entity-find>
                 <script>
                     const outList = []
-                    for (const party of partyList) outList.push({value:party.partyId, label:ec.resource.expand("PartyNameTemplate", "", party)})
+                    for (const party of partyReach.withoutApplicants(partyList)) outList.push({value:party.partyId, label:ec.resource.expand("PartyNameTemplate", "", party)})
                     ec.web.sendJsonResponse(outList)
                 </script>
             </else></if>
@@ -71,18 +74,17 @@ along with this software (see the LICENSE.md file). If not, see
             <if condition="!term &amp;&amp; !pageIndex"><script>ec.web.sendJsonResponse([])</script><return/></if>
             <set field="term" from="term || '*'"/>
 
-            <!-- the app's party document, never a request's (SEC-DAT-81): a document of parties, else MantleParty -->
-            <set field="indexName" from="searchIndexName || 'mantle'"/>
-            <set field="documentType" from="searchPartyDocType || 'MantleParty'"/>
-            <entity-find-one entity-name="moqui.entity.document.DataDocument" value-field="partyDocument" cache="true">
-                <field-map field-name="dataDocumentId" from="documentType"/></entity-find-one>
-            <if condition="partyDocument?.primaryEntityName != 'mantle.party.Party'"><set field="documentType" value="MantleParty"/></if>
-            <!-- <log message="====== searchPartyList indexName=${indexName}, documentType=${documentType}, term=${term}"/> -->
-
             <entity-find-one entity-name="mantle.party.PartyDetail" value-field="partyDetail">
                 <field-map field-name="partyId" from="term"/></entity-find-one>
             <!-- another user's personal contact (Party.privateOwnerUserId) is not found -->
             <if condition="partyDetail?.privateOwnerUserId &amp;&amp; partyDetail.privateOwnerUserId != ec.user.userId"><set field="partyDetail" from="null"/></if>
+            <!-- nor a person who is only an applicant, but by who recruits them -->
+            <set field="partyReach" from="ec.resource.script('component://mr-mantle/service/mantle/party/PartyReach.js')"/>
+            <if condition="partyDetail != null &amp;&amp; !partyReach.withoutApplicants([partyDetail]).length"><set field="partyDetail" from="null"/></if>
+            <!-- in My Account the parties of the user's own organizations, shared ones (_NA_) and the user -->
+            <set field="myOrgIds" from="ec.resource.script('component://mr-marble/template/party/RecordScope.js').myAccountOrganizations()"/>
+            <if condition="myOrgIds &amp;&amp; partyDetail &amp;&amp; partyDetail.partyId != ec.user.userAccount?.partyId &amp;&amp; !myOrgIds.concat(['_NA_']).includes(partyDetail.ownerPartyId)">
+                <set field="partyDetail" from="null"/></if>
 
             <if condition="partyDetail != null"><then>
                 <script>
@@ -99,18 +101,18 @@ along with this software (see the LICENSE.md file). If not, see
                     if (includeDisabled !== 'true') termSb += ' AND (NOT disabled:Y)'
                     if (activeOrgId && restrictActiveOrg === 'true') termSb += ' AND (partyId:' + activeOrgId + ')'
                     // the organizations a party find is held to (SearchScope.js) and shared parties (_NA_), as a trusted filter,
-                    // not query text a term could close and widen (SEC-DAT-81)
-                    const orgIds = ec.resource.script('component://mr-mantle/service/mantle/search/SearchScope.js')
+                    // not query text a term could close and widen (SEC-DAT-81); in My Account the user's own organizations
+                    const orgIds = myOrgIds || ec.resource.script('component://mr-mantle/service/mantle/search/SearchScope.js')
                             .findOrganizations('mantle.party.Party')
                     searchFilter = orgIds ? {field: {name: 'ownerPartyId', op: 'in', values: orgIds.concat(['_NA_'])}} : null
                 ]]></script>
-                <!-- <log level="warn" message="Doing party search with queryString [${termSb.toString()}], indexName:${indexName}, documentType:${documentType}"/> -->
+                <!-- the party documents, never an index or a document type a request names (SEC-DAT-81) -->
                 <service-call name="org.moqui.search.SearchServices.search#DataDocuments" out-map="context"
-                        in-map="{queryString:termSb.toString(), indexName:indexName, documentType:documentType, filter:searchFilter}"/>
+                        in-map="{queryString:termSb.toString(), indexName:'mantle', documentType:'MantleParty', filter:searchFilter}"/>
                 <!-- <log level="warn" message="Got party search results: ${documentList}"/> -->
                 <script>
                     const outList = []
-                    for (const document of documentList) {
+                    for (const document of partyReach.withoutApplicants(documentList)) {
                         // another user's personal contact (MantleParty privateOwnerUserId) is left out
                         if (document.privateOwnerUserId &amp;&amp; document.privateOwnerUserId !== ec.user.userId) continue
                         outList.push({value:document._id, label:ec.resource.expand("PartyNameTemplate", "", document)})

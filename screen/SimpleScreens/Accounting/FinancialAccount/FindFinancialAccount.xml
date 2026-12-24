@@ -59,7 +59,7 @@ along with this software (see the LICENSE.md file). If not, see
             queueLinks = listFind.queueLinks([{id: 'MARBLE_FA_ACTIVE', label: 'Active'}, {id: 'MARBLE_FA_NEGATIVE', label: 'Negative'},
                 {id: 'MARBLE_FA_FROZEN', label: 'Frozen'}], formListFindId,
                 (id) => listFind.queueFind('mantle.account.financial.FinancialAccount', id).count(), {cacheName: 'FindFinancialAccount'})
-            finAccountListCondition = listFind.quickCondition(quickFilter, ['finAccountId', 'finAccountName', 'finAccountCode'], ['ownerPartyId'])
+            finAccountListCondition = listFind.quickCondition(quickFilter, ['finAccountId', 'finAccountName'], ['ownerPartyId'])
             keepJson = ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()
         ]]></script>
         <entity-find entity-name="mantle.account.financial.FinancialAccount" list="financialAccountList">
@@ -82,7 +82,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container id="FinancialAccountListTools" style="row">
                 <!-- hemp: mr-marble:outline/FinancialAccounts#e32zm -->
                 <form-single name="QuickFilter" transition="." map="{quickFilter:quickFilter}">
-                    <field name="quickFilter"><default-field title="Account, name, number or owner"><text-line size="24"/></default-field></field>
+                    <field name="quickFilter"><default-field title="Account, name or owner"><text-line size="24"/></default-field></field>
                     <field name="submitButton"><default-field title="Find"><submit/></default-field></field>
                     <field-layout><field-row-big><field-ref name="quickFilter"/><field-ref name="submitButton"/></field-row-big></field-layout>
                 </form-single>
@@ -122,7 +122,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- One line a row (MR-Upgrade §5.3): id, status, the owner, the balances, then the rest in the column picker -->
         <!-- hemp: mr-marble:outline/FinancialAccounts#e32zm -->
-        <form-list name="FinancialAccountList" list="financialAccountList" skip-form="true" header-dialog="true"
+        <form-list name="FinancialAccountList" list="financialAccountList" list-entry="account" skip-form="true" header-dialog="true"
                    select-columns="true" saved-finds="true" show-csv-button="true" row-open-field="finAccountId">
             <row-selection id-field="finAccountId" parameter="selectedFinAccountIds" list-mode="true">
                 <action><!-- hemp: mr-marble:outline/FinancialAccounts#e32zm --><form-single name="FreezeSelected" transition="actOnSelected">
@@ -141,7 +141,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <header-field title="Account" show-order-by="true"><text-find size="10" hide-options="true"/></header-field>
                 <default-field><link url="editFinancialAccount" text="${finAccountId}" link-type="anchor"/></default-field>
             </field>
-            <field name="finAccountCode"><header-field title="Account #" show-order-by="true"><text-find size="15" hide-options="true"/></header-field>
+            <!-- masked to who may not read the owner's numbers; encrypted, so the list neither finds nor sorts by it -->
+            <field name="finAccountCode" from="ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js').accountCodeText(account)">
+                <header-field title="Account #"/>
                 <default-field><display/></default-field></field>
             <field name="finAccountTypeId" print-width="14" print-width-type="percent">
                 <header-field title="Type" show-order-by="true">

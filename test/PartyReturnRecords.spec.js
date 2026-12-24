@@ -6,7 +6,7 @@
 // duplicate comes back as candidates and is created only when asked again; Find Customer's Sales Account searches
 // find#CustomerDuplicates first, and the party screens' notes and role removal go through PartyServices. The rules are Mantle's and tested there (ReturnPolicies,
 // AccountingCredit, PurchasePolicy, PartyNotes); these check the screens' wiring. One screen is rendered here, Edit Return
-// as Money (html); the other record pages were looked at in the terminal and the browser (plan/impl-parties.md).
+// as Money (html), with Order Detail's Return dialog; the other record pages were looked at in the terminal and the browser (plan/impl-parties.md).
 // Run: ./moq test mr-marble --spec PartyReturnRecords
 const helper = () => ec.resource.script("component://mr-mantle/test/ledger/AccountingReceivablesFixtures.js")
 const svc = (name, p) => helper().call(name, p)
@@ -218,6 +218,34 @@ feature("a return from a sale over what is left of a line is refused; within it 
         within.location.includes("EditReturn")
         items.length == 1
         toDecimal(items[0].returnQuantity).compare(toDecimal(1)) == 0
+    }
+})
+
+feature("Order Detail's Return dialog adds a billed line to the customer's open return, as Add From Orders does", {
+    when() {
+        const sale = order(buyerCustomer, [[service, 1, 20]])
+        svc("mantle.order.OrderServices.approve#Order", {orderId: sale.orderId})
+        svc("mantle.account.InvoiceServices.create#EntireOrderPartInvoice", {
+            orderId: sale.orderId,
+            orderPartSeqId: sale.orderPartSeqId
+        })
+        const {returnId} = svc("mantle.order.ReturnServices.create#Return", {vendorPartyId: f.org, customerPartyId: buyerCustomer})
+        const {orderItemSeqId} = rows("mantle.order.OrderItem", {orderId: sale.orderId}).find(row => row.productId === service)
+        const line = {orderId: sale.orderId, orderItemSeqId}
+        const dialog = render(users.returns, "Order/OrderItems/ReturnItem", line, null, "html")
+        const added = render(
+            users.returns,
+            "Order/OrderItems/ReturnItem/addOrderItemToReturn",
+            Object.assign({returnId, returnQuantity: "1", returnReasonEnumId: "RrsnDefective", returnResponseEnumId: "RrspCredit"}, line)
+        )
+        return {dialog, added, items: rows("mantle.order.return.ReturnItem", {returnId})}
+    },
+    then({dialog, added, items}) {
+        dialog.errors == "" && dialog.output.includes('name="returnQuantity"')
+        // decided at receipt and at authorization, so a customer return's dialog does not ask for them
+        !dialog.output.includes('name="inventoryStatusId"') && !dialog.output.includes('name="responseImmediate"')
+        added.errors == ""
+        items.length == 1 && toDecimal(items[0].returnQuantity).toNumber() == 1
     }
 })
 

@@ -22,24 +22,44 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="projectSummary"><default-response url="../../Project/ProjectSummary"/></transition>
     <transition name="taskSummary"><default-response url="//${taskRoot||appRoot}/Task/TaskSummary"/></transition>
 
-    <transition name="updateRequest"><service-call name="mantle.request.RequestServices.update#Request"/>
+    <!-- the parties of an organization's purchase request change by its requester or a buyer, until it is approved, as its lines do
+        (Mantle's PurchaseRequests.js requirePeople): here for the assignee or customer given, and below for each party -->
+    <transition name="updateRequest"><actions>
+            <script>
+                for (const [role, newPartyId] of [['Assignee', assignToPartyId], ['Customer', customerPartyId], ['Customer', clientPartyId]])
+                    if (newPartyId) ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
+                        .requirePeople({requestId, roleTypeId:role, newPartyId})
+            </script>
+            <service-call name="mantle.request.RequestServices.update#Request" in-map="context"/>
+        </actions>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="updateStatus"><service-call name="mantle.request.RequestServices.update#Request" in-map="{requestId:requestId, statusId:statusId}"/>
         <default-response url="."/><error-response url="."/></transition>
     <!-- the one Assignee or Customer through replace#RequestParty (MR-Upgrade §6.12); a party of another role as before -->
     <transition name="addParty">
         <actions>
-            <if condition="['Assignee', 'Customer'].includes(roleTypeId)">
+            <set field="oneOfRole" from="['Assignee', 'Customer'].includes(roleTypeId)"/>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
+                .requirePeople({requestId, roleTypeId, newPartyId:oneOfRole ? partyId : null})</script>
+            <if condition="oneOfRole">
                 <service-call name="mantle.request.RequestServices.replace#RequestParty" in-map="{requestId:requestId, roleTypeId:roleTypeId, newPartyId:partyId}"/>
                 <else><service-call name="create#mantle.request.RequestParty" in-map="{requestId:requestId, partyId:partyId, roleTypeId:roleTypeId, fromDate:ec.user.nowTimestamp}"/></else>
             </if>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="assignToMe"><service-call name="mantle.request.RequestServices.replace#RequestParty"
-            in-map="{requestId:requestId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId}"/>
+    <transition name="assignToMe"><actions>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
+                .requirePeople({requestId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId})</script>
+            <service-call name="mantle.request.RequestServices.replace#RequestParty"
+                    in-map="{requestId:requestId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId}"/>
+        </actions>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="updateParty">
-        <service-call name="mantle.request.RequestServices.update#RequestParty" in-map="{requestPartyId, requestId, partyId, roleTypeId, endNow:true}"/>
+        <actions>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
+                .requirePeople({requestId, roleTypeId})</script>
+            <service-call name="mantle.request.RequestServices.update#RequestParty" in-map="{requestPartyId, requestId, partyId, roleTypeId, endNow:true}"/>
+        </actions>
         <default-response url="."/>
     </transition>
     <!-- a task from the request (make#RequestWorkItem), in a project the user works in (get#ProjectAccess), which accepts it -->
@@ -293,10 +313,12 @@ along with this software (see the LICENSE.md file). If not, see
                         <set field="uniqueExtension" from="commEventDetail_index"/>
                         <!-- a BOSS comment's HTML cleaned to the safe set (WorkScreens.commentHtml), else null for plain text -->
                         <set field="commentBodyHtml" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').commentHtml(commEventDetail)"/>
-                        <entity-find-one entity-name="mantle.party.Person" value-field="fromPerson" cache="true">
+                        <!-- the author of a comment the user reads, whichever organization has them -->
+                        <entity-find-one entity-name="mantle.party.Person" value-field="fromPerson" cache="true" disable-authz="true">
                             <field-map field-name="partyId" from="commEventDetail.fromPartyId"/>
                         </entity-find-one>
                         <set field="childCeList" from="ec.resource.script('component://mr-marble/template/party/RequestThread.js').list(requestId, commEventDetail.communicationEventId)"/>
+                        <set field="answered" from="childCeList.length > 0 || ec.resource.script('component://mr-marble/template/party/RequestThread.js').answered(commEventDetail.communicationEventId)"/>
                     </actions><widgets>
                         <container style="task-comment">
                             <label text="${commEventDetail.subject}" type="strong" condition="commEventDetail.subject"/>
@@ -306,13 +328,13 @@ along with this software (see the LICENSE.md file). If not, see
                                 <parameter name="requestId" from="requestId"/>
                                 <parameter name="parentCommEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
                             <!-- a comment is changed by its author (update#RequestComment), deleted by its author or a holder of
-                                RECORD_NOTE_ADMIN (check#RequestComment) -->
+                                RECORD_NOTE_ADMIN (check#RequestComment) while it has no replies -->
                             <dynamic-dialog id="EditCommentContainer${uniqueExtension}" button-text="Edit" transition="RequestCommentUpdate"
                                     condition="commEventDetail.fromPartyId == ec.user.userAccount.partyId">
                                 <parameter name="requestId" from="requestId"/>
                                 <parameter name="communicationEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
                             <link text="Delete" url="deleteComment" parameter-map="{requestId:requestId, communicationEventId:commEventDetail.communicationEventId}"
-                                    condition="commEventDetail.fromPartyId == ec.user.userAccount.partyId || ec.user.hasPermission('RECORD_NOTE_ADMIN')"
+                                    condition="(commEventDetail.fromPartyId == ec.user.userAccount.partyId || ec.user.hasPermission('RECORD_NOTE_ADMIN')) &amp;&amp; !answered"
                                     confirmation="Delete comment ${commEventDetail.subject}?"/>
 
                             <label text="${commentBodyHtml}" type="div" encode="false" condition="commentBodyHtml != null"/>

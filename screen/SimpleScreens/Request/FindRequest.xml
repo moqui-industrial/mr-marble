@@ -70,6 +70,10 @@ along with this software (see the LICENSE.md file). If not, see
                 const items = selection.byStatus(selectedRequestIds, {entityName: 'mantle.request.Request', idField: 'requestId',
                     label: (requestId) => `Request ${requestId}`, from: action.from, hidden: (requestId) => scope.requestHidden(requestId),
                     service: action.service, parameters: action.parameters})
+                // a purchase request's assignee is given by its requester or a buyer (Mantle's PurchaseRequests.js requirePeople)
+                if (selectedAction === 'assign') for (const item of items) if (!item.refused) try {
+                    ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js').requirePeople(item.parameters)
+                } catch (error) { item.refused = String(error.message).replace(/^[A-Z_]+: /, '') }
                 // make#RequestWorkItem leaves it to its caller: work goes only into a project the user works in (get#ProjectAccess)
                 if (selectedAction === 'task') for (const item of items) if (!item.refused) {
                     const projectId = p.rootWorkEffortId || ec.entity.find('mantle.request.Request').condition('requestId', item.parameters.requestId).one()?.rootWorkEffortId
@@ -83,7 +87,8 @@ along with this software (see the LICENSE.md file). If not, see
                 const items = selection.byStatus(selectedRequestIds, {entityName: 'mantle.request.Request', idField: 'requestId',
                     label: (requestId) => `Request ${requestId}`, from: action.from, hidden: (requestId) => scope.requestHidden(requestId),
                     service: 'mantle.request.RequestServices.update#Request',
-                    parameters: (request) => ({requestId: request.requestId, statusId: action.statusId})})
+                    parameters: (request) => Object.assign({requestId: request.requestId, statusId: action.statusId},
+                        selectedAction === 'cancel' ? {changeReason: String(p.reason).trim()} : {})})
                 // a cancel's reason goes on each request cancelled, as a comment (its result reported with the row's)
                 if (selectedAction === 'cancel') for (const item of items) if (!item.refused) {
                     const requestId = item.parameters.requestId

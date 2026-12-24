@@ -182,6 +182,7 @@ along with this software (see the LICENSE.md file). If not, see
             const work = ec.resource.script('component://mr-marble/template/work/WorkScreens.js')
             const vis = work.visible()
             myProjectList = work.projectList(vis)
+            taskProjectList = work.taskProjectList(vis)
             taskVisibleCondition = work.taskCondition(vis)
             const workQueues = ec.resource.script('component://mr-marble/template/work/WorkQueues.js')
             queueLinks = workQueues.taskLinks(formListFindId, taskVisibleCondition)
@@ -256,6 +257,8 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="partyId" operator="in" from="taskList.map(it => it.ownerPartyId)"/>
             <select-field field-name="partyId,firstName,lastName,organizationName"/>
         </entity-find>
+        <!-- what the user sees of the list, asked once for its rows (rowHidden) -->
+        <script>ec.resource.script('component://mr-marble/template/party/RecordScope.js').hiddenTasks(taskList.map(it => it.workEffortId))</script>
     </actions>
     <widgets>
         <!-- for future use with saved task filters: <container><label text="${groovy.json.JsonOutput.toJson(ec.web.requestParameters)}"/></container> -->
@@ -284,7 +287,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <!-- a form sent again opens the first record (CreateOnce.js) -->
                     <field name="createFormKey" from="ec.user.randomString(24)"><default-field><hidden/></default-field></field>
                     <field name="rootWorkEffortId"><default-field title="Project"><drop-down allow-empty="true">
-                        <list-options list="myProjectList" key="${workEffortId}" text="WorkEffortNameTemplate"/>
+                        <list-options list="taskProjectList" key="${workEffortId}" text="WorkEffortNameTemplate"/>
                     </drop-down></default-field></field>
                     <field name="milestoneWorkEffortId"><default-field title="Milestone">
                         <drop-down allow-empty="true">
@@ -416,7 +419,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="keep" from="keepJson"><default-field><hidden/></default-field></field>
                         <field name="rootWorkEffortId" from="null"><default-field title="Move to Project">
                             <drop-down allow-empty="true">
-                                <list-options list="myProjectList" key="${workEffortId}" text="WorkEffortNameTemplate"/></drop-down>
+                                <list-options list="taskProjectList" key="${workEffortId}" text="WorkEffortNameTemplate"/></drop-down>
                         </default-field></field>
                         <field name="milestoneWorkEffortId"><default-field title="Milestone">
                             <drop-down allow-empty="true">

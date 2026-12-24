@@ -87,6 +87,7 @@ const permitted = name => ec.artifactExecution.isPermitted(area(name), "AT_XML_S
 // whether a link to the area shows, asked of the user's own grants (template/basic/AreaAccess.js): the HR dashboard's
 // Employees is Party's Find Party, for Setup and not for Stock (or Work)
 const salesReports = () => ec.resource.script("component://mr-marble/template/basic/AreaAccess.js").salesReports()
+const productCosts = () => ec.resource.script("component://mr-marble/template/basic/AreaAccess.js").productCosts()
 const linkShown = name => ec.resource.script("component://mr-marble/template/basic/AreaAccess.js").area(name)
 
 // a user switch through internalLoginUser: the testkit's login checks the password and writes the login history, 16 ms
@@ -213,6 +214,8 @@ const LEFT_OUT = [
     "REST_SCHEMA",
     "REPORT_SAVE_LOCATION",
     "ORG_CONSTITUTION_EDIT",
+    // the custom fields every app shares; an app's own are its settings administrator's
+    "CUSTOM_FIELD_ADMIN",
     "EDI_ADMIN",
     // making pictures and videos with the server's GPU or a paid model, which a site grants to whom it wants
     "ImageGenerate",
@@ -237,6 +240,8 @@ const LEFT_OUT = [
     "SALES_IMPORT",
     "SALES_OPPORTUNITY_EDIT",
     "SALES_TEAM_MANAGE",
+    // the private notes of work items, which Marble's screens neither show nor write: a group that is to have them is given them
+    "RECORD_NOTE_PRIVATE_*",
     // the policy editors and planning BOSS has and Marble does not
     "PRODUCTION_POLICY_EDIT",
     "PURCHASE_POLICY_EDIT",
@@ -438,13 +443,16 @@ feature("the payment gateways' services are Full's: a Setup user opens Party, no
         const afterSetup = service()
         return {
             party: asUser(SETUP, () => permitted("Party") && linkShown("Party")),
+            // Find Party's New Employee
+            staff: asUser(SETUP, () => ec.user.hasPermission("PEOPLE_HR_EDIT")),
             gateway: asUser(SETUP, () => permitted("Gateway")),
             setupUpdate,
             afterSetup
         }
     },
-    then({party, gateway, setupUpdate, afterSetup}) {
+    then({party, staff, gateway, setupUpdate, afterSetup}) {
         party
+        staff
         !gateway
         setupUpdate.includes("not authorized")
         afterSetup == "mantle.account.PaymentTestServices.alwaysApprove#PaymentAuthorization"
@@ -479,11 +487,21 @@ feature("a MarbleErpSell user opens Sell's areas and is refused a Money screen",
             postedEdit: ec.user.hasPermission("ACCOUNTING_POSTED_EDIT"),
             // Find Order's Sales Summary Charts, refused to Sell by Mantle: no link (AreaAccess.js), where Full has it
             salesReports: salesReports(),
-            fullSalesReports: asUser(FULL, salesReports)
+            // Find Order's Sales Analysis Report: the sales, with the cost and margin columns for a reader of product costs alone
+            analysis: render("Order/SalesAnalysis"),
+            costs: productCosts(),
+            // the last ones: each signs john.doe in again after it
+            fullSalesReports: asUser(FULL, salesReports),
+            fullCosts: asUser(FULL, productCosts)
         }))
     },
-    then({order, customer, accounting, invoices, postedEdit, salesReports, fullSalesReports}) {
+    then({order, customer, accounting, invoices, postedEdit, salesReports, fullSalesReports, analysis, costs, fullCosts}) {
         !salesReports && fullSalesReports
+        analysis.status == 200 && !analysis.errors
+        // the columns' own headers: the row above them, one cell over all columns, holds the list's options
+        const columns = Array.from(analysis.output.matchAll(/<th\b(?![^>]*colspan)[\s\S]*?<\/th>/g), match => match[0]).join(" ")
+        columns.includes("Total Sales") && !columns.includes("Total Cost") && !columns.includes("Margin")
+        !costs && fullCosts
         order
         customer
         !accounting
@@ -600,7 +618,8 @@ feature(
                 const carried = ids("moqui.security.CapabilityBundlePermission", "userPermissionId", {userGroupId})
                 if (JSON.stringify(granted) !== JSON.stringify(carried))
                     problems.push(`${userGroupId}: granted ${granted}, carried ${carried}`)
-                const beyond = granted.filter(id => !full.includes(id))
+                // making people staff is Setup's alone
+                const beyond = granted.filter(id => !full.includes(id) && !(userGroupId === "MarbleErpSetup" && id === "PEOPLE_HR_EDIT"))
                 if (beyond.length) problems.push(`${userGroupId} holds what Full does not: ${beyond}`)
                 const preferences = preferencesOf(userGroupId)
                 if (preferences !== "QUASAR_LEFT_OPEN=false,SHELL_DENSITY=compact,TUI_DRAWER_OPEN=false")
@@ -655,22 +674,14 @@ feature(
                 ec.entity.find("moqui.security.CapabilityBundle").condition("userGroupId", legacy).one()
             )
             if (legacyBundle?.disabled !== "Y") problems.push(`${legacy}'s bundle is not disabled`)
-            // MARBLE_USER_ORG is MANTLE_USER_ORG but for Facility and the personal-contact filter (MANTLE_PRIVATE_CONTACT's).
-            const terms = setId =>
-                system(() =>
-                    Array.from(ec.entity.find("moqui.security.EntityFilter").condition("entityFilterSetId", setId).list())
-                        .filter(
-                            row =>
-                                row.entityName !== "mantle.facility.Facility" &&
-                                !String(row.filterMap).includes("privateOwnerUserId")
-                        )
-                        .map(row => row.entityName + " " + row.filterMap)
-                        .sort()
-                )
-            if (JSON.stringify(terms("MANTLE_USER_ORG")) !== JSON.stringify(terms("MARBLE_USER_ORG")))
-                problems.push(
-                    `MARBLE_USER_ORG differs from MANTLE_USER_ORG. Missing ${terms("MANTLE_USER_ORG").filter(term => !terms("MARBLE_USER_ORG").includes(term))}. Extra ${terms("MARBLE_USER_ORG").filter(term => !terms("MANTLE_USER_ORG").includes(term))}`
-                )
+            // Marble holds a user to their organizations as Mantle does: its set is Mantle's, with no filter of its own.
+            const marbleSet = system(() =>
+                ec.entity.find("moqui.security.EntityFilterSet").condition("entityFilterSetId", "MARBLE_USER_ORG").one()
+            )
+            if (marbleSet.includeFilterSetId !== "MANTLE_USER_ORG")
+                problems.push(`MARBLE_USER_ORG includes ${marbleSet.includeFilterSetId}, not MANTLE_USER_ORG`)
+            const ownFilters = ids("moqui.security.EntityFilter", "entityName", {entityFilterSetId: "MARBLE_USER_ORG"})
+            if (ownFilters.length) problems.push(`MARBLE_USER_ORG has filters of its own: ${ownFilters}`)
             const postedEdit = ids("moqui.security.UserGroupPermission", "userGroupId", {
                 userPermissionId: "ACCOUNTING_POSTED_EDIT"
             }).filter(id => id.startsWith("MarbleErp"))

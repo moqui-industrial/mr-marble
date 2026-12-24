@@ -31,7 +31,7 @@ before a grant or a queue was added or changed, gets them only by loading the fi
 ```
 
 The first writes the groups' rows as the file has them again: their permissions (among the later ones `SHIPMENT_UNSHIP`,
-`COMMERCE_MERCHANDISE`, `SALES_TEAM_VIEW`; Money's Return screens, where it settles returns), their filter sets (`MARBLE_USER_ORG` with its asset filter) and their
+`COMMERCE_MERCHANDISE`, `SALES_TEAM_VIEW`; Money's Return screens, where it settles returns), their filter sets and their
 compact-density preferences; the other two the queues, their fields and the groups they are listed for. Redo an
 administrator's own changes to those groups and queues afterwards. Without them a Marble area user has no queues. The
 last file also corrects Find Financial Account's Negative queue, which found nothing before Dec 12, 2026.
@@ -64,6 +64,20 @@ Round 2 moved the last direct writes of the ledger, parties, catalog, work and s
   for a supplier's or vendor's, `SHIPPING_CARRIER_EDIT` for a carrier, `CONTACT_ADMIN` for a directory's contact roles;
   the Org* roles, an internal organization's roles and any other role only by `ADMIN`. A party's setting is removed with
   `CONTACT_ADMIN`.
+- A party's name and details, its kind and its contact information are changed by who may change the party: a holder of the
+  permission of one of its roles, as above, for a party one of their organizations owns, and `CONTACT_ADMIN` for a shared one
+  (owned by none). The name, details and contact information (addresses, phone numbers, emails, web addresses), not the rest,
+  such as its ID numbers, of a shared customer or supplier are also corrected by Sell
+  (`SALES_ACCOUNT_EDIT`) and Buy (`SUPPLIER_PROFILE_EDIT`), as the owner decided in December 2026: only while it has no user
+  account, works for none of the organizations and has no role but a customer's or a supplier's, each one the user's
+  permission edits. Every organization that trades with the party reads the correction; a changed name is in its audit log.
+- On Edit Party and Edit Customer an administrator limited to their organizations changes, enables and disables the accounts of
+  their own people and of customers, and gives and ends their groups; for a person who works for another organization on the server
+  that needs `ADMIN_IDENTITY_GLOBAL` (`ADMIN` holds it), as in BOSS's Admin (the owner's decision of December 2026).
+- A purchase agreement made or changed on a party's Agreements page goes through `store#PurchaseAgreement` and
+  `store#AgreementItem`: a new one is a draft with a supplier the organization may buy from, and a change of its dates, terms or
+  items counts its revision, so an approved one takes releases again once the change is approved. A term or an item it was
+  approved with is ended, not deleted. An agreement of another type is made only for an organization the user works for.
 - Catalog categories, features and feature groups need `PRODUCT_CATALOG_EDIT`, and a shared one (owned by none)
   `PRODUCT_CATALOG_ADMIN`.
 - Posting a transaction from Find Transaction needs `ACCOUNTING_GL_POST` in its organization; a financial account's
@@ -203,6 +217,14 @@ written-off invoice as invoiced (Big-Reviews1 3.4). Sales Summary gains a Curren
 every currency is listed on lines of its own, and the statistics and charts are of the currency of most of the orders.
 The top products and customer classes are of the vendors chosen, as the order and invoice lists already were.
 
+## What a Marble user may create: requests and posting operations (Dec 23, 2026)
+
+The filters of the Marble groups' grants now hold their users' writes as they hold their lists, as the conf's `write-filters`
+says. `MANTLE_USER_ORG_Request` and `MANTLE_USER_ORG_PostingOperation`, which Marble's set includes, say in the new field
+`EntityFilter.writeMap` which rows a user may create beside those they see. Load them as Mantle's `docs/Upgrading.md`, Entity
+filters hold writes, says: until then a user's new request or posting is refused, as `write-filters` is `refuse` by default. What a
+person sees when a write is refused, the log's line and how to set it back are in mr-moqui `docs/Run-Deploy.md`, Upgrading.
+
 ## Payroll's records are payroll's in Marble too (Dec 23, 2026)
 
 Every Marble group's grants carry `MANTLE_NO_PAYROLL`: without `PAYROLL_VIEW` a user's lists, searches, record pages and
@@ -219,10 +241,112 @@ A bank file that pays payroll is downloaded and sent with `PAYROLL_VIEW` beside 
 that it is there, without its entries and totals, and does not search or order the files by them. Match on Bank Lines
 leaves a line that only payroll's payment or entry matches for a reader of payroll's.
 
-## Filters that hold some records only (Dec 23, 2026)
+## Marble's organization filters are Mantle's (Dec 23, 2026)
 
-`MARBLE_USER_ORG_NoteWriter`, `MARBLE_USER_ORG_NoteOrder` and `MARBLE_USER_ORG_ContactBook` are marked as holding some of an
-entity's records only (`EntityFilter.someRecordsOnly`), so a report that lists messages or contacts is not taken as limited
-to the user's organizations because of them. The seed load brings the first; the other two come with
-`ZmeMarbleErpSetupGroupsData.xml`, loaded as above, and until then such a report is offered as before. Load Mantle's own
-filters too (mr-mantle `docs/Upgrading.md`, Organization filters).
+`MARBLE_USER_ORG` has no filters of its own any more: it includes `MANTLE_USER_ORG` (`EntityFilterSet.includeFilterSetId`), so a
+Marble user is held to their organizations as a user of MR BOSS is, also by the filters Mantle adds later. What a Marble user
+notices: Find Facility and the facility choices leave out the facilities of another internal organization; those of suppliers,
+customers and other third parties stay. With an organization chosen, lists of facilities and stock are that organization's.
+A user's own party, contact books, message labels and followed records are found by the same filters.
+
+On a database made before, load Mantle's filters (mr-mantle `docs/Upgrading.md`, Organization filters) and then
+`ZmeMarbleErpSetupGroupsData.xml`, as above. The set's rows of before stay in such a database and go on counting in place of
+Mantle's on the same entities; delete those the deployment did not write itself (Entity Data in the Tools app,
+`moqui.security.EntityFilter` with `entityFilterSetId` `MARBLE_USER_ORG`).
+
+## Costs and amounts are for who may see them (Dec 23, 2026)
+
+The Sales Analysis Report shows Total Cost, Margin Amount and Margin Percent with `PRODUCT_COST_VIEW` only, also in the shared
+find By Product Last Month: the Sell and Buy groups, who do not have it, see the report without the three columns. Money and
+Full see it as before.
+
+What an asset cost is for the same readers, on Find Asset, Asset Summary, the asset's page, a shipment's receipt and asset
+forms and the Asset Receipt report, in their exports, searches and sorting: the Stock group and any other without
+`PRODUCT_COST_VIEW` no longer see it, nor an equipment's depreciation and salvage value. They still receive stock: with no
+cost entered it takes the order's, else that of the newest stock. A warehouse that works with costs is given the permission.
+Correcting an asset's cost on its page needs it beside `ACCOUNTING_POSTED_EDIT`.
+
+Search and Quick Search show an order's total to who reads the amounts of that order's side, and find an order, an invoice or a
+product by an amount only for them, as Catalog Search finds a product by a price (mr-mantle `docs/Upgrading.md`, Searches and
+amounts).
+
+## An account's end date is an administrator's (December 2026)
+
+Edit Party and Edit Customer show the end date and Require Password Change of an account, one's own too, and change them with
+`ADMIN_IDENTITY_MANAGE` only.
+
+## Orders, shipments and gateways: permissions the services ask (Dec 23, 2026)
+
+Mantle's older order, shipment, invoice and payment services ask the caller's permission themselves (mr-mantle
+`docs/Upgrading.md`, its last section), so a group that opens a page without it is refused there:
+
+- Order Detail's Invoice needs `RECEIVABLE_EDIT` or `PAYABLE_EDIT`, which the Money and Full groups have and Sell and Buy do not.
+- A customer credit memo that names no invoice is finalized or applied with `INVOICE_APPROVE`, which the Money and Full groups
+  have.
+- A request's Create Purchase Order needs `PURCHASE_ORDER_EDIT`, which the Work group does not have: its users do not see the
+  button.
+- A shipment is changed with a warehouse permission (`SHIPMENT_PACK`, `SHIPMENT_SHIP`, `STOCK_RECEIVE`), which the Stock and
+  Full groups have, and Make the last.
+- Payment and Shipping Gateway pages start and name a gateway with `ADMIN_CONNECTION_MANAGE`, which no Marble group has; `ADMIN`
+  does. Everyone else reads them.
+
+## MarbleErpWork is given by an access administrator (December 2026)
+
+`MarbleErpWork` approves time, allocations and milestones and sees and sets rates, so its bundle now names
+`ADMIN_ACCESS_MANAGE`: Admin's access screens give it, and change the sign-in of who holds it, only for somebody with the
+access management permission, no longer for an identity operator. The memberships people have stay. Load
+`ZmeMarbleErpSetupGroupsData.xml` as above for it.
+
+## MarbleErpSetup makes people staff (December 2026)
+
+The Setup group has `PEOPLE_HR_EDIT`: its users see Find Party's New Employee, and give and take the staff roles (Employee,
+Contractor, Applicant, Worker). They also open and file a person's identity and work authorization papers, and change who
+manages whom. With People approvals (`PEOPLE_REQUEST_APPROVE`) from another group they decide as HR officers. The bundle
+therefore names `ADMIN_ACCESS_MANAGE`, as `MarbleErpWork`'s does. `MarbleErpFull` does not have the permission: put a Full
+user who sets up staff in Setup too. On a database loaded before, look at who is in Setup, then load
+`ZmeMarbleErpSetupGroupsData.xml` as above.
+
+## Changing one's own password (Dec 23, 2026)
+
+Nothing to load. My Account's Change Password offers, ticked, to end the person's login keys, app passwords, connected AI
+clients and mesh radios too: whoever wants to keep them unticks it. SSH keys and desk phones stay either way.
+
+## A task's project is one the user works on (Dec 23, 2026)
+
+The project lists of a new task, of Edit Task and of Find Task's Move to Project name the open projects the user is on the
+team of or manages, as Mantle now asks when a task moves (mr-mantle `docs/Upgrading.md`). Someone who moves tasks between
+projects joins both teams.
+
+## A record page opens only for a record its user finds (Dec 23, 2026)
+
+A page of one record (an invoice, a payment, a financial account, an order, a product and so on), with its tabs, dialogs and
+transitions, now answers "not found" as a whole when the user's organization filters leave the record out. Before, some of
+these pages left out the record's header and still listed parts of it, such as a financial account's transactions. The areas
+and their find screens are in `template/party/RecordScope.js` (`recordPages`): a component that adds a page below one of these
+areas whose parameter is only a find field adds its name there. Nobody loses a page of a record they can find.
+
+## A project's managers label its tasks as its owner does (Dec 23, 2026)
+
+Task Summary's Labels offers one who manages the task's project the labels of the project's owner, and makes a new one for
+that owner, whichever organization it is (mr-mantle `docs/Upgrading.md`). For anyone else it is as before.
+
+## A support case's internal notes on the request and task pages (December 2026)
+
+Nothing to load. Where Customer Service is set up, the request page, My Account's request page and Task Summary show the internal notes
+and messages of a support case only to the people who may open the case, the members of its queue's service team and the person it is
+assigned to (the owner's decisions of December 2026; the rule is Mantle's, mr-mantle `docs/Upgrading.md`). Anybody else who sees the
+request reads what was said with the customer, their own notes and the messages they take part in. In a restricted queue the assignment
+alone is not enough. A request that is no support case shows its notes as before.
+
+No Marble group has a support permission, so a Marble user who works cases reads the notes as a member of the team or as the
+assignee: make them a member of the queue's service team in Customer Service, which needs `SUPPORT_POLICY_EDIT`. The messages of a confidential People
+case stay with its people on these pages too.
+
+A comment on a request is offered for deletion only while it has no replies, as on a task; before, the page offered it and
+the deletion was refused.
+
+## A public site belongs to an organization (December 2026)
+
+Marble's organization filter finds a public site by its owner organization, by the rule of Mantle's set, which it includes
+(mr-mantle `docs/Upgrading.md`, A public site belongs to an organization, with the file to load,
+`data/15-seed-initial/OrganizationFilters.xml`). Marble has no rows of its own for it.

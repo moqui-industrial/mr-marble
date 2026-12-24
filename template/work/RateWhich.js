@@ -100,16 +100,17 @@ function which(p) {
             })
             .disableAuthz()
             .call() || {}
-    // an employee's worker rate is their pay: only with PAYROLL_VIEW; with payroll alone, only an employee's
+    // an employee's worker rate is their pay, also that of one employed on the day: only with PAYROLL_VIEW; with payroll alone, only
+    // an employee's. Of a rate found describe asks again, by the time it is in effect.
     const pay = p.partyId
         ? ec.service
               .sync()
               .name("mantle.humanres.EmploymentServices.get#PayRateAccess")
-              .parameters({partyIdList: [p.partyId]})
+              .parameters({entryList: [{key: "worker", partyId: p.partyId, date: on}]})
               .call() || {}
         : {}
-    const payHidden = Array.from(pay.hiddenPartyIds || []).includes(p.partyId)
-    const employee = Array.from(pay.employeePartyIds || []).includes(p.partyId)
+    const payHidden = Array.from(pay.hiddenKeys || []).length > 0
+    const employee = Array.from(pay.employeeKeys || []).length > 0
     const hidden = text => ({found: false, text: L(text), why: ""})
     const worker = !access.worker
         ? hidden("Not shown to you")

@@ -4,7 +4,8 @@
 // supplier of (template/party/PartyIdentifications.js; plans/archive/Security-Review.md SEC-BAP-140).
 // The account's sign-in form and its enable and disable links show only to ADMIN_IDENTITY_MANAGE (SEC-ADM-89). Converting a
 // party with a user account says so and takes a second yes (decided Dec 11). One html
-// render of Edit Party, by a user who holds none of these; the transitions posted as each user.
+// render of Edit Party, by a user who holds none of these; the transitions posted as each user. Whose account and groups an
+// administrator changes is Mantle's rule.
 // Run: ./moq test mr-marble --spec EditPartySecurity
 const PARTY = "SPEC_EPS_PARTY"
 const PLAIN = "SPEC_EPS_PLAIN"
@@ -265,6 +266,59 @@ feature("a new account's group goes through Admin's access rules; only ADMIN add
         full == 1
         deprecated.includes("UNREGISTERED_BUNDLE")
         admin == 0
+    }
+})
+
+// whose account an administrator changes on Edit Party is Mantle's rule (Identity.js requireAccountChange), as in BOSS's Admin: one
+// limited to an organization, the people who work there and customers; one of every organization, a person who works for two as well
+feature("Edit Party's account and group changes: an organization's administrator for its own people and customers, ADMIN for a person of two organizations", {
+    when() {
+        const operator = "SPEC_EPS_OPER"
+        makeUser(operator, ["ADMIN_IDENTITY_MANAGE", "ADMIN_ACCESS_MANAGE", "ADMIN_ACCESS_VIEW"])
+        for (const artifactGroupId of ["MarbleErpApp", "SimpleScreensParty"]) {
+            const artifactAuthzId = operator + "_" + artifactGroupId
+            make("moqui.security.ArtifactAuthz", {artifactAuthzId, userGroupId: operator, artifactGroupId,
+                authzTypeEnumId: "AUTHZT_ALWAYS", authzActionEnumId: "AUTHZA_ALL"})
+            for (const entityFilterSetId of ["MARBLE_USER_ORG", "MANTLE_ACTIVE_ORG"])
+                make("moqui.security.ArtifactAuthzFilter", {artifactAuthzId, entityFilterSetId})
+        }
+        const person = (userId, organizations, relationshipTypeEnumId) => {
+            make("mantle.party.Party", {partyId: userId, partyTypeEnumId: "PtyPerson"})
+            make("mantle.party.Person", {partyId: userId, firstName: "Spec", lastName: userId})
+            make("moqui.security.UserAccount", {userId, username: userId.toLowerCase(), partyId: userId})
+            for (const toPartyId of organizations)
+                make("mantle.party.PartyRelationship", {relationshipTypeEnumId, fromPartyId: userId, toPartyId,
+                    toRoleTypeId: "OrgInternal", fromDate: 0})
+            return userId
+        }
+        make("mantle.party.PartyRelationship", {relationshipTypeEnumId: "PrtAgent", fromPartyId: operator, toPartyId: "ORG_ZIZI_RETAIL",
+            toRoleTypeId: "OrgInternal", fromDate: 0})
+        const own = person("SPEC_EPS_OWN", ["ORG_ZIZI_RETAIL"], "PrtAgent")
+        const buyer = person("SPEC_EPS_BUYER", ["ORG_ZIZI_RETAIL"], "PrtCustomer")
+        const both = person("SPEC_EPS_BOTH", ["ORG_ZIZI_RETAIL", "ORG_ZIZI_SERVICES"], "PrtAgent")
+        const change = (username, userId) => {
+            const errors = []
+            const run = (transition, parameters) =>
+                errors.push(postAuthorized(username, transition, {partyId: userId, userId, ...parameters}).errors)
+            run("disableUserAccount", {})
+            const disabled = account(userId).disabled
+            run("enableUserAccount", {})
+            run("updateUserAccount", {username: userId.toLowerCase() + ".new"})
+            run("createUserGroupMember", {userGroupId: "MarbleErpSell"})
+            const member = () => sys(() => ec.entity.find("moqui.security.UserGroupMember")
+                .condition({userGroupId: "MarbleErpSell", userId}).useCache(false).one())
+            const given = member()
+            run("updateUserGroupMember", {userGroupId: "MarbleErpSell", userGroupMemberId: given?.userGroupMemberId,
+                memberRevision: String(Number(given?.lastUpdatedStamp))})
+            const after = account(userId)
+            return [errors.join(""), disabled, after.disabled, after.username, !!given && !given.thruDate, !!member()?.thruDate].join(",")
+        }
+        return {own: change(operator.toLowerCase(), own), buyer: change(operator.toLowerCase(), buyer), both: change("john.doe", both)}
+    },
+    then({own, buyer, both}) {
+        own == ",Y,N,spec_eps_own.new,true,true"
+        buyer == ",Y,N,spec_eps_buyer.new,true,true"
+        both == ",Y,N,spec_eps_both.new,true,true"
     }
 })
 

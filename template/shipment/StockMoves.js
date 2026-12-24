@@ -160,18 +160,15 @@ function receiveAll(shipment, formKey) {
             )
         )
     ]
+    // the caller has found the shipment; what was issued and received for it may be another company's of ours
+    const moved = (entity, productId) => Array.from(ec.entity.find(entity).condition({shipmentId, productId}).disableAuthz().list())
     let done = 0
     for (const productId of products) {
-        const receipts = Array.from(
-            ec.entity.find("mantle.product.receipt.AssetReceipt").condition({shipmentId, productId}).list()
-        )
+        const receipts = moved("mantle.product.receipt.AssetReceipt", productId)
         const received = sum(receipts, "quantityAccepted").add(sum(receipts, "quantityRejected"))
         let expected
         if (transfer)
-            expected = sum(
-                Array.from(ec.entity.find("mantle.product.issuance.AssetIssuance").condition({shipmentId, productId}).list()),
-                "quantity"
-            )
+            expected = sum(moved("mantle.product.issuance.AssetIssuance", productId), "quantity")
         else
             expected = Array.from(ec.entity.find("mantle.shipment.ShipmentItemSource").condition({shipmentId, productId}).list())
                 .filter(source => source.returnId && source.returnItemSeqId)
