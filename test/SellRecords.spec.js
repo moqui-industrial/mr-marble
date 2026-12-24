@@ -324,7 +324,7 @@ feature(
             !offers.purchase.repeat && offers.purchase.inPlace
             started.errors == "" && base != null && base.orderId != SOURCE && cadenceOf(SOURCE) == null
             first.state == "active" && first.canPause && first.canRetry
-            proposal.text.endsWith("; propose a change of it")
+            proposal.text.endsWith("; propose a change of it. Warehouse moves where it ships from")
             proposal.close.includes("; propose a change of it") && proposal.offered == true
             // the reader sees the base and may not change it; another organization's base is not the reader's
             viewerRow != null && !viewerRow.canPause && otherForViewer == null && otherForAdmin != null

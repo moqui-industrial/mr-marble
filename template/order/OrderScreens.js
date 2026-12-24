@@ -102,20 +102,28 @@ function orderAccess(parts, orderHeader) {
 // What stays as it is on an approved order (Mantle's ApprovedOrders.js), so that the screens offer only what Mantle takes: by
 // part seq id, why its terms, ship-to, facility and lines do not change (terms), why its lines are not closed (close) and why it
 // is not closed as one part of several (closePart), each null when it may be; text is the first of the terms' reasons, for the
-// page. A sales order's changes are then proposed. roles are the roles of a part that change all the same.
+// page. A sales order's changes are then proposed, but for its facility, which text says Warehouse moves. roles are the roles of
+// a part that change all the same.
 function approvedOrder(orderId, parts) {
     const rules = ec.resource.script("component://mr-mantle/service/mantle/order/ApprovedOrders.js")
+    const list = Array.from(parts || [])
+    // the order's facts, read once for all of its parts
+    const facts = list.length
+        ? ec.resource.script("component://mr-mantle/service/mantle/order/OrderFacts.js").factsOf(orderId)
+        : null
     const byPart = {}
-    for (const {orderPartSeqId} of Array.from(parts || []))
+    let text = null
+    for (const {orderPartSeqId} of list) {
+        const terms = rules.refusalOf(orderId, orderPartSeqId, "part", facts)?.message || null
         byPart[orderPartSeqId] = {
-            terms: rules.refusalOf(orderId, orderPartSeqId)?.message || null,
-            close: rules.cancelRefusal(orderId, orderPartSeqId)?.message || null,
-            closePart: rules.partCancelRefusal(orderId, orderPartSeqId)?.message || null
+            terms,
+            close: rules.cancelRefusal(orderId, orderPartSeqId, facts)?.message || null,
+            closePart: rules.partCancelRefusal(orderId, orderPartSeqId, [], facts)?.message || null
         }
-    const text =
-        Object.values(byPart)
-            .map(part => part.terms)
-            .find(Boolean) || null
+        if (!terms || text) continue
+        const facility = rules.refusalOf(orderId, orderPartSeqId, "facility", facts)?.message
+        text = terms + (facility === terms ? "" : ". " + ec.l10n.localize("Warehouse moves where it ships from"))
+    }
     return {byPart, text, roles: rules.ASSIGNMENT_ROLES}
 }
 // Whether Order Detail offers Propose change to one who may act on the order: on a sales order placed, in processing, approved or
