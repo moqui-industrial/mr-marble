@@ -109,23 +109,34 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateUserAccount"><service-call name="mantle.party.PartyServices.update#PartyUserAccount"/>
         <default-response url="."/></transition>
     <!-- enabling or disabling an account is an account administrator's (ADMIN_IDENTITY_MANAGE), as the framework's
-        UserServices ask too; EditCustomer includes these (SEC-ADM-89) -->
+        UserServices ask too; EditCustomer includes these (SEC-ADM-89). Whose account, here, in a group's membership and in
+        update#PartyUserAccount: of a person who works for an organization the user does not administer only with
+        ADMIN_IDENTITY_GLOBAL, as in BOSS's Admin (Mantle's Identity.js requireAccountChange) -->
     <transition name="enableUserAccount">
         <condition><expression>ec.user.hasPermission('ADMIN_IDENTITY_MANAGE')</expression></condition>
-        <service-call name="org.moqui.impl.UserServices.enable#UserAccount"/>
+        <actions>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/party/Identity.js').requireAccountChange(userId, 'ADMIN_IDENTITY_MANAGE')</script>
+            <service-call name="org.moqui.impl.UserServices.enable#UserAccount" in-map="{userId:userId}"/>
+        </actions>
         <default-response url="."/><error-response url="."/></transition>
     <!-- hemp: mr-marble:outline/PartyRecord#ezs9h -->
     <transition name="disableUserAccount">
         <condition><expression>ec.user.hasPermission('ADMIN_IDENTITY_MANAGE')</expression></condition>
-        <service-call name="org.moqui.impl.UserServices.disable#UserAccount"/>
+        <actions>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/party/Identity.js').requireAccountChange(userId, 'ADMIN_IDENTITY_MANAGE')</script>
+            <service-call name="org.moqui.impl.UserServices.disable#UserAccount" in-map="{userId:userId}"/>
+        </actions>
         <default-response url="."/><error-response url="."/></transition>
     <!-- hemp: mr-marble:outline/PartyRecord#ezs9h -->
-    <transition name="resetPassword"><service-call name="org.moqui.impl.UserServices.reset#Password"/>
+    <transition name="resetPassword"><actions>
+        <script>ec.resource.script('component://mr-mantle/service/mantle/party/Identity.js').requireAccountChange(userId, null, false)</script>
+        <service-call name="org.moqui.impl.UserServices.reset#Password" in-map="{userId:userId}"/></actions>
         <default-response url="."/></transition>
     <!-- a membership is given and ended through Admin's access rules (org.moqui.admin.AccessServices store#Membership and
         end#Membership: ADMIN_ACCESS_MANAGE, registered bundles, privileged and sealed groups, never the actor's own account),
         never by a write of the UserGroupMember row (SEC-ADM-91) -->
     <transition name="createUserGroupMember"><actions>
+        <script>ec.resource.script('component://mr-mantle/service/mantle/party/Identity.js').requireAccountChange(userId, 'ADMIN_ACCESS_MANAGE')</script>
         <service-call name="org.moqui.admin.AccessServices.store#Membership" out-map="membership"
                 in-map="{userGroupId:userGroupId, userId:userId, reason:'Added on Edit Party'}"/>
         <if condition="!membership?.applied">
@@ -134,7 +145,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="updateUserGroupMember"><actions>
         <entity-find-one entity-name="moqui.security.UserGroupMember" value-field="memberRow" auto-field-map="false">
             <field-map field-name="userGroupMemberId"/></entity-find-one>
-        <if condition="memberRow == null"><return error="true" message="RECORD_UNAVAILABLE: No such membership"/></if>
+        <if condition="memberRow == null || memberRow.userId != userId"><return error="true" message="RECORD_UNAVAILABLE: No such membership"/></if>
+        <script>ec.resource.script('component://mr-mantle/service/mantle/party/Identity.js').requireAccountChange(userId, 'ADMIN_ACCESS_MANAGE')</script>
         <!-- the revision the form showed, so a membership changed since the page loaded is refused (STALE_REVISION) -->
         <if condition="!memberRevision"><return error="true" message="STALE_REVISION: Reload the memberships before removing one"/></if>
         <script>membershipRevision = String(memberRevision instanceof Date ? memberRevision.getTime()
@@ -683,7 +695,12 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
 
             <section name="UserSecuritySection" condition="userAccount"><actions>
-                <set field="identityManage" from="ec.user.hasPermission('ADMIN_IDENTITY_MANAGE')"/>
+                <!-- why the account of a person of another organization is not this user's to change, or null; a reset password is
+                    mailed to a person of the user's own organizations too -->
+                <set field="accountRefusal" from="ec.resource.script('component://mr-mantle/service/mantle/party/Identity.js').accountChangeRefusal(userAccount.userId)"/>
+                <set field="resetRefusal" from="ec.resource.script('component://mr-mantle/service/mantle/party/Identity.js').accountChangeRefusal(userAccount.userId, false)"/>
+                <set field="accountManager" from="ec.user.hasPermission('ADMIN_IDENTITY_MANAGE')"/>
+                <set field="identityManage" from="accountManager &amp;&amp; !accountRefusal"/>
                 <set field="ownAccount" from="userAccount?.userId == ec.user.userId"/>
                 <set field="localeStringList" from="[]"/>
                 <iterate list="ec.l10n.getAvailableLocales()" entry="lcl"><script>localeStringList.push(lcl)</script></iterate>
@@ -695,11 +712,12 @@ along with this software (see the LICENSE.md file). If not, see
                         (ADMIN_IDENTITY_MANAGE, as the framework's UserServices and Mantle's update#PartyUserAccount ask; SEC-ADM-89) -->
                     <link url="enableUserAccount" text="Enable Account" parameter-map="{userId:userAccount.userId}" condition="identityManage &amp;&amp; userAccount.disabled == 'Y'"/>
                     <link url="disableUserAccount" text="Disable Account" parameter-map="{userId:userAccount.userId}" condition="identityManage &amp;&amp; userAccount.disabled != 'Y'"/>
-                    <link url="resetPassword" text="Reset Password" parameter-map="{userId:userAccount.userId}" condition="userAccount.emailAddress"
+                    <link url="resetPassword" text="Reset Password" parameter-map="{userId:userAccount.userId}" condition="userAccount.emailAddress &amp;&amp; !resetRefusal"
                             confirmation="Generate reset password and send by email to ${userAccount.emailAddress}?"/>
                 </box-toolbar><box-body>
                     <label text="The account's sign-in fields are changed by an account administrator." type="p"
-                            condition="!identityManage &amp;&amp; !ownAccount"/>
+                            condition="!accountManager &amp;&amp; !ownAccount"/>
+                    <label text="${accountRefusal.reason}" type="p" condition="accountManager &amp;&amp; accountRefusal"/>
                     <section name="UpdateUserAccountShown" condition="identityManage || ownAccount"><widgets>
                     <!-- hemp: mr-marble:outline/PartyRecord#ezs9h -->
                     <form-single name="UpdateUserAccount" map="userAccount" transition="updateUserAccount">
@@ -743,6 +761,10 @@ along with this software (see the LICENSE.md file). If not, see
                 </box-body></container-box>
             </widgets></section>
             <section name="UserAuthzSection" condition="!compact &amp;&amp; userAccount"><actions>
+                <!-- the groups are the account's in every organization: changed as its sign-in is, by an access administrator -->
+                <set field="groupRefusal" from="ec.resource.script('component://mr-mantle/service/mantle/party/Identity.js').accountChangeRefusal(userAccount.userId)"/>
+                <set field="accessManager" from="ec.user.hasPermission('ADMIN_ACCESS_MANAGE')"/>
+                <set field="groupsManage" from="accessManager &amp;&amp; !groupRefusal"/>
                 <entity-find entity-name="moqui.security.UserGroupMember" list="userGroupMemberList">
                     <date-filter/><econdition field-name="userId" from="userAccount?.userId"/></entity-find>
                 <set field="userOrgRelationshipTypes" from="['PrtAgent', 'PrtEmployee', 'PrtMember', 'PrtTeamMember']"/>
@@ -754,7 +776,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </entity-find>
             </actions><widgets>
                 <container-box id="SecurityGroupsBox" initial="closed"><box-header title="Security groups ${userGroupMemberList?.length ?? 0}"/><box-toolbar>
-                    <container-dialog id="AddGroupDialog" button-text="Add to Group">
+                    <container-dialog id="AddGroupDialog" button-text="Add to Group" condition="groupsManage">
                         <!-- hemp: mr-marble:outline/PartyRecord#ekb20 -->
                         <form-single name="AddGroupForm" transition="createUserGroupMember">
                             <field name="partyId"><default-field><hidden/></default-field></field>
@@ -771,6 +793,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </form-single>
                     </container-dialog>
                 </box-toolbar><box-body>
+                    <label text="${groupRefusal.reason}" type="p" condition="accessManager &amp;&amp; groupRefusal"/>
                     <!-- hemp: mr-marble:outline/PartyRecord#ekb20 -->
                     <form-list name="GroupsForm" list="userGroupMemberList" transition="updateUserGroupMember" skip-header="true">
                         <field name="partyId"><default-field><hidden/></default-field></field>
@@ -780,7 +803,8 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="userGroupId"><default-field title="Group">
                             <display-entity entity-name="moqui.security.UserGroup"/>
                         </default-field></field>
-                        <field name="submitButton" align="right"><default-field title=""><submit icon="fa fa-trash" confirmation="Remove from Group?"/></default-field></field>
+                        <field name="submitButton" align="right"><conditional-field condition="groupsManage" title=""><submit icon="fa fa-trash" confirmation="Remove from Group?"/></conditional-field>
+                            <default-field title=""><ignored/></default-field></field>
                     </form-list>
                 </box-body></container-box>
                 <container-box id="OrgRelsBox" initial="closed"><box-header title="Internal organization relationships ${userOrgRelList?.length ?? 0}"/><box-toolbar>
