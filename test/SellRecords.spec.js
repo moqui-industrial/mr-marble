@@ -424,6 +424,64 @@ feature("a purchase order's acknowledgement and a line's promise go through reco
     }
 })
 
+feature("a purchase agreement is made a draft, and its dates, terms and items count its revision; another type is the organization's", {
+    when() {
+        const at = "apps/marble/Party/PartyAgreements/"
+        const found = description => rows("mantle.party.agreement.Agreement", {description})[0]
+        const make = (agreementTypeEnumId, otherPartyId, description) =>
+            post(at + "FindAgreement/createAgreement", {
+                partyId: otherPartyId,
+                otherPartyId,
+                agreementTypeEnumId,
+                organizationPartyId: SELLER,
+                description
+            })
+        const created = make("AgrPurchase", SUPPLIER, "RSASPEC supply")
+        const drafted = found("RSASPEC supply")
+        const agreementId = drafted?.agreementId
+        const act = (name, parameters) => post(at + "EditAgreement/" + name, Object.assign({agreementId}, parameters))
+        const errors = [
+            act("createTerm", {termTypeEnumId: "", termText: "Delivered at the dock"}),
+            act("createAgreementItem", {productId: PRODUCT, quantity: "10"}),
+            act("updateAgreement", {agreementTypeEnumId: "AgrPurchase", description: "RSASPEC supply", textData: "The text"})
+        ].map(row => row.errors)
+        const term = rows("mantle.party.agreement.AgreementTerm", {agreementId})[0]
+        const item = rows("mantle.party.agreement.AgreementItem", {agreementId})[0]
+        const counted = one("mantle.party.agreement.Agreement", {agreementId})
+        // as its approval leaves it: a change is a new revision, and an approved term is ended
+        sys(() =>
+            ec.service
+                .sync()
+                .name("update#mantle.party.agreement.Agreement")
+                .parameters({agreementId, statusId: "AgmStActive", approvedRevision: counted.agreementRevision})
+                .call()
+        )
+        errors.push(act("deleteTerm", {agreementTermId: term.agreementTermId}).errors)
+        const other = make("AgrOther", SUPPLIER, "RSASPEC other")
+        return {
+            created,
+            drafted,
+            errors,
+            term,
+            item,
+            counted,
+            ended: one("mantle.party.agreement.AgreementTerm", {agreementTermId: term.agreementTermId}),
+            changed: one("mantle.party.agreement.Agreement", {agreementId}),
+            other,
+            otherRow: found("RSASPEC other")
+        }
+    },
+    then({created, drafted, errors, term, item, counted, ended, changed, other, otherRow}) {
+        created.errors == "" && drafted.statusId == "AgmStDraft" && drafted.agreementRevision == 1
+        errors.join("") == ""
+        term.termText == "Delivered at the dock" && item.productId == PRODUCT
+        counted.agreementRevision == 3 && counted.textData == "The text"
+        ended.thruDate != null
+        changed.agreementRevision == 4 && changed.approvedRevision == 3
+        other.errors == "" && otherRow.organizationPartyId == SELLER
+    }
+})
+
 feature("a customer agreement is made, completed, activated, renewed and ended through SalesAgreementServices", {
     when() {
         const at = "apps/marble/Customer/PartyAgreements/"

@@ -50,7 +50,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="getPersonList">
         <actions>
-            <entity-find entity-name="mantle.party.PersonAndUserAccount" list="pauList" limit="20">
+            <!-- the people the user reaches (Mantle's PartyReach.js), not another organization's -->
+            <entity-find entity-name="mantle.party.PersonAndUserAccount" list="pauList" limit="100">
                 <econditions combine="or">
                     <econdition field-name="firstName" operator="like" value="%${term}%" ignore-case="true"/>
                     <econdition field-name="lastName" operator="like" value="%${term}%" ignore-case="true"/>
@@ -60,7 +61,9 @@ along with this software (see the LICENSE.md file). If not, see
             </entity-find>
             <script>
                 const outList = []
-                for (const pau of pauList)
+                const reached = Array.from(ec.resource.script('component://mr-mantle/service/mantle/party/PartyReach.js')
+                        .visibleParties(Array.from(pauList, (pau) => pau.partyId), true))
+                for (const pau of Array.from(pauList).filter((pau) => reached.includes(pau.partyId)).slice(0, 20))
                     outList.push({value:pau.partyId, label:`${pau.firstName} ${pau.lastName} (${pau.username})`.toString()})
                 ec.web.sendJsonResponse(outList)
             </script>

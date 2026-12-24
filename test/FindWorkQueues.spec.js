@@ -539,6 +539,72 @@ feature(
     }
 )
 
+// a record page and its transitions are of the one record its parameter names (template/party/RecordScope.js requireRecord)
+feature("a Money user reads their organization's financial account's transactions; an account that is not found has no page and no adjustment", {
+    when() {
+        sys(() =>
+            ec.entity
+                .makeValue("mantle.account.financial.FinancialAccountTrans")
+                .setAll({
+                    finAccountTransId: "SPEC_FWQ_FAT",
+                    finAccountId: "SPEC_FWQ_FA_ACTIVE",
+                    finAccountTransTypeEnumId: "FattAdjustment",
+                    transactionDate: ec.user.nowTimestamp,
+                    amount: 7.25,
+                    comments: "Fwq counted again"
+                })
+                .create()
+        )
+        const page = "apps/marble/Accounting/FinancialAccount/FinancialAccountTrans"
+        const show = parameters => {
+            const out = ec.screen.makeTest().rootScreen(webroot).renderMode("html").render(page, parameters, null)
+            const errors = Array.from(out.errorMessages || []).join(" | ")
+            ec.message.clearAll()
+            return {errors, output: String(out.output || "")}
+        }
+        return asUser(MONEY, () => ({
+            // a payment's link may name the transaction alone
+            shown: show({finAccountTransId: "SPEC_FWQ_FAT"}),
+            missing: show({finAccountId: "SPEC_FWQ_FA_NONE"}),
+            adjusted: act(page + "/adjustFinancialAccount", {finAccountId: "SPEC_FWQ_FA_NONE", amount: "7.25"})
+        }))
+    },
+    then({shown, missing, adjusted}) {
+        shown.errors == ""
+        shown.output.includes("Fwq counted again")
+        missing.errors.includes("Financial account not found") || missing.output.includes("Financial account not found")
+        !missing.output.includes("Add Adjustment")
+        adjusted.errors.includes("Financial account not found")
+    }
+})
+
+feature("every record area asks for its record by its own key, and not on its find screens", {
+    when() {
+        const {recordPages, requireRecord} = ec.resource.script("component://mr-marble/template/party/RecordScope.js")
+        const ask = (area, screen) => {
+            const field = recordPages[area][1]
+            ec.context.push({[field]: "SPEC_FWQ_NONE"})
+            try {
+                requireRecord(area, {getScreenUrlInfo: () => ({fullPathNameList: ["apps", "marble", area, screen]})})
+                return ""
+            } catch (error) {
+                return String(error.message)
+            } finally {
+                ec.context.pop()
+            }
+        }
+        const areas = Object.entries(recordPages)
+        return sys(() => ({
+            asked: areas.filter(([area, [, , title]]) => ask(area, "SpecRecordPage") !== title + " not found").map(([area]) => area),
+            finds: areas.flatMap(([area, [, , , others]]) => others.map(screen => ask(area, screen))).filter(Boolean)
+        }))
+    },
+    then({asked, finds}) {
+        asked == []
+        finds == []
+    }
+})
+
 // Find Task's list ends with a totals row (show-total), which runs no row-actions, so the Assigned cell has no list of its
 // own there (it failed with "cannot read property 'map' of null"). One html render of Find Task, on the demo tasks.
 feature("Find Task renders its list and its totals row", {

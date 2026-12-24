@@ -573,3 +573,61 @@ feature("a customer's upload takes a type the customer's side of the request see
         rows.length == 1 && rows[0].contentTypeEnumId == "RqCntUserDefined" && rows[0].audienceEnumId == "RecExternal"
     }
 })
+
+feature("My Account saves the request's own fields and its status, each from its form", {
+    when() {
+        signIn(ME.toLowerCase())
+        const path = "apps/my/User/Request/EditRequest/"
+        const saved = request(path + "updateRequest", {requestId: ids.myRequest, requestName: "Spec request, renamed", priority: "3"}, "post")
+        const stored = () =>
+            sys(() => ec.entity.find("mantle.request.Request").condition("requestId", ids.myRequest).useCache(false).one())
+        const afterSave = stored()
+        const cancelled = request(path + "updateStatus", {requestId: ids.myRequest, statusId: "ReqCancelled"}, "post")
+        return {saved, afterSave, cancelled, after: stored()}
+    },
+    then({saved, afterSave, cancelled, after}) {
+        saved.errors == ""
+        afterSave.requestName == "Spec request, renamed"
+        afterSave.priority == 3
+        cancelled.errors == ""
+        after.statusId == "ReqCancelled"
+        after.requestName == "Spec request, renamed"
+    }
+})
+
+feature("My Account's look-ups find the people, facilities and tasks of the user's own organizations", {
+    when() {
+        signIn("john.doe")
+        const work = values => make("mantle.work.effort.WorkEffort", Object.assign({statusId: "WeInPlanning"}, values))
+        for (const key of ["A", "B"]) {
+            const partyId = "SPEC_MAR_ORG_" + key
+            make("mantle.party.Party", {partyId, partyTypeEnumId: "PtyOrganization"})
+            make("mantle.party.Organization", {partyId, organizationName: "Spec organization " + key})
+            make("mantle.party.PartyRole", {partyId, roleTypeId: "OrgInternal"})
+            make("mantle.party.Party", {partyId: "SPEC_MAR_P_" + key, partyTypeEnumId: "PtyPerson", ownerPartyId: partyId})
+            make("mantle.party.Person", {partyId: "SPEC_MAR_P_" + key, firstName: "Spec", lastName: "Colleague " + key})
+            make("mantle.facility.Facility", {facilityId: "SPEC_MAR_FA_" + key, facilityTypeEnumId: "FcTpOffice", facilityName: "Spec office " + key, ownerPartyId: partyId})
+            work({workEffortId: "SPEC_MAR_PJ_" + key, workEffortTypeEnumId: "WetProject", workEffortName: "Spec project " + key, ownerPartyId: partyId, visibilityEnumId: "WevWorkGroup"})
+            work({workEffortId: "SPEC_MAR_TK_" + key, workEffortTypeEnumId: "WetTask", purposeEnumId: "WepTask", rootWorkEffortId: "SPEC_MAR_PJ_" + key, workEffortName: "Spec task " + key})
+        }
+        sys(() => call("create#mantle.party.PartyRelationship", {relationshipTypeEnumId: "PrtEmployee", fromPartyId: ME, fromRoleTypeId: "Employee",
+            toPartyId: "SPEC_MAR_ORG_A", toRoleTypeId: "OrgInternal", fromDate: 0}))
+        make("mantle.work.effort.WorkEffortParty", {workEffortId: "SPEC_MAR_PJ_A", partyId: ME, roleTypeId: "Worker", fromDate: 0})
+        signIn(ME.toLowerCase())
+        // each is asked by its own id: the choices it answers
+        const found = (path, id) => JSON.parse(request("apps/my/User/" + path, {term: id}).output || "[]").some(row => (row.value ?? row.partyId) === id)
+        const both = (path, prefix) => ["A", "B"].filter(key => found(path, prefix + key))
+        return {
+            people: both("Messages/FindMessage/searchPartyList", "SPEC_MAR_P_"),
+            facilities: both("TimeEntries/getFacilityList", "SPEC_MAR_FA_"),
+            tasks: both("TimeEntries/getTaskList", "SPEC_MAR_TK_"),
+            self: found("Messages/FindMessage/searchPartyList", ME)
+        }
+    },
+    then({people, facilities, tasks, self}) {
+        people == ["A"]
+        facilities == ["A"]
+        tasks == ["A"]
+        self == true
+    }
+})

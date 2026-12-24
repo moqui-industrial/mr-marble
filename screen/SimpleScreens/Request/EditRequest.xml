@@ -22,24 +22,44 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="projectSummary"><default-response url="../../Project/ProjectSummary"/></transition>
     <transition name="taskSummary"><default-response url="//${taskRoot||appRoot}/Task/TaskSummary"/></transition>
 
-    <transition name="updateRequest"><service-call name="mantle.request.RequestServices.update#Request"/>
+    <!-- the parties of an organization's purchase request change by its requester or a buyer, until it is approved, as its lines do
+        (Mantle's PurchaseRequests.js requirePeople): here for the assignee or customer given, and below for each party -->
+    <transition name="updateRequest"><actions>
+            <script>
+                for (const [role, newPartyId] of [['Assignee', assignToPartyId], ['Customer', customerPartyId], ['Customer', clientPartyId]])
+                    if (newPartyId) ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
+                        .requirePeople({requestId, roleTypeId:role, newPartyId})
+            </script>
+            <service-call name="mantle.request.RequestServices.update#Request" in-map="context"/>
+        </actions>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="updateStatus"><service-call name="mantle.request.RequestServices.update#Request" in-map="{requestId:requestId, statusId:statusId}"/>
         <default-response url="."/><error-response url="."/></transition>
     <!-- the one Assignee or Customer through replace#RequestParty (MR-Upgrade §6.12); a party of another role as before -->
     <transition name="addParty">
         <actions>
-            <if condition="['Assignee', 'Customer'].includes(roleTypeId)">
+            <set field="oneOfRole" from="['Assignee', 'Customer'].includes(roleTypeId)"/>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
+                .requirePeople({requestId, roleTypeId, newPartyId:oneOfRole ? partyId : null})</script>
+            <if condition="oneOfRole">
                 <service-call name="mantle.request.RequestServices.replace#RequestParty" in-map="{requestId:requestId, roleTypeId:roleTypeId, newPartyId:partyId}"/>
                 <else><service-call name="create#mantle.request.RequestParty" in-map="{requestId:requestId, partyId:partyId, roleTypeId:roleTypeId, fromDate:ec.user.nowTimestamp}"/></else>
             </if>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="assignToMe"><service-call name="mantle.request.RequestServices.replace#RequestParty"
-            in-map="{requestId:requestId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId}"/>
+    <transition name="assignToMe"><actions>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
+                .requirePeople({requestId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId})</script>
+            <service-call name="mantle.request.RequestServices.replace#RequestParty"
+                    in-map="{requestId:requestId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId}"/>
+        </actions>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="updateParty">
-        <service-call name="mantle.request.RequestServices.update#RequestParty" in-map="{requestPartyId, requestId, partyId, roleTypeId, endNow:true}"/>
+        <actions>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
+                .requirePeople({requestId, roleTypeId})</script>
+            <service-call name="mantle.request.RequestServices.update#RequestParty" in-map="{requestPartyId, requestId, partyId, roleTypeId, endNow:true}"/>
+        </actions>
         <default-response url="."/>
     </transition>
     <!-- a task from the request (make#RequestWorkItem), in a project the user works in (get#ProjectAccess), which accepts it -->
