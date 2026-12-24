@@ -481,13 +481,16 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Authorize"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-                <container-dialog id="GatewayCaptureDialog" button-text="Gateway Capture" condition="payment.statusId == 'PmntAuthorized'">
+                <container-dialog id="GatewayCaptureDialog" button-text="Gateway Capture"
+                        condition="payment.statusId == 'PmntAuthorized' || paymentAccess?.gatewayActions?.takenThere">
                     <!-- hemp: mr-marble:outline/PaymentRecord#e9f7i -->
+                    <!-- of one the gateway took money of already, the amount it took: that is recorded, and nothing sent -->
                     <form-single name="GatewayCaptureForm" map="payment" transition="gatewayCapture">
                         <field name="paymentId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId" from="payment.organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="direction" from="payment.direction"><default-field><hidden/></default-field></field>
-                        <field name="amount"><default-field><text-line size="10"/></default-field></field>
+                        <field name="amount" from="paymentAccess?.gatewayActions?.takenThere
+                                ? paymentAccess.gatewayActions.takenThere.amount : payment.amount"><default-field><text-line size="10"/></default-field></field>
                         <field name="submitButton"><default-field title="Capture"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
