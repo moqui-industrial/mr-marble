@@ -106,7 +106,11 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- hemp: mr-marble:outline/PartyRecord#ezs9h -->
     <transition name="createUserAccount"><service-call name="mantle.party.PartyServices.create#PartyUserAccount"/>
         <default-response url="."/></transition>
-    <transition name="updateUserAccount"><service-call name="mantle.party.PartyServices.update#PartyUserAccount"/>
+    <!-- the form's fields: the end date and the password change asked for are an account administrator's, whoever's the
+        account is (update#UserAccount, AccountFields.js) -->
+    <transition name="updateUserAccount"><service-call name="mantle.party.PartyServices.update#PartyUserAccount"
+            in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context,
+                'userId,partyId,username,emailAddress,locale,timeZone,requirePasswordChange,terminateDate')"/>
         <default-response url="."/></transition>
     <!-- enabling or disabling an account is an account administrator's (ADMIN_IDENTITY_MANAGE), as the framework's
         UserServices ask too; EditCustomer includes these (SEC-ADM-89) -->
@@ -691,8 +695,9 @@ along with this software (see the LICENSE.md file). If not, see
             </actions><widgets>
                 <container-box id="UserAccountBox"><box-header title="User Account"/><box-toolbar>
                     <link url="systemUserAccount" text="Account Detail" parameter-map="{userId:userAccount.userId}"/>
-                    <!-- another account's sign-in fields, and its enabling or disabling, are an account administrator's
-                        (ADMIN_IDENTITY_MANAGE, as the framework's UserServices and Mantle's update#PartyUserAccount ask; SEC-ADM-89) -->
+                    <!-- another account's sign-in fields, and any account's enabling, disabling, end date and password
+                        change asked for, are an account administrator's (ADMIN_IDENTITY_MANAGE, as the framework's
+                        UserServices and Mantle's update#PartyUserAccount ask; SEC-ADM-89) -->
                     <link url="enableUserAccount" text="Enable Account" parameter-map="{userId:userAccount.userId}" condition="identityManage &amp;&amp; userAccount.disabled == 'Y'"/>
                     <link url="disableUserAccount" text="Disable Account" parameter-map="{userId:userAccount.userId}" condition="identityManage &amp;&amp; userAccount.disabled != 'Y'"/>
                     <link url="resetPassword" text="Reset Password" parameter-map="{userId:userAccount.userId}" condition="userAccount.emailAddress"
@@ -715,9 +720,11 @@ along with this software (see the LICENSE.md file). If not, see
                             <drop-down allow-empty="true"><list-options list="ec.l10n.getAvailableTimeZones()"/></drop-down>
                         </default-field></field>
 
-                        <field name="requirePasswordChange"><default-field>
-                            <drop-down no-current-selected-key="N"><option key="Y"/><option key="N"/></drop-down>
-                        </default-field></field>
+                        <field name="requirePasswordChange">
+                            <conditional-field condition="!identityManage"><display also-hidden="false"/></conditional-field>
+                            <default-field>
+                                <drop-down no-current-selected-key="N"><option key="Y"/><option key="N"/></drop-down>
+                            </default-field></field>
                         <field name="disabled"><default-field><display/></default-field></field>
                         <field name="disabledDateTime">
                             <conditional-field condition="userAccount?.disabledDateTime"><display/></conditional-field>
@@ -727,8 +734,10 @@ along with this software (see the LICENSE.md file). If not, see
                             <conditional-field condition="userAccount?.successiveFailedLogins"><display/></conditional-field>
                             <default-field><ignored/></default-field>
                         </field>
-                        <field name="terminateDate"><default-field tooltip="After this date user may not login and will not receive notifications" red-when="before-now">
-                            <date-time/></default-field></field>
+                        <field name="terminateDate">
+                            <conditional-field condition="!identityManage"><display also-hidden="false"/></conditional-field>
+                            <default-field tooltip="After this date user may not login and will not receive notifications" red-when="before-now">
+                                <date-time/></default-field></field>
 
                         <field name="submitButton"><default-field title="Update User"><submit/></default-field></field>
 
