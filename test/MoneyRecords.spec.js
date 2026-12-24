@@ -614,6 +614,8 @@ feature("Edit Payment's gateway capture of an internal sale names the side of th
         shown.errors == ""
         RegExp('<form[^>]*GatewayCaptureForm(?:(?!</form>)[^])*name="direction"[^>]*value="payable"').test(shown.output)
         shown.output.includes("after it was recorded as not done: $30.00 SPEC-LATE")
+        // a gateway's payment is not cancelled with its invoice
+        !shown.output.includes("CancelWithInvoices")
         // settled in Accounting, where it is installed
         const linked = shown.output.includes("/qapps/Accounting/Payments/PaymentDetail/Gateway")
         linked == !!ec.factory.getComponentBaseLocations()["mr-boss"]
