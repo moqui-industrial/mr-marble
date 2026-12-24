@@ -575,3 +575,31 @@ feature("a child may choose a parent's chart account without reading the parent'
         choices == ["SPEC_LDG_PARENT"]
     }
 })
+
+// The budget screens' period drop-down is read by GET, and Mantle's service makes the missing periods of the day it is asked
+// about: a date in the address, which a link on any site can hold, is not passed to it. That the service would make them is
+// the control.
+feature("the period drop-down makes no period for a date in its address", {
+    when() {
+        const periodCount = () => rows("mantle.party.time.TimePeriod", {partyId: f.org}).length
+        const asked = {organizationPartyId: f.org, timePeriodTypeId: "FiscalYear"}
+        const read = parameters =>
+            JSON.parse(render(ledgerUser, "Budget/FindBudget/getOrgFiscalPeriods", {...asked, ...parameters}, "get").output)
+        const shown = read({})
+        const before = periodCount()
+        const dated = read({accountingDate: "2035-05-01"})
+        const stamped = read({filterDate: String(Date.UTC(2035, 4, 1))})
+        const after = periodCount()
+        const termed = read({term: shown[0]?.timePeriodId, accountingDate: "2035-05-01"})
+        settle().call("mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods", {...asked, accountingDate: "2035-05-01"})
+        return {shown, dated, stamped, termed, before, after, byService: periodCount()}
+    },
+    then({shown, dated, stamped, termed, before, after, byService}) {
+        after == before
+        // the drop-down answers its periods all the same, and the current value alone for its label
+        shown.length > 0 && shown.every(row => row.timePeriodId && row.periodName)
+        JSON.stringify(dated) == JSON.stringify(shown) && JSON.stringify(stamped) == JSON.stringify(shown)
+        termed.length == 1 && termed[0].timePeriodId == shown[0].timePeriodId
+        byService > before
+    }
+})

@@ -77,10 +77,14 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
     <transition name="getOrgFiscalPeriods" method="get" read-only="true">
+        <parameter name="organizationPartyId"/>
         <parameter name="timePeriodTypeId"/>
         <parameter name="term"/>
         <actions>
-            <service-call name="mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods" out-map="context" in-map="context"/>
+            <!-- what the drop-downs send and no more: the service makes the missing periods of a day it is given, so a date in the
+                address would make them for any year -->
+            <service-call name="mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods" out-map="context"
+                    in-map="{organizationPartyId:organizationPartyId, timePeriodTypeId:timePeriodTypeId, term:term}"/>
             <order-map-list list="timePeriodList"><order-by field-name="-thruDate"/><order-by field-name="-timePeriodTypeId"/></order-map-list>
             <!-- plain maps: the entity values would not serialize; a term (the drop-down's current value) is looked up first, as the label lookup reads the first row -->
             <script>

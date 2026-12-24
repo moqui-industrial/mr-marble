@@ -150,9 +150,13 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <transition name="getOrganizationFiscalTimePeriods" method="get" read-only="true">
+        <parameter name="organizationPartyId"/>
+        <parameter name="timePeriodTypeId"/>
         <parameter name="term"/>
         <actions>
-            <service-call name="mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods" out-map="context" in-map="context"/>
+            <!-- never a date of the request, as getOrgFiscalPeriods (template/party/PartyTransitions.xml) -->
+            <service-call name="mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods" out-map="context"
+                    in-map="{organizationPartyId:organizationPartyId, timePeriodTypeId:timePeriodTypeId, term:term}"/>
             <order-map-list list="timePeriodList"><order-by field-name="-thruDate,-timePeriodTypeId"/></order-map-list>
             <script>ec.web.sendJsonResponse(timePeriodList)</script>
         </actions>
