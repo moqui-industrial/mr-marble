@@ -210,11 +210,18 @@ function commentHtml(commEvent) {
     return String(StringUtilities.cleanChatHtml(String(body)) || "").replace(/\{/g, "&#123;")
 }
 // What the user may do with a task's comment, as update#TaskComment and delete#TaskComment have it: its author edits it, and its
-// author or a user with RECORD_NOTE_ADMIN deletes one that has no replies. A message among the comments stays as it is.
+// author or a user with RECORD_NOTE_ADMIN deletes one that has no replies, one the user does not read included. A message among
+// the comments stays as it is.
 function commentMay(commEvent, replies) {
     if (commEvent?.communicationEventTypeId !== "Comment") return {edit: false, delete: false}
     const own = ec.resource.script("component://mr-mantle/service/mantle/record/RecordNotes.js").author(commEvent)
-    return {edit: own, delete: !replies?.length && (own || ec.user.hasPermission("RECORD_NOTE_ADMIN"))}
+    const mayDelete = !replies?.length && (own || ec.user.hasPermission("RECORD_NOTE_ADMIN"))
+    return {
+        edit: own,
+        delete:
+            mayDelete &&
+            !ec.resource.script("component://mr-marble/template/party/RequestThread.js").answered(commEvent.communicationEventId)
+    }
 }
 
 ;({
