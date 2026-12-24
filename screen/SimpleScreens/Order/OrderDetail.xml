@@ -296,7 +296,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getProductPrice" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
 
-    <transition name="getShippingOptions"><parameter name="orderId"/><parameter name="orderPartSeqId"/><actions>
+    <transition name="getShippingOptions" method="post"><parameter name="orderId"/><parameter name="orderPartSeqId"/><actions>
         <entity-find-one entity-name="mantle.order.OrderHeader" value-field="orderHeader"/>
         <service-call name="mantle.product.StoreServices.get#StoreShippingOptions" out-map="shipOptsOut"
                 in-map="{productStoreId:orderHeader.productStoreId, orderId:orderId, orderPartSeqId:orderPartSeqId,
@@ -1524,8 +1524,7 @@ along with this software (see the LICENSE.md file). If not, see
 
                     <!-- returnable quantities -->
                     <service-call name="mantle.order.ReturnServices.calculate#OrderItemReturnable" out-map="returnableOut"
-                                  in-map="{orderId:orderId, orderItemSeqId:orderItem.orderItemSeqId,
-                                        orderItemBillingList:orderItemBillingList, returnItemList:returnItemList}"/>
+                                  in-map="{orderId:orderId, orderItemSeqId:orderItem.orderItemSeqId}"/>
 
                     <set field="itemQuantityNotShipped" from="toDecimal(quantityNotShippedByItem[orderItemSeqId] ?? 0)"/>
                     <set field="itemQuantityShipped" from="toDecimal(orderItem.quantity ?? 0).subtract(itemQuantityNotShipped)"/>

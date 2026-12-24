@@ -254,14 +254,15 @@ feature("stock issued on a line sold by the box is shown and priced in boxes, an
             }
         }
         return {
-            report: render("Accounting/Reports/OrderIssuedInvoiced", {orderId: ORDERS.boxOpen, filterBy: "both"}),
+            report: render("Accounting/Reports/OrderIssuedInvoiced", {orderId: "SPEC_FOQ_BOX", orderId_op: "begins", filterBy: "both"}),
             receipt: render("Shipment/ShipmentDetail/ReceiveItem", key),
             offered: ["john.doe", "marble.full", "marble.money", "marble.stock", "marble.make"].filter(costOffered)
         }
     },
     then({report, receipt, offered}) {
         offered == ["john.doe", "marble.full", "marble.money"]
-        report.includes(ORDERS.boxOpen)
+        // all of the other's two boxes are issued, as eight pieces, and billed
+        report.includes(ORDERS.boxOpen) && !report.includes(ORDERS.boxBilled)
         // two boxes at 5.00, not eight
         !report.includes("40.00")
         receipt.includes("1.25")

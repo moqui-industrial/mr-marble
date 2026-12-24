@@ -32,7 +32,7 @@ function exportAs(username, dataDocumentId) {
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
-        const result = ec.screen.makeTest().rootScreen(root).render("QuickViewReport/DocumentExport.json", {dataDocumentId}, null)
+        const result = ec.screen.makeTest().rootScreen(root).render("QuickViewReport/DocumentExport.json", {dataDocumentId}, "post")
         const errors = Array.from(result.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
         return {output: String(result.output || ""), errors}
     } finally {
