@@ -235,6 +235,11 @@ along with this software (see the LICENSE.md file). If not, see
             const voidedThere = paymentAccess?.gatewayActions?.voidedThere
             if (voidedThere) gatewayNotes.push(l10n.localize('The gateway voided this payment and no refund here says so') +
                 ': ' + l10n.formatCurrency(voidedThere.amount, voidedThere.amountUomId) + ' ' + (voidedThere.referenceNum ?? ''))
+            const takenThere = paymentAccess?.gatewayActions?.takenThere
+            if (takenThere) gatewayNotes.push(takenThere.amount == null
+                ? l10n.localize('The gateway took money and did not say how much; it is not recorded here, and Accounting settles it')
+                : l10n.localize('The gateway took another amount than it was asked for; it is not recorded here, and Accounting settles it') +
+                    ': ' + l10n.formatCurrency(takenThere.amount, takenThere.amountUomId) + ' ' + (takenThere.referenceNum ?? ''))
             if (gatewayOpen) gatewayNotes.unshift(gatewayOpen.held
                 ? l10n.localize('The gateway has not decided the last operation of this payment yet.')
                 : gatewayOpen.authorized
