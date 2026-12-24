@@ -247,6 +247,7 @@ leaves a line that only payroll's payment or entry matches for a reader of payro
 Marble user is held to their organizations as a user of MR BOSS is, also by the filters Mantle adds later. What a Marble user
 notices: Find Facility and the facility choices leave out the facilities of another internal organization; those of suppliers,
 customers and other third parties stay. With an organization chosen, lists of facilities and stock are that organization's.
+A user's own party, contact books, message labels and followed records are found by the same filters.
 
 On a database made before, load Mantle's filters (mr-mantle `docs/Upgrading.md`, Organization filters) and then
 `ZmeMarbleErpSetupGroupsData.xml`, as above. The set's rows of before stay in such a database and go on counting in place of
