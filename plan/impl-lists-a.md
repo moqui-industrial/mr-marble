@@ -179,8 +179,8 @@ Not changed: Find Promotion (an editable multi-row list), Catalog Search, and th
   phase 3.
 - Delivered not billed is found in the database: `entity/MarbleOrderViews.xml` `marble.order.OrderItemDeliveryBilling`,
   a line with its part and the issued, received and billed quantities, each a sub-select sum (as Mantle's
-  `OrderItemShipBillSummary`), so a condition on the line compares them; the orders found are the list's `orderId in`
-  condition, the newest 5000 by entry date when there are more, with a warning on the page saying so. It was every order part after approval read into the script, with three IN lists of their ids.
+  `OrderItemShipBillSummary`), so a condition on the line compares them; the order parts found are the list's
+  condition (`orderPartSeqId` with `orderId in`), the newest 5000 by entry date when there are more, with a warning on the page saying so. It was every order part after approval read into the script, with three IN lists of their ids.
 - The queue counts are kept for the user (and active organization) for 60 seconds, so paging, sorting and filtering
   the list do not count again, and each list's selection action forgets them. So a count may be up to 60 seconds old
   after a change made elsewhere (Order Detail, Edit Return, Edit Request, another user, a job); clicking a queue always
@@ -208,7 +208,7 @@ Not changed: Find Promotion (an editable multi-row list), Catalog Search, and th
 
 ## Left
 
-- The two billing queues of Find Order have no count, and list the newest 5000 orders with a warning past that; the
+- The two billing queues of Find Order list the newest 5000 order parts with a warning past that (counted since tier B); the
   view's query is to be measured on a large database.
 - Hold with a reason, Release and the purpose-bound sales and purchase verbs are phase 3 (§6.2, §6.3); the selection's
   transitions name their services in one table each, so that change is a line an action.

@@ -35,12 +35,21 @@ const status = (orderId, orderPartSeqId = "01") =>
 const TWO = "SPEC_FOQ_TWO"
 // and one whose first part is shipped and not billed, the second not shipped
 const HALF = "SPEC_FOQ_HALF"
+// delivered and not billed, between two others: no sale of ours, so neither listed nor counted
+const OTHERS = "SPEC_FOQ_OTHERS"
 
 // An order of one part and one line: a sale from the seller to the customer, or a purchase from the supplier
 function order(
     orderId,
     statusId,
-    {purchase = false, otherPartyOrderId = null, estimatedDeliveryDate = null, channel = null, line = {}} = {}
+    {
+        purchase = false,
+        vendorPartyId = purchase ? SUPPLIER : SELLER,
+        otherPartyOrderId = null,
+        estimatedDeliveryDate = null,
+        channel = null,
+        line = {}
+    } = {}
 ) {
     make("mantle.order.OrderHeader", {
         orderId,
@@ -56,7 +65,7 @@ function order(
         statusId,
         otherPartyOrderId,
         estimatedDeliveryDate,
-        vendorPartyId: purchase ? SUPPLIER : SELLER,
+        vendorPartyId,
         customerPartyId: purchase ? SELLER : CUSTOMER,
         partTotal: 10
     })
@@ -163,6 +172,15 @@ spec({
             assetIssuanceId: HALF,
             assetId: asset.assetId,
             orderId: HALF,
+            orderItemSeqId: "01",
+            quantity: 2,
+            issuedDate: ec.user.nowTimestamp
+        })
+        order(OTHERS, "OrderCompleted", {vendorPartyId: SUPPLIER})
+        make("mantle.product.issuance.AssetIssuance", {
+            assetIssuanceId: OTHERS,
+            assetId: asset.assetId,
+            orderId: OTHERS,
             orderItemSeqId: "01",
             quantity: 2,
             issuedDate: ec.user.nowTimestamp
