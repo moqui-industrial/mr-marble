@@ -235,6 +235,11 @@ along with this software (see the LICENSE.md file). If not, see
             const voidedThere = paymentAccess?.gatewayActions?.voidedThere
             if (voidedThere) gatewayNotes.push(l10n.localize('The gateway voided this payment and no refund here says so') +
                 ': ' + l10n.formatCurrency(voidedThere.amount, voidedThere.amountUomId) + ' ' + (voidedThere.referenceNum ?? ''))
+            const takenThere = paymentAccess?.gatewayActions?.takenThere
+            if (takenThere) gatewayNotes.push(takenThere.amount == null
+                ? l10n.localize('The gateway took money and did not say how much; it is not recorded here, and Accounting settles it')
+                : l10n.localize('The gateway took another amount than it was asked for; it is not recorded here, and Accounting settles it') +
+                    ': ' + l10n.formatCurrency(takenThere.amount, takenThere.amountUomId) + ' ' + (takenThere.referenceNum ?? ''))
             if (gatewayOpen) gatewayNotes.unshift(gatewayOpen.held
                 ? l10n.localize('The gateway has not decided the last operation of this payment yet.')
                 : gatewayOpen.authorized
@@ -476,13 +481,16 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Authorize"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-                <container-dialog id="GatewayCaptureDialog" button-text="Gateway Capture" condition="payment.statusId == 'PmntAuthorized'">
+                <container-dialog id="GatewayCaptureDialog" button-text="Gateway Capture"
+                        condition="payment.statusId == 'PmntAuthorized' || paymentAccess?.gatewayActions?.takenThere">
                     <!-- hemp: mr-marble:outline/PaymentRecord#e9f7i -->
+                    <!-- of one the gateway took money of already, the amount it took: that is recorded, and nothing sent -->
                     <form-single name="GatewayCaptureForm" map="payment" transition="gatewayCapture">
                         <field name="paymentId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId" from="payment.organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="direction" from="payment.direction"><default-field><hidden/></default-field></field>
-                        <field name="amount"><default-field><text-line size="10"/></default-field></field>
+                        <field name="amount" from="paymentAccess?.gatewayActions?.takenThere
+                                ? paymentAccess.gatewayActions.takenThere.amount : payment.amount"><default-field><text-line size="10"/></default-field></field>
                         <field name="submitButton"><default-field title="Capture"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>

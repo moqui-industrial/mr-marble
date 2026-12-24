@@ -290,6 +290,30 @@ feature("the task form, the status button, the board and the selected rows refus
     }
 })
 
+feature("Edit Task shows the day of a due date alone, and a save of the same day keeps its time, as where the date is read only", {
+    when() {
+        const {workEffortId} = make("mantle.work.effort.WorkEffort", {
+            workEffortTypeEnumId: "WetTask",
+            workEffortName: "Wp spec due",
+            rootWorkEffortId: PROJECT,
+            statusId: "WeInPlanning",
+            ownerPartyId: ORG,
+            estimatedCompletionDate: asUser(WORK, () => ec.l10n.parseTimestamp("2026-06-01 17:30", "yyyy-MM-dd HH:mm"))
+        })
+        const saved = ["2026-06-01", "2026-06-02", ""].map(estimatedCompletionDate => {
+            const {errors} = asUser(WORK, () =>
+                act("apps/marble/Task/EditTask/updateTask", {workEffortId, workEffortName: "Wp spec due", estimatedCompletionDate})
+            )
+            const due = one("mantle.work.effort.WorkEffort", "workEffortId", workEffortId).estimatedCompletionDate
+            return errors || (due ? asUser(WORK, () => ec.l10n.format(due, "yyyy-MM-dd HH:mm")) : "none")
+        })
+        return {saved}
+    },
+    then({saved}) {
+        saved == ["2026-06-01 17:30", "2026-06-02 00:00", "none"]
+    }
+})
+
 feature("Edit Party's Projects offers and changes only the projects the user manages", {
     when() {
         const SETUP = "SPEC_WP_SETUP"
