@@ -21,21 +21,21 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- a party is put on a project, or its role there changed, by one who manages the project, as the project's own people are
         (Project/EditUsers: get#ProjectAccess need manage, which answers a project the user does not see as not available) -->
-    <transition name="addUserAssign">
+    <transition name="addUserAssign" method="post">
         <actions><script><![CDATA[
             ec.service.sync().name('mantle.work.ProjectServices.get#ProjectAccess').parameters({workEffortId, need: 'manage'}).call()
             if (!ec.message.hasError()) ec.service.sync().name('mantle.work.WorkEffortServices.add#WorkEffortParty').parameters(context).call()
         ]]></script></actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="updateUserAssign">
+    <transition name="updateUserAssign" method="post">
         <actions><script><![CDATA[
             ec.service.sync().name('mantle.work.ProjectServices.get#ProjectAccess').parameters({workEffortId, need: 'manage'}).call()
             if (!ec.message.hasError()) ec.service.sync().name('mantle.work.WorkEffortServices.update#WorkEffortParty').parameters(context).call()
         ]]></script></actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="editProject"><default-response url="../../Project/EditProject"/></transition>
+    <transition name="editProject" method="get"><default-response url="../../Project/EditProject"/></transition>
 
     <actions>
         <set field="workScreens" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js')"/>
