@@ -73,6 +73,8 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="facilityTypeEnumId" value="FcTpWarehouse"/><order-by field-name="facilityName"/></entity-find>
 
         <set field="receiveValue" from="{operationKey:'adhoc-' + ec.user.randomString(24), ownerPartyId:activeOrgId}"/>
+        <!-- what stock cost is for who reads product costs: no column, search or order by it for another -->
+        <set field="costShown" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').productCosts()"/>
     </actions>
     <widgets>
         <!-- one line: the stock dialogs and the other asset screens (MR-Upgrade §5.3) -->
@@ -178,7 +180,7 @@ along with this software (see the LICENSE.md file). If not, see
         <form-list name="AssetSummary" list="assetList" skip-form="true" header-dialog="true" saved-finds="true"
                 select-columns="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true" row-open-field="assetsLink">
             <entity-find entity-name="mantle.product.asset.AssetSummaryView" list="assetList" use-clone="true">
-                <search-form-inputs default-order-by="productName,facilityId,lotId" skip-fields="assetTypeEnumId" require-parameters="true"/>
+                <search-form-inputs default-order-by="productName,facilityId,lotId" skip-fields="assetTypeEnumId${costShown ? '' : ',acquireCost'}" require-parameters="true"/>
                 <econdition field-name="assetTypeEnumId" ignore-if-empty="true"/>
                 <having-econditions combine="or">
                     <econdition field-name="quantityOnHandTotal" operator="not-equals" from="0.0" ignore="showZeroQuantity == 'true'"/>
@@ -237,7 +239,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <dynamic-options transition="searchPartyList" server-search="true" min-length="2"/></drop-down></header-field>
                 <default-field><display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field>
             </field>
-            <field name="acquireCost"><header-field><range-find size="5"/></header-field>
+            <field name="acquireCost" hide="!costShown"><header-field><range-find size="5"/></header-field>
                 <default-field><display/></default-field></field>
 
             <field name="facilityId">

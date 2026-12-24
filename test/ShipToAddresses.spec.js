@@ -258,7 +258,7 @@ feature("Order Detail's address dialog sets the part's ship-to, and Shipment Det
 })
 
 // the party screens' other contact transitions (Mantle's create#ContactMechOther, store#, delete#PartyContactMech) still
-// work for the group whose party it is (one of the organization's own: a shared party is a contact admin's), and Mantle
+// work for the group whose party it is (one of the organization's own, or a shared customer or supplier), and Mantle
 // refuses another group's
 feature("the party screens' contact transitions work for the group whose party it is", {
     when() {

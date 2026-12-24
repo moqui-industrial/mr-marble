@@ -23,12 +23,16 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <if condition="shipmentId &amp;&amp; shipmentPackageSeqId"><then>
                 <if condition="!weightFormat"><set field="weightFormat" from="'#,##0.0##'"/></if>
-                <service-call name="mantle.shipment.ShipmentServices.get#ShipmentPackageWeight" in-map="context" out-map="weightOut" ignore-error="true"/>
+                <service-call name="mantle.shipment.ShipmentServices.get#ShipmentPackageWeight" in-map="context" out-map="weightOut"
+                        optional="true" failure-field="weightFailure"/>
                 <if condition="weightOut?.weight"><then>
                     <script>ec.web.sendTextResponse(ec.l10n.format(weightOut.weight, weightFormat))</script>
-                </then><else>
+                </then><else-if condition="!weightFailure">
+                    <!-- no weight to calculate: the one entered on the package -->
                     <entity-find-one entity-name="mantle.shipment.ShipmentPackage" value-field="shipmentPackage"/>
-                    <script>ec.web.sendTextResponse(ec.l10n.format(shipmentPackage.weight, weightFormat))</script>
+                    <script>ec.web.sendTextResponse(shipmentPackage?.weight == null ? '' : ec.l10n.format(shipmentPackage.weight, weightFormat))</script>
+                </else-if><else>
+                    <script>ec.web.sendTextResponse('')</script>
                 </else></if>
             </then><else>
                 <script>ec.web.sendTextResponse('')</script>
