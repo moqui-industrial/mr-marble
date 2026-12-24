@@ -373,7 +373,7 @@ feature("Edit Product generates an identifier by the policy, removes it and a un
         after == null && dimensionAfter == null
         ownDepth == "" && String(ownDepthRow?.value) == "14.75" && ownDepthRow?.uomId == "LEN_cm"
         depthUpdated == "" && depthUpdatedRows.length == 1 && String(depthUpdatedRows[0].value) == "15.5"
-        otherDimension.includes("not available") && otherDimensionRows == 0
+        otherDimension.includes("Product not found") && otherDimensionRows == 0
     }
 })
 

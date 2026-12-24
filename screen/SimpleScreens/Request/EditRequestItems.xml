@@ -19,9 +19,11 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="requestId" required="true"/>
 
     <!-- the lines of an organization's purchase request are Purchasing's: its requester's or a buyer's, fixed once approved but
-        for a line's supplier (Mantle's store# and delete#PurchaseRequestItem); another request's are written as they are -->
+        for a line's supplier (Mantle's store# and delete#PurchaseRequestItem); another request's are written as they are. A change
+        is of the fields it gives (an empty one is cleared) -->
     <transition name="addRequestItem"><actions>
             <set field="purchase" from="ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js').governs(requestId)"/>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js').requirePersonQuantity({quantity, maximumAmount})</script>
             <service-call name="${purchase ? 'mantle.request.RequestServices.store#PurchaseRequestItem' : 'create#mantle.request.RequestItem'}"
                     in-map="{requestId:requestId, requiredByDate:requiredByDate, productId:productId, quantity:quantity,
                         maximumAmount:maximumAmount, description:description, supplierPartyId:supplierPartyId}"/>
@@ -29,9 +31,10 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="updateRequestItem"><actions>
             <set field="purchase" from="ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js').governs(requestId)"/>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js').requirePersonQuantity({quantity, maximumAmount})</script>
             <service-call name="${purchase ? 'mantle.request.RequestServices.store#PurchaseRequestItem' : 'update#mantle.request.RequestItem'}"
-                    in-map="{requestId:requestId, requestItemSeqId:requestItemSeqId, requiredByDate:requiredByDate, productId:productId,
-                        quantity:quantity, maximumAmount:maximumAmount, description:description, supplierPartyId:supplierPartyId}"/>
+                    in-map="Object.fromEntries(Object.entries({requestId, requestItemSeqId, requiredByDate, productId, quantity, maximumAmount,
+                        description, supplierPartyId}).filter((entry) =&gt; entry[1] != null))"/>
         </actions>
         <default-response url="."/></transition>
     <transition name="deleteRequestItem"><actions>
