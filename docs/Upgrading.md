@@ -250,3 +250,8 @@ Mantle's older order, shipment, invoice and payment services ask the caller's pe
   Full groups have, and Make the last.
 - Payment and Shipping Gateway pages start and name a gateway with `ADMIN_CONNECTION_MANAGE`, which no Marble group has; `ADMIN`
   does. Everyone else reads them.
+
+## Changing one's own password (Dec 23, 2026)
+
+Nothing to load. My Account's Change Password offers "Also end my keys, app passwords, connected AI clients and mesh
+radios" ticked: whoever wants to keep them unticks it.
