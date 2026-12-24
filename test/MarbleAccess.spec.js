@@ -214,6 +214,8 @@ const LEFT_OUT = [
     "REST_SCHEMA",
     "REPORT_SAVE_LOCATION",
     "ORG_CONSTITUTION_EDIT",
+    // the custom fields every app shares; an app's own are its settings administrator's
+    "CUSTOM_FIELD_ADMIN",
     "EDI_ADMIN",
     // making pictures and videos with the server's GPU or a paid model, which a site grants to whom it wants
     "ImageGenerate",

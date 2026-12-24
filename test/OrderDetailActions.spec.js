@@ -125,18 +125,43 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
         const held = one("mantle.order.OrderHeader", {orderId: ORDER}).statusId
         // a note of the user's, so the render has its Edit Note and Delete Note
         post(base + "createNote", {orderId: ORDER, noteText: "ODASPEC note"})
-        // the record's html render while held: band, keys, the open hold, the lines' price source, the entry row (not while placed)
-        const render = ec.screen
-            .makeTest()
-            .rootScreen(webroot)
-            .renderMode("html")
-            .render("apps/marble/Order/OrderDetail", {orderId: ORDER}, null)
-        const page = {
-            status: render.status,
-            errors: Array.from(render.errorMessages || []).join(" | "),
-            output: String(render.output || "")
+        // the Audit dialog has the changes of the custom fields the user sees: specOdaShut is for the members of no group, and for
+        // whoever administers custom fields, which the user does not while the page renders
+        sys(() => {
+            for (const [fieldKey, limitToGroups] of [["specOdaOpen", "N"], ["specOdaShut", "Y"]]) {
+                ec.entity.makeValue("moqui.entity.CustomField").setAll({customFieldId: "SPEC_" + fieldKey, entityName: "mantle.order.OrderHeader", fieldKey,
+                    label: fieldKey, fieldTypeEnumId: "CftText", limitToGroups}).create()
+            }
+            ec.entity.find("mantle.order.OrderHeader").condition("orderId", ORDER).one()
+                .set("customFields", {specOdaOpen: "ODASPEC for all", specOdaShut: "ODASPEC for few"}).update()
+        })
+        const administers = sys(() =>
+            Array.from(ec.entity.find("moqui.security.UserGroupPermission").condition("userPermissionId", "CUSTOM_FIELD_ADMIN").list())
+        )
+        const signInAgain = () => {
+            logout()
+            login("john.doe")
         }
-        ec.message.clearAll()
+        let page
+        try {
+            sys(() => administers.forEach(row => row.delete()))
+            signInAgain()
+            // the record's html render while held: band, keys, the open hold, the lines' price source, the entry row (not while placed)
+            const render = ec.screen
+                .makeTest()
+                .rootScreen(webroot)
+                .renderMode("html")
+                .render("apps/marble/Order/OrderDetail", {orderId: ORDER}, null)
+            page = {
+                status: render.status,
+                errors: Array.from(render.errorMessages || []).join(" | "),
+                output: String(render.output || "")
+            }
+        } finally {
+            ec.message.clearAll()
+            sys(() => administers.forEach(row => ec.entity.makeValue("moqui.security.UserGroupPermission").setAll(row.getMap()).createOrUpdate()))
+            signInAgain()
+        }
         // the communicationEventId input of the Delete Note link's form
         const deleteForm = (/<form\b[^>]*action="[^"]*\/deleteNote"[^>]*>([\s\S]*?)<\/form>/.exec(page.output) || [])[1] || ""
         const noteInput = (/<input\b[^>]*name="communicationEventId"[^>]*>/.exec(deleteForm) || [])[0] || ""
@@ -193,6 +218,7 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
         page.status == 200 && page.errors == "" && !/Error rendering|Exception in render/.test(page.output)
         page.output.includes("SO " + ORDER + " · ")
         page.output.includes("Holds (1)") && page.output.includes("ODASPEC customer asked to wait")
+        page.output.includes("ODASPEC for all") && !page.output.includes("ODASPEC for few")
         page.output.includes('accesskey="p"') &&
             page.output.includes('id="HoldOrderDialog-button"') &&
             page.output.includes('id="ReleaseHoldDialog-button"')

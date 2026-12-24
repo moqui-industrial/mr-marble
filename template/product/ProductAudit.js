@@ -16,6 +16,8 @@ const logsOf = (changedEntityName, ids) =>
                   .condition("changedEntityName", changedEntityName)
                   .condition("pkPrimaryValue", "in", ids)
                   .condition("changedFieldName", "not-equals", "changeReason")
+                  // not the changes of a custom field the user does not see
+                  .condition(ec.entity.customFieldAuditCondition(changedEntityName))
                   .orderBy("-changedDate")
                   .limit(LIMIT * 2)
                   .list()
