@@ -35,7 +35,8 @@ write is the user's to approve.
      parameters carry the `changeRequestId`; the Changes box lists it.
    - The proposer may not approve their own proposal. Tell the user who must: another user with the order change
      approval opens the order with `&changeRequestId=<id>`, `do Propose change` and `do Approve change` (or Refuse with a
-     reason).
+     reason). A change that meets one of the seller's approval rules for sales orders (a discount, a price floor, a free
+     line, a total) is decided by who that rule names; a refusal of `do Approve change` says so.
    - Once approved, `do Propose change` on the proposal shows its lines before and after, with reserved, picked,
      shipped and billed, and any conflict that would refuse it; `do Apply change` applies it at the order's revision.
      Withdraw (with a reason) drops a proposal not yet applied.
