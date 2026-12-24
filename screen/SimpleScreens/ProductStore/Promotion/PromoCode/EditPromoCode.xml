@@ -20,18 +20,18 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="storePromotionId" required="true"/>
     <parameter name="promoCodeId" required="true"/>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml" />
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="updatePromoCode">
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="updatePromoCode" method="post">
         <!-- through Mantle's service, which keeps a code's text unique within its store's organization (SEC-BAP-108) -->
         <service-call name="mantle.product.StorePromotionServices.store#PromoCode"/>
         <default-response url="."/>
     </transition>
     <!-- a customer the code is limited to, through Mantle (an enabled party, not another user's private contact) -->
-    <transition name="createPromoCodeParty">
+    <transition name="createPromoCodeParty" method="post">
         <service-call name="mantle.product.StorePromotionServices.store#PromoCodeParty" in-map="{promoCodeId:promoCodeId, partyId:partyId}"/>
         <default-response url="."/>
     </transition>
-    <transition name="deletePromoCodeParty">
+    <transition name="deletePromoCodeParty" method="post">
         <service-call name="mantle.product.StorePromotionServices.store#PromoCodeParty" in-map="{promoCodeId:promoCodeId, partyId:partyId, remove:true}"/>
         <default-response url="."/>
     </transition>

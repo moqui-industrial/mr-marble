@@ -18,12 +18,12 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="productStoreId" required="true"/>
 
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
     <!-- Store staff through Mantle's store#StoreParty (a person who works for the store's organization; a current staff row
         limits that person to their stores); Mantle writes no other role's row, so a customer's or another role's row is
         written directly, after Mantle's check that the user edits the store (COMMERCE_STORE_EDIT, its organization) -->
-    <transition name="createProductStoreParty">
+    <transition name="createProductStoreParty" method="post">
         <actions><if condition="roleTypeId == 'StoreStaff'"><then>
             <service-call name="mantle.product.StoreAdminServices.store#StoreParty"
                     in-map="{productStoreId:productStoreId, partyId:partyId, roleTypeId:roleTypeId, fromDate:fromDate, thruDate:thruDate}"/>
@@ -34,7 +34,7 @@ along with this software (see the LICENSE.md file). If not, see
                         thruDate:thruDate, sequenceNum:sequenceNum}"/>
         </else></if></actions>
         <default-response url="."/></transition>
-    <transition name="updateProductStoreParty">
+    <transition name="updateProductStoreParty" method="post">
         <actions>
             <script>if (!productStorePartyId) throw new Error("RECORD_UNAVAILABLE: Select the store assignment")</script>
             <if condition="roleTypeId == 'StoreStaff'"><then>
@@ -45,7 +45,7 @@ along with this software (see the LICENSE.md file). If not, see
                 .changeParty(context, false)</script>
         </else></if></actions>
         <default-response url="."/></transition>
-    <transition name="endProductStoreParty">
+    <transition name="endProductStoreParty" method="post">
         <actions>
             <script>if (!productStorePartyId) throw new Error("RECORD_UNAVAILABLE: Select the store assignment")</script>
             <if condition="roleTypeId == 'StoreStaff'"><then>

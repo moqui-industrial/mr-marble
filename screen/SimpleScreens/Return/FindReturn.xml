@@ -16,15 +16,15 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" default-menu-title="Returns">
 
-    <transition name="editReturn"><default-response url="../EditReturn"/></transition>
-    <transition name="newReturn"><default-response url="../NewReturn"/></transition>
+    <transition name="editReturn" method="get"><default-response url="../EditReturn"/></transition>
+    <transition name="newReturn" method="get"><default-response url="../NewReturn"/></transition>
     <!-- a new return is its side's to make (Mantle's create#Return, ReturnHeaders.js requirePersonWrite) -->
-    <transition name="createReturn"><service-call name="mantle.order.ReturnServices.create#Return"/>
+    <transition name="createReturn" method="post"><service-call name="mantle.order.ReturnServices.create#Return"/>
         <default-response url="../EditReturn"/></transition>
 
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="orderDetail" method="get"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
@@ -33,7 +33,7 @@ along with this software (see the LICENSE.md file). If not, see
         the action starts from is refused here. The services are Edit Return's: Mantle's return policy services for a customer
         return, authorize#SupplierReturn for a supplier return's approval. The find is kept (keep). -->
     <!-- hemp: mr-marble:outline/FindReturns#elfym -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedReturnIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
@@ -64,7 +64,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
 
-    <transition name="getWhFacilitiesByVendor">
+    <transition name="getWhFacilitiesByVendor" method="get" read-only="true">
         <service-call name="mantle.facility.FacilityServices.get#FacilitiesByOwner"
                 in-map="{ownerPartyId:vendorPartyId, facilityTypeEnumId:'FcTpWarehouse'}" web-send-json-response="resultList"/>
         <default-response type="none"/>

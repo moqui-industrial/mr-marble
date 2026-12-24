@@ -27,7 +27,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- each step answers with the order and this dialog open again on the proposal -->
     <!-- hemp: mr-marble:outline/OrderChange#e430l -->
-    <transition name="saveChange"><actions>
+    <transition name="saveChange" method="post"><actions>
         <set field="changeAction" from="({OckPrice: 'OclPrice', OckQuantity: 'OclQuantity', OckShipDate: 'OclShipDate', OckCancel: 'OclCancel'})[orderChangeKindEnumId]"/>
         <if condition="!changeAction"><message error="true">Choose what changes</message></if>
         <service-call name="mantle.order.OrderChangeServices.save#OrderChange" out-map="saved"
@@ -41,7 +41,7 @@ along with this software (see the LICENSE.md file). If not, see
             <parameter name="_openDialog" value="ProposeChangeDialog"/></default-response>
         <error-response url=".."><parameter name="orderId"/><parameter name="_openDialog" value="ProposeChangeDialog"/></error-response>
     </transition>
-    <transition name="decideChange">
+    <transition name="decideChange" method="post">
         <service-call name="mantle.order.OrderChangeServices.decide#OrderChange"
                 in-map="{requestId:changeRequestId, sourceRevision:sourceRevision, decision:decision, reason:reason, operationKey:operationKey}"/>
         <default-response url=".."><parameter name="orderId"/><parameter name="changeRequestId"/>
@@ -49,7 +49,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url=".."><parameter name="orderId"/><parameter name="changeRequestId"/>
             <parameter name="_openDialog" value="ProposeChangeDialog"/></error-response>
     </transition>
-    <transition name="applyChange">
+    <transition name="applyChange" method="post">
         <service-call name="mantle.order.OrderChangeServices.apply#OrderChange"
                 in-map="{requestId:changeRequestId, sourceRevision:sourceRevision, expectedOrderRevision:expectedOrderRevision,
                     previewVersion:previewVersion, confirmed:'Y', operationKey:operationKey}"/>
@@ -57,7 +57,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url=".."><parameter name="orderId"/><parameter name="changeRequestId"/>
             <parameter name="_openDialog" value="ProposeChangeDialog"/></error-response>
     </transition>
-    <transition name="withdrawChange">
+    <transition name="withdrawChange" method="post">
         <service-call name="mantle.order.OrderChangeServices.withdraw#OrderChange" in-map="{requestId:changeRequestId, reason:reason}"/>
         <default-response url=".."><parameter name="orderId"/></default-response>
         <error-response url=".."><parameter name="orderId"/><parameter name="changeRequestId"/>

@@ -31,10 +31,10 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- Settle's preview of a credit without receipt (the dialog opens again on it) -->
     <parameter name="settleReceiptless"/>
 
-    <transition name="updateReturn"><service-call name="mantle.order.ReturnServices.update#ReturnHeader" in-map="context"/>
+    <transition name="updateReturn" method="post"><service-call name="mantle.order.ReturnServices.update#ReturnHeader" in-map="context"/>
         <default-response url="."/></transition>
     <!-- the status bar's move: a customer return is requested through submit#CustomerReturn, which evaluates its policy -->
-    <transition name="changeReturnStatus"><actions>
+    <transition name="changeReturnStatus" method="post"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="statusReturnHeader"/>
         <if condition="statusId != 'ReturnRequested'"><return error="true" message="Return ${returnId}: choose Authorize or Cancel"/></if>
         <if condition="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(statusReturnHeader)"><then>
@@ -47,7 +47,7 @@ along with this software (see the LICENSE.md file). If not, see
         </else></if>
     </actions><default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/ReturnRecord#e4h9n -->
-    <transition name="authorizeReturn"><actions>
+    <transition name="authorizeReturn" method="post"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="authorizeReturnHeader"/>
         <if condition="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(authorizeReturnHeader)"><then>
             <service-call name="mantle.order.ReturnPolicyServices.authorize#Return" out-map="authorized"
@@ -63,13 +63,13 @@ along with this software (see the LICENSE.md file). If not, see
         </else></if>
     </actions><default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/ReturnRecord#e1zv9 -->
-    <transition name="decideException">
+    <transition name="decideException" method="post">
         <service-call name="mantle.order.ReturnPolicyServices.decide#ReturnException"
                 in-map="{returnId:returnId, sourceRevision:sourceRevision, decision:decision, reason:reason || null}"/>
         <default-response url="."/></transition>
     <!-- a return is cancelled by a user of its side (as the screen's sideActor reads it; Mantle checks again): a customer
         return's through cancel#CustomerReturn, a supplier return's through cancel#Return -->
-    <transition name="cancelReturn"><actions>
+    <transition name="cancelReturn" method="post"><actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="cancelReturnHeader"/>
         <set field="cancelCustomerReturn" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').customerReturn(cancelReturnHeader)"/>
         <if condition="!(cancelCustomerReturn ? (ec.user.hasPermission('RETURN_AUTHORIZE') || ec.user.hasPermission('SUPPORT_CASE_EDIT'))
@@ -82,10 +82,10 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="mantle.order.ReturnServices.cancel#Return" in-map="{returnId:returnId}"/>
         </else></if>
     </actions><default-response url="."/></transition>
-    <transition name="closeRemainder">
+    <transition name="closeRemainder" method="post">
         <service-call name="mantle.order.ReturnPolicyServices.close#ReturnRemainder" in-map="{returnId:returnId, reason:reason}"/>
         <default-response url="."/></transition>
-    <transition name="sendRma"><actions>
+    <transition name="sendRma" method="post"><actions>
         <service-call name="mantle.order.ReturnPolicyServices.send#ReturnAuthorization" out-map="sent"
                 in-map="{returnId:returnId, toAddress:toAddress, emailAccountId:emailAccountId || null, note:note || null,
                     operationKey:ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
@@ -95,7 +95,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the return label of the whole return (Mantle's request#ReturnLabel: one package on the return's open shipment, its label
         bought through the shipping gateway, recorded before it is sent so a timeout buys no second one; SHIPMENT_SHIP or
         RETURN_AUTHORIZE, an approved customer return of the user's organizations) -->
-    <transition name="requestReturnLabel" begin-transaction="false"><actions>
+    <transition name="requestReturnLabel" method="post" begin-transaction="false"><actions>
         <service-call name="mantle.shipment.WarehouseTaskServices.request#ReturnLabel" out-map="labeled"
                 in-map="{returnId:returnId, weight:weight || null, weightUomId:weight ? (weightUomId || null) : null,
                     operationKey:ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
@@ -108,12 +108,12 @@ along with this software (see the LICENSE.md file). If not, see
     </actions><default-response url="."/><error-response url="."/></transition>
     <!-- the RMA as the customer reads it (Mantle's print; html, printed from the browser) -->
     <!-- hemp: mr-marble:outline/ReturnRecord#ea6ho -->
-    <transition name="printRma" read-only="true"><actions>
+    <transition name="printRma" method="get" read-only="true"><actions>
         <service-call name="mantle.order.ReturnPolicyServices.get#ReturnAuthorizationPrint" in-map="{returnId:returnId}" out-map="rma"/>
         <script>ec.web.sendTextResponse(rma.printHtml, "text/html", null)</script>
     </actions><default-response type="none"/></transition>
     <!-- hemp: mr-marble:outline/ReturnRecord#eohup -->
-    <transition name="settleReturn"><actions>
+    <transition name="settleReturn" method="post"><actions>
         <service-call name="mantle.order.ReturnServices.settle#Return" out-map="settled"
                 in-map="{returnId:returnId, previewVersion:previewVersion, receiptless:receiptless == 'true', reason:reason || null,
                     operationKey:ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
@@ -131,14 +131,14 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="createReturnShipment" location="component://mr-marble/screen/SimpleScreens/Return/EditReturnItems.xml"/>
     <transition-include name="salesOrderDetail" location="component://mr-marble/screen/SimpleScreens/Return/EditReturnItems.xml"/>
 
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
-    <transition name="editFinancialAccount"><default-response url="//${appRoot}/Accounting/FinancialAccount/EditFinancialAccount"/></transition>
-    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
-    <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
-    <transition name="editPayment"><default-response url="//${appRoot}/Accounting/Payment/EditPayment"/></transition>
-    <transition name="editInvoice"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
+    <transition name="editFinancialAccount" method="get"><default-response url="//${appRoot}/Accounting/FinancialAccount/EditFinancialAccount"/></transition>
+    <transition name="orderDetail" method="get"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="editPayment" method="get"><default-response url="//${appRoot}/Accounting/Payment/EditPayment"/></transition>
+    <transition name="editInvoice" method="get"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
 
     <actions>
         <!-- in a list's Peek pane (peek=true) the record renders without its side boxes -->

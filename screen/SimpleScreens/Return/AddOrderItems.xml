@@ -25,13 +25,13 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="lookBackDays"/>
 
     <!-- the service is chosen on the server (ReturnRecord.js addLineCall) -->
-    <transition name="addOrderItemToReturn"><actions>
+    <transition name="addOrderItemToReturn" method="post"><actions>
         <set field="addCall" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').addLineCall(context)"/>
         <if condition="addCall.refused"><return error="true" message="${addCall.refused}"/></if>
         <service-call name="${addCall.service}" in-map="addCall.parameters"/>
     </actions><default-response url="../EditReturn"/></transition>
 
-    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition name="orderDetail" method="get"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
 
     <actions>
         <entity-find-one entity-name="mantle.order.return.ReturnHeader" value-field="returnHeader"/>
