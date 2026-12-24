@@ -33,12 +33,14 @@ write is the user's to approve.
    - `do Propose change`, then `set` Change (the kind: price of a line, more of a line, ship date, or cancel the open
      remainder), Line, and the new value (New price, Quantity or Ship date), and Reason; `do Propose`. The answer's
      parameters carry the `changeRequestId`; the Changes box lists it.
-   - The proposer may not approve their own proposal. Tell the user who must: another user with the order change
+   - The proposer may not approve their own proposal, unless the organization or the rule it meets allows it. Tell the user who must: another user with the order change
      approval opens the order with `&changeRequestId=<id>`, `do Propose change` and `do Approve change` (or Refuse with a
      reason). A change that meets one of the seller's approval rules for sales orders (a discount, a price floor, a free
      line, a total) is decided by who that rule names; a refusal of `do Approve change` says so.
    - Once approved, `do Propose change` on the proposal shows its lines before and after, with reserved, picked,
-     shipped and billed, and any conflict that would refuse it; `do Apply change` applies it at the order's revision.
+     shipped and billed, and any conflict that would refuse it; `do Apply change` applies it at the order's revision. When
+     the shipping and tax then take the total over an approval rule, nothing changes and the answer names the total and who
+     approves it.
      Withdraw (with a reason) drops a proposal not yet applied.
 4. Stop and report: the order id, what changed (line, before and after), the new total, or the proposal's id and the
    step it waits on.
