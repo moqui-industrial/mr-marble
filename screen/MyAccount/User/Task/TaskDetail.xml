@@ -31,36 +31,36 @@ along with this software (see the LICENSE.md file). If not, see
                 .disableAuthz().call()?.hidden"><script>throw new Error(`You are not a party to task ${workEffortId}`)</script></if>
     </always-actions>
 
-    <transition name="timeEntries"><default-response url="../../TimeEntries"/></transition>
+    <transition name="timeEntries" method="get"><default-response url="../../TimeEntries"/></transition>
 
     <!-- the task's writes through Mantle (D5, MR-Upgrade §6.1), which checks the user may change the task (get#TaskAccess):
         update#Task for its fields, set#TaskStatus along its flow, add#WorkEffortParty; the user's own timer (start#Timer,
         stop#Timer, one running for each person) -->
-    <transition name="updateTask"><service-call name="mantle.work.TaskServices.update#Task" in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId,
+    <transition name="updateTask" method="post"><service-call name="mantle.work.TaskServices.update#Task" in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId,
             workEffortName:workEffortName, priority:priority, purposeEnumId:purposeEnumId, resolutionEnumId:resolutionEnumId,
             estimatedCompletionDate:estimatedCompletionDate, estimatedWorkTime:estimatedWorkTime, remainingWorkTime:remainingWorkTime,
             description:description}).filter((entry) =&gt; entry[1] != null))"/><default-response url="."/><error-response url="."/></transition>
-    <transition name="setTaskStatus"><service-call name="mantle.work.TaskServices.set#TaskStatus"
+    <transition name="setTaskStatus" method="post"><service-call name="mantle.work.TaskServices.set#TaskStatus"
             in-map="{workEffortId:workEffortId, statusId:statusId}"/><default-response url="."/><error-response url="."/></transition>
-    <transition name="toggleTimer">
+    <transition name="toggleTimer" method="post">
         <actions><script><![CDATA[
             const timer = ec.service.sync().name('mantle.work.TimesheetServices.get#Timer').call()?.timer
             if (timer && timer.workEffortId === workEffortId) ec.service.sync().name('mantle.work.TimesheetServices.stop#Timer').parameters({timeEntryId: timer.timeEntryId}).call()
             else ec.service.sync().name('mantle.work.TimesheetServices.start#Timer').parameters({workEffortId}).call()
         ]]></script></actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="cloneWorkEffort"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"
+    <transition name="cloneWorkEffort" method="post"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"
             in-map="{baseWorkEffortId:workEffortId, clearDates:true, copyAssetAssign:true, copyParty:true}"/><default-response url="."/></transition>
 
-    <transition name="createNote"><service-call name="mantle.party.CommunicationServices.log#RecordNote"
+    <transition name="createNote" method="post"><service-call name="mantle.party.CommunicationServices.log#RecordNote"
             in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, body:noteText}"/><default-response url="."/></transition>
-    <transition name="updateNote"><service-call name="mantle.party.CommunicationServices.update#RecordNote"
+    <transition name="updateNote" method="post"><service-call name="mantle.party.CommunicationServices.update#RecordNote"
             in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, communicationEventId:communicationEventId, body:noteText}"/>
         <default-response url="."/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <!-- a party on a confidential issue's task is one of its Owners (check#TaskParty) -->
-    <transition name="addAssignment">
+    <transition name="addAssignment" method="post">
         <actions>
             <service-call name="mantle.smithy.SmithyIssueServices.check#TaskParty" in-map="{workEffortId:workEffortId, partyId:partyId}" disable-authz="true"/>
             <if condition="ec.message.hasError()"><return/></if>
@@ -77,7 +77,7 @@ along with this software (see the LICENSE.md file). If not, see
             </else></if>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateAssignment">
+    <transition name="updateAssignment" method="post">
         <actions>
             <if condition="!ec.resource.script('component://mr-marble/template/work/WorkScreens.js').requireUpdate(workEffortId)"><return/></if>
             <service-call name="mantle.work.WorkEffortServices.update#WorkEffortParty"

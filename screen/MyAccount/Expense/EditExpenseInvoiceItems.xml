@@ -35,7 +35,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the lines through Mantle's humanres.ExpenseServices.store#ExpenseInvoiceItem (MR-Upgrade §6.12 C): an expense claim's by
         store#ClaimItem (the claimant, a draft or returned claim, a receipt file on the line), a project expense invoice's expense
         lines while it is a draft; Mantle refuses the rest. A claim line's receipt is read through get#ClaimReceipt. -->
-    <transition name="createInvoiceItem">
+    <transition name="createInvoiceItem" method="post">
         <service-call name="mantle.humanres.ExpenseServices.store#ExpenseInvoiceItem" in-map="{invoiceId:invoiceId, itemTypeEnumId:itemTypeEnumId,
                 description:description, itemDate:itemDate || null, quantity:quantity || null, amount:amount, merchantName:merchantName || null,
                 receiptFile:receiptFile}"/>
@@ -43,7 +43,7 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <!-- the multi form's rows, or one item: each the form's fields of an expense line of the invoice pinned above; a line of another
         kind (the time Invoice Time bills) is read only and left out, as Mantle would refuse it (LINE_NOT_EXPENSE) -->
-    <transition name="updateInvoiceItem">
+    <transition name="updateInvoiceItem" method="post">
         <actions>
             <script><![CDATA[
                 const parameters = ec.web?.parameters || {}
@@ -70,15 +70,15 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="deleteInvoiceItem">
+    <transition name="deleteInvoiceItem" method="post">
         <service-call name="mantle.humanres.ExpenseServices.store#ExpenseInvoiceItem" in-map="{invoiceId:invoiceId, invoiceItemSeqId:invoiceItemSeqId, remove:true}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="attachReceipt">
+    <transition name="attachReceipt" method="post">
         <service-call name="mantle.humanres.ExpenseServices.store#ExpenseInvoiceItem" in-map="{invoiceId:invoiceId, invoiceItemSeqId:invoiceItemSeqId, receiptFile:receiptFile}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="downloadReceipt" read-only="true">
+    <transition name="downloadReceipt" method="get" read-only="true">
         <parameter name="invoiceContentId" required="true"/>
         <actions>
             <service-call name="mantle.humanres.ExpenseServices.get#ClaimReceipt" in-map="{invoiceId:invoiceId, invoiceContentId:invoiceContentId}" out-map="receipt"/>

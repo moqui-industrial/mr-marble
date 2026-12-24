@@ -20,7 +20,7 @@ along with this software (see the LICENSE.md file). If not, see
         pre-actions run only where the page is rendered from its root, and a partyId of the request is never taken -->
     <always-actions><set field="partyId" from="ec.user.userAccount?.partyId"/></always-actions>
 
-    <transition name="createTask">
+    <transition name="createTask" method="post">
         <!-- the form's fields, assigned to the user, never a posted project or parent (rootWorkEffortId, parentWorkEffortId)
             that would add a task to any project (SEC-RTE-81) -->
         <service-call name="mantle.work.TaskServices.create#SimpleTask" in-map="{workEffortName:workEffortName, priority:priority,
@@ -28,7 +28,7 @@ along with this software (see the LICENSE.md file). If not, see
                 description:description, assignToPartyId:ec.user.userAccount?.partyId}"/>
         <default-response url="../TaskDetail"/>
     </transition>
-    <transition name="taskDetail"><default-response url="../TaskDetail"/></transition>
+    <transition name="taskDetail" method="get"><default-response url="../TaskDetail"/></transition>
 
     <actions>
         <!-- a confidential issue's task is its repository's Owners' alone, whatever party row the user holds (mr-pass

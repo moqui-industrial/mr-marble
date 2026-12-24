@@ -27,7 +27,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- the selected rows, each on its own with its result: an approval waiting is decided, not read (as Mark all read leaves
         it), and a row that is not the user's, or is read already, is refused with that word -->
-    <transition name="markViewed">
+    <transition name="markViewed" method="post">
         <parameter name="selectedIds"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
@@ -49,22 +49,22 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script></actions>
         <default-response url="." parameter-map="keptParams"/><error-response url="."/>
     </transition>
-    <transition name="markAllViewed">
+    <transition name="markAllViewed" method="post">
         <service-call name="org.moqui.ui.NotificationServices.mark#NotificationsViewed" out-map="marked"/>
         <actions><message>${marked?.viewedCount || 0} marked read</message></actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="approve">
+    <transition name="approve" method="post">
         <service-call name="org.moqui.ui.NotificationServices.approve#NotificationMessage" in-map="{notificationMessageId:notificationMessageId}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
     <!-- the reason is the confirmation; required where the topic says so (the service refuses without one) -->
-    <transition name="refuse">
+    <transition name="refuse" method="post">
         <service-call name="org.moqui.ui.NotificationServices.refuse#NotificationMessage"
                 in-map="{notificationMessageId:notificationMessageId, reason:reason || null}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="topicSubscriptions">
+    <transition name="topicSubscriptions" method="post">
         <!-- The caller's own choices only: the form's rows (topic_N with its two choices), or one topic posted plainly.
             Never the whole request, which let a post set allNotifications (every message of the topic, other users'
             too), and never a private topic, which a user must be made a member of. -->

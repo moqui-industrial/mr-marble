@@ -33,17 +33,17 @@ along with this software (see the LICENSE.md file). If not, see
         store#ExpenseInvoice (an expense claim's by store#Claim at its revision, a project expense invoice's while it is a draft),
         Submit and Cancel by submit#ExpenseInvoice (a claim by submit#Claim and decide#Claim cancel), and a waiting claim's
         Withdraw by decide#Claim; never a direct write, which an employee could not take on to finance's approval -->
-    <transition name="updateInvoice">
+    <transition name="updateInvoice" method="post">
         <service-call name="mantle.humanres.ExpenseServices.store#ExpenseInvoice"
                 in-map="{invoiceId:invoiceId, description:description, revision:revision || null}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="submitInvoice"><service-call name="mantle.humanres.ExpenseServices.submit#ExpenseInvoice" in-map="{invoiceId:invoiceId, action:'submit'}"/>
+    <transition name="submitInvoice" method="post"><service-call name="mantle.humanres.ExpenseServices.submit#ExpenseInvoice" in-map="{invoiceId:invoiceId, action:'submit'}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="cancelInvoice"><service-call name="mantle.humanres.ExpenseServices.submit#ExpenseInvoice" in-map="{invoiceId:invoiceId, action:'cancel'}"/>
+    <transition name="cancelInvoice" method="post"><service-call name="mantle.humanres.ExpenseServices.submit#ExpenseInvoice" in-map="{invoiceId:invoiceId, action:'cancel'}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="withdrawClaim"><service-call name="mantle.humanres.ExpenseServices.decide#Claim" in-map="{invoiceId:invoiceId, decision:'withdraw'}"/>
+    <transition name="withdrawClaim" method="post"><service-call name="mantle.humanres.ExpenseServices.decide#Claim" in-map="{invoiceId:invoiceId, decision:'withdraw'}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="createProjectInvoiceItems">
+    <transition name="createProjectInvoiceItems" method="post">
         <actions>
             <if condition="invoice.statusId != 'InvoiceIncoming'"><return error="true" message="Invoice #${invoiceId} is no longer open for changes"/></if>
             <service-call name="mantle.account.InvoiceServices.create#ProjectInvoiceItems" in-map="{invoiceId:invoiceId,
