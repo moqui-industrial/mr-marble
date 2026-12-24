@@ -33,6 +33,8 @@ const status = (orderId, orderPartSeqId = "01") =>
     sys(() => ec.entity.find("mantle.order.OrderPart").condition({orderId, orderPartSeqId}).one().statusId)
 // an order of two parts, outside the queues' expectations
 const TWO = "SPEC_FOQ_TWO"
+// and one whose first part is shipped and not billed, the second not shipped
+const HALF = "SPEC_FOQ_HALF"
 
 // An order of one part and one line: a sale from the seller to the customer, or a purchase from the supplier
 function order(
@@ -126,6 +128,10 @@ spec({
             vendorPartyId: SELLER,
             customerPartyId: CUSTOMER
         })
+        order(HALF, "OrderCompleted")
+        const second = {orderId: HALF, orderPartSeqId: "02"}
+        make("mantle.order.OrderPart", {...second, statusId: "OrderCompleted", vendorPartyId: SELLER, customerPartyId: CUSTOMER})
+        make("mantle.order.OrderItem", {...second, orderItemSeqId: "02", itemTypeEnumId: "ItemProduct", quantity: 1, unitAmount: 5})
         // delivered: two shipped of the sale (none billed), one and one of the billed sale (two billed), eight pieces of each
         // sale of two boxes (two boxes billed, and one), three received of the purchase
         const asset = sys(() => ec.entity.find("mantle.product.asset.Asset").limit(1).list()[0])
@@ -151,6 +157,14 @@ spec({
             orderId: ORDERS.billed,
             orderItemSeqId: "01",
             quantity: 1,
+            issuedDate: ec.user.nowTimestamp
+        })
+        make("mantle.product.issuance.AssetIssuance", {
+            assetIssuanceId: HALF,
+            assetId: asset.assetId,
+            orderId: HALF,
+            orderItemSeqId: "01",
+            quantity: 2,
             issuedDate: ec.user.nowTimestamp
         })
         const invoiceItem = sys(() => ec.entity.find("mantle.account.invoice.InvoiceItem").limit(1).list()[0])
@@ -215,6 +229,24 @@ feature("each queue finds its orders among the spec's", {
         found.MARBLE_PO_SEND == [ORDERS.poLate, ORDERS.poSoon].sort()
         found.MARBLE_PO_LATE == [ORDERS.poLate]
         found.MARBLE_PO_BILL == [ORDERS.poReceived]
+    }
+})
+
+feature("To invoice lists the part of an order that is shipped and not billed, as it is counted", {
+    when() {
+        return sys(() => ({
+            parts: queues()
+                .queueFind("MARBLE_ORD_INVOICE")
+                .condition("orderId", HALF)
+                .list()
+                .map(row => row.orderPartSeqId),
+            listed: queues().queueFind("MARBLE_ORD_INVOICE").count(),
+            counted: queues().queueCount("MARBLE_ORD_INVOICE")
+        }))
+    },
+    then({parts, listed, counted}) {
+        parts == ["01"]
+        listed == counted
     }
 })
 
