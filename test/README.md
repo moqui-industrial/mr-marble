@@ -73,6 +73,8 @@ The regression suite (`test/`):
 - `RecordCodes`: as a `MarbleErpSell` user with authorization on, the palette's record codes (`so <id>`, `so`, `so <name>`, a
   bare id) answer the order, its find and the filtered find, never another organization's order nor an area the user is
   not given (`iv`); the Organization screen's Choose sets the active organization and refuses another one.
+- `RequestCaseNotes`: as `MarbleErpWork` users, the request's and the task's comments of a support case: the whole conversation
+  for a member of the queue's service team, what was said with the customer and their own notes for a colleague.
 - `FindOrderQueues`: Find Order's queues (the seeded saved finds with `template/order/OrderQueues.js`) each find their spec
   orders, late and delivered-not-billed included; the quick filter by id (an `_` itself), their ref and party name; one qvt
   render (the queues, the part-level selection, the peek key); the selection's actions on order parts (a refused status, a

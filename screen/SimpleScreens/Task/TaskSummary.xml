@@ -227,6 +227,8 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- Comments -->
         <entity-find entity-name="mantle.work.effort.WorkEffortCommEventDetail" list="commEventDetailList">
             <econdition field-name="workEffortId"/><order-by field-name="entryDate"/></entity-find>
+        <!-- less the messages of a case that the user does not read (RequestThread.js) -->
+        <set field="commEventDetailList" from="ec.resource.script('component://mr-marble/template/party/RequestThread.js').shown(commEventDetailList)"/>
 
         <!-- Status History -->
         <entity-find entity-name="moqui.entity.EntityAuditLog" list="statusHistoryList">
@@ -488,6 +490,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="rootCommEventId" from="commEventDetail.communicationEventId"/>
                     <order-by field-name="entryDate"/>
                 </entity-find>
+                <set field="childCeList" from="ec.resource.script('component://mr-marble/template/party/RequestThread.js').shown(childCeList, true)"/>
                 <set field="commentMay" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').commentMay(commEventDetail, childCeList)"/>
             </actions><widgets>
                 <container style="task-comment">
@@ -509,7 +512,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <label text="${commEventDetail.body}" type="pre" condition="commentBodyHtml == null"/>
 
                     <section name="ChildNestedComments">
-                        <condition><expression>childCeList</expression></condition>
+                        <condition><expression>childCeList?.length</expression></condition>
                         <actions><set field="currentCe" from="commEventDetail"/></actions>
                         <widgets><include-screen location="component://mr-marble/screen/SimpleScreens/Task/TaskSummary/TaskCommentNested.xml"/></widgets>
                     </section>
