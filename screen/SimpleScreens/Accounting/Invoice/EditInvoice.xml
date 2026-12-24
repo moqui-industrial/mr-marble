@@ -329,6 +329,8 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="statusMoves" from="invoiceBar.moves"/>
         <set field="invoiceTitle" from="(isCredit ? 'credit ' : (isPayableInvoice ? 'bill ' : 'invoice ')) + invoiceId + ' for ' +
             ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)"/>
+        <!-- a move's confirmation says what the issue of a draft charges and to which card -->
+        <set field="statusTitle" from="invoiceTitle + (can.issueChargeText ? '. ' + can.issueChargeText.replace(/[.\u3002]$/, '') : '')"/>
 
         <!-- the settlement dialog's anchor: this invoice paid by payments and credits, or this credit applied to invoices -->
         <set field="settleAnchorKey" from="!compact &amp;&amp; !isDraft &amp;&amp; statusId != 'InvoiceCancelled' &amp;&amp;
@@ -354,10 +356,11 @@ along with this software (see the LICENSE.md file). If not, see
         <container style="m-record-header">
             <label type="h6" text="${isCredit ? 'Credit' : (isPayableInvoice ? 'Bill' : 'Invoice')} ${invoiceId} · ${statusItem?.description ?? statusId} · ${otherPartyId == invoice.fromPartyId ? otherPartyName + ' → ' + organizationName : organizationName + ' → ' + otherPartyName} · ${ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)} · paid ${ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId)} · unpaid ${ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)}"/>
             <status-bar id="InvoiceStatusBar" status-id="${statusId}" status-flow-id="${invoiceBar.flowId || 'Default'}" stages="${statusStages}"
-                    transition="changeInvoiceState" allowed-status-ids="${statusMoves}" title="${invoiceTitle}"
+                    transition="changeInvoiceState" allowed-status-ids="${statusMoves}" title="${statusTitle}"
                     shortcuts="InvoiceApproved:a, InvoiceFinalized:F"
                     parameter-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:invoiceStamp,
                         operationKey:invoiceOperationKey, approvalRequired:String(!!can.approvalRequired)}"/>
+            <label text="${can.issueChargeText}" style="text-warning" condition="can.issueChargeText"/>
             <label text="${can.approveRefusal}" style="text-warning" condition="isDraft &amp;&amp; can.approvalRequired &amp;&amp; can.approveRefusal"/>
             <label text="Credit for ${creditTargets.length == 1 ? 'invoice' : 'invoices'} ${creditedText}" type="span" condition="creditTargets.length"/>
         </container>
@@ -524,7 +527,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <drop-down allow-multiple="true" allow-empty="true"><list-options list="sendAttachmentOptions" key="${token}" text="${text}"/></drop-down>
                         </default-field></field>
                         <field name="submitButton"><default-field title="${isDraft ? 'Finalize and send' : (sendCopy ? 'Send a copy' : 'Send')}">
-                            <submit confirmation="${isDraft ? 'Finalize and send' : (sendCopy ? 'Send a copy of' : 'Send')} ${invoiceTitle}?"/></default-field></field>
+                            <submit confirmation="${isDraft ? 'Finalize and send' : (sendCopy ? 'Send a copy of' : 'Send')} ${invoiceTitle}?${can.issueChargeText ? ' ' + can.issueChargeText : ''}"/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>
