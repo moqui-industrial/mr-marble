@@ -272,8 +272,8 @@ Mantle's older order, shipment, invoice and payment services ask the caller's pe
 
 ## Changing one's own password (Dec 23, 2026)
 
-Nothing to load. My Account's Change Password offers "Also end my keys, app passwords, connected AI clients and mesh
-radios" ticked: whoever wants to keep them unticks it.
+Nothing to load. My Account's Change Password offers, ticked, to end the person's login keys, app passwords, connected AI
+clients and mesh radios too: whoever wants to keep them unticks it. SSH keys and desk phones stay either way.
 
 ## A task's project is one the user works on (Dec 23, 2026)
 
