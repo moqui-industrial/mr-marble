@@ -118,6 +118,52 @@ feature("the approvals queue shows its range and links out of the filter", {
     }
 })
 
+feature("Approve of a topic whose approval asks for a recent sign-in asks for it, row by row, in a browser before it is sent and in a terminal by a form", {
+    when() {
+        const topic = "SPEC_MN_ASKS", notificationMessageId = "SPEC_MN_6"
+        // an approve service that asks and does nothing else
+        const approveServiceName = "org.moqui.sso.RecentAuthServices.require#RecentAuth"
+        make("moqui.security.user.NotificationTopic", {topic, description: "Spec asks", isPrivate: "N", approveServiceName, approveRecentAuth: "Y"})
+        make("moqui.security.user.NotificationMessage", {notificationMessageId, topic, sentDate: ec.user.nowTimestamp, titleText: "Spec asks"})
+        make("moqui.security.user.NotificationMessageUser", {notificationMessageId, userId: ME})
+        const page = mode =>
+            String(
+                ec.screen.makeTest().rootScreen(webroot).renderMode(mode).render("apps/my/User/Notifications", {approvals: "true", lastStandalone: "true"}, null).output
+            )
+        const approve = () => {
+            const out = ec.screen.makeTest().rootScreen(webroot).render("apps/my/User/Notifications/approve", {notificationMessageId}, "post")
+            const errors = Array.from(out.errorMessages || []).join(" | ")
+            ec.message.clearAll()
+            return errors
+        }
+        const waiting = () =>
+            sys(() => ec.entity.find("moqui.security.user.NotificationMessageUser").condition({notificationMessageId, userId: ME}).useCache(false).one().viewedDate == null)
+        try {
+            signIn(ME.toLowerCase())
+            const browser = page("qvt"), standard = page("html"), terminal = page("tui")
+            const refused = approve(), kept = waiting()
+            signedInAgo(0)
+            const approved = approve()
+            return {browser, standard, terminal, refused, kept, approved, left: waiting()}
+        } finally {
+            signIn("john.doe")
+            sys(() => {
+                for (const name of ["NotificationMessageUser", "NotificationMessage"])
+                    ec.entity.find("moqui.security.user." + name).condition({notificationMessageId}).deleteAll()
+                ec.entity.find("moqui.security.user.NotificationTopic").condition({topic}).deleteAll()
+            })
+        }
+    },
+    then({browser, standard, terminal, refused, kept, approved, left}) {
+        // this row's Approve and no other row's
+        (browser.match(/<m-form action="[^"]*Notifications\/approve"[^>]* recent-auth/g) || []).length == 1
+        (standard.match(/<form[^>]*Notifications\/approve"[^>]* data-recent-auth/g) || []).length == 1
+        terminal.includes("needs a sign-in of the last five minutes")
+        refused.includes("Confirm it is you") && kept
+        approved == "" && !left
+    }
+})
+
 feature("the selection marks the user's own rows read, Mark all read leaves an approval waiting, Refuse and Approve decide it", {
     when() {
         signIn(ME.toLowerCase())

@@ -17,16 +17,16 @@ along with this software (see the LICENSE.md file). If not, see
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
-    <transition name="findTask"><default-response url="."/></transition>
-    <transition name="editTask"><default-response url="../TaskSummary"/></transition>
-    <transition name="projectSummary"><default-response url="../../Project/ProjectSummary"/></transition>
-    <transition name="milestoneSummary"><default-response url="../../Project/MilestoneSummary"/></transition>
+    <transition name="findTask" method="get"><default-response url="."/></transition>
+    <transition name="editTask" method="get"><default-response url="../TaskSummary"/></transition>
+    <transition name="projectSummary" method="get"><default-response url="../../Project/ProjectSummary"/></transition>
+    <transition name="milestoneSummary" method="get"><default-response url="../../Project/MilestoneSummary"/></transition>
 
-    <transition name="createTask"><service-call name="mantle.work.TaskServices.create#Task"
+    <transition name="createTask" method="post"><service-call name="mantle.work.TaskServices.create#Task"
             in-map="Object.assign({}, context, {operationKey:ec.resource.script('component://mr-marble/template/basic/CreateOnce.js').key('task')})"/>
         <default-response url="../TaskSummary"/></transition>
     <!-- the quick-add row (MR-Upgrade §6.12): the task is made and the cursor is back on its name for the next one -->
-    <transition name="quickAddTask">
+    <transition name="quickAddTask" method="post">
         <actions><script><![CDATA[
             const work = ec.resource.script('component://mr-marble/template/work/WorkScreens.js')
             const due = work.day(estimatedCompletionDate)
@@ -45,7 +45,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- a row's due date or priority edited in place (m-editable): update#Task, which checks that the user may change the
         task (get#TaskAccess); the answer is the value as the row shows it -->
-    <transition name="updateTaskRow">
+    <transition name="updateTaskRow" method="post">
         <parameter name="workEffortId"/><parameter name="field"/>
         <actions><script><![CDATA[
             const work = ec.resource.script('component://mr-marble/template/work/WorkScreens.js')
@@ -73,7 +73,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- The selected tasks (row-selection, MR-Upgrade §5.3, §6.1): each on its own, with a message for each, through the Mantle
         services that check the user may change the task (get#TaskAccess): Assign (replace#WorkEffortParty, the one Assignee),
         Status (set#TaskStatus, along the task's flow) and Update (update#Task: project, milestone, parent, priority, purpose, due) -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedTaskIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
@@ -116,7 +116,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the board, calendar and tree views (D13: a second view, never the default), as JSON: a card to another column is its
         status (set#TaskStatus, along its flow), a task to another day its due date (update#Task), a row in the tree its parent
         (move#Task); each checks the user may change the task -->
-    <transition name="moveCard">
+    <transition name="moveCard" method="post">
         <actions><script><![CDATA[
             const groupBy = groupField || 'statusId'
             if (groupBy !== 'statusId') ec.message.addError(ec.l10n.localize('Only the status changes on the board'))
@@ -126,7 +126,7 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script></actions>
         <default-response type="none"/>
     </transition>
-    <transition name="moveDue">
+    <transition name="moveDue" method="post">
         <actions><script><![CDATA[
             const due = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').day(estimatedCompletionDate)
             if (!due) ec.message.addError(ec.l10n.localize('Drop the task on a day'))
@@ -147,7 +147,7 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <!-- server search transitions -->
-    <transition name="getProjectMilestones">
+    <transition name="getProjectMilestones" method="get" read-only="true">
         <service-call name="mantle.work.ProjectServices.get#ProjectMilestones" web-send-json-response="resultList"/>
         <default-response type="none"/>
     </transition>
@@ -157,18 +157,18 @@ along with this software (see the LICENSE.md file). If not, see
     </transition> -->
     <transition-include name="getTaskList" location="component://mr-marble/template/work/WorkTransitions.xml"/>
 
-    <transition name="getProjectParties">
+    <transition name="getProjectParties" method="get" read-only="true">
         <service-call name="mantle.work.ProjectServices.get#ProjectParties" web-send-json-response="resultList"/>
         <default-response type="none"/>
     </transition>
-    <transition name="getProjectTeams">
+    <transition name="getProjectTeams" method="get" read-only="true">
         <service-call name="mantle.work.ProjectServices.get#ProjectTeams" web-send-json-response="resultList"/>
         <default-response type="none"/>
     </transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
-    <transition name="TaskList.csv">
+    <transition name="TaskList.csv" method="get">
         <default-response url="."><parameter name="renderMode" value="csv"/>
             <parameter name="pageNoLimit" value="true"/><parameter name="lastStandalone" value="true"/></default-response>
     </transition>
@@ -191,10 +191,12 @@ along with this software (see the LICENSE.md file). If not, see
         </script>
 
         <if condition="!queryString"><then>
-            <!-- pure DB query -->
+            <!-- pure DB query; at first every status but Closed and Cancelled -->
+            <set field="notClosedIds" from="Array.from(ec.entity.find('moqui.basic.StatusItem').condition('statusTypeId', 'WorkEffort').orderBy('sequenceNum').useCache(true).list(),
+                row => row.statusId).filter(id => !['WeClosed', 'WeCancelled'].includes(id)).join()"/>
             <entity-find entity-name="mantle.work.effort.PartyTaskSummary" list="taskList">
                 <search-form-inputs default-order-by="priority,workEffortId">
-                    <default-parameters statusId="WeInPlanning,WeApproved,WeInProgress,WeOnHold,WeComplete" statusId_op="in"/></search-form-inputs>
+                    <default-parameters statusId="${notClosedIds}" statusId_op="in"/></search-form-inputs>
                 <econdition field-name="workEffortTypeEnumId" value="WetTask"/>
                 <!-- assigned to me, unassigned, due, overdue (template/work/WorkQueues.js) -->
                 <econdition-object field="taskListCondition"/>
@@ -331,9 +333,13 @@ along with this software (see the LICENSE.md file). If not, see
                             </entity-options>
                         </drop-down>
                     </default-field></field>
-                    <field name="statusId" from="null"><default-field title="Status">
-                        <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                            <set field="statusTypeId" value="WorkEffort"/></widget-template-include>
+                    <field name="statusId" from="null"><default-field title="Status (empty: the first of its flow)">
+                        <drop-down allow-empty="true"><entity-options key="${statusId}" text="StatusItemNameTemplate">
+                            <entity-find entity-name="moqui.basic.StatusItem">
+                                <econdition field-name="statusTypeId" value="WorkEffort"/>
+                                <econdition field-name="statusId" operator="not-in" value="WeComplete,WeClosed,WeCancelled"/>
+                                <order-by field-name="sequenceNum"/></entity-find>
+                        </entity-options></drop-down>
                     </default-field></field>
                     <field name="estimatedCompletionDate">
                         <default-field title="Due Date"><date-time type="date" format="yyyy-MM-dd"/></default-field>
@@ -604,7 +610,7 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- D13: board (by status), calendar (by due date) and tree (by parent), a second view of the same find; the list
                 is what opens -->
             <view-board group-field="statusId" card-title-field="workEffortName" card-fields="workEffortId,assigned" badge-field="priority"
-                    sum-field="estimatedWorkTime" key-fields="workEffortId" transition="moveCard" all-rows="true"/>
+                    sum-field="estimatedWorkTime" key-fields="workEffortId" transition="moveCard" status-flow-id="_NA_" all-rows="true"/>
             <view-calendar start-field="estimatedCompletionDate" title-field="workEffortName" color-field="statusId" key-fields="workEffortId"
                     transition="moveDue" card-fields="workEffortId,assigned"/>
             <view-tree parent-field="parentWorkEffortId" key-fields="workEffortId" rollup-fields="estimatedWorkTime,actualWorkTime"

@@ -22,14 +22,14 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="orderPartSeqId" from="orderPartSeqId || orderPartSeqId_0"/>
     <parameter name="productCategoryId" from="productCategoryId || productCategoryId_0"/>
 
-    <transition name="editProduct"><default-response url="//${appRoot}/Product/EditProduct"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Product/EditProduct"/></transition>
 
-    <transition name="setItemQuantities">
+    <transition name="setItemQuantities" method="post">
         <service-call name="mantle.order.OrderServices.add#OrderProductQuantity" multi="true"
                 in-map="Object.assign({}, context, {addToQuantity:false, requireInventory:false, quantity:0, customerPartyId:null})"/>
         <default-response url="//${appRoot}/Order/OrderDetail"><parameter name="orderId"/></default-response>
     </transition>
-    <transition name="selectQuickItems">
+    <transition name="selectQuickItems" method="get">
         <default-response url="//${appRoot}/Order/OrderDetail">
             <parameter name="orderId"/><parameter name="quickPartSeqId" from="orderPartSeqId"/><parameter name="productCategoryId"/>
             <parameter name="_openDialog" value="QuickItemsDialog"/>

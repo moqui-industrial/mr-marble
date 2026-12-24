@@ -23,7 +23,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="invoiceId" required="true"/>
 
-    <transition name="decideClaim">
+    <transition name="decideClaim" method="post">
         <actions>
             <if condition="decision != 'approve' &amp;&amp; !reason?.trim()"><return error="true" message="Give the reason"/></if>
             <service-call name="mantle.humanres.ExpenseServices.decide#Claim" out-map="decided"
@@ -32,7 +32,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="downloadReceipt" read-only="true">
+    <transition name="downloadReceipt" method="get" read-only="true">
         <parameter name="invoiceContentId" required="true"/>
         <actions>
             <service-call name="mantle.humanres.ExpenseServices.get#ClaimReceipt" in-map="{invoiceId:invoiceId, invoiceContentId:invoiceContentId}" out-map="receipt"/>
@@ -40,7 +40,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="findClaims"><default-response url="../FindExpenseClaim"/></transition>
+    <transition name="findClaims" method="get"><default-response url="../FindExpenseClaim"/></transition>
 
     <actions>
         <script><![CDATA[

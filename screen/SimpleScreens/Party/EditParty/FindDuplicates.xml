@@ -25,15 +25,16 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="partyId" required="true"/>
 
     <!-- hemp: mr-marble:outline/FindParties#elgmv -->
-    <transition name="mergeParties"><service-call name="mantle.party.DuplicateServices.merge#Parties"/>
+    <transition name="mergeParties" method="post"><service-call name="mantle.party.DuplicateServices.merge#Parties"/>
         <default-response url=".."/><error-response url=".."/></transition>
-    <transition name="markNotDuplicate">
+    <transition-include name="confirmSignIn" location="component://tools/template/ConfirmSignIn.xml"/>
+    <transition name="markNotDuplicate" method="post">
         <service-call name="mantle.party.DuplicateServices.mark#PartyNotDuplicate" in-map="{partyId:partyId, otherPartyId:otherPartyId, comments:comments}"/>
         <default-response url=".."/><error-response url=".."/></transition>
-    <transition name="unmarkNotDuplicate">
+    <transition name="unmarkNotDuplicate" method="post">
         <service-call name="mantle.party.DuplicateServices.unmark#PartyNotDuplicate" in-map="{partyId:partyId, otherPartyId:otherPartyId}"/>
         <default-response url=".."/><error-response url=".."/></transition>
-    <transition name="refreshDuplicateFlags">
+    <transition name="refreshDuplicateFlags" method="post">
         <service-call name="mantle.party.DuplicateServices.find#PartyDuplicates" in-map="{partyId:partyId}"/>
         <default-response url=".."/><error-response url=".."/></transition>
 
@@ -45,6 +46,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="notDupRowList" from="duplicates.notDuplicateRows(partyId)"/>
     </actions>
     <widgets>
+        <section-include name="ConfirmSignIn" location="component://tools/template/ConfirmSignIn.xml"/>
         <container><link url="refreshDuplicateFlags" text="Check again" parameter-map="{partyId:partyId}"
                 tooltip="Check this party for duplicates again and update its Duplicates found flag"/></container>
         <label text="No likely duplicates of this party." type="p" condition="!dupRowList.length"/>
@@ -61,7 +63,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="merge">
                     <conditional-field condition="canMerge" title="">
                         <link url="mergeParties" text="Merge into this party" parameter-map="{partyId:toPartyId, toPartyId:toPartyId, fromPartyId:partyId}"
-                                confirmation="Merge ${name} into this party? ${name} is disabled and its records move here."/></conditional-field>
+                                confirmation="Merge ${name} into this party? ${name} is disabled and its records move here."
+                                recent-auth="${recentAuth}"/></conditional-field>
                     <default-field title=""><display text="${mergeMessage}" style="text-warning"/></default-field></field>
                 <field name="notDuplicate">
                     <conditional-field condition="canDecide" title="">

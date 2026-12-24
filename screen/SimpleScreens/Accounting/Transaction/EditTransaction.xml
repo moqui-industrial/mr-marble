@@ -29,12 +29,12 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="acctgTransId" required="true"/>
     <parameter name="journalPreviewId"/>
 
-    <transition name="editTransaction"><default-response url="."/></transition>
+    <transition name="editTransaction" method="get"><default-response url="."/></transition>
 
     <!-- a draft's header and lines, each with the revision the page showed. Every form and link here posts the entry's own
         organization (organizationPartyId), as the screen's actions do not run for a transition, so Mantle scopes the call to
         it and not to the user's active organization. -->
-    <transition name="storeDraftEntry">
+    <transition name="storeDraftEntry" method="post">
         <service-call name="mantle.ledger.JournalServices.store#DraftEntry" out-map="stored"
                 in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId,
                     acctgTransTypeEnumId:acctgTransTypeEnumId, transactionDate:transactionDate, amountUomId:amountUomId,
@@ -42,7 +42,7 @@ along with this software (see the LICENSE.md file). If not, see
                     lastUpdatedStamp:lastUpdatedStamp}"/>
         <default-response url="."/>
     </transition>
-    <transition name="storeDraftLine">
+    <transition name="storeDraftLine" method="post">
         <actions>
             <set field="lineValues" from="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId,
                 acctgTransEntrySeqId:acctgTransEntrySeqId || null, glAccountId:glAccountId, debitCreditFlag:debitCreditFlag,
@@ -55,13 +55,13 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/>
     </transition>
-    <transition name="deleteDraftLine">
+    <transition name="deleteDraftLine" method="post">
         <service-call name="mantle.ledger.JournalServices.delete#DraftLine"
                 in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId,
                     acctgTransEntrySeqId:acctgTransEntrySeqId, lastUpdatedStamp:lastUpdatedStamp}"/>
         <default-response url="."/>
     </transition>
-    <transition name="deleteDraftEntry">
+    <transition name="deleteDraftEntry" method="post">
         <service-call name="mantle.ledger.JournalServices.delete#DraftEntry"
                 in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId, lastUpdatedStamp:lastUpdatedStamp}"/>
         <default-response url="../FindTransaction"><parameter name="acctgTransId" value=""/></default-response>
@@ -69,7 +69,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- post after the findings are shown: Review is preview#Entry, and the page comes back with the review in the Post dialog;
         Post is post#Entry with the review's fingerprint, a reason and an operation key of the page's render -->
-    <transition name="previewEntry">
+    <transition name="previewEntry" method="post">
         <service-call name="mantle.ledger.JournalServices.preview#Entry" out-map="reviewed"
                 in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId}"/>
         <default-response url=".">
@@ -77,7 +77,7 @@ along with this software (see the LICENSE.md file). If not, see
             <parameter name="_openDialog" value="PostEntryDialog"/>
         </default-response>
     </transition>
-    <transition name="postEntry">
+    <transition name="postEntry" method="post">
         <service-call name="mantle.ledger.JournalServices.post#Entry" out-map="posted"
                 in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId, previewId:previewId,
                     inputHash:inputHash, changeReason:changeReason,
@@ -86,7 +86,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."><parameter name="journalPreviewId" value=""/></default-response>
     </transition>
     <!-- a dated reversal with a reason, posted once per operation key; the original is kept and links to it -->
-    <transition name="reverseEntry">
+    <transition name="reverseEntry" method="post">
         <service-call name="mantle.ledger.JournalServices.reverse#Entry" out-map="reversal"
                 in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId, reversalDate:reversalDate,
                     changeReason:changeReason,
@@ -95,7 +95,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
     </transition>
     <!-- a posted entry's description, corrected with a reason (no financial field) -->
-    <transition name="correctDescription">
+    <transition name="correctDescription" method="post">
         <service-call name="mantle.ledger.JournalServices.update#PostedMetadata"
                 in-map="{organizationPartyId:organizationPartyId, acctgTransId:acctgTransId, description:description,
                     changeReason:changeReason, lastUpdatedStamp:lastUpdatedStamp}"/>
@@ -103,19 +103,19 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <!-- the posted-ledger tools (D12): Mantle refuses each without ACCOUNTING_POSTED_EDIT -->
-    <transition name="unpostAcctgTrans"><service-call name="mantle.ledger.LedgerServices.unpost#AcctgTrans"
+    <transition name="unpostAcctgTrans" method="post"><service-call name="mantle.ledger.LedgerServices.unpost#AcctgTrans"
             in-map="{acctgTransId:acctgTransId}"/><default-response url="."/></transition>
-    <transition name="forcePostAcctgTrans"><service-call name="mantle.ledger.LedgerServices.post#AcctgTrans"
+    <transition name="forcePostAcctgTrans" method="post"><service-call name="mantle.ledger.LedgerServices.post#AcctgTrans"
             in-map="{acctgTransId:acctgTransId, forcePost:true}"/><default-response url="."/></transition>
-    <transition name="updateAcctgTransPosted"><service-call name="mantle.ledger.LedgerServices.update#AcctgTransPosted"/>
+    <transition name="updateAcctgTransPosted" method="post"><service-call name="mantle.ledger.LedgerServices.update#AcctgTransPosted"/>
         <default-response url="."/></transition>
 
-    <transition name="editInvoice"><default-response url="../../Invoice/EditInvoice"/></transition>
-    <transition name="editPayment"><default-response url="../../Payment/EditPayment"/></transition>
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
-    <transition name="assetDetail"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
-    <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
-    <transition name="editGlAccount"><default-response url="../../GlAccount/EditGlAccount"/></transition>
+    <transition name="editInvoice" method="get"><default-response url="../../Invoice/EditInvoice"/></transition>
+    <transition name="editPayment" method="get"><default-response url="../../Payment/EditPayment"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="assetDetail" method="get"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="editGlAccount" method="get"><default-response url="../../GlAccount/EditGlAccount"/></transition>
 
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>

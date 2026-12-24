@@ -21,7 +21,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the container and its contents through mantle.shipment.WarehouseTaskServices.move#Container (MR-Upgrade §6.1):
         STOCK_MOVE, the facility scope, held stock kept held, a closed location refused, all or nothing; another facility is a
         transfer (OTHER_FACILITY). The form's operation key (moveKey) makes a double submit the first move. -->
-    <transition name="completeMove">
+    <transition name="completeMove" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.move#Container" out-map="moved"
                     in-map="{operationKey:operationKey, containerId:containerId, toLocationSeqId:locationSeqId,
@@ -33,8 +33,8 @@ along with this software (see the LICENSE.md file). If not, see
             </iterate>
         </actions>
         <default-response url="../../Asset/SelectAsset"/><error-response url="."/></transition>
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
 
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
     <transition-include name="getLocationList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>

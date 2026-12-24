@@ -17,15 +17,15 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Categories" default-menu-index="4">
 
     <parameter name="productStoreId" required="true"/>
-    <transition name="editCategory"><default-response url="//${appRoot}/Catalog/Category/EditCategory"/></transition>
+    <transition name="editCategory" method="get"><default-response url="//${appRoot}/Catalog/Category/EditCategory"/></transition>
 
     <!-- a store's category role from a date through Mantle's store#StoreCategory (a category of the store's organization; a
         one-category role ends another category's open row; COMMERCE_MERCHANDISE), ending the row it replaces; End ends it -->
-    <transition name="createStoreCategory"><service-call name="mantle.product.StoreMerchandisingServices.store#StoreCategory"
+    <transition name="createStoreCategory" method="post"><service-call name="mantle.product.StoreMerchandisingServices.store#StoreCategory"
             in-map="{productStoreId:productStoreId, productCategoryId:productCategoryId, storeCategoryTypeEnumId:storeCategoryTypeEnumId,
                 fromDate:fromDate, thruDate:thruDate, sequenceNum:sequenceNum}"/>
         <default-response url="."/></transition>
-    <transition name="updateStoreCategory">
+    <transition name="updateStoreCategory" method="post">
         <actions>
             <script>if (!productStoreCategoryId) throw new Error("Choose a category role")</script>
             <service-call name="mantle.product.StoreMerchandisingServices.store#StoreCategory"
@@ -33,7 +33,7 @@ along with this software (see the LICENSE.md file). If not, see
                 productStoreCategoryId:productStoreCategoryId, thruDate:thruDate, sequenceNum:sequenceNum}"/>
         </actions>
         <default-response url="."/></transition>
-    <transition name="endStoreCategory">
+    <transition name="endStoreCategory" method="post">
         <actions>
             <script>if (!productStoreCategoryId) throw new Error("Choose a category role")</script>
             <service-call name="mantle.product.StoreMerchandisingServices.store#StoreCategory"

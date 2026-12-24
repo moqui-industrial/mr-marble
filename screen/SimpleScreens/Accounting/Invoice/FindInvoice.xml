@@ -16,23 +16,23 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
-    <transition name="editInvoice"><default-response url="../EditInvoice"/></transition>
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editInvoice" method="get"><default-response url="../EditInvoice"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
-    <transition name="createInvoice"><service-call name="mantle.account.InvoiceServices.create#Invoice"
+    <transition name="createInvoice" method="post"><service-call name="mantle.account.InvoiceServices.create#Invoice"
             in-map="Object.assign({}, context, {operationKey:ec.resource.script('component://mr-marble/template/basic/CreateOnce.js').key('invoice')})"/>
         <default-response url="../EditInvoice"/></transition>
     <!-- Money's receipts not billed (Dec 11, plan/impl-d11-paths.md): the queue's own list, and the New menu's Bill a receipt,
         whose transitions are that list's (ReceiptsToBill.xml: create#InvoiceFromSource, then Edit Invoice of the bill) -->
-    <transition name="receiptsToBill"><default-response url="../ReceiptsToBill"/></transition>
+    <transition name="receiptsToBill" method="get"><default-response url="../ReceiptsToBill"/></transition>
     <transition-include name="billReceipt" location="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/ReceiptsToBill.xml"/>
     <transition-include name="getReceiptsToBill" location="component://mr-marble/screen/SimpleScreens/Accounting/Invoice/ReceiptsToBill.xml"/>
     <!-- the time of a project or a worker billed: the project, the organization and the invoice are checked in Mantle -->
-    <transition name="createProjectInvoiceItems"><service-call name="mantle.account.InvoiceServices.create#ProjectInvoiceItems"
+    <transition name="createProjectInvoiceItems" method="post"><service-call name="mantle.account.InvoiceServices.create#ProjectInvoiceItems"
             in-map="{invoiceId:invoiceId || null, workEffortId:workEffortId, thruDate:thruDate || null, ratePurposeEnumId:ratePurposeEnumId || null,
                 workerPartyId:workerPartyId || null, entryGrouping:entryGrouping || null}"/>
         <default-response url="."/></transition>
-    <transition name="createWorkerInvoiceItems"><service-call name="mantle.account.InvoiceServices.create#WorkerInvoiceItems"
+    <transition name="createWorkerInvoiceItems" method="post"><service-call name="mantle.account.InvoiceServices.create#WorkerInvoiceItems"
             in-map="{invoiceId:invoiceId || null, workerPartyId:workerPartyId, vendorPartyId:vendorPartyId, thruDate:thruDate || null}"/>
         <default-response url="."/></transition>
     <!-- The selected invoices (row-selection, MR-Upgrade §5.3): each on its own, in a transaction of its own, with a message
@@ -52,7 +52,7 @@ along with this software (see the LICENSE.md file). If not, see
         since the list was shown; finalize and approve post the invoice's total as it is then. Those two take an operation
         key made from the list's render key (operationKey), the invoice and the action (AccountQueues.rowOperationKey). -->
     <!-- hemp: mr-marble:outline/FindInvoices#eupex -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedInvoiceIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <parameter name="operationKey"/><parameter name="changeReason"/><parameter name="holdReasonEnumId"/><parameter name="holdComment"/>
         <parameter name="note"/>
@@ -180,7 +180,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- a PDF the user's print batch made: the batch's kept result (get#InvoiceBatchResult, the user's own batch of the
         organization, RECEIVABLE_EDIT) names it; nothing else is sent -->
-    <transition name="printedInvoice" read-only="true">
+    <transition name="printedInvoice" method="get" read-only="true">
         <parameter name="organizationPartyId" required="true"/><parameter name="batchKey" required="true"/><parameter name="invoiceId" required="true"/>
         <actions>
             <service-call name="mantle.account.InvoiceServices.get#InvoiceBatchResult" out-map="printed"
@@ -199,7 +199,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a supplier's bill in one dialog (import#Bill), the first of the New menu -->
     <transition-include name="enterBill" location="component://mr-marble/template/account/BillEntry.xml"/>
 
-    <transition name="receivableStatement">
+    <transition name="receivableStatement" method="post">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Accounting/Invoice/ReceivableStatement" url-type="plain">
             <parameter name="renderMode" value="xsl-fo"/><parameter name="pageNoLimit" value="true"/>
             <parameter name="toPartyId"/><parameter name="fromPartyId"/><parameter name="periodDays"/><parameter name="asOfDate"/>
@@ -220,7 +220,7 @@ along with this software (see the LICENSE.md file). If not, see
         <script>
             const accountQueues = ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
             queueLinks = accountQueues.invoiceLinks(formListFindId)
-            invoiceListCondition = accountQueues.invoiceCondition({invoiceTypeEnumId, onlyUnpaid, onlyOverdue, dueSoon, onlyHeld,
+            invoiceListCondition = accountQueues.invoiceCondition({invoiceTypeEnumId, onlyUnpaid, onlyOverdue, dueSoon, onlyCredits, onlyHeld,
                 quickFilter, invoiceType, statusId: ec.context.get('statusId'), statusId_op: ec.context.get('statusId_op')})
             overdueIncomplete = accountQueues.overdueIncomplete()
             selectionOperationKey = ec.user.randomString(24)
@@ -551,6 +551,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <check><option key="true" text="Unpaid and past its due date"/></check></header-field></field>
             <field name="dueSoon"><header-field title="Due">
                 <check><option key="true" text="Unpaid and due within a week"/></check></header-field></field>
+            <field name="onlyCredits"><header-field title="Credits">
+                <check><option key="true" text="Credit memos and returns' credits"/></check></header-field></field>
             <field name="onlyHeld"><header-field title="Held">
                 <check><option key="true" text="Bills with an open hold"/></check></header-field></field>
 

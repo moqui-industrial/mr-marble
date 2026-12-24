@@ -30,30 +30,30 @@ along with this software (see the LICENSE.md file). If not, see
     </always-actions>
 
     <!-- changed by its organizer or an editor of its calendar (update#WorkEffort: Mantle's WorkAccess.js); a party on it sees it -->
-    <transition name="updateEvent"><service-call name="mantle.work.WorkEffortServices.update#WorkEffort" in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId,
+    <transition name="updateEvent" method="post"><service-call name="mantle.work.WorkEffortServices.update#WorkEffort" in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId,
             workEffortName:workEffortName, purposeEnumId:purposeEnumId, facilityId:facilityId, estimatedStartDate:estimatedStartDate,
             estimatedWorkDuration:estimatedWorkDuration, description:description, statusId:statusId}).filter((entry) =&gt; entry[1] != null))"/><default-response url="."/></transition>
     <!-- the copy is the user's own, as a new event; its rooms and equipment are booked on it (book#Resource) -->
-    <transition name="cloneWorkEffort"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"
+    <transition name="cloneWorkEffort" method="post"><service-call name="mantle.work.WorkEffortServices.clone#WorkEffort"
             in-map="{baseWorkEffortId:workEffortId, ownerPartyId:ec.user.userAccount?.partyId, clearDates:true, copyAssetAssign:false}"/><default-response url="."/></transition>
 
-    <transition name="createNote"><service-call name="mantle.party.CommunicationServices.log#RecordNote"
+    <transition name="createNote" method="post"><service-call name="mantle.party.CommunicationServices.log#RecordNote"
             in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, body:noteText}"/><default-response url="."/></transition>
-    <transition name="updateNote"><service-call name="mantle.party.CommunicationServices.update#RecordNote"
+    <transition name="updateNote" method="post"><service-call name="mantle.party.CommunicationServices.update#RecordNote"
             in-map="{recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId, communicationEventId:communicationEventId, body:noteText}"/>
         <default-response url="."/></transition>
 
-    <transition name="addAssetAssign"><service-call name="mantle.work.EventServices.book#Resource"
+    <transition name="addAssetAssign" method="post"><service-call name="mantle.work.EventServices.book#Resource"
             in-map="{workEffortId:workEffortId, assetId:assetId}"/>
         <default-response url="."/></transition>
-    <transition name="removeAssetAssign">
+    <transition name="removeAssetAssign" method="post">
         <actions>
             <if condition="!workEffortAssetAssignId"><return error="true" message="Refresh the equipment booking"/></if>
             <service-call name="mantle.work.EventServices.cancel#ResourceBooking"
                     in-map="{workEffortId:workEffortId, assetId:assetId, workEffortAssetAssignId:workEffortAssetAssignId}"/>
         </actions>
         <default-response url="."/></transition>
-    <transition name="updateAssetAssign">
+    <transition name="updateAssetAssign" method="post">
         <actions>
             <service-call name="mantle.work.EventServices.check#EventAccess" in-map="{workEffortId:workEffortId, permission:'book'}"/>
             <entity-find entity-name="mantle.work.effort.WorkEffortAssetAssign" list="assignments">
@@ -70,10 +70,10 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- <transition name="equipmentDetail"><default-response url="."/></transition> -->
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
-    <transition name="addAssignment"><service-call name="mantle.work.WorkEffortServices.add#WorkEffortParty"
+    <transition name="addAssignment" method="post"><service-call name="mantle.work.WorkEffortServices.add#WorkEffortParty"
             in-map="{workEffortId:workEffortId, partyId:partyId, roleTypeId:(roleTypeId || '_NA_'), fromDate:(fromDate || ec.user.nowTimestamp), statusId:statusId}"/>
         <default-response url="."/></transition>
-    <transition name="updateAssignment"><service-call name="mantle.work.WorkEffortServices.update#WorkEffortParty"
+    <transition name="updateAssignment" method="post"><service-call name="mantle.work.WorkEffortServices.update#WorkEffortParty"
             in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId, partyId:partyId, roleTypeId:roleTypeId, workEffortPartyId:workEffortPartyId, statusId:statusId, thruDate:thruDate}).filter((entry) =&gt; entry[1] != null))"/>
         <default-response url="."/></transition>
     <!-- <transition name="editParty"><default-response url="."/></transition> -->

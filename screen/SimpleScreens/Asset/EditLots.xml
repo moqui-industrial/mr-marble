@@ -27,13 +27,13 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
-    <transition name="createLot">
+    <transition name="createLot" method="post">
         <service-call name="mantle.product.AssetRecordServices.create#Lot"
                 in-map="{lotNumber:lotNumber, mfgPartyId:mfgPartyId || null, manufacturedDate:manufacturedDate || null,
                     expirationDate:expirationDate || null}"/>
         <default-response url="."/><error-response url="."/></transition>
     <!-- hemp: mr-marble:outline/LotsAndPools#ej19e -->
-    <transition name="correctLot">
+    <transition name="correctLot" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.correct#LotMetadata" out-map="corrected"
                     in-map="{operationKey:operationKey, lotId:lotId, lotNumber:newLotNumber || null, mfgPartyId:newMfgPartyId || null,
@@ -45,7 +45,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/></transition>
     <!-- hemp: mr-marble:outline/LotsAndPools#ekpye -->
-    <transition name="scrapLotStock">
+    <transition name="scrapLotStock" method="post">
         <parameter name="lotId"/><parameter name="operationKey"/><parameter name="varianceReasonEnumId"/><parameter name="comments"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
@@ -60,7 +60,7 @@ along with this software (see the LICENSE.md file). If not, see
                     varianceReasonEnumId, comments: comments || null}})), 'scrapped')
         ]]></script></actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="findAsset"><default-response url="../Asset/FindAsset"/></transition>
+    <transition name="findAsset" method="get"><default-response url="../Asset/FindAsset"/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 

@@ -18,10 +18,10 @@ along with this software (see the LICENSE.md file). If not, see
 
 
     <parameter name="productStoreId" required="true"/>
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
     <!-- a facility of the store's organization from a date with its priority through Mantle's store#StoreFacility, ending the
         row it replaces; End ends the row in effect (or withdraws one that starts later) -->
-    <transition name="updateProductStoreFacility">
+    <transition name="updateProductStoreFacility" method="post">
         <actions>
             <script>if (!productStoreFacilityId) throw new Error("RECORD_UNAVAILABLE: Select the store assignment")</script>
             <service-call name="mantle.product.StoreAdminServices.store#StoreFacility"
@@ -29,12 +29,12 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/>
     </transition>
-    <transition name="createProductStoreFacility">
+    <transition name="createProductStoreFacility" method="post">
         <service-call name="mantle.product.StoreAdminServices.store#StoreFacility"
                 in-map="{productStoreId:productStoreId, facilityId:facilityId, fromDate:fromDate, thruDate:thruDate, sequenceNum:sequenceNum}"/>
         <default-response url="."/>
     </transition>
-    <transition name="endProductStoreFacility">
+    <transition name="endProductStoreFacility" method="post">
         <actions>
             <script>if (!productStoreFacilityId) throw new Error("RECORD_UNAVAILABLE: Select the store assignment")</script>
             <service-call name="mantle.product.StoreAdminServices.store#StoreFacility"

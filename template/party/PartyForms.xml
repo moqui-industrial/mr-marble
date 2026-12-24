@@ -22,7 +22,7 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="partyId"/>
 
     <!-- A reusable transition to find parties for autocomplete text-line -->
-    <transition name="getPartyList">
+    <transition name="getPartyList" method="get" read-only="true">
         <parameter name="term"/>
         <parameter name="roleTypeId"/>
         <parameter name="includeDisabled"/> <!-- 'true' includes disabled -->
@@ -63,7 +63,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="searchPartyList">
+    <transition name="searchPartyList" method="get" read-only="true">
         <parameter name="term"/>
         <parameter name="roleTypeId"/>
         <parameter name="partyTypeEnumId"/>
@@ -125,7 +125,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
 
-    <transition name="getContactMechPurposesByType">
+    <transition name="getContactMechPurposesByType" method="get" read-only="true">
         <parameter name="contactMechTypeEnumId"/>
         <actions>
             <entity-find entity-name="mantle.party.contact.ContactMechPurpose" list="cmpList">
@@ -142,15 +142,15 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <!-- this should ALWAYS be included for postal address forms (copy into your screen) -->
-    <transition name="getGeoCountryStates"><service-call name="org.moqui.impl.BasicServices.get#GeoRegionsForDropDown"
+    <transition name="getGeoCountryStates" method="get" read-only="true"><service-call name="org.moqui.impl.BasicServices.get#GeoRegionsForDropDown"
             in-map="{geoId:countryGeoId,term:term}" web-send-json-response="resultList"/>
         <default-response type="none"/></transition>
-    <transition name="getGeoStateCounties"><service-call name="org.moqui.impl.BasicServices.get#GeoRegionsForDropDown"
+    <transition name="getGeoStateCounties" method="get" read-only="true"><service-call name="org.moqui.impl.BasicServices.get#GeoRegionsForDropDown"
             out-map="context" in-map="{geoId:stateGeoId, geoTypeEnumId:'GEOT_COUNTY'}" web-send-json-response="resultList"/>
         <default-response type="none"/></transition>
 
     <!-- an example of a transition to call store#PaymentMethodInfo; this does a create or update -->
-    <transition name="storePaymentMethodInfo"><service-call name="mantle.account.PaymentMethodServices.store#PaymentMethodInfo"/>
+    <transition name="storePaymentMethodInfo" method="post"><service-call name="mantle.account.PaymentMethodServices.store#PaymentMethodInfo"/>
         <default-response url="."/></transition>
 
     <actions>

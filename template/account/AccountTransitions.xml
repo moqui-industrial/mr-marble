@@ -14,7 +14,7 @@ along with this software (see the LICENSE.md file). If not, see
 -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
 
-    <transition name="getGlAccountList">
+    <transition name="getGlAccountList" method="get" read-only="true">
         <parameter name="organizationPartyId"/>
         <parameter name="onlyPostingAllowed"/>
         <actions>
@@ -50,7 +50,7 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <!-- A new payment by hand, of Find Payment, Bulk Checks and the two quick creates: for a holder of PAYMENT_EDIT (or a
         system administrator), which Mantle's create#Payment, called by its orders, returns and portals too, does not ask -->
-    <transition name="createPayment">
+    <transition name="createPayment" method="post">
         <actions>
             <if condition="!ec.resource.script('component://mr-mantle/service/mantle/product/ProductAccess.js').has('PAYMENT_EDIT')">
                 <return error="true" message="PERMISSION_DENIED: Payment edit authority is required"/></if>
@@ -65,7 +65,7 @@ along with this software (see the LICENSE.md file). If not, see
         those a posting of it may use on the date, as Mantle's save checks them (PostingAccounts.js): asOfDate, the milliseconds
         of the entry's own date, else now. currentGlAccountId is the value a field holds already, whose label is answered
         even when the account may no longer be chosen. -->
-    <transition name="getGlAccountListPaginated">
+    <transition name="getGlAccountListPaginated" method="get" read-only="true">
         <parameter name="organizationPartyId"/>
         <parameter name="invoiceId"/>
         <parameter name="onlyPostingAllowed"/>
@@ -149,17 +149,21 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
 
-    <transition name="getOrganizationFiscalTimePeriods">
+    <transition name="getOrganizationFiscalTimePeriods" method="get" read-only="true">
+        <parameter name="organizationPartyId"/>
+        <parameter name="timePeriodTypeId"/>
         <parameter name="term"/>
         <actions>
-            <service-call name="mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods" out-map="context" in-map="context"/>
+            <!-- never a date of the request, as getOrgFiscalPeriods (template/party/PartyTransitions.xml) -->
+            <service-call name="mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods" out-map="context"
+                    in-map="{organizationPartyId:organizationPartyId, timePeriodTypeId:timePeriodTypeId, term:term}"/>
             <order-map-list list="timePeriodList"><order-by field-name="-thruDate,-timePeriodTypeId"/></order-map-list>
             <script>ec.web.sendJsonResponse(timePeriodList)</script>
         </actions>
         <default-response type="none"/>
     </transition>
 
-    <transition name="getItemTypeGlAccount">
+    <transition name="getItemTypeGlAccount" method="post">
         <parameter name="itemTypeEnumId"/><parameter name="productId"/>
         <parameter name="organizationPartyId"/><parameter name="direction"/>
         <!-- the date the line posts on (its own for an adjustment, else the invoice's), as the posting reads the mapping -->

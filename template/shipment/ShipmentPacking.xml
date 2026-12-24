@@ -29,7 +29,7 @@ along with this software (see the LICENSE.md file). If not, see
 <!-- hemp: mr-marble:outline/PackShipment mr-marble:outline/ShipShipment -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
     <!-- hemp: mr-marble:outline/PackShipment#e8zaw -->
-    <transition name="editPackage">
+    <transition name="editPackage" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.edit#ShipmentPackage" out-map="edited"
                     in-map="{operationKey:(packageAction || 'update') + ':' + operationKey, shipmentId:shipmentId,
@@ -43,7 +43,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="completePack">
+    <transition name="completePack" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.complete#Pack" out-map="packed"
                     in-map="{operationKey:operationKey, shipmentId:shipmentId, acknowledged:acknowledged == 'Y' ? 'Y' : null}"/>
@@ -52,7 +52,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="requestLabels" begin-transaction="false">
+    <transition name="requestLabels" method="post" begin-transaction="false">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.request#PackageLabels" out-map="labeled"
                     in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackageSeqId || null,
@@ -74,7 +74,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="refundLabels" begin-transaction="false">
+    <transition name="refundLabels" method="post" begin-transaction="false">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.refund#PackageLabels" out-map="refunded"
                     in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackageSeqId || null}"/>
@@ -89,7 +89,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/><error-response url="."/>
     </transition>
     <!-- hemp: mr-marble:outline/PackShipment#ea34q -->
-    <transition name="reopenPackage">
+    <transition name="reopenPackage" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.reopen#ShipmentPackage" out-map="reopened"
                     in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackageSeqId,

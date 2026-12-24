@@ -21,25 +21,25 @@ along with this software (see the LICENSE.md file). If not, see
         pre-actions run only where the page is rendered from its root, and a partyId of the request is never taken -->
     <always-actions><set field="partyId" from="ec.user.userAccount?.partyId"/></always-actions>
 
-    <transition name="findInvoice"><default-response url="."/></transition>
-    <transition name="editInvoice"><default-response url="../EditExpenseInvoice"/></transition>
+    <transition name="findInvoice" method="get"><default-response url="."/></transition>
+    <transition name="editInvoice" method="get"><default-response url="../EditExpenseInvoice"/></transition>
     <!-- the user's own invoices: the party is the user's, never a posted fromPartyId or workerPartyId, and an existing invoice
         time goes on is the user's own open one (plans/archive/Security-Review.md SEC-RTE-81) -->
-    <transition name="createInvoice">
+    <transition name="createInvoice" method="post">
         <service-call name="mantle.account.InvoiceServices.create#ProjectExpenseInvoice" in-map="{fromPartyId:ec.user.userAccount?.partyId,
                 workEffortId:workEffortId, invoiceDate:invoiceDate, description:description}"/>
         <default-response url="../EditExpenseInvoice"/>
     </transition>
     <!-- the user's own expense claim (MR-Upgrade §6.12 C): create#ProjectExpenseInvoice with expenseClaim, under one of their current
         employments (PEOPLE_SELF_SERVICE; Mantle's rules: the claimant's own, a project they work on) -->
-    <transition name="createClaim">
+    <transition name="createClaim" method="post">
         <service-call name="mantle.account.InvoiceServices.create#ProjectExpenseInvoice" out-map="createdClaim"
                 in-map="{fromPartyId:ec.user.userAccount?.partyId, expenseClaim:true, partyRelationshipId:partyRelationshipId,
                     workEffortId:workEffortId || null, purpose:purpose || null, operationKey:operationKey}"/>
         <default-response url="../EditExpenseInvoice" parameter-map="{invoiceId:createdClaim.invoiceId}"/>
         <error-response url="."/>
     </transition>
-    <transition name="createProjectInvoiceItems">
+    <transition name="createProjectInvoiceItems" method="post">
         <actions>
             <set field="userPartyId" from="ec.user.userAccount?.partyId"/>
             <if condition="!userPartyId"><return error="true" message="Your account has no party to invoice time for"/></if>

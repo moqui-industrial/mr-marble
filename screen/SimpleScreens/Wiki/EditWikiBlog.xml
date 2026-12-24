@@ -23,23 +23,23 @@ along with this software (see the LICENSE.md file). If not, see
     <always-actions>
         <set field="wikiBlog" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').wikiBlog(wikiBlogId)"/>
     </always-actions>
-    <transition name="wiki"><default-response url="../wiki"/></transition>
+    <transition name="wiki" method="get"><default-response url="../wiki"/></transition>
 
-    <transition name="updateBlog"><service-call name="org.moqui.resource.WikiServices.update#WikiBlog"/>
+    <transition name="updateBlog" method="post"><service-call name="org.moqui.resource.WikiServices.update#WikiBlog"/>
         <default-response url="."/></transition>
-    <transition name="addCategory"><actions>
+    <transition name="addCategory" method="post"><actions>
         <service-call name="org.moqui.resource.WikiServices.check#WikiBlogAccess" in-map="{wikiBlogId:wikiBlogId}"/>
         <service-call name="create#moqui.resource.wiki.WikiBlogCategory" in-map="{wikiBlogId:wikiBlogId, wikiPageCategoryId:wikiPageCategoryId}"/>
     </actions>
         <default-response url="."/></transition>
-    <transition name="removeCategory"><actions>
+    <transition name="removeCategory" method="post"><actions>
         <service-call name="org.moqui.resource.WikiServices.check#WikiBlogAccess" in-map="{wikiBlogId:wikiBlogId}"/>
         <service-call name="delete#moqui.resource.wiki.WikiBlogCategory" in-map="{wikiBlogId:wikiBlogId, wikiPageCategoryId:wikiPageCategoryId}"/>
     </actions>
         <default-response url="."/></transition>
 
     <transition-include name="getSpacePages" location="component://mr-marble/screen/SimpleScreens/Wiki/wiki.xml"/>
-    <transition name="downloadSmallImage" read-only="true">
+    <transition name="downloadSmallImage" method="get" read-only="true">
         <parameter name="wikiBlogId" required="true"/>
         <actions>
             <script>ec.web.sendResourceResponse(wikiBlog?.smallImageLocation)</script>

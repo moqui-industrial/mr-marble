@@ -29,18 +29,18 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="peek"/>
     <parameter name="settlePreviewId"/>
 
-    <transition name="editPayment"><default-response url="../../Payment/EditPayment"/></transition>
-    <transition name="editTransaction"><default-response url="../../Transaction/EditTransaction"/></transition>
-    <transition name="editTimePeriod"><default-response url="../../TimePeriod/EditTimePeriod"/></transition>
+    <transition name="editPayment" method="get"><default-response url="../../Payment/EditPayment"/></transition>
+    <transition name="editTransaction" method="get"><default-response url="../../Transaction/EditTransaction"/></transition>
+    <transition name="editTimePeriod" method="get"><default-response url="../../TimePeriod/EditTimePeriod"/></transition>
 
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
-    <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
-    <transition name="editReturn"><default-response url="//${appRoot}/Return/EditReturn"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="orderDetail" method="get"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="editReturn" method="get"><default-response url="//${appRoot}/Return/EditReturn"/></transition>
 
-    <transition name="updateInvoice"><service-call name="mantle.account.InvoiceServices.update#Invoice"/>
+    <transition name="updateInvoice" method="post"><service-call name="mantle.account.InvoiceServices.update#Invoice"/>
         <default-response url="."/></transition>
-    <transition name="updateInvoiceClosed"><service-call name="mantle.account.InvoiceServices.update#InvoiceClosed"/>
+    <transition name="updateInvoiceClosed" method="post"><service-call name="mantle.account.InvoiceServices.update#InvoiceClosed"/>
         <default-response url="."/></transition>
     <!-- The invoice's status through Mantle's rules: the status bar posts the new statusId, the Cancel and Resume dialogs an
         action with its reason; each with the lastUpdatedStamp the page showed and an operation key of its render and action.
@@ -48,7 +48,7 @@ along with this software (see the LICENSE.md file). If not, see
         through approve#Payable, which clears those notices; a customer invoice is finalized through change#InvoiceState,
         approved and issued in one step when it needs approval. -->
     <!-- hemp: mr-marble:outline/InvoiceRecord#eegfb -->
-    <transition name="changeInvoiceState">
+    <transition name="changeInvoiceState" method="post">
         <actions>
             <set field="stateAction" from="action || (statusId == 'InvoiceFinalized' &amp;&amp; approvalRequired == 'true' ? 'approve' : null)"/>
             <!-- the render's key, the invoice and the action, as the finds' selections make them (Mantle takes 40 characters) -->
@@ -72,7 +72,7 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <!-- Finalize a draft and send it, or send a finalized one, in one step: Mantle's send#Invoice keeps the PDF as it was
         sent (an immutable file of the invoice) with copies of the files chosen, each at the version shown -->
-    <transition name="sendInvoice">
+    <transition name="sendInvoice" method="post">
         <actions>
             <!-- each file chosen is invoiceContentId~version -->
             <set field="attachmentTokens" from="!attachmentTokenList ? [] : typeof attachmentTokenList != 'string'
@@ -97,17 +97,17 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/>
     </transition>
-    <transition name="reverseInvoice"><service-call name="mantle.account.InvoiceServices.reverse#Invoice"
+    <transition name="reverseInvoice" method="post"><service-call name="mantle.account.InvoiceServices.reverse#Invoice"
             in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}"/>
         <default-response url="."/></transition>
 
-    <transition name="adjustInvoice"><service-call name="mantle.account.InvoiceServices.adjust#Invoice"/>
+    <transition name="adjustInvoice" method="post"><service-call name="mantle.account.InvoiceServices.adjust#Invoice"/>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/InvoiceRecord#eqvci -->
-    <transition name="postInvoice"><service-call name="mantle.ledger.InvoiceAutoPostServices.post#Invoice"/>
+    <transition name="postInvoice" method="post"><service-call name="mantle.ledger.InvoiceAutoPostServices.post#Invoice"/>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/InvoiceRecord#eqvci -->
-    <transition name="repostInvoice"><service-call name="mantle.ledger.InvoiceAutoPostServices.repost#Invoice"/>
+    <transition name="repostInvoice" method="post"><service-call name="mantle.ledger.InvoiceAutoPostServices.repost#Invoice"/>
         <default-response url="."/></transition>
     <!-- NOTE: needs a more generic interface to avoid dependency on mantle-edi and to support other SystemRemotes:
     <transition name="produceEdiInvoice"><service-call name="mantle.edi.account.X12InvoiceServices.produce#Invoice"/><default-response url="."/></transition> -->
@@ -134,16 +134,17 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a credit for an issued invoice, linked to it and capped at its total (create#InvoiceCreditMemo linkToOriginal: the side's
         edit permission in the organization, a draft on the original's side, an operation key of the render); the new credit
         opens -->
-    <transition name="createCreditMemo"><actions>
+    <transition name="createCreditMemo" method="post"><actions>
         <service-call name="mantle.account.InvoiceServices.create#InvoiceCreditMemo" out-map="credited"
                 in-map="{originalInvoiceId:originalInvoiceId, organizationPartyId:organizationPartyId, linkToOriginal:true,
                     allocateToLines:(allocateToLines == 'Y'), invoiceDate:(invoiceDate || null), amount:amount, description:description,
                     itemTypeEnumId:(itemTypeEnumId || null), overrideGlAccountId:(overrideGlAccountId || null), operationKey:operationKey}"/>
     </actions><default-response url="."><parameter name="invoiceId" from="credited?.invoiceId || originalInvoiceId"/></default-response>
         <error-response url="."><parameter name="invoiceId" from="originalInvoiceId"/></error-response></transition>
-    <!-- a linked credit applied to the invoice it credits (apply#InvoiceCredit: both issued, the same parties and currency, the
-        amount within both balances, the period open, the side's edit permission; an operation key of the render) -->
-    <transition name="applyCredit"><parameter name="amount"/><parameter name="changeReason"/><parameter name="operationKey"/><actions>
+    <!-- a credit applied to an invoice it credits (apply#InvoiceCredit: both issued, the same parties and currency, the amount
+        within both balances and what the credit has left for that invoice, the period open, the side's edit permission; an
+        operation key of the render) -->
+    <transition name="applyCredit" method="post"><parameter name="amount"/><parameter name="changeReason"/><parameter name="operationKey"/><actions>
         <service-call name="mantle.account.InvoiceServices.apply#InvoiceCredit" out-map="creditApplied"
                 in-map="{invoiceId:invoiceId, toInvoiceId:toInvoiceId, organizationPartyId:organizationPartyId,
                     amount:(amount || null), operationKey:operationKey, changeReason:(changeReason || null)}"/>
@@ -153,42 +154,42 @@ along with this software (see the LICENSE.md file). If not, see
         comment (release#InvoiceHold, INVOICE_HOLD_RELEASE; the payments left unapplied while held apply once the last is
         released); the reason is the confirmation -->
     <!-- hemp: mr-marble:outline/InvoiceRecord#ec32h -->
-    <transition name="holdInvoice"><parameter name="holdReasonEnumId"/><parameter name="holdComment"/><parameter name="reviewDate"/>
+    <transition name="holdInvoice" method="post"><parameter name="holdReasonEnumId"/><parameter name="holdComment"/><parameter name="reviewDate"/>
         <service-call name="mantle.account.InvoiceServices.hold#Invoice"
                 in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, holdReasonEnumId:holdReasonEnumId,
                     holdComment:holdComment, reviewDate:(reviewDate || null)}"/>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/InvoiceRecord#ec32h -->
-    <transition name="releaseInvoiceHold"><parameter name="invoiceHoldId"/><parameter name="releaseComment"/>
+    <transition name="releaseInvoiceHold" method="post"><parameter name="invoiceHoldId"/><parameter name="releaseComment"/>
         <service-call name="mantle.account.InvoiceServices.release#InvoiceHold"
                 in-map="{invoiceHoldId:invoiceHoldId, organizationPartyId:organizationPartyId, releaseComment:releaseComment}"/>
         <default-response url="."/></transition>
     <!-- a hold the user may not release (placed by themselves, or no INVOICE_HOLD_RELEASE): its release asked for with a note
         (request#HoldRelease: recorded on the hold, and the organization's releasers notified) -->
     <!-- hemp: mr-marble:outline/InvoiceRecord#ec32h -->
-    <transition name="requestHoldRelease"><parameter name="invoiceHoldId"/><parameter name="releaseRequestNote"/>
+    <transition name="requestHoldRelease" method="post"><parameter name="invoiceHoldId"/><parameter name="releaseRequestNote"/>
         <service-call name="mantle.account.InvoiceServices.request#HoldRelease"
                 in-map="{invoiceHoldId:invoiceHoldId, organizationPartyId:organizationPartyId, releaseRequestNote:releaseRequestNote}"/>
         <default-response url="."/></transition>
 
-    <transition name="recordPayment"><service-call name="mantle.account.PaymentServices.create#InvoicePayment"/>
+    <transition name="recordPayment" method="post"><service-call name="mantle.account.PaymentServices.create#InvoicePayment"/>
         <default-response url="."/></transition>
-    <transition name="sendPromisedPayment"><service-call name="mantle.account.PaymentServices.send#PromisedPayment"/>
+    <transition name="sendPromisedPayment" method="post"><service-call name="mantle.account.PaymentServices.send#PromisedPayment"/>
         <default-response url="."/></transition>
-    <transition name="applyInvoicePayment"><service-call name="mantle.account.PaymentServices.apply#InvoicePayment"/>
+    <transition name="applyInvoicePayment" method="post"><service-call name="mantle.account.PaymentServices.apply#InvoicePayment"/>
         <default-response url="."/></transition>
-    <transition name="applyInvoiceToInvoice"><service-call name="mantle.account.PaymentServices.apply#InvoiceToInvoice"/>
+    <transition name="applyInvoiceToInvoice" method="post"><service-call name="mantle.account.PaymentServices.apply#InvoiceToInvoice"/>
         <default-response url="."/></transition>
-    <transition name="unapplyPaymentApplication"><service-call name="mantle.account.PaymentServices.unapply#PaymentApplication"/>
+    <transition name="unapplyPaymentApplication" method="post"><service-call name="mantle.account.PaymentServices.unapply#PaymentApplication"/>
         <default-response url="."/></transition>
 
-    <transition name="sendCustomerPastDueEmail"><service-call name="mantle.account.InvoiceServices.send#CustomerPastDueEmail"
+    <transition name="sendCustomerPastDueEmail" method="post"><service-call name="mantle.account.InvoiceServices.send#CustomerPastDueEmail"
             in-map="{fromPartyId:fromPartyId, toPartyId:toPartyId, toAddresses:toAddresses || null, toAddressList:toAddressList || null,
                 daysPastDue:daysPastDue || null, daysPastInvoice:daysPastInvoice || null, daysLastEmail:daysLastEmail || null}"/>
         <default-response url="."/></transition>
     <!-- sends again only a message of this invoice, as its list finds them, never any message by its id
         (plans/archive/Security-Review-Medium.md SEC-MAIL-64) -->
-    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><parameter name="invoiceId" required="true"/><actions>
+    <transition name="sendEmailMessage" method="post"><parameter name="emailMessageId"/><parameter name="invoiceId" required="true"/><actions>
         <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
         <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('invoice', invoiceId)</script>
         <set field="recordEmailMessage" from="null"/>
@@ -200,11 +201,11 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="org.moqui.mail.EmailServices.send#EmailMessage" in-map="{emailMessageId:emailMessageId}"/>
     </actions><default-response url="."/></transition>
 
-    <transition name="createContent"><service-call name="mantle.account.InvoiceServices.create#InvoiceContent"/>
+    <transition name="createContent" method="post"><service-call name="mantle.account.InvoiceServices.create#InvoiceContent"/>
         <default-response url="."/></transition>
-    <transition name="updateContent"><service-call name="mantle.account.InvoiceServices.update#InvoiceContent"/>
+    <transition name="updateContent" method="post"><service-call name="mantle.account.InvoiceServices.update#InvoiceContent"/>
         <default-response url="."/></transition>
-    <transition name="downloadContent" read-only="true">
+    <transition name="downloadContent" method="get" read-only="true">
         <parameter name="invoiceId" required="true"/><parameter name="invoiceContentId" required="true"/>
         <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
         <actions><script><![CDATA[
@@ -225,7 +226,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- One message of this invoice's, as its list finds them, never any message by its id (any message's body, a
         password reset's included, was readable). Its HTML is mail, not cleaned, so it is sent sandboxed: no script, no
         origin of the application's (plans/archive/Security-Review.md SEC-MAIL-63, as Party > Emails). -->
-    <transition name="EmailMessage" read-only="true"><parameter name="emailMessageId"/><parameter name="invoiceId" required="true"/><actions>
+    <transition name="EmailMessage" method="get" read-only="true"><parameter name="emailMessageId"/><parameter name="invoiceId" required="true"/><actions>
         <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
         <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('invoice', invoiceId)</script>
         <set field="recordEmailMessage" from="null"/>
@@ -243,7 +244,7 @@ along with this software (see the LICENSE.md file). If not, see
             ec.web.sendTextResponse(emailMessage.body, "text/html", null)
         </script>
     </actions><default-response type="none"/></transition>
-    <transition name="Invoice.pdf">
+    <transition name="Invoice.pdf" method="get">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Accounting/Invoice/PrintInvoice" url-type="plain">
             <parameter name="invoiceId"/><parameter name="original"/><parameter name="filename" value="Invoice${original == 'true' ? 'Original' : 'Current'}-${invoiceId}.pdf"/></default-response>
     </transition>
@@ -288,9 +289,12 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="invoiceOperationKey" from="'invoice-' + ec.entity.sequencedIdPrimary('marble.OperationKey', null, null)"/>
         <set field="canPostedEdit" from="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
         <set field="isDraft" from="['InvoiceInProcess', 'InvoiceIncoming', 'InvoiceReceived'].includes(statusId)"/>
-        <set field="isCreditMemo" from="invoice.invoiceTypeEnumId == 'InvoiceCreditMemo'"/>
+        <!-- a credit memo or a return's credit in this book; its parties are the other way round -->
+        <set field="invoiceBalances" from="ec.resource.script('component://mr-mantle/service/mantle/ledger/InvoiceBalances.js')"/>
+        <set field="isCredit" from="invoiceBalances.isCredit(invoice)"/>
+        <set field="otherPartyId" from="invoiceBalances.counterparty(invoice, isPayableInvoice)"/>
         <!-- round 2 tier B (plan/impl-r2-tierb.md): a bill's holds and what the user may do with them (get#InvoiceHolds); a
-            linked credit's original and the most it applies to it -->
+            credit's invoices and the most it applies to each -->
         <if condition="workflowPayable">
             <service-call name="mantle.account.InvoiceServices.get#InvoiceHolds" out-map="holdsOut" transaction="force-new" ignore-error="true"
                     in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}"/>
@@ -301,23 +305,21 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="requestableInvoiceHolds" from="openInvoiceHolds.filter(row =&gt; !row.canRelease &amp;&amp; row.canRequestRelease)"/>
         <set field="canHoldInvoice" from="!!holdsOut?.payableCapabilities?.canHold"/>
         <set field="invoiceHoldReasons" from="ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId', 'InvoiceHoldReason').orderBy('sequenceNum').useCache(true).list()"/>
+        <set field="invoiceLib" from="ec.resource.script('component://mr-mantle/service/mantle/account/InvoiceWorkflowLib.js')"/>
         <!-- what a new linked credit may still take: the total less the credits not cancelled (Mantle's cap, CREDIT_EXCEEDS_INVOICE) -->
-        <entity-find entity-name="mantle.account.invoice.Invoice" list="linkedCredits">
-            <econdition field-name="creditForInvoiceId" from="invoiceId"/>
-            <econdition field-name="statusId" operator="not-equals" value="InvoiceCancelled"/>
-            <select-field field-name="invoiceId,invoiceTotal"/></entity-find>
-        <set field="creditableAmount" from="Array.from(linkedCredits).reduce((left, row) =&gt; left.subtract(toDecimal(row.invoiceTotal ?? 0)), toDecimal(invoice.invoiceTotal ?? invoiceTotal ?? 0))"/>
-        <set field="creditOriginal" from="invoice.creditForInvoiceId ? ec.entity.find('mantle.account.invoice.Invoice').condition('invoiceId', invoice.creditForInvoiceId).one() : null"/>
-        <set field="creditOriginalUnpaid" from="creditOriginal ? toDecimal(ec.service.sync().name('mantle.account.InvoiceServices.get#InvoiceTotal').parameters({invoiceId:creditOriginal.invoiceId}).call()?.unpaidTotal ?? 0) : toDecimal(0)"/>
-        <set field="mayApplyCredit" from="isCreditMemo &amp;&amp; creditOriginal != null &amp;&amp; !isDraft &amp;&amp; statusId != 'InvoiceCancelled'
-            &amp;&amp; toDecimal(unpaidTotal ?? 0).compare(0) &gt; 0 &amp;&amp; creditOriginalUnpaid.compare(0) &gt; 0 &amp;&amp; !!can.canCredit"/>
-        <set field="creditApplyAmount" from="mayApplyCredit ? (toDecimal(unpaidTotal).compare(creditOriginalUnpaid) &lt; 0 ? toDecimal(unpaidTotal) : creditOriginalUnpaid) : null"/>
+        <set field="creditableAmount" from="toDecimal(invoice.invoiceTotal ?? invoiceTotal ?? 0).subtract(isCredit ? 0 : invoiceLib.creditedTotal(invoiceId))"/>
+        <!-- the invoices a credit is of, several for a return's credit over them, and those it can be applied to now -->
+        <set field="creditTargets" from="isCredit ? invoiceLib.creditTargets(invoice) : []"/>
+        <set field="creditedText" from="creditTargets.map(row =&gt; row.invoiceId).join(', ')"/>
+        <set field="openCreditTargets" from="creditTargets.filter(row =&gt; row.amount.compare(0) &gt; 0)"/>
+        <set field="mayApplyCredit" from="isCredit &amp;&amp; openCreditTargets.length &gt; 0 &amp;&amp; !isDraft &amp;&amp; statusId != 'InvoiceCancelled' &amp;&amp; !!can.canCredit"/>
+        <set field="oneCreditTarget" from="mayApplyCredit &amp;&amp; openCreditTargets.length == 1 ? openCreditTargets[0] : null"/>
 
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="organizationParty">
             <field-map field-name="partyId" from="organizationPartyId"/></entity-find-one>
         <!-- the other party, for the context's title and the header band -->
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="otherPartyDetail">
-            <field-map field-name="partyId" from="isPayableInvoice ? invoice.fromPartyId : invoice.toPartyId"/></entity-find-one>
+            <field-map field-name="partyId" from="otherPartyId"/></entity-find-one>
         <set field="organizationName" from="organizationParty ? ec.resource.expand('PartyNameTemplate', '', organizationParty) : organizationPartyId"/>
         <set field="otherPartyName" from="otherPartyDetail ? ec.resource.expand('PartyNameTemplate', '', otherPartyDetail) : ''"/>
 
@@ -325,15 +327,17 @@ along with this software (see the LICENSE.md file). If not, see
             Receive and Approve also from its seller's Finalized or Sent when it is an intercompany bill) -->
         <set field="statusStages" from="invoiceBar.stages"/>
         <set field="statusMoves" from="invoiceBar.moves"/>
-        <set field="invoiceTitle" from="(isCreditMemo ? 'credit ' : (isPayableInvoice ? 'bill ' : 'invoice ')) + invoiceId + ' for ' +
+        <set field="invoiceTitle" from="(isCredit ? 'credit ' : (isPayableInvoice ? 'bill ' : 'invoice ')) + invoiceId + ' for ' +
             ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)"/>
+        <!-- a move's confirmation says what the issue of a draft charges and to which card -->
+        <set field="statusTitle" from="invoiceTitle + (can.issueChargeText ? '. ' + can.issueChargeText.replace(/[.\u3002]$/, '') : '')"/>
 
         <!-- the settlement dialog's anchor: this invoice paid by payments and credits, or this credit applied to invoices -->
         <set field="settleAnchorKey" from="!compact &amp;&amp; !isDraft &amp;&amp; statusId != 'InvoiceCancelled' &amp;&amp;
-            toDecimal(unpaidTotal ?? 0).compare(0) &gt; 0 ? (isCreditMemo ? 'credit:' : 'invoice:') + encodeURIComponent(invoiceId) : null"/>
-        <set field="settleAnchorRole" from="isCreditMemo ? 'source' : 'target'"/>
+            toDecimal(unpaidTotal ?? 0).compare(0) &gt; 0 ? (isCredit ? 'credit:' : 'invoice:') + encodeURIComponent(invoiceId) : null"/>
+        <set field="settleAnchorRole" from="isCredit ? 'source' : 'target'"/>
         <set field="settleOrganizationPartyId" from="organizationPartyId"/>
-        <set field="settlePartyId" from="isPayableInvoice ? invoice.fromPartyId : invoice.toPartyId"/>
+        <set field="settlePartyId" from="otherPartyId"/>
         <set field="settleDirection" from="workflowPayable ? 'payable' : 'receivable'"/>
         <set field="settleCurrencyUomId" from="invoice.currencyUomId"/>
 
@@ -350,14 +354,15 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- ===== the header band: kind, id, status, parties, total, paid and unpaid; then the status bar ===== -->
         <container style="m-record-header">
-            <label type="h6" text="${isCreditMemo ? 'Credit' : (isPayableInvoice ? 'Bill' : 'Invoice')} ${invoiceId} · ${statusItem?.description ?? statusId} · ${isPayableInvoice ? otherPartyName + ' → ' + organizationName : organizationName + ' → ' + otherPartyName} · ${ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)} · paid ${ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId)} · unpaid ${ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)}"/>
+            <label type="h6" text="${isCredit ? 'Credit' : (isPayableInvoice ? 'Bill' : 'Invoice')} ${invoiceId} · ${statusItem?.description ?? statusId} · ${otherPartyId == invoice.fromPartyId ? otherPartyName + ' → ' + organizationName : organizationName + ' → ' + otherPartyName} · ${ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)} · paid ${ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId)} · unpaid ${ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)}"/>
             <status-bar id="InvoiceStatusBar" status-id="${statusId}" status-flow-id="${invoiceBar.flowId || 'Default'}" stages="${statusStages}"
-                    transition="changeInvoiceState" allowed-status-ids="${statusMoves}" title="${invoiceTitle}"
+                    transition="changeInvoiceState" allowed-status-ids="${statusMoves}" title="${statusTitle}"
                     shortcuts="InvoiceApproved:a, InvoiceFinalized:F"
                     parameter-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:invoiceStamp,
                         operationKey:invoiceOperationKey, approvalRequired:String(!!can.approvalRequired)}"/>
+            <label text="${can.issueChargeText}" style="text-warning" condition="can.issueChargeText"/>
             <label text="${can.approveRefusal}" style="text-warning" condition="isDraft &amp;&amp; can.approvalRequired &amp;&amp; can.approveRefusal"/>
-            <label text="Credit for invoice ${invoice.creditForInvoiceId}" type="span" condition="invoice.creditForInvoiceId"/>
+            <label text="Credit for ${creditTargets.length == 1 ? 'invoice' : 'invoices'} ${creditedText}" type="span" condition="creditTargets.length"/>
         </container>
         <!-- a bill's open holds, which a user must not miss (kept in a peek): no approval and no payment applied while one is open -->
         <section name="InvoiceHoldsSection" condition="openInvoiceHolds.length"><widgets>
@@ -381,7 +386,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
                         <field name="action" from="'cancel'"><default-field><hidden/></default-field></field>
                         <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
-                        <field name="submitButton"><default-field title="Cancel ${isCreditMemo ? 'credit' : (isPayableInvoice ? 'bill' : 'invoice')}"><submit/></default-field></field>
+                        <field name="submitButton"><default-field title="Cancel ${isCredit ? 'credit' : (isPayableInvoice ? 'bill' : 'invoice')}"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>
@@ -410,7 +415,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
                         <field name="action" from="'cancelWithPayments'"><default-field><hidden/></default-field></field>
                         <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
-                        <field name="submitButton"><default-field title="Cancel ${isCreditMemo ? 'credit' : (isPayableInvoice ? 'bill' : 'invoice')} and its payments">
+                        <field name="submitButton"><default-field title="Cancel ${isCredit ? 'credit' : (isPayableInvoice ? 'bill' : 'invoice')} and its payments">
                             <submit confirmation="Cancel ${invoiceTitle} and cancel or void its payments, reversing their postings?"/></default-field></field>
                     </form-single>
                 </container-dialog>
@@ -522,7 +527,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <drop-down allow-multiple="true" allow-empty="true"><list-options list="sendAttachmentOptions" key="${token}" text="${text}"/></drop-down>
                         </default-field></field>
                         <field name="submitButton"><default-field title="${isDraft ? 'Finalize and send' : (sendCopy ? 'Send a copy' : 'Send')}">
-                            <submit confirmation="${isDraft ? 'Finalize and send' : (sendCopy ? 'Send a copy of' : 'Send')} ${invoiceTitle}?"/></default-field></field>
+                            <submit confirmation="${isDraft ? 'Finalize and send' : (sendCopy ? 'Send a copy of' : 'Send')} ${invoiceTitle}?${can.issueChargeText ? ' ' + can.issueChargeText : ''}"/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>
@@ -531,7 +536,7 @@ along with this software (see the LICENSE.md file). If not, see
             <link url="Invoice.pdf" text="PDF" shortcut="p" link-type="anchor-button"><parameter name="invoiceId"/></link>
             <link url="Invoice.pdf" text="Original PDF" link-type="anchor-button">
                 <parameter name="invoiceId"/><parameter name="original" value="true"/></link>
-            <section name="PastDueEmailSection" condition="!compact &amp;&amp; ec.resource.script('component://mr-mantle/service/mantle/Access.js').has('RECEIVABLE_EDIT') &amp;&amp; !workflowPayable &amp;&amp; !isCreditMemo &amp;&amp; ['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoicePmtRecvd'].includes(statusId)"><actions>
+            <section name="PastDueEmailSection" condition="!compact &amp;&amp; ec.resource.script('component://mr-mantle/service/mantle/Access.js').has('RECEIVABLE_EDIT') &amp;&amp; !workflowPayable &amp;&amp; !isCredit &amp;&amp; ['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoicePmtRecvd'].includes(statusId)"><actions>
                 <set field="emailAddressList" from="[]"/>
                 <if condition="invoice.toPartyId">
                     <service-call name="mantle.party.ContactServices.get#PartyContactInfoList" out-map="emailInfo"
@@ -594,7 +599,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <!-- make -->
             <!-- a credit linked to this issued invoice, capped at its total (§6.10 B) -->
-            <section name="CreditMemoSection" condition="!compact &amp;&amp; !isCreditMemo &amp;&amp; can.canCredit &amp;&amp; creditableAmount.compare(0) &gt; 0"><widgets>
+            <section name="CreditMemoSection" condition="!compact &amp;&amp; !isCredit &amp;&amp; can.canCredit &amp;&amp; creditableAmount.compare(0) &gt; 0"><widgets>
                 <container-dialog id="NewCreditMemoDialog" button-text="Credit memo" shortcut="R">
                     <!-- hemp: mr-marble:outline/InvoiceRecord#eqkd1 -->
                     <form-single name="NewCreditMemoForm" transition="createCreditMemo" focus-field="amount">
@@ -625,19 +630,22 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
             </widgets></section>
-            <!-- this credit applied to the invoice it credits, the smaller of both balances unless less is entered -->
+            <!-- this credit applied to an invoice it credits, the most possible unless less is entered -->
             <section name="ApplyCreditSection" condition="!compact &amp;&amp; mayApplyCredit"><widgets>
-                <container-dialog id="ApplyCreditDialog" button-text="Apply to ${invoice.creditForInvoiceId}" shortcut="W">
+                <container-dialog id="ApplyCreditDialog" button-text="${oneCreditTarget ? 'Apply to ' + oneCreditTarget.invoiceId : 'Apply to an invoice'}" shortcut="W">
                     <!-- hemp: mr-marble:outline/InvoiceRecord#eqkd1 -->
                     <form-single name="ApplyCreditForm" transition="applyCredit" focus-field="amount">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
-                        <field name="toInvoiceId" from="invoice.creditForInvoiceId"><default-field title="To invoice"><display/></default-field></field>
+                        <field name="toInvoiceId" from="openCreditTargets[0].invoiceId">
+                            <conditional-field condition="oneCreditTarget" title="To invoice"><display/></conditional-field>
+                            <default-field title="To invoice"><drop-down>
+                                <list-options list="openCreditTargets" key="${invoiceId}" text="${invoiceId}: up to ${ec.l10n.formatCurrency(amount, invoice.currencyUomId)}"/></drop-down></default-field></field>
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="operationKey" from="invoiceOperationKey + '-ac'"><default-field><hidden/></default-field></field>
-                        <field name="amount" from="creditApplyAmount"><default-field title="Amount"><text-line size="10" format="#,##0.00"/></default-field></field>
+                        <field name="amount" from="oneCreditTarget?.amount"><default-field title="Amount" tooltip="Empty: the most that can be applied to the invoice"><text-line size="10" format="#,##0.00"/></default-field></field>
                         <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
                         <field name="submitButton"><default-field title="Apply credit">
-                            <submit confirmation="Apply credit ${invoiceId} to invoice ${invoice.creditForInvoiceId}?"/></default-field></field>
+                            <submit confirmation="${oneCreditTarget ? 'Apply credit ' + invoiceId + ' to invoice ' + oneCreditTarget.invoiceId + '?' : 'Apply credit ' + invoiceId + ' to the invoice chosen?'}"/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>
@@ -740,7 +748,7 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
             </widgets></section>
             <section-include name="SettlementDialog" location="component://mr-marble/template/account/Settlement.xml"/>
-            <section name="EnterBillSection" condition="!compact &amp;&amp; workflowPayable &amp;&amp; !isCreditMemo"><widgets>
+            <section name="EnterBillSection" condition="!compact &amp;&amp; workflowPayable &amp;&amp; !isCredit"><widgets>
                 <section-include name="EnterBillDialog" location="component://mr-marble/template/account/BillEntry.xml"/>
             </widgets></section>
 
@@ -842,7 +850,7 @@ along with this software (see the LICENSE.md file). If not, see
             </field>
             <field name="invoiceDate">
                 <conditional-field condition="invoiceEditable"><date-time/></conditional-field>
-                <default-field title="Date"><display also-hidden="false"/></default-field>
+                <default-field title="Date"><display also-hidden="false" format="yyyy-MM-dd"/></default-field>
             </field>
             <field name="invoiceTotal" align="right"><default-field title="Total"><display currency-unit-field="invoice.currencyUomId"/></default-field></field>
             <field name="dueDate"><default-field><date-time type="date"/></default-field></field>

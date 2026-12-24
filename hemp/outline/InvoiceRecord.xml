@@ -38,7 +38,7 @@ along with this software (see the LICENSE.md file). If not, see
             <link type="designs" ref="mr-mantle:story/ApproveRequests#atklo"/>
             <link type="designs" ref="story/OpenRecords#a0rd3"/>
             <link type="designs" ref="mr-mantle:story/ClaimExpenses#awhso"/>
-            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#changeInvoiceState:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#changeInvoiceState:post"/>
         </element>
         <element id="ec32h" kind="form" label="Hold, Release, Ask for release">
             <interaction>a reason, a comment and a day to look at it again given</interaction>
@@ -50,15 +50,15 @@ along with this software (see the LICENSE.md file). If not, see
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#HoldInvoiceForm"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#ReleaseInvoiceHoldForm"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#RequestHoldReleaseForm"/>
-            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#holdInvoice:any"/>
-            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#releaseInvoiceHold:any"/>
-            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#requestHoldRelease:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#holdInvoice:post"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#releaseInvoiceHold:post"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#requestHoldRelease:post"/>
         </element>
         <element id="esw1e" kind="form" label="Cancel, Resume, Cancel with payments, Reinstate">
             <interaction>a reason given</interaction>
             <response>an invoice that is not posted is cancelled or a draft again; a posted one is cancelled with
-                its payments only by who may change what is posted, and its entries are reversed; a cancelled one can be
-                made a draft again</response>
+                its payments only by who may change what is posted, and its entries are reversed, and not while a payment of it is
+                money a gateway took, which is refunded first; a cancelled one can be made a draft again</response>
             <link type="designs" ref="mr-mantle:story/BillCustomers#ao3y7"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#CancelInvoice"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#ResumeInvoice"/>
@@ -69,7 +69,8 @@ along with this software (see the LICENSE.md file). If not, see
             <interaction>after posting, the amount to credit with its reason, or an adjustment</interaction>
             <response>a credit memo is a draft beside the invoice; all its credits together are never more than its
                 total. Someone else than who wrote it approves a customer's credit, unless it is within the amount that
-                may be written off. Then it is applied to the invoice; an adjustment is posted by itself</response>
+                may be written off. Then it is applied to the invoice, or, when a return's credit is over several, to
+                each for what it credits of it; an adjustment is posted by itself</response>
             <link type="designs" ref="mr-mantle:story/BillCustomers#aff4z"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#NewCreditMemoForm"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#ApplyCreditForm"/>
@@ -121,8 +122,8 @@ along with this software (see the LICENSE.md file). If not, see
             <link type="target" ref="outline/JournalEntries"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#InvoiceTxList"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#InvoiceGlaList"/>
-            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#postInvoice:any"/>
-            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#repostInvoice:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#postInvoice:post"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Accounting/Invoice/EditInvoice.xml#repostInvoice:post"/>
         </element>
         <element id="eryln" kind="table" label="Status history, Content, Audit log">
             <shows>who changed what and when, and the files kept with it</shows>

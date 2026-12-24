@@ -20,14 +20,14 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="requestId" required="true"/>
 
     <!-- a page the user sees (link#RequestRecord, whose join for a page is WikiPageRequest) -->
-    <transition name="addWpr"><service-call name="mantle.request.RequestServices.link#RequestRecord"
+    <transition name="addWpr" method="post"><service-call name="mantle.request.RequestServices.link#RequestRecord"
             in-map="{requestId:requestId, recordEntityName:'moqui.resource.wiki.WikiPage', recordId:wikiPageId}"/>
         <default-response url="."/></transition>
-    <transition name="deleteWpr"><service-call name="mantle.request.RequestServices.unlink#RequestRecord"
+    <transition name="deleteWpr" method="post"><service-call name="mantle.request.RequestServices.unlink#RequestRecord"
             in-map="{requestId:requestId, recordEntityName:'moqui.resource.wiki.WikiPage', recordId:wikiPageId}"/>
         <default-response url="."/></transition>
 
-    <transition name="getSpacePages">
+    <transition name="getSpacePages" method="get" read-only="true">
         <actions>
             <service-call name="org.moqui.resource.WikiServices.get#UserSpaceWikiPageSimpleList" out-map="context"
                     in-map="{userId:ec.user.userId, wikiSpaceId:wikiSpaceId}"/>

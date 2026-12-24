@@ -72,7 +72,7 @@ One letter is one action, the same on every record that has it. These letters me
 | Key | Action | Its name on a record |
 | --- | --- | --- |
 | `a` | Approve | Approve (order, budget, bill), Accept (quote, placed as an order), Validate (payment), Authorize (return), Activate (product, agreement), Release (BOM, production order), Approve (expense claim) |
-| `u` | Undo the last step | Un-approve (order), Revise (quote, back to a draft), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction), Return (expense claim, to its claimant), Withdraw (expense claim, its claimant's) |
+| `u` | Undo the last step | Un-approve (purchase order), Revise (quote, back to a draft), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction), Return (expense claim, to its claimant), Withdraw (expense claim, its claimant's) |
 | `U` | Reinstate | Reinstate (a cancelled invoice) |
 | `x` | Cancel or close | Close (order, budget, period), Withdraw (quote), Cancel (invoice, payment, return, shipment, production order, budget draft, expense invoice), Discontinue (product), End (recurring order, agreement), End credit limit (customer) |
 | `X` | Cancel for good | Cancel with payments (invoice), Cancel with invoices (payment), Decline (quote, the customer's), Obsolete (product), Scrap (asset), Refuse (expense claim) |
@@ -114,7 +114,7 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `Q` | Revise (budget) | Make BOM (legacy run) | | To request (task) |
 | `T` | Terms (supplier), Credit limit (customer), Add term (agreement) | TX entries (asset) | Tree (category) | Make task (request) |
 | `V` | Void (payment) | Validate (BOM), Preview Picklists | | Restore version (wiki page) |
-| `W` | Apply to the original (credit memo) | Weigh (pack) | | Clock in (task) |
+| `W` | Apply to an invoice (credit memo) | Weigh (pack) | | Clock in (task) |
 | `Y` | Record payment (invoice) | Record delivery (shipment) | | Repeat (task) |
 
 My Account has its own: `M` Mark all read (notifications), `W` Sign out other sessions. Mark read and Sign out act on a

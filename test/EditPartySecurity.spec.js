@@ -75,6 +75,7 @@ const account = userId => sys(() => ec.entity.find("moqui.security.UserAccount")
 // or more a call and much of these features' time; the checks run as the same user, groups and permissions
 function signIn(username) {
     if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+    signedInAgo()
 }
 
 spec({

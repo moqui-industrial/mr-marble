@@ -16,20 +16,20 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
-    <transition name="createProject"><service-call name="mantle.work.ProjectServices.create#Project"
+    <transition name="createProject" method="post"><service-call name="mantle.work.ProjectServices.create#Project"
             in-map="Object.assign({}, context, {operationKey:ec.resource.script('component://mr-marble/template/basic/CreateOnce.js').key('project')})"/>
         <default-response url="../EditProject"/></transition>
-    <transition name="findProject"><default-response url="."/></transition>
-    <transition name="projectSummary"><default-response url="../ProjectSummary"/></transition>
-    <transition name="editProject"><default-response url="../EditProject"/></transition>
+    <transition name="findProject" method="get"><default-response url="."/></transition>
+    <transition name="projectSummary" method="get"><default-response url="../ProjectSummary"/></transition>
+    <transition name="editProject" method="get"><default-response url="../EditProject"/></transition>
     <!-- a project's unbilled time and its Bill project dialog (ProjectTimeEntries.xml, create#ProjectInvoice) -->
-    <transition name="billProject"><default-response url="../ProjectTimeEntries"/></transition>
+    <transition name="billProject" method="get"><default-response url="../ProjectTimeEntries"/></transition>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
     <!-- the selected projects held or closed (MR-Upgrade §6.12 C), each by itself with its result (ListSelection.run): a project the
         user does not see is not found, one whose status flow has no such move is refused as Edit Project's status bar would not
         offer it, one the user does not manage is refused (get#ProjectAccess manage, as Edit Project asks), and update#Project
         moves the rest; the find is kept -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedProjectIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
@@ -44,7 +44,7 @@ along with this software (see the LICENSE.md file). If not, see
                 if (visibleCondition) find = find.condition(visibleCondition)
                 const project = find.one()
                 if (project == null) { items.push({label, refused: 'not found'}); continue }
-                const moves = ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId', project.statusFlowId || 'Default')
+                const moves = ec.entity.find('moqui.basic.StatusFlowTransition').condition('statusFlowId', 'Default')
                     .condition('statusId', project.statusId).condition('toStatusId', toStatusId).useCache(true).count()
                 if (!moves) { items.push({label, refused: `it is ${selection.statusText(project.statusId)}`}); continue }
                 ec.message.pushErrors()

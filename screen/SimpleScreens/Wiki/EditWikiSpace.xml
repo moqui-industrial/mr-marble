@@ -21,7 +21,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the entity-auto update checks nothing: a space's settings are changed by its administrators (get#WikiPageAccess
         canAdmin), and only the fields of the form, never a script, decorator or root setting of the request (SEC-SCR-81;
         Wiki.eecas.xml checks who may set allowAnyHtml) -->
-    <transition name="updateSpace">
+    <transition name="updateSpace" method="post">
         <actions>
             <service-call name="org.moqui.resource.WikiServices.get#WikiPageAccess" in-map="{wikiSpaceId:wikiSpaceId}" out-map="spaceAccess"/>
             <if condition="!spaceAccess.canAdmin"><return error="true" message="Only an administrator of space ${wikiSpaceId} changes its settings"/></if>
@@ -31,7 +31,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/></transition>
     <!-- the pages of a space the user may change go to the search index (get#WikiPageAccess canUpdate) -->
-    <transition name="indexPages">
+    <transition name="indexPages" method="post">
         <actions>
             <service-call name="org.moqui.resource.WikiServices.get#WikiPageAccess" in-map="{wikiSpaceId:wikiSpaceId}" out-map="spaceAccess"/>
             <if condition="!spaceAccess?.canUpdate"><return error="true" message="Only a user who may change space ${wikiSpaceId} indexes its pages"/></if>
@@ -40,7 +40,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/>
     </transition>
-    <transition name="cloneWikiSpace" begin-transaction="false">
+    <transition name="cloneWikiSpace" method="post" begin-transaction="false">
         <actions>
             <!-- a script page (.fancy) runs on the server for whoever views it, so only a holder of DATABASE_ADMIN copies one
                 (clone#WikiSpace refuses it, SEC-SCR-81): say so, naming the pages, before any of the copy is made -->

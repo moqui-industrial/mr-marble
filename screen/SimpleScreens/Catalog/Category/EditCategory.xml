@@ -18,58 +18,58 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="productCategoryId" required="true" from="curProductCategoryId || productCategoryId"/>
 
-    <transition name="editFeatureGroup"><default-response url="../../FeatureGroup/EditFeatureGroup"/></transition>
+    <transition name="editFeatureGroup" method="get"><default-response url="../../FeatureGroup/EditFeatureGroup"/></transition>
     <!-- the category's master data and its links through Mantle (store#CatalogMaster: catalog edit over the category's
         owner, the form's lastUpdatedStamp the stale guard; only the fields a form gave, template/basic/Given.js) -->
-    <transition name="updateCategory"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+    <transition name="updateCategory" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,pseudoId,categoryName,productCategoryTypeEnumId,description,ownerPartyId,lastUpdatedStamp', {kind:'category', operation:'update'})"/>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="createProductCategoryFeatGrpAppl"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+    <transition name="createProductCategoryFeatGrpAppl" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productFeatureGroupId,fromDate,thruDate,applTypeEnumId', {kind:'categoryFeatureGroup'})"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateProductCategoryFeatGrpAppl"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+    <transition name="updateProductCategoryFeatGrpAppl" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryFeatGrpApplId,productCategoryId,productFeatureGroupId,thruDate,applTypeEnumId', {operation:'update',kind:'categoryFeatureGroup'})"/>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="createProductCategoryIdent"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+    <transition name="createProductCategoryIdent" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productCategoryIdentId,identTypeEnumId,productStoreId,marketSegmentId,idValue', {kind:'categoryIdent'})"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateProductCategoryIdent"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+    <transition name="updateProductCategoryIdent" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productCategoryIdentId,identTypeEnumId,productStoreId,marketSegmentId,idValue', {kind:'categoryIdent'})"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="deleteProductCategoryIdent"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+    <transition name="deleteProductCategoryIdent" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryId,productCategoryIdentId', {kind:'categoryIdent', operation:'delete'})"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="generateUrlSlugCategoryIdent">
+    <transition name="generateUrlSlugCategoryIdent" method="post">
         <service-call name="mantle.product.StoreServices.generate#UrlSlugFromCategoryName"
                 in-map="{productCategoryId:productCategoryId, categoryName:categoryName}"/>
         <default-response url="."/></transition>
 
-    <transition name="createProductCategoryRollup"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+    <transition name="createProductCategoryRollup" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'parentProductCategoryId,fromDate,thruDate,sequenceNum', {kind:'categoryRollup', productCategoryId:childProductCategoryId})"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateProductCategoryRollup"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
+    <transition name="updateProductCategoryRollup" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CatalogMaster"
             in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context, 'productCategoryRollupId,parentProductCategoryId,fromDate,thruDate,sequenceNum', {kind:'categoryRollup', productCategoryId:childProductCategoryId})"/>
         <default-response url="."/><error-response url="."/></transition>
     <!-- the tree's guarded changes, Mantle's (plan/MR-Upgrade.md §6.6 C): an edge ends (End) or, before it starts, goes
         (Remove); a parent is added or one placement moved with the cycle check; Delete only of a category nothing uses -->
-    <transition name="endProductCategoryRollup"><service-call name="mantle.product.CatalogRecordServices.expire#CategoryParent"
+    <transition name="endProductCategoryRollup" method="post"><service-call name="mantle.product.CatalogRecordServices.expire#CategoryParent"
             in-map="{productCategoryId:childProductCategoryId, parentProductCategoryId:parentProductCategoryId, productCategoryRollupId:productCategoryRollupId, fromDate:fromDate,
                 operation:operation || null}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="addParent"><service-call name="mantle.product.CatalogRecordServices.store#CategoryParent"
+    <transition name="addParent" method="post"><service-call name="mantle.product.CatalogRecordServices.store#CategoryParent"
             in-map="{productCategoryId:productCategoryId, parentProductCategoryId:newParentProductCategoryId, fromDate:fromDate || null}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="moveParent"><service-call name="mantle.product.CatalogRecordServices.move#CategoryParent"
+    <transition name="moveParent" method="post"><service-call name="mantle.product.CatalogRecordServices.move#CategoryParent"
             in-map="{productCategoryId:productCategoryId, originalParentProductCategoryId:parentProductCategoryId, productCategoryRollupId:productCategoryRollupId, fromDate:fromDate,
                 parentProductCategoryId:newParentProductCategoryId || null, effectiveDate:effectiveDate || null}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="deleteCategory"><service-call name="mantle.product.CatalogRecordServices.delete#UnusedCategory"
+    <transition name="deleteCategory" method="post"><service-call name="mantle.product.CatalogRecordServices.delete#UnusedCategory"
             in-map="{productCategoryId:productCategoryId}"/>
         <default-response url="../FindCategory"><parameter name="productCategoryId" value=""/></default-response>
         <error-response url="."/></transition>
-    <transition name="categoryTree"><default-response url="../CategoryTree"><parameter name="productCategoryId" value=""/></default-response></transition>
+    <transition name="categoryTree" method="get"><default-response url="../CategoryTree"><parameter name="productCategoryId" value=""/></default-response></transition>
 
     <transition-include name="getCategoryList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 

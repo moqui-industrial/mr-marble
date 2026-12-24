@@ -16,15 +16,15 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
-    <transition name="editCustomer"><default-response url="../EditCustomer"/></transition>
-    <transition name="findOrder"><default-response url="../../Order/FindOrder"/></transition>
+    <transition name="editCustomer" method="get"><default-response url="../EditCustomer"/></transition>
+    <transition name="findOrder" method="get"><default-response url="../../Order/FindOrder"/></transition>
 
-    <transition name="createPerson"><service-call name="mantle.party.PartyServices.create#Person"/>
+    <transition name="createPerson" method="post"><service-call name="mantle.party.PartyServices.create#Person"/>
         <default-response url="../EditCustomer"/></transition>
     <!-- A new customer (Person Customer, Sales Account) after Mantle's duplicate search (find#CustomerDuplicates, as Find
         Supplier's create asks find#SupplierDuplicates): with candidates the create is refused naming them, and the form sent
         again with Create anyway creates it. -->
-    <transition name="createPersonCustomer">
+    <transition name="createPersonCustomer" method="post">
         <actions>
             <script>ec.resource.script('component://mr-marble/template/party/PartyRecord.js').refuseCustomerDuplicates(context)</script>
             <if condition="ec.message.hasError()"><return/></if>
@@ -33,10 +33,10 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="../EditCustomer"/><error-response url="."/>
     </transition>
-    <transition name="createOrganization"><service-call name="mantle.party.PartyServices.create#Organization"/>
+    <transition name="createOrganization" method="post"><service-call name="mantle.party.PartyServices.create#Organization"/>
         <default-response url="../EditCustomer"/></transition>
 
-    <transition name="createAccount">
+    <transition name="createAccount" method="post">
         <actions>
             <script>ec.resource.script('component://mr-marble/template/party/PartyRecord.js').refuseCustomerDuplicates(context)</script>
             <if condition="ec.message.hasError()"><return/></if>
@@ -45,7 +45,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="//${appRoot}/Customer/EditCustomer"/><error-response url="."/>
     </transition>
-    <transition name="createContact"><service-call name="mantle.sales.AccountServices.create#Contact"/>
+    <transition name="createContact" method="post"><service-call name="mantle.sales.AccountServices.create#Contact"/>
         <default-response url="../EditCustomer"/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>

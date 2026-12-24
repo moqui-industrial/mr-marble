@@ -22,7 +22,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the container's own fields; a new location moves it with its contents through
         mantle.shipment.WarehouseTaskServices.move#Container (MR-Upgrade §6.1: STOCK_MOVE, the facility scope, held stock
         kept held, all or nothing; another facility is a transfer) -->
-    <transition name="updateContainer">
+    <transition name="updateContainer" method="post">
         <actions>
             <set field="moved" from="false"/>
             <entity-find-one entity-name="mantle.product.asset.Container" value-field="before"/>
@@ -44,14 +44,14 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/></transition>
     <!-- an asset put in or taken out where it is (attach#AssetToContainer, detach#AssetFromContainer: nothing moves) -->
-    <transition name="addAssetToContainer">
+    <transition name="addAssetToContainer" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.attach#AssetToContainer"
                     in-map="{operationKey:operationKey, assetId:assetId, containerId:containerId, quantity:quantity || null}"/>
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="removeAssetFromContainer">
+    <transition name="removeAssetFromContainer" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.detach#AssetFromContainer"
                     in-map="{operationKey:operationKey || ('detach-' + ec.user.randomString(24)), assetId:assetId}"/>
@@ -59,13 +59,13 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/><error-response url="."/>
     </transition>
 
-    <transition name="pickMoveProductToContainer">
+    <transition name="pickMoveProductToContainer" method="post">
         <service-call name="mantle.shipment.ShipmentServices.pickMove#ProductToContainer" in-map="Object.assign({}, context, {containerId:null})"/>
         <default-response url="."/>
     </transition>
 
-    <transition name="assetDetail"><default-response url="../../Asset/AssetDetail"/></transition>
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="assetDetail" method="get"><default-response url="../../Asset/AssetDetail"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
 
     <transition-include name="getAssetList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>

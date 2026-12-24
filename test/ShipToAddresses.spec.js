@@ -302,3 +302,100 @@ feature("the party screens' contact transitions work for the group whose party i
         r.removeBySetup == ""
     }
 })
+
+// the rates of the two pages' method drop-downs are read by POST (getShippingOptions: the carriers are asked), as the page
+// is drawn and again on each change: an address the carrier corrects (test/service's CorrectedRates) stays off the order and
+// the shipment, where it was written. Mantle's services keep it for a caller that does not say otherwise, which is the control
+feature("the rates of the method drop-downs keep no address a carrier corrects", {
+    given() {
+        const carrier = {carrierPartyId: "SPEC_STA_CARR", shipmentMethodEnumId: "ShMthGround"}
+        const productStoreId = "SPEC_STA_STORE",
+            shippingGatewayConfigId = "SPEC_STA_GW"
+        make("mantle.party.Party", {partyId: carrier.carrierPartyId, partyTypeEnumId: "PtyOrganization"})
+        make("mantle.party.Organization", {partyId: carrier.carrierPartyId, organizationName: "Spec ship-to carrier"})
+        make("mantle.shipment.carrier.CarrierShipmentMethod", {...carrier, description: "Spec ground"})
+        make("mantle.shipment.carrier.ShippingGatewayConfig", {
+            shippingGatewayConfigId,
+            description: "Spec correcting carrier",
+            getShippingRatesBulkName: "marble.ratetest.RateTestServices.get#CorrectedRates"
+        })
+        make("mantle.product.store.ProductStore", {productStoreId, organizationPartyId: ORG, storeName: "Spec ship-to store"})
+        make("mantle.product.store.ProductStoreShipOption", {productStoreId, ...carrier})
+        make("mantle.product.store.ProductStoreShippingGateway", {
+            productStoreId,
+            shippingGatewayConfigId,
+            carrierPartyId: carrier.carrierPartyId
+        })
+        for (const address1 of ["8 Asked Street", "9 Corrected Street"])
+            ids[address1] = system(() =>
+                ec.service.sync().name("mantle.party.ContactServices.create#PostalAddress").parameters(address(address1)).call()
+            ).contactMechId
+        make("mantle.facility.FacilityContactMech", {
+            facilityId: FACILITY,
+            contactMechId: ids.old,
+            contactMechPurposeId: "PostalShippingOrigin",
+            fromDate: since
+        })
+        make("mantle.order.OrderHeader", {
+            orderId: ORDER + "_RATE",
+            statusId: "OrderPlaced",
+            productStoreId,
+            currencyUomId: "USD",
+            entryDate: ec.user.nowTimestamp
+        })
+        make("mantle.order.OrderPart", {
+            orderId: ORDER + "_RATE",
+            orderPartSeqId: "01",
+            statusId: "OrderPlaced",
+            vendorPartyId: ORG,
+            customerPartyId: CUSTOMER,
+            facilityId: FACILITY,
+            postalContactMechId: ids["8 Asked Street"]
+        })
+        make("mantle.shipment.Shipment", {
+            shipmentId: SHIP + "_RATE",
+            shipmentTypeEnumId: "ShpTpSales",
+            statusId: "ShipPacked",
+            productStoreId,
+            fromPartyId: ORG,
+            toPartyId: CUSTOMER
+        })
+        make("mantle.shipment.ShipmentRouteSegment", {
+            shipmentId: SHIP + "_RATE",
+            shipmentRouteSegmentSeqId: "01",
+            originFacilityId: FACILITY,
+            destPostalContactMechId: ids["8 Asked Street"]
+        })
+        make("mantle.shipment.ShipmentPackage", {shipmentId: SHIP + "_RATE", shipmentPackageSeqId: "01", weight: "1", weightUomId: "WT_lb"})
+    },
+    when() {
+        const order = {orderId: ORDER + "_RATE", orderPartSeqId: "01"},
+            shipment = {shipmentId: SHIP + "_RATE"}
+        const read = (path, parameters) => {
+            const out = ec.screen.makeTest().rootScreen(webroot).render("apps/marble/" + path, parameters, "post")
+            return JSON.parse(String(out.output))
+        }
+        const kept = () => [
+            addressLine(one("mantle.order.OrderPart", order).postalContactMechId),
+            addressLine(one("mantle.shipment.ShipmentRouteSegment", {...shipment, shipmentRouteSegmentSeqId: "01"}).destPostalContactMechId)
+        ]
+        const orderRates = asUser(SELL, () => read("Order/OrderDetail/getShippingOptions", order))
+        const shipmentRates = asUser(STOCK, () => read("Shipment/ShipmentDetail/getShippingOptions", shipment))
+        const afterReads = kept()
+        system(() => {
+            const productStoreId = "SPEC_STA_STORE"
+            ec.service.sync().name("mantle.product.StoreServices.get#StoreShippingOptions")
+                .parameters({productStoreId, ...order, getRates: true}).call()
+            ec.service.sync().name("mantle.shipment.ShipmentInfoServices.get#ShipmentShippingOptions")
+                .parameters({...shipment, getRates: true}).call()
+        })
+        return {orderRates, shipmentRates, afterReads, afterServices: kept()}
+    },
+    then({orderRates, shipmentRates, afterReads, afterServices}) {
+        // the carrier was asked: its rate is shown
+        orderRates.length == 1 && orderRates[0].label.includes("7.00")
+        shipmentRates.length == 1 && shipmentRates[0].label.endsWith(" 7")
+        afterReads.join() == "8 Asked Street,8 Asked Street"
+        afterServices.join() == "9 Corrected Street,9 Corrected Street"
+    }
+})

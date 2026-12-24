@@ -33,24 +33,24 @@ along with this software (see the LICENSE.md file). If not, see
         The asset is read as the user (MARBLE_USER_ORG's asset filter): another organization's asset is not found. -->
 
     <!-- hemp: mr-marble:outline/StockRecord#e9f8j -->
-    <transition name="changeStatus">
+    <transition name="changeStatus" method="post">
         <service-call name="mantle.shipment.WarehouseTaskServices.change#StockStatus" out-map="changed"
                 in-map="{operationKey:statusId + ':' + operationKey, assetId:assetId, statusId:statusId, reason:reason || null,
                     expectedLastUpdatedStamp:expectedLastUpdatedStamp || null}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="updateMetadata">
+    <transition name="updateMetadata" method="post">
         <service-call name="mantle.product.AssetRecordServices.update#AssetMetadata"
                 in-map="{assetId:assetId, assetName:assetName, comments:comments, expectedLastUpdatedStamp:expectedLastUpdatedStamp || null}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="updateEquipment">
+    <transition name="updateEquipment" method="post">
         <service-call name="mantle.product.MaintenanceResourceServices.store#MaintenanceEquipment"
                 in-map="{assetId:assetId, assetName:assetName, comments:comments, classEnumId:classEnumId, serialNumber:serialNumber,
                     softIdentifier:softIdentifier, expectedRevision:expectedLastUpdatedStamp || null}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="updateDepreciation">
+    <transition name="updateDepreciation" method="post">
         <actions>
             <!-- the book of a fixed asset: the posted-ledger permission, as the cost correction; found as the user first (a
                 write by key is not filtered), at the stamp the form read -->
@@ -69,7 +69,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="updateAssetAcquireCost">
+    <transition name="updateAssetAcquireCost" method="post">
         <actions>
             <if condition="!ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')">
                 <return error="true" message="PERMISSION_DENIED: Correcting an asset's cost re-posts its ledger history and needs the posted-ledger permission"/></if>
@@ -87,7 +87,7 @@ along with this software (see the LICENSE.md file). If not, see
         scrap reason (STOCK_ADJUST, the user's facilities; never quarantined stock, whose inspection disposes it, and never what
         is reserved), first moved to a morgue location of its facility when one is chosen; one operation key a render -->
     <!-- hemp: mr-marble:outline/StockRecord#eebjv -->
-    <transition name="scrapAsset">
+    <transition name="scrapAsset" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.scrap#Asset" out-map="scrapped"
                     in-map="{operationKey:'scrap:' + operationKey, assetId:assetId, quantity:quantity || null,
@@ -97,19 +97,19 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/><error-response url="."/>
     </transition>
     <!-- hemp: mr-marble:outline/StockRecord#eeicg -->
-    <transition name="checkAssetReservations"><service-call name="mantle.product.AssetServices.check#AssetReservations"/>
+    <transition name="checkAssetReservations" method="post"><service-call name="mantle.product.AssetServices.check#AssetReservations"/>
         <default-response url="."/></transition>
 
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="editContainer"><default-response url="//${appRoot}/Asset/Container/EditContainer"/></transition>
-    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
-    <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
-    <transition name="productionRun"><default-response url="//${appRoot}/Manufacturing/Run/EditRun"/></transition>
-    <transition name="moveAsset"><default-response url="../MoveAsset"/></transition>
-    <transition name="adjustStock"><default-response url="../FindSummary/AdjustStock"/></transition>
-    <transition name="findTransactionEntry"><default-response url="//${appRoot}/Accounting/Transaction/FindTransactionEntry"/></transition>
-    <transition name="editTransaction"><default-response url="//${appRoot}/Accounting/Transaction/EditTransaction"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editContainer" method="get"><default-response url="//${appRoot}/Asset/Container/EditContainer"/></transition>
+    <transition name="orderDetail" method="get"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="productionRun" method="get"><default-response url="//${appRoot}/Manufacturing/Run/EditRun"/></transition>
+    <transition name="moveAsset" method="get"><default-response url="../MoveAsset"/></transition>
+    <transition name="adjustStock" method="get"><default-response url="../FindSummary/AdjustStock"/></transition>
+    <transition name="findTransactionEntry" method="get"><default-response url="//${appRoot}/Accounting/Transaction/FindTransactionEntry"/></transition>
+    <transition name="editTransaction" method="get"><default-response url="//${appRoot}/Accounting/Transaction/EditTransaction"/></transition>
 
 
     <actions>

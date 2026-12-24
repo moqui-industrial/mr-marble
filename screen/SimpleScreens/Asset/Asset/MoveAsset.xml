@@ -22,7 +22,7 @@ along with this software (see the LICENSE.md file). If not, see
         STOCK_MOVE and facility scope, held stock kept held, a closed location refused, the reservations moved and checked
         again; another facility is a transfer (OTHER_FACILITY). A scanned value is a location of the facility, else a
         container by its id or serial number. The form's operation key (moveKey) makes a double submit the first move. -->
-    <transition name="completeMove">
+    <transition name="completeMove" method="post">
         <actions>
             <entity-find-one entity-name="mantle.product.asset.Asset" value-field="moveAsset"/>
             <set field="toLocationSeqId" from="locationSeqId || null"/>
@@ -58,16 +58,16 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- equipment (MR-Upgrade §6.8 C): to another facility of the user's, and an open location there, through
         MaintenanceResourceServices.move#MaintenanceEquipment (MAINTENANCE_RESOURCE_EDIT and STOCK_MOVE, both facilities in the
         user's scope; never to another organization, ORGANIZATION_CHANGE); it leaves any container, and no ledger posts -->
-    <transition name="moveEquipment">
+    <transition name="moveEquipment" method="post">
         <actions>
             <service-call name="mantle.product.MaintenanceResourceServices.move#MaintenanceEquipment"
                     in-map="{assetId:assetId, toFacilityId:toFacilityId, toLocationSeqId:toLocationSeqId || null}"/>
             <message type="success">Moved equipment ${assetId} to ${toFacilityId}${toLocationSeqId ? ' ' + toLocationSeqId : ''}</message>
         </actions>
         <default-response url="../AssetDetail"/><error-response url="."/></transition>
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="editContainer"><default-response url="//${appRoot}/Asset/Container/EditContainer"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editContainer" method="get"><default-response url="//${appRoot}/Asset/Container/EditContainer"/></transition>
 
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
     <transition-include name="getLocationList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>

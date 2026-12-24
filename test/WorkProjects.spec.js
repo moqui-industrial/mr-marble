@@ -253,6 +253,43 @@ feature(
     }
 )
 
+feature("the task form, the status button, the board and the selected rows refuse a move that the task's own flow has not", {
+    when() {
+        const statusId = "WeComplete"
+        const ways = {
+            form: workEffortId => act("apps/marble/Task/EditTask/updateTask", {workEffortId, workEffortName: "Wp spec flow", statusId}).errors,
+            button: workEffortId => act("apps/marble/Task/TaskSummary/setStatus", {workEffortId, statusId}).errors,
+            board: workEffortId => {
+                const {errors, text} = act("apps/marble/Task/FindTask/moveCard", {workEffortId, statusId})
+                return errors || text
+            },
+            rows: selectedTaskIds => {
+                const {errors, messages} = act("apps/marble/Task/FindTask/actOnSelected", {selectedTaskIds, selectedAction: "status", statusId})
+                return errors + JSON.stringify(messages)
+            }
+        }
+        return {
+            tried: Object.entries(ways).map(([way, move]) => {
+                const {workEffortId} = make("mantle.work.effort.WorkEffort", {
+                    workEffortTypeEnumId: "WetTask",
+                    workEffortName: "Wp spec flow",
+                    rootWorkEffortId: PROJECT,
+                    statusFlowId: "WorkEffortDevelopment",
+                    statusId: "WeInPlanning",
+                    ownerPartyId: ORG
+                })
+                const answer = asUser(WORK, () => move(workEffortId))
+                return {way, answer, status: one("mantle.work.effort.WorkEffort", "workEffortId", workEffortId).statusId}
+            })
+        }
+    },
+    then({tried}) {
+        tried.length == 4
+        tried.filter(({answer}) => !answer.includes("Status change not allowed from In Planning to Complete")) == []
+        tried.every(({status}) => status == "WeInPlanning")
+    }
+})
+
 feature("Edit Party's Projects offers and changes only the projects the user manages", {
     when() {
         const SETUP = "SPEC_WP_SETUP"
@@ -413,7 +450,7 @@ feature(
     }
 )
 
-feature("Party Time lists a person's time through find#TimeEntries with its header filters applied", {
+feature("Party Time lists a person's time through find#TimeEntries with its header filters applied and an item's name by its rule", {
     when() {
         make("mantle.work.time.TimeEntry", {
             timeEntryId: "SPEC_WP_TE_NOCLIENT",
@@ -423,6 +460,24 @@ feature("Party Time lists a person's time through find#TimeEntries with its head
             thruDate: new Date(Date.now() - DAY + 3600000),
             hours: 1,
             comments: "Wp spec hour of no client"
+        })
+        // an hour on an item that is kept from the person since: its name is not on the page
+        make("mantle.work.effort.WorkEffort", {
+            workEffortId: "SPEC_WP_KEPT",
+            workEffortTypeEnumId: "WetTask",
+            workEffortName: "Wp spec kept item",
+            visibilityEnumId: "WevRestricted",
+            statusId: "WeInPlanning"
+        })
+        make("mantle.work.time.TimeEntry", {
+            timeEntryId: "SPEC_WP_TE_KEPT",
+            partyId: WORK,
+            workEffortId: "SPEC_WP_KEPT",
+            clientPartyId: CLIENT,
+            rateTypeEnumId: "RatpStandard",
+            fromDate: new Date(Date.now() - DAY),
+            thruDate: new Date(Date.now() - DAY + 3600000),
+            hours: 1
         })
         signIn(WORK.toLowerCase())
         try {
@@ -443,7 +498,8 @@ feature("Party Time lists a person's time through find#TimeEntries with its head
     },
     then({page}) {
         !page.includes("Error rendering") && !page.includes("Exception in render")
-        page.includes("Wp spec task")
+        page.includes(TASK + ": Wp spec task")
+        page.includes("SPEC_WP_KEPT") && !page.includes("Wp spec kept item")
         !page.includes("Wp spec hour of no client")
     }
 })
