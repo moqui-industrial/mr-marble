@@ -527,7 +527,11 @@ function clone(p) {
           : kind.purchase && kind.noPurpose
             ? service("mantle.order.PurchaseServices.clone#PurchaseOrder", {orderId: order.orderId})
             : service("mantle.order.OrderServices.clone#Order", {baseOrderId: order.orderId})
-    return failed() ? null : out.orderId
+    if (failed()) return null
+    // clone#Order says it itself when it is called from here
+    if (kind.salesPurpose || kind.quote || (kind.purchase && kind.noPurpose))
+        ec.message.addMessage("Created Order " + out.orderId + " as a clone of Order " + order.orderId, "success")
+    return out.orderId
 }
 
 // ===== a quote is its own verbs' (round 2 tier B, plan/impl-r2-tierb.md) =====
