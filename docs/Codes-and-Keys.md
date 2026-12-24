@@ -114,7 +114,7 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `Q` | Revise (budget) | Make BOM (legacy run) | | To request (task) |
 | `T` | Terms (supplier), Credit limit (customer), Add term (agreement) | TX entries (asset) | Tree (category) | Make task (request) |
 | `V` | Void (payment) | Validate (BOM), Preview Picklists | | Restore version (wiki page) |
-| `W` | Apply to the original (credit memo) | Weigh (pack) | | Clock in (task) |
+| `W` | Apply to an invoice (credit memo) | Weigh (pack) | | Clock in (task) |
 | `Y` | Record payment (invoice) | Record delivery (shipment) | | Repeat (task) |
 
 My Account has its own: `M` Mark all read (notifications), `W` Sign out other sessions. Mark read and Sign out act on a
