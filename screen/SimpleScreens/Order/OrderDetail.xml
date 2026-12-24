@@ -1065,6 +1065,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <drop-down><entity-options key="${roleTypeId}" text="${description}">
                                     <entity-find entity-name="mantle.party.RoleGroupMemberAndType" cache="true">
                                         <econdition field-name="roleGroupEnumId" value="RgpOrder"/>
+                                        <econdition field-name="roleTypeId" operator="not-in" from="approvedOrder.roles" ignore="approvedOrder.mayAssign"/>
                                         <order-by field-name="description"/></entity-find>
                                 </entity-options></drop-down>
                             </default-field></field>
@@ -1185,7 +1186,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <link url="editParty" text="PartyNameTemplate" link-type="anchor" parameter-map="{partyId:partyId}"/></default-field></field>
                             <field name="remove"><default-field title="">
                                 <link url="deleteOrderPartParty" text="Remove" link-type="hidden-form-link"
-                                        condition="!approvedOrder.byPart[orderPartSeqId]?.terms || approvedOrder.roles.includes(roleTypeId)"
+                                        condition="approvedOrder.roles.includes(roleTypeId) ? approvedOrder.mayAssign : !approvedOrder.byPart[orderPartSeqId]?.terms"
                                         parameter-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, partyId:partyId, roleTypeId:roleTypeId}"/>
                             </default-field></field>
                         </form-list>
