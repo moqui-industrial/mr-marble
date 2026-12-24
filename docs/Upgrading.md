@@ -66,10 +66,14 @@ Round 2 moved the last direct writes of the ledger, parties, catalog, work and s
   `CONTACT_ADMIN`.
 - A party's name and details, its kind and its contact information are changed by who may change the party: a holder of the
   permission of one of its roles, as above, for a party one of their organizations owns, and `CONTACT_ADMIN` for a shared one
-  (owned by none). The name and details, not the rest, of a shared customer or supplier are also corrected by Sell
+  (owned by none). The name, details and contact information (addresses, phone numbers, emails, web addresses), not the rest,
+  such as its ID numbers, of a shared customer or supplier are also corrected by Sell
   (`SALES_ACCOUNT_EDIT`) and Buy (`SUPPLIER_PROFILE_EDIT`), as the owner decided in December 2026: only while it has no user
   account, works for none of the organizations and has no role but a customer's or a supplier's, each one the user's
-  permission edits. Every organization that trades with the party reads the corrected name; the change is in its audit log.
+  permission edits. Every organization that trades with the party reads the correction; a changed name is in its audit log.
+- On Edit Party and Edit Customer an administrator limited to their organizations changes, enables and disables the accounts of
+  their own people and of customers, and gives and ends their groups; for a person who works for another organization on the server
+  that needs `ADMIN_IDENTITY_GLOBAL` (`ADMIN` holds it), as in BOSS's Admin (the owner's decision of December 2026).
 - A purchase agreement made or changed on a party's Agreements page goes through `store#PurchaseAgreement` and
   `store#AgreementItem`: a new one is a draft with a supplier the organization may buy from, and a change of its dates, terms or
   items counts its revision, so an approved one takes releases again once the change is approved. A term or an item it was
