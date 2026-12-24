@@ -83,7 +83,8 @@ along with this software (see the LICENSE.md file). If not, see
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').place(context)</script>
     </actions><default-response url="."/></transition>
     <!-- the status verbs through Mantle's apply#OrderBatchItem, as Find Order's selection: the order's organization, the
-        operation's permission (the edit permission by direction for un-approve, send, complete and close) and status -->
+        operation's permission (the edit permission by direction for un-approve, send, complete and close) and status; un-approve takes a
+        purchase order back to Placed, never a sales order (Mantle's ApprovedOrders.js) -->
     <!-- hemp: mr-marble:outline/OrderRecord#e25eh -->
     <transition name="unapproveOrder"><parameter name="orderPartSeqId"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('unapprove', context)</script>
@@ -371,8 +372,8 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="openHoldList" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').openHolds(orderId)"/>
         <!-- §6.2 C: a base of Sales' recurrence (its row: state, schedule, what the user may do), a sales order the user may make
             recurring through Mantle, or Marble's own schedule on the order (template/order/OrderRecurrence.js); a base shows its
-            Pause, Resume, End, Make now and Schedule in place of the order's Hold, Release, Un-approve, Close and Clone, and none of
-            an order's after-sale actions (Return, Propose change, Close and Complete Part): it is only ever the schedule -->
+            Pause, Resume, End, Make now and Schedule in place of the order's Hold, Release, Close and Clone, and none of an order's
+            after-sale actions (Return, Close and Complete Part): it is only ever the schedule, and its lines change by Propose change -->
         <set field="recurrence" from="ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js').of(orderId, orderHeader, orderBand)"/>
         <!-- Marble's own schedule's form: the cadence, auto-invoice and last order are the order's recurrence (OrderRecurrence, K5) -->
         <set field="recurOptions" from="{orderId:orderId, recurCronExpression:orderRecurrence?.recurCronExpression,
@@ -416,11 +417,12 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="approveBlocked" from="approveState.blocked"/>
         <set field="approveDecides" from="approveState.decides"/>
         <set field="orderShipments" from="compact ? [] : ec.resource.script('component://mr-marble/template/order/OrderScreens.js').shipmentsOf(orderId)"/>
-        <set field="mayPlace" from="mayEdit &amp;&amp; !isQuote &amp;&amp; (['OrderOpen', 'OrderProposed', 'OrderBeingChanged'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
+        <set field="mayPlace" from="mayEdit &amp;&amp; !isQuote &amp;&amp; !approvedOrder.place &amp;&amp; (['OrderOpen', 'OrderProposed', 'OrderBeingChanged'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayApprove" from="canApprove &amp;&amp; !isQuote &amp;&amp; !approveBlocked &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayHold" from="mayAct &amp;&amp; !recurrence.row &amp;&amp; holdTypeOptions.length &gt; 0 &amp;&amp; (['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId) || (orderStatusId == 'OrderSent' &amp;&amp; orderBand.purchase))"/>
         <!-- the status bar's moves, each with its key: Place P (without place warnings, else the Place Warnings dialog), Approve a,
-            Send S (a purchase order, never a quote); Un-approve u moves to Placed too, so it stays a button of its own. A bar
+            Send S (a purchase order, never a quote); Un-approve u (a purchase order) moves to Placed too, so it stays a button
+            of its own. A bar
             has one confirmation and one title for its moves, and an order offers one move at a time (Place and Approve both
             only on a hold with none open), so they are the move's (§5.1): Send asks; Approve asks only with approval warnings
             or rules it decides, and names them; Place does not ask (Place Warnings is its guard). -->
@@ -498,7 +500,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <label text="${placeWarning}" type="p"/></widgets></section-iterate>
                     <link url="placeOrder" text="Place Order Anyway" link-type="hidden-form" parameter-map="{orderRevision:orderHeader.orderRevision}"/>
                 </container-dialog>
-                <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="mayEdit &amp;&amp; !recurrence.row &amp;&amp; orderStatusId == 'OrderApproved'"/>
+                <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="mayEdit &amp;&amp; !approvedOrder.place &amp;&amp; orderStatusId == 'OrderApproved'"/>
                 <!-- Hold with its type and reason (hold#Order), of the order or one part -->
                 <container-dialog id="HoldOrderDialog" button-text="Hold" shortcut="h" condition="mayHold">
                     <!-- hemp: mr-marble:outline/OrderRecord#efbde -->

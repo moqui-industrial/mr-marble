@@ -7,7 +7,7 @@
 // html render of Order Detail (RecordPeek renders it in qvt) carries the header band, the keys of the actions, the open
 // hold, the lines' price source and the entry row, no legacy Create Return on a sale part, and for a part approved before the
 // hold its reason and Propose change in place of its edits. What an approved order keeps is refused by the transitions of Order
-// Detail and Order Items too, its handling is not. The rules themselves (the
+// Detail and Order Items too, and so is Un-approve; its handling is not, nor a purchase order's Un-approve. The rules themselves (the
 // hold types' permissions, the organization, the price reason, the batch) are Mantle's and tested there.
 // Run: ./moq test mr-marble --spec OrderDetailActions
 const webroot = "component://webroot/screen/webroot.xml"
@@ -357,19 +357,47 @@ feature("an approved sales order's address, facility, terms and lines are refuse
                 method: post(detail + "setOrderBillingShippingInfo", {...part, carrierAndShipmentMethod: "_NA_:ShMthGround"}),
                 address: post(detail + "storeOrderAddress", {...part, ...contact}),
                 close: post(detail + "cancelOrderItem", line),
-                closeOnItems: post(items + "cancelOrderItem", line)
+                closeOnItems: post(items + "cancelOrderItem", line),
+                unapprove: post(detail + "unapproveOrder", {orderId: APPROVED}),
+                unapprovePart: post(detail + "unapproveOrder", part),
+                place: post(detail + "placeOrder", {orderId: APPROVED})
             },
             handling: post(detail + "updateOrderPart", {...part, priority: "3", customerPartyId: CUSTOMER}),
             // what the line's and the part's Close are offered by
             offered: sys(() =>
                 ec.resource.script("component://mr-marble/template/order/OrderScreens.js").approvedOrder(APPROVED, [part])
             ),
+            // what Un-approve and Place are offered by: not on an approved sales order, and on a purchase order as ever
+            places: sys(() => {
+                const screens = ec.resource.script("component://mr-marble/template/order/OrderScreens.js")
+                make("mantle.order.OrderHeader", {
+                    orderId: "SPEC_ODA_PO",
+                    statusId: "OrderApproved",
+                    currencyUomId: "USD",
+                    orderRevision: 1
+                })
+                make("mantle.order.OrderPart", {
+                    ...part,
+                    orderId: "SPEC_ODA_PO",
+                    statusId: "OrderApproved",
+                    vendorPartyId: SUPPLIER,
+                    customerPartyId: SELLER
+                })
+                return [APPROVED, DRAFT, "SPEC_ODA_PO"].map(orderId => screens.approvedOrder(orderId, [part]).place)
+            }),
+            purchase: post(detail + "unapproveOrder", {orderId: "SPEC_ODA_PO"}),
+            purchaseStatus: one("mantle.order.OrderHeader", {orderId: "SPEC_ODA_PO"}).statusId,
             part: one("mantle.order.OrderPart", part),
             quantity: one("mantle.order.OrderItem", line).quantity
         }
     },
-    then({refused, handling, offered, part, quantity}) {
-        Object.keys(refused).filter(name => !refused[name].errors.includes("ORDER_APPROVED")) == []
+    then({refused, handling, offered, places, purchase, purchaseStatus, part, quantity}) {
+        const {place, ...approved} = refused
+        Object.keys(approved).filter(name => !approved[name].errors.includes("ORDER_APPROVED")) == []
+        // Place starts from no approved order
+        place.errors.includes("STATUS_INVALID") && part.statusId == "OrderApproved"
+        places[0].includes("is Approved; propose a change of it") && places[1] == null && places[2] == null
+        purchase.errors == "" && purchaseStatus == "OrderPlaced"
         refused.close.errors.includes("propose a change of it") && refused.address.errors.includes("propose a change of it")
         handling.errors == "" && toDecimal(part.priority).toNumber() == 3
         part.facilityId == null && part.disableTaxCalc == null && part.postalContactMechId == null
