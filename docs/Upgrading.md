@@ -234,7 +234,13 @@ find By Product Last Month: the Sell and Buy groups, who do not have it, see the
 Full see it as before.
 
 Search and Quick Search show an order's total to who reads the amounts of that order's side, and find an order, an invoice or a
-product by an amount only for them (mr-mantle `docs/Upgrading.md`, Searches and amounts).
+product by an amount only for them, as Catalog Search finds a product by a price (mr-mantle `docs/Upgrading.md`, Searches and
+amounts).
+
+## An account's end date is an administrator's (December 2026)
+
+Edit Party and Edit Customer show the end date and Require Password Change of an account, one's own too, and change them with
+`ADMIN_IDENTITY_MANAGE` only.
 
 ## Orders, shipments and gateways: permissions the services ask (Dec 23, 2026)
 
