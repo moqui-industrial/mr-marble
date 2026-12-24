@@ -12,8 +12,11 @@ risk: confirm
 An order changes on its Order Detail page (`/apps/marble/Order/OrderDetail?orderId=`). Marble edits directly wherever
 Mantle allows it: the lines of an order that is still editable (Open or Placed, nothing shipped or billed on the line)
 are fields in their rows, and the entry row under the lines adds one. Where Mantle closes the direct edit (an approved
-or sent sale, a line shipped or billed) the page offers Propose change (key `m`) instead: a proposal with a reason,
-decided by another user, then applied. Each write is the user's to approve.
+or sent sale, on hold too, a line shipped or billed) the page offers Propose change (key `m`) instead: a proposal with a
+reason, decided by another user, then applied. An approved sale's lines, ship-to, shipping method, facility and terms are
+refused everywhere else too (`ORDER_APPROVED`), and the page says so in one line under the header band; its priority,
+dates and instructions stay in Edit Part, and Close on a line or a part comes back once some of the order has shipped. Each
+write is the user's to approve.
 
 ## Steps
 1. `screen go=/apps/marble/Order/OrderDetail?orderId=<id>` and read the header band (`SO <id> · <status> · ...`) and
