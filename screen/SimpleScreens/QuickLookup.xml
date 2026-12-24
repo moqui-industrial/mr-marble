@@ -144,6 +144,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find-one entity-name="mantle.party.PartyDetail" value-field="customerParty">
                     <field-map field-name="partyId" from="firstPart.customerPartyId"/></entity-find-one>
             </if>
+            <!-- the total is for who reads the amounts of the order's side, as in the search below -->
+            <set field="orderAmountsShown" from="ec.resource.script('component://mr-mantle/service/mantle/order/OrderAmounts.js').amountsShown(orderHeader.orderId)"/>
         </actions><widgets>
             <container-box><box-header title="${ec.l10n.localize('Order')} ${orderId}"/><box-toolbar>
                 <link url="orderDetail" text="Order"/>
@@ -158,10 +160,12 @@ along with this software (see the LICENSE.md file). If not, see
                     <row-col md="3"><link url="editParty" text="PartyNameTemplate" text-map="customerParty"
                             parameter-map="{partyId:customerParty?.partyId}" link-type="anchor" condition="customerParty"/></row-col>
                 </container-row>
-                <container-row>
-                    <row-col md="1"><label text="Total" type="strong"/></row-col>
-                    <row-col md="2"><label text="${ec.l10n.formatCurrency(orderHeader.grandTotal, orderHeader.currencyUomId)}"/></row-col>
-                </container-row>
+                <section name="OrderTotalSection" condition="orderAmountsShown"><widgets>
+                    <container-row>
+                        <row-col md="1"><label text="Total" type="strong"/></row-col>
+                        <row-col md="2"><label text="${ec.l10n.formatCurrency(orderHeader.grandTotal, orderHeader.currencyUomId)}"/></row-col>
+                    </container-row>
+                </widgets></section>
             </box-body></container-box>
         </widgets></section>
 

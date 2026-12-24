@@ -121,7 +121,9 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="fromRun" from="acquireWork?.purposeEnumId == 'WepProductionRun'"/>
         <set field="operationKey" from="ec.user.randomString(24)"/>
         <set field="expectedLastUpdatedStamp" from="asset.lastUpdatedStamp"/>
-        <set field="canPostedEdit" from="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
+        <!-- what the asset cost, and the depreciation that tells it, are for who reads product costs; a correction shows the cost -->
+        <set field="costShown" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').productCosts()"/>
+        <set field="canPostedEdit" from="costShown &amp;&amp; ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
         <!-- stock awaiting scrap in a morgue too; Scrap's reasons (a scrap, expired or damaged reason) and the facility's morgue locations -->
         <set field="canScrap" from="isStock &amp;&amp; ['AstAvailable', 'AstOnHold', 'AstDefective', 'AstMorgue'].includes(asset.statusId)
                 &amp;&amp; toDecimal(asset.quantityOnHandTotal ?? 0).compare(0) &gt; 0"/>
@@ -311,11 +313,13 @@ along with this software (see the LICENSE.md file). If not, see
                 <display-entity entity-name="mantle.product.asset.AssetPool" text="${pseudoId}: ${description}"/></default-field></field>
             <field name="ownerPartyId"><default-field title="Owner">
                 <display-entity entity-name="mantle.party.PartyDetail" text="PartyNameTemplate"/></default-field></field>
-            <field name="acquireCost"><default-field title="Cost">
+            <field name="acquireCost"><conditional-field title="Cost" condition="costShown">
                 <display currency-unit-field="acquireCostUomId"/>
                 <link url="orderDetail" text="PO ${asset.acquireOrderId}" parameter-map="{orderId:asset.acquireOrderId}"
                         link-type="anchor" condition="asset.acquireOrderId"/>
-            </default-field></field>
+            </conditional-field><conditional-field title="From Order" condition="asset.acquireOrderId">
+                <link url="orderDetail" text="PO ${asset.acquireOrderId}" parameter-map="{orderId:asset.acquireOrderId}" link-type="anchor"/>
+            </conditional-field></field>
             <field name="acquireShipmentId"><conditional-field title="From Shipment" condition="acquireShipmentId">
                 <link url="shipmentDetail" text="${asset.acquireShipmentId}" link-type="anchor" parameter-map="{shipmentId:asset.acquireShipmentId}"/>
             </conditional-field></field>
@@ -329,7 +333,7 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="depreciationTypeEnumId"><conditional-field title="Depreciation" condition="!isStock">
                 <display-entity entity-name="moqui.basic.Enumeration"/></conditional-field></field>
             <field name="expectedEndOfLife"><conditional-field title="End of Life" condition="!isStock"><display format="yyyy-MM-dd"/></conditional-field></field>
-            <field name="salvageValue"><conditional-field title="Salvage" condition="!isStock"><display currency-unit-field="acquireCostUomId"/></conditional-field></field>
+            <field name="salvageValue"><conditional-field title="Salvage" condition="!isStock &amp;&amp; costShown"><display currency-unit-field="acquireCostUomId"/></conditional-field></field>
             <field name="comments"><default-field><display/></default-field></field>
             <field-layout>
                 <field-row><field-ref name="productId"/><field-ref name="facilityId"/><field-ref name="ownerPartyId"/></field-row>
@@ -421,7 +425,7 @@ along with this software (see the LICENSE.md file). If not, see
             </box-body-nopad></container-box>
         </widgets></section>
 
-        <section name="AssetDepreciation" condition="asset.depreciationTypeEnumId"><actions>
+        <section name="AssetDepreciation" condition="costShown &amp;&amp; asset.depreciationTypeEnumId"><actions>
             <service-call name="mantle.ledger.AssetAutoPostServices.calculate#FixedAssetDepreciation"
                     in-map="{assetId:assetId}" out-map="curDepOut"/>
             <entity-find entity-name="mantle.product.asset.AssetDepreciation" list="assetDepreciationList">

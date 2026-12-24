@@ -53,6 +53,9 @@ list. The demo data is Mantle's: a company, Biziwork Industries, with customers,
 To work from the keyboard (record codes such as `so 100000` in the palette, `g` keys, a key for each record action,
 list row keys, `[` and `]`, quick create, the active organization), see [Codes and keys](docs/Codes-and-Keys.md).
 
+An administrator limited to some of the organizations on a server changes the accounts and groups of the people who work there;
+those of a person who works for another one too need `ADMIN_IDENTITY_GLOBAL`.
+
 A user who is not in `ADMIN` gets Marble through its groups, given in Admin's access screens: `MarbleErpFull` for
 everything, or one group per menu group (`MarbleErpSell`, `MarbleErpBuy`, `MarbleErpStock`, `MarbleErpMake`,
 `MarbleErpMoney`, `MarbleErpWork`, `MarbleErpSetup`). They are in `data/ZmeMarbleErpSetupGroupsData.xml`. The older

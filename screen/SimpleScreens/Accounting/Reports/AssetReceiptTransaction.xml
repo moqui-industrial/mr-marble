@@ -35,6 +35,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
     <actions>
+        <set field="costShown" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').productCosts()"/>
         <set field="glAccountCodeMask" from="ec.user.getPreference('GlAccountCodeMask')"/>
         <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
     </actions>
@@ -43,7 +44,7 @@ along with this software (see the LICENSE.md file). If not, see
         <form-list name="AssetReceiptTxList" list="acctgTransEntryList" skip-form="true" header-dialog="true"
                    select-columns="true" saved-finds="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true">
             <entity-find entity-name="mantle.ledger.transaction.AcctgTransEntryReceiptSummary" list="acctgTransEntryList" use-clone="true">
-                <search-form-inputs default-order-by="receivedDate,acctgTransId">
+                <search-form-inputs default-order-by="receivedDate,acctgTransId" skip-fields="${costShown ? '' : 'acquireCost'}">
                     <default-parameters transactionDate_poffset="0" transactionDate_period="month" debitCreditFlag="D"/></search-form-inputs>
                 <select-field field-name="amount,debitCreditFlag"/><!-- always select amount and debit/credit flag in case are not displayed but debit/credit are -->
             </entity-find>
@@ -141,7 +142,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><display format="yyyy-MM-dd"/></default-field></field>
             <field name="quantityAccepted" align="right" show-total="true"><header-field title="Qty Received" show-order-by="true"><range-find/></header-field>
                 <default-field><display/></default-field></field>
-            <field name="acquireCost" align="right"><header-field title="Unit Cost" show-order-by="true"><range-find size="15"/></header-field>
+            <field name="acquireCost" align="right" hide="!costShown"><header-field title="Unit Cost" show-order-by="true"><range-find size="15"/></header-field>
                 <default-field><display format="#,##0.00"/></default-field></field>
 
 

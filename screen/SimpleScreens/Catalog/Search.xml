@@ -60,20 +60,22 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="productFeatureId2"><set field="queryString" from="(queryString ? queryString + ' AND ' : '' ) + 'features.productFeatureId:' + productFeatureId2"/></if>
         <if condition="productCategoryId"><set field="queryString" from="(queryString ? queryString + ' AND ' : '' ) + 'categories.productCategoryId:' + productCategoryId"/></if>
 
+        <if condition="orderByField"><set field="orderByFields" from="[orderByField]"/></if>
         <!-- the organizations a product find is held to (SearchScope.js) and shared products (_NA_), as a trusted filter, never
             query text: an empty group ownerPartyId:() matched every document (SEC-DAT-85) -->
         <script><![CDATA[
-            const orgIds = ec.resource.script('component://mr-mantle/service/mantle/search/SearchScope.js')
-                    .findOrganizations('mantle.product.Product')
+            const searchScope = ec.resource.script('component://mr-mantle/service/mantle/search/SearchScope.js')
+            const orgIds = searchScope.findOrganizations('mantle.product.Product')
             searchFilter = orgIds ? {field: {name: 'ownerPartyId', op: 'in', values: orgIds.concat(['_NA_'])}} : null
+            // no product is found or sorted by a price the user is not shown
+            productSearch = searchScope.amountScope().heldSearch({queryString, orderByFields})
         ]]></script>
 
-        <if condition="orderByField"><set field="orderByFields" from="[orderByField]"/></if>
         <if condition="queryString">
             <service-call name="org.moqui.search.SearchServices.search#DataDocuments" out-map="context"
                     in-map="ec.resource.script('component://mr-marble/template/basic/Given.js').given(context,
-                        'queryString,orderByFields,pageIndex,pageSize,pageNoLimit',
-                        {indexName:indexName, documentType:documentType, filter:searchFilter})"/>
+                        'pageIndex,pageSize,pageNoLimit',
+                        Object.assign({}, productSearch, {indexName:indexName, documentType:documentType, filter:searchFilter}))"/>
         </if>
 
         <set field="productIds" from="documentList?.length ? documentList.map(it => it._id) : null"/>

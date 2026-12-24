@@ -22,7 +22,8 @@ along with this software (see the LICENSE.md file). If not, see
       never with Stock), force posting to a closed period
       (GL_POST_CLOSED), reopening a period (FISCAL_REOPEN), submitting a stored card's number or security code
       (CARD_NUMBER_EDIT), viewing full payment numbers (PAYMENT_NUMBER_VIEW), and retaining and verifying evidence
-      (EVIDENCE_ADMIN, EVIDENCE_VERIFY). Full stays within the user's organizations. Only ADMIN can enable accounting
+      (EVIDENCE_ADMIN, EVIDENCE_VERIFY). Setup's PEOPLE_HR_EDIT, which makes people staff, is Setup's alone: a Full user
+      who sets up staff is in Setup too. Full stays within the user's organizations. Only ADMIN can enable accounting
       self-approval (SEC-BOS-06).
     - One group per menu group, in the order of the flow: Sell, Buy, Stock, Make, Money, Work, Setup. Each opens the app
       root (MarbleErpApp), its own areas (the SimpleScreens<Area> artifact groups) and My Account, and holds the Mantle permissions the services behind its screens check. A screen of
@@ -38,9 +39,9 @@ along with this software (see the LICENSE.md file). If not, see
 
     Each group is a registered capability bundle (Admin's access screens assign it and grant from it; the registry
     describes, the UserGroupPermission and ArtifactAuthz rows grant). MarbleErpFull is given only by a holder of
-    ADMIN_IDENTITY_GLOBAL; the seven by any access administrator. Each group's default is the
-    compact density with the drawer closed, in the browser and the terminal (D7): a member's own preference wins, and it
-    is the user's in every app. -->
+    ADMIN_IDENTITY_GLOBAL, Work and Setup by a holder of ADMIN_ACCESS_MANAGE; the others by an identity operator too. Each
+    group's default is the compact density with the drawer closed, in the browser and the terminal (D7): a member's own
+    preference wins, and it is the user's in every app. -->
 <entity-facade-xml type="seed-initial">
     <!-- MARBLE_USER_ORG follows MANTLE_USER_ORG in mr-mantle's 15-seed-initial/OrganizationFilters.xml and
         10-seed/PartyAndIdentity.xml. setup#UserOrganizationInfo sets filterOrgIds to the user's organizations.
@@ -1390,7 +1391,7 @@ along with this software (see the LICENSE.md file). If not, see
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
         <preferences preferenceKey="TUI_DRAWER_OPEN" preferenceValue="false"/>
     </userGroups>
-    <moqui.security.CapabilityBundle userGroupId="MarbleErpWork" appName="Marble" description="Marble ERP: work (projects, tasks, requests, people, wiki, surveys)"
+    <moqui.security.CapabilityBundle userGroupId="MarbleErpWork" delegablePermissionId="ADMIN_ACCESS_MANAGE" appName="Marble" description="Marble ERP: work (projects, tasks, requests, people, wiki, surveys)"
             scopeDependency="organization" sequenceNum="70">
         <permissions userPermissionId="TIMESHEET_APPROVE" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="TIME_ENTRY_RATE" capabilityKindEnumId="CpkSensitive"/>
@@ -1461,6 +1462,8 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userGroupPermissionId="SEED_UGP_1170" userPermissionId="SALES_ACCOUNT_EDIT" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_1160" userPermissionId="CONTACT_ADMIN" fromDate="0"/>
         <permissions userGroupPermissionId="SEED_UGP_1161" userPermissionId="PARTY_LOCATION_EDIT" fromDate="0"/>
+        <!-- the staff it sets up: New Employee and the staff roles of a party -->
+        <permissions userGroupPermissionId="SEED_UGP_1320" userPermissionId="PEOPLE_HR_EDIT" fromDate="0"/>
         <authz artifactAuthzId="MarbleErpSetup_App" artifactGroupId="MarbleErpApp" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
             <filters entityFilterSetId="MARBLE_USER_ORG"/><filters entityFilterSetId="MANTLE_ACTIVE_ORG" applyCond="!activeOrgId || (userOrgIds || []).includes(activeOrgId)"/><filters entityFilterSetId="MANTLE_PRIVATE_CONTACT"/></authz>
@@ -1475,7 +1478,8 @@ along with this software (see the LICENSE.md file). If not, see
         <preferences preferenceKey="QUASAR_LEFT_OPEN" preferenceValue="false"/>
         <preferences preferenceKey="TUI_DRAWER_OPEN" preferenceValue="false"/>
     </userGroups>
-    <moqui.security.CapabilityBundle userGroupId="MarbleErpSetup" appName="Marble" description="Marble ERP: setup (catalog, parties)"
+    <!-- given by an access administrator, as every bundle that edits employment -->
+    <moqui.security.CapabilityBundle userGroupId="MarbleErpSetup" delegablePermissionId="ADMIN_ACCESS_MANAGE" appName="Marble" description="Marble ERP: setup (catalog, parties)"
             scopeDependency="organization" sequenceNum="80">
         <permissions userPermissionId="PRODUCT_CATALOG_VIEW" capabilityKindEnumId="CpkView"/>
         <permissions userPermissionId="PRODUCT_CATALOG_EDIT" capabilityKindEnumId="CpkEdit"/>
@@ -1490,6 +1494,7 @@ along with this software (see the LICENSE.md file). If not, see
         <permissions userPermissionId="SALES_ACCOUNT_EDIT" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="CONTACT_ADMIN" capabilityKindEnumId="CpkEdit"/>
         <permissions userPermissionId="PARTY_LOCATION_EDIT" capabilityKindEnumId="CpkEdit"/>
+        <permissions userPermissionId="PEOPLE_HR_EDIT" capabilityKindEnumId="CpkEdit"/>
         <artifacts artifactGroupId="MarbleErpApp" description="Marble ERP: the app root, dashboard and search" authzTypeEnumId="AUTHZT_ALLOW" authzActionEnumId="AUTHZA_ALL">
             <filters entityFilterSetId="MANTLE_NO_PAYROLL"/>
             <filters entityFilterSetId="MARBLE_USER_ORG"/>
