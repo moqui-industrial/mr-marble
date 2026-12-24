@@ -529,6 +529,14 @@ feature(
             const row = name => one(COMM, "communicationEventId", ids[name])
             // John, who administers notes: another's comment without replies, and none with them
             const admin = [screens.commentMay(row("work last"), []), screens.commentMay(row("work reply"), [row("john reply")])]
+            // of two related tasks, the page names the one the user sees (the other is the kept item above)
+            sys(() => {
+                make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_WP_REL", workEffortTypeEnumId: "WetTask",
+                    rootWorkEffortId: PROJECT, workEffortName: "Wp spec related item", statusId: "WeInPlanning"})
+                for (const toWorkEffortId of ["SPEC_WP_REL", "SPEC_WP_KEPT"])
+                    make("mantle.work.effort.WorkEffortAssoc", {workEffortAssocId: toWorkEffortId, workEffortId: TASK, toWorkEffortId,
+                        workEffortAssocTypeEnumId: "WeatRelatesTo", fromDate: new Date(Date.now() - DAY)})
+            })
             const page = asUser(WORK, () => {
                 const out = ec.screen
                     .makeTest()
@@ -554,6 +562,7 @@ feature(
             page.errors == ""
             // a reply without a subject shows none
             !page.text.includes(">null<")
+            page.text.includes("Wp spec related item") && !page.text.includes("Wp spec kept item")
             edits == ["work alone", "work reply", "work last"]
             deletes == ["work last"]
             converted.errors == ""
