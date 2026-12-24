@@ -743,9 +743,44 @@ feature("the unbilled queue for a member who does not manage money: only the hou
             const money = queues().managesMoney()
             return {money, row: queues().projectUnbilled(PROJECT, money), found: toBill(money)}
         })
-        return {member, manager, summary}
+        // the entries the edit pages read by id, by task and as a person's running one: those find#TimeEntries shows
+        make("mantle.work.time.TimeEntry", {
+            timeEntryId: "SPEC_WP_TE_OPEN",
+            partyId: MEMBER,
+            workEffortId: TASK,
+            rateTypeEnumId: "RatpStandard",
+            fromDate: Date.now() - 3600000
+        })
+        const seenAs = userId =>
+            asUser(userId, () =>
+                sys(() => {
+                    const time = ec.resource.script("component://mr-marble/template/work/SeenTime.js")
+                    return {
+                        entry: time.entry("SPEC_WP_TE_PRJ2")?.timeEntryId ?? null,
+                        running: time.running(MEMBER)?.timeEntryId ?? null,
+                        task: time.ofTask(TASK).map(row => row.timeEntryId).sort()
+                    }
+                })
+            )
+        const seen = {member: seenAs(MEMBER), manager: seenAs(WORK), outsider: seenAs(OUTSIDER)}
+        const taskTime = asUser(WORK, () =>
+            String(
+                ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .renderMode("qvt")
+                    .render("apps/marble/Task/EditTimeEntries", {workEffortId: TASK, partyId: MEMBER, lastStandalone: "true"}, null).output || ""
+            )
+        )
+        sys(() => ec.entity.find("mantle.work.time.TimeEntry").condition("timeEntryId", "SPEC_WP_TE_OPEN").deleteAll())
+        return {member, manager, summary, seen, taskTime}
     },
-    then({member, manager, summary}) {
+    then({member, manager, summary, seen, taskTime}) {
+        seen.member == {entry: null, running: "SPEC_WP_TE_OPEN", task: ["SPEC_WP_TE_MEMBER", "SPEC_WP_TE_OPEN"]}
+        seen.manager.entry == "SPEC_WP_TE_PRJ2" && seen.manager.running == "SPEC_WP_TE_OPEN"
+        seen.manager.task.includes("SPEC_WP_TE_MEMBER") && seen.manager.task.includes(RATED)
+        seen.outsider == {entry: null, running: null, task: []}
+        taskTime.includes("EditTimeEntryDialog") && taskTime.includes("Clock Out")
         member.money == false
         summary.includes("Hrs Budget") && summary.includes("Worked")
         !summary.includes("Cost Budget") && !summary.includes("Provider Cost") && !summary.includes("Profit") && !summary.includes("Avg Rate")
