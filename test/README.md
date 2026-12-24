@@ -1,7 +1,7 @@
 # mr-marble tests
 
-Run from the MR Moqui repository root with a current build. `test/` is the regression suite, run while working and in
-`./moq test-apps` before a commit; `acceptance/` is the acceptance suite, the screen sweeps, run with `./moq accept`
+Run from the MR Moqui repository root with a current build. `test/` is the regression suite, of which the specs of what
+changed run while working and before a commit, and all of it in `./moq test-apps`, once at the end of a batch or work session; `acceptance/` is the acceptance suite, the screen sweeps, run with `./moq accept`
 on a schedule, before a release, when asked, or after adding or changing one of its specs (the two suites:
 `docs/Build-Test.md` in MR Moqui). Select both `mr-mantle` and `mr-marble`: the screen specs depend on eight Mantle
 flow specs (AccountingActivities, AssetReservationMultipleThreads, OrderProcureToPayBasicFlow, OrderToCashBasicFlow, OrderToCashTime, ReturnToResponseBasicFlow, WorkPlanToCashBasicFlow and RestApiTests), which supply
