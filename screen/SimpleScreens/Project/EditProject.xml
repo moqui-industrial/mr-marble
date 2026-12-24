@@ -23,6 +23,9 @@ along with this software (see the LICENSE.md file). If not, see
         through update#Project; a clone by one who sees it -->
     <transition name="updateProject" method="post">
         <actions>
+            <!-- the cost budget is changed by those who manage money, and kept when another saves -->
+            <if condition="totalClientCostAllowed &amp;&amp; !ec.resource.script('component://mr-mantle/service/mantle/Access.js').managesMoney()">
+                <return error="true" message="Only those who manage money set the client budget"/></if>
             <service-call name="mantle.work.ProjectServices.get#ProjectAccess" in-map="{workEffortId:workEffortId, need:'manage'}"/>
             <if condition="!ec.message.hasError()"><service-call name="mantle.work.ProjectServices.update#Project" in-map="context"/></if>
         </actions>
@@ -73,6 +76,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the record pass (MR-Upgrade §5.4): the header band, whether the user manages the project, its next statuses -->
         <service-call name="mantle.work.ProjectServices.get#ProjectAccess" in-map="{workEffortId:workEffortId, need:'none'}" out-map="projectAccess"/>
         <set field="canManage" from="!!projectAccess.canManage"/>
+        <set field="managesMoney" from="ec.resource.script('component://mr-mantle/service/mantle/Access.js').managesMoney()"/>
         <entity-find entity-name="moqui.basic.StatusFlowTransition" list="projectNextList" cache="true">
             <econdition field-name="statusFlowId" value="Default"/>
             <econdition field-name="statusId" from="workEffort?.statusId"/></entity-find>
@@ -170,8 +174,8 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="estimatedCompletionDate"><default-field title="Due Date">
                 <date-time type="date" format="yyyy-MM-dd"/></default-field></field>
 
-            <field name="totalClientCostAllowed"><default-field title="Cost Budget">
-                <text-line size="15"/></default-field></field>
+            <field name="totalClientCostAllowed"><conditional-field condition="managesMoney" title="Cost Budget">
+                <text-line size="15"/></conditional-field><default-field><ignored/></default-field></field>
             <field name="totalTimeAllowed"><default-field title="Hours Budget">
                 <text-line size="10"/></default-field></field>
             <!--

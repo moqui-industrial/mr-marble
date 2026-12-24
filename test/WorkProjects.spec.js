@@ -368,7 +368,8 @@ feature("Project Summary draws the bar of an hours budget, and none for an estim
             statusId: "WeInProgress",
             visibilityEnumId: "WevGeneral",
             ownerPartyId: ORG,
-            totalTimeAllowed: 10
+            totalTimeAllowed: 10,
+            totalClientCostAllowed: 5000
         })
         return asUser(WORK, () => {
             const out = ec.screen
@@ -383,6 +384,8 @@ feature("Project Summary draws the bar of an hours budget, and none for an estim
         errors == ""
         output.includes("Hrs Budget") && output.includes("Within the hours budget")
         !output.includes("Hrs Est") && !output.includes("Within the estimate")
+        // the Work group manages money (TIME_ENTRY_RATE)
+        output.includes("Within the cost budget") && output.includes("Provider Cost") && output.includes("Profit")
     }
 })
 
@@ -709,6 +712,16 @@ feature("the unbilled queue for a member who does not manage money: only the hou
         const asScreen = (userId, run) =>
             asUser(userId, () => ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Project.xml", run))
         const queues = () => ec.resource.script("component://mr-marble/template/work/WorkQueues.js")
+        // the project's hours, without its costs, its cost budget and its profit
+        const summary = asUser(MEMBER, () =>
+            String(
+                ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .renderMode("qvt")
+                    .render("apps/marble/Project/ProjectSummary", {workEffortId: "SPEC_WP_BUDGET", lastStandalone: "true"}, null).output || ""
+            )
+        )
         // the projects the To bill queue finds: the member's own time only, the manager's everyone's
         const toBill = money =>
             sys(() =>
@@ -730,10 +743,12 @@ feature("the unbilled queue for a member who does not manage money: only the hou
             const money = queues().managesMoney()
             return {money, row: queues().projectUnbilled(PROJECT, money), found: toBill(money)}
         })
-        return {member, manager}
+        return {member, manager, summary}
     },
-    then({member, manager}) {
+    then({member, manager, summary}) {
         member.money == false
+        summary.includes("Hrs Budget") && summary.includes("Worked")
+        !summary.includes("Cost Budget") && !summary.includes("Provider Cost") && !summary.includes("Profit") && !summary.includes("Avg Rate")
         member.row.hours == 2 && member.row.readyHours == 2
         manager.money == true
         manager.row.hours == 3 && manager.row.readyHours == 3
