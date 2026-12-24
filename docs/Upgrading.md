@@ -263,3 +263,12 @@ Mantle's older order, shipment, invoice and payment services ask the caller's pe
 `ADMIN_ACCESS_MANAGE`: Admin's access screens give it, and change the sign-in of who holds it, only for somebody with the
 access management permission, no longer for an identity operator. The memberships people have stay. Load
 `ZmeMarbleErpSetupGroupsData.xml` as above for it.
+
+## MarbleErpSetup makes people staff (December 2026)
+
+The Setup group has `PEOPLE_HR_EDIT`: its users see Find Party's New Employee, and give and take the staff roles (Employee,
+Contractor, Applicant, Worker). They also open and file a person's identity and work authorization papers, and change who
+manages whom. With People approvals (`PEOPLE_REQUEST_APPROVE`) from another group they decide as HR officers. The bundle
+therefore names `ADMIN_ACCESS_MANAGE`, as `MarbleErpWork`'s does. `MarbleErpFull` does not have the permission: put a Full
+user who sets up staff in Setup too. On a database loaded before, look at who is in Setup, then load
+`ZmeMarbleErpSetupGroupsData.xml` as above.
