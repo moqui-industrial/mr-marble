@@ -83,9 +83,9 @@ Read mr-moqui's [AGENTS.md](https://github.com/moqui/mr-moqui/blob/master/AGENTS
 [application practices](https://github.com/moqui/mr-moqui/blob/master/docs/dev/Practices-App-Dev.md) first.
 
 ```sh
-./moq test mr-mantle mr-marble     # The regression suite, while working
-./moq test-apps                    # Every app component's regression suite, before a commit
-./moq accept mr-mantle mr-marble   # The acceptance suite (the screen sweeps), when asked
+./moq test mr-mantle mr-marble --spec NAME   # The specs you touched, while working and before a commit
+./moq test-apps                              # Every app component's regression suite, once at the end of a batch or work session
+./moq accept mr-mantle mr-marble             # The acceptance suite (the screen sweeps), when asked
 ```
 
 The suites and their specs are in [test/README.md](test/README.md). The help on the order, invoice, payment,
