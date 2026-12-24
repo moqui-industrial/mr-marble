@@ -252,8 +252,20 @@ The Sales Analysis Report shows Total Cost, Margin Amount and Margin Percent wit
 find By Product Last Month: the Sell and Buy groups, who do not have it, see the report without the three columns. Money and
 Full see it as before.
 
+What an asset cost is for the same readers, on Find Asset, Asset Summary, the asset's page, a shipment's receipt and asset
+forms and the Asset Receipt report, in their exports, searches and sorting: the Stock group and any other without
+`PRODUCT_COST_VIEW` no longer see it, nor an equipment's depreciation and salvage value. They still receive stock: with no
+cost entered it takes the order's, else that of the newest stock. A warehouse that works with costs is given the permission.
+Correcting an asset's cost on its page needs it beside `ACCOUNTING_POSTED_EDIT`.
+
 Search and Quick Search show an order's total to who reads the amounts of that order's side, and find an order, an invoice or a
-product by an amount only for them (mr-mantle `docs/Upgrading.md`, Searches and amounts).
+product by an amount only for them, as Catalog Search finds a product by a price (mr-mantle `docs/Upgrading.md`, Searches and
+amounts).
+
+## An account's end date is an administrator's (December 2026)
+
+Edit Party and Edit Customer show the end date and Require Password Change of an account, one's own too, and change them with
+`ADMIN_IDENTITY_MANAGE` only.
 
 ## Orders, shipments and gateways: permissions the services ask (Dec 23, 2026)
 
@@ -269,6 +281,22 @@ Mantle's older order, shipment, invoice and payment services ask the caller's pe
   Full groups have, and Make the last.
 - Payment and Shipping Gateway pages start and name a gateway with `ADMIN_CONNECTION_MANAGE`, which no Marble group has; `ADMIN`
   does. Everyone else reads them.
+
+## MarbleErpWork is given by an access administrator (December 2026)
+
+`MarbleErpWork` approves time, allocations and milestones and sees and sets rates, so its bundle now names
+`ADMIN_ACCESS_MANAGE`: Admin's access screens give it, and change the sign-in of who holds it, only for somebody with the
+access management permission, no longer for an identity operator. The memberships people have stay. Load
+`ZmeMarbleErpSetupGroupsData.xml` as above for it.
+
+## MarbleErpSetup makes people staff (December 2026)
+
+The Setup group has `PEOPLE_HR_EDIT`: its users see Find Party's New Employee, and give and take the staff roles (Employee,
+Contractor, Applicant, Worker). They also open and file a person's identity and work authorization papers, and change who
+manages whom. With People approvals (`PEOPLE_REQUEST_APPROVE`) from another group they decide as HR officers. The bundle
+therefore names `ADMIN_ACCESS_MANAGE`, as `MarbleErpWork`'s does. `MarbleErpFull` does not have the permission: put a Full
+user who sets up staff in Setup too. On a database loaded before, look at who is in Setup, then load
+`ZmeMarbleErpSetupGroupsData.xml` as above.
 
 ## Changing one's own password (Dec 23, 2026)
 
