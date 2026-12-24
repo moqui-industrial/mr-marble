@@ -19,10 +19,10 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="partyId" required="true"/>
 
-    <transition name="editGlAccount"><default-response url="../../../Accounting/GlAccount/EditGlAccount"/></transition>
+    <transition name="editGlAccount" method="get"><default-response url="../../../Accounting/GlAccount/EditGlAccount"/></transition>
     <!-- the organization's dated assignment of an account, through Mantle's store#Assignment with a reason (GL posting in the
         organization; an account of another organization's own chart is refused): Add starts one, End ends it today -->
-    <transition name="createGlAccountOrganization">
+    <transition name="createGlAccountOrganization" method="post">
         <actions>
             <!-- an assignment that ended is resumed: its revision posted back, its end cleared, and its required dimensions kept
                 unless the dialog chose others -->
@@ -37,7 +37,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/>
     </transition>
-    <transition name="endGlAccountOrganization">
+    <transition name="endGlAccountOrganization" method="post">
         <service-call name="mantle.ledger.AccountServices.store#Assignment"
                 in-map="{organizationPartyId:organizationPartyId, glAccountId:glAccountId, thruDate:ec.user.nowTimestamp,
                     changeReason:changeReason, lastUpdatedStamp:lastUpdatedStamp}"/>
@@ -50,7 +50,7 @@ along with this software (see the LICENSE.md file). If not, see
         to) or of the standard chart (DefaultSettings), never another organization's own; by id, code (as shown, with the
         mask's separators) or name. Under Org Settings, whose checks need the screen's partyId, which the shared search would
         also filter by -->
-    <transition name="assignableGlAccounts" read-only="true">
+    <transition name="assignableGlAccounts" method="get" read-only="true">
         <parameter name="term"/>
         <actions>
             <set field="term" from="String(term ?? '').trim()"/>

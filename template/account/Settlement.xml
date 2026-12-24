@@ -29,7 +29,7 @@ along with this software (see the LICENSE.md file). If not, see
         adjustment row is a discount or write-off on an invoice and takes the day the settlement is booked (bookDate,
         today when empty); the versions are those the rows were shown with, so a record changed since is refused
         (STALE_PREVIEW). -->
-    <transition name="previewSettlement">
+    <transition name="previewSettlement" method="post">
         <parameter name="settleAnchorKey"/><parameter name="settleAnchorVersion"/><parameter name="settleAnchorRole"/>
         <parameter name="settleOrganizationPartyId"/><parameter name="settlePartyId"/><parameter name="settleDirection"/>
         <parameter name="settleCurrencyUomId"/>
@@ -83,7 +83,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- Confirms the review the dialog shows, with the operation key Mantle gave it: a second submit answers the first
         result. -->
-    <transition name="applySettlement">
+    <transition name="applySettlement" method="post">
         <parameter name="previewId"/><parameter name="inputHash"/><parameter name="operationKey"/>
         <actions>
             <service-call name="mantle.account.PaymentServices.apply#Settlement" out-map="settleApplied"
@@ -94,7 +94,7 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
 
     <!-- The accounts a discount or write-off may post to, Mantle's own find for the organization on today's date -->
-    <transition name="getSettlementAccounts" read-only="true">
+    <transition name="getSettlementAccounts" method="get" read-only="true">
         <parameter name="organizationPartyId"/><parameter name="direction"/><parameter name="term"/><parameter name="pageIndex"/>
         <actions>
             <service-call name="mantle.account.PaymentServices.find#SettlementAdjustmentAccounts" out-map="accountsOut"

@@ -20,16 +20,16 @@ along with this software (see the LICENSE.md file). If not, see
     request, and the Party one is Setup's and Full's, where Setup reads the lines and changes none. -->
 <!-- hemp: mr-marble:outline/BankAccounts -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
-    <transition name="findPayment"><default-response url="//${appRoot}/Accounting/Payment/FindPayment"/></transition>
-    <transition name="editPayment"><default-response url="//${appRoot}/Accounting/Payment/EditPayment"/></transition>
-    <transition name="editTransaction"><default-response url="//${appRoot}/Accounting/Transaction/EditTransaction"/></transition>
-    <transition name="findTransactionEntry"><default-response url="//${appRoot}/Accounting/Transaction/FindTransactionEntry"/></transition>
+    <transition name="findPayment" method="get"><default-response url="//${appRoot}/Accounting/Payment/FindPayment"/></transition>
+    <transition name="editPayment" method="get"><default-response url="//${appRoot}/Accounting/Payment/EditPayment"/></transition>
+    <transition name="editTransaction" method="get"><default-response url="//${appRoot}/Accounting/Transaction/EditTransaction"/></transition>
+    <transition name="findTransactionEntry" method="get"><default-response url="//${appRoot}/Accounting/Transaction/FindTransactionEntry"/></transition>
 
-    <transition name="createPaymentMethodTrans"><service-call name="mantle.account.ReconciliationServices.create#PaymentMethodTrans"/>
+    <transition name="createPaymentMethodTrans" method="post"><service-call name="mantle.account.ReconciliationServices.create#PaymentMethodTrans"/>
         <default-response url="."/></transition>
-    <transition name="updatePaymentMethodTrans"><service-call name="mantle.account.ReconciliationServices.update#PaymentMethodTrans"/>
+    <transition name="updatePaymentMethodTrans" method="post"><service-call name="mantle.account.ReconciliationServices.update#PaymentMethodTrans"/>
         <default-response url="."/></transition>
-    <transition name="matchReconcile"><service-call name="mantle.account.ReconciliationServices.match#PaymentMethodTransUnmatched"/>
+    <transition name="matchReconcile" method="post"><service-call name="mantle.account.ReconciliationServices.match#PaymentMethodTransUnmatched"/>
         <default-response url="."/></transition>
 
     <!-- A bank line is reconciled with one of its candidates (plan/MR-Upgrade.md §6.11): a payment, deposit or ledger entry of
@@ -37,7 +37,7 @@ along with this software (see the LICENSE.md file). If not, see
         id; reconcile#BankLine checks under the line's lock that it is still open and the record still a candidate, and
         BANK_RECONCILE. Not reconciled takes a reason; it and Unreconcile are checked for BANK_RECONCILE in the bank's
         organization by Mantle (check#BankAccess). -->
-    <transition name="bankLineCandidates" read-only="true">
+    <transition name="bankLineCandidates" method="get" read-only="true">
         <parameter name="fitId"/><parameter name="term"/>
         <actions>
             <service-call name="mantle.account.ReconciliationServices.find#BankLineCandidates" out-map="found"
@@ -46,21 +46,21 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="reconcileLine">
+    <transition name="reconcileLine" method="post">
         <service-call name="mantle.account.ReconciliationServices.reconcile#BankLine"
                 in-map="{paymentMethodId:paymentMethodId, fitId:fitId, candidate:candidate}"/>
         <default-response url="." parameter-map="{fitId:null, candidate:null, moquiFormName:null, submitButton:null}"/>
     </transition>
     <!-- unreconcile# and noReconcile#PaymentMethodTrans check bank reconciliation in the bank account's organization
         themselves (check#BankAccess reconcile, for a person's call) -->
-    <transition name="unreconcile">
+    <transition name="unreconcile" method="post">
         <actions>
             <service-call name="mantle.account.ReconciliationServices.unreconcile#PaymentMethodTrans"
                     in-map="{paymentMethodId:paymentMethodId, fitId:fitId}"/>
         </actions>
         <default-response url="." parameter-map="{fitId:null, submitButton:null}"/>
     </transition>
-    <transition name="noReconcile">
+    <transition name="noReconcile" method="post">
         <actions>
             <if condition="!String(noReconcileReason ?? '').trim()">
                 <return error="true" message="Give the reason the line is not reconciled"/></if>
@@ -76,7 +76,7 @@ along with this software (see the LICENSE.md file). If not, see
         commit#StatementImport, each new row a line in its own transaction, one that fails named. Both need bank
         reconciliation for the bank account (check#BankAccess reconcile). The upload is the browser's; the review and the
         commit are in the terminal too. -->
-    <transition name="reviewStatementImport">
+    <transition name="reviewStatementImport" method="post">
         <service-call name="mantle.account.ReconciliationServices.review#StatementImport" out-map="reviewed"
                 in-map="{paymentMethodId:paymentMethodId, formatEnumId:formatEnumId, statementFile:statementFile,
                     statementText:(statementFile ? null : statementText || null),
@@ -90,7 +90,7 @@ along with this software (see the LICENSE.md file). If not, see
                 memoColumn:'', referenceColumn:'', dateFormat:'', hasHeader:'', delimiter:'', moquiFormName:'', submitButton:''}"/>
         <error-response url="." parameter-map="{statementText:'', statementFile:''}"/>
     </transition>
-    <transition name="commitStatementImport">
+    <transition name="commitStatementImport" method="post">
         <actions>
             <service-call name="mantle.account.ReconciliationServices.commit#StatementImport" out-map="committed"
                     in-map="{statementImportId:statementImportId}"/>

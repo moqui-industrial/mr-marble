@@ -23,14 +23,15 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="finAccountId" required="true"/>
 
-    <transition name="updateFinancialAccount"><service-call name="mantle.account.FinancialAccountServices.update#FinancialAccount"/>
+    <transition name="updateFinancialAccount" method="post"><service-call name="mantle.account.FinancialAccountServices.update#FinancialAccount"/>
         <default-response url="."/></transition>
-    <transition name="updateStatus"><service-call name="mantle.account.FinancialAccountServices.update#FinancialAccount"/>
+    <transition name="updateStatus" method="post"><service-call name="mantle.account.FinancialAccountServices.update#FinancialAccount"/>
         <default-response url="."/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
-    <transition name="FinancialAccountStatement.pdf">
+    <!-- any: the Statement PDF form posts to it and the Full history PDF link gets it; it only redirects to the PDF -->
+    <transition name="FinancialAccountStatement.pdf" method="any" read-only="true">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Accounting/FinancialAccount/FinancialAccountStatement" url-type="plain">
             <parameter name="renderMode" value="xsl-fo"/><parameter name="pageNoLimit" value="true"/>
             <parameter name="finAccountId"/><parameter name="year"/><parameter name="month"/>

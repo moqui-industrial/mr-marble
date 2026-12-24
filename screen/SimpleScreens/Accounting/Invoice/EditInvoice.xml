@@ -29,18 +29,18 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="peek"/>
     <parameter name="settlePreviewId"/>
 
-    <transition name="editPayment"><default-response url="../../Payment/EditPayment"/></transition>
-    <transition name="editTransaction"><default-response url="../../Transaction/EditTransaction"/></transition>
-    <transition name="editTimePeriod"><default-response url="../../TimePeriod/EditTimePeriod"/></transition>
+    <transition name="editPayment" method="get"><default-response url="../../Payment/EditPayment"/></transition>
+    <transition name="editTransaction" method="get"><default-response url="../../Transaction/EditTransaction"/></transition>
+    <transition name="editTimePeriod" method="get"><default-response url="../../TimePeriod/EditTimePeriod"/></transition>
 
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
-    <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
-    <transition name="editReturn"><default-response url="//${appRoot}/Return/EditReturn"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="orderDetail" method="get"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="editReturn" method="get"><default-response url="//${appRoot}/Return/EditReturn"/></transition>
 
-    <transition name="updateInvoice"><service-call name="mantle.account.InvoiceServices.update#Invoice"/>
+    <transition name="updateInvoice" method="post"><service-call name="mantle.account.InvoiceServices.update#Invoice"/>
         <default-response url="."/></transition>
-    <transition name="updateInvoiceClosed"><service-call name="mantle.account.InvoiceServices.update#InvoiceClosed"/>
+    <transition name="updateInvoiceClosed" method="post"><service-call name="mantle.account.InvoiceServices.update#InvoiceClosed"/>
         <default-response url="."/></transition>
     <!-- The invoice's status through Mantle's rules: the status bar posts the new statusId, the Cancel and Resume dialogs an
         action with its reason; each with the lastUpdatedStamp the page showed and an operation key of its render and action.
@@ -48,7 +48,7 @@ along with this software (see the LICENSE.md file). If not, see
         through approve#Payable, which clears those notices; a customer invoice is finalized through change#InvoiceState,
         approved and issued in one step when it needs approval. -->
     <!-- hemp: mr-marble:outline/InvoiceRecord#eegfb -->
-    <transition name="changeInvoiceState">
+    <transition name="changeInvoiceState" method="post">
         <actions>
             <set field="stateAction" from="action || (statusId == 'InvoiceFinalized' &amp;&amp; approvalRequired == 'true' ? 'approve' : null)"/>
             <!-- the render's key, the invoice and the action, as the finds' selections make them (Mantle takes 40 characters) -->
@@ -72,7 +72,7 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <!-- Finalize a draft and send it, or send a finalized one, in one step: Mantle's send#Invoice keeps the PDF as it was
         sent (an immutable file of the invoice) with copies of the files chosen, each at the version shown -->
-    <transition name="sendInvoice">
+    <transition name="sendInvoice" method="post">
         <actions>
             <!-- each file chosen is invoiceContentId~version -->
             <set field="attachmentTokens" from="!attachmentTokenList ? [] : typeof attachmentTokenList != 'string'
@@ -97,17 +97,17 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/>
     </transition>
-    <transition name="reverseInvoice"><service-call name="mantle.account.InvoiceServices.reverse#Invoice"
+    <transition name="reverseInvoice" method="post"><service-call name="mantle.account.InvoiceServices.reverse#Invoice"
             in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}"/>
         <default-response url="."/></transition>
 
-    <transition name="adjustInvoice"><service-call name="mantle.account.InvoiceServices.adjust#Invoice"/>
+    <transition name="adjustInvoice" method="post"><service-call name="mantle.account.InvoiceServices.adjust#Invoice"/>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/InvoiceRecord#eqvci -->
-    <transition name="postInvoice"><service-call name="mantle.ledger.InvoiceAutoPostServices.post#Invoice"/>
+    <transition name="postInvoice" method="post"><service-call name="mantle.ledger.InvoiceAutoPostServices.post#Invoice"/>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/InvoiceRecord#eqvci -->
-    <transition name="repostInvoice"><service-call name="mantle.ledger.InvoiceAutoPostServices.repost#Invoice"/>
+    <transition name="repostInvoice" method="post"><service-call name="mantle.ledger.InvoiceAutoPostServices.repost#Invoice"/>
         <default-response url="."/></transition>
     <!-- NOTE: needs a more generic interface to avoid dependency on mantle-edi and to support other SystemRemotes:
     <transition name="produceEdiInvoice"><service-call name="mantle.edi.account.X12InvoiceServices.produce#Invoice"/><default-response url="."/></transition> -->
@@ -134,7 +134,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a credit for an issued invoice, linked to it and capped at its total (create#InvoiceCreditMemo linkToOriginal: the side's
         edit permission in the organization, a draft on the original's side, an operation key of the render); the new credit
         opens -->
-    <transition name="createCreditMemo"><actions>
+    <transition name="createCreditMemo" method="post"><actions>
         <service-call name="mantle.account.InvoiceServices.create#InvoiceCreditMemo" out-map="credited"
                 in-map="{originalInvoiceId:originalInvoiceId, organizationPartyId:organizationPartyId, linkToOriginal:true,
                     allocateToLines:(allocateToLines == 'Y'), invoiceDate:(invoiceDate || null), amount:amount, description:description,
@@ -143,7 +143,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."><parameter name="invoiceId" from="originalInvoiceId"/></error-response></transition>
     <!-- a linked credit applied to the invoice it credits (apply#InvoiceCredit: both issued, the same parties and currency, the
         amount within both balances, the period open, the side's edit permission; an operation key of the render) -->
-    <transition name="applyCredit"><parameter name="amount"/><parameter name="changeReason"/><parameter name="operationKey"/><actions>
+    <transition name="applyCredit" method="post"><parameter name="amount"/><parameter name="changeReason"/><parameter name="operationKey"/><actions>
         <service-call name="mantle.account.InvoiceServices.apply#InvoiceCredit" out-map="creditApplied"
                 in-map="{invoiceId:invoiceId, toInvoiceId:toInvoiceId, organizationPartyId:organizationPartyId,
                     amount:(amount || null), operationKey:operationKey, changeReason:(changeReason || null)}"/>
@@ -153,42 +153,42 @@ along with this software (see the LICENSE.md file). If not, see
         comment (release#InvoiceHold, INVOICE_HOLD_RELEASE; the payments left unapplied while held apply once the last is
         released); the reason is the confirmation -->
     <!-- hemp: mr-marble:outline/InvoiceRecord#ec32h -->
-    <transition name="holdInvoice"><parameter name="holdReasonEnumId"/><parameter name="holdComment"/><parameter name="reviewDate"/>
+    <transition name="holdInvoice" method="post"><parameter name="holdReasonEnumId"/><parameter name="holdComment"/><parameter name="reviewDate"/>
         <service-call name="mantle.account.InvoiceServices.hold#Invoice"
                 in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, holdReasonEnumId:holdReasonEnumId,
                     holdComment:holdComment, reviewDate:(reviewDate || null)}"/>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/InvoiceRecord#ec32h -->
-    <transition name="releaseInvoiceHold"><parameter name="invoiceHoldId"/><parameter name="releaseComment"/>
+    <transition name="releaseInvoiceHold" method="post"><parameter name="invoiceHoldId"/><parameter name="releaseComment"/>
         <service-call name="mantle.account.InvoiceServices.release#InvoiceHold"
                 in-map="{invoiceHoldId:invoiceHoldId, organizationPartyId:organizationPartyId, releaseComment:releaseComment}"/>
         <default-response url="."/></transition>
     <!-- a hold the user may not release (placed by themselves, or no INVOICE_HOLD_RELEASE): its release asked for with a note
         (request#HoldRelease: recorded on the hold, and the organization's releasers notified) -->
     <!-- hemp: mr-marble:outline/InvoiceRecord#ec32h -->
-    <transition name="requestHoldRelease"><parameter name="invoiceHoldId"/><parameter name="releaseRequestNote"/>
+    <transition name="requestHoldRelease" method="post"><parameter name="invoiceHoldId"/><parameter name="releaseRequestNote"/>
         <service-call name="mantle.account.InvoiceServices.request#HoldRelease"
                 in-map="{invoiceHoldId:invoiceHoldId, organizationPartyId:organizationPartyId, releaseRequestNote:releaseRequestNote}"/>
         <default-response url="."/></transition>
 
-    <transition name="recordPayment"><service-call name="mantle.account.PaymentServices.create#InvoicePayment"/>
+    <transition name="recordPayment" method="post"><service-call name="mantle.account.PaymentServices.create#InvoicePayment"/>
         <default-response url="."/></transition>
-    <transition name="sendPromisedPayment"><service-call name="mantle.account.PaymentServices.send#PromisedPayment"/>
+    <transition name="sendPromisedPayment" method="post"><service-call name="mantle.account.PaymentServices.send#PromisedPayment"/>
         <default-response url="."/></transition>
-    <transition name="applyInvoicePayment"><service-call name="mantle.account.PaymentServices.apply#InvoicePayment"/>
+    <transition name="applyInvoicePayment" method="post"><service-call name="mantle.account.PaymentServices.apply#InvoicePayment"/>
         <default-response url="."/></transition>
-    <transition name="applyInvoiceToInvoice"><service-call name="mantle.account.PaymentServices.apply#InvoiceToInvoice"/>
+    <transition name="applyInvoiceToInvoice" method="post"><service-call name="mantle.account.PaymentServices.apply#InvoiceToInvoice"/>
         <default-response url="."/></transition>
-    <transition name="unapplyPaymentApplication"><service-call name="mantle.account.PaymentServices.unapply#PaymentApplication"/>
+    <transition name="unapplyPaymentApplication" method="post"><service-call name="mantle.account.PaymentServices.unapply#PaymentApplication"/>
         <default-response url="."/></transition>
 
-    <transition name="sendCustomerPastDueEmail"><service-call name="mantle.account.InvoiceServices.send#CustomerPastDueEmail"
+    <transition name="sendCustomerPastDueEmail" method="post"><service-call name="mantle.account.InvoiceServices.send#CustomerPastDueEmail"
             in-map="{fromPartyId:fromPartyId, toPartyId:toPartyId, toAddresses:toAddresses || null, toAddressList:toAddressList || null,
                 daysPastDue:daysPastDue || null, daysPastInvoice:daysPastInvoice || null, daysLastEmail:daysLastEmail || null}"/>
         <default-response url="."/></transition>
     <!-- sends again only a message of this invoice, as its list finds them, never any message by its id
         (plans/archive/Security-Review-Medium.md SEC-MAIL-64) -->
-    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><parameter name="invoiceId" required="true"/><actions>
+    <transition name="sendEmailMessage" method="post"><parameter name="emailMessageId"/><parameter name="invoiceId" required="true"/><actions>
         <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
         <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('invoice', invoiceId)</script>
         <set field="recordEmailMessage" from="null"/>
@@ -200,11 +200,11 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="org.moqui.mail.EmailServices.send#EmailMessage" in-map="{emailMessageId:emailMessageId}"/>
     </actions><default-response url="."/></transition>
 
-    <transition name="createContent"><service-call name="mantle.account.InvoiceServices.create#InvoiceContent"/>
+    <transition name="createContent" method="post"><service-call name="mantle.account.InvoiceServices.create#InvoiceContent"/>
         <default-response url="."/></transition>
-    <transition name="updateContent"><service-call name="mantle.account.InvoiceServices.update#InvoiceContent"/>
+    <transition name="updateContent" method="post"><service-call name="mantle.account.InvoiceServices.update#InvoiceContent"/>
         <default-response url="."/></transition>
-    <transition name="downloadContent" read-only="true">
+    <transition name="downloadContent" method="get" read-only="true">
         <parameter name="invoiceId" required="true"/><parameter name="invoiceContentId" required="true"/>
         <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
         <actions><script><![CDATA[
@@ -225,7 +225,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- One message of this invoice's, as its list finds them, never any message by its id (any message's body, a
         password reset's included, was readable). Its HTML is mail, not cleaned, so it is sent sandboxed: no script, no
         origin of the application's (plans/archive/Security-Review.md SEC-MAIL-63, as Party > Emails). -->
-    <transition name="EmailMessage" read-only="true"><parameter name="emailMessageId"/><parameter name="invoiceId" required="true"/><actions>
+    <transition name="EmailMessage" method="get" read-only="true"><parameter name="emailMessageId"/><parameter name="invoiceId" required="true"/><actions>
         <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
         <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('invoice', invoiceId)</script>
         <set field="recordEmailMessage" from="null"/>
@@ -243,7 +243,7 @@ along with this software (see the LICENSE.md file). If not, see
             ec.web.sendTextResponse(emailMessage.body, "text/html", null)
         </script>
     </actions><default-response type="none"/></transition>
-    <transition name="Invoice.pdf">
+    <transition name="Invoice.pdf" method="get">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Accounting/Invoice/PrintInvoice" url-type="plain">
             <parameter name="invoiceId"/><parameter name="original"/><parameter name="filename" value="Invoice${original == 'true' ? 'Original' : 'Current'}-${invoiceId}.pdf"/></default-response>
     </transition>

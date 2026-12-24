@@ -16,12 +16,12 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Payment Gateways" default-menu-include="false">
 
-    <transition name="editPaymentGateway">
+    <transition name="editPaymentGateway" method="get">
         <default-response url="../EditPaymentGateway"/>
     </transition>
     <!-- a gateway is started and changed as a connection (store#Connection, ADMIN_CONNECTION_MANAGE): its services are its type's,
         and its address, credentials and test are Connections' -->
-    <transition name="createPaymentGateway"><parameter name="paymentGatewayConfigId"/><parameter name="paymentGatewayTypeEnumId"/><parameter name="description"/>
+    <transition name="createPaymentGateway" method="post"><parameter name="paymentGatewayConfigId"/><parameter name="paymentGatewayTypeEnumId"/><parameter name="description"/>
         <actions>
             <service-call name="org.moqui.admin.ConfigurationServices.store#Connection" out-map="stored"
                     in-map="{adapterKey:'paymentGateway', values:{connectionId:(paymentGatewayConfigId || ''), description:description,
