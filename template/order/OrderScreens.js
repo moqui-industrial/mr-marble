@@ -65,7 +65,9 @@ function band(orderHeader, firstPartInfo, statusText) {
 // neither, either (OrderBatch.js requireEdit); the approval is Mantle's own answer for the part (PurchaseOrders.js mayApprovePart:
 // its side and its organization's approval setting, SALES_ORDER_APPROVE in a sales scope that covers the seller, ORDER_APPROVE on
 // a purchase part while its buyer's gate is off, as approve#Order takes them). {edit, approve, act: edit or approve, invoice:
-// whether Invoice is offered, accounting's edit permission of the side (create#EntireOrderPartInvoice)}.
+// whether Invoice is offered, accounting's edit permission of the side and for a sale what Mantle invoices of it (Payables.js
+// saleInvoiceRefusal: create#EntireOrderPartInvoice)}.
+const payables = () => ec.resource.script("component://mr-mantle/service/mantle/account/Payables.js")
 const purchaseOrders = () => ec.resource.script("component://mr-mantle/service/mantle/order/PurchaseOrders.js")
 const EDIT_PERMISSIONS = {
     sales: ["SALES_ORDER_EDIT"],
@@ -79,7 +81,10 @@ function partAccess(part) {
     const side = vendorInternal && !customerInternal ? "sales" : customerInternal && !vendorInternal ? "purchase" : "other"
     const edit = holdsAny(EDIT_PERMISSIONS[side])
     const approve = !!part && !!purchaseOrders().mayApprovePart(part)
-    const invoice = ec.user.hasPermission(side === "purchase" ? "PAYABLE_EDIT" : "RECEIVABLE_EDIT")
+    const invoice =
+        side === "purchase"
+            ? ec.user.hasPermission("PAYABLE_EDIT")
+            : ec.user.hasPermission("RECEIVABLE_EDIT") && !(part && payables().saleInvoiceRefusal(part))
     return {side, edit, approve, act: edit || approve, invoice}
 }
 // The order's: what the user may do on every part, and each part's own by its seq id. An order with no part yet is edited (Add

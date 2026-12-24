@@ -209,6 +209,48 @@ feature("a queue's count as the user leaves another organization's order out", {
 })
 
 feature(
+    "Invoice is offered of a placed sale while its seller's approval setting is off, then of an approved one, of a cancelled one never",
+    {
+        when() {
+            const order = sys(() => ec.entity.find("mantle.order.OrderPart").condition("orderId", ORDERS[0]).list()[0].getMap())
+            const offered = () =>
+                sys(() =>
+                    ["OrderPlaced", "OrderApproved", "OrderCancelled"].map(
+                        statusId =>
+                            ec.resource
+                                .script("component://mr-marble/template/order/OrderScreens.js")
+                                .partAccess({...order, statusId}).invoice
+                    )
+                )
+            const off = offered()
+            const policy = {
+                salesPolicyId: "SPEC_LIST_POLICY",
+                organizationPartyId: order.vendorPartyId,
+                fromDate: "2000-01-01 00:00:00"
+            }
+            sys(() =>
+                ec.service
+                    .sync()
+                    .name("create#mantle.sales.policy.SalesPolicy")
+                    .parameters({...policy, orderApprovalRequired: "Y"})
+                    .call()
+            )
+            try {
+                return {off, on: offered()}
+            } finally {
+                sys(() =>
+                    ec.entity.find("mantle.sales.policy.SalesPolicy").condition("salesPolicyId", policy.salesPolicyId).deleteAll()
+                )
+            }
+        },
+        then({off, on}) {
+            off == [true, true, false]
+            on == [false, true, false]
+        }
+    }
+)
+
+feature(
     "each side is offered no change of the other's orders; ORDER_APPROVE approves a purchase order with the gate off; Sell finds sales orders",
     {
         when() {
