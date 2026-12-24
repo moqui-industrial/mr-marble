@@ -232,6 +232,9 @@ along with this software (see the LICENSE.md file). If not, see
                 ? l10n.localize('The gateway gave back more than is left of this payment')
                 : l10n.localize('The gateway approved this payment after it was recorded as not done')) +
                 ': ' + l10n.formatCurrency(late.amount, late.amountUomId || payment.amountUomId) + ' ' + (late.referenceNum ?? ''))
+            const voidedThere = paymentAccess?.gatewayActions?.voidedThere
+            if (voidedThere) gatewayNotes.push(l10n.localize('The gateway voided this payment and no refund here says so') +
+                ': ' + l10n.formatCurrency(voidedThere.amount, voidedThere.amountUomId) + ' ' + (voidedThere.referenceNum ?? ''))
             if (gatewayOpen) gatewayNotes.unshift(gatewayOpen.held
                 ? l10n.localize('The gateway has not decided the last operation of this payment yet.')
                 : gatewayOpen.authorized
