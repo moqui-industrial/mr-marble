@@ -317,6 +317,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <field-map field-name="partyId" from="commEventDetail.fromPartyId"/>
                         </entity-find-one>
                         <set field="childCeList" from="ec.resource.script('component://mr-marble/template/party/RequestThread.js').list(requestId, commEventDetail.communicationEventId)"/>
+                        <set field="answered" from="childCeList.length > 0 || ec.resource.script('component://mr-marble/template/party/RequestThread.js').answered(commEventDetail.communicationEventId)"/>
                     </actions><widgets>
                         <container style="task-comment">
                             <label text="${commEventDetail.subject}" type="strong" condition="commEventDetail.subject"/>
@@ -326,13 +327,13 @@ along with this software (see the LICENSE.md file). If not, see
                                 <parameter name="requestId" from="requestId"/>
                                 <parameter name="parentCommEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
                             <!-- a comment is changed by its author (update#RequestComment), deleted by its author or a holder of
-                                RECORD_NOTE_ADMIN (check#RequestComment) -->
+                                RECORD_NOTE_ADMIN (check#RequestComment) while it has no replies -->
                             <dynamic-dialog id="EditCommentContainer${uniqueExtension}" button-text="Edit" transition="RequestCommentUpdate"
                                     condition="commEventDetail.fromPartyId == ec.user.userAccount.partyId">
                                 <parameter name="requestId" from="requestId"/>
                                 <parameter name="communicationEventId" from="commEventDetail.communicationEventId"/></dynamic-dialog>
                             <link text="Delete" url="deleteComment" parameter-map="{requestId:requestId, communicationEventId:commEventDetail.communicationEventId}"
-                                    condition="commEventDetail.fromPartyId == ec.user.userAccount.partyId || ec.user.hasPermission('RECORD_NOTE_ADMIN')"
+                                    condition="(commEventDetail.fromPartyId == ec.user.userAccount.partyId || ec.user.hasPermission('RECORD_NOTE_ADMIN')) &amp;&amp; !answered"
                                     confirmation="Delete comment ${commEventDetail.subject}?"/>
 
                             <label text="${commentBodyHtml}" type="div" encode="false" condition="commentBodyHtml != null"/>
