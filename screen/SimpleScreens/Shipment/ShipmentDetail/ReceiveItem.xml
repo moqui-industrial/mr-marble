@@ -103,8 +103,10 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- populate quantityAccepted from item quantity minus AssetReceipt quantityAccepted + quantityRejected -->
         <set field="quantityAccepted" from="shipmentItem.quantity"/>
-        <entity-find entity-name="mantle.product.receipt.AssetReceipt" list="assetReceiptList">
-            <econdition field-name="shipmentId"/><econdition field-name="productId"/></entity-find>
+        <!-- the shipment is found by now; what was received of it may be another company's of ours -->
+        <entity-find entity-name="mantle.product.receipt.AssetReceipt" list="assetReceiptList" disable-authz="true">
+            <econdition field-name="shipmentId"/><econdition field-name="productId"/>
+            <select-field field-name="quantityAccepted,quantityRejected"/></entity-find>
         <iterate list="assetReceiptList" entry="assetReceipt">
             <set field="quantityAccepted" from="toDecimal(quantityAccepted ?? 0).subtract(assetReceipt.quantityAccepted ?? 0).subtract(assetReceipt.quantityRejected ?? 0)"/>
         </iterate>
