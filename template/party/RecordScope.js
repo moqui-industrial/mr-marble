@@ -61,6 +61,51 @@ const requestHidden = requestId => !!requestId &&
 const taskHidden = workEffortId => hidden("MantleTask", workEffortId)
 const partyHidden = partyId => hidden("MantleParty", partyId)
 
+// The record pages: below each area's screen (its name in the path) a page shows and changes the one record its parameter names,
+// except on the screens listed, where the parameter is a find field or names nothing. A page alone lists none.
+const recordPages = {
+    FinancialAccount: ["mantle.account.financial.FinancialAccount", "finAccountId", "Financial account", ["FindFinancialAccount"]],
+    Invoice: ["mantle.account.invoice.Invoice", "invoiceId", "Invoice",
+        ["FindInvoice", "Aging", "ReceiptsToBill", "ReceivableStatement", "Statements"]],
+    Payment: ["mantle.account.payment.Payment", "paymentId", "Payment", ["FindPayment", "BankFiles", "BankLines", "BulkPaymentCheck"]],
+    Transaction: ["mantle.ledger.transaction.AcctgTrans", "acctgTransId", "Transaction", ["FindTransaction", "FindTransactionEntry"]],
+    Budget: ["mantle.other.budget.Budget", "budgetId", "Budget", ["FindBudget"]],
+    TimePeriod: ["mantle.party.time.TimePeriod", "timePeriodId", "Time period", ["FindTimePeriod"]],
+    AssetPool: ["mantle.product.asset.AssetPool", "assetPoolId", "Asset pool", ["FindAssetPool"]],
+    Container: ["mantle.product.asset.Container", "containerId", "Container", ["FindContainer"]],
+    PhysicalInventory: ["mantle.product.asset.PhysicalInventory", "physicalInventoryId", "Count", ["FindPhysicalInventory"]],
+    Product: ["mantle.product.Product", "productId", "Product", ["FindProduct"]],
+    Category: ["mantle.product.category.ProductCategory", "productCategoryId", "Category", ["FindCategory", "CategoryTree"]],
+    Feature: ["mantle.product.feature.ProductFeature", "productFeatureId", "Feature", ["FindFeature"]],
+    FeatureGroup: ["mantle.product.feature.ProductFeatureGroup", "productFeatureGroupId", "Feature group", ["FindFeatureGroup"]],
+    ProductStore: ["mantle.product.store.ProductStore", "productStoreId", "Store", ["FindProductStore"]],
+    Customer: ["mantle.party.Party", "partyId", "Customer", ["FindCustomer", "CustomerData"]],
+    Supplier: ["mantle.party.Party", "partyId", "Supplier", ["FindSupplier"]],
+    Party: ["mantle.party.Party", "partyId", "Party", ["FindParty"]],
+    FinancialInfo: ["mantle.party.Party", "partyId", "Party", []],
+    EditAgreement: ["mantle.party.agreement.Agreement", "agreementId", "Agreement", []],
+    Order: ["mantle.order.OrderHeader", "orderId", "Order",
+        ["FindOrder", "ApprovalRules", "OrderIssuedInvoiced", "SalesAnalysis", "SalesSummary"]],
+    Return: ["mantle.order.return.ReturnHeader", "returnId", "Return", ["FindReturn", "NewReturn"]],
+    Shipment: ["mantle.shipment.Shipment", "shipmentId", "Shipment",
+        ["FindShipment", "PackageTracking", "PurchasesToReceive", "ReceivePurchase"]],
+    Shipping: ["mantle.shipment.Shipment", "shipmentId", "Shipment", ["dashboard", "Picklist", "PickLocationMoves"]],
+    ReceivePurchase: ["mantle.order.OrderHeader", "orderId", "Order", []]
+}
+/* The area's or page's always-actions ask this, so for every page, tab, dialog and transition below it: a record the user does not
+ * find (the app's entity filters: one of another organization's) is not found, whatever of it a part would read by its id. The
+ * page opened is the first name below the area: a name further on, after a transition, is the request's own text. */
+function requireRecord(area, sri) {
+    const [entity, field, title, others] = recordPages[area]
+    const pathNames = Array.from(sri.getScreenUrlInfo().fullPathNameList || []).map(String)
+    const opened = pathNames[pathNames.indexOf(area) + 1]
+    if (others.length && (!opened || others.includes(opened))) return
+    // a form of many rows sends the record in its first
+    const id = ec.context.get(field) || ec.context.get(field + "_0")
+    if (id && !ec.entity.find(entity).condition(field, id).useCache(false).one())
+        throw Object.assign(new Error(title + " not found"), {moquiErrorKind: "NotFound"})
+}
+
 // My Account's grants have no organization filter, as a customer reads their own requests and orders there; so its look-ups of
 // parties and facilities ask here for the user's own organizations. Null elsewhere (the area's filters say) and for one of
 // every organization.
@@ -70,4 +115,4 @@ function myAccountOrganizations() {
     const access = ec.resource.script("component://mr-mantle/service/mantle/Access.js")
     return access.systemAdmin() ? null : Array.from(access.organizations().filterOrgIds || [])
 }
-;({requestHidden, taskHidden, hiddenTasks, partyHidden, myAccountOrganizations})
+;({requestHidden, taskHidden, hiddenTasks, partyHidden, recordPages, requireRecord, myAccountOrganizations})

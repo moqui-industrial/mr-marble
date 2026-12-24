@@ -58,9 +58,15 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <set field="outList" from="[]"/>
 
-            <!-- the projects the user sees (get#VisibleProjectInfo) -->
-            <service-call name="mantle.work.ProjectServices.get#VisibleProjectInfo" out-map="projectInfo"/>
-            <set field="visibleIds" from="projectInfo.allProjects ? null : ['_NA_'].concat(Array.from(projectInfo.visibleProjectIds || []))"/>
+            <!-- a task's Project: the open projects the user may put a task in (WorkScreens.js taskProjectIds), and by its id any they
+                see, so that the project the task is in keeps its name -->
+            <script>
+                const work = ec.resource.script('component://mr-marble/template/work/WorkScreens.js')
+                const vis = work.visible()
+                visibleIds = vis.ids
+                const taskIds = work.taskProjectIds(vis)
+                taskProjectIds = taskIds == null ? null : ['_NA_'].concat(taskIds)
+            </script>
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="workEffort">
                 <field-map field-name="workEffortId" from="term"/></entity-find-one>
             <if condition="workEffort != null &amp;&amp; (!visibleIds || visibleIds.includes(workEffort.workEffortId))">
@@ -69,8 +75,9 @@ along with this software (see the LICENSE.md file). If not, see
 
             <entity-find entity-name="mantle.work.effort.WorkEffortAndParty" list="projectList" limit="50">
                 <econdition field-name="workEffortTypeEnumId" value="WetProject"/>
-                <econdition field-name="workEffortId" operator="in" from="visibleIds" ignore="!visibleIds"/>
+                <econdition field-name="workEffortId" operator="in" from="taskProjectIds" ignore="!taskProjectIds"/>
                 <econdition field-name="statusId" operator="in" ignore-if-empty="true"/>
+                <econdition field-name="statusId" operator="not-equals" value="WeClosed"/>
                 <econditions combine="or">
                     <econdition field-name="workEffortId" operator="like" value="%${term}%" ignore-case="true" ignore-if-empty="true"/>
                     <econdition field-name="workEffortName" operator="like" value="%${term}%" ignore-case="true" ignore-if-empty="true"/>

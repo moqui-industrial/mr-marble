@@ -20,8 +20,12 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="orderItemSeqId" required="true"/>
     <parameter name="pageIndex"/>
 
-    <transition name="addOrderItemToReturn"><service-call name="mantle.order.ReturnServices.add#OrderItemToReturn"/>
-        <default-response url=".."/></transition>
+    <!-- the service is chosen on the server, as Add From Orders chooses it (ReturnRecord.js addLineCall) -->
+    <transition name="addOrderItemToReturn"><actions>
+        <set field="addCall" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js').addLineCall(context)"/>
+        <if condition="addCall.refused"><return error="true" message="${addCall.refused}"/></if>
+        <service-call name="${addCall.service}" in-map="addCall.parameters"/>
+    </actions><default-response url=".."/></transition>
 
     <actions>
         <entity-find-one entity-name="mantle.order.OrderItem" value-field="orderItem"/>
@@ -29,6 +33,9 @@ along with this software (see the LICENSE.md file). If not, see
                 in-map="{orderId:orderId, orderItemSeqId:orderItem.orderItemSeqId}"/>
         <service-call name="mantle.order.ReturnServices.find#OrderOpenReturns" out-map="openReturnsOut"
                 in-map="{orderId:orderId, orderPartSeqId:orderItem.orderPartSeqId}"/>
+        <!-- a customer return's lines take their stock status at receipt and their response time at authorization -->
+        <set field="policyLines" from="ec.resource.script('component://mr-marble/template/order/ReturnRecord.js')
+                .policyLines(Array.from(openReturnsOut.openReturnList ?? [])[0])"/>
     </actions>
     <widgets>
         <!-- hemp: mr-marble:outline/OrderLines#ebof4 -->
@@ -70,7 +77,7 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="returnQuantity" from="returnableOut.returnableQuantity"><conditional-field condition="returnableOut.isProductItemType">
                 <text-line size="6"/></conditional-field></field>
-            <field name="inventoryStatusId"><conditional-field title="Inventory Status" condition="returnableOut.isProductItemType">
+            <field name="inventoryStatusId"><conditional-field title="Inventory Status" condition="returnableOut.isProductItemType &amp;&amp; !policyLines">
                 <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
                     <set field="statusTypeId" value="Asset"/><set field="noCurrentSelectedKey" value="AstReturned"/></widget-template-include>
             </conditional-field></field>
@@ -85,8 +92,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
                     <set field="enumTypeId" value="ReturnResponse"/><set field="style" value=" "/></widget-template-include>
             </default-field></field>
-            <field name="responseImmediate"><default-field title="Immediate?">
-                <drop-down><option key="N" text="N - On Received"/><option key="Y" text="Y - On Approved"/></drop-down></default-field></field>
+            <field name="responseImmediate"><conditional-field title="Immediate?" condition="!policyLines">
+                <drop-down><option key="N" text="N - On Received"/><option key="Y" text="Y - On Approved"/></drop-down></conditional-field></field>
 
             <field name="submitButton"><default-field title="Add to Return"><submit/></default-field></field>
 

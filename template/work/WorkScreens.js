@@ -38,6 +38,17 @@ function projectList(vis) {
     return Array.from(find.list()).map(row => row.getMap())
 }
 
+// The projects the user may put a task in, a new one or one moved there (get#ProjectAccess canUpdate): the visible ones for a
+// holder of PROJECT_MANAGE, else those the user is on; none for a client contact. Ids (null for every project), and as a
+// drop-down's list, without the closed ones, which take no work.
+function taskProjectIds(vis) {
+    const seen = vis || visible()
+    if (seen.info.isClient) return []
+    if (seen.all || ec.user.hasPermission("PROJECT_MANAGE")) return seen.ids
+    return Array.from(new Set(seen.managed.concat(Array.from(seen.info.memberProjectIds || []).map(String))))
+}
+const taskProjectList = vis => projectList({ids: taskProjectIds(vis)}).filter(project => project.statusId !== "WeClosed")
+
 // The projects whose people the user may change (get#ProjectAccess canManage): every one for ADMIN, the visible ones for a
 // holder of PROJECT_MANAGE, else those the user manages
 function managedProjectList(vis) {
@@ -209,6 +220,8 @@ function commentMay(commEvent, replies) {
 ;({
     visible,
     projectList,
+    taskProjectIds,
+    taskProjectList,
     managedProjectList,
     projectCondition,
     taskCondition,
