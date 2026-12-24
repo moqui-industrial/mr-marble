@@ -142,22 +142,26 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
             logout()
             login("john.doe")
         }
-        sys(() => administers.forEach(row => row.delete()))
-        signInAgain()
-        // the record's html render while held: band, keys, the open hold, the lines' price source, the entry row (not while placed)
-        const render = ec.screen
-            .makeTest()
-            .rootScreen(webroot)
-            .renderMode("html")
-            .render("apps/marble/Order/OrderDetail", {orderId: ORDER}, null)
-        const page = {
-            status: render.status,
-            errors: Array.from(render.errorMessages || []).join(" | "),
-            output: String(render.output || "")
+        let page
+        try {
+            sys(() => administers.forEach(row => row.delete()))
+            signInAgain()
+            // the record's html render while held: band, keys, the open hold, the lines' price source, the entry row (not while placed)
+            const render = ec.screen
+                .makeTest()
+                .rootScreen(webroot)
+                .renderMode("html")
+                .render("apps/marble/Order/OrderDetail", {orderId: ORDER}, null)
+            page = {
+                status: render.status,
+                errors: Array.from(render.errorMessages || []).join(" | "),
+                output: String(render.output || "")
+            }
+        } finally {
+            ec.message.clearAll()
+            sys(() => administers.forEach(row => ec.entity.makeValue("moqui.security.UserGroupPermission").setAll(row.getMap()).createOrUpdate()))
+            signInAgain()
         }
-        ec.message.clearAll()
-        sys(() => administers.forEach(row => ec.entity.makeValue("moqui.security.UserGroupPermission").setAll(row.getMap()).create()))
-        signInAgain()
         // the communicationEventId input of the Delete Note link's form
         const deleteForm = (/<form\b[^>]*action="[^"]*\/deleteNote"[^>]*>([\s\S]*?)<\/form>/.exec(page.output) || [])[1] || ""
         const noteInput = (/<input\b[^>]*name="communicationEventId"[^>]*>/.exec(deleteForm) || [])[0] || ""
