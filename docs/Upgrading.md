@@ -64,6 +64,16 @@ Round 2 moved the last direct writes of the ledger, parties, catalog, work and s
   for a supplier's or vendor's, `SHIPPING_CARRIER_EDIT` for a carrier, `CONTACT_ADMIN` for a directory's contact roles;
   the Org* roles, an internal organization's roles and any other role only by `ADMIN`. A party's setting is removed with
   `CONTACT_ADMIN`.
+- A party's name and details, its kind and its contact information are changed by who may change the party: a holder of the
+  permission of one of its roles, as above, for a party one of their organizations owns, and `CONTACT_ADMIN` for a shared one
+  (owned by none). The name and details, not the rest, of a shared customer or supplier are also corrected by Sell
+  (`SALES_ACCOUNT_EDIT`) and Buy (`SUPPLIER_PROFILE_EDIT`), as the owner decided in December 2026: only while it has no user
+  account, works for none of the organizations and has no role but a customer's or a supplier's, each one the user's
+  permission edits. Every organization that trades with the party reads the corrected name; the change is in its audit log.
+- A purchase agreement made or changed on a party's Agreements page goes through `store#PurchaseAgreement` and
+  `store#AgreementItem`: a new one is a draft with a supplier the organization may buy from, and a change of its dates, terms or
+  items counts its revision, so an approved one takes releases again once the change is approved. A term or an item it was
+  approved with is ended, not deleted. An agreement of another type is made only for an organization the user works for.
 - Catalog categories, features and feature groups need `PRODUCT_CATALOG_EDIT`, and a shared one (owned by none)
   `PRODUCT_CATALOG_ADMIN`.
 - Posting a transaction from Find Transaction needs `ACCOUNTING_GL_POST` in its organization; a financial account's
@@ -259,3 +269,27 @@ Mantle's older order, shipment, invoice and payment services ask the caller's pe
   Full groups have, and Make the last.
 - Payment and Shipping Gateway pages start and name a gateway with `ADMIN_CONNECTION_MANAGE`, which no Marble group has; `ADMIN`
   does. Everyone else reads them.
+
+## Changing one's own password (Dec 23, 2026)
+
+Nothing to load. My Account's Change Password offers, ticked, to end the person's login keys, app passwords, connected AI
+clients and mesh radios too: whoever wants to keep them unticks it. SSH keys and desk phones stay either way.
+
+## A task's project is one the user works on (Dec 23, 2026)
+
+The project lists of a new task, of Edit Task and of Find Task's Move to Project name the open projects the user is on the
+team of or manages, as Mantle now asks when a task moves (mr-mantle `docs/Upgrading.md`). Someone who moves tasks between
+projects joins both teams.
+
+## A record page opens only for a record its user finds (Dec 23, 2026)
+
+A page of one record (an invoice, a payment, a financial account, an order, a product and so on), with its tabs, dialogs and
+transitions, now answers "not found" as a whole when the user's organization filters leave the record out. Before, some of
+these pages left out the record's header and still listed parts of it, such as a financial account's transactions. The areas
+and their find screens are in `template/party/RecordScope.js` (`recordPages`): a component that adds a page below one of these
+areas whose parameter is only a find field adds its name there. Nobody loses a page of a record they can find.
+
+## A project's managers label its tasks as its owner does (Dec 23, 2026)
+
+Task Summary's Labels offers one who manages the task's project the labels of the project's owner, and makes a new one for
+that owner, whichever organization it is (mr-mantle `docs/Upgrading.md`). For anyone else it is as before.

@@ -13,6 +13,35 @@ function customerReturn(header) {
 function policyLines(header) {
     return customerReturn(header) && ["ReturnCreated", "ReturnRequested"].includes(header.statusId)
 }
+// The service that adds an order line to a return (Add From Orders, Order Detail's Return dialog), chosen on the server whatever
+// the form posts: a customer return takes lines only while it is open, a product line through save#ReturnItem (its lock and
+// ceiling) and only a charge line through add#OrderItemToReturn, as any line of a supplier return.
+function addLineCall(p) {
+    const {returnId, orderId, orderItemSeqId} = p
+    const header = returnId ? ec.entity.find("mantle.order.return.ReturnHeader").condition({returnId}).one() : null
+    if (!header) return {refused: "Return " + (returnId || "") + " not found"}
+    if (customerReturn(header) && !policyLines(header))
+        return {refused: "RETURN_NOT_OPEN: Return " + returnId + " is authorized; its lines no longer change"}
+    const item = ec.entity
+        .find("mantle.order.OrderItem")
+        .condition({orderId: orderId || "", orderItemSeqId: orderItemSeqId || ""})
+        .one()
+    const isProduct =
+        !!item &&
+        !!ec.entity
+            .find("moqui.basic.EnumGroupMember")
+            .condition({enumGroupEnumId: "EngItemsProduct", enumId: item.itemTypeEnumId || "_NA_"})
+            .useCache(true)
+            .one()
+    const {returnQuantity, returnReasonEnumId, returnResponseEnumId} = p
+    const line = {returnId, orderId, orderItemSeqId, returnQuantity, returnReasonEnumId, returnResponseEnumId}
+    if (isProduct && policyLines(header)) return {service: "mantle.order.ReturnPolicyServices.save#ReturnItem", parameters: line}
+    const {inventoryStatusId, returnPrice, responseAmount, responseImmediate} = p
+    return {
+        service: "mantle.order.ReturnServices.add#OrderItemToReturn",
+        parameters: {...line, inventoryStatusId, returnPrice, responseAmount, responseImmediate}
+    }
+}
 // Whether the user acts for the return's side, which its actions and lines are for (Edit Return's sideActor; Mantle's
 // ReturnHeaders.js requirePersonWrite and the policy services check again): a customer return's RETURN_AUTHORIZE or
 // SUPPORT_CASE_EDIT, any other's SUPPLIER_RETURN_AUTHORIZE. Money and Buy open customer returns, Sell supplier returns.
@@ -80,4 +109,4 @@ function senderOptions() {
     }
 }
 
-;({customerReturn, policyLines, sideActor, anySide, operationKey, selectionCall, recipientOptions, senderOptions})
+;({customerReturn, policyLines, addLineCall, sideActor, anySide, operationKey, selectionCall, recipientOptions, senderOptions})

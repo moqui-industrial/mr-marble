@@ -38,6 +38,17 @@ function projectList(vis) {
     return Array.from(find.list()).map(row => row.getMap())
 }
 
+// The projects the user may put a task in, a new one or one moved there (get#ProjectAccess canUpdate): the visible ones for a
+// holder of PROJECT_MANAGE, else those the user is on; none for a client contact. Ids (null for every project), and as a
+// drop-down's list, without the closed ones, which take no work.
+function taskProjectIds(vis) {
+    const seen = vis || visible()
+    if (seen.info.isClient) return []
+    if (seen.all || ec.user.hasPermission("PROJECT_MANAGE")) return seen.ids
+    return Array.from(new Set(seen.managed.concat(Array.from(seen.info.memberProjectIds || []).map(String))))
+}
+const taskProjectList = vis => projectList({ids: taskProjectIds(vis)}).filter(project => project.statusId !== "WeClosed")
+
 // The projects whose people the user may change (get#ProjectAccess canManage): every one for ADMIN, the visible ones for a
 // holder of PROJECT_MANAGE, else those the user manages
 function managedProjectList(vis) {
@@ -198,10 +209,19 @@ function commentHtml(commEvent) {
     if (!/html/i.test(type) && (type || !HTML_TAGS.test(String(body)))) return null
     return String(StringUtilities.cleanChatHtml(String(body)) || "").replace(/\{/g, "&#123;")
 }
+// What the user may do with a task's comment, as update#TaskComment and delete#TaskComment have it: its author edits it, and its
+// author or a user with RECORD_NOTE_ADMIN deletes one that has no replies. A message among the comments stays as it is.
+function commentMay(commEvent, replies) {
+    if (commEvent?.communicationEventTypeId !== "Comment") return {edit: false, delete: false}
+    const own = ec.resource.script("component://mr-mantle/service/mantle/record/RecordNotes.js").author(commEvent)
+    return {edit: own, delete: !replies?.length && (own || ec.user.hasPermission("RECORD_NOTE_ADMIN"))}
+}
 
 ;({
     visible,
     projectList,
+    taskProjectIds,
+    taskProjectList,
     managedProjectList,
     projectCondition,
     taskCondition,
@@ -213,5 +233,6 @@ function commentHtml(commEvent) {
     day,
     thisWeek,
     formKey,
-    commentHtml
+    commentHtml,
+    commentMay
 })
