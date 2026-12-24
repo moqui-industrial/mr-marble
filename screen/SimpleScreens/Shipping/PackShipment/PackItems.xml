@@ -112,8 +112,10 @@ along with this software (see the LICENSE.md file). If not, see
         <section-iterate name="ShipmentItemsSection" list="shipmentItemDetailList" entry="sid" paginate="true"><actions>
             <if condition="isOutgoing || isTransfer">
                 <set field="quantityPackRemaining" from="toDecimal(sid.quantity).subtract(sid.quantityTotal ?? 0)"/>
-                <entity-find entity-name="mantle.product.issuance.AssetAndIssuance" list="assetIssuanceList">
-                    <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/></entity-find>
+                <!-- the shipment is found by now; what was issued for it may be another company's of ours -->
+                <entity-find entity-name="mantle.product.issuance.AssetAndIssuance" list="assetIssuanceList" disable-authz="true">
+                    <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/>
+                    <select-field field-name="assetIssuanceId,issuedDate,quantity,assetId,assetReservationId,orderId,orderItemSeqId,invoiceId,invoiceItemSeqId,facilityId,locationSeqId,lotId,shipmentId,productId"/></entity-find>
             </if>
             <set field="allowPack" from="(isOutgoing || isTransfer) &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId) &amp;&amp; toDecimal(quantityPackRemaining ?? 0).compare(0) &gt; 0"/>
 

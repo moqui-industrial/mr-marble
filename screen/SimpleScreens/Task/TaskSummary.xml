@@ -279,6 +279,7 @@ along with this software (see the LICENSE.md file). If not, see
             taskLabelRows = labels.of(workEffortId)
             taskLabelText = taskLabelRows.map(row => row.description).join(', ')
             taskRepeat = labels.repeatOf(workEffortId)
+            mayNameLabel = labels.mayName(workEffortId)
         ]]></script>
         <!-- the record pass (MR-Upgrade §5.4): who may change the task (get#TaskAccess), its next statuses along its flow, the header
             band, the projects it may move to, and the counts of the side boxes -->
@@ -378,7 +379,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="workEffortId"><default-field><hidden/></default-field></field>
                     <field name="workEffortCategoryId" from="null"><default-field title="Label"><drop-down allow-empty="true">
                         <list-options list="taskLabelOptions" key="${workEffortCategoryId}" text="${description}"/></drop-down></default-field></field>
-                    <field name="newLabelName"><default-field title="Or a new label"><text-line size="24"/></default-field></field>
+                    <field name="newLabelName"><conditional-field condition="!mayNameLabel"><ignored/></conditional-field>
+                        <default-field title="Or a new label"><text-line size="24"/></default-field></field>
                     <field name="submitButton"><default-field title="Add label"><submit/></default-field></field>
                 </form-single>
             </container-dialog>
@@ -483,7 +485,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="uniqueExtension" from="commEventDetail_index"/>
                 <!-- a BOSS comment's HTML cleaned to the safe set (WorkScreens.commentHtml), else null for plain text -->
                 <set field="commentBodyHtml" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').commentHtml(commEventDetail)"/>
-                <entity-find-one entity-name="mantle.party.Person" value-field="fromPerson" cache="true">
+                <!-- the author of a comment the user reads, whichever organization has them -->
+                <entity-find-one entity-name="mantle.party.Person" value-field="fromPerson" cache="true" disable-authz="true">
                     <field-map field-name="partyId" from="commEventDetail.fromPartyId"/>
                 </entity-find-one>
                 <entity-find entity-name="mantle.party.communication.CommunicationEvent" list="childCeList">

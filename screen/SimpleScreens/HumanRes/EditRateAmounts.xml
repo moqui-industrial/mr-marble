@@ -41,7 +41,8 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/><error-response url="."/></transition>
     <transition name="endRateAmount">
         <actions>
-            <entity-find-one entity-name="mantle.humanres.rate.RateAmount" value-field="endRate"/>
+            <!-- as the list below finds it; update#RateAmount says whether the user changes it -->
+            <entity-find-one entity-name="mantle.humanres.rate.RateAmount" value-field="endRate" disable-authz="true"/>
             <if condition="endRate == null"><return error="true" message="Rate ${rateAmountId} not found"/></if>
             <service-call name="mantle.humanres.RateServices.update#RateAmount"
                     in-map="{rateAmountId:rateAmountId, rateAmount:endRate.rateAmount, fromDate:endRate.fromDate, thruDate:ec.user.nowTimestamp}"/>
@@ -76,7 +77,8 @@ along with this software (see the LICENSE.md file). If not, see
             manage money, an employee's pay rate to PAYROLL_VIEW at their employer too (get#PayRateAccess), costing rates to either -->
         <service-call name="mantle.work.ProjectBillingServices.check#RateAccess" in-map="{need:'none'}" out-map="rateAccess"/>
         <set field="ratePurposes" from="[rateAccess.client ? 'RaprClient' : null, rateAccess.worker ? 'RaprVendor' : null, rateAccess.cost ? 'RaprCost' : null].filter(Boolean)"/>
-        <entity-find entity-name="mantle.humanres.rate.RateAmount" list="rateAmountList">
+        <!-- read past the entity filters: RateAccess.js below leaves in those the user reads, also of a project of another organization -->
+        <entity-find entity-name="mantle.humanres.rate.RateAmount" list="rateAmountList" disable-authz="true">
             <search-form-inputs default-order-by="rateTypeEnumId,ratePurposeEnumId"/>
             <econdition field-name="ratePurposeEnumId" operator="in" from="ratePurposes.length ? ratePurposes : ['_NA_']"/></entity-find>
         <script><![CDATA[
@@ -155,7 +157,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <set field="enumTypeId" value="WorkType"/><set field="allowEmpty" value="true"/></widget-template-include>
                 </default-field></field>
 
-                <field name="fromDate"><default-field><date-time/></default-field></field>
+                <field name="fromDate" from="ec.user.nowTimestamp"><default-field><date-time/></default-field></field>
                 <field name="thruDate"><default-field><date-time/></default-field></field>
 
                 <field name="rateAmount"><default-field><text-line size="8"/></default-field></field>
