@@ -80,10 +80,10 @@ const NOT_BILLED_CAP = 5000
 // so the comparison is a condition on each line), the newest NOT_BILLED_CAP of them by entry date, with a warning when
 // there are more
 // The line conditions of the delivered-not-billed view (entity/MarbleOrderViews.xml): the order's kind (a purchase: the customer
-// one of ours and the vendor not, as rowKind; a sale: any other; null for any) and a line delivered (issued or received) beyond
-// what is billed. What is delivered is in the product's stock unit, what is billed in the line's own: a line in its product's
-// unit is compared in the database, one in another unit by Mantle's LineUnits, the newest CONVERTED_CAP of them (the list warns
-// when there are more)
+// one of ours and the vendor not, as rowKind; a sale: the vendor one of ours, as the list's role filter; null for any) and a
+// line delivered (issued or received) beyond what is billed. What is delivered is in the product's stock unit, what is billed
+// in the line's own: a line in its product's unit is compared in the database, one in another unit by Mantle's LineUnits, the
+// newest CONVERTED_CAP of them (the list warns when there are more)
 const CONVERTED_CAP = 1000
 function kindCondition(orderType) {
     const type = String(orderType ?? "").toLowerCase()
@@ -93,11 +93,7 @@ function kindCondition(orderType) {
             [cf.makeCondition("customerPartyId", "in", internal), cf.makeCondition("vendorPartyId", "not-in", internal, true)],
             "and"
         )
-    if (type === "sales")
-        return cf.makeCondition(
-            [cf.makeCondition("vendorPartyId", "in", internal), cf.makeCondition("customerPartyId", "not-in", internal, true)],
-            "or"
-        )
+    if (type === "sales") return cf.makeCondition("vendorPartyId", "in", internal)
     return null
 }
 const either = (...parts) => cf.makeCondition(parts, "or")
@@ -295,8 +291,9 @@ function queueCount(formListFindId) {
             skipFields: SKIP_FIELDS,
             keyFields: "orderId,orderPartSeqId",
             more(parameters, find) {
-                const kind = kindCondition(parameters.orderType)
-                return (kind ? find.condition(kind) : find).condition(deliveredCondition(kind))
+                const kind = kindCondition(parameters.orderType || defaultType())
+                const delivered = find.condition("partStatusId", "in", DELIVERY_STATUSES).condition(deliveredCondition(kind))
+                return kind ? delivered.condition(kind) : delivered
             }
         })
         .count()
