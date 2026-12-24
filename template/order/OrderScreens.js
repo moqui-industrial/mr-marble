@@ -67,6 +67,8 @@ function band(orderHeader, firstPartInfo, statusText) {
 // a purchase part while its buyer's gate is off, as approve#Order takes them). {edit, approve, act: edit or approve, invoice:
 // whether Invoice is offered, accounting's edit permission of the side and for a sale what Mantle invoices of it (Payables.js
 // saleInvoiceRefusal: create#EntireOrderPartInvoice)}.
+// an administrator holds each permission (has)
+const access = () => ec.resource.script("component://mr-mantle/service/mantle/Access.js")
 const payables = () => ec.resource.script("component://mr-mantle/service/mantle/account/Payables.js")
 const purchaseOrders = () => ec.resource.script("component://mr-mantle/service/mantle/order/PurchaseOrders.js")
 const EDIT_PERMISSIONS = {
@@ -83,8 +85,8 @@ function partAccess(part) {
     const approve = !!part && !!purchaseOrders().mayApprovePart(part)
     const invoice =
         side === "purchase"
-            ? ec.user.hasPermission("PAYABLE_EDIT")
-            : ec.user.hasPermission("RECEIVABLE_EDIT") && !(part && payables().saleInvoiceRefusal(part))
+            ? access().has("PAYABLE_EDIT")
+            : access().has("RECEIVABLE_EDIT") && !(part && payables().saleInvoiceRefusal(part))
     return {side, edit, approve, act: edit || approve, invoice}
 }
 // The order's: what the user may do on every part, and each part's own by its seq id. An order with no part yet is edited (Add
