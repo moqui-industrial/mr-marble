@@ -118,6 +118,15 @@ function approvedOrder(orderId, parts) {
             .find(Boolean) || null
     return {byPart, text, roles: rules.ASSIGNMENT_ROLES}
 }
+// Whether Order Detail offers Propose change to one who may act on the order: on a sales order placed, in processing, approved or
+// held, the base of a recurring one too, once an edit of it (editable), or of a line of it (lineLocked), is closed.
+const changeableStatuses = ["OrderPlaced", "OrderProcessing", "OrderApproved", "OrderHold"]
+const offersChange = ({act, sales, statusId, editable, lineLocked}) =>
+    !!act &&
+    !!sales &&
+    changeableStatuses.includes(statusId) &&
+    (!editable || !!lineLocked) &&
+    (ec.user.hasPermission("ORDER_CHANGE_REQUEST") || ec.user.hasPermission("SALES_ORDER_CHANGE"))
 
 // Whether the user may receive a purchase order part from Order Detail (Receive, the user's call of Dec 11, 2026,
 // plan/impl-d11-paths.md): Mantle's ensure#PurchaseReceipt takes STOCK_RECEIVE or PURCHASE_ORDER_EDIT, and Receive opens
@@ -806,6 +815,7 @@ function shipmentsOf(orderId) {
     partAccess,
     orderAccess,
     approvedOrder,
+    offersChange,
     mayReceivePurchase,
     holdTypes,
     openHolds,

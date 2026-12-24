@@ -441,9 +441,8 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="lineLocked" from="Array.from(orderItemList || []).some(item => productItemTypes.includes(item.itemTypeEnumId)
                 &amp;&amp; (toDecimal(quantityNotShippedByItem?.[item.orderItemSeqId] ?? 0).compare(toDecimal(item.quantity ?? 0)) &lt; 0
                     || toDecimal(quantityNotBilledByItem?.[item.orderItemSeqId] ?? 0).compare(toDecimal(item.quantity ?? 0)) &lt; 0))"/>
-        <set field="mayProposeChange" from="mayAct &amp;&amp; !recurrence.row &amp;&amp; orderBand.sales &amp;&amp; ['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId)
-                &amp;&amp; (!orderEditable || lineLocked)
-                &amp;&amp; (ec.user.hasPermission('ORDER_CHANGE_REQUEST') || ec.user.hasPermission('SALES_ORDER_CHANGE'))"/>
+        <set field="mayProposeChange" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').offersChange(
+                {act:mayAct, sales:orderBand.sales, statusId:orderStatusId, editable:orderEditable, lineLocked:lineLocked})"/>
         <entity-find entity-name="mantle.order.RequestAndOrderChange" list="orderChangeList">
             <econdition field-name="requestTypeEnumId" value="RqtOrderChange"/>
             <econdition field-name="orderId"/>
@@ -482,7 +481,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <label text="${ackState?.text}" condition="ackState?.text" type="span" style="${ackState?.warning ? 'text-warning' : 'text-success'}"/>
                 <label text="Valid ${quoteInfo?.validFromText ?? ''} to ${quoteInfo?.validThruText ?? ''}${quoteInfo?.expired ? ' (expired)' : ''}${quoteCan.standingIssueId ? ' · sent as issue ' + quoteCan.standingIssueId : ''}"
                         condition="isQuote &amp;&amp; quoteInfo" type="span" style="${quoteInfo?.expired ? 'text-negative' : ''}"/>
-                <label text="${approvedOrder.text}" condition="mayEdit &amp;&amp; !recurrence.row &amp;&amp; approvedOrder.text &amp;&amp; orderHeader.statusId != 'OrderCompleted'" type="span"/>
+                <label text="${approvedOrder.text}" condition="mayEdit &amp;&amp; approvedOrder.text &amp;&amp; orderHeader.statusId != 'OrderCompleted'" type="span"/>
             </container>
             <!-- the stages, and the moves Place, Approve and Send with their keys (orderStatusMoves); the other status actions
                 are the keyed buttons below -->
