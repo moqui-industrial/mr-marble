@@ -105,12 +105,24 @@ feature("a quick create sent twice opens the first record; a changed one, or one
                 noKey: post(path, values, idField)
             }
         }
+        // a new request takes the form's fields and no other value posted with them
+        const other = post(kinds.request[0], {requestName: "SpecOnce other", filedByPartyId: "CustJqp", requestResolutionEnumId: "RrFixed"}, "requestId")
+        const isolated = ec.artifactExecution.disableAuthz()
+        const otherRequest = {
+            row: ec.entity.find("mantle.request.Request").condition("requestId", other.id).one()?.getMap(),
+            reporters: Array.from(
+                ec.entity.find("mantle.request.RequestParty").condition({requestId: other.id, roleTypeId: "Reporter"}).list()
+            ).map(row => row.partyId)
+        }
+        if (!isolated) ec.artifactExecution.enableAuthz()
         const customer = values =>
             post("NewCustomer/createAccount", Object.assign({organizationName: "SpecOnce Buyer", organizationPartyId: "ORG_ZIZI_RETAIL"}, values), "partyId")
         const anyway = {createAnyway: "Y", createFormKey: "SPEC_CDV_customer"}
-        return {made, customers: [customer({}), customer({}), customer(anyway), customer(anyway)]}
+        return {made, otherRequest, customers: [customer({}), customer({}), customer(anyway), customer(anyway)]}
     },
-    then({made, customers}) {
+    then({made, otherRequest, customers}) {
+        otherRequest.row.requestName == "SpecOnce other" && otherRequest.row.statusId == "ReqDraft"
+        otherRequest.row.requestResolutionEnumId == "RrUnresolved" && !otherRequest.reporters.includes("CustJqp")
         Object.values(made).every(({first}) => !!first.id && first.errors == "" && !first.messages.includes("already sent"))
         Object.values(made).every(({first, again}) => again.id == first.id && again.messages.includes("already sent"))
         Object.values(made).every(({first, changed, noKey}) => new Set([first.id, changed.id, noKey.id]).size == 3)
