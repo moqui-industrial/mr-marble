@@ -56,11 +56,17 @@ along with this software (see the LICENSE.md file). If not, see
             </if>
         </if>
 
-        <entity-find entity-name="mantle.product.receipt.AssetReceipt" list="assetReceiptList">
-            <econdition field-name="assetId"/><econdition field-name="shipmentId"/>
+        <!-- of the found asset, one the user may correct: stock of another company of ours by who received it -->
+        <entity-find entity-name="mantle.product.receipt.AssetReceipt" list="assetReceiptList" disable-authz="true">
+            <econdition field-name="assetId" from="asset?.assetId || '_NA_'"/><econdition field-name="shipmentId"/>
             <order-by field-name="assetReceiptId"/>
         </entity-find>
-        <set field="originalAssetReceipt" from="assetReceiptList?.[0]"/>
+        <script>
+            const receipt = assetReceiptList[0]
+            const {correctableReceipts} = ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js')
+            originalAssetReceipt = receipt &amp;&amp; correctableReceipts([{assetReceiptId:receipt.assetReceiptId, receivedByUserId:receipt.receivedByUserId,
+                ownerPartyId:asset.ownerPartyId, facilityId:asset.facilityId}])[receipt.assetReceiptId] ? receipt : null
+        </script>
         <script>if (originalAssetReceipt) Object.assign(context, originalAssetReceipt)</script>
         <set field="rejectionReasonEnumId" from="originalAssetReceipt?.rejectionReasonEnumId"/>
         <!-- Receive (statusId AstAvailable) gives incoming stock its received date, by which it arrives; the date and accepted

@@ -117,7 +117,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- the shipment is found by now; what was issued for it may be another company's of ours -->
                 <entity-find entity-name="mantle.product.issuance.AssetAndIssuance" list="assetIssuanceList" disable-authz="true">
                     <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/>
-                    <select-field field-name="assetIssuanceId,issuedDate,quantity,assetId,assetReservationId,orderId,orderItemSeqId,invoiceId,invoiceItemSeqId,facilityId,locationSeqId,lotId,shipmentId,productId"/></entity-find>
+                    <select-field field-name="assetIssuanceId,issuedDate,quantity,assetId,assetReservationId,orderId,orderItemSeqId,invoiceId,invoiceItemSeqId,facilityId,locationSeqId,lotId,shipmentId,productId,ownerPartyId"/></entity-find>
+                <set field="issuedHeld" from="ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js').heldAssets(assetIssuanceList)"/>
             </if>
             <set field="allowPack" from="(isOutgoing || isTransfer) &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId) &amp;&amp; toDecimal(quantityPackRemaining ?? 0).compare(0) &gt; 0"/>
 
@@ -274,7 +275,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <display text="FacilityLocationNameTemplate" text-map="facLoc||{}"/></default-field></field>
                         <field name="unpackLink"><default-field title=""><link url="unpackItemIssuance" text="Unpack"
                                 parameter-map="{shipmentId:shipmentId, assetIssuanceId:assetIssuanceId}"
-                                condition="!invoiceId &amp;&amp; quantity"
+                                condition="!invoiceId &amp;&amp; quantity &amp;&amp; issuedHeld[assetId]"
                                 confirmation="Are you sure? Only do this when necessary to avoid processing a return to receive the item back into inventory."/>
                         </default-field></field>
 
