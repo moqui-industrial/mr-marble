@@ -122,7 +122,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field-map field-name="shipmentId"/><field-map field-name="emailMessageId"/></entity-find-one></if>
         <if condition="recordEmailMessage == null">
             <message error="true">Email message ${emailMessageId ?? ''} not found for this shipment</message><return/></if>
-        <service-call name="org.moqui.mail.EmailServices.send#EmailMessage" in-map="{emailMessageId:emailMessageId}"/>
+        <service-call name="mantle.party.MessageServices.resend#EmailMessage" in-map="{emailMessageId:emailMessageId}"/>
     </actions><default-response url="."/></transition>
 
     <!-- the shipment's parties through Mantle (store#ShipmentParty: the warehouse permissions, the facility scope) -->
@@ -342,6 +342,8 @@ along with this software (see the LICENSE.md file). If not, see
                 }).map((line) => line.productId).join(', ')
             ]]></script>
         </if>
+        <!-- the bills and credits of what an incoming shipment received, which are cancelled before it (cancel#Shipment) -->
+        <set field="receiptBills" from="isOutgoing ? [] : ec.resource.script('component://mr-mantle/service/mantle/shipment/ShipmentRecords.js').receiptBills(shipmentId)"/>
         <set field="anyReceived" from="anyReceived || receiptLineList.some(line =&gt; line.accepted + line.rejected &gt; 0)"/>
 
         <!-- picking an outgoing shipment or a transfer (template/shipment/ShipmentPicking.xml): its lines with picked, short
@@ -365,8 +367,9 @@ along with this software (see the LICENSE.md file). If not, see
             <script><![CDATA[
                 const shipped = shipment.statusId == 'ShipShipped'
                 const number = value => Number(String(value ?? 0))
+                const productReads = ec.resource.script('component://mr-mantle/service/mantle/product/ProductReads.js')
                 for (const line of Array.from(transferLinesOut?.lines || [])) {
-                    const product = ec.entity.find('mantle.product.Product').condition('productId', line.productId).useCache(true).one()
+                    const product = productReads.shown(line.productId)
                     transferLineList.push({shipmentId, shipmentItemSourceId: line.shipmentItemSourceId, productId: line.productId,
                         productText: product ? ec.resource.expand('ProductNameTemplate', '', product) : line.productId,
                         quantity: number(line.quantity), sent: number(line.sent), received: number(line.received),
@@ -386,6 +389,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="pickLineList" from="[]"/>
         <if condition="isOutgoing || isTransfer">
             <script><![CDATA[
+                const productReads = ec.resource.script('component://mr-mantle/service/mantle/product/ProductReads.js')
                 for (const source of Array.from(shipmentItemSourceList || [])) {
                     if (source.statusId === 'SisCancelled') continue
                     const ordered = toDecimal(source.quantity ?? 0).toNumber()
@@ -393,8 +397,7 @@ along with this software (see the LICENSE.md file). If not, see
                     const shortQty = Array.from(ec.entity.find('mantle.shipment.ShipmentPickException')
                         .condition('shipmentItemSourceId', source.shipmentItemSourceId).list())
                         .reduce((sum, row) => sum + toDecimal(row.quantityShort ?? 0).toNumber(), 0)
-                    const product = ec.entity.find('mantle.product.Product').condition('productId', source.productId)
-                        .useCache(true).one()
+                    const product = productReads.shown(source.productId)
                     // where the line's stock is reserved (its first reserved asset here), the location a short pick names
                     let locationSeqId = null
                     if (source.orderId) {
@@ -473,7 +476,8 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="shippingPostalAddressList" from="Array.from(toPartyShippingInfo.postalAddressList || [])"/>
 
             <if condition="isTransfer &amp;&amp; lastRouteSegment.destinationFacilityId">
-                <service-call name="mantle.facility.ContactServices.get#FacilityContactInfo" out-map="destFacShippingInfo"
+                <!-- the found shipment's own warehouse, a sister company's too -->
+                <service-call name="mantle.facility.ContactServices.get#FacilityContactInfo" out-map="destFacShippingInfo" disable-authz="true"
                         in-map="{facilityId:lastRouteSegment.destinationFacilityId, postalContactMechPurposeId:'PostalShippingDest'}"/>
                 <if condition="destFacShippingInfo.postalAddress"><script>shippingPostalAddressList.unshift(destFacShippingInfo)</script></if>
             </if>
@@ -540,10 +544,9 @@ along with this software (see the LICENSE.md file). If not, see
         </if>
 
 
-        <set field="defaultNetworkPrinterId" from="ec.user.getPreference('Shipment.networkPrinterId.default')"/>
-        <!-- get network printers list now so if empty don't display network print options -->
-        <entity-find entity-name="moqui.basic.print.NetworkPrinter" list="networkPrinterList">
-            <order-by field-name="description,printerName"/></entity-find>
+        <!-- get network printers list now so if empty don't display network print options; the user's organizations' and shared ones -->
+        <set field="networkPrinterList" from="ec.resource.script('component://mr-mantle/service/mantle/facility/Printing.js').usablePrinters()"/>
+        <set field="defaultNetworkPrinterId" from="ec.resource.script('component://mr-mantle/service/mantle/facility/Printing.js').defaultPrinterId(networkPrinterList)"/>
     </actions>
     <widgets>
         <context record-entity="mantle.shipment.Shipment" record-id="${shipmentId}" title="Shipment ${shipmentId}"/>
@@ -581,7 +584,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <label text="Invoices associated with this shipment will be CANCELLED: ${invoiceIdSet.join(', ')}"
                         condition="isOutgoing &amp;&amp; invoiceIdSet?.length" type="p" style="text-danger"/>
                 <label text="Invoices (found ${invoiceIdSet.length} associated with this shipment) will not be changed, must be cancelled manually"
-                        condition="!isOutgoing &amp;&amp; invoiceIdSet?.length" type="p" style="text-warning"/>
+                        condition="!isOutgoing &amp;&amp; !receiptBills?.length &amp;&amp; invoiceIdSet?.length" type="p" style="text-warning"/>
+                <label text="What was received is billed or credited by ${receiptBills.join(', ')}: cancel that first, then the shipment"
+                        condition="receiptBills?.length" type="p" style="text-danger"/>
                 <label text="Items have been packed/issued, these will be un-packed and returned to inventory" condition="anyItemPacked" type="p" style="text-danger"/>
                 <label text="Items have been received, all receipt quantities will be set to zero" condition="anyReceived" type="p" style="text-danger"/>
                 <label text="Labels will not be refunded automatically, refund manually if needed" condition="hasAnyLabels" type="p" style="text-warning"/>

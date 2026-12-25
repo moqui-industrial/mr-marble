@@ -21,7 +21,8 @@ function forHrWork() {
 const limits = partyId => forHrWork().contactPrivacy([partyId]).limits(partyId)
 // The purposes of the party's contacts that are left out for the user, for a find's not-in condition ([] for none).
 const leftOut = partyId => forHrWork().contactPrivacy([partyId]).leftOut(partyId)
-// The people whose private data the user is not shown (Customer Data, whose finds may be by any of it).
-const limitedPeople = () => forHrWork().limitedPeople()
+// The condition that leaves out the people whose private data the user is not shown (Customer Data, whose finds may be by any of
+// it), null for none.
+const withoutLimitedPeople = () => forHrWork().withoutLimitedPeople()
 
-;({forHrWork, limits, leftOut, limitedPeople})
+;({forHrWork, limits, leftOut, withoutLimitedPeople})

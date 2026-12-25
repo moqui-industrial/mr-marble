@@ -118,6 +118,7 @@ spec({
         user("credit", ["CREDIT_HOLD_RELEASE", "CUSTOMER_CREDIT_VIEW"])
         user("buyer", ["SUPPLIER_PROFILE_EDIT"])
         user("sales", ["SALES_ACCOUNT_EDIT", "SALES_VIEW"])
+        user("costs", ["PRODUCT_COST_VIEW"])
     },
     setup() {
         ec.artifactExecution.disableAuthz()
@@ -233,14 +234,28 @@ feature("Order Detail's Return dialog adds a billed line to the customer's open 
         const {orderItemSeqId} = rows("mantle.order.OrderItem", {orderId: sale.orderId}).find(row => row.productId === service)
         const line = {orderId: sale.orderId, orderItemSeqId}
         const dialog = render(users.returns, "Order/OrderItems/ReturnItem", line, null, "html")
+        // a sale's items with what they cost, for one who may read product costs only; both have chosen the column
+        const formConfigId = "SPEC_PRR_COST"
+        const formLocation = "component://mr-marble/screen/SimpleScreens/Order/OrderItems.xml.form_list$OrderItems"
+        svc("create#moqui.screen.form.FormConfig", {formConfigId, formLocation, description: "Spec cost column"})
+        for (const [positionIndex, fieldName] of ["orderItemSeqId", "unitAmount", "standardCost"].entries())
+            svc("create#moqui.screen.form.FormConfigField", {formConfigId, fieldName, positionIndex, positionSequence: 0})
+        for (const userId of [users.returns, users.costs]) svc("create#moqui.screen.form.FormConfigUser", {formLocation, userId, formConfigId})
+        svc("update#mantle.order.OrderItem", Object.assign({standardCost: 7.77, changeReason: "Spec cost"}, line))
+        const items = {
+            html: render(users.returns, "Order/OrderItems", {orderId: sale.orderId, lastStandalone: "true"}, null, "html").output,
+            csv: render(users.costs, "Order/OrderItems", {orderId: sale.orderId, lastStandalone: "true"}, null, "csv").output
+        }
         const added = render(
             users.returns,
             "Order/OrderItems/ReturnItem/addOrderItemToReturn",
             Object.assign({returnId, returnQuantity: "1", returnReasonEnumId: "RrsnDefective", returnResponseEnumId: "RrspCredit"}, line)
         )
-        return {dialog, added, items: rows("mantle.order.return.ReturnItem", {returnId})}
+        return {dialog, added, orderItems: items, items: rows("mantle.order.return.ReturnItem", {returnId})}
     },
-    then({dialog, added, items}) {
+    then({dialog, added, orderItems, items}) {
+        orderItems.html.includes("20.00") && orderItems.csv.includes("20") && !orderItems.html.includes("7.77") && !orderItems.html.includes("Standard Cost")
+        orderItems.csv.includes("7.77")
         dialog.errors == "" && dialog.output.includes('name="returnQuantity"')
         // decided at receipt and at authorization, so a customer return's dialog does not ask for them
         !dialog.output.includes('name="inventoryStatusId"') && !dialog.output.includes('name="responseImmediate"')

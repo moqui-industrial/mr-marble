@@ -22,6 +22,7 @@ function purchase() {
         resource: {script(path) {
             if (path.endsWith("/ScriptLib.js")) return service
             if (path.endsWith("/RecordContent.js")) return {requireParent(kind, id) { if (id !== "S") throw new Error("Denied") }}
+            if (path.endsWith("/Printing.js")) return {usable: printer => printer.disabled === "N"}
             return {printItems: () => [...files, {...files[0], role: "main", itemId: "invoice"}]}
         }},
         entity: {find() { return {condition() { return {one: () => ({disabled: "N"})} }} }},

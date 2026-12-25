@@ -53,6 +53,12 @@ function hiddenTasks(workEffortIds) {
     }
     return new Set(ids.filter(id => hidden("MantleTask", id)))
 }
+// The rows of a list less those of work the user does not see: field names the task (or its project) a row is about
+function shownTasks(rows, field = "workEffortId") {
+    const list = Array.from(rows || [])
+    const kept = hiddenTasks(list.map(row => row[field]))
+    return list.filter(row => !kept.has(row[field]))
+}
 // The organization can change during intake. Recheck the authorized row on each request and transition,
 // before the record-specific rules (which also run for an internal screen render with authz disabled).
 const requestHidden = requestId => !!requestId &&
@@ -115,4 +121,4 @@ function myAccountOrganizations() {
     const access = ec.resource.script("component://mr-mantle/service/mantle/Access.js")
     return access.systemAdmin() ? null : Array.from(access.organizations().filterOrgIds || [])
 }
-;({requestHidden, taskHidden, hiddenTasks, partyHidden, recordPages, requireRecord, myAccountOrganizations})
+;({requestHidden, taskHidden, hiddenTasks, shownTasks, partyHidden, recordPages, requireRecord, myAccountOrganizations})

@@ -76,8 +76,10 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- get all products for filter form -->
         <set field="allProductIds" from="shipmentItemDetailList.map(it => it.productId)"/>
-        <entity-find entity-name="mantle.product.Product" list="allProductList">
+        <!-- the products of the found shipment, whichever organization has them -->
+        <entity-find entity-name="mantle.product.Product" list="allProductList" disable-authz="true">
             <econdition field-name="productId" operator="in" from="allProductIds"/>
+            <select-field field-name="productId,pseudoId,productName"/>
             <order-by field-name="pseudoId"/>
         </entity-find>
 
@@ -95,10 +97,9 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the operation key of this render's package delivery forms -->
         <set field="deliveryKey" from="'delivery-' + ec.user.randomString(24)"/>
 
-        <set field="defaultNetworkPrinterId" from="ec.user.getPreference('Shipment.networkPrinterId.default')"/>
-        <!-- get network printers list now so if empty don't display network print options -->
-        <entity-find entity-name="moqui.basic.print.NetworkPrinter" list="networkPrinterList">
-            <order-by field-name="description,printerName"/></entity-find>
+        <!-- get network printers list now so if empty don't display network print options; the user's organizations' and shared ones -->
+        <set field="networkPrinterList" from="ec.resource.script('component://mr-mantle/service/mantle/facility/Printing.js').usablePrinters()"/>
+        <set field="defaultNetworkPrinterId" from="ec.resource.script('component://mr-mantle/service/mantle/facility/Printing.js').defaultPrinterId(networkPrinterList)"/>
     </actions>
     <widgets>
         <context record-entity="mantle.shipment.Shipment" record-id="${shipmentId}" title="Shipment ${shipmentId}"/>
@@ -171,7 +172,9 @@ along with this software (see the LICENSE.md file). If not, see
                     <set field="shipmentBoxType" from="shipmentPackage.boxType"/>
                     <set field="weightUom" from="shipmentPackage.weightUom"/>
                     <set field="shipmentPackageContentList" from="allShipmentPackageContentList.filter(it => it.shipmentPackageSeqId == shipmentPackage.shipmentPackageSeqId)"/>
-                    <set field="packageRouteSeg" from="packageRouteSegList.find(it => it.shipmentPackageSeqId == shipmentPackage.shipmentPackageSeqId &amp;&amp; it.shipmentRouteSegmentSeqId == firstRouteSegment.shipmentRouteSegmentSeqId)"/>
+                    <!-- empty when the user does not see the row (another organization's): its values are then neither shown nor changed -->
+                    <set field="packageRouteSeg" from="packageRouteSegList.find(it => it.shipmentPackageSeqId == shipmentPackage.shipmentPackageSeqId &amp;&amp; it.shipmentRouteSegmentSeqId == firstRouteSegment.shipmentRouteSegmentSeqId) || {}"/>
+                    <set field="routeSegShown" from="!!packageRouteSeg.shipmentRouteSegmentSeqId"/>
                     <entity-find entity-name="mantle.shipment.ShipmentPackageLabel" list="earlierLabelList">
                         <econdition field-name="shipmentId"/>
                         <econdition field-name="shipmentPackageSeqId" from="shipmentPackage.shipmentPackageSeqId"/>
@@ -215,19 +218,19 @@ along with this software (see the LICENSE.md file). If not, see
                                         parameter-map="{shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackageSeqId}">
                                     <depends-on field="shipmentBoxTypeId"/><depends-on field="weightUomId"/>
                                 </text-line></default-field></field>
-                                <field name="trackingCode"><default-field><text-line size="30"/></default-field></field>
+                                <field name="trackingCode"><conditional-field title="Tracking Code" condition="routeSegShown"><text-line size="30"/></conditional-field></field>
                                 <!-- <field name="boxNumber"><default-field><text-line size="8"/></default-field></field> -->
-                                <field name="estimatedAmount"><default-field title="Est. Cost"><text-line size="10"/></default-field></field>
-                                <field name="returnTrackingCode"><default-field title="Return Tracking"><text-line size="30"/></default-field></field>
+                                <field name="estimatedAmount"><conditional-field title="Est. Cost" condition="routeSegShown"><text-line size="10"/></conditional-field></field>
+                                <field name="returnTrackingCode"><conditional-field title="Return Tracking" condition="routeSegShown"><text-line size="30"/></conditional-field></field>
 
                                 <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
                             </form-single>
                         </container-dialog>
 
                         <link url="${labelTransition}" text="Get Label" parameter-map="labelParameters"
-                                condition="shippingGatewayConfigId &amp;&amp; !hasLabel &amp;&amp; (destContactMechValid || isIncoming)"/>
+                                condition="shippingGatewayConfigId &amp;&amp; routeSegShown &amp;&amp; !hasLabel &amp;&amp; (destContactMechValid || isIncoming)"/>
                         <container-dialog id="RequestPkgLabelDialog" button-text="Get Label" type="warning"
-                                condition="shippingGatewayConfigId &amp;&amp; !hasLabel &amp;&amp; !destContactMechValid">
+                                condition="shippingGatewayConfigId &amp;&amp; routeSegShown &amp;&amp; !hasLabel &amp;&amp; !destContactMechValid">
                             <label text="Warning: destination address is incomplete or invalid according to address validation." style="text-warning"/>
                             <link url="${labelTransition}" text="Get Label Anyway" parameter-map="labelParameters"/>
                         </container-dialog>

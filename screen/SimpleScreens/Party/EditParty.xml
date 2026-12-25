@@ -1090,6 +1090,8 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="ContactInfoSection"><actions>
                 <service-call name="mantle.party.ContactServices.get#PartyContactInfoList" out-map="contactOut"
                         in-map="{partyId:partyId, getAll:true}"/>
+                <!-- the trust level is finance's and the contact admin's to set -->
+                <set field="setsTrust" from="ec.resource.script('component://mr-mantle/service/mantle/party/PartyNotes.js').setsTrust()"/>
                 <!-- Find 'Other' ContactMechs -->
                 <set field="handledContactMechTypes" from="['CmtPostalAddress', 'CmtTelecomNumber', 'CmtEmailAddress', 'CmtWebAddress']"/>
                 <entity-find entity-name="mantle.party.contact.PartyContactMechInfo" list="otherPcmiList" limit="50">
@@ -1344,13 +1346,13 @@ along with this software (see the LICENSE.md file). If not, see
                                 <link url="validateAddress" text="Validate" parameter-map="{partyId:partyId, contactMechId:contactInfo.postalContactMechId}"
                                         condition="!contactInfo.postalContactMech.trustLevelEnumId || contactInfo.postalContactMech.trustLevelEnumId == 'CmtlNew'"/>
                                 <link url="updateContactMechMutable" text="Grey" parameter-map="{contactMechId:contactInfo.postalContactMechId, trustLevelEnumId:'CmtlGreylisted'}"
-                                        condition="!(['CmtlGreylisted', 'CmtlBlacklisted'].includes(contactInfo.postalContactMech.trustLevelEnumId))"
+                                        condition="setsTrust &amp;&amp; !(['CmtlGreylisted', 'CmtlBlacklisted'].includes(contactInfo.postalContactMech.trustLevelEnumId))"
                                         confirmation="Really greylist this address?" btn-type="warning"/>
                                 <link url="updateContactMechMutable" text="Black" parameter-map="{contactMechId:contactInfo.postalContactMechId, trustLevelEnumId:'CmtlBlacklisted'}"
-                                        condition="contactInfo.postalContactMech.trustLevelEnumId != 'CmtlBlacklisted'"
+                                        condition="setsTrust &amp;&amp; contactInfo.postalContactMech.trustLevelEnumId != 'CmtlBlacklisted'"
                                         confirmation="Really blacklist this address?" btn-type="danger"/>
                                 <link url="updateContactMechMutable" text="Unlist" parameter-map="{contactMechId:contactInfo.postalContactMechId, trustLevelEnumId:'CmtlNew'}"
-                                        condition="['CmtlGreylisted', 'CmtlBlacklisted'].includes(contactInfo.postalContactMech.trustLevelEnumId)"
+                                        condition="setsTrust &amp;&amp; ['CmtlGreylisted', 'CmtlBlacklisted'].includes(contactInfo.postalContactMech.trustLevelEnumId)"
                                         confirmation="Set trust level back to New?" btn-type="danger"/>
                             </container>
                             <label text="${contactInfo.postalContactMech.validateMessage||''}" type="div"/>

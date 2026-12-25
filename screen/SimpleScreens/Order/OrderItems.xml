@@ -72,6 +72,13 @@ along with this software (see the LICENSE.md file). If not, see
 
         <entity-find entity-name="mantle.order.OrderPart" list="orderPartList">
             <econdition field-name="orderId"/><order-by field-name="orderPartSeqId"/></entity-find>
+        <!-- an item's standard cost: to a buyer on their purchase, on a sale to one who may read what products cost (PRODUCT_COST_VIEW) -->
+        <script><![CDATA[
+            const buyerIds = Array.from(new Set((orderPart ? [orderPart] : Array.from(orderPartList)).map(part => part.customerPartyId)))
+            const isPurchase = buyerIds.length > 0 && buyerIds.every(partyId => partyId && ec.entity.find('mantle.party.PartyRole')
+                    .condition({partyId, roleTypeId: 'OrgInternal'}).count() > 0)
+            costShown = isPurchase || ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').productCosts()
+        ]]></script>
 
         <set field="editableStatusIds" from="(['OrderBeingChanged', 'OrderOpen', 'OrderRequested',
                 'OrderProposed', 'OrderPlaced', 'OrderHold', 'OrderProcessing', 'OrderWishList', 'OrderGiftRegistry', 'OrderAutoReorder'])"/>
@@ -302,7 +309,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <header-field show-order-by="true"><range-find size="10"/></header-field>
                 <default-field title="Price"><display currency-unit-field="orderHeader.currencyUomId"/></default-field>
             </field>
-            <field name="standardCost">
+            <field name="standardCost" hide="!costShown">
                 <default-field><display currency-unit-field="orderHeader.currencyUomId"/></default-field>
             </field>
 

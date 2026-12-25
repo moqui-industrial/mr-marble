@@ -145,7 +145,7 @@ feature("a system administrator on Marble's root sees ordinary requests but need
     }
 })
 
-feature("a restricted queue follows current service team membership", {
+feature("a restricted queue follows current service team membership, and once it has ended the assignee", {
     when() {
         const requestId = prefix + "RESTRICTED"
         const agent = prefix + "AGENT"
@@ -170,14 +170,22 @@ feature("a restricted queue follows current service team membership", {
                 fromPartyId: agent, toPartyId: team, relationshipTypeEnumId: "PrtServiceTeam", fromDate: 0
             })
         })
-        return {
+        const both = () => ({
             member: as(agent, () => seen(requestId)),
             outside: as(other, () => seen(requestId))
-        }
+        })
+        const current = both()
+        system(() => {
+            call("update#mantle.request.support.ServiceQueue", {serviceQueueId: category, thruDate: 1})
+            call("create#mantle.request.RequestParty", {requestId, partyId: other, roleTypeId: "Assignee", fromDate: 0})
+        })
+        return {current, ended: both()}
     },
-    then({member, outside}) {
-        member == [true, true]
-        outside == [false, false]
+    then({current, ended}) {
+        current.member == [true, true]
+        current.outside == [false, false]
+        ended.member == [false, false]
+        ended.outside == [true, true]
     }
 })
 

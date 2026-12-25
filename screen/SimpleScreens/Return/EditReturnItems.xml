@@ -125,11 +125,12 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition field-name="enumGroupEnumId" value="EngItemsProduct"/></entity-find>
             <set field="productItemTypes" from="productItemTypeEgms.map(it => it.enumId)"/>
 
+            <!-- a line's own product and its variants, whichever organization has them -->
+            <set field="productReads" from="ec.resource.script('component://mr-mantle/service/mantle/product/ProductReads.js')"/>
             <set field="allOnShipments" from="true"/>
             <iterate list="returnItemList" entry="returnItem">
                 <if condition="returnItem.productId">
-                    <entity-find-one entity-name="mantle.product.Product" value-field="product" cache="true">
-                        <field-map field-name="productId" from="returnItem.productId"/></entity-find-one>
+                    <set field="product" from="productReads.shown(returnItem.productId)"/>
                     <set field="isProductItemType" from="productItemTypes.includes(returnItem.itemTypeEnumId)"/>
                     <set field="isShippable" from="isProductItemType &amp;&amp; product != null ? ['PtAsset', 'PtDigitalAsset', 'PtAssetUse', 'PtPickAssembly'].includes(product.productTypeEnumId) : false"/>
                     <if condition="isShippable">
@@ -174,32 +175,17 @@ along with this software (see the LICENSE.md file). If not, see
                     <set field="shipmentText" from="curItemSisList.map(it => it.shipmentId + ' (' + ec.l10n.format(it.quantity ?? 0, '#,##0.###') + ')').join(', ')"/>
 
                     <set field="variantProductList" from="[]"/>
+                    <set field="product" from="null"/>
+                    <set field="productReads" from="ec.resource.script('component://mr-mantle/service/mantle/product/ProductReads.js')"/>
                     <if condition="productId">
-                        <entity-find-one entity-name="mantle.product.Product" value-field="product" cache="true"/>
+                        <set field="product" from="productReads.shown(productId)"/>
                         <set field="isProductItemType" from="productItemTypes.includes(itemTypeEnumId)"/>
                         <set field="isShippable" from="isProductItemType &amp;&amp; product != null ? ['PtAsset', 'PtDigitalAsset', 'PtAssetUse', 'PtPickAssembly'].includes(product.productTypeEnumId) : false"/>
 
                         <if condition="itemStrictChangeable &amp;&amp; isProductItemType">
                             <!-- see if current Product is a variant and if so populate variantProductList -->
-                            <entity-find entity-name="mantle.product.ProductAssoc" list="virtualAssocList">
-                                <date-filter/>
-                                <econdition field-name="toProductId" from="productId"/>
-                                <econdition field-name="productAssocTypeEnumId" value="PatVariant"/>
-                            </entity-find>
-                            <if condition="(virtualAssocList?.length > 0)">
-                                <entity-find entity-name="mantle.product.ProductAssoc" list="variantAssocList">
-                                    <date-filter/>
-                                    <econdition field-name="productId" operator="in" from="virtualAssocList.map(it => it.productId)"/>
-                                    <econdition field-name="productAssocTypeEnumId" value="PatVariant"/>
-                                </entity-find>
-                                <set field="variantProductIdSet" from="Array.from(new Set(variantAssocList.map(it => it.toProductId)))"/>
-                                <iterate list="variantProductIdSet" entry="variantProductId">
-                                    <entity-find-one entity-name="mantle.product.Product" value-field="variantProduct" cache="true">
-                                        <field-map field-name="productId" from="variantProductId"/></entity-find-one>
-                                    <script>variantProductList.push(variantProduct)</script>
-                                </iterate>
-                                <order-map-list list="variantProductList"><order-by field-name="pseudoId"/></order-map-list>
-                            </if>
+                            <set field="variantProductList" from="productReads.variantsOf(productId).map(id =&gt; productReads.shown(id))"/>
+                            <order-map-list list="variantProductList"><order-by field-name="pseudoId"/></order-map-list>
                         </if>
                     </if>
                 </row-actions>
@@ -209,7 +195,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="statusId" print-width="10" print-width-type="percent"><default-field title="Status">
                     <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
                 <field name="productId" print-width="22" print-width-type="percent"><default-field title="Product">
-                    <display-entity entity-name="mantle.product.Product" text="ProductNameTemplate"/></default-field></field>
+                    <display text="${product ? ec.resource.expand('ProductNameTemplate', '', product) : ''}"/></default-field></field>
                 <field name="returnQuantity" align="right" print-width="6" print-width-type="characters">
                     <conditional-field condition="itemChangeable &amp;&amp; !toNumber(responseAmount)" title="Qty"><text-line size="4"/></conditional-field>
                     <default-field title="Qty"><display format="#,##0.###"/></default-field></field>

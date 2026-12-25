@@ -258,6 +258,12 @@ along with this software (see the LICENSE.md file). If not, see
             <econdition field-name="toWorkEffortId" from="workEffortId"/>
             <econdition field-name="workEffortTypeEnumId" value="WetTask"/>
         </entity-find>
+        <!-- of the parent, the sub-tasks and the related tasks, those the user sees (RecordScope.js) -->
+        <set field="recordScope" from="ec.resource.script('component://mr-marble/template/party/RecordScope.js')"/>
+        <set field="parentTask" from="recordScope.shownTasks(parentTask ? [parentTask] : [])[0] ?? null"/>
+        <set field="childTaskList" from="recordScope.shownTasks(childTaskList)"/>
+        <set field="relatedToList" from="recordScope.shownTasks(relatedToList, 'toWorkEffortId')"/>
+        <set field="relatedFromList" from="recordScope.shownTasks(relatedFromList, 'fromWorkEffortId')"/>
         <!-- Requests -->
         <entity-find entity-name="mantle.request.WorkEffortRequestDetail" list="werdList">
             <econdition field-name="workEffortId"/></entity-find>

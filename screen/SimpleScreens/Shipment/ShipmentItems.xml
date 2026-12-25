@@ -69,8 +69,10 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- get all products for filter form -->
         <set field="allProductIds" from="shipmentItemDetailList.map(it => it.productId)"/>
-        <entity-find entity-name="mantle.product.Product" list="allProductList">
+        <!-- the products of the found shipment, whichever organization has them -->
+        <entity-find entity-name="mantle.product.Product" list="allProductList" disable-authz="true">
             <econdition field-name="productId" operator="in" from="allProductIds"/>
+            <select-field field-name="productId,pseudoId,productName"/>
             <order-by field-name="pseudoId"/>
         </entity-find>
 
@@ -181,20 +183,28 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- TODO: when adding fields here make sure to add to sections near "FILTER PASS THROUGH" comments in this screen and in ItemReserve.xml, ReceiveItem.xml, UpdateItemAsset.xml -->
             </form-single>
 
-            <section-iterate name="ShipmentItemsSection" list="shipmentItemDetailList" entry="sid" paginate="true"><actions>
+            <!-- included by ShipmentDetail too, so what its rows ask of the user's scope is read here, once for all of them -->
+            <section name="ShipmentItemsSection"><actions>
+                <set field="stockPage" from="ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js').pageScope()"/>
+            </actions><widgets>
+            <section-iterate name="ShipmentItemList" list="shipmentItemDetailList" entry="sid" paginate="true"><actions>
                 <if condition="isOutgoing || isTransfer">
                     <set field="quantityPackRemaining" from="toDecimal(sid.quantity ?? 0).subtract(sid.quantityTotal ?? 0)"/>
                     <!-- the shipment is found by now; what was issued and received for it may be another company's of ours -->
                     <entity-find entity-name="mantle.product.issuance.AssetAndIssuance" list="assetIssuanceList" disable-authz="true">
                         <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/>
-                        <select-field field-name="assetIssuanceId,issuedDate,quantity,assetId,assetReservationId,orderId,orderItemSeqId,invoiceId,invoiceItemSeqId,facilityId,locationSeqId,lotId,shipmentId,productId"/></entity-find>
+                        <select-field field-name="assetIssuanceId,issuedDate,quantity,assetId,assetReservationId,orderId,orderItemSeqId,invoiceId,invoiceItemSeqId,facilityId,locationSeqId,lotId,shipmentId,productId,ownerPartyId"/></entity-find>
+                    <!-- what is left out of a row that is not the user's to change: Unpack, Update and the quantity on hand -->
+                    <set field="issuedHeld" from="ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js').heldAssets(assetIssuanceList, stockPage)"/>
                 </if>
                 <set field="allowPack" from="(isOutgoing || isTransfer) &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId) &amp;&amp; quantityPackRemaining.compare(0) &gt; 0"/>
                 <if condition="isIncoming || isTransfer">
                     <set field="quantityRecRemaining" from="toDecimal(sid.quantity ?? 0).subtract(sid.quantityAcceptedTotal ?? 0).subtract(sid.quantityRejectedTotal ?? 0)"/>
                     <entity-find entity-name="mantle.product.asset.AssetAndReceipt" list="assetReceiptList" disable-authz="true">
                         <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/>
-                        <select-field field-name="assetReceiptId,statusId,receivedDate,quantityOnHandTotal,quantityAccepted,quantityRejected,assetId,orderId,orderItemSeqId,facilityId,locationSeqId,lotId,serialNumber,shipmentId,productId"/></entity-find>
+                        <select-field field-name="assetReceiptId,statusId,receivedDate,quantityOnHandTotal,quantityAccepted,quantityRejected,assetId,orderId,orderItemSeqId,facilityId,locationSeqId,lotId,serialNumber,shipmentId,productId,ownerPartyId,receivedByUserId"/></entity-find>
+                    <set field="receivedHeld" from="ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js').heldAssets(assetReceiptList, stockPage)"/>
+                    <set field="correctable" from="ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js').correctableReceipts(assetReceiptList, stockPage)"/>
                 </if>
                 <set field="allowReceive" from="((isIncoming &amp;&amp; ['ShipScheduled', 'ShipShipped'].includes(shipment.statusId)) ||
                         (isTransfer &amp;&amp; shipment.statusId == 'ShipShipped')) &amp;&amp; quantityRecRemaining.compare(0) &gt; 0"/>
@@ -203,8 +213,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field-map field-name="uomId" from="sid.amountUomId"/></entity-find-one>
                 <entity-find entity-name="mantle.shipment.ShipmentItemSource" list="sisList">
                     <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/></entity-find>
-                <entity-find-one entity-name="mantle.product.Product" value-field="product" cache="true">
-                    <field-map field-name="productId" from="sid.productId"/></entity-find-one>
+                <set field="product" from="ec.resource.script('component://mr-mantle/service/mantle/product/ProductReads.js').shown(sid.productId)"/>
 
                 <entity-find entity-name="mantle.shipment.ShipmentPackageContent" list="packageContentList">
                     <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/></entity-find>
@@ -393,8 +402,7 @@ along with this software (see the LICENSE.md file). If not, see
                                             <field-map field-name="assetId" from="existingRes.assetId"/></entity-find-one>
                                     </actions><widgets>
                                         <section name="ComponentProductSection" condition="assetLot?.productId &amp;&amp; assetLot.productId != sid.productId"><actions>
-                                            <entity-find-one entity-name="mantle.product.Product" value-field="componentProduct" cache="true">
-                                                <field-map field-name="productId" from="assetLot.productId"/></entity-find-one>
+                                            <set field="componentProduct" from="ec.resource.script('component://mr-mantle/service/mantle/product/ProductReads.js').shown(assetLot.productId)"/>
                                         </actions><widgets>
                                             <container><label text="${ec.l10n.localize('Component')}: " type="strong" condition="componentProduct?.productId"/>
                                                 <link url="editProduct" text="ProductNameTemplate" text-map="componentProduct"
@@ -516,7 +524,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <!-- FILTER PASS THROUGH -->
                             <field name="unpackLink"><default-field title=""><link url="unpackItemIssuance" text="Unpack"
                                     parameter-map="{shipmentId:shipmentId, assetIssuanceId:assetIssuanceId, filterProductId:filterProductId, onlyRemaining:onlyRemaining}"
-                                    condition="!invoiceId &amp;&amp; quantity"
+                                    condition="!invoiceId &amp;&amp; quantity &amp;&amp; issuedHeld[assetId]"
                                     confirmation="Are you sure? Only do this when necessary to avoid processing a return to receive the item back into inventory."/>
                             </default-field></field>
                         </form-list>
@@ -560,7 +568,8 @@ along with this software (see the LICENSE.md file). If not, see
                                 <display-entity entity-name="moqui.basic.StatusItem"/></default-field></field>
 
                             <field name="receivedDate"><default-field title="Received Date"><display/></default-field></field>
-                            <field name="quantityOnHandTotal" align="right"><default-field title="QOH"><display/></default-field></field>
+                            <field name="quantityOnHandTotal" align="right"><header-field title="QOH"/>
+                                <conditional-field condition="receivedHeld[assetId]"><display/></conditional-field></field>
                             <field name="quantityAccepted" align="right"><default-field title="Accepted"><display/></default-field></field>
                             <field name="quantityRejected" align="right"><default-field title="Rejected"><display/></default-field></field>
 
@@ -581,29 +590,30 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="serialNumber"><default-field title="Ser. #"><display/></default-field></field>
 
                             <field name="updateDialog"><header-field title=""/>
-                                <conditional-field condition="shipment.statusId == 'ShipInput'">
+                                <conditional-field condition="correctable[assetReceiptId] &amp;&amp; shipment.statusId == 'ShipInput'">
                                     <dynamic-dialog id="UpdateAssetCntr" button-text="Update" transition="UpdateItemAsset" width="800">
                                         <parameter name="shipmentId"/><parameter name="assetId"/>
                                         <parameter name="statusId" value="AstIncoming"/>
                                     </dynamic-dialog>
                                 </conditional-field>
-                                <conditional-field condition="statusId == 'AstIncoming'">
+                                <conditional-field condition="correctable[assetReceiptId] &amp;&amp; statusId == 'AstIncoming'">
                                     <dynamic-dialog id="UpdateAssetCntr" button-text="Receive" transition="UpdateItemAsset" width="800">
                                         <parameter name="shipmentId"/><parameter name="assetId"/>
                                         <parameter name="statusId" value="AstAvailable"/>
                                     </dynamic-dialog>
                                 </conditional-field>
-                                <default-field>
+                                <conditional-field condition="correctable[assetReceiptId]">
                                     <dynamic-dialog id="UpdateAssetCntr" button-text="Update" transition="UpdateItemAsset" width="800">
                                         <parameter name="shipmentId"/><parameter name="assetId"/>
                                         <!-- <parameter name="statusId" value="AstAvailable"/> -->
                                     </dynamic-dialog>
-                                </default-field>
+                                </conditional-field>
                             </field>
                         </form-list>
                     </widgets></section>
                 </box-body-nopad></container-box>
             </widgets></section-iterate>
+            </widgets></section>
         </box-body></container-box>
     </widgets>
 </screen>

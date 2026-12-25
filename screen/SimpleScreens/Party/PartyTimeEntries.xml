@@ -90,13 +90,9 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
     <widgets>
         <section name="ClockInOutSection"><actions>
+            <!-- the person's running entry when the user may see it (template/work/SeenTime.js) -->
             <if condition="openTimeEntry == null">
-                <entity-find entity-name="mantle.work.time.TimeEntry" list="openTimeEntryList">
-                    <econdition field-name="partyId" from="partyId || ec.user.userAccount?.partyId"/>
-                    <econdition field-name="thruDate" operator="is-null"/>
-                    <order-by field-name="-fromDate"/>
-                </entity-find>
-                <set field="openTimeEntry" from="openTimeEntryList?.length ? openTimeEntryList[0] : null"/>
+                <set field="openTimeEntry" from="ec.resource.script('component://mr-marble/template/work/SeenTime.js').running(partyId || ec.user.userAccount?.partyId)"/>
             </if>
         </actions><widgets>
             <section name="ClockInOutInnerSection" condition="openTimeEntry != null"><widgets>
@@ -229,11 +225,13 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="clientHourRate" align="right"><conditional-field condition="showClientRates" title="Client Hour Rate"><display format="0.00#"/></conditional-field></field>
             <field name="rateAmountId"><conditional-field condition="showClientRates" title="Client Hour Calc">
-                <display-entity text="C: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
+                <display-entity text="C: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})"
+                        default-text="${rateAmountId ? ec.l10n.localize('Rate not shown') : ''}" entity-name="mantle.humanres.rate.RateAmount"/>
             </conditional-field></field>
             <field name="vendorHourRate" align="right"><conditional-field condition="showWorkerRates" title="Worker Hour Rate"><display format="0.00"/></conditional-field></field>
             <field name="vendorRateAmountId"><conditional-field condition="showWorkerRates" title="Worker Hour Calc">
-                <display-entity text="W: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
+                <display-entity text="W: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})"
+                        default-text="${vendorRateAmountId ? ec.l10n.localize('Rate not shown') : ''}" entity-name="mantle.humanres.rate.RateAmount"/>
             </conditional-field></field>
 
             <field name="pieceRateTypeEnumId"><default-field title="Piece Rate Type">
@@ -241,11 +239,13 @@ along with this software (see the LICENSE.md file). If not, see
 
             <field name="clientPieceRate" align="right"><conditional-field condition="showClientRates" title="Client Piece Rate"><display format="0.00#"/></conditional-field></field>
             <field name="pieceRateAmountId"><conditional-field condition="showClientRates" title="Client Piece Calc">
-                <display-entity text="C: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
+                <display-entity text="C: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})"
+                        default-text="${pieceRateAmountId ? ec.l10n.localize('Rate not shown') : ''}" entity-name="mantle.humanres.rate.RateAmount"/>
             </conditional-field></field>
             <field name="vendorPieceRate" align="right"><conditional-field condition="showWorkerRates" title="Worker Piece Rate"><display format="0.00#"/></conditional-field></field>
             <field name="vendorPieceRateAmountId"><conditional-field condition="showWorkerRates" title="Worker Piece Calc">
-                <display-entity text="W: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
+                <display-entity text="W: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})"
+                        default-text="${vendorPieceRateAmountId ? ec.l10n.localize('Rate not shown') : ''}" entity-name="mantle.humanres.rate.RateAmount"/>
             </conditional-field></field>
 
             <field name="hasModifiedRates">

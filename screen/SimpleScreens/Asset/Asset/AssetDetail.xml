@@ -134,7 +134,8 @@ along with this software (see the LICENSE.md file). If not, see
                 .filter(location =&gt; location.thruDate == null) : []"/>
         <script><![CDATA[
             const quantity = value => ec.l10n.format(value ?? 0, '#,##0.###')
-            const unitText = product?.['Amount#moqui.basic.Uom']?.description || 'each'
+            const unit = product?.amountUomId ? ec.entity.find('moqui.basic.Uom').condition('uomId', product.amountUomId).useCache(true).one() : null
+            const unitText = unit?.description || 'each'
             const facilityText = facility ? ec.resource.expand('FacilityNameTemplate', '', facility) : ''
             const locationText = facilityLocation ? ec.resource.expand('FacilityLocationNameTemplate', '', facilityLocation) : ''
             const owner = asset.ownerPartyId ? ec.entity.find('mantle.party.PartyDetail').condition('partyId', asset.ownerPartyId).one() : null
