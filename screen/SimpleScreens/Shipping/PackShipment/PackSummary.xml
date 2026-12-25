@@ -134,10 +134,9 @@ along with this software (see the LICENSE.md file). If not, see
         </iterate>
 
 
-        <set field="defaultNetworkPrinterId" from="ec.user.getPreference('Shipment.networkPrinterId.default')"/>
-        <!-- get network printers list now so if empty don't display network print options -->
-        <entity-find entity-name="moqui.basic.print.NetworkPrinter" list="networkPrinterList">
-            <order-by field-name="description,printerName"/></entity-find>
+        <!-- get network printers list now so if empty don't display network print options; the user's organizations' and shared ones -->
+        <set field="networkPrinterList" from="ec.resource.script('component://mr-mantle/service/mantle/facility/Printing.js').usablePrinters()"/>
+        <set field="defaultNetworkPrinterId" from="ec.resource.script('component://mr-mantle/service/mantle/facility/Printing.js').defaultPrinterId(networkPrinterList)"/>
     </actions>
     <widgets>
         <!--
