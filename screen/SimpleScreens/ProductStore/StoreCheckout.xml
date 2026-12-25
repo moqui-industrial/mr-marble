@@ -28,7 +28,7 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="simAmount"/><parameter name="simWeight"/><parameter name="simWeightUomId"/>
     <parameter name="taxGeoId"/><parameter name="taxAmount"/><parameter name="taxQuantity"/><parameter name="taxShipping"/>
 
-    <transition name="storeRate">
+    <transition name="storeRate" method="post">
         <service-call name="mantle.product.StoreAdminServices.store#StoreShippingRate"
                 in-map="{productStoreId:productStoreId, geoId:geoId || null, carrierPartyId:carrierPartyId || null,
                     shipmentMethodEnumId:shipmentMethodEnumId || null, fromWeight:fromWeight || null, thruWeight:thruWeight || null,
@@ -36,11 +36,11 @@ along with this software (see the LICENSE.md file). If not, see
                     shippingAmount:shippingAmount, currencyUomId:currencyUomId || null, description:description || null,
                     fromDate:fromDate || null, changeReason:changeReason || null}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="endRate">
+    <transition name="endRate" method="post">
         <service-call name="mantle.product.StoreAdminServices.store#StoreShippingRate"
                 in-map="{productStoreId:productStoreId, shippingRateId:shippingRateId, end:true, changeReason:changeReason}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="checkoutOptions" read-only="true">
+    <transition name="checkoutOptions" method="get" read-only="true">
         <actions><script><![CDATA[
             const out = ec.service.sync().name('mantle.product.StoreAdminServices.find#CheckoutOptions')
                 .parameters({productStoreId, choice, term: term || null, selected: term || null}).call() || {}
@@ -134,7 +134,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="simCountryGeoId"><default-field title="Country">
                     <drop-down allow-empty="true"><dynamic-options transition="checkoutOptions" server-search="true" min-length="0"
                             parameter-map="{productStoreId:productStoreId, choice:'geos'}"/></drop-down></default-field></field>
-                <field name="simStateGeoId"><default-field title="State">
+                <field name="simStateGeoId"><default-field title="State/Province">
                     <drop-down allow-empty="true"><dynamic-options transition="checkoutOptions" server-search="true" min-length="0"
                             parameter-map="{productStoreId:productStoreId, choice:'geos'}"/></drop-down></default-field></field>
                 <field name="simPostalCodeGeoId"><default-field title="Postal code geo"><text-line size="12"/></default-field></field>

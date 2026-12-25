@@ -61,7 +61,7 @@ a status the flow does not approve from. mr-boss is unchanged.
   counted on the summary line (`OrderScreens.shipmentsOf`, Marble's own find).
 - **The billing queues are counted**: To invoice and PO to bill count, exactly and in one query, the distinct order parts of
   the delivered-not-billed view (`marble.order.OrderItemDeliveryBilling`, with the saved find's part statuses and its kind),
-  kept 60 seconds as the others (`OrderQueues.queueCount`). The list itself still names the newest 5000 orders by id (round 1's
+  kept 60 seconds as the others (`OrderQueues.queueCount`). The list itself still names the newest 5000 order parts (round 1's
   `IN` list, past Oracle's 1000 binds: left).
 
 **Money**

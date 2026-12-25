@@ -27,30 +27,30 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="timePeriodId" required="true"/>
 
-    <transition name="editTimePeriod"><default-response url="."/></transition>
+    <transition name="editTimePeriod" method="get"><default-response url="."/></transition>
 
-    <transition name="createTimePeriod"><service-call name="mantle.party.TimeServices.create#TimePeriod"
+    <transition name="createTimePeriod" method="post"><service-call name="mantle.party.TimeServices.create#TimePeriod"
             in-map="{parentPeriodId:parentPeriodId, partyId:partyId, timePeriodTypeId:timePeriodTypeId, periodNum:periodNum,
                 fromDate:fromDate, thruDate:thruDate || null}"/>
         <default-response url="."/></transition>
-    <transition name="deleteTimePeriod">
+    <transition name="deleteTimePeriod" method="post">
         <service-call name="mantle.party.TimeServices.delete#TimePeriod"/>
         <actions><set field="timePeriodId" from="parentPeriodId || previousPeriodId"/></actions>
         <conditional-response url="."><condition><expression>timePeriodId</expression></condition></conditional-response>
         <default-response url="../FindTimePeriod"/>
     </transition>
-    <transition name="createNextTimePeriod">
+    <transition name="createNextTimePeriod" method="post">
         <service-call name="mantle.party.TimeServices.create#TimePeriod" in-map="{previousPeriodId:previousPeriodId, thruDate:thruDate}"/>
         <default-response url="."/>
     </transition>
-    <transition name="createPreviousTimePeriod">
+    <transition name="createPreviousTimePeriod" method="post">
         <service-call name="mantle.party.TimeServices.create#TimePeriod" in-map="{nextPeriodId:nextPeriodId, fromDate:fromDate}"/>
         <default-response url="."/>
     </transition>
     <!-- a fiscal year closed in one action (Close year, C): its open periods within it in order, each month before its quarter
         and the year last, each through close#Period with the same reason (CloseServices.close#Year, FISCAL_CLOSE, an operation
         key of the render); it stops at the first period refused, reported with its reason, those before it closed -->
-    <transition name="closeYear" begin-transaction="false">
+    <transition name="closeYear" method="post" begin-transaction="false">
         <actions>
             <service-call name="mantle.ledger.CloseServices.close#Year" out-map="yearOut"
                     in-map="{organizationPartyId:organizationPartyId, timePeriodId:timePeriodId, changeReason:changeReason,
@@ -71,7 +71,7 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
     <!-- reopen a closed fiscal period with a reason; its close run is kept, marked reopened -->
-    <transition name="reopenPeriod">
+    <transition name="reopenPeriod" method="post">
         <service-call name="mantle.ledger.CloseServices.reopen#Period"
                 in-map="{organizationPartyId:organizationPartyId, timePeriodId:timePeriodId, changeReason:changeReason}"/>
         <default-response url="."/>

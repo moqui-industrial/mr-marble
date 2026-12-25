@@ -392,7 +392,7 @@ list.
 | A duplicate check on Find Customer's create | Left (§6.5 asks it for suppliers) |
 | `_openDialog` links (Settle's credit-without-receipt preview) not checked in the browser | Left; SEL-12 records it |
 | The store's checkout policy and tax settings not edited; a code's usage not a column of Find Promo Code; a store party in a role other than staff a direct write after Mantle's check | Left ([impl-r3-catalog](impl-r3-catalog.md)) |
-| Find Order's list names the newest 5000 orders by id | Left ([impl-r2-tierb](impl-r2-tierb.md)) |
+| Find Order's list names the newest 5000 order parts | Left ([impl-r2-tierb](impl-r2-tierb.md)) |
 
 ## 5. Coverage and findings
 

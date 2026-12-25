@@ -31,7 +31,7 @@ along with this software (see the LICENSE.md file). If not, see
     carries the operation key of its render (transferKey). -->
 <!-- hemp: mr-marble:outline/ShipmentRecord -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
-    <transition name="sendTransferLine">
+    <transition name="sendTransferLine" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.issue#TransferStock" out-map="sent"
                     in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentItemSourceId:shipmentItemSourceId,
@@ -43,7 +43,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
     <!-- hemp: mr-marble:outline/ShipmentRecord#e8h2u -->
-    <transition name="moveTransferLine">
+    <transition name="moveTransferLine" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.dispatch#SubcontractStock" out-map="moved"
                     in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentItemSourceId:shipmentItemSourceId,
@@ -54,7 +54,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
         <error-response url="."/>
     </transition>
-    <transition name="shipTransfer">
+    <transition name="shipTransfer" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.ship#Transfer" out-map="shipped"
                     in-map="{operationKey:operationKey, shipmentId:shipmentId, shipShort:shipShort == 'true'}"/>
@@ -65,7 +65,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
     <!-- hemp: mr-marble:outline/ShipmentRecord#ewker -->
-    <transition name="receiveTransferLine">
+    <transition name="receiveTransferLine" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.receive#TransferStock" out-map="received"
                     in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentItemSourceId:shipmentItemSourceId,

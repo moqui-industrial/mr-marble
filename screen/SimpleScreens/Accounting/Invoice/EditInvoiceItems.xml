@@ -21,20 +21,20 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="invoiceId" required="true"/>
 
-    <transition name="assetDetail"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
-    <transition name="editProduct"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
+    <transition name="assetDetail" method="get"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
 
-    <transition name="createInvoiceItem"><service-call name="mantle.account.InvoiceServices.create#InvoiceItem"/>
+    <transition name="createInvoiceItem" method="post"><service-call name="mantle.account.InvoiceServices.create#InvoiceItem"/>
         <default-response url="."/></transition>
-    <transition name="updateInvoiceItem"><service-call name="mantle.account.InvoiceServices.update#InvoiceItem"/>
+    <transition name="updateInvoiceItem" method="post"><service-call name="mantle.account.InvoiceServices.update#InvoiceItem"/>
         <default-response url="."/></transition>
     <!-- an issued invoice's line (description, the other party's product, date), with the organization the user works for,
         as the other line writes post it (Mantle checks the side's edit permission there) -->
-    <transition name="updateInvoiceItemClosed"><parameter name="invoiceId"/><parameter name="invoiceItemSeqId"/>
+    <transition name="updateInvoiceItemClosed" method="post"><parameter name="invoiceId"/><parameter name="invoiceItemSeqId"/>
         <parameter name="organizationPartyId"/>
         <service-call name="mantle.account.InvoiceServices.update#InvoiceItemClosed"/>
         <default-response url="."/></transition>
-    <transition name="deleteInvoiceItem"><service-call name="mantle.account.InvoiceServices.delete#InvoiceItem"/>
+    <transition name="deleteInvoiceItem" method="post"><service-call name="mantle.account.InvoiceServices.delete#InvoiceItem"/>
         <default-response url="."/></transition>
 
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>

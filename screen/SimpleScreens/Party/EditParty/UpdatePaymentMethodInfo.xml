@@ -22,9 +22,10 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="paymentMethodTypeEnumId"/>
     <parameter name="orderId"/><!-- for pass through -->
 
-    <transition name="storePaymentMethodInfo"><service-call name="mantle.account.PaymentMethodServices.store#PaymentMethodInfo"/>
+    <transition name="storePaymentMethodInfo" method="post"><service-call name="mantle.account.PaymentMethodServices.store#PaymentMethodInfo"/>
         <default-response url=".."/></transition>
     <transition-include name="getGeoCountryStates" location="component://mr-marble/template/party/PartyForms.xml"/>
+    <transition-include name="confirmSignIn" location="component://tools/template/ConfirmSignIn.xml"/>
 
     <actions>
         <service-call name="mantle.account.PaymentMethodServices.get#PartyPaymentMethodInfo" out-map="methodInfo" in-map="context"/>
@@ -45,8 +46,10 @@ along with this software (see the LICENSE.md file). If not, see
             <order-by field-name="description"/></entity-find>
     </actions>
     <widgets>
+        <section-include name="ConfirmSignIn" location="component://tools/template/ConfirmSignIn.xml"/>
         <!-- hemp: mr-marble:outline/BankAccounts#e5bv8 -->
         <form-single name="PaymentMethodInfoForm" transition="storePaymentMethodInfo" map="methodInfoFlat"
+                recent-auth="${methodInfo.isBankAccount}"
                 extends="component://mr-marble/template/party/PartyForms.xml#PaymentMethodInfo">
             <!-- this is needed for use in the OrderDetail screen -->
             <field name="orderId"><default-field><hidden/></default-field></field>

@@ -29,50 +29,50 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- A customer agreement (AgrSales, AgrProduct; §6.5 C, plan/impl-r3-sell.md) goes through Mantle's SalesAgreementServices at
         the revision the page read (template/party/SalesAgreement.js): its header, parties, terms, items with their prices,
         Activate, End and Renew. Any other agreement has the forms below; a purchase agreement's go through Mantle's services too. -->
-    <transition name="storeSalesAgreement"><parameter name="agreementRevision"/><actions>
+    <transition name="storeSalesAgreement" method="post"><parameter name="agreementRevision"/><actions>
         <script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').act('header', context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
-    <transition name="storeAgreementParty"><parameter name="agreementRevision"/><parameter name="remove"/><actions>
+    <transition name="storeAgreementParty" method="post"><parameter name="agreementRevision"/><parameter name="remove"/><actions>
         <script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').act('party', context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
-    <transition name="storeAgreementTerm"><parameter name="agreementRevision"/><parameter name="remove"/><actions>
+    <transition name="storeAgreementTerm" method="post"><parameter name="agreementRevision"/><parameter name="remove"/><actions>
         <script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').act('term', context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
-    <transition name="storeAgreementItem"><parameter name="agreementRevision"/><parameter name="remove"/><actions>
+    <transition name="storeAgreementItem" method="post"><parameter name="agreementRevision"/><parameter name="remove"/><actions>
         <script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').act('item', context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
-    <transition name="activateAgreement"><parameter name="agreementRevision"/><parameter name="acceptanceEvidence"/><actions>
+    <transition name="activateAgreement" method="post"><parameter name="agreementRevision"/><parameter name="acceptanceEvidence"/><actions>
         <script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').act('activate', context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
-    <transition name="endAgreement"><parameter name="agreementRevision"/><parameter name="reason"/><parameter name="endDate"/><actions>
+    <transition name="endAgreement" method="post"><parameter name="agreementRevision"/><parameter name="reason"/><parameter name="endDate"/><actions>
         <script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').act('end', context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
     <!-- the renewal is a new draft: it opens -->
-    <transition name="renewAgreement"><parameter name="agreementRevision"/><actions>
+    <transition name="renewAgreement" method="post"><parameter name="agreementRevision"/><actions>
         <set field="renewed" from="ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').act('renew', context)"/>
         <if condition="renewed?.agreementId"><set field="agreementId" from="renewed.agreementId"/></if>
     </actions><default-response url="." parameter-map="{agreementId:agreementId}"/><error-response url="."/></transition>
 
     <!-- the direct edit of an agreement that is not a customer agreement (SalesAgreement.js direct refuses a customer one, and
         changes a purchase agreement through Mantle's services, which count its revision for a new approval) -->
-    <transition name="updateAgreement"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').direct('header', context)</script></actions>
+    <transition name="updateAgreement" method="post"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').direct('header', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="createTerm"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').direct('addTerm', context)</script></actions>
+    <transition name="createTerm" method="post"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').direct('addTerm', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="deleteTerm"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').direct('deleteTerm', context)</script></actions>
+    <transition name="deleteTerm" method="post"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').direct('deleteTerm', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="createAgreementItem"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').direct('addItem', context)</script></actions>
+    <transition name="createAgreementItem" method="post"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').direct('addItem', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="deleteAgreementItem"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').direct('deleteItem', context)</script></actions>
+    <transition name="deleteAgreementItem" method="post"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').direct('deleteItem', context)</script></actions>
         <default-response url="."/></transition>
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
     <!-- a customer agreement's documents only by one who may change it (SalesAgreement.js content) -->
-    <transition name="createContent"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').content('mantle.party.AgreementServices.create#AgreementContent', context)</script></actions>
+    <transition name="createContent" method="post"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').content('mantle.party.AgreementServices.create#AgreementContent', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="updateContent"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').content('mantle.party.AgreementServices.update#AgreementContent', context)</script></actions>
+    <transition name="updateContent" method="post"><actions><script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').content('mantle.party.AgreementServices.update#AgreementContent', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="downloadContent" read-only="true">
+    <transition name="downloadContent" method="get" read-only="true">
         <parameter name="agreementId" required="true"/><parameter name="agreementContentId" required="true"/>
         <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
         <actions>

@@ -18,16 +18,16 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="partyId" required="true"/>
 
-    <transition name="editInvoice"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
+    <transition name="editInvoice" method="get"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
 
-    <transition name="recordTimeEntry"><service-call name="mantle.work.TimeServices.store#TimeEntry"/>
+    <transition name="recordTimeEntry" method="post"><service-call name="mantle.work.TimeServices.store#TimeEntry"/>
         <default-response url="."/></transition>
-    <transition name="clockInTimeEntry"><service-call name="mantle.work.TimeServices.create#TimeEntryClockIn"/>
+    <transition name="clockInTimeEntry" method="post"><service-call name="mantle.work.TimeServices.create#TimeEntryClockIn"/>
         <default-response url="."/></transition>
 
-    <transition name="resetAndGetTimeEntryRates"><service-call name="mantle.work.TimeServices.resetAndGet#TimeEntryRates"/>
+    <transition name="resetAndGetTimeEntryRates" method="post"><service-call name="mantle.work.TimeServices.resetAndGet#TimeEntryRates"/>
         <default-response url="."/></transition>
-    <transition name="createWorkerInvoiceItems"><service-call name="mantle.account.InvoiceServices.create#WorkerInvoiceItems"
+    <transition name="createWorkerInvoiceItems" method="post"><service-call name="mantle.account.InvoiceServices.create#WorkerInvoiceItems"
             in-map="{invoiceId:invoiceId || null, workerPartyId:workerPartyId, vendorPartyId:vendorPartyId, thruDate:thruDate || null}"/>
         <default-response url="."/></transition>
 
@@ -76,7 +76,8 @@ along with this software (see the LICENSE.md file). If not, see
                 Object.assign(stored[key], {vendorRateAmountId: null, vendorPieceRate: null, vendorPieceRateAmountId: null})
             timeEntryList = rows.map(row => Object.assign({}, stored[row.timeEntryId] || {}, {timeEntryId: row.timeEntryId, partyId: row.partyId,
                 fromDate: row.fromDate == null ? null : new Date(Number(row.fromDate)), thruDate: row.thruDate == null ? null : new Date(Number(row.thruDate)),
-                hours: row.hours, breakHours: row.breakHours, workEffortId: row.workEffortId, clientPartyId: row.clientPartyId,
+                hours: row.hours, breakHours: row.breakHours, workEffortId: row.workEffortId,
+                itemText: row.workEffortId ? row.itemHidden ? row.workEffortId : `${row.workEffortId}: ${row.workEffortName}` : null, clientPartyId: row.clientPartyId,
                 workTypeEnumId: row.workTypeEnumId, rateTypeEnumId: row.rateTypeEnumId, comments: row.comments, invoiceId: row.invoiceId,
                 vendorInvoiceId: row.vendorInvoiceId, clientHourRate: row.clientHourRate ?? null, vendorHourRate: row.vendorHourRate ?? null}))
             timeEntryListCount = out.rowCount ?? rows.length
@@ -197,7 +198,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <drop-down allow-empty="true"><dynamic-options transition="getTaskList" min-length="0" server-search="true"
                             parameter-map="{assignedPartyId:partyId}"/></drop-down>
                 </header-field>
-                <default-field><display-entity entity-name="mantle.work.effort.WorkEffort" text="WorkEffortNameTemplate"/></default-field>
+                <!-- the name as find#TimeEntries gives it: none of an item whose project keeps it from the user -->
+                <default-field><display text="${itemText || ''}"/></default-field>
             </field>
             <field name="facilityId">
                 <header-field title="Facility" show-order-by="true"><drop-down allow-empty="true">

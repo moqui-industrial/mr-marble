@@ -33,12 +33,23 @@ const status = (orderId, orderPartSeqId = "01") =>
     sys(() => ec.entity.find("mantle.order.OrderPart").condition({orderId, orderPartSeqId}).one().statusId)
 // an order of two parts, outside the queues' expectations
 const TWO = "SPEC_FOQ_TWO"
+// and one whose first part is shipped and not billed, the second not shipped
+const HALF = "SPEC_FOQ_HALF"
+// delivered and not billed, between two others: no sale of ours, so neither listed nor counted
+const OTHERS = "SPEC_FOQ_OTHERS"
 
 // An order of one part and one line: a sale from the seller to the customer, or a purchase from the supplier
 function order(
     orderId,
     statusId,
-    {purchase = false, otherPartyOrderId = null, estimatedDeliveryDate = null, channel = null, line = {}} = {}
+    {
+        purchase = false,
+        vendorPartyId = purchase ? SUPPLIER : SELLER,
+        otherPartyOrderId = null,
+        estimatedDeliveryDate = null,
+        channel = null,
+        line = {}
+    } = {}
 ) {
     make("mantle.order.OrderHeader", {
         orderId,
@@ -54,7 +65,7 @@ function order(
         statusId,
         otherPartyOrderId,
         estimatedDeliveryDate,
-        vendorPartyId: purchase ? SUPPLIER : SELLER,
+        vendorPartyId,
         customerPartyId: purchase ? SELLER : CUSTOMER,
         partTotal: 10
     })
@@ -126,6 +137,10 @@ spec({
             vendorPartyId: SELLER,
             customerPartyId: CUSTOMER
         })
+        order(HALF, "OrderCompleted")
+        const second = {orderId: HALF, orderPartSeqId: "02"}
+        make("mantle.order.OrderPart", {...second, statusId: "OrderCompleted", vendorPartyId: SELLER, customerPartyId: CUSTOMER})
+        make("mantle.order.OrderItem", {...second, orderItemSeqId: "02", itemTypeEnumId: "ItemProduct", quantity: 1, unitAmount: 5})
         // delivered: two shipped of the sale (none billed), one and one of the billed sale (two billed), eight pieces of each
         // sale of two boxes (two boxes billed, and one), three received of the purchase
         const asset = sys(() => ec.entity.find("mantle.product.asset.Asset").limit(1).list()[0])
@@ -151,6 +166,23 @@ spec({
             orderId: ORDERS.billed,
             orderItemSeqId: "01",
             quantity: 1,
+            issuedDate: ec.user.nowTimestamp
+        })
+        make("mantle.product.issuance.AssetIssuance", {
+            assetIssuanceId: HALF,
+            assetId: asset.assetId,
+            orderId: HALF,
+            orderItemSeqId: "01",
+            quantity: 2,
+            issuedDate: ec.user.nowTimestamp
+        })
+        order(OTHERS, "OrderCompleted", {vendorPartyId: SUPPLIER})
+        make("mantle.product.issuance.AssetIssuance", {
+            assetIssuanceId: OTHERS,
+            assetId: asset.assetId,
+            orderId: OTHERS,
+            orderItemSeqId: "01",
+            quantity: 2,
             issuedDate: ec.user.nowTimestamp
         })
         const invoiceItem = sys(() => ec.entity.find("mantle.account.invoice.InvoiceItem").limit(1).list()[0])
@@ -218,6 +250,24 @@ feature("each queue finds its orders among the spec's", {
     }
 })
 
+feature("To invoice lists the part of an order that is shipped and not billed, as it is counted", {
+    when() {
+        return sys(() => ({
+            parts: queues()
+                .queueFind("MARBLE_ORD_INVOICE")
+                .condition("orderId", HALF)
+                .list()
+                .map(row => row.orderPartSeqId),
+            listed: queues().queueFind("MARBLE_ORD_INVOICE").count(),
+            counted: queues().queueCount("MARBLE_ORD_INVOICE")
+        }))
+    },
+    then({parts, listed, counted}) {
+        parts == ["01"]
+        listed == counted
+    }
+})
+
 // Receive Item offers the cost, started at the order's for one piece, to who reads product costs and the accounting (Full, Money)
 // and to an administrator, as whom it renders here. Stock and Make receive with no cost field, and Mantle takes the order's cost
 // for a piece by itself (mr-mantle test/shipment/WarehouseReceiving)
@@ -254,14 +304,15 @@ feature("stock issued on a line sold by the box is shown and priced in boxes, an
             }
         }
         return {
-            report: render("Accounting/Reports/OrderIssuedInvoiced", {orderId: ORDERS.boxOpen, filterBy: "both"}),
+            report: render("Accounting/Reports/OrderIssuedInvoiced", {orderId: "SPEC_FOQ_BOX", orderId_op: "begins", filterBy: "both"}),
             receipt: render("Shipment/ShipmentDetail/ReceiveItem", key),
             offered: ["john.doe", "marble.full", "marble.money", "marble.stock", "marble.make"].filter(costOffered)
         }
     },
     then({report, receipt, offered}) {
         offered == ["john.doe", "marble.full", "marble.money"]
-        report.includes(ORDERS.boxOpen)
+        // all of the other's two boxes are issued, as eight pieces, and billed
+        report.includes(ORDERS.boxOpen) && !report.includes(ORDERS.boxBilled)
         // two boxes at 5.00, not eight
         !report.includes("40.00")
         receipt.includes("1.25")

@@ -27,7 +27,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- the selected rows, each on its own with its result: an approval waiting is decided, not read (as Mark all read leaves
         it), and a row that is not the user's, or is read already, is refused with that word -->
-    <transition name="markViewed">
+    <transition name="markViewed" method="post">
         <parameter name="selectedIds"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
@@ -49,22 +49,23 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script></actions>
         <default-response url="." parameter-map="keptParams"/><error-response url="."/>
     </transition>
-    <transition name="markAllViewed">
+    <transition name="markAllViewed" method="post">
         <service-call name="org.moqui.ui.NotificationServices.mark#NotificationsViewed" out-map="marked"/>
         <actions><message>${marked?.viewedCount || 0} marked read</message></actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="approve">
+    <transition name="approve" method="post">
         <service-call name="org.moqui.ui.NotificationServices.approve#NotificationMessage" in-map="{notificationMessageId:notificationMessageId}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
+    <transition-include name="confirmSignIn" location="component://tools/template/ConfirmSignIn.xml"/>
     <!-- the reason is the confirmation; required where the topic says so (the service refuses without one) -->
-    <transition name="refuse">
+    <transition name="refuse" method="post">
         <service-call name="org.moqui.ui.NotificationServices.refuse#NotificationMessage"
                 in-map="{notificationMessageId:notificationMessageId, reason:reason || null}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="topicSubscriptions">
+    <transition name="topicSubscriptions" method="post">
         <!-- The caller's own choices only: the form's rows (topic_N with its two choices), or one topic posted plainly.
             Never the whole request, which let a post set allNotifications (every message of the topic, other users'
             too), and never a private topic, which a user must be made a member of. -->
@@ -111,6 +112,10 @@ along with this software (see the LICENSE.md file). If not, see
             <order-by field-name="description"/></entity-find>
     </actions>
     <widgets>
+        <!-- a terminal's form for an approval that asks for a recent sign-in (a pay run, a pay adjustment): there while one waits -->
+        <section name="ConfirmApprovals" condition="notificationList.some((row) =&gt; row.approveRecentAuth &amp;&amp; !row.viewedDate)"><widgets>
+            <section-include name="ConfirmSignIn" location="component://tools/template/ConfirmSignIn.xml"/>
+        </widgets></section>
         <!-- the queues, then the actions of the whole list (MR-Upgrade §5.3) -->
         <container id="NotificationQueues" style="row items-center">
             <link url="." text="Unread ${unreadCount}" parameter-map="{showViewed:'false', approvals:'false', pageIndex:0}"
@@ -162,7 +167,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- an approval waiting: Approve, and Refuse with its reason -->
                 <!-- the decision is final for the message, so it asks first -->
                 <link url="approve" text="Approve" link-type="hidden-form" btn-type="success" condition="canApprove &amp;&amp; !viewedDate"
-                        confirmation="Approve: ${titleText}?"
+                        confirmation="Approve: ${titleText}?" recent-auth="${approveRecentAuth}"
                         parameter-map="{notificationMessageId:notificationMessageId}"/>
                 <container-dialog id="RefuseDialog" button-text="Refuse" condition="canRefuse &amp;&amp; !viewedDate">
                     <!-- hemp: mr-marble:outline/MyMessages#ejr63 -->

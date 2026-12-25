@@ -31,24 +31,24 @@ along with this software (see the LICENSE.md file). If not, see
         </if>
     </always-actions>
 
-    <transition name="taskDetail"><default-response url="../Task/TaskDetail"/></transition>
+    <transition name="taskDetail" method="get"><default-response url="../Task/TaskDetail"/></transition>
 
     <!-- the list's fields for the user's own entry; rates are not set here -->
-    <transition name="recordTimeEntry">
+    <transition name="recordTimeEntry" method="post">
         <service-call name="mantle.work.TimeServices.store#TimeEntry" in-map="Object.fromEntries(Object.entries({timeEntryId:timeEntryId,
                 partyId:partyId, fromDate:fromDate, thruDate:thruDate, hours:hours, breakHours:breakHours, pieceCount:pieceCount,
                 clientPartyId:clientPartyId, workEffortId:workEffortId, workTypeEnumId:workTypeEnumId, emplPositionClassId:emplPositionClassId,
                 rateTypeEnumId:rateTypeEnumId, facilityId:facilityId, comments:comments}).filter((entry) =&gt; entry[1] != null))"/>
         <default-response url="."/>
     </transition>
-    <transition name="clockInTimeEntry"><service-call name="mantle.work.TimeServices.create#TimeEntryClockIn"
+    <transition name="clockInTimeEntry" method="post"><service-call name="mantle.work.TimeServices.create#TimeEntryClockIn"
             in-map="Object.fromEntries(Object.entries({partyId:partyId, clientPartyId:clientPartyId, workEffortId:workEffortId,
                 facilityId:facilityId, workTypeEnumId:workTypeEnumId, emplPositionClassId:emplPositionClassId, rateTypeEnumId:rateTypeEnumId,
                 comments:comments}).filter((entry) =&gt; entry[1] != null))"/>
         <default-response url="."/></transition>
 
     <!-- the user's timer (D5, MR-Upgrade §6.12): one running for each person; a timer on a task starts from the task -->
-    <transition name="toggleTimer">
+    <transition name="toggleTimer" method="post">
         <actions><script><![CDATA[
             const timer = ec.service.sync().name('mantle.work.TimesheetServices.get#Timer').call()?.timer
             if (timer) ec.service.sync().name('mantle.work.TimesheetServices.stop#Timer').parameters({timeEntryId: timer.timeEntryId}).call()

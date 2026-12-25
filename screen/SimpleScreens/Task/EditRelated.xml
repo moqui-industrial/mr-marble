@@ -22,7 +22,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a dependency through Mantle's add#TaskDependency and remove#TaskDependency (the loop and tree checks; MR-Upgrade §6.1), with
         its lag in working days (§6.12 C: 0 or more; adding a dependency that is there already sets its lag);
         another relation, which Mantle has no service of, by one who may change the task (get#TaskAccess) -->
-    <transition name="addRelated">
+    <transition name="addRelated" method="post">
         <actions><script><![CDATA[
             const type = ec.entity.find('moqui.basic.Enumeration').condition('enumId', workEffortAssocTypeEnumId).one()
             if (![fromWorkEffortId, toWorkEffortId].includes(workEffortId) ||
@@ -38,7 +38,7 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script></actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="deleteRelated">
+    <transition name="deleteRelated" method="post">
         <actions><script><![CDATA[
             const type = ec.entity.find('moqui.basic.Enumeration').condition('enumId', workEffortAssocTypeEnumId).one()
             if (![fromWorkEffortId, toWorkEffortId].includes(workEffortId) ||
@@ -61,9 +61,9 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script></actions>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="taskSummary"><default-response url="../TaskSummary"/></transition>
+    <transition name="taskSummary" method="get"><default-response url="../TaskSummary"/></transition>
 
-    <transition name="getProjectTasks">
+    <transition name="getProjectTasks" method="get" read-only="true">
         <actions>
             <service-call name="mantle.work.ProjectServices.get#ProjectTasks" in-map="context" out-map="context"/>
             <script>ec.web.sendJsonResponse(resultList)</script>

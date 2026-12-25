@@ -14,7 +14,7 @@ along with this software (see the LICENSE.md file). If not, see
 -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
 
-    <transition name="getPackageWeight">
+    <transition name="getPackageWeight" method="post">
         <parameter name="shipmentId" required="true"/>
         <parameter name="shipmentPackageSeqId" required="true"/>
         <parameter name="shipmentBoxTypeId"/>
@@ -40,9 +40,10 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getShippingOptions"><actions>
+    <transition name="getShippingOptions" method="post"><actions>
+        <!-- a read: an address the carrier corrects is not kept here (validateAddress does that) -->
         <service-call name="mantle.shipment.ShipmentInfoServices.get#ShipmentShippingOptions" out-map="shipOptsOut"
-                in-map="{shipmentId:shipmentId, getRates:true}"/>
+                in-map="{shipmentId:shipmentId, getRates:true, updateAddress:false}"/>
         <script>
             const outList = []
             for (const sop of shipOptsOut.shippingOptions) outList.push({value:`${sop.carrierPartyId}:${sop.shipmentMethodEnumId}`.toString(),
@@ -64,7 +65,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getShipmentLabel" read-only="true">
+    <transition name="getShipmentLabel" method="get" read-only="true">
         <parameter name="shipmentId"/>
         <parameter name="shipmentPackageSeqId"/>
         <parameter name="shipmentRouteSegmentSeqId"/>

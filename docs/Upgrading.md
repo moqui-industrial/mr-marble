@@ -280,7 +280,8 @@ Edit Party and Edit Customer show the end date and Require Password Change of an
 Mantle's older order, shipment, invoice and payment services ask the caller's permission themselves (mr-mantle
 `docs/Upgrading.md`, its last section), so a group that opens a page without it is refused there:
 
-- Order Detail's Invoice needs `RECEIVABLE_EDIT` or `PAYABLE_EDIT`, which the Money and Full groups have and Sell and Buy do not.
+- Order Detail's Invoice needs `RECEIVABLE_EDIT` or `PAYABLE_EDIT`, which the Money and Full groups have and Sell and Buy do not. A
+  cancelled sale has none, and where the seller's approval setting is on a sale has it once it is approved.
 - A customer credit memo that names no invoice is finalized or applied with `INVOICE_APPROVE`, which the Money and Full groups
   have.
 - A request's Create Purchase Order needs `PURCHASE_ORDER_EDIT`, which the Work group does not have: its users do not see the

@@ -71,19 +71,19 @@ function rowKind(vendorPartyId, customerPartyId, orderPurposeEnumId, placedDate)
     return {kind: purchase ? "PO" : quote ? "QT" : "SO", otherPartyId: purchase ? vendorPartyId : customerPartyId}
 }
 
-// The most orders the delivered-not-billed condition names (the queue's own size; past it the newest are kept and the
+// The most order parts the delivered-not-billed condition names (the queue's own size; past it the newest are kept and the
 // screen says so)
 const NOT_BILLED_CAP = 5000
 
-// The orders (of orderType, Sales or Purchase, or any) in a status after approval with a line delivered (issued or
+// The order parts (of orderType, Sales or Purchase, or any) in a status after approval with a line delivered (issued or
 // received) beyond what is billed, found in the database (entity/MarbleOrderViews.xml: each sum is its member's sub-select,
 // so the comparison is a condition on each line), the newest NOT_BILLED_CAP of them by entry date, with a warning when
 // there are more
 // The line conditions of the delivered-not-billed view (entity/MarbleOrderViews.xml): the order's kind (a purchase: the customer
-// one of ours and the vendor not, as rowKind; a sale: any other; null for any) and a line delivered (issued or received) beyond
-// what is billed. What is delivered is in the product's stock unit, what is billed in the line's own: a line in its product's
-// unit is compared in the database, one in another unit by Mantle's LineUnits, the newest CONVERTED_CAP of them (the list warns
-// when there are more)
+// one of ours and the vendor not, as rowKind; a sale: the vendor one of ours, as the list's role filter; null for any) and a
+// line delivered (issued or received) beyond what is billed. What is delivered is in the product's stock unit, what is billed
+// in the line's own: a line in its product's unit is compared in the database, one in another unit by Mantle's LineUnits, the
+// newest CONVERTED_CAP of them (the list warns when there are more)
 const CONVERTED_CAP = 1000
 function kindCondition(orderType) {
     const type = String(orderType ?? "").toLowerCase()
@@ -93,15 +93,64 @@ function kindCondition(orderType) {
             [cf.makeCondition("customerPartyId", "in", internal), cf.makeCondition("vendorPartyId", "not-in", internal, true)],
             "and"
         )
-    if (type === "sales")
-        return cf.makeCondition(
-            [cf.makeCondition("vendorPartyId", "in", internal), cf.makeCondition("customerPartyId", "not-in", internal, true)],
-            "or"
-        )
+    if (type === "sales") return cf.makeCondition("vendorPartyId", "in", internal)
     return null
 }
+const either = (...parts) => cf.makeCondition(parts, "or")
+const sameUnit = () =>
+    either(
+        cf.makeCondition("quantityUomId", "is-null", null),
+        cf.makeCondition("productAmountUomId", "is-null", null),
+        cf.makeConditionToField("quantityUomId", "equals", "productAmountUomId")
+    )
+const otherUnit = () => cf.makeConditionToField("quantityUomId", "not-equals", "productAmountUomId")
+const lineCondition = ({orderId, orderItemSeqId}) => cf.makeCondition({orderId, orderItemSeqId})
+// the find's lines in another unit than their product's, the newest CONVERTED_CAP by the date field
+function convertedLines(find, dateField, kind, warn) {
+    const lines = Array.from(
+        find
+            .orderBy("-" + dateField + ",-orderId")
+            .limit(CONVERTED_CAP + 1)
+            .list()
+    )
+    if (warn && lines.length > CONVERTED_CAP)
+        ec.message.addMessage(
+            `More than ${CONVERTED_CAP} ${kind} order lines are in another unit than their product's stock; the newest ${CONVERTED_CAP} are looked at`,
+            "warning"
+        )
+    return lines.slice(0, CONVERTED_CAP)
+}
+const unitsOf = line => ec.resource.script("component://mr-mantle/service/mantle/order/LineUnits.js").of(line)
+
+// The lines of the report Order Issued and Invoiced (mantle.order.OrderItemShipBillSummary): not issued, or issued in another
+// quantity than ordered (filterBy issued), the same of what is billed (billed), or either
+function notIssuedOrBilled(filterBy, itemTypeEnumIds) {
+    const parts = []
+    if (filterBy !== "issued")
+        parts.push(
+            cf.makeCondition("billedQuantity", "is-null", null),
+            cf.makeConditionToField("quantity", "not-equals", "billedQuantity")
+        )
+    if (filterBy !== "billed") {
+        parts.push(
+            cf.makeCondition("issuedQuantity", "is-null", null),
+            cf.makeCondition([sameUnit(), cf.makeConditionToField("quantity", "not-equals", "issuedQuantity")], "and")
+        )
+        const find = ec.entity
+            .find("mantle.order.OrderItemShipBillSummary")
+            .condition("vendorRoleTypeId", "OrgInternal")
+            .condition("itemTypeEnumId", "in", itemTypeEnumIds)
+            .condition(otherUnit())
+            .condition("issuedQuantity", "is-not-null", null)
+            .selectField("orderId,orderItemSeqId,productId,quantity,quantityUomId,selectedAmount,issuedQuantity,placedDate")
+        for (const line of convertedLines(find, "placedDate", "issued", true)) {
+            const units = unitsOf(line)
+            if (!units.line(line.issuedQuantity).eq(units.quantity)) parts.push(lineCondition(line))
+        }
+    }
+    return either(...parts)
+}
 function deliveredCondition(kind, warn = false) {
-    const either = (...parts) => cf.makeCondition(parts, "or")
     const delivered = field =>
         cf.makeCondition(
             [
@@ -113,63 +162,56 @@ function deliveredCondition(kind, warn = false) {
             ],
             "or"
         )
-    const sameUnit = either(
-        cf.makeCondition("quantityUomId", "is-null", null),
-        cf.makeCondition("productAmountUomId", "is-null", null),
-        cf.makeConditionToField("quantityUomId", "equals", "productAmountUomId")
-    )
-    const open = [cf.makeCondition([sameUnit, either(delivered("issuedQuantity"), delivered("receivedQuantity"))], "and")]
+    const open = [cf.makeCondition([sameUnit(), either(delivered("issuedQuantity"), delivered("receivedQuantity"))], "and")]
     let find = ec.entity
         .find("marble.order.OrderItemDeliveryBilling")
         .condition("partStatusId", "in", DELIVERY_STATUSES)
-        .condition(cf.makeConditionToField("quantityUomId", "not-equals", "productAmountUomId"))
+        .condition(otherUnit())
         .condition(either(cf.makeCondition("issuedQuantity", "greater", 0), cf.makeCondition("receivedQuantity", "greater", 0)))
     if (kind) find = find.condition(kind)
-    const lineUnits = ec.resource.script("component://mr-mantle/service/mantle/order/LineUnits.js")
-    const converted = Array.from(find.orderBy("-entryDate,-orderId").limit(CONVERTED_CAP + 1).list())
-    if (warn && converted.length > CONVERTED_CAP)
-        ec.message.addMessage(
-            `More than ${CONVERTED_CAP} delivered order lines are in another unit than their product's stock; the newest ${CONVERTED_CAP} by entry date are looked at`,
-            "warning"
-        )
-    for (const line of converted.slice(0, CONVERTED_CAP)) {
-        const units = lineUnits.of(line)
+    for (const line of convertedLines(find, "entryDate", "delivered", warn)) {
+        const units = unitsOf(line)
         const beyond = moved => units.exceeds(units.line(moved), line.billedQuantity)
-        if (beyond(line.issuedQuantity) || beyond(line.receivedQuantity))
-            open.push(
-                cf.makeCondition(
-                    [
-                        cf.makeCondition("orderId", "equals", line.orderId),
-                        cf.makeCondition("orderItemSeqId", "equals", line.orderItemSeqId)
-                    ],
-                    "and"
-                )
-            )
+        if (beyond(line.issuedQuantity) || beyond(line.receivedQuantity)) open.push(lineCondition(line))
     }
     return either(...open)
 }
-function notBilledOrderIds(orderType) {
+function notBilledParts(orderType) {
     let find = ec.entity
         .find("marble.order.OrderItemDeliveryBilling")
         .condition("partStatusId", "in", DELIVERY_STATUSES)
-        .selectField("orderId,entryDate")
+        .selectField("orderId,orderPartSeqId,entryDate")
         .distinct(true)
-        .orderBy("-entryDate,-orderId")
+        .orderBy("-entryDate,-orderId,orderPartSeqId")
         .limit(NOT_BILLED_CAP + 1)
     const kind = kindCondition(orderType)
     if (kind) find = find.condition(kind)
-    const ids = find
-        .condition(deliveredCondition(kind, true))
-        .list()
-        .map(row => row.orderId)
-    if (ids.length > NOT_BILLED_CAP) {
+    const parts = Array.from(find.condition(deliveredCondition(kind, true)).list())
+    if (parts.length > NOT_BILLED_CAP) {
         ec.message.addMessage(
-            `More than ${NOT_BILLED_CAP} orders are delivered and not billed; the newest ${NOT_BILLED_CAP} by entry date are listed`,
+            `More than ${NOT_BILLED_CAP} order parts are delivered and not billed; the newest ${NOT_BILLED_CAP} by entry date are listed`,
             "warning"
         )
-        ids.length = NOT_BILLED_CAP
+        parts.length = NOT_BILLED_CAP
     }
-    return ids
+    return parts
+}
+// The condition that names order parts, by their place in the order: few orders have more than one or two
+function partsCondition(parts) {
+    const orderIds = new Map()
+    for (const {orderId, orderPartSeqId} of parts)
+        if (orderIds.has(orderPartSeqId)) orderIds.get(orderPartSeqId).push(orderId)
+        else orderIds.set(orderPartSeqId, [orderId])
+    // no part: a condition nothing matches
+    if (!orderIds.size) return cf.makeCondition("orderId", "equals", "_NA_")
+    return either(
+        ...Array.from(orderIds, ([orderPartSeqId, ids]) =>
+            cf.makeCondition(
+                [cf.makeCondition("orderPartSeqId", "equals", orderPartSeqId), cf.makeCondition("orderId", "in", ids)],
+                "and"
+            )
+        )
+    )
 }
 
 // The list's conditions beyond its find fields (null for none), from the request's or a saved find's parameters
@@ -214,11 +256,7 @@ function condition(parameters) {
                 "or"
             )
         )
-    if (p.notBilled === "true") {
-        const ids = notBilledOrderIds(p.orderType)
-        // no order: a condition nothing matches
-        parts.push(cf.makeCondition("orderId", "in", ids.length ? ids : ["_NA_"]))
-    }
+    if (p.notBilled === "true") parts.push(partsCondition(notBilledParts(p.orderType)))
     const quick = listFind.quickCondition(
         p.quickFilter,
         ["orderId", "otherPartyOrderId", "externalId"],
@@ -244,7 +282,7 @@ function queueFind(formListFindId) {
 
 // A queue's count: the order parts its find names. A billing queue (notBilled) is counted on the delivered-not-billed view
 // itself, its distinct order parts in one query with the saved find's fields the view has (the part's status) and its kind:
-// exact, with no list of ids (the list itself names the newest NOT_BILLED_CAP orders)
+// exact, with no list of ids (the list itself names the newest NOT_BILLED_CAP parts)
 function queueCount(formListFindId) {
     const p = listFind.findParameters(formListFindId)
     if (p.notBilled !== "true") return queueFind(formListFindId).count()
@@ -253,8 +291,9 @@ function queueCount(formListFindId) {
             skipFields: SKIP_FIELDS,
             keyFields: "orderId,orderPartSeqId",
             more(parameters, find) {
-                const kind = kindCondition(parameters.orderType)
-                return (kind ? find.condition(kind) : find).condition(deliveredCondition(kind))
+                const kind = kindCondition(parameters.orderType || defaultType())
+                const delivered = find.condition("partStatusId", "in", DELIVERY_STATUSES).condition(deliveredCondition(kind))
+                return kind ? delivered.condition(kind) : delivered
             }
         })
         .count()
@@ -265,4 +304,15 @@ function queueLinks(activeFindId) {
     return listFind.queueLinks(QUEUES, activeFindId, queueCount, {cacheName: "FindOrder"})
 }
 
-;({QUEUES, defaultType, internalOrgIds, rowKind, notBilledOrderIds, condition, queueFind, queueCount, queueLinks})
+;({
+    QUEUES,
+    defaultType,
+    internalOrgIds,
+    rowKind,
+    notBilledParts,
+    notIssuedOrBilled,
+    condition,
+    queueFind,
+    queueCount,
+    queueLinks
+})

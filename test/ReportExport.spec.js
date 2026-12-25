@@ -25,6 +25,7 @@ function system(run) {
 const make = (entity, values) => system(() => ec.service.sync().name("create#" + entity).parameters(values).call())
 function signIn(username) {
     if (!ec.user.internalLoginUser(username)) throw new Error("sign-in of " + username + " failed")
+    signedInAgo()
 }
 // the download as the user, with artifact authorization on: its output and errors
 function exportAs(username, dataDocumentId) {

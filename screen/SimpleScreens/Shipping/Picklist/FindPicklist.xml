@@ -17,16 +17,16 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Picklists" default-menu-include="false">
 
     <!-- the form's fields only; Mantle checks SHIPMENT_LOAD_EDIT, the facility and the owner -->
-    <transition name="createPicklist"><service-call name="mantle.work.ShipmentWorkServices.create#ShipmentLoadShip"
+    <transition name="createPicklist" method="post"><service-call name="mantle.work.ShipmentWorkServices.create#ShipmentLoadShip"
             in-map="{facilityId:facilityId, ownerPartyId:ownerPartyId || null, productStoreId:productStoreId || null,
                 workEffortName:workEffortName || null, estimatedStartDate:estimatedStartDate, estimatedWorkDuration:estimatedWorkDuration || null}"/>
         <default-response url="../PicklistDetail"/></transition>
 
-    <transition name="picklistDetail"><default-response url="../PicklistDetail"/></transition>
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
-    <transition name="equipmentDetail"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
+    <transition name="picklistDetail" method="get"><default-response url="../PicklistDetail"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="equipmentDetail" method="get"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
 
     <!-- The selected picklists (row-selection, MR-Upgrade §5.3), each through Mantle's change#ShipmentLoadStatus in a
         transaction of its own with a message for each: Start, Hold, Complete (confirmed: a completed load can no longer change)
@@ -35,7 +35,7 @@ along with this software (see the LICENSE.md file). If not, see
         is against a change during the action; Mantle checks SHIPMENT_LOAD_EDIT, the facility scope, the flow and the load's shipments
         (check#ShipmentLoadStatusChange). -->
     <!-- hemp: mr-marble:outline/Picklists#eo46h -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedPicklistIds"/><parameter name="selectedAction"/><parameter name="keep"/><parameter name="reason"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')

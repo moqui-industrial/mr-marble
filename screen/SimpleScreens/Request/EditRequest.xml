@@ -18,13 +18,13 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="requestId" required="true"/>
 
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="projectSummary"><default-response url="../../Project/ProjectSummary"/></transition>
-    <transition name="taskSummary"><default-response url="//${taskRoot||appRoot}/Task/TaskSummary"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="projectSummary" method="get"><default-response url="../../Project/ProjectSummary"/></transition>
+    <transition name="taskSummary" method="get"><default-response url="//${taskRoot||appRoot}/Task/TaskSummary"/></transition>
 
     <!-- the parties of an organization's purchase request change by its requester or a buyer, until it is approved, as its lines do
         (Mantle's PurchaseRequests.js requirePeople): here for the assignee or customer given, and below for each party -->
-    <transition name="updateRequest"><actions>
+    <transition name="updateRequest" method="post"><actions>
             <script>
                 for (const [role, newPartyId] of [['Assignee', assignToPartyId], ['Customer', customerPartyId], ['Customer', clientPartyId]])
                     if (newPartyId) ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
@@ -33,10 +33,10 @@ along with this software (see the LICENSE.md file). If not, see
             <service-call name="mantle.request.RequestServices.update#Request" in-map="context"/>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateStatus"><service-call name="mantle.request.RequestServices.update#Request" in-map="{requestId:requestId, statusId:statusId}"/>
+    <transition name="updateStatus" method="post"><service-call name="mantle.request.RequestServices.update#Request" in-map="{requestId:requestId, statusId:statusId}"/>
         <default-response url="."/><error-response url="."/></transition>
     <!-- the one Assignee or Customer through replace#RequestParty (MR-Upgrade §6.12); a party of another role as before -->
-    <transition name="addParty">
+    <transition name="addParty" method="post">
         <actions>
             <set field="oneOfRole" from="['Assignee', 'Customer'].includes(roleTypeId)"/>
             <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
@@ -47,14 +47,14 @@ along with this software (see the LICENSE.md file). If not, see
             </if>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="assignToMe"><actions>
+    <transition name="assignToMe" method="post"><actions>
             <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
                 .requirePeople({requestId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId})</script>
             <service-call name="mantle.request.RequestServices.replace#RequestParty"
                     in-map="{requestId:requestId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId}"/>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateParty">
+    <transition name="updateParty" method="post">
         <actions>
             <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
                 .requirePeople({requestId, roleTypeId})</script>
@@ -63,7 +63,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
     </transition>
     <!-- a task from the request (make#RequestWorkItem), in a project the user works in (get#ProjectAccess), which accepts it -->
-    <transition name="makeTask">
+    <transition name="makeTask" method="post">
         <actions>
             <set field="taskProjectId" from="rootWorkEffortId || ec.entity.find('mantle.request.Request').condition('requestId', requestId).one()?.rootWorkEffortId"/>
             <if condition="!taskProjectId"><return error="true" message="Choose the project of the task"/></if>
@@ -76,7 +76,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- Resolve (C, MR-Upgrade §6.12 C): Completed with a resolution, chosen, and a note, which goes on the request's conversation
         (update#Request, whose status flow refuses a move it does not have, then add#RequestComment) -->
-    <transition name="resolveRequest">
+    <transition name="resolveRequest" method="post">
         <actions>
             <if condition="!requestResolutionEnumId || requestResolutionEnumId == 'RrUnresolved'"><return error="true" message="Choose the resolution"/></if>
             <if condition="!resolutionNote?.trim()"><return error="true" message="Write the resolution note"/></if>
@@ -90,7 +90,7 @@ along with this software (see the LICENSE.md file). If not, see
         description the request's unless given, its client the request's customer, its vendor and owner the organization chosen
         (create#Project), then the request is the project's and In Progress (convert#RequestToProject, which refuses a closed
         request, an RFQ and a support case, and the project goes with it) -->
-    <transition name="convertToProject">
+    <transition name="convertToProject" method="post">
         <actions>
             <if condition="!ec.user.hasPermission('PROJECT_MANAGE')">
                 <return error="true" message="Only one who manages projects makes a project of a request"/></if>
@@ -115,20 +115,20 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
-    <transition name="addComment"><service-call name="mantle.request.RequestServices.add#RequestComment"/>
+    <transition name="addComment" method="post"><service-call name="mantle.request.RequestServices.add#RequestComment"/>
         <default-response url="."/></transition>
-    <transition name="deleteComment">
+    <transition name="deleteComment" method="post">
         <actions>
             <set field="requestMessage" from="ec.resource.script('component://mr-marble/template/party/RequestThread.js').get(requestId, communicationEventId)"/>
             <service-call name="mantle.request.RequestServices.delete#RequestComment" in-map="{requestId:requestId, communicationEventId:communicationEventId}"/>
         </actions>
         <default-response url="."/></transition>
 
-    <transition name="createContent"><service-call name="mantle.request.RequestServices.create#RequestContent"/>
+    <transition name="createContent" method="post"><service-call name="mantle.request.RequestServices.create#RequestContent"/>
         <default-response url="."/></transition>
-    <transition name="updateContent"><service-call name="mantle.request.RequestServices.update#RequestContent"/>
+    <transition name="updateContent" method="post"><service-call name="mantle.request.RequestServices.update#RequestContent"/>
         <default-response url="."/></transition>
-    <transition name="downloadContent" read-only="true">
+    <transition name="downloadContent" method="get" read-only="true">
         <parameter name="requestId" required="true"/><parameter name="requestContentId" required="true"/>
         <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
         <actions><script><![CDATA[

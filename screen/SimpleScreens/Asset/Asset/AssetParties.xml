@@ -19,12 +19,12 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="assetId" required="true"/>
 
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
     <!-- A new holder through MaintenanceResourceServices.change#MaintenanceCustody (MR-Upgrade §6.1, §3 Kept): a role's
         current holders end and the new one starts at the effective date (now or earlier), MAINTENANCE_RESOURCE_EDIT, the
         equipment of the user's organizations; the new holder is one of the user's internal organizations, a person one of them
         employs now, or the equipment's own owner. An assignment ends by the next holder's start, so the list is read only. -->
-    <transition name="addParty">
+    <transition name="addParty" method="post">
         <service-call name="mantle.product.MaintenanceResourceServices.change#MaintenanceCustody"
                 in-map="{assetId:assetId, roleTypeId:roleTypeId || null, newPartyId:partyId, effectiveDate:fromDate || null}"/>
         <default-response url="."/><error-response url="."/></transition>

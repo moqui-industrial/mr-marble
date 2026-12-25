@@ -19,10 +19,10 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="partyId" required="true"/>
 
-    <transition name="editGlAccount"><default-response url="../../../Accounting/GlAccount/EditGlAccount"/></transition>
+    <transition name="editGlAccount" method="get"><default-response url="../../../Accounting/GlAccount/EditGlAccount"/></transition>
     <!-- each mapping through Mantle's store#PostingDefault (finance administration in the organization, an account it may
         post to), with a reason and the revision of the mapping the page showed: one changed since is refused -->
-    <transition name="storeConfig"><actions>
+    <transition name="storeConfig" method="post"><actions>
             <!-- a new one (no revision posted) of a key mapped already is edited in its row, not added again -->
             <if condition="!lastUpdatedStamp &amp;&amp; ec.resource.script('component://mr-marble/template/account/PostingDefaults.js').exists('type', organizationPartyId, context)">
                 <return error="true" message="This mapping exists already: change it in its row"/></if>

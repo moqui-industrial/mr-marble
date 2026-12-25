@@ -16,22 +16,22 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
-    <transition name="editTransaction"><default-response url="../EditTransaction"/></transition>
-    <transition name="findTransactionEntry"><default-response url="../FindTransactionEntry"/></transition>
+    <transition name="editTransaction" method="get"><default-response url="../EditTransaction"/></transition>
+    <transition name="findTransactionEntry" method="get"><default-response url="../FindTransactionEntry"/></transition>
 
     <!-- a new journal entry is a draft of Mantle's journal editor (GL posting in the organization; its lines and posting on
         Edit Transaction) -->
-    <transition name="createAcctgTrans"><service-call name="mantle.ledger.JournalServices.store#DraftEntry"
+    <transition name="createAcctgTrans" method="post"><service-call name="mantle.ledger.JournalServices.store#DraftEntry"
             in-map="{organizationPartyId:organizationPartyId, acctgTransTypeEnumId:acctgTransTypeEnumId,
                 transactionDate:transactionDate, amountUomId:amountUomId, glJournalId:glJournalId || null,
                 description:description || null}"/>
         <default-response url="../EditTransaction"/></transition>
 
-    <transition name="editInvoice"><default-response url="../../Invoice/EditInvoice"/></transition>
-    <transition name="editPayment"><default-response url="../../Payment/EditPayment"/></transition>
-    <transition name="assetDetail"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
-    <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editInvoice" method="get"><default-response url="../../Invoice/EditInvoice"/></transition>
+    <transition name="editPayment" method="get"><default-response url="../../Payment/EditPayment"/></transition>
+    <transition name="assetDetail" method="get"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
     <!-- The selected transactions (row-selection, MR-Upgrade §5.3; §11's Find Transaction Post): posted after their findings are
         shown, as Edit Transaction's Post. Review is preview#Entry for each selected draft, on its own (one refused is named,
@@ -39,7 +39,7 @@ along with this software (see the LICENSE.md file). If not, see
         findings. Post is post#Entry for each review that is ready, with the fingerprint it reviewed, a reason (its
         confirmation) and an operation key of the render, each in a transaction of its own with its result; one changed since
         its review is refused by Mantle. -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedAcctgTransIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')
@@ -64,7 +64,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="." parameter-map="keptParams"/>
         <error-response url="."/>
     </transition>
-    <transition name="postReviewed">
+    <transition name="postReviewed" method="post">
         <parameter name="postReviewIds"/><parameter name="keep"/>
         <actions><script><![CDATA[
             const selection = ec.resource.script('component://mr-marble/template/basic/ListSelection.js')

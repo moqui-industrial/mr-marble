@@ -17,14 +17,14 @@ along with this software (see the LICENSE.md file). If not, see
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false">
 
-    <transition name="editPayment"><default-response url="../EditPayment"/></transition>
+    <transition name="editPayment" method="get"><default-response url="../EditPayment"/></transition>
     <transition-include name="createPayment" location="component://mr-marble/template/account/AccountTransitions.xml"/>
     <!-- The selected payments (row-selection, MR-Upgrade §5.3): each on its own, with a message for each; a payment not in a
         status the action starts from is refused here. Mantle's payment lifecycle is two steps by contract: the review
         (preview#PaymentState, given the payment's current version) and its confirmation (change#PaymentState, with the
         review's fingerprint and an operation key from the list render's key, the payment and the action), each in a transaction
         of its own; the review refuses a payment of a later workflow (a refund, a gateway payment) with its reason. -->
-    <transition name="actOnSelected">
+    <transition name="actOnSelected" method="post">
         <parameter name="selectedPaymentIds"/><parameter name="selectedAction"/><parameter name="keep"/>
         <parameter name="operationKey"/><parameter name="reason"/>
         <actions><script><![CDATA[
@@ -60,7 +60,7 @@ along with this software (see the LICENSE.md file). If not, see
         - confirmTransfer: create#InternalTransfer with the review's fingerprint and an operation key of the review's render
           (a second submit answers the first), which creates the delivered PtInternalTransfer payment and posts it; then
           Edit Payment of it. -->
-    <transition name="getTransferMethods" read-only="true">
+    <transition name="getTransferMethods" method="get" read-only="true">
         <parameter name="organizationPartyId"/><parameter name="term"/>
         <actions>
             <set field="transferOptions" from="[]"/>
@@ -85,7 +85,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="previewTransfer">
+    <transition name="previewTransfer" method="post">
         <parameter name="organizationPartyId"/><parameter name="fromPaymentMethodId"/><parameter name="toPaymentMethodId"/>
         <parameter name="amount"/><parameter name="effectiveDate"/><parameter name="referenceNumber"/><parameter name="reason"/>
         <actions>
@@ -103,7 +103,7 @@ along with this software (see the LICENSE.md file). If not, see
         </default-response>
         <error-response url="."/>
     </transition>
-    <transition name="confirmTransfer">
+    <transition name="confirmTransfer" method="post">
         <parameter name="previewId"/><parameter name="inputHash"/><parameter name="operationKey"/>
         <actions>
             <service-call name="mantle.account.PaymentServices.create#InternalTransfer" out-map="transferred"
@@ -116,7 +116,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
 
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
     <actions>

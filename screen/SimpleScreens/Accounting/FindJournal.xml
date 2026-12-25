@@ -24,17 +24,17 @@ along with this software (see the LICENSE.md file). If not, see
         unposted entry previewed, its findings reported) and the page comes back with the review, whose Post sends
         post#Batch with its preview, a reason and an operation key of the review (each entry posted in its own
         transaction, a result for each). -->
-    <transition name="createGlJournal">
+    <transition name="createGlJournal" method="post">
         <service-call name="mantle.ledger.JournalServices.store#Batch" in-map="{organizationPartyId:organizationPartyId,
                 glJournalName:glJournalName, glJournalTypeEnumId:glJournalTypeEnumId || null}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="updateGlJournal">
+    <transition name="updateGlJournal" method="post">
         <service-call name="mantle.ledger.JournalServices.store#Batch" in-map="{organizationPartyId:organizationPartyId,
                 glJournalId:glJournalId, glJournalName:glJournalName, glJournalTypeEnumId:glJournalTypeEnumId || null,
                 lastUpdatedStamp:lastUpdatedStamp}"/>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="reviewGlJournal"><parameter name="glJournalId"/><parameter name="organizationPartyId"/>
+    <transition name="reviewGlJournal" method="post"><parameter name="glJournalId"/><parameter name="organizationPartyId"/>
         <actions>
             <service-call name="mantle.ledger.JournalServices.validate#Batch" out-map="reviewOut"
                     in-map="{organizationPartyId:organizationPartyId, glJournalId:glJournalId}"/>
@@ -49,7 +49,7 @@ along with this software (see the LICENSE.md file). If not, see
             ]]></script>
         </actions>
         <default-response url="." parameter-map="reviewParams"/><error-response url="."/></transition>
-    <transition name="postGlJournal">
+    <transition name="postGlJournal" method="post">
         <parameter name="glJournalId"/><parameter name="organizationPartyId"/><parameter name="previewId"/>
         <actions>
             <service-call name="mantle.ledger.JournalServices.post#Batch" out-map="postOut"
@@ -63,7 +63,7 @@ along with this software (see the LICENSE.md file). If not, see
             ]]></script>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="findTransaction"><parameter name="glJournalId"/>
+    <transition name="findTransaction" method="get"><parameter name="glJournalId"/>
         <default-response url="../Transaction/FindTransaction"/></transition>
 
     <actions>

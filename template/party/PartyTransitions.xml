@@ -14,7 +14,7 @@ along with this software (see the LICENSE.md file). If not, see
 -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
 
-    <transition name="getPartyClassificationList">
+    <transition name="getPartyClassificationList" method="get" read-only="true">
         <parameter name="classificationTypeEnumId"/>
         <parameter name="partyClassificationId"/>
         <actions>
@@ -29,7 +29,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
 
-    <transition name="getPartySettingList"><parameter name="partySettingTypeId"/><actions>
+    <transition name="getPartySettingList" method="get" read-only="true"><parameter name="partySettingTypeId"/><actions>
         <entity-find-one entity-name="mantle.party.PartySettingType" value-field="settingType"/>
         <if condition="settingType == null || !settingType.enumTypeId"><then>
             <script>ec.web.sendJsonResponse([])</script>
@@ -40,7 +40,7 @@ along with this software (see the LICENSE.md file). If not, see
         </else></if>
     </actions><default-response type="none"/></transition>
 
-    <transition name="getTimePeriodList">
+    <transition name="getTimePeriodList" method="get" read-only="true">
         <parameter name="term"/>
         <parameter name="partyId"/>
         <parameter name="timePeriodTypeId"/>
@@ -76,11 +76,15 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getOrgFiscalPeriods">
+    <transition name="getOrgFiscalPeriods" method="get" read-only="true">
+        <parameter name="organizationPartyId"/>
         <parameter name="timePeriodTypeId"/>
         <parameter name="term"/>
         <actions>
-            <service-call name="mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods" out-map="context" in-map="context"/>
+            <!-- what the drop-downs send and no more: the service makes the missing periods of a day it is given, so a date in the
+                address would make them for any year -->
+            <service-call name="mantle.ledger.LedgerServices.get#OrganizationFiscalTimePeriods" out-map="context"
+                    in-map="{organizationPartyId:organizationPartyId, timePeriodTypeId:timePeriodTypeId, term:term}"/>
             <order-map-list list="timePeriodList"><order-by field-name="-thruDate"/><order-by field-name="-timePeriodTypeId"/></order-map-list>
             <!-- plain maps: the entity values would not serialize; a term (the drop-down's current value) is looked up first, as the label lookup reads the first row -->
             <script>

@@ -24,8 +24,8 @@ along with this software (see the LICENSE.md file). If not, see
 
     <parameter name="glAccountId" required="true"/>
 
-    <transition name="editGlAccount"><default-response url="."/></transition>
-    <transition name="storeAccount">
+    <transition name="editGlAccount" method="get"><default-response url="."/></transition>
+    <transition name="storeAccount" method="post">
         <service-call name="mantle.ledger.AccountServices.store#Account"
                 in-map="{organizationPartyId:organizationPartyId, glAccountId:glAccountId, accountCode:accountCode,
                     accountName:accountName, parentGlAccountId:parentGlAccountId || null,
@@ -34,7 +34,7 @@ along with this software (see the LICENSE.md file). If not, see
                     lastUpdatedStamp:lastUpdatedStamp}"/>
         <default-response url="."/>
     </transition>
-    <transition name="storeAssignment">
+    <transition name="storeAssignment" method="post">
         <actions>
             <!-- Assign on an organization the account had (an ended assignment) resumes it with that row's revision -->
             <if condition="!lastUpdatedStamp">

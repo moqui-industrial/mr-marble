@@ -19,33 +19,33 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="requestId" required="true"/>
 
     <!-- a request and a task the user sees (link#RequestRecord, whose join for a task is RequestWorkEffort) -->
-    <transition name="addRwe">
+    <transition name="addRwe" method="post">
         <service-call name="mantle.request.RequestServices.link#RequestRecord"
             in-map="{requestId:requestId, recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
-    <transition name="deleteRwe">
+    <transition name="deleteRwe" method="post">
         <service-call name="mantle.request.RequestServices.unlink#RequestRecord"
             in-map="{requestId:requestId, recordEntityName:'mantle.work.effort.WorkEffort', recordId:workEffortId}"/>
         <default-response url="."/><error-response url="."/>
     </transition>
 
-    <transition name="projectSummary"><default-response url="../../Project/ProjectSummary"/></transition>
-    <transition name="milestoneSummary"><default-response url="../../Project/MilestoneSummary"/></transition>
-    <transition name="taskSummary"><default-response url="//${taskRoot||appRoot}/Task/TaskSummary"/></transition>
+    <transition name="projectSummary" method="get"><default-response url="../../Project/ProjectSummary"/></transition>
+    <transition name="milestoneSummary" method="get"><default-response url="../../Project/MilestoneSummary"/></transition>
+    <transition name="taskSummary" method="get"><default-response url="//${taskRoot||appRoot}/Task/TaskSummary"/></transition>
 
-    <transition name="createTask">
+    <transition name="createTask" method="post">
         <service-call name="mantle.work.TaskServices.create#Task" in-map="context"/>
         <default-response url="."/>
     </transition>
-    <transition name="getProjectMilestones">
+    <transition name="getProjectMilestones" method="get" read-only="true">
         <actions>
             <service-call name="mantle.work.ProjectServices.get#ProjectMilestones" in-map="context" out-map="context"/>
             <script>ec.web.sendJsonResponse(resultList)</script>
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="getProjectTasks">
+    <transition name="getProjectTasks" method="get" read-only="true">
         <actions>
             <service-call name="mantle.work.ProjectServices.get#ProjectTasks" in-map="context" out-map="context"/>
             <script>ec.web.sendJsonResponse(resultList)</script>
@@ -53,7 +53,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
 
-    <transition name="getProjectParties">
+    <transition name="getProjectParties" method="get" read-only="true">
         <actions>
             <service-call name="mantle.work.ProjectServices.get#ProjectParties" in-map="context" out-map="context"/>
             <script>ec.web.sendJsonResponse(resultList)</script>
@@ -145,9 +145,13 @@ along with this software (see the LICENSE.md file). If not, see
                         </entity-options>
                     </drop-down>
                 </default-field></field>
-                <field name="statusId"><default-field title="Status">
-                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusDropDown">
-                        <set field="statusTypeId" value="WorkEffort"/></widget-template-include>
+                <field name="statusId"><default-field title="Status (empty: the first of its flow)">
+                    <drop-down allow-empty="true"><entity-options key="${statusId}" text="StatusItemNameTemplate">
+                        <entity-find entity-name="moqui.basic.StatusItem">
+                            <econdition field-name="statusTypeId" value="WorkEffort"/>
+                            <econdition field-name="statusId" operator="not-in" value="WeComplete,WeClosed,WeCancelled"/>
+                            <order-by field-name="sequenceNum"/></entity-find>
+                    </entity-options></drop-down>
                 </default-field></field>
                 <field name="estimatedCompletionDate" from="request.responseRequiredDate">
                     <default-field title="Due Date"><date-time/></default-field></field>

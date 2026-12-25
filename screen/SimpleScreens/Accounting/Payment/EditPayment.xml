@@ -28,21 +28,21 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="peek"/>
     <parameter name="settlePreviewId"/>
 
-    <transition name="editPayment"><default-response url="."/></transition>
-    <transition name="editPaymentMethod"><default-response url="//${appRoot}/Party/PaymentMethod/EditPaymentMethod"/></transition>
+    <transition name="editPayment" method="get"><default-response url="."/></transition>
+    <transition name="editPaymentMethod" method="get"><default-response url="//${appRoot}/Party/PaymentMethod/EditPaymentMethod"/></transition>
     <!-- a bank's payment files under Accounting, which a Money member reaches (BankFiles.xml) -->
-    <transition name="paymentMethodFiles"><default-response url="../BankFiles"/></transition>
+    <transition name="paymentMethodFiles" method="get"><default-response url="../BankFiles"/></transition>
 
-    <transition name="editInvoice"><default-response url="../../Invoice/EditInvoice"/></transition>
-    <transition name="editTransaction"><default-response url="../../Transaction/EditTransaction"/></transition>
-    <transition name="editFinancialAccount"><default-response url="../../FinancialAccount/EditFinancialAccount"/></transition>
-    <transition name="financialAccountTrans"><default-response url="../../FinancialAccount/FinancialAccountTrans"/></transition>
+    <transition name="editInvoice" method="get"><default-response url="../../Invoice/EditInvoice"/></transition>
+    <transition name="editTransaction" method="get"><default-response url="../../Transaction/EditTransaction"/></transition>
+    <transition name="editFinancialAccount" method="get"><default-response url="../../FinancialAccount/EditFinancialAccount"/></transition>
+    <transition name="financialAccountTrans" method="get"><default-response url="../../FinancialAccount/FinancialAccountTrans"/></transition>
 
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="orderDetail"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
-    <transition name="editReturn"><default-response url="//${appRoot}/Return/EditReturn"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="orderDetail" method="get"><default-response url="//${appRoot}/Order/OrderDetail"/></transition>
+    <transition name="editReturn" method="get"><default-response url="//${appRoot}/Return/EditReturn"/></transition>
 
-    <transition name="updatePayment"><service-call name="mantle.account.PaymentServices.update#Payment"/>
+    <transition name="updatePayment" method="post"><service-call name="mantle.account.PaymentServices.update#Payment"/>
         <default-response url="."/></transition>
     <!-- The payment's status through Mantle's lifecycle (MR-Upgrade §6.10 tier B, §11 round 2): the review
         (preview#PaymentState, at the version the page showed) then its confirmation (change#PaymentState, with the
@@ -50,7 +50,7 @@ along with this software (see the LICENSE.md file). If not, see
         button or dialog is the user's confirmation. Validate from the status bar (its statusId), Deliver and Confirm
         with a reference and reason, Cancel and Void with a reason; Mantle refuses a move of a later workflow (a refund,
         a gateway payment, one made for an invoice) with its reason. -->
-    <transition name="changePaymentState">
+    <transition name="changePaymentState" method="post">
         <parameter name="paymentId"/><parameter name="organizationPartyId"/><parameter name="sourceVersion"/>
         <parameter name="action"/><parameter name="statusId"/><parameter name="referenceNumber"/><parameter name="reason"/>
         <parameter name="settlementDate"/><parameter name="operationKey"/>
@@ -73,19 +73,19 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a payment above the organization's amount for a second person: its approval asked for, given by a payment approver who
         neither made nor changed it, at the version the page showed, and a refund that waited for it delivered
         (Mantle's PaymentApprovals.js) -->
-    <transition name="requestPaymentApproval">
+    <transition name="requestPaymentApproval" method="post">
         <parameter name="paymentId"/><parameter name="organizationPartyId"/>
         <service-call name="mantle.account.PaymentServices.request#PaymentApproval"
                 in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId}"/>
         <default-response url="."/>
     </transition>
-    <transition name="approvePayment">
+    <transition name="approvePayment" method="post">
         <parameter name="paymentId"/><parameter name="organizationPartyId"/><parameter name="approvalVersion"/>
         <service-call name="mantle.account.PaymentServices.approve#Payment"
                 in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId, approvalVersion:approvalVersion}"/>
         <default-response url="."/>
     </transition>
-    <transition name="deliverRefund">
+    <transition name="deliverRefund" method="post">
         <parameter name="paymentId"/><parameter name="organizationPartyId"/><parameter name="sourceVersion"/>
         <service-call name="mantle.account.PaymentServices.deliver#RefundPayment"
                 in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId, sourceVersion:sourceVersion}"/>
@@ -94,7 +94,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the payment with the invoices it pays (Mantle's guarded cancel#PaymentWithInvoices, the payment's side of an
         invoice's Cancel with payments): each invoice is cancelled with its payments, posted ones only with posted ledger
         edit authority -->
-    <transition name="cancelPaymentWithInvoices">
+    <transition name="cancelPaymentWithInvoices" method="post">
         <parameter name="paymentId"/><parameter name="organizationPartyId"/><parameter name="lastUpdatedStamp"/>
         <parameter name="changeReason"/><parameter name="operationKey"/>
         <service-call name="mantle.account.PaymentServices.cancel#PaymentWithInvoices"
@@ -106,45 +106,45 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- a payment made for an invoice is delivered off it, then applied to it (Mantle's change#PaymentState and apply services): off
         it by an ordinary update, once a bill that needs an approval has it (Mantle's requirePersonUpdate) -->
-    <transition name="takeOffInvoice"><actions>
+    <transition name="takeOffInvoice" method="post"><actions>
             <entity-find-one entity-name="mantle.account.payment.Payment" value-field="takenPayment"><field-map field-name="paymentId"/></entity-find-one>
             <set field="takenInvoiceId" from="takenPayment?.forInvoiceId"/>
             <service-call name="mantle.account.PaymentServices.update#Payment" in-map="{paymentId:paymentId, forInvoiceId:''}"/>
             <message type="success">Payment ${paymentId} is no longer tied to invoice ${takenInvoiceId}. Deliver it, then apply it to the invoice.</message>
         </actions>
         <default-response url="."/></transition>
-    <transition name="postPayment"><service-call name="mantle.ledger.PaymentAutoPostServices.post#Payment"/>
+    <transition name="postPayment" method="post"><service-call name="mantle.ledger.PaymentAutoPostServices.post#Payment"/>
         <default-response url="."/></transition>
-    <transition name="repostPaymentAndApplications"><service-call name="mantle.ledger.PaymentAutoPostServices.repost#PaymentAndApplications"/>
+    <transition name="repostPaymentAndApplications" method="post"><service-call name="mantle.ledger.PaymentAutoPostServices.repost#PaymentAndApplications"/>
         <default-response url="."/></transition>
-    <transition name="createRefundPayment"><service-call name="mantle.account.PaymentServices.create#RefundPayment"/>
+    <transition name="createRefundPayment" method="post"><service-call name="mantle.account.PaymentServices.create#RefundPayment"/>
         <default-response url="."/></transition>
 
-    <transition name="gatewayAuthorize"><service-call name="mantle.account.PaymentServices.authorize#SinglePayment"
+    <transition name="gatewayAuthorize" method="post"><service-call name="mantle.account.PaymentServices.authorize#SinglePayment"
             in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId || null, direction:direction || null,
                 cardSecurityCode:cardSecurityCode || null}"/>
         <default-response url="."/></transition>
-    <transition name="gatewayCapture"><service-call name="mantle.account.PaymentServices.capture#SinglePayment"
+    <transition name="gatewayCapture" method="post"><service-call name="mantle.account.PaymentServices.capture#SinglePayment"
             in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId || null, direction:direction || null,
                 amount:amount || null}"/>
         <default-response url="."/></transition>
-    <transition name="gatewayRelease"><service-call name="mantle.account.PaymentServices.release#SinglePayment"
+    <transition name="gatewayRelease" method="post"><service-call name="mantle.account.PaymentServices.release#SinglePayment"
             in-map="{paymentId:paymentId}"/>
         <default-response url="."/></transition>
-    <transition name="gatewayRefund"><service-call name="mantle.account.PaymentServices.refund#SinglePayment"
+    <transition name="gatewayRefund" method="post"><service-call name="mantle.account.PaymentServices.refund#SinglePayment"
             in-map="{paymentId:paymentId, refundPaymentId:refundPaymentId || null, amount:amount || null}"/>
         <default-response url="."/></transition>
-    <transition name="gatewayDetails"><service-call name="mantle.account.PaymentServices.get#SinglePaymentGatewayDetails"
+    <transition name="gatewayDetails" method="post"><service-call name="mantle.account.PaymentServices.get#SinglePaymentGatewayDetails"
             in-map="{paymentId:paymentId}"/>
         <default-response url="."/></transition>
-    <transition name="setPaymentRefundFor"><service-call name="mantle.account.PaymentServices.set#PaymentRefundFor"/>
+    <transition name="setPaymentRefundFor" method="post"><service-call name="mantle.account.PaymentServices.set#PaymentRefundFor"/>
         <default-response url="."/></transition>
 
-    <transition name="applyInvoicePayment"><service-call name="mantle.account.PaymentServices.apply#InvoicePayment"/>
+    <transition name="applyInvoicePayment" method="post"><service-call name="mantle.account.PaymentServices.apply#InvoicePayment"/>
         <default-response url="."/></transition>
-    <transition name="applyPaymentToPayment"><service-call name="mantle.account.PaymentServices.apply#PaymentToPayment"/>
+    <transition name="applyPaymentToPayment" method="post"><service-call name="mantle.account.PaymentServices.apply#PaymentToPayment"/>
         <default-response url="."/></transition>
-    <transition name="unapplyPaymentApplication"><service-call name="mantle.account.PaymentServices.unapply#PaymentApplication"/>
+    <transition name="unapplyPaymentApplication" method="post"><service-call name="mantle.account.PaymentServices.unapply#PaymentApplication"/>
         <default-response url="."/></transition>
 
     <transition-include name="getGlAccountListPaginated" location="component://mr-marble/template/account/AccountTransitions.xml"/>
@@ -153,11 +153,11 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="applySettlement" location="component://mr-marble/template/account/Settlement.xml"/>
     <transition-include name="getSettlementAccounts" location="component://mr-marble/template/account/Settlement.xml"/>
 
-    <transition name="createContent"><service-call name="mantle.account.PaymentServices.create#PaymentContent"/>
+    <transition name="createContent" method="post"><service-call name="mantle.account.PaymentServices.create#PaymentContent"/>
         <default-response url="."/></transition>
-    <transition name="updateContent"><service-call name="mantle.account.PaymentServices.update#PaymentContent"/>
+    <transition name="updateContent" method="post"><service-call name="mantle.account.PaymentServices.update#PaymentContent"/>
         <default-response url="."/></transition>
-    <transition name="downloadContent" read-only="true">
+    <transition name="downloadContent" method="get" read-only="true">
         <parameter name="paymentId" required="true"/><parameter name="paymentContentId" required="true"/>
         <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
         <actions>
@@ -167,14 +167,14 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
 
-    <transition name="PaymentCheck.pdf">
+    <transition name="PaymentCheck.pdf" method="get">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Accounting/Payment/PaymentCheck" url-type="plain">
             <parameter name="renderMode" value="xsl-fo"/><parameter name="pageNoLimit" value="true"/>
             <parameter name="paymentIds" from="paymentId"/>
             <parameter name="filename" value="PaymentCheck-${paymentId}.pdf"/>
         </default-response>
     </transition>
-    <transition name="PaymentDetail.pdf">
+    <transition name="PaymentDetail.pdf" method="get">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Accounting/Payment/PaymentDetail" url-type="plain">
             <parameter name="renderMode" value="xsl-fo"/><parameter name="pageNoLimit" value="true"/>
             <parameter name="paymentIds" from="paymentId"/>
@@ -223,6 +223,30 @@ along with this software (see the LICENSE.md file). If not, see
                 in-map="{paymentId:paymentId, organizationPartyId:paymentOrganizationPartyId}" transaction="force-new" ignore-error="true"/>
         <set field="payCan" from="paymentAccess?.capabilities ?? {}"/>
         <set field="payApproval" from="paymentAccess?.paymentApproval ?? {}"/>
+        <!-- what its gateway may still have of it: an operation with no answer yet, and what it did after it was recorded as not
+            done. Settled on the payment's Gateway tab in Accounting, where that is installed -->
+        <set field="gatewayOpen" from="paymentAccess?.gatewayActions?.openOperation"/>
+        <script><![CDATA[
+            const l10n = ec.l10n
+            gatewayNotes = Array.from(paymentAccess?.gatewayActions?.approvedLater ?? []).map(late => (late.refund
+                ? l10n.localize('The gateway gave back more than is left of this payment')
+                : l10n.localize('The gateway approved this payment after it was recorded as not done')) +
+                ': ' + l10n.formatCurrency(late.amount, late.amountUomId || payment.amountUomId) + ' ' + (late.referenceNum ?? ''))
+            const voidedThere = paymentAccess?.gatewayActions?.voidedThere
+            if (voidedThere) gatewayNotes.push(l10n.localize('The gateway voided this payment and no refund here says so') +
+                ': ' + l10n.formatCurrency(voidedThere.amount, voidedThere.amountUomId) + ' ' + (voidedThere.referenceNum ?? ''))
+            const takenThere = paymentAccess?.gatewayActions?.takenThere
+            if (takenThere) gatewayNotes.push(takenThere.amount == null
+                ? l10n.localize('The gateway took money and did not say how much; it is not recorded here, and Accounting settles it')
+                : l10n.localize('The gateway took another amount than it was asked for; it is not recorded here, and Accounting settles it') +
+                    ': ' + l10n.formatCurrency(takenThere.amount, takenThere.amountUomId) + ' ' + (takenThere.referenceNum ?? ''))
+            if (gatewayOpen) gatewayNotes.unshift(gatewayOpen.held
+                ? l10n.localize('The gateway has not decided the last operation of this payment yet.')
+                : gatewayOpen.authorized
+                    ? l10n.localize('The gateway can do nothing more with this authorization here: record what became of it.')
+                    : l10n.localize("The gateway's answer to the last operation of this payment is not known."))
+        ]]></script>
+        <set field="gatewaySettleHere" from="!!ec.factory.getComponentBaseLocations()?.['mr-boss']"/>
         <set field="paymentStamp" from="String(Number(payment.lastUpdatedStamp))"/>
         <set field="paymentVersion" from="paymentAccess?.sourceVersion ?? paymentStamp"/>
         <!-- one key per render: a second submit of the same form answers the first result -->
@@ -234,7 +258,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="mayPostPayment" from="mayEditPayment || ec.resource.script('component://mr-mantle/service/mantle/ledger/PostingGuard.js').mayPostDocument()"/>
         <set field="canCancelWithInvoices" from="!compact &amp;&amp; (Array.from(invoiceIdSet ?? []).length &gt; 0)
             &amp;&amp; ['PmntProposed', 'PmntPromised', 'PmntAuthorized', 'PmntDelivered'].includes(statusId)
-            &amp;&amp; mayEditPayment"/>
+            &amp;&amp; mayEditPayment &amp;&amp; !payCan.sentToGateway"/>
 
         <!-- the settlement dialog's anchor: a delivered payment with something left to apply, to or from one of the
             organizations (not between two of them) -->
@@ -264,6 +288,16 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- the approval of a second person, where the payment needs or had one -->
         <label text="${payApproval.text}" condition="payApproval.text" style="${payApproval.waiting ? 'text-warning' : 'm-muted'}"/>
+
+        <!-- hemp: mr-marble:outline/PaymentRecord#e9f7i -->
+        <section name="GatewayOpenSection" condition="gatewayNotes.length"><widgets>
+            <section-iterate name="GatewayNotes" list="gatewayNotes" entry="gatewayNote"><widgets>
+                <label type="p" style="text-warning" text="${gatewayNote}"/>
+            </widgets></section-iterate>
+            <link url="/qapps/Accounting/Payments/PaymentDetail/Gateway" url-type="plain" text="Settle it in Accounting"
+                    condition="gatewaySettleHere"
+                    parameter-map="{paymentId:paymentId, organizationPartyId:paymentOrganizationPartyId}"/>
+        </widgets></section>
 
         <!-- ===== the actions, in one row by group: status, documents, make, other ===== -->
         <container style="row items-center q-gutter-xs m-record-actions">
@@ -447,13 +481,16 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="submitButton"><default-field title="Authorize"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
-                <container-dialog id="GatewayCaptureDialog" button-text="Gateway Capture" condition="payment.statusId == 'PmntAuthorized'">
+                <container-dialog id="GatewayCaptureDialog" button-text="Gateway Capture"
+                        condition="payment.statusId == 'PmntAuthorized' || paymentAccess?.gatewayActions?.takenThere">
                     <!-- hemp: mr-marble:outline/PaymentRecord#e9f7i -->
+                    <!-- of one the gateway took money of already, the amount it took: that is recorded, and nothing sent -->
                     <form-single name="GatewayCaptureForm" map="payment" transition="gatewayCapture">
                         <field name="paymentId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId" from="payment.organizationPartyId"><default-field><hidden/></default-field></field>
                         <field name="direction" from="payment.direction"><default-field><hidden/></default-field></field>
-                        <field name="amount"><default-field><text-line size="10"/></default-field></field>
+                        <field name="amount" from="paymentAccess?.gatewayActions?.takenThere
+                                ? paymentAccess.gatewayActions.takenThere.amount : payment.amount"><default-field><text-line size="10"/></default-field></field>
                         <field name="submitButton"><default-field title="Capture"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
@@ -468,7 +505,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </form-single>
                 </container-dialog>
                 <link url="gatewayDetails" text="Get Gateway Status" parameter-map="{payment:null}"
-                        condition="payment.paymentRefNum &amp;&amp; (mayEditPayment || payment.orderId)"/>
+                        condition="(payment.paymentRefNum || gatewayOpen) &amp;&amp; (mayEditPayment || payment.orderId)"/>
             </widgets></section>
 
             <section name="SetRefundForSection" condition="mayEditPayment &amp;&amp; isFromPartyOrgInternal &amp;&amp; !payment.refundForPaymentId &amp;&amp; ['PmntPromised', 'PmntAuthorized'].includes(payment.statusId)"><actions>

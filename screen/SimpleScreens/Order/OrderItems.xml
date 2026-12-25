@@ -21,27 +21,27 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="pageIndex"/>
     <parameter name="pageSize"/>
 
-    <transition name="editProduct"><default-response url="//${appRoot}/Product/EditProduct"/></transition>
-    <transition name="assetDetail"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Product/EditProduct"/></transition>
+    <transition name="assetDetail" method="get"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
 
-    <transition name="addProductItem"><service-call name="mantle.order.OrderServices.add#OrderProductQuantity"/>
+    <transition name="addProductItem" method="post"><service-call name="mantle.order.OrderServices.add#OrderProductQuantity"/>
         <default-response url="."/></transition>
-    <transition name="createItem"><service-call name="mantle.order.OrderServices.create#OrderItem"/>
+    <transition name="createItem" method="post"><service-call name="mantle.order.OrderServices.create#OrderItem"/>
         <default-response url="."/></transition>
     <!-- a person's edit: an entered price takes its reason and is manual (MR-Upgrade §6.2) -->
-    <transition name="updateItem"><service-call name="mantle.order.OrderServices.update#OrderItem"
+    <transition name="updateItem" method="post"><service-call name="mantle.order.OrderServices.update#OrderItem"
                 in-map="Object.assign({}, context, {requirePriceReason:true, priceSource:null})"/>
         <default-response url="."/></transition>
-    <transition name="deleteItem"><service-call name="mantle.order.OrderServices.delete#OrderItem"/>
+    <transition name="deleteItem" method="post"><service-call name="mantle.order.OrderServices.delete#OrderItem"/>
         <default-response url="."/></transition>
 
-    <transition name="updateOrderPart"><service-call name="mantle.order.OrderServices.update#OrderPart"/>
+    <transition name="updateOrderPart" method="post"><service-call name="mantle.order.OrderServices.update#OrderPart"/>
         <default-response url="."/></transition>
 
-    <transition name="removeOrderItemReservations"><service-call name="mantle.product.AssetServices.remove#OrderItemReservations"
+    <transition name="removeOrderItemReservations" method="post"><service-call name="mantle.product.AssetServices.remove#OrderItemReservations"
             in-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
         <default-response url="."/></transition>
-    <transition name="cancelOrderItem"><service-call name="mantle.order.OrderServices.cancel#OrderItem"
+    <transition name="cancelOrderItem" method="post"><service-call name="mantle.order.OrderServices.cancel#OrderItem"
             in-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
         <default-response url="."/></transition>
 
@@ -75,8 +75,11 @@ along with this software (see the LICENSE.md file). If not, see
 
         <set field="editableStatusIds" from="(['OrderBeingChanged', 'OrderOpen', 'OrderRequested',
                 'OrderProposed', 'OrderPlaced', 'OrderHold', 'OrderProcessing', 'OrderWishList', 'OrderGiftRegistry', 'OrderAutoReorder'])"/>
-        <set field="orderEditable" from="editableStatusIds.includes(orderHeader.statusId)"/>
-        <set field="partEditable" from="orderPart != null ? editableStatusIds.includes(orderPart.statusId) : null"/>
+        <!-- what an approved order keeps, on hold too (OrderScreens.approvedOrder): its lines are changed and closed on Order
+            Detail by a proposed change -->
+        <set field="approvedOrder" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approvedOrder(orderId, orderPartList)"/>
+        <set field="orderEditable" from="editableStatusIds.includes(orderHeader.statusId) &amp;&amp; !approvedOrder.text"/>
+        <set field="partEditable" from="orderPart != null ? editableStatusIds.includes(orderPart.statusId) &amp;&amp; !approvedOrder.byPart[orderPart.orderPartSeqId]?.terms : null"/>
 
         <!-- the main OrderItem query, top-level only for pagination by top-level items -->
         <set field="pageSize" from="pageSize || '10'"/>
@@ -116,6 +119,7 @@ along with this software (see the LICENSE.md file). If not, see
         <context record-entity="mantle.order.OrderHeader" record-id="${orderId}" title="Order ${orderId}${orderHeader?.orderName ? ': ' + orderHeader.orderName : ''}"/>
         <container><label text="Active Order Part: ${orderPartSeqId}" type="strong" condition="orderPartSeqId"/></container>
 
+        <label text="${approvedOrder.text}" condition="approvedOrder.text &amp;&amp; orderHeader.statusId != 'OrderCompleted'" type="p"/>
         <section name="AddItemsSection" condition="partEditable != null ? partEditable : orderEditable"><widgets>
             <container-dialog id="AddProductItemContainer" button-text="Add Product Item">
                 <!-- hemp: mr-marble:outline/OrderLines#efa0b -->
@@ -228,10 +232,10 @@ along with this software (see the LICENSE.md file). If not, see
             <row-actions>
                 <if condition="orderPart == null">
                     <set field="orderPart" from="orderPartList.find(it => it.orderPartSeqId == orderItem.orderPartSeqId)"/>
-                    <set field="partEditable" from="orderPart != null ? editableStatusIds.includes(orderPart.statusId) : null"/>
                 </if>
                 <service-call name="mantle.order.OrderInfoServices.get#OrderItemDisplayInfo" out-map="context"
                         in-map="{orderId:orderId, orderItemSeqId:orderItemSeqId, orderItem:orderItem, orderPart:orderPart}"/>
+                <set field="partEditable" from="partEditable &amp;&amp; !approvedOrder.byPart[orderItem.orderPartSeqId]?.terms"/>
                 <!-- <log level="warn" message="itemCanDelete ${itemCanDelete} quantity ${quantity} itemQuantityNotShipped ${itemQuantityNotShipped} itemQuantityNotBilled ${itemQuantityNotBilled} returnableOut.returnedQuantity ${returnableOut.returnedQuantity}"/> -->
             </row-actions>
 
@@ -380,7 +384,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <link url="deleteItem" text="" btn-type="danger" icon="fa fa-trash" condition="partEditable &amp;&amp; itemCanDelete" confirmation="Delete item ${orderItemSeqId}?"/>
                 <link url="cancelOrderItem" text="Close" btn-type="warning" link-type="hidden-form"
                         confirmation="Really close item? Quantity will be reduced to quantity shipped and remaining quantity will be cancelled."
-                        condition="isProductItemType &amp;&amp; !toDecimal(itemQuantityNotShipped ?? 0).isZero() &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPart.statusId)"
+                        condition="isProductItemType &amp;&amp; !approvedOrder.byPart[orderItem.orderPartSeqId]?.close &amp;&amp; !toDecimal(itemQuantityNotShipped ?? 0).isZero() &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPart.statusId)"
                         parameter-map="{orderItem:null}"/>
             </default-field></field>
 

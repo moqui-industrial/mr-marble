@@ -23,28 +23,28 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="quickPartSeqId"/>
     <parameter name="productCategoryId"/>
 
-    <transition name="editParty"><default-response url="//${appRoot}/Party/EditParty"/></transition>
-    <transition name="editSupplier"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
-    <transition name="editCustomer"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
+    <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
+    <transition name="editSupplier" method="get"><default-response url="//${appRoot}/Supplier/EditSupplier"/></transition>
+    <transition name="editCustomer" method="get"><default-response url="//${appRoot}/Customer/EditCustomer"/></transition>
 
-    <transition name="editFacility"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
-    <transition name="editProduct"><default-response url="//${appRoot}/Product/EditProduct"/></transition>
-    <transition name="assetDetail"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
+    <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="editProduct" method="get"><default-response url="//${appRoot}/Product/EditProduct"/></transition>
+    <transition name="assetDetail" method="get"><default-response url="//${appRoot}/Asset/AssetDetail"/></transition>
 
-    <transition name="editInvoice"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
-    <transition name="editPayment"><default-response url="//${appRoot}/Accounting/Payment/EditPayment"/></transition>
-    <transition name="editPaymentMethod"><default-response url="//${appRoot}/Party/PaymentMethod/EditPaymentMethod"/></transition>
+    <transition name="editInvoice" method="get"><default-response url="//${appRoot}/Accounting/Invoice/EditInvoice"/></transition>
+    <transition name="editPayment" method="get"><default-response url="//${appRoot}/Accounting/Payment/EditPayment"/></transition>
+    <transition name="editPaymentMethod" method="get"><default-response url="//${appRoot}/Party/PaymentMethod/EditPaymentMethod"/></transition>
 
-    <transition name="systemMessageDetail"><default-response url="//apps/system/Integrations/SystemMessageDetail"/></transition>
+    <transition name="systemMessageDetail" method="get"><default-response url="//apps/system/Integrations/SystemMessageDetail"/></transition>
 
-    <transition name="updateOrderHeader"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderHeader', context)</script></actions>
+    <transition name="updateOrderHeader" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderHeader', context)</script></actions>
         <default-response url="."/></transition>
     <!-- a recurring sales order through Mantle's SalesRecurrenceServices (§6.2 C, template/order/OrderRecurrence.js): Recurring
         on an approved sales order makes a copy its base and opens the base; Schedule changes a base's schedule at its revision;
         Pause, Resume, End and Make now through change#SalesRecurrence, Make now opening the order it made. Marble's own schedule
         on the order (updateOrderRecur, the Recurring dialog) stays for the orders Sales' recurrence does not take. -->
     <!-- hemp: mr-marble:outline/RecurringOrder#e4d6l -->
-    <transition name="storeRecurrence"><parameter name="recurRevision"/><actions>
+    <transition name="storeRecurrence" method="post"><parameter name="recurRevision"/><actions>
         <script>
             const recurrenceModule = ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js')
             if (recurRevision) recurrenceModule.schedule(context)
@@ -52,7 +52,7 @@ along with this software (see the LICENSE.md file). If not, see
         </script>
     </actions><default-response url="." parameter-map="{orderId:orderId}"/><error-response url="."/></transition>
     <!-- hemp: mr-marble:outline/RecurringOrder#emnu0 -->
-    <transition name="changeRecurrence"><parameter name="operation"/><parameter name="recurRevision"/><parameter name="reason"/>
+    <transition name="changeRecurrence" method="post"><parameter name="operation"/><parameter name="recurRevision"/><parameter name="reason"/>
         <parameter name="endDate"/><parameter name="operationKey"/><actions>
         <set field="madeOrderId" from="ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js').change(context)"/>
         <if condition="madeOrderId"><set field="orderId" from="madeOrderId"/></if>
@@ -60,87 +60,88 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the supplier's acknowledgement of a purchase order and a line's promise (§6.3 C), through record#Acknowledgement
         (template/order/PurchaseAcknowledgement.js) -->
     <!-- hemp: mr-marble:outline/OrderRecord#eul6i -->
-    <transition name="recordAcknowledgement"><parameter name="orderRevision"/><parameter name="orderItemSeqId"/>
+    <transition name="recordAcknowledgement" method="post"><parameter name="orderRevision"/><parameter name="orderItemSeqId"/>
         <parameter name="promisedDate"/><parameter name="promisedQuantity"/><parameter name="operationKey"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/PurchaseAcknowledgement.js').record(context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
-    <transition name="updateOrderRecur"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js').inPlace(context)</script></actions>
+    <transition name="updateOrderRecur" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js').inPlace(context)</script></actions>
         <default-response url="."/></transition>
 
     <!-- the generic edits and the old quote statuses are for an order, never a quote, which its own verbs change
         (OrderScreens.generic; Mantle's update#OrderStatus and place#Order refuse a quote too) -->
-    <transition name="requestOrder"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderRequested'})</script></actions>
+    <transition name="requestOrder" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderRequested'})</script></actions>
         <default-response url="."/></transition>
-    <transition name="proposeOrder"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderProposed'})</script></actions>
+    <transition name="proposeOrder" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderProposed'})</script></actions>
         <default-response url="."/></transition>
     <!-- TODO: consider using cancel#Order service with parameter to reject instead of cancel, but rejected should always happen before Approved so nothing should be shipped, unless the order goes backward through statuses... -->
-    <transition name="rejectOrder"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderRejected'})</script></actions>
+    <transition name="rejectOrder" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderRejected'})</script></actions>
         <default-response url="."/></transition>
     <!-- Place, Approve, Clone and Release by the order's purpose and the hold's type (MR-Upgrade D10, §6.1, §6.2;
         template/order/OrderScreens.js): a direct sales order through Sales' verbs, a draft purchase order through
         Purchasing's, any other order (one made before, a part) through the generic ones. -->
-    <transition name="placeOrder"><parameter name="orderPartSeqId"/><parameter name="orderRevision"/><actions>
+    <transition name="placeOrder" method="post"><parameter name="orderPartSeqId"/><parameter name="orderRevision"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').place(context)</script>
     </actions><default-response url="."/></transition>
     <!-- the status verbs through Mantle's apply#OrderBatchItem, as Find Order's selection: the order's organization, the
-        operation's permission (the edit permission by direction for un-approve, send, complete and close) and status -->
+        operation's permission (the edit permission by direction for un-approve, send, complete and close) and status; un-approve takes a
+        purchase order back to Placed, never a sales order (Mantle's ApprovedOrders.js) -->
     <!-- hemp: mr-marble:outline/OrderRecord#e25eh -->
-    <transition name="unapproveOrder"><parameter name="orderPartSeqId"/><actions>
+    <transition name="unapproveOrder" method="post"><parameter name="orderPartSeqId"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('unapprove', context)</script>
     </actions><default-response url="."/></transition>
-    <transition name="approveOrder"><parameter name="orderPartSeqId"/><parameter name="orderRevision"/><parameter name="operationKey"/>
+    <transition name="approveOrder" method="post"><parameter name="orderPartSeqId"/><parameter name="orderRevision"/><parameter name="operationKey"/>
         <parameter name="uncomplete"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approve(context)</script>
     </actions><default-response url="."/></transition>
     <!-- the status bar's moves: Place, Approve and Send by the status moved to (OrderScreens.changeStatus), the same verbs -->
     <!-- hemp: mr-marble:outline/OrderRecord#e25eh -->
-    <transition name="changeOrderStatus"><parameter name="statusId"/><parameter name="orderRevision"/><parameter name="operationKey"/><actions>
+    <transition name="changeOrderStatus" method="post"><parameter name="statusId"/><parameter name="orderRevision"/><parameter name="operationKey"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').changeStatus(context)</script>
     </actions><default-response url="."/></transition>
     <!-- a hold names one of the types the user may place (OrderScreens.holdTypes) and its reason, through apply#OrderBatchItem
         (the organization, then hold#Order's permission of the type); the reason is its own confirmation -->
     <!-- hemp: mr-marble:outline/OrderRecord#efbde -->
-    <transition name="holdOrder"><parameter name="orderPartSeqId"/><parameter name="holdTypeEnumId"/><parameter name="holdComment"/><actions>
+    <transition name="holdOrder" method="post"><parameter name="orderPartSeqId"/><parameter name="holdTypeEnumId"/><parameter name="holdComment"/><actions>
         <if condition="!holdComment || !String(holdComment).trim()"><then><message error="true">Give the reason for the hold</message></then>
             <else><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('hold', context)</script></else></if>
     </actions><default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderRecord#efbde -->
-    <transition name="releaseHold"><parameter name="orderHoldReasonId"/><parameter name="releaseComment"/><parameter name="expireDate"/><actions>
+    <transition name="releaseHold" method="post"><parameter name="orderHoldReasonId"/><parameter name="releaseComment"/><parameter name="expireDate"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').release(context)</script>
     </actions><default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/OrderRecord#elc2n -->
-    <transition name="completeOrderPart"><parameter name="orderPartSeqId"/><actions>
+    <transition name="completeOrderPart" method="post"><parameter name="orderPartSeqId"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('complete', context)</script>
     </actions><default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderRecord#elc2n -->
-    <transition name="cancelOrder"><actions>
+    <transition name="cancelOrder" method="post"><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('close', {orderId: orderId})</script>
     </actions><default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderRecord#elc2n -->
-    <transition name="cancelOrderPart"><parameter name="orderPartSeqId"/><actions>
+    <transition name="cancelOrderPart" method="post"><parameter name="orderPartSeqId"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').act('close', context)</script>
     </actions><default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderLines#eef78 -->
-    <transition name="cancelOrderItem"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.cancel#OrderItem', {orderId:orderId, orderItemSeqId:orderItemSeqId})</script></actions>
+    <transition name="cancelOrderItem" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.cancel#OrderItem', {orderId:orderId, orderItemSeqId:orderItemSeqId})</script></actions>
         <default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
-    <transition name="cloneOrder"><actions>
+    <transition name="cloneOrder" method="post"><actions>
         <set field="clonedOrderId" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').clone(context)"/>
         <if condition="clonedOrderId"><set field="orderId" from="clonedOrderId"/></if>
     </actions><default-response url="."/></transition>
 
-    <transition name="addOrderPromoCode"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.product.PromotionServices.add#OrderPromoCode', context)</script></actions>
+    <transition name="addOrderPromoCode" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.product.PromotionServices.add#OrderPromoCode', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="removeOrderPromoCode"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.product.PromotionServices.remove#OrderPromoCode', context)</script></actions>
+    <transition name="removeOrderPromoCode" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.product.PromotionServices.remove#OrderPromoCode', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="sendOrderStoreEmail"><service-call name="mantle.order.OrderInfoServices.send#OrderStoreEmail"
+    <transition name="sendOrderStoreEmail" method="post"><service-call name="mantle.order.OrderInfoServices.send#OrderStoreEmail"
             in-map="{orderId:orderId, emailTypeEnumId:'PsetOrderPlaced', toAddresses:toAddresses, forceByType:true}"/>
         <default-response url="."/></transition>
     <!-- sends again only a message of this order, as its list finds them, never any message by its id
         (plans/archive/Security-Review-Medium.md SEC-MAIL-64) -->
-    <transition name="sendEmailMessage"><parameter name="emailMessageId"/><parameter name="orderId" required="true"/><actions>
+    <transition name="sendEmailMessage" method="post"><parameter name="emailMessageId"/><parameter name="orderId" required="true"/><actions>
         <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
         <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('order', orderId)</script>
         <set field="recordEmailMessage" from="null"/>
@@ -152,40 +153,40 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="org.moqui.mail.EmailServices.send#EmailMessage" in-map="{emailMessageId:emailMessageId}"/>
     </actions><default-response url="."/></transition>
 
-    <transition name="recalcOrderPartItemAmounts"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.recalc#OrderPartItemAmounts', context)</script></actions>
+    <transition name="recalcOrderPartItemAmounts" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.recalc#OrderPartItemAmounts', context)</script></actions>
         <default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
-    <transition name="invoiceOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.account.InvoiceServices.create#EntireOrderPartInvoice',
+    <transition name="invoiceOrderPart" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.account.InvoiceServices.create#EntireOrderPartInvoice',
             {orderId:orderId, orderPartSeqId:orderPartSeqId})</script></actions>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
-    <transition name="shipOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.shipment.ShipmentServices.create#OrderPartShipment', {orderId:orderId, orderPartSeqId:orderPartSeqId})</script></actions>
+    <transition name="shipOrderPart" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.shipment.ShipmentServices.create#OrderPartShipment', {orderId:orderId, orderPartSeqId:orderPartSeqId})</script></actions>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderRecord#e21a8 -->
-    <transition name="addOrderPartToShipment"><service-call name="mantle.shipment.ShipmentServices.add#OrderPartToShipment"
+    <transition name="addOrderPartToShipment" method="post"><service-call name="mantle.shipment.ShipmentServices.add#OrderPartToShipment"
             in-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, shipmentId:shipmentId}"/>
         <default-response url="."/></transition>
     <!-- Receive a purchase order part (the receiving batch's Shipment/ReceivePurchase: the part's receipt, opened on Shipment
         Detail) -->
-    <transition name="receivePurchase"><default-response url="//${appRoot}/Shipment/ReceivePurchase">
+    <transition name="receivePurchase" method="get"><default-response url="//${appRoot}/Shipment/ReceivePurchase">
         <parameter name="orderId"/><parameter name="orderPartSeqId"/></default-response></transition>
-    <transition name="shipmentDetail"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
+    <transition name="shipmentDetail" method="get"><default-response url="//${appRoot}/Shipment/ShipmentDetail"/></transition>
 
     <!-- the order's notes and its parts' other parties through Mantle (OrderNotes.js): the order's organization; a note is
         changed or removed by its author or a holder of RECORD_NOTE_ADMIN, a part's parties need the edit permission of its
         direction -->
-    <transition name="createNote"><service-call name="mantle.order.OrderServices.create#OrderNote"/><default-response url="."/></transition>
-    <transition name="updateNote"><service-call name="mantle.order.OrderServices.update#OrderNote"/><default-response url="."/></transition>
-    <transition name="deleteNote"><service-call name="mantle.order.OrderServices.delete#OrderNote"/><default-response url="."/></transition>
+    <transition name="createNote" method="post"><service-call name="mantle.order.OrderServices.create#OrderNote"/><default-response url="."/></transition>
+    <transition name="updateNote" method="post"><service-call name="mantle.order.OrderServices.update#OrderNote"/><default-response url="."/></transition>
+    <transition name="deleteNote" method="post"><service-call name="mantle.order.OrderServices.delete#OrderNote"/><default-response url="."/></transition>
 
-    <transition name="createContent"><service-call name="mantle.order.OrderServices.create#OrderContent"
+    <transition name="createContent" method="post"><service-call name="mantle.order.OrderServices.create#OrderContent"
             in-map="{orderId:orderId, contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
-    <transition name="updateContent"><service-call name="mantle.order.OrderServices.update#OrderContent"
+    <transition name="updateContent" method="post"><service-call name="mantle.order.OrderServices.update#OrderContent"
             in-map="{orderContentId:orderContentId, contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
-    <transition name="downloadContent" read-only="true">
+    <transition name="downloadContent" method="get" read-only="true">
         <parameter name="orderId" required="true"/><parameter name="orderContentId" required="true"/>
         <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
         <actions><set field="orderContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('order', 'mantle.order.OrderContent', 'orderId', orderId, {orderContentId:orderContentId})"/>
@@ -193,68 +194,68 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response type="none"/>
     </transition>
 
-    <transition name="setOrderBillingShippingInfo"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.set#OrderBillingShippingInfo', context)</script></actions>
+    <transition name="setOrderBillingShippingInfo" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.set#OrderBillingShippingInfo', context)</script></actions>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderTerms#egdnj -->
-    <transition name="validateAddress"><service-call name="mantle.shipment.CarrierServices.validate#PostalAddress"/>
+    <transition name="validateAddress" method="post"><service-call name="mantle.shipment.CarrierServices.validate#PostalAddress"/>
         <default-response url="."/></transition>
     <!-- the ship-to dialogs (Add Shipping Address, Update Address; UpdateContactInfo posts here for an order): Mantle's
         store#OrderPartAddress checks the order's organization, the edit permission of its direction and that the part is still
         editable, then stores the address (PartyRecord.contactInfoIn) for the order's customer or ship-to party and sends the
         parts to it; an updated address goes to each part that had the old one (mr-moqui plans/Big-Reviews1.md 2.1) -->
     <!-- hemp: mr-marble:outline/OrderTerms#egdnj -->
-    <transition name="storeOrderAddress"><actions>
+    <transition name="storeOrderAddress" method="post"><actions>
         <service-call name="mantle.order.OrderServices.store#OrderPartAddress"
                 in-map="{orderId:orderId, orderPartSeqId:(orderPartSeqId || null),
                     contactInfo:ec.resource.script('component://mr-marble/template/party/PartyRecord.js').contactInfoIn(context)}"/>
     </actions><default-response url="."/></transition>
 
-    <transition name="createOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.create#OrderPart', context)</script></actions>
+    <transition name="createOrderPart" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.create#OrderPart', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="updateOrderPart"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderPart', context)</script></actions>
+    <transition name="updateOrderPart" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderPart', context)</script></actions>
         <default-response url="."/></transition>
 
-    <transition name="addOrderPartPayment"><service-call name="mantle.order.OrderServices.add#OrderPartPayment"/>
+    <transition name="addOrderPartPayment" method="post"><service-call name="mantle.order.OrderServices.add#OrderPartPayment"/>
         <default-response url="."/></transition>
-    <transition name="updatePayment"><service-call name="mantle.account.PaymentServices.update#Payment"/>
+    <transition name="updatePayment" method="post"><service-call name="mantle.account.PaymentServices.update#Payment"/>
         <default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderTerms#ecuik -->
-    <transition name="gatewayAuthorize"><service-call name="mantle.account.PaymentServices.authorize#SinglePayment"
+    <transition name="gatewayAuthorize" method="post"><service-call name="mantle.account.PaymentServices.authorize#SinglePayment"
             in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId || null, direction:direction || null,
                 cardSecurityCode:cardSecurityCode || null}"/>
         <default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/OrderLines#ebof4 -->
-    <transition name="createReturnFromOrder"><service-call name="mantle.order.ReturnServices.create#ReturnFromOrder"/>
+    <transition name="createReturnFromOrder" method="post"><service-call name="mantle.order.ReturnServices.create#ReturnFromOrder"/>
         <default-response url="."/></transition>
-    <transition name="editReturn"><default-response url="//${appRoot}/Return/EditReturn"/></transition>
+    <transition name="editReturn" method="get"><default-response url="//${appRoot}/Return/EditReturn"/></transition>
     <!-- a customer return from a sale part, each line within what is left of it (Return/NewReturn, submit#CustomerReturn) -->
-    <transition name="newReturn"><default-response url="//${appRoot}/Return/NewReturn"/></transition>
+    <transition name="newReturn" method="get"><default-response url="//${appRoot}/Return/NewReturn"/></transition>
 
-    <transition name="createOrderPartParty"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.add#OrderPartParty', context)</script></actions>
+    <transition name="createOrderPartParty" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.add#OrderPartParty', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="deleteOrderPartParty"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.remove#OrderPartParty', context)</script></actions>
+    <transition name="deleteOrderPartParty" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.remove#OrderPartParty', context)</script></actions>
         <default-response url="."/></transition>
 
-    <transition name="addProductItem"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.add#OrderProductQuantity', context)</script></actions>
+    <transition name="addProductItem" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.add#OrderProductQuantity', context)</script></actions>
         <default-response url="."/></transition>
-    <transition name="createItem"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.create#OrderItem', context)</script></actions>
+    <transition name="createItem" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.create#OrderItem', context)</script></actions>
         <default-response url="."/></transition>
     <!-- a line edited in its row: an entered price takes its reason (requirePriceReason), the order's revision as the page read
         it is the stale guard (expectedOrderRevision); back to the calculated price (useCalculatedPrice) -->
     <!-- a quote's line through store#QuoteLine (SALES_QUOTE_EDIT, a draft, the revision; OrderScreens.updateLine) -->
     <!-- hemp: mr-marble:outline/OrderLines#eef78 -->
-    <transition name="updateItem"><actions>
+    <transition name="updateItem" method="post"><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').updateLine(context)</script>
     </actions><default-response url="."/></transition>
     <!-- hemp: mr-marble:outline/OrderLines#eef78 -->
-    <transition name="calcItemPrice"><parameter name="orderItemSeqId"/><parameter name="expectedOrderRevision"/><actions>
+    <transition name="calcItemPrice" method="post"><parameter name="orderItemSeqId"/><parameter name="expectedOrderRevision"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').calcLine(context)</script>
     </actions><default-response url="."/></transition>
     <!-- the entry row (§5.4): product, quantity, price with its reason; Enter adds the line and the page comes back with the
         cursor on the product (focus-field). A draft purchase order's line through store#PurchaseOrderItem. -->
     <!-- hemp: mr-marble:outline/OrderLines#enxnl -->
-    <transition name="addLine"><parameter name="orderPartSeqId"/><actions>
+    <transition name="addLine" method="post"><parameter name="orderPartSeqId"/><actions>
         <entity-find-one entity-name="mantle.order.OrderHeader" value-field="lineOrder"/>
         <entity-find-one entity-name="mantle.order.OrderPart" value-field="linePart"/>
         <script>
@@ -263,7 +264,7 @@ along with this software (see the LICENSE.md file). If not, see
             else screens.addLine(context, screens.kindOf(lineOrder, linePart), linePart)
         </script>
     </actions><default-response url="."/></transition>
-    <transition name="deleteItem"><parameter name="orderItemSeqId"/><parameter name="expectedOrderRevision"/><actions>
+    <transition name="deleteItem" method="post"><parameter name="orderItemSeqId"/><parameter name="expectedOrderRevision"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').deleteLine(context)</script>
     </actions><default-response url="."/></transition>
     <!-- A quote's verbs (MR-Upgrade §6.2 B, OrderScreens.quoteAct): Edit (update#Quote), Propose (propose#Quote), ask for and
@@ -271,14 +272,14 @@ along with this software (see the LICENSE.md file). If not, see
         places it as an order, and Decline (respond#Quote), Withdraw and Revise (withdraw#, revise#Quote), each at the revision
         the page read and checked in Mantle; a reason is the confirmation of Decline, Withdraw and Revise. -->
     <!-- hemp: mr-marble:outline/QuoteRecord#ek0qj -->
-    <transition name="actOnQuote"><parameter name="quoteAction"/><parameter name="orderRevision"/><parameter name="recipientPartyIds"/>
+    <transition name="actOnQuote" method="post"><parameter name="quoteAction"/><parameter name="orderRevision"/><parameter name="recipientPartyIds"/>
         <actions>
             <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').quoteAct(quoteAction, context)</script>
         </actions><default-response url="."/></transition>
     <!-- Resend the confirmation as it was placed (OrderConfirmationServices.resend#OrderConfirmation: the stored PDF, to an
         address of the customer or its contacts, from the user's mail account, filed on the order; SUPPORT_CASE_EDIT or
         ORDER_APPROVE and the order's organization are Mantle's checks); one operation key a render -->
-    <transition name="resendConfirmation"><parameter name="toAddress"/><parameter name="note"/><parameter name="operationKey"/><actions>
+    <transition name="resendConfirmation" method="post"><parameter name="toAddress"/><parameter name="note"/><parameter name="operationKey"/><actions>
         <service-call name="mantle.order.OrderConfirmationServices.resend#OrderConfirmation" out-map="resent"
                 in-map="{orderId:orderId, toAddress:toAddress, note:note, operationKey:operationKey}"/>
         <if condition="!ec.message.hasError()">
@@ -286,7 +287,7 @@ along with this software (see the LICENSE.md file). If not, see
     </actions><default-response url="."/></transition>
 
     <!-- hemp: mr-marble:outline/OrderLines#ey8c6 -->
-    <transition name="removeOrderItemReservations"><service-call name="mantle.product.AssetServices.remove#OrderItemReservations"
+    <transition name="removeOrderItemReservations" method="post"><service-call name="mantle.product.AssetServices.remove#OrderItemReservations"
             in-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
         <default-response url="."/></transition>
 
@@ -295,11 +296,13 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getProductPrice" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
 
-    <transition name="getShippingOptions"><parameter name="orderId"/><parameter name="orderPartSeqId"/><actions>
+    <transition name="getShippingOptions" method="post"><parameter name="orderId"/><parameter name="orderPartSeqId"/><actions>
         <entity-find-one entity-name="mantle.order.OrderHeader" value-field="orderHeader"/>
+        <!-- a read: with the part's own address given, one the carrier corrects is not kept on the part -->
+        <entity-find-one entity-name="mantle.order.OrderPart" value-field="ratePart"/>
         <service-call name="mantle.product.StoreServices.get#StoreShippingOptions" out-map="shipOptsOut"
                 in-map="{productStoreId:orderHeader.productStoreId, orderId:orderId, orderPartSeqId:orderPartSeqId,
-                            postalContactMechId:postalContactMechId, getRates:true}"/>
+                            postalContactMechId:(postalContactMechId || ratePart?.postalContactMechId), getRates:true}"/>
         <script>
             outList = []
             for (const sop of shipOptsOut.shippingOptions) outList.push({value:`${sop.carrierPartyId}:${sop.shipmentMethodEnumId}`.toString(),
@@ -311,7 +314,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- One message of this order's, as its list finds them, never any message by its id (any message's body, a
         password reset's included, was readable). Its HTML is mail, not cleaned, so it is sent sandboxed: no script, no
         origin of the application's (plans/archive/Security-Review.md SEC-MAIL-63, as Party > Emails). -->
-    <transition name="EmailMessage" read-only="true"><parameter name="emailMessageId"/><parameter name="orderId" required="true"/><actions>
+    <transition name="EmailMessage" method="get" read-only="true"><parameter name="emailMessageId"/><parameter name="orderId" required="true"/><actions>
         <!-- only a mail of a record the user sees (template/basic/RecordContent.js) -->
         <script>ec.resource.script('component://mr-marble/template/basic/RecordContent.js').requireParent('order', orderId)</script>
         <set field="recordEmailMessage" from="null"/>
@@ -329,14 +332,14 @@ along with this software (see the LICENSE.md file). If not, see
             ec.web.sendTextResponse(emailMessage.body, "text/html", null)
         </script>
     </actions><default-response type="none"/></transition>
-    <transition name="PrintOrder.pdf">
+    <transition name="PrintOrder.pdf" method="get">
         <default-response url="${ec.web.getWebappRootUrl(false, null)}/fop/apps/${appRoot}/Order/PrintOrder" url-type="plain">
             <parameter name="renderMode" value="xsl-fo"/><parameter name="pageNoLimit" value="true"/>
             <parameter name="orderId"/><parameter name="filename" value="Order-${orderId}.pdf"/>
         </default-response>
     </transition>
 
-    <transition name="setItemLimit"><actions><script>ec.user.setPreference('order.detail.item.limit', itemLimit)</script></actions>
+    <transition name="setItemLimit" method="post"><actions><script>ec.user.setPreference('order.detail.item.limit', itemLimit)</script></actions>
         <default-response url="."/></transition>
 
     <subscreens>
@@ -371,8 +374,8 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="openHoldList" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').openHolds(orderId)"/>
         <!-- §6.2 C: a base of Sales' recurrence (its row: state, schedule, what the user may do), a sales order the user may make
             recurring through Mantle, or Marble's own schedule on the order (template/order/OrderRecurrence.js); a base shows its
-            Pause, Resume, End, Make now and Schedule in place of the order's Hold, Release, Un-approve, Close and Clone, and none of
-            an order's after-sale actions (Return, Propose change, Close and Complete Part): it is only ever the schedule -->
+            Pause, Resume, End, Make now and Schedule in place of the order's Hold, Release, Close and Clone, and none of an order's
+            after-sale actions (Return, Close and Complete Part): it is only ever the schedule, and its lines change by Propose change -->
         <set field="recurrence" from="ec.resource.script('component://mr-marble/template/order/OrderRecurrence.js').of(orderId, orderHeader, orderBand)"/>
         <!-- Marble's own schedule's form: the cadence, auto-invoice and last order are the order's recurrence (OrderRecurrence, K5) -->
         <set field="recurOptions" from="{orderId:orderId, recurCronExpression:orderRecurrence?.recurCronExpression,
@@ -395,6 +398,11 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="orderEditable" from="orderEditable &amp;&amp; mayEdit"/>
         <!-- a quote's lines are keyed on its own edit (SALES_QUOTE_EDIT through get#Quote, quoteEditable), not on SALES_ORDER_EDIT -->
         <script>if (!orderBand.quote) for (const info of orderPartInfoList) if (!orderAccess.byPart[info.orderPart.orderPartSeqId]?.edit) info.partEditable = false</script>
+        <!-- what an approved order keeps, on hold too (OrderScreens.approvedOrder): no edit of its terms, address, facility or
+            lines and no Close of them, but Propose change, with the reason in one line under the header band -->
+        <set field="approvedOrder" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approvedOrder(orderId, orderBand.quote ? [] : orderPartList)"/>
+        <set field="orderEditable" from="orderEditable &amp;&amp; !approvedOrder.text"/>
+        <script>for (const info of orderPartInfoList) if (approvedOrder.byPart[info.orderPart.orderPartSeqId]?.terms) info.partEditable = false</script>
         <set field="releasableHoldList" from="mayAct &amp;&amp; !recurrence.row ? openHoldList.filter(hold => hold.canRelease) : []"/>
         <!-- round 2 tier B (plan/impl-r2-tierb.md): a quote's state and the verbs Mantle allows the user now (get#QuoteIssues);
             why an order or a quote waits, each approval rule with its approver and state (OrderScreens.approvalOf); the order's
@@ -411,11 +419,12 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="approveBlocked" from="approveState.blocked"/>
         <set field="approveDecides" from="approveState.decides"/>
         <set field="orderShipments" from="compact ? [] : ec.resource.script('component://mr-marble/template/order/OrderScreens.js').shipmentsOf(orderId)"/>
-        <set field="mayPlace" from="mayEdit &amp;&amp; !isQuote &amp;&amp; (['OrderOpen', 'OrderProposed', 'OrderBeingChanged'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
+        <set field="mayPlace" from="mayEdit &amp;&amp; !isQuote &amp;&amp; !approvedOrder.place &amp;&amp; (['OrderOpen', 'OrderProposed', 'OrderBeingChanged'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayApprove" from="canApprove &amp;&amp; !isQuote &amp;&amp; !approveBlocked &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayHold" from="mayAct &amp;&amp; !recurrence.row &amp;&amp; holdTypeOptions.length &gt; 0 &amp;&amp; (['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId) || (orderStatusId == 'OrderSent' &amp;&amp; orderBand.purchase))"/>
         <!-- the status bar's moves, each with its key: Place P (without place warnings, else the Place Warnings dialog), Approve a,
-            Send S (a purchase order, never a quote); Un-approve u moves to Placed too, so it stays a button of its own. A bar
+            Send S (a purchase order, never a quote); Un-approve u (a purchase order) moves to Placed too, so it stays a button
+            of its own. A bar
             has one confirmation and one title for its moves, and an order offers one move at a time (Place and Approve both
             only on a hold with none open), so they are the move's (§5.1): Send asks; Approve asks only with approval warnings
             or rules it decides, and names them; Place does not ask (Place Warnings is its guard). -->
@@ -436,9 +445,8 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="lineLocked" from="Array.from(orderItemList || []).some(item => productItemTypes.includes(item.itemTypeEnumId)
                 &amp;&amp; (toDecimal(quantityNotShippedByItem?.[item.orderItemSeqId] ?? 0).compare(toDecimal(item.quantity ?? 0)) &lt; 0
                     || toDecimal(quantityNotBilledByItem?.[item.orderItemSeqId] ?? 0).compare(toDecimal(item.quantity ?? 0)) &lt; 0))"/>
-        <set field="mayProposeChange" from="mayAct &amp;&amp; !recurrence.row &amp;&amp; orderBand.sales &amp;&amp; ['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId)
-                &amp;&amp; (!orderEditable || lineLocked)
-                &amp;&amp; (ec.user.hasPermission('ORDER_CHANGE_REQUEST') || ec.user.hasPermission('SALES_ORDER_CHANGE'))"/>
+        <set field="mayProposeChange" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').offersChange(
+                {act:mayAct, sales:orderBand.sales, statusId:orderStatusId, editable:orderEditable, lineLocked:lineLocked})"/>
         <entity-find entity-name="mantle.order.RequestAndOrderChange" list="orderChangeList">
             <econdition field-name="requestTypeEnumId" value="RqtOrderChange"/>
             <econdition field-name="orderId"/>
@@ -477,6 +485,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <label text="${ackState?.text}" condition="ackState?.text" type="span" style="${ackState?.warning ? 'text-warning' : 'text-success'}"/>
                 <label text="Valid ${quoteInfo?.validFromText ?? ''} to ${quoteInfo?.validThruText ?? ''}${quoteInfo?.expired ? ' (expired)' : ''}${quoteCan.standingIssueId ? ' · sent as issue ' + quoteCan.standingIssueId : ''}"
                         condition="isQuote &amp;&amp; quoteInfo" type="span" style="${quoteInfo?.expired ? 'text-negative' : ''}"/>
+                <label text="${approvedOrder.text}" condition="mayEdit &amp;&amp; approvedOrder.text &amp;&amp; orderHeader.statusId != 'OrderCompleted'" type="span"/>
             </container>
             <!-- the stages, and the moves Place, Approve and Send with their keys (orderStatusMoves); the other status actions
                 are the keyed buttons below -->
@@ -493,7 +502,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <label text="${placeWarning}" type="p"/></widgets></section-iterate>
                     <link url="placeOrder" text="Place Order Anyway" link-type="hidden-form" parameter-map="{orderRevision:orderHeader.orderRevision}"/>
                 </container-dialog>
-                <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="mayEdit &amp;&amp; !recurrence.row &amp;&amp; orderStatusId == 'OrderApproved'"/>
+                <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="mayEdit &amp;&amp; !approvedOrder.place &amp;&amp; orderStatusId == 'OrderApproved'"/>
                 <!-- Hold with its type and reason (hold#Order), of the order or one part -->
                 <container-dialog id="HoldOrderDialog" button-text="Hold" shortcut="h" condition="mayHold">
                     <!-- hemp: mr-marble:outline/OrderRecord#efbde -->
@@ -1044,7 +1053,7 @@ along with this software (see the LICENSE.md file). If not, see
                             </form-single>
                         </container-dialog>
                     </fail-widgets></section>
-                    <container-dialog id="AddPartPartyDialog" button-text="Add Party">
+                    <container-dialog id="AddPartPartyDialog" button-text="Add Party" condition="!approvedOrder.byPart[orderPart.orderPartSeqId]?.terms">
                         <!-- hemp: mr-marble:outline/OrderTerms#egdc1 -->
                         <form-single name="CreateOrderPartParty" transition="createOrderPartParty" map="orderPart">
                             <field name="orderId"><default-field><hidden/></default-field></field>
@@ -1077,7 +1086,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </widgets></section-iterate>
 
                     <container-dialog id="ClosePartDialog" button-text="Close Part" type="warning"
-                            condition="!recurrence.row &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)">
+                            condition="!recurrence.row &amp;&amp; !approvedOrder.byPart[orderPartInfo.orderPart.orderPartSeqId]?.closePart &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)">
                         <!-- show Facility, OrderItems with Item #, Quantity, Quantity Shipped, Quantity to Cancel -->
                         <section name="ClosePartInfo"><actions>
                             <set field="partProductItems" from="orderPartInfo.partNoParentOrderItemList?.filter(it => productItemTypes.includes(it.itemTypeEnumId))"/>
@@ -1176,6 +1185,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <link url="editParty" text="PartyNameTemplate" link-type="anchor" parameter-map="{partyId:partyId}"/></default-field></field>
                             <field name="remove"><default-field title="">
                                 <link url="deleteOrderPartParty" text="Remove" link-type="hidden-form-link"
+                                        condition="!approvedOrder.byPart[orderPartSeqId]?.terms || approvedOrder.roles.includes(roleTypeId)"
                                         parameter-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, partyId:partyId, roleTypeId:roleTypeId}"/>
                             </default-field></field>
                         </form-list>
@@ -1607,7 +1617,7 @@ along with this software (see the LICENSE.md file). If not, see
                             parameter-map="{orderId:orderId, orderItemSeqId:orderItemSeqId}"/>
                     <link url="cancelOrderItem" text="Close" btn-type="warning" link-type="hidden-form"
                             confirmation="Really close item? Quantity will be reduced to quantity shipped and remaining quantity (${ec.l10n.format(itemQuantityNotShipped, null)}) will be cancelled."
-                            condition="partMayEdit &amp;&amp; isProductItemType &amp;&amp; !toDecimal(itemQuantityNotShipped ?? 0).isZero() &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)"
+                            condition="partMayEdit &amp;&amp; isProductItemType &amp;&amp; !approvedOrder.byPart[orderPartInfo.orderPart.orderPartSeqId]?.close &amp;&amp; !toDecimal(itemQuantityNotShipped ?? 0).isZero() &amp;&amp; ['OrderOpen', 'OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderPartInfo.orderPart.statusId)"
                             parameter-map="{orderItem:null}"/>
                     <link url="deleteItem" text="" btn-type="danger" icon="fa fa-trash" link-type="hidden-form"
                             condition="orderPartInfo.partEditable &amp;&amp; itemCanDelete &amp;&amp; (!isQuote || quoteEditable)" confirmation="Delete item ${orderItemSeqId}?"
@@ -1680,7 +1690,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </entity-find>
                 </actions><widgets>
                     <container-box id="OrderPromoCodesBox" initial="closed"><box-header title="Promo Codes (${orderPromoCodeDetailList?.length ?? 0})"/><box-toolbar>
-                        <container-dialog id="AddPromoCodeDialog" button-text="Add Promo Code" condition="mayEdit">
+                        <container-dialog id="AddPromoCodeDialog" button-text="Add Promo Code" condition="mayEdit &amp;&amp; !approvedOrder.text">
                             <!-- hemp: mr-marble:outline/OrderTerms#e3oq4 -->
                             <form-single name="AddPromoCode" transition="addOrderPromoCode">
                                 <field name="orderId"><default-field><hidden/></default-field></field>
@@ -1712,7 +1722,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <field name="thruDate"><default-field title="Code Expires"><display/></default-field></field>
                             <field name="promoThruDate"><default-field title="Promo Expires"><display/></default-field></field>
                             <field name="promoThruDate"><default-field title="Promo Expires"><display/></default-field></field>
-                            <field name="removeButton"><conditional-field title="" condition="mayEdit"><submit icon="fa fa-trash"/></conditional-field>
+                            <field name="removeButton"><conditional-field title="" condition="mayEdit &amp;&amp; !approvedOrder.text"><submit icon="fa fa-trash"/></conditional-field>
                                 <default-field title=""><display text=" "/></default-field></field>
                         </form-list>
                     </box-body-nopad></container-box>

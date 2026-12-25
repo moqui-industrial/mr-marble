@@ -387,6 +387,35 @@ feature("only the user's organization is visible, including empty containers and
     }
 })
 
+feature("what was issued for an order line counts whoever owned the stock, and the other organization still finds no line of it", {
+    when() {
+        // one of the line's two pieces is from the other organization's stock, issued in its books
+        make("mantle.product.issuance.AssetIssuance", {
+            assetIssuanceId: "SPEC_VFA_ISS_SISTER",
+            organizationPartyId: id("ORG", "B"),
+            assetId: id("AST", "B"),
+            orderId: id("ORD", "A"),
+            orderItemSeqId: "01",
+            productId: id("PROD", "A"),
+            issuedDate: ec.user.nowTimestamp,
+            quantity: 1
+        })
+        const issued = org =>
+            asUser(org, marbleArea, () =>
+                ["mantle.order.OrderItemShipBillSummary", "marble.order.OrderItemDeliveryBilling"].map(view =>
+                    Array.from(all(view).condition("orderId", id("ORD", "A")).selectField("orderId,orderItemSeqId,issuedQuantity").list()).map(row =>
+                        num(row.issuedQuantity)
+                    )
+                )
+            )
+        return {a: issued("A"), b: issued("B")}
+    },
+    then({a, b}) {
+        a == [[2], [2]]
+        b == [[], []]
+    }
+})
+
 feature("Marble's lot selector and palette admit empty and mixed lots and exclude foreign-only lots", {
     when() {
         return asUser("A", marbleArea, () => {

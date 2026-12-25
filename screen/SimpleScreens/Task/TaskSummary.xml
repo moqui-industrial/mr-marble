@@ -19,20 +19,20 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="workEffortId" required="true"/>
     <parameter name="peek"/>
 
-    <transition name="taskSummary"><default-response url="."/></transition>
-    <transition name="projectSummary"><default-response url="../../Project/ProjectSummary"/></transition>
-    <transition name="milestoneSummary"><default-response url="../../Project/MilestoneSummary"/></transition>
-    <transition name="editTask"><default-response url="../EditTask"/></transition>
+    <transition name="taskSummary" method="get"><default-response url="."/></transition>
+    <transition name="projectSummary" method="get"><default-response url="../../Project/ProjectSummary"/></transition>
+    <transition name="milestoneSummary" method="get"><default-response url="../../Project/MilestoneSummary"/></transition>
+    <transition name="editTask" method="get"><default-response url="../EditTask"/></transition>
 
-    <transition name="editParty"><default-response url="../../Party/EditParty"/></transition>
-    <transition name="editRequest"><default-response url="../../Request/EditRequest"/></transition>
-    <transition name="gitCommit"><default-response url="../../Project/GitCommit"/></transition>
+    <transition name="editParty" method="get"><default-response url="../../Party/EditParty"/></transition>
+    <transition name="editRequest" method="get"><default-response url="../../Request/EditRequest"/></transition>
+    <transition name="gitCommit" method="get"><default-response url="../../Project/GitCommit"/></transition>
 
     <!-- The task's writes go through the Mantle services that check the user may change it (get#TaskAccess, MR-Upgrade §6.1):
         update#Task for the name, description, resolution, due date and project, set#TaskStatus along its flow,
         replace#WorkEffortParty for its one Assignee, clone#WorkEffort, the request through create#Request and link#RequestRecord,
         and the user's timer (start#Timer, stop#Timer: one runs for each person). -->
-    <transition name="updateTaskField">
+    <transition name="updateTaskField" method="post">
         <actions>
             <set field="fieldValue" from="ec.web.parameters[parameterName]"/>
             <if condition="!['workEffortName', 'description'].includes(parameterName)">
@@ -42,7 +42,7 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response type="none"/>
     </transition>
-    <transition name="updateTaskResolution">
+    <transition name="updateTaskResolution" method="post">
         <actions>
             <service-call name="mantle.work.TaskServices.update#Task" in-map="{workEffortId:workEffortId, resolutionEnumId:resolutionEnumId}"/>
             <entity-find-one entity-name="moqui.basic.Enumeration" value-field="newEnum" cache="true">
@@ -55,7 +55,7 @@ along with this software (see the LICENSE.md file). If not, see
         there by create#Label, of the project's owner for one who manages the project) and remove#TaskLabel, set#TaskRecurrence
         (a frequency and interval, from the due date or from completion; no frequency stops it); Mantle's services check the label, the rule and the user's right to change the task
         (WorkAccess.js requireChange, get#TaskAccess); a label made for a refused task goes back with the refusal -->
-    <transition name="addLabel">
+    <transition name="addLabel" method="post">
         <actions><script><![CDATA[
             let labelId = workEffortCategoryId || null
             const name = String(newLabelName || '').trim()
@@ -71,12 +71,12 @@ along with this software (see the LICENSE.md file). If not, see
             ec.service.sync().name('mantle.work.TaskServices.add#TaskLabel').parameters({workEffortId, workEffortCategoryId: labelId}).call()
         ]]></script></actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="removeLabel">
+    <transition name="removeLabel" method="post">
         <actions><script><![CDATA[
             ec.service.sync().name('mantle.work.TaskServices.remove#TaskLabel').parameters({workEffortId, workEffortCategoryId}).call()
         ]]></script></actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="setRepeat">
+    <transition name="setRepeat" method="post">
         <actions><script><![CDATA[
             let rule = ''
             if (frequency) {
@@ -89,26 +89,26 @@ along with this software (see the LICENSE.md file). If not, see
                 recurFromCompletion: recurFromCompletion === 'Y' ? 'Y' : 'N'}).call()
         ]]></script></actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="setStatus"><service-call name="mantle.work.TaskServices.set#TaskStatus"
+    <transition name="setStatus" method="post"><service-call name="mantle.work.TaskServices.set#TaskStatus"
             in-map="{workEffortId:workEffortId, statusId:statusId, resolutionEnumId:resolutionEnumId || null}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="assignToMe"><service-call name="mantle.work.WorkEffortServices.replace#WorkEffortParty"
+    <transition name="assignToMe" method="post"><service-call name="mantle.work.WorkEffortServices.replace#WorkEffortParty"
             in-map="{workEffortId:workEffortId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId, statusId:'WeptAssigned'}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="reassignTask"><service-call name="mantle.work.WorkEffortServices.replace#WorkEffortParty"
+    <transition name="reassignTask" method="post"><service-call name="mantle.work.WorkEffortServices.replace#WorkEffortParty"
             in-map="{workEffortId:workEffortId, roleTypeId:'Assignee', newPartyId:partyId, statusId:'WeptAssigned'}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="setDue">
+    <transition name="setDue" method="post">
         <actions><script><![CDATA[
             const due = ec.resource.script('component://mr-marble/template/work/WorkScreens.js').day(estimatedCompletionDate)
             if (due === undefined) ec.message.addError(ec.l10n.localize('Not a date: use yyyy-MM-dd'))
             else ec.service.sync().name('mantle.work.TaskServices.update#Task').parameters({workEffortId, estimatedCompletionDate: due}).call()
         ]]></script></actions>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="moveToProject"><service-call name="mantle.work.TaskServices.update#Task"
+    <transition name="moveToProject" method="post"><service-call name="mantle.work.TaskServices.update#Task"
             in-map="{workEffortId:workEffortId, rootWorkEffortId:rootWorkEffortId, milestoneWorkEffortId:milestoneWorkEffortId || null}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="cloneTask">
+    <transition name="cloneTask" method="post">
         <actions><script><![CDATA[
             // a copy of the task, in its project, at the start of its flow, by one who may change the task
             const source = ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', workEffortId).one()
@@ -116,13 +116,14 @@ along with this software (see the LICENSE.md file). If not, see
             if (!access.canUpdate) ec.message.addError(ec.resource.expand('You may not change task ${workEffortId}', '', {workEffortId}))
             else {
                 const out = ec.service.sync().name('mantle.work.WorkEffortServices.clone#WorkEffort').parameters({baseWorkEffortId: workEffortId,
-                    workEffortName: ec.l10n.localize('Copy of') + ' ' + (source.workEffortName || workEffortId), statusId: 'WeInPlanning'}).call()
+                    workEffortName: ec.l10n.localize('Copy of') + ' ' + (source.workEffortName || workEffortId),
+                    statusId: ec.resource.script('component://mr-mantle/service/mantle/work/WorkRules.js').firstStatus(source)}).call()
                 if (!ec.message.hasError()) cloneId = out?.workEffortId
             }
         ]]></script></actions>
         <conditional-response url="." condition="cloneId"><parameter name="workEffortId" from="cloneId"/></conditional-response>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="convertToRequest">
+    <transition name="convertToRequest" method="post">
         <actions><script><![CDATA[
             // a request of the task's work, linked to it (link#RequestRecord checks the user sees the task)
             const task = ec.entity.find('mantle.work.effort.WorkEffort').condition('workEffortId', workEffortId).one()
@@ -142,14 +143,14 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script></actions>
         <conditional-response url="../../Request/EditRequest" condition="newRequestId"><parameter name="requestId" from="newRequestId"/></conditional-response>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="startTimer"><service-call name="mantle.work.TimesheetServices.start#Timer"
+    <transition name="startTimer" method="post"><service-call name="mantle.work.TimesheetServices.start#Timer"
             in-map="{workEffortId:workEffortId, comments:comments || null}"/>
         <default-response url="."/><error-response url="."/></transition>
-    <transition name="stopTimer"><service-call name="mantle.work.TimesheetServices.stop#Timer" in-map="{timeEntryId:timeEntryId}"/>
+    <transition name="stopTimer" method="post"><service-call name="mantle.work.TimesheetServices.stop#Timer" in-map="{timeEntryId:timeEntryId}"/>
         <default-response url="."/><error-response url="."/></transition>
     <!-- the timer key: stops the user's timer when it runs on this task, else starts it here (a timer elsewhere stops first) -->
     <!-- hemp: mr-marble:outline/Tasks#esa0y -->
-    <transition name="toggleTimer">
+    <transition name="toggleTimer" method="post">
         <actions><script><![CDATA[
             const timer = ec.service.sync().name('mantle.work.TimesheetServices.get#Timer').call()?.timer
             if (timer && timer.workEffortId === workEffortId) ec.service.sync().name('mantle.work.TimesheetServices.stop#Timer').parameters({timeEntryId: timer.timeEntryId}).call()
@@ -157,38 +158,38 @@ along with this software (see the LICENSE.md file). If not, see
         ]]></script></actions>
         <default-response url="."/><error-response url="."/></transition>
 
-    <transition name="createTask"><service-call name="mantle.work.TaskServices.create#Task"
+    <transition name="createTask" method="post"><service-call name="mantle.work.TaskServices.create#Task"
             in-map="Object.assign({}, context, {workEffortId:null,
                 operationKey:ec.resource.script('component://mr-marble/template/basic/CreateOnce.js').key('task')})"/>
         <default-response url="."/></transition>
-    <transition name="getProjectParties">
+    <transition name="getProjectParties" method="get" read-only="true">
         <service-call name="mantle.work.ProjectServices.get#ProjectParties" web-send-json-response="resultList"/>
         <default-response type="none"/>
     </transition>
-    <transition name="getProjectMilestones">
+    <transition name="getProjectMilestones" method="get" read-only="true">
         <service-call name="mantle.work.ProjectServices.get#ProjectMilestones" web-send-json-response="resultList"/>
         <default-response type="none"/>
     </transition>
     <transition-include name="getTaskList" location="component://mr-marble/template/work/WorkTransitions.xml"/>
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
-    <transition name="clockInTimeEntry"><service-call name="mantle.work.TimeServices.create#TimeEntryClockIn"/>
+    <transition name="clockInTimeEntry" method="post"><service-call name="mantle.work.TimeServices.create#TimeEntryClockIn"/>
         <default-response url="."/></transition>
 
-    <transition name="addComment"><service-call name="mantle.work.TaskServices.add#TaskComment"/>
+    <transition name="addComment" method="post"><service-call name="mantle.work.TaskServices.add#TaskComment"/>
         <default-response url="."/></transition>
-    <transition name="deleteComment"><service-call name="mantle.work.TaskServices.delete#TaskComment"/>
+    <transition name="deleteComment" method="post"><service-call name="mantle.work.TaskServices.delete#TaskComment"/>
         <default-response url="."/></transition>
 
     <!-- the forms' own fields; a file stays on its task (update#WorkEffortContent) -->
-    <transition name="createContent"><service-call name="mantle.work.WorkEffortServices.create#WorkEffortContent"
+    <transition name="createContent" method="post"><service-call name="mantle.work.WorkEffortServices.create#WorkEffortContent"
             in-map="{workEffortId:workEffortId, contentTypeEnumId:contentTypeEnumId, contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
-    <transition name="updateContent"><service-call name="mantle.work.WorkEffortServices.update#WorkEffortContent"
+    <transition name="updateContent" method="post"><service-call name="mantle.work.WorkEffortServices.update#WorkEffortContent"
             in-map="{workEffortContentId:workEffortContentId, workEffortId:workEffortId, contentTypeEnumId:contentTypeEnumId,
                 contentFile:contentFile, description:description}"/>
         <default-response url="."/></transition>
-    <transition name="downloadContent" read-only="true">
+    <transition name="downloadContent" method="get" read-only="true">
         <parameter name="workEffortId" required="true"/><parameter name="workEffortContentId" required="true"/>
         <!-- the parent's own content only, for a user who sees the parent (template/basic/RecordContent.js) -->
         <actions><set field="workEffortContent" from="ec.resource.script('component://mr-marble/template/basic/RecordContent.js').content('task', 'mantle.work.effort.WorkEffortContent', 'workEffortId', workEffortId, {workEffortContentId:workEffortContentId})"/>

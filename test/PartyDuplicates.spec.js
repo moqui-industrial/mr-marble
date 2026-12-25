@@ -127,6 +127,28 @@ feature("Compare shows the two side by side, under Edit Customer too; the passpo
     }
 })
 
+feature("Merge asks for a recent sign-in when one of the two has a bank account: refused without one, and a terminal has its form for it", {
+    when() {
+        const asks = page => /<form[^>]*mergeParties[^>]*data-recent-auth/.test(page.output)
+        const page = () => as(ADMIN, () => render("Party/EditParty/FindDuplicates", {partyId: PA}))
+        const before = asks(page())
+        signedInAgo(0)
+        const paymentMethodId = sys(() => ec.service.sync().name("mantle.account.PaymentMethodServices.create#BankAccount").parameters({ownerPartyId: PB,
+            bankName: "Twin Bank", routingNumber: "021000021", accountNumber: "0700800900", typeEnumId: "BatChecking"}).call()).paymentMethodId
+        const after = asks(page())
+        const merged = as(ADMIN, () => post("Party/EditParty/FindDuplicates/mergeParties", {partyId: PA, toPartyId: PA, fromPartyId: PB}))
+        const terminal = as(ADMIN, () => String(ec.screen.makeTest().rootScreen(marble).renderMode("tui").render("Party/EditParty/FindDuplicates", {partyId: PA}, null).output))
+        const owner = sys(() => ec.entity.find("mantle.account.method.PaymentMethod").condition({paymentMethodId}).one().ownerPartyId)
+        sys(() => { for (const name of ["BankAccount", "PaymentMethod"]) ec.entity.find("mantle.account.method." + name).condition({paymentMethodId}).deleteAll() })
+        return {before, after, merged, terminal, owner}
+    },
+    then({before, after, merged, terminal, owner}) {
+        !before && after
+        merged.errors.includes("Confirm it is you") && owner == PB
+        terminal.includes("needs a sign-in of the last five minutes")
+    }
+})
+
 feature("Not a duplicate: refused without the contact admin permission; a contact admin's, with its comment, takes the pair out of find#PartyDuplicates and lists it with Undo", {
     when() {
         const plain = as(PLAIN, () => post("Party/EditParty/FindDuplicates/markNotDuplicate", {partyId: PA, otherPartyId: PB, comments: "Not mine to say"}))

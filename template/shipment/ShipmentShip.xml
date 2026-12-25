@@ -36,7 +36,7 @@ along with this software (see the LICENSE.md file). If not, see
 <!-- hemp: mr-marble:outline/ShipShipment mr-marble:outline/ShipmentRecord -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
     <!-- hemp: mr-marble:outline/ShipShipment#ek8nv -->
-    <transition name="shipShipment">
+    <transition name="shipShipment" method="post">
         <actions>
             <entity-find-one entity-name="mantle.shipment.Shipment" value-field="shipShipmentValue"/>
             <if condition="shipShipmentValue == null"><return error="true" message="Shipment ${shipmentId} not found"/></if>
@@ -58,7 +58,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
         <error-response url="."/>
     </transition>
-    <transition name="recordTracking">
+    <transition name="recordTracking" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.record#ManualTracking" out-map="tracked"
                     in-map="{operationKey:operationKey, shipmentId:shipmentId,
@@ -70,7 +70,7 @@ along with this software (see the LICENSE.md file). If not, see
         <error-response url="."/>
     </transition>
     <!-- hemp: mr-marble:outline/ShipShipment#eq3zh -->
-    <transition name="trackPackages">
+    <transition name="trackPackages" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.track#PackageLabels" out-map="tracked"
                     in-map="{shipmentIds:ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keys(selectedShipmentIds || shipmentId)}"/>
@@ -81,7 +81,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
         <error-response url="."/>
     </transition>
-    <transition name="recordDelivery">
+    <transition name="recordDelivery" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.record#PackageDelivery" out-map="recorded"
                     in-map="{operationKey:operationKey, shipmentId:shipmentId, shipmentPackageSeqId:shipmentPackageSeqId || null,
@@ -92,7 +92,7 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/>
         <error-response url="."/>
     </transition>
-    <transition name="unshipShipment">
+    <transition name="unshipShipment" method="post">
         <actions>
             <service-call name="mantle.shipment.WarehouseTaskServices.unship#Shipment" out-map="unshipped"
                     in-map="{operationKey:operationKey, shipmentId:shipmentId, reason:reason}"/>
@@ -208,6 +208,6 @@ along with this software (see the LICENSE.md file). If not, see
         </widgets></section>
     </widgets>
     <!-- hemp: mr-marble:outline/ShipmentRecord#e5nit -->
-    <transition name="cancelShipment"><service-call name="mantle.shipment.ShipmentServices.cancel#Shipment"/>
+    <transition name="cancelShipment" method="post"><service-call name="mantle.shipment.ShipmentServices.cancel#Shipment"/>
         <default-response url="."/><error-response url="."/></transition>
 </screen>

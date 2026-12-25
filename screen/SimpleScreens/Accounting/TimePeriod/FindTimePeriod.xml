@@ -20,24 +20,24 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="partyId"/>
     <parameter name="timePeriodTypeId"/>
 
-    <transition name="editTimePeriod"><default-response url="../EditTimePeriod"/></transition>
-    <transition name="viewPeriodGlAccounts"><default-response url="../ViewPeriodGlAccounts"/></transition>
+    <transition name="editTimePeriod" method="get"><default-response url="../EditTimePeriod"/></transition>
+    <transition name="viewPeriodGlAccounts" method="get"><default-response url="../ViewPeriodGlAccounts"/></transition>
 
-    <transition name="createTimePeriod"><service-call name="mantle.party.TimeServices.create#TimePeriod"
+    <transition name="createTimePeriod" method="post"><service-call name="mantle.party.TimeServices.create#TimePeriod"
             in-map="{partyId:partyId, timePeriodTypeId:timePeriodTypeId, fromDate:fromDate, thruDate:thruDate || null}"/>
         <default-response url="../EditTimePeriod"/></transition>
-    <transition name="createNextTimePeriod">
+    <transition name="createNextTimePeriod" method="post">
         <service-call name="mantle.party.TimeServices.create#TimePeriod" in-map="{previousPeriodId:previousPeriodId}"/>
         <default-response url="."/>
     </transition>
-    <transition name="createPreviousTimePeriod">
+    <transition name="createPreviousTimePeriod" method="post">
         <service-call name="mantle.party.TimeServices.create#TimePeriod" in-map="{nextPeriodId:nextPeriodId}"/>
         <default-response url="."/>
     </transition>
 
     <!-- a fiscal year with its quarters and months: Mantle makes the organization's missing fiscal periods through the next
         year (ensure#Periods, GL posting in the organization) -->
-    <transition name="ensurePeriods">
+    <transition name="ensurePeriods" method="post">
         <actions>
             <service-call name="mantle.ledger.AccountServices.ensure#Periods" out-map="ensured"
                     in-map="{organizationPartyId:organizationPartyId, basisDate:basisDate || null}"/>

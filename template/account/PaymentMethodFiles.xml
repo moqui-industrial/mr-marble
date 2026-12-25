@@ -24,21 +24,21 @@ along with this software (see the LICENSE.md file). If not, see
     screens (MarbleBankFiles, data/ZmeMarbleErpSetupPermissionData.xml). -->
 <!-- hemp: mr-marble:outline/BankAccounts -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd">
-    <transition name="findPayment"><default-response url="//${appRoot}/Accounting/Payment/FindPayment"/></transition>
-    <transition name="generateNachaFile"><service-call name="mantle.ext.account.NachaServices.generate#NachaFile"/>
+    <transition name="findPayment" method="get"><default-response url="//${appRoot}/Accounting/Payment/FindPayment"/></transition>
+    <transition name="generateNachaFile" method="post"><service-call name="mantle.ext.account.NachaServices.generate#NachaFile"/>
         <default-response url="."/></transition>
-    <transition name="generatePosPayFile"><service-call name="mantle.ext.account.PositivePayServices.generate#PositivePayFile"/>
+    <transition name="generatePosPayFile" method="post"><service-call name="mantle.ext.account.PositivePayServices.generate#PositivePayFile"/>
         <default-response url="."/></transition>
-    <transition name="sendSystemMessage"><parameter name="paymentMethodFileId" required="true"/><actions>
+    <transition name="sendSystemMessage" method="post"><parameter name="paymentMethodFileId" required="true"/><actions>
         <script>ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js').fileOf(paymentMethodId, paymentMethodFileId)</script>
         <service-call name="mantle.account.PaymentMethodServices.produce#PaymentMethodFileSystemMessage"
                 in-map="{paymentMethodFileId:paymentMethodFileId}"/>
     </actions><default-response url="."/></transition>
-    <transition name="cancelFile"><parameter name="paymentMethodFileId" required="true"/><actions>
+    <transition name="cancelFile" method="post"><parameter name="paymentMethodFileId" required="true"/><actions>
         <script>ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js').fileOf(paymentMethodId, paymentMethodFileId)</script>
         <service-call name="mantle.account.PaymentMethodServices.cancel#PaymentMethodFile" in-map="{paymentMethodFileId:paymentMethodFileId}"/>
     </actions><default-response url="."/></transition>
-    <transition name="downloadFileText" read-only="true">
+    <transition name="downloadFileText" method="get" read-only="true">
         <parameter name="paymentMethodFileId" required="true"/>
         <actions>
             <set field="paymentMethodFile" from="ec.resource.script('component://mr-marble/template/account/PaymentMethodFiles.js').fileOf(paymentMethodId, paymentMethodFileId)"/>

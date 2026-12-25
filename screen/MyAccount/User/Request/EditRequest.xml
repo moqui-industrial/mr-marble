@@ -31,19 +31,19 @@ along with this software (see the LICENSE.md file). If not, see
     </always-actions>
 
     <!-- the fields the form edits, those it gives (an empty one is cleared), and the status alone -->
-    <transition name="updateRequest"><service-call name="mantle.request.RequestServices.update#Request"
+    <transition name="updateRequest" method="post"><service-call name="mantle.request.RequestServices.update#Request"
             in-map="Object.fromEntries(Object.entries({requestId, requestName, description, productStoreId, rootWorkEffortId, priority,
                 responseRequiredDate, requestTypeEnumId, requestResolutionEnumId}).filter((entry) =&gt; entry[1] != null))"/>
         <default-response url="."/></transition>
-    <transition name="updateStatus"><service-call name="mantle.request.RequestServices.update#Request"
+    <transition name="updateStatus" method="post"><service-call name="mantle.request.RequestServices.update#Request"
             in-map="{requestId:requestId, statusId:statusId}"/><default-response url="."/></transition>
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
 
-    <transition name="addComment">
+    <transition name="addComment" method="post">
         <actions><set field="communicationEventId" from="ec.resource.script('component://mr-marble/template/party/RequestThread.js').post(requestId, subject, body)"/></actions>
         <default-response url="."/></transition>
-    <transition name="deleteComment">
+    <transition name="deleteComment" method="post">
         <actions>
             <set field="requestMessage" from="ec.resource.script('component://mr-marble/template/party/RequestThread.js').get(requestId, communicationEventId)"/>
             <service-call name="mantle.request.RequestServices.delete#RequestComment" in-map="{requestId:requestId, communicationEventId:communicationEventId}"/>
@@ -53,7 +53,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a request's content is changed and read only as content of this request, never another's, nor moved to this one -->
     <!-- a customer shares a file of a type the request's customer side sees (RequestContent.js), Other by default; an
         internal or unclassified type would hide the customer's own upload from them -->
-    <transition name="createContent">
+    <transition name="createContent" method="post">
         <actions>
             <set field="contentTypeEnumId" from="contentTypeEnumId || 'RqCntUserDefined'"/>
             <if condition="!ec.resource.script('component://mr-mantle/service/mantle/request/RequestContent.js').customerVisibleContentType(contentTypeEnumId) || contentTypeEnumId === 'RqCntRfqPublished'">
@@ -62,7 +62,7 @@ along with this software (see the LICENSE.md file). If not, see
                     in-map="{requestId:requestId, contentTypeEnumId:contentTypeEnumId, contentFile:contentFile, description:description}"/>
         </actions>
         <default-response url="."/></transition>
-    <transition name="updateContent">
+    <transition name="updateContent" method="post">
         <actions>
             <set field="requestContent" from="ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js').one('mantle.request.Request', requestId, requestContentId)"/>
             <if condition="!requestContent || requestContent.audienceEnumId !== 'RecExternal'"><return error="true" message="Content does not belong to the request"/></if>
@@ -72,7 +72,7 @@ along with this software (see the LICENSE.md file). If not, see
                     contentTypeEnumId:contentTypeEnumId, contentFile:contentFile, description:description}).filter((entry) =&gt; entry[1] != null))"/>
         </actions>
         <default-response url="."/></transition>
-    <transition name="downloadContent" read-only="true">
+    <transition name="downloadContent" method="get" read-only="true">
         <parameter name="requestId" required="true"/><parameter name="requestContentId" required="true"/>
         <actions><script><![CDATA[
             const files = ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js')

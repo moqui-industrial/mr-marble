@@ -15,7 +15,7 @@ along with this software (see the LICENSE.md file). If not, see
 <screen-outline title="Order lines" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-hemp.xsd">
     <description>The lines of an order or quote, typed one after the other on the order's page. They can be changed
-        there until the order is approved.</description>
+        there until the order is approved, and those of an approved sales order by a proposed change.</description>
     <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/EditItem.xml"/>
     <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/ItemReserve.xml"/>
     <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/PromiseItem.xml"/>
@@ -33,7 +33,7 @@ along with this software (see the LICENSE.md file). If not, see
             <link type="designs" ref="mr-mantle:story/BuyProducts#at2n4"/>
             <link type="designs" ref="mr-mantle:story/QuotePrices#aw1hv"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#AddLineForm"/>
-            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#addLine:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#addLine:post"/>
         </element>
         <element id="e6qvv" kind="form" label="Quick items">
             <shows>the products of a category with their prices and what is on the order already</shows>
@@ -57,7 +57,7 @@ along with this software (see the LICENSE.md file). If not, see
             <shows>each line with its quantity, price and where the price came from, and how much is reserved,
                 shipped and billed</shows>
             <interaction>quantity or price changed in the row; Calc to go back to the calculated price; Close for
-                what is no longer wanted</interaction>
+                what is no longer wanted, on an approved sales order once some of it has shipped</interaction>
             <response>the line and the total change; a price without a reason, or a line someone else has changed
                 meanwhile, is refused</response>
             <link type="designs" ref="story/OpenRecords#a7q1u"/>
@@ -67,9 +67,9 @@ along with this software (see the LICENSE.md file). If not, see
             <link type="designs" ref="mr-mantle:story/PriceProducts#anv1u"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#OrderItems"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderItems.xml#OrderItems"/>
-            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#updateItem:any"/>
-            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#calcItemPrice:any"/>
-            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#cancelOrderItem:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#updateItem:post"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#calcItemPrice:post"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#cancelOrderItem:post"/>
             <field id="f3ps0" label="Qty Reason"/>
             <field id="fhur4" label="Price Reason">
                 <link type="maps" artifact="field:mantle.order.OrderItem.priceOverrideReason"/>
@@ -96,7 +96,7 @@ along with this software (see the LICENSE.md file). If not, see
             <link type="designs" ref="mr-mantle:story/ManageOrders#aeii5"/>
             <link type="designs" ref="mr-mantle:story/PlaceOrder#all7a"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/ItemReserve.xml#ReserveItem"/>
-            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#removeOrderItemReservations:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#removeOrderItemReservations:post"/>
         </element>
         <element id="ebof4" kind="form" label="Return">
             <shows>what of the line was billed, was returned and can still be returned</shows>
@@ -106,7 +106,7 @@ along with this software (see the LICENSE.md file). If not, see
             <link type="designs" ref="mr-mantle:story/ReturnToSupplier#a8l29"/>
             <link type="target" ref="outline/ReturnRecord"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail/ReturnItem.xml#ReturnItem"/>
-            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#createReturnFromOrder:any"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#createReturnFromOrder:post"/>
         </element>
     </section>
 </screen-outline>

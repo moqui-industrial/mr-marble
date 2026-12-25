@@ -5,7 +5,9 @@
 // orders (create#SalesOrder, create#Quote, create#PurchaseOrder; with a store and no seller, the store's organization), and
 // one sent twice opens the first order, while one changed in between makes another (SHL-UI-004). One
 // html render of Order Detail (RecordPeek renders it in qvt) carries the header band, the keys of the actions, the open
-// hold, the lines' price source and the entry row, and no legacy Create Return on a sale part. The rules themselves (the
+// hold, the lines' price source and the entry row, no legacy Create Return on a sale part, and for a part approved before the
+// hold its reason and Propose change in place of its edits. What an approved order keeps is refused by the transitions of Order
+// Detail and Order Items too, and so is Un-approve; its handling is not, nor a purchase order's Un-approve. The rules themselves (the
 // hold types' permissions, the organization, the price reason, the batch) are Mantle's and tested there.
 // Run: ./moq test mr-marble --spec OrderDetailActions
 const webroot = "component://webroot/screen/webroot.xml"
@@ -14,6 +16,7 @@ const CUSTOMER = "SPEC_ODA_CUST"
 const SUPPLIER = "ZiddlemanInc"
 const ORDER = "SPEC_ODA_SO"
 const DRAFT = "SPEC_ODA_DRAFT"
+const APPROVED = "SPEC_ODA_APPROVED"
 // the key of a note as the html render's Delete Note link posts it (the hold feature's render, read by the notes feature)
 let renderedNoteId = null
 const storedOrderNote = () => sys(() => ec.resource.script("component://mr-mantle/service/mantle/order/OrderNotes.js").list(ORDER)[0])
@@ -81,7 +84,26 @@ spec({
         make("mantle.party.Organization", {partyId: CUSTOMER, organizationName: "Odaspec Buyer"})
         make("mantle.party.PartyRole", {partyId: CUSTOMER, roleTypeId: "Customer"})
         order(ORDER, "OrderPlaced")
+        // a second part of the order approved before the first one
+        make("mantle.order.OrderPart", {
+            orderId: ORDER,
+            orderPartSeqId: "02",
+            statusId: "OrderApproved",
+            vendorPartyId: SELLER,
+            customerPartyId: CUSTOMER
+        })
+        make("mantle.order.OrderItem", {
+            orderId: ORDER,
+            orderItemSeqId: "02",
+            orderPartSeqId: "02",
+            itemTypeEnumId: "ItemProduct",
+            productId: products()[1].productId,
+            itemDescription: "ODASPEC approved line",
+            quantity: 2,
+            unitAmount: 5
+        })
         order(DRAFT, "OrderOpen")
+        order(APPROVED, "OrderApproved")
         make("mantle.account.payment.Payment", {orderId: ORDER, orderPartSeqId: "01", fromPartyId: CUSTOMER, toPartyId: SELLER, amount: 10,
             amountUomId: "USD", paymentTypeEnumId: "PtInvoicePayment", paymentInstrumentEnumId: "PiCompanyCheck", statusId: "PmntPromised"})
         // placed, so its confirmation may be resent; one shipment of its line (round 2 tier B, the Shipments box)
@@ -229,6 +251,12 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
         // round 2 tier B: the confirmation resent (M), the shipments in their box
         page.output.includes('id="ResendConfirmationDialog-button"') && page.output.includes('accesskey="M"')
         page.output.includes("Shipments (1)") && page.output.includes("SPEC_ODA_SHIP")
+        // the part approved before the hold: why it stays as it is, the way to change it, and the edits of the other part only
+        page.output.includes("Part 02 of order " + ORDER + " was approved before its hold; propose a change of it")
+        page.output.includes('id="ProposeChangeDialog-button"')
+        // Edit Part and the Ship Calc, Tax Calc and Promos switches of the first, how the second is handled; one entry row
+        page.output.match(/<form[^>]*action="[^"]*\/updateOrderPart"/g).length == 5
+        page.output.match(/<form[^>]*action="[^"]*\/addLine"/g).length == 1
         // a sale part's return is Return… (the customer return policy), never the legacy Create Return of a purchase part
         !page.output.includes("createReturnFromOrder")
         release.errors == "" && released.releaseComment == "ODASPEC ready" && afterRelease == "OrderPlaced"
@@ -341,6 +369,70 @@ feature("Find Order's New dialogs make a sales order, a quote and a purchase ord
     }
 })
 
+feature("an approved sales order's address, facility, terms and lines are refused by Marble's transitions, its handling is not", {
+    when() {
+        const part = {orderId: APPROVED, orderPartSeqId: "01"}
+        const line = {orderId: APPROVED, orderItemSeqId: "01"}
+        const detail = "apps/marble/Order/OrderDetail/"
+        const items = "apps/marble/Order/OrderItems/"
+        const contact = {address1: "1 Odaspec Street", city: "Springfield", postalCode: "11111", countryGeoId: "USA"}
+        return {
+            refused: {
+                facility: post(detail + "updateOrderPart", {...part, facilityId: "ZIRET_WH", priority: "2"}),
+                taxCalc: post(items + "updateOrderPart", {...part, disableTaxCalc: "Y"}),
+                method: post(detail + "setOrderBillingShippingInfo", {...part, carrierAndShipmentMethod: "_NA_:ShMthGround"}),
+                address: post(detail + "storeOrderAddress", {...part, ...contact}),
+                close: post(detail + "cancelOrderItem", line),
+                closeOnItems: post(items + "cancelOrderItem", line),
+                unapprove: post(detail + "unapproveOrder", {orderId: APPROVED}),
+                unapprovePart: post(detail + "unapproveOrder", part),
+                place: post(detail + "placeOrder", {orderId: APPROVED})
+            },
+            handling: post(detail + "updateOrderPart", {...part, priority: "3", customerPartyId: CUSTOMER}),
+            // what the line's and the part's Close are offered by
+            offered: sys(() =>
+                ec.resource.script("component://mr-marble/template/order/OrderScreens.js").approvedOrder(APPROVED, [part])
+            ),
+            // what Un-approve and Place are offered by: not on an approved sales order, and on a purchase order as ever
+            places: sys(() => {
+                const screens = ec.resource.script("component://mr-marble/template/order/OrderScreens.js")
+                make("mantle.order.OrderHeader", {
+                    orderId: "SPEC_ODA_PO",
+                    statusId: "OrderApproved",
+                    currencyUomId: "USD",
+                    orderRevision: 1
+                })
+                make("mantle.order.OrderPart", {
+                    ...part,
+                    orderId: "SPEC_ODA_PO",
+                    statusId: "OrderApproved",
+                    vendorPartyId: SUPPLIER,
+                    customerPartyId: SELLER
+                })
+                return [APPROVED, DRAFT, "SPEC_ODA_PO"].map(orderId => screens.approvedOrder(orderId, [part]).place)
+            }),
+            purchase: post(detail + "unapproveOrder", {orderId: "SPEC_ODA_PO"}),
+            purchaseStatus: one("mantle.order.OrderHeader", {orderId: "SPEC_ODA_PO"}).statusId,
+            part: one("mantle.order.OrderPart", part),
+            quantity: one("mantle.order.OrderItem", line).quantity
+        }
+    },
+    then({refused, handling, offered, places, purchase, purchaseStatus, part, quantity}) {
+        const {place, ...approved} = refused
+        Object.keys(approved).filter(name => !approved[name].errors.includes("ORDER_APPROVED")) == []
+        // Place starts from no approved order
+        place.errors.includes("STATUS_INVALID") && part.statusId == "OrderApproved"
+        places[0].includes("is Approved; propose a change of it") && places[1] == null && places[2] == null
+        purchase.errors == "" && purchaseStatus == "OrderPlaced"
+        refused.close.errors.includes("propose a change of it") && refused.address.errors.includes("propose a change of it")
+        handling.errors == "" && toDecimal(part.priority).toNumber() == 3
+        part.facilityId == null && part.disableTaxCalc == null && part.postalContactMechId == null
+        toDecimal(quantity).toNumber() == 2
+        // the order's one part is closed as the whole order is, which goes on
+        offered.byPart["01"].close.includes("propose a change of it") && offered.byPart["01"].closePart == null
+    }
+})
+
 // The notes box and a part's parties write through Mantle's services (create#, update#, delete#OrderNote, add# and
 // remove#OrderPartParty; MR-Upgrade §11, round 2), whose rules (the organization, the edit permission, the author) are
 // tested in Mantle (OrderNotes)
@@ -373,8 +465,8 @@ feature("a note is added, changed and deleted, and a part's party added and remo
 
 // A line's Details dialog (EditItem) lists its reservations: the cells read the row (existingRes, assetLot), not a
 // section-iterate's entry, which threw before; and a change in its History with no user has a blank By, not "[]" (MR
-// Upgrade phase 4, plan/impl-terminal.md).
-feature("a line's details list its reservations, and a change with no user has no By", {
+// Upgrade phase 4, plan/impl-terminal.md). The order was approved before its hold, so no field of the line is open.
+feature("a line's details list its reservations, a change with no user has no By, and an approved order's line is not edited", {
     when() {
         const orderId = "SPEC_ODA_RES"
         make("mantle.product.Product", {
@@ -437,6 +529,9 @@ feature("a line's details list its reservations, and a change with no user has n
             newValueText: "2",
             changedDate: ec.user.nowTimestamp
         })
+        const held = {statusId: "OrderHold", holdReturnStatusId: "OrderApproved"}
+        sys(() => ec.entity.find("mantle.order.OrderHeader").condition({orderId}).updateAll(held))
+        sys(() => ec.entity.find("mantle.order.OrderPart").condition({orderId}).updateAll(held))
         const out = ec.screen
             .makeTest()
             .rootScreen(webroot)
@@ -450,5 +545,6 @@ feature("a line's details list its reservations, and a change with no user has n
         errors == ""
         output.includes("SPEC_ODA_ASSET") && !output.includes("Error rendering")
         output.includes("History") && !output.includes("[]")
+        !/<input[^>]*type="text"[^>]*name="(unitAmount|quantity)"/.test(output)
     }
 })
