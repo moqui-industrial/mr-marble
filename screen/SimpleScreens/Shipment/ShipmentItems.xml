@@ -69,8 +69,10 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- get all products for filter form -->
         <set field="allProductIds" from="shipmentItemDetailList.map(it => it.productId)"/>
-        <entity-find entity-name="mantle.product.Product" list="allProductList">
+        <!-- the products of the found shipment, whichever organization has them -->
+        <entity-find entity-name="mantle.product.Product" list="allProductList" disable-authz="true">
             <econdition field-name="productId" operator="in" from="allProductIds"/>
+            <select-field field-name="productId,pseudoId,productName"/>
             <order-by field-name="pseudoId"/>
         </entity-find>
 
@@ -203,8 +205,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field-map field-name="uomId" from="sid.amountUomId"/></entity-find-one>
                 <entity-find entity-name="mantle.shipment.ShipmentItemSource" list="sisList">
                     <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/></entity-find>
-                <entity-find-one entity-name="mantle.product.Product" value-field="product" cache="true">
-                    <field-map field-name="productId" from="sid.productId"/></entity-find-one>
+                <set field="product" from="ec.resource.script('component://mr-mantle/service/mantle/product/ProductReads.js').shown(sid.productId)"/>
 
                 <entity-find entity-name="mantle.shipment.ShipmentPackageContent" list="packageContentList">
                     <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/></entity-find>
@@ -393,8 +394,7 @@ along with this software (see the LICENSE.md file). If not, see
                                             <field-map field-name="assetId" from="existingRes.assetId"/></entity-find-one>
                                     </actions><widgets>
                                         <section name="ComponentProductSection" condition="assetLot?.productId &amp;&amp; assetLot.productId != sid.productId"><actions>
-                                            <entity-find-one entity-name="mantle.product.Product" value-field="componentProduct" cache="true">
-                                                <field-map field-name="productId" from="assetLot.productId"/></entity-find-one>
+                                            <set field="componentProduct" from="ec.resource.script('component://mr-mantle/service/mantle/product/ProductReads.js').shown(assetLot.productId)"/>
                                         </actions><widgets>
                                             <container><label text="${ec.l10n.localize('Component')}: " type="strong" condition="componentProduct?.productId"/>
                                                 <link url="editProduct" text="ProductNameTemplate" text-map="componentProduct"

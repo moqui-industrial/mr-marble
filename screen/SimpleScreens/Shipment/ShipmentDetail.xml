@@ -365,8 +365,9 @@ along with this software (see the LICENSE.md file). If not, see
             <script><![CDATA[
                 const shipped = shipment.statusId == 'ShipShipped'
                 const number = value => Number(String(value ?? 0))
+                const productReads = ec.resource.script('component://mr-mantle/service/mantle/product/ProductReads.js')
                 for (const line of Array.from(transferLinesOut?.lines || [])) {
-                    const product = ec.entity.find('mantle.product.Product').condition('productId', line.productId).useCache(true).one()
+                    const product = productReads.shown(line.productId)
                     transferLineList.push({shipmentId, shipmentItemSourceId: line.shipmentItemSourceId, productId: line.productId,
                         productText: product ? ec.resource.expand('ProductNameTemplate', '', product) : line.productId,
                         quantity: number(line.quantity), sent: number(line.sent), received: number(line.received),
@@ -386,6 +387,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="pickLineList" from="[]"/>
         <if condition="isOutgoing || isTransfer">
             <script><![CDATA[
+                const productReads = ec.resource.script('component://mr-mantle/service/mantle/product/ProductReads.js')
                 for (const source of Array.from(shipmentItemSourceList || [])) {
                     if (source.statusId === 'SisCancelled') continue
                     const ordered = toDecimal(source.quantity ?? 0).toNumber()
@@ -393,8 +395,7 @@ along with this software (see the LICENSE.md file). If not, see
                     const shortQty = Array.from(ec.entity.find('mantle.shipment.ShipmentPickException')
                         .condition('shipmentItemSourceId', source.shipmentItemSourceId).list())
                         .reduce((sum, row) => sum + toDecimal(row.quantityShort ?? 0).toNumber(), 0)
-                    const product = ec.entity.find('mantle.product.Product').condition('productId', source.productId)
-                        .useCache(true).one()
+                    const product = productReads.shown(source.productId)
                     // where the line's stock is reserved (its first reserved asset here), the location a short pick names
                     let locationSeqId = null
                     if (source.orderId) {
@@ -473,7 +474,8 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="shippingPostalAddressList" from="Array.from(toPartyShippingInfo.postalAddressList || [])"/>
 
             <if condition="isTransfer &amp;&amp; lastRouteSegment.destinationFacilityId">
-                <service-call name="mantle.facility.ContactServices.get#FacilityContactInfo" out-map="destFacShippingInfo"
+                <!-- the found shipment's own warehouse, a sister company's too -->
+                <service-call name="mantle.facility.ContactServices.get#FacilityContactInfo" out-map="destFacShippingInfo" disable-authz="true"
                         in-map="{facilityId:lastRouteSegment.destinationFacilityId, postalContactMechPurposeId:'PostalShippingDest'}"/>
                 <if condition="destFacShippingInfo.postalAddress"><script>shippingPostalAddressList.unshift(destFacShippingInfo)</script></if>
             </if>

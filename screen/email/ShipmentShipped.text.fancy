@@ -40,7 +40,7 @@ ${ec.l10n.localize('Weight')} ${ec.l10n.format(shipmentPackage.weight, "")} ${(w
 ${ec.l10n.localize('Tracking')} ${(firstCarrierDetail?.organizationName ?? "")} ${(packageRouteSeg?.trackingCode ?? ec.l10n.localize('N/A'))}
 
 <#list shipmentPackageContentList as shipmentPackageContent>
-    <#assign product = shipmentPackageContent.product>
+    <#assign product = ec.entity.find("mantle.product.Product").condition("productId", shipmentPackageContent.productId).useCache(true).disableAuthz().one()>
 ${ec.l10n.localize('Description')}: ${(product.productName ?? shipmentPackageContent.productId)}
 ${ec.l10n.localize('Quantity')}: ${shipmentPackageContent.quantity}
 </#list>

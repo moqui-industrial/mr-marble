@@ -76,8 +76,10 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- get all products for filter form -->
         <set field="allProductIds" from="shipmentItemDetailList.map(it => it.productId)"/>
-        <entity-find entity-name="mantle.product.Product" list="allProductList">
+        <!-- the products of the found shipment, whichever organization has them -->
+        <entity-find entity-name="mantle.product.Product" list="allProductList" disable-authz="true">
             <econdition field-name="productId" operator="in" from="allProductIds"/>
+            <select-field field-name="productId,pseudoId,productName"/>
             <order-by field-name="pseudoId"/>
         </entity-find>
 
