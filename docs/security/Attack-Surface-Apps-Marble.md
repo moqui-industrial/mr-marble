@@ -85,7 +85,7 @@ What `MANTLE_USER_ORG` finds (mr-mantle `data/15-seed-initial/OrganizationFilter
 - **Records with an organization**: money, the ledger, budgets, orders, returns, stock, products, stores, agreements, requests, production, settings, marketing and messages of the user's organizations. A record between two organizations is found by both, and what one keeps for itself by that one.
 - **Work and weeks**: the work of the user's organizations, and what they are on, own or manage elsewhere (`work/WorkScope.js`).
 - **Facilities and shipments**: facilities of the user's organizations and of third parties, not those of another internal organization. A shipment is found by its parties, and by the organization of the facility it leaves from or goes to: a warehouse ships and receives for a sister company, whose orders and amounts it does not see.
-- **People's records**: with a right to read them, of the employers the user works for (`humanres/PeopleRecords.js`).
+- **People's records**: with a right to read them, of the employers the user works for, and what a person is paid with `PAYROLL_VIEW` alone (`humanres/PeopleRecords.js`).
 - **Parts of a record** (its lines, people, files, links and history): as the record itself, by the mark `filter-through` on the entity's relationship.
 - **Shared records**: parties, products and settings that belong to no organization are found by all. Who changes one is said by its service.
 
