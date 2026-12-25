@@ -67,7 +67,6 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="activePackageSeqId" from="activePackage?.shipmentPackageSeqId"/>
         <log message="activePackageSeqId ${activePackageSeqId}"/>
 
-        <set field="stockPage" from="ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js').pageScope()"/>
         <!-- get all products for filter form -->
         <set field="allProductIds" from="shipmentItemDetailList.map(it => it.productId)"/>
         <!-- the products of the found shipment, whichever organization has them -->
@@ -184,7 +183,11 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- TODO: when adding fields here make sure to add to sections near "FILTER PASS THROUGH" comments in this screen and in ItemReserve.xml, ReceiveItem.xml, UpdateItemAsset.xml -->
             </form-single>
 
-            <section-iterate name="ShipmentItemsSection" list="shipmentItemDetailList" entry="sid" paginate="true"><actions>
+            <!-- included by ShipmentDetail too, so what its rows ask of the user's scope is read here, once for all of them -->
+            <section name="ShipmentItemsSection"><actions>
+                <set field="stockPage" from="ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js').pageScope()"/>
+            </actions><widgets>
+            <section-iterate name="ShipmentItemList" list="shipmentItemDetailList" entry="sid" paginate="true"><actions>
                 <if condition="isOutgoing || isTransfer">
                     <set field="quantityPackRemaining" from="toDecimal(sid.quantity ?? 0).subtract(sid.quantityTotal ?? 0)"/>
                     <!-- the shipment is found by now; what was issued and received for it may be another company's of ours -->
@@ -610,6 +613,7 @@ along with this software (see the LICENSE.md file). If not, see
                     </widgets></section>
                 </box-body-nopad></container-box>
             </widgets></section-iterate>
+            </widgets></section>
         </box-body></container-box>
     </widgets>
 </screen>
