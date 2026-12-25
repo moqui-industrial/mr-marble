@@ -402,6 +402,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="approvedOrder" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approvedOrder(orderId, orderBand.quote ? [] : orderPartList)"/>
         <set field="orderEditable" from="orderEditable &amp;&amp; !approvedOrder.text"/>
         <script>for (const info of orderPartInfoList) if (approvedOrder.byPart[info.orderPart.orderPartSeqId]?.terms) info.partEditable = false</script>
+        <script>for (const info of orderPartInfoList) info.mayAssign = ec.resource.script('component://mr-marble/template/order/OrderScreens.js').mayAssign(info.orderPart)</script>
         <set field="releasableHoldList" from="mayAct &amp;&amp; !recurrence.row ? openHoldList.filter(hold => hold.canRelease) : []"/>
         <!-- round 2 tier B (plan/impl-r2-tierb.md): a quote's state and the verbs Mantle allows the user now (get#QuoteIssues);
             why an order or a quote waits, each approval rule with its approver and state (OrderScreens.approvalOf); the order's
@@ -1064,7 +1065,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <drop-down><entity-options key="${roleTypeId}" text="${description}">
                                     <entity-find entity-name="mantle.party.RoleGroupMemberAndType" cache="true">
                                         <econdition field-name="roleGroupEnumId" value="RgpOrder"/>
-                                        <econdition field-name="roleTypeId" operator="not-in" from="approvedOrder.roles" ignore="approvedOrder.mayAssign"/>
+                                        <econdition field-name="roleTypeId" operator="not-in" from="approvedOrder.roles" ignore="orderPartInfo.mayAssign"/>
                                         <order-by field-name="description"/></entity-find>
                                 </entity-options></drop-down>
                             </default-field></field>
@@ -1185,7 +1186,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <link url="editParty" text="PartyNameTemplate" link-type="anchor" parameter-map="{partyId:partyId}"/></default-field></field>
                             <field name="remove"><default-field title="">
                                 <link url="deleteOrderPartParty" text="Remove" link-type="hidden-form-link"
-                                        condition="approvedOrder.roles.includes(roleTypeId) ? approvedOrder.mayAssign : !approvedOrder.byPart[orderPartSeqId]?.terms"
+                                        condition="approvedOrder.roles.includes(roleTypeId) ? orderPartInfo.mayAssign : !approvedOrder.byPart[orderPartSeqId]?.terms"
                                         parameter-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, partyId:partyId, roleTypeId:roleTypeId}"/>
                             </default-field></field>
                         </form-list>
