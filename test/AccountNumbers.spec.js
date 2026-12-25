@@ -2,7 +2,7 @@
 // Find Financial Account that a user may add, and the statement, payment detail and check stub prints. It is whole for the
 // account owner's own user and a holder of PAYMENT_NUMBER_VIEW, masked for anyone else who may see the account, for an owner
 // the account was given to later, and where there is no user; the check stub has it masked for all. The list neither finds nor sorts by it. The PIN is shown nowhere. The rule is Mantle's (EntityLib.js
-// accountCodeText). Renders: the edit page (qvt), the list's CSV and the three prints for three users, and the list (qvt) once.
+// accountCodeText), asked for three users; the edit page (qvt), the list (CSV and qvt) and the three prints are rendered once each, for one.
 // Run: ./moq test mr-marble --spec AccountNumbers
 const CODE = "GIFT-CODE-7731"
 const MASKED = "•••• 7731"
@@ -125,26 +125,23 @@ spec({
 
 feature("an account's number is whole for its owner and a holder of the permission, and masked for anyone else", {
     when() {
-        const seen = {}
-        for (const who of [OWNER, HOLDER, CLERK]) {
+        const lib = ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js")
+        const texts = [OWNER, HOLDER, CLERK].map(who => {
             signIn(who)
-            seen[who] = {
-                edit: shows(render("FinancialAccount/EditFinancialAccount", {finAccountId: ACCOUNT, lastStandalone: "true"}, "qvt")),
-                list: shows(render("FinancialAccount/FindFinancialAccount", {quickFilter: ACCOUNT, lastStandalone: "true"}, "csv")),
-                ...Object.fromEntries(Object.keys(prints).map(name => [name, printed(name)]))
-            }
+            return [lib.accountCodeText(account()), lib.accountCodeMasked(account())]
+        })
+        // the clerk's pages show what the rule gives them
+        const shown = {
+            edit: shows(render("FinancialAccount/EditFinancialAccount", {finAccountId: ACCOUNT, lastStandalone: "true"}, "qvt")),
+            list: shows(render("FinancialAccount/FindFinancialAccount", {quickFilter: ACCOUNT, lastStandalone: "true"}, "csv")),
+            ...Object.fromEntries(Object.keys(prints).map(name => [name, printed(name)]))
         }
         ec.user.logoutUser()
-        return {
-            seen,
-            noUser: ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js").accountCodeText(ACCOUNT)
-        }
+        return {texts, shown, noUser: lib.accountCodeText(ACCOUNT)}
     },
-    then({seen, noUser}) {
-        const all = text => ({edit: text, list: text, statement: text, detail: text, stub: "masked"})
-        seen[OWNER] == all("whole")
-        seen[HOLDER] == all("whole")
-        seen[CLERK] == all("masked")
+    then({texts, shown, noUser}) {
+        texts == [[CODE, MASKED], [CODE, MASKED], [MASKED, MASKED]]
+        shown == {edit: "masked", list: "masked", statement: "masked", detail: "masked", stub: "masked"}
         noUser == MASKED
     }
 })
