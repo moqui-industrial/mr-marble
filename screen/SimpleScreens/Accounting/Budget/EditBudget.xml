@@ -58,6 +58,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <message>The revision raises the approved total: it waits for another person's approval</message>
             </then><else>
                 <message>Revision ${revised?.revisionSeqId ?? ''}: ${revised?.changedCount ?? 0} amounts changed</message>
+                <if condition="revised?.endedWaiting">
+                    <message>The revision that waited for approval has ended; who asked for it is told and may ask again</message></if>
             </else></if>
         </actions>
         <default-response url="."/>
@@ -170,6 +172,8 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="ReviseSection" condition="isApproved &amp;&amp; canEdit"><widgets>
                 <container-dialog id="ReviseBudgetDialog" button-text="Revise" shortcut="Q" width="900">
                     <label text="An account's total and its periods' amounts; an empty amount is left as it is, and the periods add up to the total." type="p"/>
+                    <label text="A revision that raises the approved total waits for approval. A further raise joins it. A change within the approved total takes effect at once and ends the waiting one: who asked for it is told and may ask again."
+                            type="p" condition="revisionRequest?.waiting"/>
                     <!-- hemp: mr-marble:outline/Budgets#eqtla -->
                     <form-single name="ReviseBudget" transition="reviseBudget" focus-field="glAccountId">
                         <field name="budgetId"><default-field><hidden/></default-field></field>
@@ -226,7 +230,9 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section>
             </box-toolbar>
             <box-body>
-                <label type="p" text="${revisionRequest.requestedByName}, ${revisionRequest.requestedDateText}: ${revisionRequest.changeReason}"/>
+                <section-iterate name="RevisionReasons" list="revisionRequest.reasons" entry="asked"><widgets>
+                    <label type="p" text="${asked.requestedByName}, ${asked.requestedDateText}: ${asked.changeReason}"/>
+                </widgets></section-iterate>
                 <label type="p" text="${revisionRequest.waiting ? revisionRequest.statusText : revisionRequest.refusedReason}"/>
                 <label type="p" text="Total ${ec.l10n.formatCurrency(revisionRequest.currentTotal, budget.currencyUomId)}, with the revision ${ec.l10n.formatCurrency(revisionRequest.requestedTotal, budget.currencyUomId)}"/>
                 <!-- hemp: mr-marble:outline/Budgets#eqtla -->
