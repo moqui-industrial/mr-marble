@@ -61,6 +61,7 @@ along with this software (see the LICENSE.md file). If not, see
             <script>activePackageAndRouteSeg = Object.assign({}, activePackage, activePackageRouteSeg)</script>
         </if>
 
+        <set field="stockPage" from="ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js').pageScope()"/>
         <!-- get all products for filter form -->
         <set field="allProductIds" from="shipmentItemDetailList.map(it => it.productId)"/>
         <!-- the products of the found shipment, whichever organization has them -->
@@ -118,7 +119,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.product.issuance.AssetAndIssuance" list="assetIssuanceList" disable-authz="true">
                     <econdition field-name="shipmentId"/><econdition field-name="productId" from="sid.productId"/>
                     <select-field field-name="assetIssuanceId,issuedDate,quantity,assetId,assetReservationId,orderId,orderItemSeqId,invoiceId,invoiceItemSeqId,facilityId,locationSeqId,lotId,shipmentId,productId,ownerPartyId"/></entity-find>
-                <set field="issuedHeld" from="ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js').heldAssets(assetIssuanceList)"/>
+                <set field="issuedHeld" from="ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js').heldAssets(assetIssuanceList, stockPage)"/>
             </if>
             <set field="allowPack" from="(isOutgoing || isTransfer) &amp;&amp; ['ShipInput', 'ShipScheduled', 'ShipPicked'].includes(shipment.statusId) &amp;&amp; toDecimal(quantityPackRemaining ?? 0).compare(0) &gt; 0"/>
 
