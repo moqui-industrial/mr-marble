@@ -110,7 +110,8 @@ function orderAccess(parts, orderHeader) {
 // part seq id, why its terms, ship-to, facility and lines do not change (terms), why its lines are not closed (close) and why it
 // is not closed as one part of several (closePart), each null when it may be; text is the first of the terms' reasons, for the
 // page. A sales order's changes are then proposed, but for its facility, which text says Warehouse moves. roles are the roles of
-// a part that change all the same; place is why the order does not go back to Placed (a sales order's approval is not taken back).
+// a part that change all the same (mayAssign); place is why the order does not go back to Placed (a sales order's approval is not
+// taken back).
 function approvedOrder(orderId, parts) {
     const rules = ec.resource.script("component://mr-mantle/service/mantle/order/ApprovedOrders.js")
     const list = Array.from(parts || [])
@@ -134,6 +135,11 @@ function approvedOrder(orderId, parts) {
     const place = facts ? rules.statusRefusal(orderId, null, "OrderPlaced", null, facts)?.message || null : null
     return {byPart, text, place, roles: rules.ASSIGNMENT_ROLES}
 }
+// Whether the user sets who looks after a part, its representative and team: on a sale who sees them there (OrderNotes.js
+// requireRoleChange)
+const mayAssign = part =>
+    holdsAny(["SALES_TEAM_VIEW"]) ||
+    ec.resource.script("component://mr-mantle/service/mantle/order/PurchaseOrders.js").isPurchasePart(part)
 // Whether Order Detail offers Propose change to one who may act on the order: on a sales order placed, in processing, approved or
 // held, the base of a recurring one too, once an edit of it (editable), or of a line of it (lineLocked), is closed.
 const changeableStatuses = ["OrderPlaced", "OrderProcessing", "OrderApproved", "OrderHold"]
@@ -230,7 +236,7 @@ function priceFrom(item) {
     if (item.productPriceRuleId) return ec.l10n.localize("price rule")
     if (source === "list-price-fallback") return ec.l10n.localize("list")
     if (source === "product-price" || item.productPriceId) return ec.l10n.localize("price")
-    // a service's own price (store-price, supplier-quote, award, external) by its name
+    // a service's own price (store-price, supplier-quote, award, external, replacement) by its name
     return source ? ec.l10n.localize(String(source).replace(/-/g, " ")) : ""
 }
 
@@ -835,6 +841,7 @@ function shipmentsOf(orderId) {
     partAccess,
     orderAccess,
     approvedOrder,
+    mayAssign,
     offersChange,
     mayReceivePurchase,
     holdTypes,

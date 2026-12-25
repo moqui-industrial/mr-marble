@@ -49,6 +49,15 @@ function post(path, parameters) {
     ec.message.clearAll()
     return result
 }
+// whether a user with no SALES_TEAM_VIEW sets who looks after each part
+function withoutSalesTeam(parts) {
+    logout()
+    try {
+        return sys(() => parts.map(ec.resource.script("component://mr-marble/template/order/OrderScreens.js").mayAssign))
+    } finally {
+        login("john.doe")
+    }
+}
 // two service products of the demo data: the fixture's line, and the entry row's
 const products = () =>
     sys(() =>
@@ -414,10 +423,13 @@ feature("an approved sales order's address, facility, terms and lines are refuse
             purchase: post(detail + "unapproveOrder", {orderId: "SPEC_ODA_PO"}),
             purchaseStatus: one("mantle.order.OrderHeader", {orderId: "SPEC_ODA_PO"}).statusId,
             part: one("mantle.order.OrderPart", part),
-            quantity: one("mantle.order.OrderItem", line).quantity
+            quantity: one("mantle.order.OrderItem", line).quantity,
+            assigns: withoutSalesTeam([APPROVED, "SPEC_ODA_PO"].map(orderId => one("mantle.order.OrderPart", {...part, orderId})))
         }
     },
-    then({refused, handling, offered, places, purchase, purchaseStatus, part, quantity}) {
+    then({refused, handling, offered, places, purchase, purchaseStatus, part, quantity, assigns}) {
+        // who looks after a sale is set by who sees them there, and after a purchase by who edits it
+        assigns == [false, true]
         const {place, ...approved} = refused
         Object.keys(approved).filter(name => !approved[name].errors.includes("ORDER_APPROVED")) == []
         // Place starts from no approved order
