@@ -142,7 +142,25 @@ feature("Accounting Preferences saves the posting controls with a reason; a save
         const others = save({settlementTermId: "Net15", realTimeGlSummary: "N"}, "Spec terms")
         const invalid = save({writeOffToleranceAmount: "-3"}, "Spec invalid")
         const invalidAmount = save({paymentApprovalAmount: "-3"}, "Spec invalid")
+        // an organization without preferences: its setup is copied from a chart template or an organization of the user's
+        const newOrg = "SPEC_LTC_NEW",
+            hidden = "SPEC_LTC_HIDDEN"
+        const call = settle().call
+        for (const partyId of [newOrg, hidden]) {
+            call("create#mantle.party.Party", {partyId, partyTypeEnumId: "PtyOrganization"})
+            call("create#mantle.party.Organization", {partyId, organizationName: partyId})
+            call("create#mantle.party.PartyRole", {partyId, roleTypeId: "OrgInternal"})
+        }
+        call("create#mantle.ledger.config.PartyAcctgPreference", {organizationPartyId: hidden, baseCurrencyUomId: "USD"})
+        call("create#mantle.party.PartyRelationship", {
+            relationshipTypeEnumId: "PrtAgent",
+            fromPartyId: one("moqui.security.UserAccount", {userId: ledgerUser}).partyId,
+            toPartyId: newOrg,
+            fromDate: 0
+        })
+        const setup = render(ledgerUser, "OrgSettings/AcctgPreference", {partyId: newOrg}, "get", "html").output
         return {
+            sources: ["DefaultSettings", f.org, hidden].map(id => setup.includes('value="' + id + '"')),
             controls,
             others,
             invalid,
@@ -151,7 +169,8 @@ feature("Accounting Preferences saves the posting controls with a reason; a save
             switches: ec.resource.script("component://mr-mantle/service/mantle/ledger/OrganizationPolicies.js").accounting(f.org)
         }
     },
-    then({controls, others, invalid, invalidAmount, preference, switches}) {
+    then({controls, others, invalid, invalidAmount, preference, switches, sources}) {
+        sources == [true, true, false]
         controls.errors == "" && others.errors == ""
         invalid.errors.includes("TOLERANCE_INVALID") && invalidAmount.errors.includes("APPROVAL_AMOUNT_INVALID")
         switches.postingGuardEnabled == "Y"
