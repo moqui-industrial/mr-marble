@@ -342,6 +342,8 @@ along with this software (see the LICENSE.md file). If not, see
                 }).map((line) => line.productId).join(', ')
             ]]></script>
         </if>
+        <!-- the bills and credits of what an incoming shipment received, which are cancelled before it (cancel#Shipment) -->
+        <set field="receiptBills" from="isOutgoing ? [] : ec.resource.script('component://mr-mantle/service/mantle/shipment/ShipmentRecords.js').receiptBills(shipmentId)"/>
         <set field="anyReceived" from="anyReceived || receiptLineList.some(line =&gt; line.accepted + line.rejected &gt; 0)"/>
 
         <!-- picking an outgoing shipment or a transfer (template/shipment/ShipmentPicking.xml): its lines with picked, short
@@ -582,7 +584,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <label text="Invoices associated with this shipment will be CANCELLED: ${invoiceIdSet.join(', ')}"
                         condition="isOutgoing &amp;&amp; invoiceIdSet?.length" type="p" style="text-danger"/>
                 <label text="Invoices (found ${invoiceIdSet.length} associated with this shipment) will not be changed, must be cancelled manually"
-                        condition="!isOutgoing &amp;&amp; invoiceIdSet?.length" type="p" style="text-warning"/>
+                        condition="!isOutgoing &amp;&amp; !receiptBills?.length &amp;&amp; invoiceIdSet?.length" type="p" style="text-warning"/>
+                <label text="What was received is billed or credited by ${receiptBills.join(', ')}: cancel that first, then the shipment"
+                        condition="receiptBills?.length" type="p" style="text-danger"/>
                 <label text="Items have been packed/issued, these will be un-packed and returned to inventory" condition="anyItemPacked" type="p" style="text-danger"/>
                 <label text="Items have been received, all receipt quantities will be set to zero" condition="anyReceived" type="p" style="text-danger"/>
                 <label text="Labels will not be refunded automatically, refund manually if needed" condition="hasAnyLabels" type="p" style="text-warning"/>
