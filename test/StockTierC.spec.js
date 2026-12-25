@@ -283,8 +283,10 @@ feature("Lots corrects a lot's expiry with a reason; another organization's lot 
 feature("Find Asset finds expired stock and scraps the selection; another organization's asset is not found", {
     when() {
         return asUser(STOCK, () => {
-            // the expiry filter: one html render of Find Asset
-            const expired = render("Asset/Asset/FindAsset", {expiry: "expired", onlyOnHand: "true"}, "html")
+            // the expiry filter: one html render of Find Asset; a condition and an order on the cost are not taken from a user
+            // who reads no product costs
+            const expired = render("Asset/Asset/FindAsset", {expiry: "expired", onlyOnHand: "true", acquireCost_from: "1000",
+                orderByField: "acquireCost"}, "html")
             // no reason chosen: nothing scrapped
             const noReason = post("Asset/Asset/FindAsset/actOnSelected", {
                 selectedAssetIds: "SPEC_ST3_S1",
