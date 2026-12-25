@@ -43,6 +43,9 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find-one entity-name="mantle.account.financial.FinancialAccount" value-field="financialAccount"/>
         <if condition="financialAccount == null"><return error="true" message="Financial account ${finAccountId} not found"/></if>
         <set field="statusId" from="financialAccount?.statusId"/>
+        <!-- whether the user may ask for the whole number, in a dialog of its own -->
+        <set field="mayShowNumber" from="!!financialAccount.finAccountCode &amp;&amp;
+                ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js').readsAccountCode(financialAccount)"/>
         <entity-find-one entity-name="moqui.basic.StatusItem" value-field="statusItem" cache="true"/>
         <entity-find-one entity-name="mantle.party.PartyDetail" value-field="ownerDetail">
             <field-map field-name="partyId" from="financialAccount.ownerPartyId"/></entity-find-one>
@@ -94,6 +97,9 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-single>
             </container-dialog>
             <link url="FinancialAccountStatement.pdf" text="Full history PDF"/>
+            <dynamic-dialog id="ShowAccountNumber" button-text="Show number" title="Account number" width="480"
+                    transition="../FinancialAccountNumber" condition="mayShowNumber"
+                    parameter-map="{finAccountId:finAccountId, dialogId:'ShowAccountNumber'}"/>
         </container>
 
         <!-- ===== the account's fields ===== -->
@@ -115,7 +121,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <dynamic-options transition="searchPartyList" server-search="true" min-length="1"/></drop-down></default-field></field>
 
             <field name="finAccountName"><default-field title="Account Name"><text-line size="50"/></default-field></field>
-            <!-- shown only, masked to who may not read the owner's numbers: never an input, whose save would store the mask -->
+            <!-- shown only, masked: never an input, whose save would store the mask -->
             <field name="finAccountCode" from="ec.resource.script('component://mr-mantle/service/mantle/ledger/EntityLib.js').accountCodeText(financialAccount)"><default-field title="Account #"><display also-hidden="false"/></default-field></field>
             <field name="negativeBalanceLimit"><default-field title="Credit Limit"><text-line size="12"/></default-field></field>
             <field name="actualBalance"><default-field title="Balance">

@@ -1,8 +1,8 @@
 // Party › Payment Methods (screen/SimpleScreens/Party/EditParty.xml, its UpdatePaymentMethodInfo dialog with
-// template/party/PartyForms.xml#PaymentMethodInfo): the list shows a bank account's number masked; the edit form has the
-// whole number in its input only for the owner's own user or a holder of PAYMENT_NUMBER_VIEW (get#PartyPaymentMethodInfo
-// fullNumbers; john.doe holds it through ADMIN), anyone else sees it masked and sends none (mr-moqui
-// plans/archive/Security-Review-Low.md SEC-BAP-04). Who gets fullNumbers is Mantle's rule, tested in Mantle PaymentMethodServices.
+// template/party/PartyForms.xml#PaymentMethodInfo): the list and the edit form show a bank account's number masked, for a holder of
+// PAYMENT_NUMBER_VIEW too (john.doe holds it through ADMIN), and the form's input is for a new one (mr-moqui
+// plans/archive/Security-Review-Low.md SEC-BAP-04; ASVS 14.2.6). The whole number is a dialog of its own (PaymentMethodNumber),
+// after a recent sign-in; who may open it is Mantle's rule, tested in Mantle PaymentMethodServices.
 // Run: ./moq test mr-marble --spec PaymentMethodForm
 const webroot = "component://webroot/screen/webroot.xml"
 const PARTY = "CustJqp"
@@ -26,21 +26,42 @@ spec({
     },
 })
 
-feature("the edit form of a bank account has the whole number for a holder of PAYMENT_NUMBER_VIEW; the party's list shows it masked", {
-    when() {
-        const form = ec.screen.makeTest().rootScreen(webroot)
-            .render("apps/marble/Party/EditParty/UpdatePaymentMethodInfo", { partyId: PARTY, paymentMethodId: bankId }, "get")
-        const page = ec.screen.makeTest().rootScreen(webroot).render("apps/marble/Party/EditParty", { partyId: PARTY }, "get")
-        return { form, page }
-    },
-    then({ form, page }) {
-        form.errorMessages.length == 0
-        form.output.includes("000246813579")
-        page.errorMessages.length == 0
-        page.output.includes("•••• 3579")
-        !page.output.includes("000246813579")
-    },
-})
+feature(
+    "the edit form of a bank account and the party's list show its number masked, and a dialog has it whole after a recent sign-in",
+    {
+        when() {
+            const form = ec.screen
+                .makeTest()
+                .rootScreen(webroot)
+                .render("apps/marble/Party/EditParty/UpdatePaymentMethodInfo", {partyId: PARTY, paymentMethodId: bankId}, "get")
+            const page = ec.screen.makeTest().rootScreen(webroot).render("apps/marble/Party/EditParty", {partyId: PARTY}, "get")
+            const dialog = minutes => {
+                signedInAgo(minutes)
+                const {errorMessages, output} = ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .renderMode("html")
+                    .render(
+                        "apps/marble/Party/PaymentMethodNumber",
+                        {partyId: PARTY, paymentMethodId: bankId, dialogId: "D"},
+                        "get"
+                    )
+                return [errorMessages.length, output.includes("000246813579"), output.includes("Show the number")]
+            }
+            return {form, page, stale: dialog(6), recent: dialog(1)}
+        },
+        then({form, page, stale, recent}) {
+            form.errorMessages.length == 0
+            form.output.includes("•••• 3579") && !form.output.includes("000246813579")
+            page.output.includes("PaymentMethodNumber")
+            stale == [0, false, true]
+            recent == [0, true, false]
+            page.errorMessages.length == 0
+            page.output.includes("•••• 3579")
+            !page.output.includes("000246813579")
+        }
+    }
+)
 
 // mr-moqui docs/security/Recent-Auth.md, "Money": the rule is Mantle's, on the entity, so the form's own transition meets it
 feature("saving a bank account asks for a recent sign-in, and a card's form does not", {
