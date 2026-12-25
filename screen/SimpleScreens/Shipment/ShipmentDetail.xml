@@ -122,7 +122,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field-map field-name="shipmentId"/><field-map field-name="emailMessageId"/></entity-find-one></if>
         <if condition="recordEmailMessage == null">
             <message error="true">Email message ${emailMessageId ?? ''} not found for this shipment</message><return/></if>
-        <service-call name="org.moqui.mail.EmailServices.send#EmailMessage" in-map="{emailMessageId:emailMessageId}"/>
+        <service-call name="mantle.party.MessageServices.resend#EmailMessage" in-map="{emailMessageId:emailMessageId}"/>
     </actions><default-response url="."/></transition>
 
     <!-- the shipment's parties through Mantle (store#ShipmentParty: the warehouse permissions, the facility scope) -->
@@ -540,10 +540,9 @@ along with this software (see the LICENSE.md file). If not, see
         </if>
 
 
-        <set field="defaultNetworkPrinterId" from="ec.user.getPreference('Shipment.networkPrinterId.default')"/>
-        <!-- get network printers list now so if empty don't display network print options -->
-        <entity-find entity-name="moqui.basic.print.NetworkPrinter" list="networkPrinterList">
-            <order-by field-name="description,printerName"/></entity-find>
+        <!-- get network printers list now so if empty don't display network print options; the user's organizations' and shared ones -->
+        <set field="networkPrinterList" from="ec.resource.script('component://mr-mantle/service/mantle/facility/Printing.js').usablePrinters()"/>
+        <set field="defaultNetworkPrinterId" from="ec.resource.script('component://mr-mantle/service/mantle/facility/Printing.js').defaultPrinterId(networkPrinterList)"/>
     </actions>
     <widgets>
         <context record-entity="mantle.shipment.Shipment" record-id="${shipmentId}" title="Shipment ${shipmentId}"/>

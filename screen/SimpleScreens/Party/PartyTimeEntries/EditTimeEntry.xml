@@ -20,14 +20,13 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="partyId" from="partyId || ec.user.userAccount?.partyId"/>
     <parameter name="clockInMode"/>
 
-    <!-- the entry named is the party's, for the page and for a post (a check in actions would not run for the
-        transition); under My Account the party is the user's, pinned by TimeEntries.xml (SEC-RTE-81) -->
+    <!-- the entry named is the party's and one the user may see (template/work/SeenTime.js), for the page and for a post (a check in
+        actions would not run for the transition); under My Account the party is the user's, pinned by TimeEntries.xml (SEC-RTE-81) -->
     <always-actions>
         <if condition="timeEntryId &amp;&amp; partyId">
-            <entity-find-one entity-name="mantle.work.time.TimeEntry" value-field="partyTimeEntry">
-                <field-map field-name="timeEntryId"/></entity-find-one>
-            <if condition="partyTimeEntry != null &amp;&amp; partyTimeEntry.partyId != partyId">
-                <script>throw new Error(`Time Entry ${timeEntryId} owned by different party`)</script></if>
+            <set field="partyTimeEntry" from="ec.resource.script('component://mr-marble/template/work/SeenTime.js').entry(timeEntryId)"/>
+            <if condition="partyTimeEntry?.partyId != partyId">
+                <script>throw new Error(`Time Entry ${timeEntryId} is not available`)</script></if>
         </if>
     </always-actions>
 
@@ -40,11 +39,8 @@ along with this software (see the LICENSE.md file). If not, see
     <actions>
         <if condition="!partyId"><return error="true" message="No party specified"/></if>
 
-        <if condition="timeEntryId">
-            <entity-find-one entity-name="mantle.work.time.TimeEntry" value-field="timeEntry"/>
-            <if condition="timeEntry != null &amp;&amp; timeEntry.partyId != partyId">
-                <return error="true" message="Time Entry ${timeEntryId} owned by different party"/></if>
-        </if>
+        <!-- the entry read above -->
+        <set field="timeEntry" from="timeEntryId ? partyTimeEntry : null"/>
 
         <service-call name="mantle.humanres.PositionServices.get#PartyEmployersAndPositionClasses"
                 in-map="{partyId:partyId}" out-map="context"/>
@@ -133,7 +129,9 @@ along with this software (see the LICENSE.md file). If not, see
                 <conditional-field condition="!clockInMode"><display/></conditional-field>
             </field>
 
-            <field name="comments"><default-field><text-area cols="100" rows="3"/></default-field></field>
+            <!-- not of an entry on an item kept to its people; a save then keeps them -->
+            <field name="comments"><conditional-field condition="!timeEntry?.itemHidden"><text-area cols="100" rows="3"/></conditional-field>
+                <default-field><ignored/></default-field></field>
 
             <field name="submitButton"><default-field title=""><submit text="${timeEntryId ? 'Update' : 'Add'} Time Entry"/></default-field></field>
 
@@ -147,7 +145,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <conditional-field condition="hasRatePermission"><display format="0.00#"/></conditional-field>
             </field>
             <field name="rateAmountId"><conditional-field title="Client Hour Calc" condition="hasRatePermission">
-                <display-entity text="C: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
+                <display-entity text="C: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})"
+                        default-text="${timeEntry?.rateAmountId ? ec.l10n.localize('Rate not shown') : ''}" entity-name="mantle.humanres.rate.RateAmount"/>
             </conditional-field></field>
 
             <field name="vendorHourRate">
@@ -157,7 +156,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <display format="0.00"/></conditional-field>
             </field>
             <field name="vendorRateAmountId"><conditional-field title="Worker Hour Calc" condition="workerRatePermission">
-                <display-entity text="W: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
+                <display-entity text="W: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})"
+                        default-text="${timeEntry?.vendorRateAmountId ? ec.l10n.localize('Rate not shown') : ''}" entity-name="mantle.humanres.rate.RateAmount"/>
             </conditional-field></field>
 
             <field name="pieceRateTypeEnumId"><conditional-field title="Piece Rate Type" condition="hasRatePermission">
@@ -168,7 +168,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <conditional-field condition="hasRatePermission"><display format="0.00#"/></conditional-field>
             </field>
             <field name="pieceRateAmountId"><conditional-field title="Client Piece Calc" condition="hasRatePermission">
-                <display-entity text="C: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
+                <display-entity text="C: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})"
+                        default-text="${timeEntry?.pieceRateAmountId ? ec.l10n.localize('Rate not shown') : ''}" entity-name="mantle.humanres.rate.RateAmount"/>
             </conditional-field></field>
 
             <field name="vendorPieceRate">
@@ -178,7 +179,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <display format="0.00#"/></conditional-field>
             </field>
             <field name="vendorPieceRateAmountId"><conditional-field title="Worker Piece Calc" condition="workerRatePermission">
-                <display-entity text="W: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})" entity-name="mantle.humanres.rate.RateAmount"/>
+                <display-entity text="W: ${ec.l10n.format(rateAmount, '0.00')} (${rateAmountId})"
+                        default-text="${timeEntry?.vendorPieceRateAmountId ? ec.l10n.localize('Rate not shown') : ''}" entity-name="mantle.humanres.rate.RateAmount"/>
             </conditional-field></field>
             
             <field-layout>

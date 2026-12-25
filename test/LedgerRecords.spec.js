@@ -141,13 +141,15 @@ spec({
         signIn(approver)
         call("mantle.other.BudgetServices.change#BudgetState", {budgetId, action: "approve"})
         signIn(ledgerUser)
-        call("mantle.other.BudgetServices.revise#Budget", {
+        const {approvalId} = call("mantle.other.BudgetServices.revise#Budget", {
             budgetId,
             lastRevisionSeqId: "000",
             glAccountId: "412000000",
             amountMain: 1200,
             changeReason: "Spec revised since"
         })
+        signIn(approver)
+        call("mantle.other.BudgetServices.decide#BudgetRevision", {budgetId, approvalId, decision: "approve"})
         budget = {budgetId}
 
         // last month's period with an unposted entry in it

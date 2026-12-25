@@ -687,6 +687,15 @@ feature("the selected counts, picklists and runs: own changed, another organizat
             shipmentRouteSegmentSeqId: "01",
             originFacilityId: FACILITY
         })
+        // a picker of the other organization on that load, whom the user does not find
+        make("mantle.party.Party", {partyId: "SPEC_SR_PICKER", partyTypeEnumId: "PtyPerson", ownerPartyId: OTHER})
+        make("mantle.party.Person", {partyId: "SPEC_SR_PICKER", firstName: "Specpicker", lastName: "Other"})
+        make("mantle.work.effort.WorkEffortParty", {
+            workEffortId: ids.mixedLoad,
+            partyId: "SPEC_SR_PICKER",
+            roleTypeId: "Worker",
+            fromDate: new Date(Date.now() - 60000)
+        })
         // the production order the BOM feature above made from FIN's BOM, not any run with a BOM id (another feature's run names
         // an unreleased SPEC_SR_ANY, which reads as legacy, and in a full run the rows come in another order)
         const finBomId = one("mantle.product.bom.ProductBom", {productId: FIN})?.productBomId
@@ -795,6 +804,8 @@ feature("the selected counts, picklists and runs: own changed, another organizat
         picklists.find.output.includes("Planned 4") && picklists.find.output.includes("In progress 1")
         picklists.mixed.errors == "" && !picklists.mixed.output.includes("Error rendering")
         picklists.mixed.output.includes("SPEC_SR_MIXED")
+        // its people are counted where the user does not find them
+        picklists.mixed.output.includes("1 more of the warehouse not shown") && !picklists.mixed.output.includes("Specpicker")
         picklists.other.every(errors => errors.includes("Picklist not found"))
         picklists.otherClose.includes("Picklist not found") && picklists.otherRow.includes("Picklist not found")
         picklists.otherExtraPath.includes("Picklist not found")

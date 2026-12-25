@@ -69,6 +69,10 @@ along with this software (see the LICENSE.md file). If not, see
         <context record-entity="mantle.work.effort.WorkEffort" record-id="${workEffortId}" title="Project ${workEffortId}${workEffort?.workEffortName ? ': ' + workEffort.workEffortName : ''}"/>
         <section-iterate name="ActiveProjectSection" list="projectList" entry="project" paginate="true"><actions>
             <service-call name="mantle.work.ProjectServices.get#ProjectStats" in-map="{workEffort:project}" out-map="pstats"/>
+            <!-- the rates, the costs, the cost budget and the profit are for those who manage money; the hours for whoever sees the project -->
+            <set field="managesMoney" from="ec.resource.script('component://mr-mantle/service/mantle/Access.js').managesMoney()"/>
+            <set field="projectDanger" from="managesMoney ? pstats.projectDanger : pstats.actualPlusRemainingOverEstimated"/>
+            <set field="projectWarning" from="managesMoney &amp;&amp; pstats.projectWarning"/>
             <set field="estimatedCompletePercentString" from="ec.l10n.format(pstats.estimatedCompletePercent, '0')"/>
             <set field="estimatedRemainingPercentString" from="ec.l10n.format(pstats.estimatedRemainingPercent, '0')"/>
             <set field="clientBudgetUsedPercentString" from="ec.l10n.format(pstats.clientBudgetUsedPercent, '0')"/>
@@ -92,8 +96,8 @@ along with this software (see the LICENSE.md file). If not, see
                         link-type="anchor-button" parameter-map="{workEffortId:project.workEffortId}"/>
                 <label text="${project.workEffortName}" type="h5"/>
             </box-header><box-toolbar>
-                <label text="${pstats.projectDanger ? 'Danger' : (pstats.projectWarning ? 'Warning' : 'On Track')}"
-                        style="label ${pstats.projectDanger ? 'label-danger' : (pstats.projectWarning ? 'label-warning' : 'label-success')}"/>
+                <label text="${projectDanger ? 'Danger' : (projectWarning ? 'Warning' : 'On Track')}"
+                        style="label ${projectDanger ? 'label-danger' : (projectWarning ? 'label-warning' : 'label-success')}"/>
             </box-toolbar><box-body>
                 <container-row><row-col lg="7"><container style="shaded-area">
                     <!-- no estimate: nothing to be within, so no bar (get#ProjectStats answers 0% then) -->
@@ -135,7 +139,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <text type="tui"><![CDATA[{"t":"text","text":${JSON.stringify(pstats.actualPlusRemainingOverTimeBudget ? 'Over the hours budget' : 'Within the hours budget')}}]]></text></render-mode>
                         </row-col></container-row>
                     </widgets></section>
-                    <section name="CostBudgetGraphs" condition="toNumber(project.totalClientCostAllowed)"><widgets>
+                    <section name="CostBudgetGraphs" condition="managesMoney &amp;&amp; toNumber(project.totalClientCostAllowed)"><widgets>
                         <container-row><row-col sm="2"><label text="Cost Budget" type="strong"/>
                         </row-col><row-col sm="7">
                             <render-mode><text type="html,vuet" template="true"><![CDATA[
@@ -181,22 +185,24 @@ along with this software (see the LICENSE.md file). If not, see
                             <row-col sm="4"><label text="Est Bgt Rem ${ec.l10n.format(toDecimal(project.totalTimeAllowed ?? 0).subtract(pstats.actualPlusRemainingTime ?? 0), '#.#')} hrs" type="strong" style="${pstats.actualPlusRemainingOverTimeBudget ? 'text-danger' : 'text-success'}"/></row-col>
                         </container-row>
                     </widgets></section>
-                    <container-row>
-                        <row-col sm="4"><label text="Avg Rate ${ec.l10n.formatCurrency(pstats.clientAverageHourCost, project.costUomId, 2)}" type="strong"/></row-col>
-                        <row-col sm="4"><label text="Actual Cost ${ec.l10n.formatCurrency(project.actualClientCost, project.costUomId, 2)}" type="strong" style="${pstats.clientActualOverBudget ? 'text-danger' : 'text-success'}"/></row-col>
-                        <row-col sm="4"><label text="Est Cost ${ec.l10n.formatCurrency(pstats.clientEstimatedCost, project.costUomId, 2)}" type="strong"/></row-col>
-                    </container-row>
-                    <section name="CostBudgetStats" condition="toNumber(project.totalClientCostAllowed)"><widgets>
+                    <section name="CostStats" condition="managesMoney"><widgets>
                         <container-row>
-                            <row-col sm="4"><label text="Budget ${ec.l10n.formatCurrency(project.totalClientCostAllowed, project.costUomId, 2)}" type="strong"/></row-col>
-                            <row-col sm="4"><label text="Rem ${ec.l10n.formatCurrency(pstats.clientBudgetRemaining, project.costUomId, 2)}" type="strong"/></row-col>
-                            <row-col sm="4"><label text="Est ${ec.l10n.formatCurrency(pstats.clientBudgetEstimateDiff?.abs(), project.costUomId, 2)} ${toNumber(pstats.clientBudgetEstimateDiff) &lt; 0 ? 'over' : 'under'}" type="strong" style="${toNumber(pstats.clientBudgetEstimateDiff) &lt; 0 ? 'text-warning' : 'text-success'}"/></row-col>
+                            <row-col sm="4"><label text="Avg Rate ${ec.l10n.formatCurrency(pstats.clientAverageHourCost, project.costUomId, 2)}" type="strong"/></row-col>
+                            <row-col sm="4"><label text="Actual Cost ${ec.l10n.formatCurrency(project.actualClientCost, project.costUomId, 2)}" type="strong" style="${pstats.clientActualOverBudget ? 'text-danger' : 'text-success'}"/></row-col>
+                            <row-col sm="4"><label text="Est Cost ${ec.l10n.formatCurrency(pstats.clientEstimatedCost, project.costUomId, 2)}" type="strong"/></row-col>
+                        </container-row>
+                        <section name="CostBudgetStats" condition="managesMoney &amp;&amp; toNumber(project.totalClientCostAllowed)"><widgets>
+                            <container-row>
+                                <row-col sm="4"><label text="Budget ${ec.l10n.formatCurrency(project.totalClientCostAllowed, project.costUomId, 2)}" type="strong"/></row-col>
+                                <row-col sm="4"><label text="Rem ${ec.l10n.formatCurrency(pstats.clientBudgetRemaining, project.costUomId, 2)}" type="strong"/></row-col>
+                                <row-col sm="4"><label text="Est ${ec.l10n.formatCurrency(pstats.clientBudgetEstimateDiff?.abs(), project.costUomId, 2)} ${toNumber(pstats.clientBudgetEstimateDiff) &lt; 0 ? 'over' : 'under'}" type="strong" style="${toNumber(pstats.clientBudgetEstimateDiff) &lt; 0 ? 'text-warning' : 'text-success'}"/></row-col>
+                            </container-row>
+                        </widgets></section>
+                        <container-row>
+                            <row-col xs="6" style="text-center"><label text="Provider Cost ${ec.l10n.formatCurrency(project.actualCost, project.costUomId, 2)}" type="strong"/></row-col>
+                            <row-col xs="6" style="text-center"><label text="Profit ${ec.l10n.formatCurrency(pstats.actualProfit, project.costUomId, 2)}" type="strong"/></row-col>
                         </container-row>
                     </widgets></section>
-                    <container-row>
-                        <row-col xs="6" style="text-center"><label text="Provider Cost ${ec.l10n.formatCurrency(project.actualCost, project.costUomId, 2)}" type="strong"/></row-col>
-                        <row-col xs="6" style="text-center"><label text="Profit ${ec.l10n.formatCurrency(pstats.actualProfit, project.costUomId, 2)}" type="strong"/></row-col>
-                    </container-row>
                 </container></row-col><row-col lg="5"><container style="shaded-area">
                     <container-row><row-col sm="3">
                         <container id="status-chart"/>

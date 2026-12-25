@@ -19,7 +19,8 @@ along with this software (see the LICENSE.md file). If not, see
     update#Budget with the budget's lastUpdatedStamp, a draft's lines through store#BudgetItem, the status through
     change#BudgetState (approval by another user than the drafter unless self approval is allowed; Cancel and Close with a
     reason), and an approved budget's amounts through revise#Budget with a reason and the revision the page showed
-    (lastRevisionSeqId), so a revision made since is refused (STALE_REVISION). -->
+    (lastRevisionSeqId), so a revision made since is refused (STALE_REVISION). One that raises the approved total waits in a
+    box of its own until another person approves it (decide#BudgetRevision). -->
 <!-- hemp: mr-marble:outline/Budgets -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-index="1" default-menu-title="Budget">
@@ -53,8 +54,20 @@ along with this software (see the LICENSE.md file). If not, see
             <script>for (const field of ['amountMain'].concat(Array.from({length: 12}, (v, i) =&gt; 'amountPer' + (i + 1))))
                 if (context[field] != null &amp;&amp; context[field] !== '') revision[field] = context[field]</script>
             <service-call name="mantle.other.BudgetServices.revise#Budget" in-map="revision" out-map="revised"/>
-            <message>Revision ${revised?.revisionSeqId ?? ''}: ${revised?.changedCount ?? 0} amounts changed</message>
+            <if condition="revised?.waiting"><then>
+                <message>The revision raises the approved total: it waits for another person's approval</message>
+            </then><else>
+                <message>Revision ${revised?.revisionSeqId ?? ''}: ${revised?.changedCount ?? 0} amounts changed</message>
+                <if condition="revised?.endedWaiting">
+                    <message>The revision that waited for approval has ended; who asked for it is told and may ask again</message></if>
+            </else></if>
         </actions>
+        <default-response url="."/>
+    </transition>
+    <!-- a revision that waits: approved or refused by another person, or withdrawn by a budget editor -->
+    <transition name="decideRevision" method="post">
+        <service-call name="mantle.other.BudgetServices.decide#BudgetRevision"
+                in-map="{budgetId:budgetId, approvalId:approvalId, decision:decision, changeReason:changeReason || null}"/>
         <default-response url="."/>
     </transition>
     <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
@@ -75,6 +88,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="lastRevisionSeqId" from="Array.from(amounts?.revisionList ?? []).map((row) =&gt; row.revisionSeqId).pop() ?? ''"/>
         <set field="subTimePeriodList" from="Array.from(amounts?.subTimePeriodList ?? [])"/>
         <set field="revisionList" from="Array.from(amounts?.revisionList ?? [])"/>
+        <set field="revisionRequest" from="amounts?.revisionRequest ?? null"/>
         <set field="subPeriodNames" from="Object.fromEntries(subTimePeriodList.map((row) =&gt; [row.timePeriodId, row.periodName ?? row.timePeriodId]))"/>
         <entity-find-one entity-name="mantle.other.budget.Budget" value-field="budgetRow"/>
         <set field="budgetStamp" from="String(Number(budgetRow.lastUpdatedStamp))"/>
@@ -158,6 +172,8 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="ReviseSection" condition="isApproved &amp;&amp; canEdit"><widgets>
                 <container-dialog id="ReviseBudgetDialog" button-text="Revise" shortcut="Q" width="900">
                     <label text="An account's total and its periods' amounts; an empty amount is left as it is, and the periods add up to the total." type="p"/>
+                    <label text="A revision that raises the approved total waits for approval. A further raise joins it. A change within the approved total takes effect at once and ends the waiting one: who asked for it is told and may ask again."
+                            type="p" condition="revisionRequest?.waiting"/>
                     <!-- hemp: mr-marble:outline/Budgets#eqtla -->
                     <form-single name="ReviseBudget" transition="reviseBudget" focus-field="glAccountId">
                         <field name="budgetId"><default-field><hidden/></default-field></field>
@@ -192,6 +208,42 @@ along with this software (see the LICENSE.md file). If not, see
                 </container-dialog>
             </widgets></section>
         </container>
+
+        <!-- ===== a revision that raises the approved total: waiting, or refused ===== -->
+        <section name="RevisionRequestSection" condition="revisionRequest"><widgets>
+            <container-box><box-header title="${revisionRequest.waiting ? 'Revision waiting for approval' : 'Revision refused'}"/>
+            <box-toolbar>
+                <link url="decideRevision" text="Approve revision" condition="revisionRequest.canDecide"
+                        parameter-map="{budgetId:budgetId, approvalId:revisionRequest.approvalId, decision:'approve'}"
+                        confirmation="Approve this revision? The total becomes ${ec.l10n.formatCurrency(revisionRequest.requestedTotal, budget.currencyUomId)}."/>
+                <section name="EndRevisionSection" condition="revisionRequest.canDecide || revisionRequest.canWithdraw"><widgets>
+                    <container-dialog id="EndRevisionDialog" button-text="${revisionRequest.canDecide ? 'Refuse' : 'Withdraw'}" type="danger">
+                        <!-- hemp: mr-marble:outline/Budgets#eqtla -->
+                        <form-single name="EndRevision" transition="decideRevision">
+                            <field name="budgetId"><default-field><hidden/></default-field></field>
+                            <field name="approvalId" from="revisionRequest.approvalId"><default-field><hidden/></default-field></field>
+                            <field name="decision" from="revisionRequest.canDecide ? 'refuse' : 'withdraw'"><default-field><hidden/></default-field></field>
+                            <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                            <field name="submitButton"><default-field title="${revisionRequest.canDecide ? 'Refuse revision' : 'Withdraw revision'}"><submit/></default-field></field>
+                        </form-single>
+                    </container-dialog>
+                </widgets></section>
+            </box-toolbar>
+            <box-body>
+                <section-iterate name="RevisionReasons" list="revisionRequest.reasons" entry="asked"><widgets>
+                    <label type="p" text="${asked.requestedByName}, ${asked.requestedDateText}: ${asked.changeReason}"/>
+                </widgets></section-iterate>
+                <label type="p" text="${revisionRequest.waiting ? revisionRequest.statusText : revisionRequest.refusedReason}"/>
+                <label type="p" text="Total ${ec.l10n.formatCurrency(revisionRequest.currentTotal, budget.currencyUomId)}, with the revision ${ec.l10n.formatCurrency(revisionRequest.requestedTotal, budget.currencyUomId)}"/>
+                <!-- hemp: mr-marble:outline/Budgets#eqtla -->
+                <form-list name="RevisionRequestLines" list="revisionRequest.lines" skip-form="true" paginate="false">
+                    <field name="accountText"><default-field title="GL account"><display/></default-field></field>
+                    <field name="periodText"><default-field title="Period"><display text="${periodText || ec.l10n.localize('Total')}"/></default-field></field>
+                    <field name="currentAmount" align="right"><default-field title="Now"><display currency-unit-field="currencyUomId"/></default-field></field>
+                    <field name="amount" align="right"><default-field title="Asked for"><display currency-unit-field="currencyUomId"/></default-field></field>
+                </form-list>
+            </box-body></container-box>
+        </widgets></section>
 
         <!-- ===== the header fields: changed against the budget's revision; the period only on a draft ===== -->
         <!-- hemp: mr-marble:outline/Budgets#eqf95 -->

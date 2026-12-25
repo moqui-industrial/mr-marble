@@ -179,13 +179,12 @@ along with this software (see the LICENSE.md file). If not, see
                 </widgets></section>
 
                 <section name="CloneAcctgSettingsSection"><actions>
-                    <entity-find entity-name="mantle.ledger.config.PartyAcctgPreference" list="allPapList"/>
-                    <set field="papPartyList" from="[]"/>
-                    <iterate list="allPapList" entry="allPap">
-                        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="allPapParty">
-                            <field-map field-name="partyId" from="allPap.organizationPartyId"/></entity-find-one>
-                        <script>papPartyList.push(allPapParty)</script>
-                    </iterate>
+                    <!-- the chart templates and the organizations the user administers, which the setup takes -->
+                    <entity-find entity-name="mantle.party.PartyDetail" list="papPartyList" disable-authz="true">
+                        <econdition field-name="partyId" operator="in" from="ec.resource.script('component://mr-mantle/service/mantle/ledger/AccountingPolicy.js')
+                                .setupSources().concat(['_NA_'])"/>
+                        <order-by field-name="organizationName"/>
+                    </entity-find>
                 </actions><widgets>
                     <!-- hemp: mr-marble:outline/AccountingSettings#evv4a -->
                     <form-single name="CloneAcctgSettingsForm" transition="initPartyAccountingConfiguration">

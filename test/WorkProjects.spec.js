@@ -392,7 +392,8 @@ feature("Project Summary draws the bar of an hours budget, and none for an estim
             statusId: "WeInProgress",
             visibilityEnumId: "WevGeneral",
             ownerPartyId: ORG,
-            totalTimeAllowed: 10
+            totalTimeAllowed: 10,
+            totalClientCostAllowed: 5000
         })
         return asUser(WORK, () => {
             const out = ec.screen
@@ -407,6 +408,8 @@ feature("Project Summary draws the bar of an hours budget, and none for an estim
         errors == ""
         output.includes("Hrs Budget") && output.includes("Within the hours budget")
         !output.includes("Hrs Est") && !output.includes("Within the estimate")
+        // the Work group manages money (TIME_ENTRY_RATE)
+        output.includes("Within the cost budget") && output.includes("Provider Cost") && output.includes("Profit")
     }
 })
 
@@ -553,6 +556,14 @@ feature(
             const row = name => one(COMM, "communicationEventId", ids[name])
             // John, who administers notes: another's comment without replies, and none with them
             const admin = [screens.commentMay(row("work last"), []), screens.commentMay(row("work reply"), [row("john reply")])]
+            // of two related tasks, the page names the one the user sees (the other is the kept item above)
+            sys(() => {
+                make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_WP_REL", workEffortTypeEnumId: "WetTask",
+                    rootWorkEffortId: PROJECT, workEffortName: "Wp spec related item", statusId: "WeInPlanning"})
+                for (const toWorkEffortId of ["SPEC_WP_REL", "SPEC_WP_KEPT"])
+                    make("mantle.work.effort.WorkEffortAssoc", {workEffortAssocId: toWorkEffortId, workEffortId: TASK, toWorkEffortId,
+                        workEffortAssocTypeEnumId: "WeatRelatesTo", fromDate: new Date(Date.now() - DAY)})
+            })
             const page = asUser(WORK, () => {
                 const out = ec.screen
                     .makeTest()
@@ -578,6 +589,7 @@ feature(
             page.errors == ""
             // a reply without a subject shows none
             !page.text.includes(">null<")
+            page.text.includes("Wp spec related item") && !page.text.includes("Wp spec kept item")
             edits == ["work alone", "work reply", "work last"]
             deletes == ["work last"]
             converted.errors == ""
@@ -724,6 +736,16 @@ feature("the unbilled queue for a member who does not manage money: only the hou
         const asScreen = (userId, run) =>
             asUser(userId, () => ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Project.xml", run))
         const queues = () => ec.resource.script("component://mr-marble/template/work/WorkQueues.js")
+        // the project's hours, without its costs, its cost budget and its profit
+        const summary = asUser(MEMBER, () =>
+            String(
+                ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .renderMode("qvt")
+                    .render("apps/marble/Project/ProjectSummary", {workEffortId: "SPEC_WP_BUDGET", lastStandalone: "true"}, null).output || ""
+            )
+        )
         // the projects the To bill queue finds: the member's own time only, the manager's everyone's
         const toBill = money =>
             sys(() =>
@@ -745,10 +767,47 @@ feature("the unbilled queue for a member who does not manage money: only the hou
             const money = queues().managesMoney()
             return {money, row: queues().projectUnbilled(PROJECT, money), found: toBill(money)}
         })
-        return {member, manager}
+        // the entries the edit pages read by id, by task and as a person's running one: those find#TimeEntries shows
+        make("mantle.work.time.TimeEntry", {
+            timeEntryId: "SPEC_WP_TE_OPEN",
+            partyId: MEMBER,
+            workEffortId: TASK,
+            rateTypeEnumId: "RatpStandard",
+            fromDate: Date.now() - 3600000
+        })
+        const seenAs = userId =>
+            asUser(userId, () =>
+                sys(() => {
+                    const time = ec.resource.script("component://mr-marble/template/work/SeenTime.js")
+                    return {
+                        entry: time.entry("SPEC_WP_TE_PRJ2")?.timeEntryId ?? null,
+                        running: time.running(MEMBER)?.timeEntryId ?? null,
+                        task: time.ofTask(TASK).map(row => row.timeEntryId).sort()
+                    }
+                })
+            )
+        const seen = {member: seenAs(MEMBER), manager: seenAs(WORK), outsider: seenAs(OUTSIDER)}
+        const taskTime = asUser(WORK, () =>
+            String(
+                ec.screen
+                    .makeTest()
+                    .rootScreen(webroot)
+                    .renderMode("qvt")
+                    .render("apps/marble/Task/EditTimeEntries", {workEffortId: TASK, partyId: MEMBER, lastStandalone: "true"}, null).output || ""
+            )
+        )
+        sys(() => ec.entity.find("mantle.work.time.TimeEntry").condition("timeEntryId", "SPEC_WP_TE_OPEN").deleteAll())
+        return {member, manager, summary, seen, taskTime}
     },
-    then({member, manager}) {
+    then({member, manager, summary, seen, taskTime}) {
+        seen.member == {entry: null, running: "SPEC_WP_TE_OPEN", task: ["SPEC_WP_TE_MEMBER", "SPEC_WP_TE_OPEN"]}
+        seen.manager.entry == "SPEC_WP_TE_PRJ2" && seen.manager.running == "SPEC_WP_TE_OPEN"
+        seen.manager.task.includes("SPEC_WP_TE_MEMBER") && seen.manager.task.includes(RATED)
+        seen.outsider == {entry: null, running: null, task: []}
+        taskTime.includes("EditTimeEntryDialog") && taskTime.includes("Clock Out")
         member.money == false
+        summary.includes("Hrs Budget") && summary.includes("Worked")
+        !summary.includes("Cost Budget") && !summary.includes("Provider Cost") && !summary.includes("Profit") && !summary.includes("Avg Rate")
         member.row.hours == 2 && member.row.readyHours == 2
         manager.money == true
         manager.row.hours == 3 && manager.row.readyHours == 3

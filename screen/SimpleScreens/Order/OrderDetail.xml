@@ -71,10 +71,9 @@ along with this software (see the LICENSE.md file). If not, see
         (OrderScreens.generic; Mantle's update#OrderStatus and place#Order refuse a quote too) -->
     <transition name="requestOrder" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderRequested'})</script></actions>
         <default-response url="."/></transition>
-    <transition name="proposeOrder" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderProposed'})</script></actions>
+    <transition name="proposeOrder" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.propose#Order', {orderId:orderId, orderPartSeqId:orderPartSeqId})</script></actions>
         <default-response url="."/></transition>
-    <!-- TODO: consider using cancel#Order service with parameter to reject instead of cancel, but rejected should always happen before Approved so nothing should be shipped, unless the order goes backward through statuses... -->
-    <transition name="rejectOrder" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.update#OrderStatus', {orderId:orderId, orderPartSeqId:orderPartSeqId, statusId:'OrderRejected'})</script></actions>
+    <transition name="rejectOrder" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.reject#' + (orderPartSeqId ? 'OrderPart' : 'Order'), {orderId:orderId, orderPartSeqId:orderPartSeqId})</script></actions>
         <default-response url="."/></transition>
     <!-- Place, Approve, Clone and Release by the order's purpose and the hold's type (MR-Upgrade D10, §6.1, §6.2;
         template/order/OrderScreens.js): a direct sales order through Sales' verbs, a draft purchase order through
@@ -150,7 +149,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <field-map field-name="orderId"/><field-map field-name="emailMessageId"/></entity-find-one></if>
         <if condition="recordEmailMessage == null">
             <message error="true">Email message ${emailMessageId ?? ''} not found for this order</message><return/></if>
-        <service-call name="org.moqui.mail.EmailServices.send#EmailMessage" in-map="{emailMessageId:emailMessageId}"/>
+        <service-call name="mantle.party.MessageServices.resend#EmailMessage" in-map="{emailMessageId:emailMessageId}"/>
     </actions><default-response url="."/></transition>
 
     <transition name="recalcOrderPartItemAmounts" method="post"><actions><script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').generic('mantle.order.OrderServices.recalc#OrderPartItemAmounts', context)</script></actions>
@@ -403,6 +402,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="approvedOrder" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approvedOrder(orderId, orderBand.quote ? [] : orderPartList)"/>
         <set field="orderEditable" from="orderEditable &amp;&amp; !approvedOrder.text"/>
         <script>for (const info of orderPartInfoList) if (approvedOrder.byPart[info.orderPart.orderPartSeqId]?.terms) info.partEditable = false</script>
+        <script>for (const info of orderPartInfoList) info.mayAssign = ec.resource.script('component://mr-marble/template/order/OrderScreens.js').mayAssign(info.orderPart)</script>
         <set field="releasableHoldList" from="mayAct &amp;&amp; !recurrence.row ? openHoldList.filter(hold => hold.canRelease) : []"/>
         <!-- round 2 tier B (plan/impl-r2-tierb.md): a quote's state and the verbs Mantle allows the user now (get#QuoteIssues);
             why an order or a quote waits, each approval rule with its approver and state (OrderScreens.approvalOf); the order's
@@ -1065,6 +1065,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <drop-down><entity-options key="${roleTypeId}" text="${description}">
                                     <entity-find entity-name="mantle.party.RoleGroupMemberAndType" cache="true">
                                         <econdition field-name="roleGroupEnumId" value="RgpOrder"/>
+                                        <econdition field-name="roleTypeId" operator="not-in" from="approvedOrder.roles" ignore="orderPartInfo.mayAssign"/>
                                         <order-by field-name="description"/></entity-find>
                                 </entity-options></drop-down>
                             </default-field></field>
@@ -1185,7 +1186,7 @@ along with this software (see the LICENSE.md file). If not, see
                                 <link url="editParty" text="PartyNameTemplate" link-type="anchor" parameter-map="{partyId:partyId}"/></default-field></field>
                             <field name="remove"><default-field title="">
                                 <link url="deleteOrderPartParty" text="Remove" link-type="hidden-form-link"
-                                        condition="!approvedOrder.byPart[orderPartSeqId]?.terms || approvedOrder.roles.includes(roleTypeId)"
+                                        condition="approvedOrder.roles.includes(roleTypeId) ? orderPartInfo.mayAssign : !approvedOrder.byPart[orderPartSeqId]?.terms"
                                         parameter-map="{orderId:orderId, orderPartSeqId:orderPartSeqId, partyId:partyId, roleTypeId:roleTypeId}"/>
                             </default-field></field>
                         </form-list>
