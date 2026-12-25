@@ -425,6 +425,8 @@ feature("a shipment's packages offer the printers of the user's organizations an
             shipmentRouteSegmentSeqId: "01",
             labelUrl: "https://labels.example.com/1.pdf"
         })
+        // a package with no route row that the user sees
+        make("mantle.shipment.ShipmentPackage", {shipmentId: SHIP, shipmentPackageSeqId: "02"})
         // their default is a printer that is the other organization's now
         make("moqui.security.UserPreference", {
             userId: STOCK,
@@ -445,6 +447,10 @@ feature("a shipment's packages offer the printers of the user's organizations an
         packages.errors == ""
         packages.output.includes("Printer SPEC_STA_PRT_OWN") && packages.output.includes("Printer SPEC_STA_PRT_SHARED")
         !packages.output.includes("SPEC_STA_PRT_OTHER")
+        // the second package is shown without its route row's values, which its form does not offer to change either
+        !packages.output.includes("Error rendering")
+        packages.output.includes("Package 01") && packages.output.includes("Package 02")
+        packages.output.split('name="returnTrackingCode"').length == 2
         byDefault.includes("choose another printer")
         named.includes("choose another printer")
     }
