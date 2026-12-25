@@ -35,17 +35,10 @@ along with this software (see the LICENSE.md file). If not, see
 
     <actions>
         <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="workEffort"/>
-        <entity-find entity-name="mantle.work.time.TimeEntry" list="timeEntryList">
-            <econdition field-name="workEffortId"/>
-            <order-by field-name="fromDate"/><order-by field-name="lastUpdatedStamp"/>
-        </entity-find>
-
-        <entity-find entity-name="mantle.work.time.TimeEntry" list="openTimeEntryList">
-            <econdition field-name="partyId" from="partyId || ec.user.userAccount?.partyId"/>
-            <econdition field-name="thruDate" operator="is-null"/>
-            <order-by field-name="-fromDate"/>
-        </entity-find>
-        <set field="openTimeEntry" from="openTimeEntryList?.length ? openTimeEntryList[0] : null"/>
+        <!-- the task's time and the person's running entry, as the user may see them (template/work/SeenTime.js) -->
+        <set field="seenTime" from="ec.resource.script('component://mr-marble/template/work/SeenTime.js')"/>
+        <set field="timeEntryList" from="seenTime.ofTask(workEffortId)"/>
+        <set field="openTimeEntry" from="seenTime.running(partyId || ec.user.userAccount?.partyId)"/>
 
         <service-call name="mantle.humanres.PositionServices.get#PartyEmployersAndPositionClasses"
                 in-map="{partyId:partyId || ec.user.userAccount?.partyId}" out-map="context"/>

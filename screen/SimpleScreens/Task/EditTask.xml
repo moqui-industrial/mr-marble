@@ -20,7 +20,13 @@ along with this software (see the LICENSE.md file). If not, see
     <parameter name="workEffortId" required="true"/>
 
     <transition name="updateTask" method="post">
-        <service-call name="mantle.work.TaskServices.update#Task" in-map="context"/>
+        <actions>
+            <!-- the form shows and posts the day of the due date alone: the day that it has keeps its time -->
+            <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="storedTask"/>
+            <if condition="storedTask?.estimatedCompletionDate &amp;&amp; ec.l10n.format(storedTask.estimatedCompletionDate, 'yyyy-MM-dd') == estimatedCompletionDate">
+                <set field="estimatedCompletionDate" from="storedTask.estimatedCompletionDate"/></if>
+            <service-call name="mantle.work.TaskServices.update#Task" in-map="context"/>
+        </actions>
         <default-response url="."/>
     </transition>
     <transition name="projectSummary" method="get"><default-response url="../../Project/ProjectSummary"/></transition>

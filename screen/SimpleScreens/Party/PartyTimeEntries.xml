@@ -90,13 +90,9 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
     <widgets>
         <section name="ClockInOutSection"><actions>
+            <!-- the person's running entry when the user may see it (template/work/SeenTime.js) -->
             <if condition="openTimeEntry == null">
-                <entity-find entity-name="mantle.work.time.TimeEntry" list="openTimeEntryList">
-                    <econdition field-name="partyId" from="partyId || ec.user.userAccount?.partyId"/>
-                    <econdition field-name="thruDate" operator="is-null"/>
-                    <order-by field-name="-fromDate"/>
-                </entity-find>
-                <set field="openTimeEntry" from="openTimeEntryList?.length ? openTimeEntryList[0] : null"/>
+                <set field="openTimeEntry" from="ec.resource.script('component://mr-marble/template/work/SeenTime.js').running(partyId || ec.user.userAccount?.partyId)"/>
             </if>
         </actions><widgets>
             <section name="ClockInOutInnerSection" condition="openTimeEntry != null"><widgets>
