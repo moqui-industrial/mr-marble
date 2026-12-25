@@ -57,14 +57,13 @@ along with this software (see the LICENSE.md file). If not, see
                 if (productClassEnumId) termSb += ' AND productClassEnumId:' + productClassEnumId
                 if (assetTypeEnumId) termSb += ' AND assetTypeEnumId:' + assetTypeEnumId
                 if (assetClassEnumId) termSb += ' AND assetClassEnumId:' + assetClassEnumId
-                // the organizations a product find is held to (SearchScope.js) and shared products (_NA_), as a trusted filter,
+                // the organizations a product find is held to and the products all share (SearchScope.js), as a trusted filter,
                 // not query text a term could close and widen (SEC-DAT-81)
-                const orgIds = ec.resource.script('component://mr-mantle/service/mantle/search/SearchScope.js')
-                        .findOrganizations('mantle.product.Product')
-                searchFilter = orgIds ? {field: {name: 'ownerPartyId', op: 'in', values: orgIds.concat(['_NA_'])}} : null
+                const searchScope = ec.resource.script('component://mr-mantle/service/mantle/search/SearchScope.js')
+                const orgIds = searchScope.findOrganizations('mantle.product.Product')
+                searchFilter = orgIds ? {bool: {any: searchScope.scopeClauses('MantleProduct', searchScope.scopeOf('MantleProduct'), orgIds, null)}} : null
                 // the words find no product by a price the user is not shown (SearchScope.js amountScope)
-                productSearch = ec.resource.script('component://mr-mantle/service/mantle/search/SearchScope.js').amountScope()
-                        .heldSearch({queryString: termSb, orderByFields})
+                productSearch = searchScope.amountScope().heldSearch({queryString: termSb, orderByFields})
             ]]></script>
             <!-- the product documents, never an index or a document type a request names (SEC-DAT-81) -->
             <!--

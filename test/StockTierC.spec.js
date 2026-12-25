@@ -696,6 +696,9 @@ feature("a subcontract dispatch's line moves straight to the other facility, wit
         page.errors == "" &&
             page.output.includes("MoveTransferLine_") &&
             page.output.includes("Send") &&
+            // the lines of Shipment Items, which the page includes, with what was issued and received for each
+            page.output.includes("ItemAssetIssuanceList") &&
+            page.output.includes("ItemAssetReceiptList") &&
             !page.output.includes("Error rendering")
         moved.errors == ""
         moved.messages.includes("Moved 2 of " + RM + " to SPEC_ST3_FAC2 PICK1; the dispatch is delivered")

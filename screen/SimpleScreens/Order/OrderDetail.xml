@@ -964,6 +964,8 @@ along with this software (see the LICENSE.md file). If not, see
                     <section-iterate name="ShipmentLinks" list="Array.from(orderPartInfo.partShipmentIdSet || []).reverse()" entry="shipmentId"><widgets>
                         <link url="shipmentDetail" text="${ec.l10n.localize('Shipment')} ${shipmentId}" link-type="anchor-button"/>
                     </widgets></section-iterate>
+                    <label text="Some of this part is on shipments of another organization; the quantities count them." type="span"
+                            condition="orderPartInfo.partOtherShipments"/>
 
                     <!-- a quote's part is the quote's: edited by Edit (update#Quote), its parties set by Mantle, closed by Withdraw -->
                     <!-- a base of Sales' recurrence is only its schedule: no part edits, parties, close or complete -->
@@ -1513,7 +1515,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <service-call name="mantle.order.OrderServices.get#OrderItemTotal"
                             in-map="{orderItem:orderItem, getChildrenTotals:true, currencyUomId:orderHeader?.currencyUomId}" out-map="orderItemTotalOut"/>
 
-                    <set field="product" from="orderItem.product"/>
+                    <set field="product" from="orderItem.productId ? ec.resource.script('component://mr-mantle/service/mantle/product/ProductReads.js').shown(orderItem.productId) : null"/>
                     <set field="isProductItemType" from="productItemTypes.includes(orderItem.itemTypeEnumId)"/>
                     <set field="isShippable" from="isProductItemType &amp;&amp; product != null ? ['PtAsset', 'PtDigitalAsset', 'PtAssetUse', 'PtPickAssembly'].includes(product.productTypeEnumId) : false"/>
                     <set field="reservedQuantity" from="null"/>

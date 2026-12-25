@@ -1,7 +1,7 @@
 // A sister company's shipment on Marble's pages (Shipment Items, Pack Items; Mantle's test/shipment/SisterWarehouse has the
-// services): a Stock user of the organization whose facility it leaves packs a part of its line from the sister's stock, and both
-// pages keep the line, with what was issued and its Unpack. Artifact authorization is on for the user's requests; each page
-// renders once, in qvt.
+// services): a Stock user of the organization whose facility it leaves packs a part of its line, a product of the sister's, from
+// the sister's stock, and both pages keep the line, with its product's name, what was issued and its Unpack. Artifact
+// authorization is on for the user's requests; each page renders once, in qvt.
 // Run: ./moq test mr-marble --spec SisterShipment
 const webroot = "component://webroot/screen/webroot.xml"
 const ORG = "SPEC_SS_ORG",
@@ -70,6 +70,7 @@ spec({
             make("mantle.product.Product", {
                 productId: PRODUCT,
                 productName: PRODUCT_NAME,
+                ownerPartyId: SISTER,
                 productTypeEnumId: "PtAsset",
                 assetTypeEnumId: "AstTpInventory",
                 amountUomId: "OTH_ea"

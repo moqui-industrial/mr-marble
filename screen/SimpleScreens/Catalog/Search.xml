@@ -61,12 +61,12 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="productCategoryId"><set field="queryString" from="(queryString ? queryString + ' AND ' : '' ) + 'categories.productCategoryId:' + productCategoryId"/></if>
 
         <if condition="orderByField"><set field="orderByFields" from="[orderByField]"/></if>
-        <!-- the organizations a product find is held to (SearchScope.js) and shared products (_NA_), as a trusted filter, never
+        <!-- the organizations a product find is held to and the products all share (SearchScope.js), as a trusted filter, never
             query text: an empty group ownerPartyId:() matched every document (SEC-DAT-85) -->
         <script><![CDATA[
             const searchScope = ec.resource.script('component://mr-mantle/service/mantle/search/SearchScope.js')
             const orgIds = searchScope.findOrganizations('mantle.product.Product')
-            searchFilter = orgIds ? {field: {name: 'ownerPartyId', op: 'in', values: orgIds.concat(['_NA_'])}} : null
+            searchFilter = orgIds ? {bool: {any: searchScope.scopeClauses('MantleProduct', searchScope.scopeOf('MantleProduct'), orgIds, null)}} : null
             // no product is found or sorted by a price the user is not shown
             productSearch = searchScope.amountScope().heldSearch({queryString, orderByFields})
         ]]></script>

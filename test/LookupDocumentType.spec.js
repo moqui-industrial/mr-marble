@@ -83,6 +83,11 @@ spec({
                 ownerPartyId
             })
         }
+        make("mantle.product.Product", {
+            productId: "SPEC_LDT_PRD_NONE",
+            productName: "Zlookscope NONE",
+            productTypeEnumId: "PtAsset"
+        })
         // a task and a request, for their lookups
         make("mantle.work.effort.WorkEffort", {
             workEffortId: "SPEC_LDT_TASK",
@@ -147,7 +152,7 @@ feature("a Marble user's lookups find their organization's and shared records, n
         }
     },
     then({products, parties, exact, foreign}) {
-        products == "SPEC_LDT_PRD_OWN,SPEC_LDT_PRD_SHARED"
+        products == "SPEC_LDT_PRD_NONE,SPEC_LDT_PRD_OWN,SPEC_LDT_PRD_SHARED"
         parties == "SPEC_LDT_PTY_OWN,SPEC_LDT_PTY_SHARED"
         exact.split(",").filter(productId => productId == "SPEC_LDT_PRD_OWN").length == 1
         !foreign.includes("SPEC_LDT_PRD_FOREIGN")

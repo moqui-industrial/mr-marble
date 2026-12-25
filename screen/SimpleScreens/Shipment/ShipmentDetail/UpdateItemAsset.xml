@@ -56,18 +56,27 @@ along with this software (see the LICENSE.md file). If not, see
             </if>
         </if>
 
-        <entity-find entity-name="mantle.product.receipt.AssetReceipt" list="assetReceiptList">
-            <econdition field-name="assetId"/><econdition field-name="shipmentId"/>
+        <!-- of the found asset, one the user may correct: stock of another company of ours by who received it -->
+        <entity-find entity-name="mantle.product.receipt.AssetReceipt" list="assetReceiptList" disable-authz="true">
+            <econdition field-name="assetId" from="asset?.assetId || '_NA_'"/><econdition field-name="shipmentId"/>
             <order-by field-name="assetReceiptId"/>
         </entity-find>
-        <set field="originalAssetReceipt" from="assetReceiptList?.[0]"/>
+        <script>
+            const receipt = assetReceiptList[0]
+            const {correctableReceipts, pageScope, receivedForOther} = ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js')
+            const row = receipt &amp;&amp; {assetReceiptId:receipt.assetReceiptId, receivedByUserId:receipt.receivedByUserId,
+                ownerPartyId:asset.ownerPartyId, facilityId:asset.facilityId}
+            originalAssetReceipt = row &amp;&amp; correctableReceipts([row], pageScope())[receipt.assetReceiptId] ? receipt : null
+            // of another company's stock only what was counted is corrected
+            forOther = !!asset &amp;&amp; receivedForOther(asset)
+        </script>
         <script>if (originalAssetReceipt) Object.assign(context, originalAssetReceipt)</script>
         <set field="rejectionReasonEnumId" from="originalAssetReceipt?.rejectionReasonEnumId"/>
         <!-- Receive (statusId AstAvailable) gives incoming stock its received date, by which it arrives; the date and accepted
             quantity of posted stock are a posted-ledger correction -->
         <set field="canCorrect" from="ec.user.hasPermission('ACCOUNTING_POSTED_EDIT') ||
                 !ec.resource.script('component://mr-mantle/service/mantle/product/StockScope.js').assetPosted(assetId)"/>
-        <set field="canSetDate" from="asset?.statusId == 'AstIncoming' ? passedStatusId == 'AstAvailable' : canCorrect"/>
+        <set field="canSetDate" from="asset?.statusId == 'AstIncoming' ? passedStatusId == 'AstAvailable' : canCorrect &amp;&amp; !forOther"/>
         <if condition="canSetDate &amp;&amp; !receivedDate"><set field="receivedDate" from="ec.user.nowTimestamp"/></if>
     </actions>
     <widgets>
@@ -97,15 +106,18 @@ along with this software (see the LICENSE.md file). If not, see
             </default-field></field>
             <field name="lotNumber"><default-field tooltip="For new lot enter Lot Number, for existing select above">
                 <text-line size="20"/></default-field></field>
-            <field name="manufacturedDate"><default-field title="Manufactured"><date-time type="date"/></default-field></field>
+            <field name="manufacturedDate">
+                <conditional-field condition="!forOther" title="Manufactured"><date-time type="date"/></conditional-field>
+                <default-field title="Manufactured"><display format="yyyy-MM-dd" also-hidden="false"/></default-field></field>
             <field name="expectedEndOfLife"><default-field title="Expiration"><display format="yyyy-MM-dd" also-hidden="false"/></default-field></field>
 
             <field name="ownerPartyId"><default-field title="Owner">
                 <display-entity entity-name="mantle.party.PartyDetail" key-field-name="partyId" text="PartyNameTemplate" also-hidden="false"/></default-field></field>
-            <field name="assetPoolId"><default-field title="Pool"><drop-down allow-empty="true">
+            <field name="assetPoolId"><conditional-field condition="!forOther" title="Pool"><drop-down allow-empty="true">
                 <dynamic-options transition="getAssetPoolList" server-search="true" min-length="0"
                         parameter-map="{ownerPartyId:asset?.ownerPartyId}"/>
-            </drop-down></default-field></field>
+            </drop-down></conditional-field>
+                <default-field title="Pool"><display also-hidden="false"/></default-field></field>
             <!-- for who reads product costs -->
             <field name="acquireCost"><conditional-field condition="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').productCosts()">
                 <display format="#,##0.00" also-hidden="false"/></conditional-field></field>
