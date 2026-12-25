@@ -6,6 +6,7 @@
 // and sets the part's ship-to through Mantle's store#OrderPartAddress (a Buy user is refused a sales order's, and nothing is
 // stored), and Shipment Detail's to its own, which sets the shipment's through store#ShipmentAddress. The rules (the order's edit permission, the part editable, the shipment unshipped, the
 // organizations) are Mantle's and tested there (mr-mantle test/party/OrderShipmentAddresses).
+// The shipment's packages offer the printers of the user's organizations and the shared ones, and its labels print on no other.
 // Run: ./moq test mr-marble --spec ShipToAddresses
 const webroot = "component://webroot/screen/webroot.xml"
 const ORG = "SPEC_STA_ORG",
@@ -397,5 +398,54 @@ feature("the rates of the method drop-downs keep no address a carrier corrects",
         shipmentRates.length == 1 && shipmentRates[0].label.endsWith(" 7")
         afterReads.join() == "8 Asked Street,8 Asked Street"
         afterServices.join() == "9 Corrected Street,9 Corrected Street"
+    }
+})
+
+feature("a shipment's packages offer the printers of the user's organizations and the shared ones, and labels print on no other", {
+    given() {
+        const other = "SPEC_STA_ORG2"
+        make("mantle.party.Party", {partyId: other, partyTypeEnumId: "PtyOrganization"})
+        make("mantle.party.PartyRole", {partyId: other, roleTypeId: "OrgInternal"})
+        for (const [networkPrinterId, ownerPartyId] of [
+            ["SPEC_STA_PRT_OWN", ORG],
+            ["SPEC_STA_PRT_SHARED", null],
+            ["SPEC_STA_PRT_OTHER", other]
+        ])
+            make("moqui.basic.print.NetworkPrinter", {
+                networkPrinterId,
+                ownerPartyId,
+                description: "Printer " + networkPrinterId,
+                serverHost: "127.0.0.1",
+                serverPort: 1
+            })
+        make("mantle.shipment.ShipmentPackage", {shipmentId: SHIP, shipmentPackageSeqId: "01"})
+        make("mantle.shipment.ShipmentPackageRouteSeg", {
+            shipmentId: SHIP,
+            shipmentPackageSeqId: "01",
+            shipmentRouteSegmentSeqId: "01",
+            labelUrl: "https://labels.example.com/1.pdf"
+        })
+        // their default is a printer that is the other organization's now
+        make("moqui.security.UserPreference", {
+            userId: STOCK,
+            preferenceKey: "Shipment.networkPrinterId.default",
+            preferenceValue: "SPEC_STA_PRT_OTHER"
+        })
+    },
+    when() {
+        const print = (path, parameters) =>
+            post(path + "/printShipmentLabels", Object.assign({shipmentId: SHIP, makeDefaultPrinter: "true"}, parameters))
+        return asUser(STOCK, () => ({
+            packages: render("Shipment/ShipmentPackages", {shipmentId: SHIP}, "qvt"),
+            byDefault: print("Shipment/ShipmentPackages", {}),
+            named: print("Shipping/PackShipment/PackSummary", {networkPrinterId: "SPEC_STA_PRT_OTHER"})
+        }))
+    },
+    then({packages, byDefault, named}) {
+        packages.errors == ""
+        packages.output.includes("Printer SPEC_STA_PRT_OWN") && packages.output.includes("Printer SPEC_STA_PRT_SHARED")
+        !packages.output.includes("SPEC_STA_PRT_OTHER")
+        byDefault.includes("choose another printer")
+        named.includes("choose another printer")
     }
 })
