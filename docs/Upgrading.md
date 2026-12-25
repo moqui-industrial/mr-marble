@@ -351,3 +351,9 @@ the deletion was refused.
 Marble's organization filter finds a public site by its owner organization, by the rule of Mantle's set, which it includes
 (mr-mantle `docs/Upgrading.md`, A public site belongs to an organization, with the file to load,
 `data/15-seed-initial/OrganizationFilters.xml`). Marble has no rows of its own for it.
+
+## Another person approves a raise of a budget (December 2026)
+
+Nothing to load in Marble. Edit Budget's Revise answers that a revision which raises the approved total waits; another approver
+decides it on the same page. A payment is posted once it is delivered or confirmed (mr-mantle `docs/Upgrading.md`, What waits for
+another person now).
