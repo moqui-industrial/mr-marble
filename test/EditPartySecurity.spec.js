@@ -314,9 +314,20 @@ feature("Edit Party's account and group changes: an organization's administrator
             const after = account(userId)
             return [errors.join(""), disabled, after.disabled, after.username, !!given && !given.thruDate, !!member()?.thruDate].join(",")
         }
-        return {own: change(operator.toLowerCase(), own), buyer: change(operator.toLowerCase(), buyer), both: change("john.doe", both)}
+        // a reset password is mailed for a person who works at the organization now, not for one who starts there later
+        const starts = (userId, toPartyId) =>
+            make("mantle.party.PartyRelationship", {relationshipTypeEnumId: "PrtAgent", fromPartyId: userId, toPartyId,
+                toRoleTypeId: "OrgInternal", fromDate: Date.now() + 3 * 86400000})
+        const leaves = person("SPEC_EPS_LEAVES", ["ORG_ZIZI_RETAIL"], "PrtAgent")
+        starts(leaves, "ORG_ZIZI_SERVICES")
+        const comes = person("SPEC_EPS_COMES", ["ORG_ZIZI_SERVICES"], "PrtAgent")
+        starts(comes, "ORG_ZIZI_RETAIL")
+        const resets = [leaves, comes].map(userId =>
+            postAuthorized(operator.toLowerCase(), "resetPassword", {partyId: userId, userId}).errors.includes("IDENTITY_GLOBAL"))
+        return {own: change(operator.toLowerCase(), own), buyer: change(operator.toLowerCase(), buyer), both: change("john.doe", both), resets}
     },
-    then({own, buyer, both}) {
+    then({own, buyer, both, resets}) {
+        resets.join() == "false,true"
         own == ",Y,N,spec_eps_own.new,true,true"
         buyer == ",Y,N,spec_eps_buyer.new,true,true"
         both == ",Y,N,spec_eps_both.new,true,true"
