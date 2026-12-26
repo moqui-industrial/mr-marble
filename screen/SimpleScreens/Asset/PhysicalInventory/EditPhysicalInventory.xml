@@ -12,6 +12,11 @@ You should have received a copy of the CC0 Public Domain Dedication
 along with this software (see the LICENSE.md file). If not, see
 <http://creativecommons.org/publicdomain/zero/1.0/>.
 -->
+<!-- A physical inventory: its date and comments, and what it changed on each asset. A submitted count shows its lines instead
+    (template/product/CountPosting.js, Mantle's get#Count): what the records said, what was counted, what moved since and the
+    variance, for whoever reviews it (Review, again after stock moved) and posts it (Post: the variances approved, at the
+    version of the review shown, each stock bucket on its own and one not posted named). Lines whose stock moved stay in
+    conflict: they are counted again or resolved where counts are entered, and until then the count stays open. -->
 <!-- hemp: mr-marble:outline/CountStock -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" default-menu-title="Edit Physical Inventory">
@@ -33,15 +38,59 @@ along with this software (see the LICENSE.md file). If not, see
                     physicalInventoryDate:physicalInventoryDate || physicalInventory.physicalInventoryDate, comments:comments}"/>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/CountStock#ehv3p -->
+    <transition name="reviewCount" method="post">
+        <actions><script>ec.resource.script('component://mr-marble/template/product/CountPosting.js').review(context)</script></actions>
+        <default-response url="."/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/CountStock#ehv3p -->
+    <transition name="postCount" method="post">
+        <parameter name="operationKey"/><parameter name="reviewVersion"/><parameter name="effectiveDate"/>
+        <actions><script>ec.resource.script('component://mr-marble/template/product/CountPosting.js').post(context)</script></actions>
+        <default-response url="."/><error-response url="."/></transition>
 
     <actions>
         <entity-find-one entity-name="mantle.product.asset.PhysicalInventory" value-field="physicalInventory"/>
         <entity-find-count entity-name="mantle.product.asset.AssetDetail" count-field="stockChangeCount">
             <econdition field-name="physicalInventoryId"/></entity-find-count>
         <set field="canChangeDate" from="!stockChangeCount || ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
+        <!-- a submitted count's lines, its review and what it may post, or null -->
+        <set field="counted" from="ec.resource.script('component://mr-marble/template/product/CountPosting.js').reviewOf(physicalInventory,
+                {pageIndex:pageIndex, pageSize:pageSize, pageNoLimit:pageNoLimit})"/>
+        <set field="countPost" from="counted ? {physicalInventoryId:physicalInventoryId, operationKey:counted.operationKey,
+                reviewVersion:counted.count.reviewVersion} : null"/>
     </actions>
     <widgets>
         <context record-entity="mantle.product.asset.PhysicalInventory" record-id="${physicalInventoryId}" title="Physical inventory ${physicalInventoryId}"/>
+        <section name="CountActions" condition="counted"><widgets>
+            <container style="row items-center q-gutter-xs m-record-actions">
+                <container-dialog id="PostCountDialog" button-text="Post" shortcut="P" width="560" title="Post count ${physicalInventoryId}"
+                        condition="counted.reviewed &amp;&amp; counted.approved" disable-condition="!ec.user.hasPermission('STOCK_ADJUST')"
+                        disable-message="A count is posted by who may adjust stock">
+                    <label text="${counted.approved} approved lines correct the stock, each once." type="p"/>
+                    <label text="${counted.conflicts} lines whose stock moved are not posted: the count stays open until they are counted again or resolved."
+                            type="p" style="text-warning" condition="counted.conflicts"/>
+                    <!-- hemp: mr-marble:outline/CountStock#ehv3p -->
+                    <form-single name="PostCount" transition="postCount" map="countPost">
+                        <field name="physicalInventoryId"><default-field><hidden/></default-field></field>
+                        <field name="operationKey"><default-field><hidden/></default-field></field>
+                        <field name="reviewVersion"><default-field><hidden/></default-field></field>
+                        <field name="effectiveDate">
+                            <!-- lines posted before fixed the count's date: the rest post on it -->
+                            <conditional-field condition="counted.posted" title="Date">
+                                <display text="${ec.l10n.format(physicalInventory.physicalInventoryDate, 'yyyy-MM-dd HH:mm')}" also-hidden="false"/></conditional-field>
+                            <default-field title="Date" tooltip="Empty posts now; an earlier date must be in an open period">
+                                <date-time type="date-time"/></default-field>
+                        </field>
+                        <field name="submitButton"><default-field title="Post">
+                            <submit confirmation="Post ${counted.approved} approved lines of count ${physicalInventoryId}?"/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <link url="reviewCount" text="${counted.reviewed ? 'Review again' : 'Review'}" link-type="hidden-form" shortcut="A"
+                        parameter-map="{physicalInventoryId:physicalInventoryId}" btn-type="${counted.reviewed ? 'default' : 'primary'}"
+                        disable-condition="!ec.user.hasPermission('STOCK_COUNT_REVIEW')"
+                        disable-message="A count is reviewed by who may review counts"/>
+            </container>
+        </widgets></section>
         <container-row><row-col md="6">
             <!-- hemp: mr-marble:outline/CountStock#eg1pw -->
             <form-single name="UpdateMasterEntityValue" transition="updatePhysicalInventoryDate" map="physicalInventory">
@@ -57,6 +106,14 @@ along with this software (see the LICENSE.md file). If not, see
                 <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
             </form-single>
         </row-col><row-col md="6">
+            <section name="CountStateSection" condition="counted"><widgets>
+                <container-box id="CountState"><box-header title="Count"/><box-body>
+                    <label text="Submitted ${counted.count.submittedDateText}" type="p" condition="counted.count.submittedDateText"/>
+                    <label text="${counted.reviewed ? ec.l10n.localize('Reviewed') + ' ' + counted.count.reviewedDateText : ec.l10n.localize('Not reviewed yet: Review compares each line with the stock as it is now.')}" type="p"/>
+                    <label text="${counted.approved} to post · ${counted.conflicts} in conflict · ${counted.posted} posted" type="strong" condition="counted.reviewed"/>
+                </box-body></container-box>
+            </widgets></section>
+            <section name="CountAdjustmentsSection" condition="!counted"><widgets>
             <container-box id="CountAdjustments"><box-header title="Asset Adjustments"/><box-body-nopad>
                 <!-- hemp: mr-marble:outline/CountStock#eg1pw -->
                 <form-list name="AssetDetailList" list="assetList" skip-form="true">
@@ -75,6 +132,42 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="quantityOnHandDiff"><default-field title="QOH Diff"><display/></default-field></field>
                 </form-list>
             </box-body-nopad></container-box>
+            </widgets></section>
         </row-col></container-row>
+        <!-- a submitted count's lines, paged by Mantle -->
+        <section name="CountLinesSection" condition="counted">
+            <actions>
+                <set field="countLines" from="counted.lines"/>
+                <set field="countLinesCount" from="counted.page.count"/>
+                <set field="countLinesPageIndex" from="counted.page.index"/>
+                <set field="countLinesPageSize" from="counted.page.size"/>
+                <set field="countLinesPageMaxIndex" from="counted.page.maxIndex"/>
+                <set field="countLinesPageRangeLow" from="counted.page.low"/>
+                <set field="countLinesPageRangeHigh" from="counted.page.high"/>
+            </actions>
+            <widgets>
+                <!-- hemp: mr-marble:outline/CountStock#ehv3p -->
+                <form-list name="CountLines" list="countLines" skip-form="true">
+                    <field name="locationSeqId"><default-field title="Location"><display/></default-field></field>
+                    <field name="productId"><default-field title="Product">
+                        <link url="editProduct" text="${productName}" link-type="anchor" parameter-map="{productId:productId}"/></default-field></field>
+                    <field name="assetId"><default-field title="Asset">
+                        <link url="editAsset" text="${assetId}" link-type="anchor" parameter-map="{assetId:assetId}" condition="assetId"/>
+                        <label text="${stockText}" type="span" condition="stockText"/></default-field></field>
+                    <field name="snapshotQuantity" align="right" hide="!counted.expectedShown"><default-field title="In the records"><display/></default-field></field>
+                    <field name="quantityOnHand" align="right"><default-field title="Counted"><display/></default-field></field>
+                    <field name="interveningQuantity" align="right" hide="!counted.expectedShown"><default-field title="Moved since"><display/></default-field></field>
+                    <field name="approvedDelta" align="right" hide="!counted.expectedShown"><default-field title="Variance"><display/></default-field></field>
+                    <field name="valueAmount" align="right" hide="!counted.financialShown"><default-field title="Value"><display currency-unit-field="costUomId"/></default-field></field>
+                    <field name="varianceReasonText"><default-field title="Reason"><display/></default-field></field>
+                    <field name="statusText"><default-field title="Status"><display/></default-field></field>
+                    <field name="resultText"><default-field title="Result"><display/></default-field></field>
+                    <columns type="mobile">
+                        <column><field-ref name="productId"/><field-ref name="locationSeqId"/><field-ref name="assetId"/></column>
+                        <column><field-ref name="quantityOnHand"/><field-ref name="approvedDelta"/><field-ref name="statusText"/><field-ref name="resultText"/></column>
+                    </columns>
+                </form-list>
+            </widgets>
+        </section>
     </widgets>
 </screen>

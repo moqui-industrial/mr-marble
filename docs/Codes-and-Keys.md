@@ -84,7 +84,7 @@ One letter is one action, the same on every record that has it. These letters me
 | `i` | Invoice from it | Invoice (order), Draft bill (receipt), Bill project |
 | `d` | Ship | Shipment (order), Ship (shipment), Ship transfer (transfer) |
 | `w` | Receive | Receive (order), Receive all (receipt), Open receipt (Receive Purchase) |
-| `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview), Commit (a bank statement import), Acknowledge import (BOM), Make (a previewed batch of promotion codes) |
+| `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview), Commit (a bank statement import), Acknowledge import (BOM), Make (a previewed batch of promotion codes), Review (a submitted count) |
 | `R` | Reverse | Reverse (transaction), Refund (payment), Credit memo (invoice) |
 | `E` | Edit | Edit (quote, asset, facility, BOM, run, task, shipment header, agreement, wiki page), Schedule (recurring order), Correct description (posted transaction) |
 | `L` | Add line | Add line (invoice, transaction, budget), Add item (agreement) |
@@ -110,7 +110,7 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `K` | Confirm (payment cleared), Acknowledgement (purchase order, the supplier's) | Refresh tracking (shipment) | | |
 | `M` | Resend confirmation (order) | Short pick (shipment) | | Move to project (task), Move or rename (wiki page) |
 | `O` | Decide exception (return) | Backflush (production order) | | |
-| `P` | Place (order), Propose (quote), Post (transaction), Make now (recurring order: the due order, where Place never shows) | New run (BOM) | | Convert to project (request) |
+| `P` | Place (order), Propose (quote), Post (transaction), Make now (recurring order: the due order, where Place never shows) | New run (BOM), Post (a reviewed count) | | Convert to project (request) |
 | `Q` | Revise (budget) | Make BOM (legacy run) | | To request (task) |
 | `T` | Terms (supplier), Credit limit (customer), Add term (agreement) | TX entries (asset) | Tree (category) | Make task (request) |
 | `V` | Void (payment) | Validate (BOM), Preview Picklists | | Restore version (wiki page) |

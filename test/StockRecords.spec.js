@@ -14,6 +14,8 @@
 // - a pick line's row picks its own line with no scan (the scan row asks for one);
 // - Shipment Packages draws a package's details as a display form (label and value on a line), with who received a package
 //   whose delivery was recorded by hand, rendered once in tui;
+// - Edit Physical Inventory reviews and posts a submitted count (template/product/CountPosting.js): at the version of the review it
+//   showed, once, by who may adjust stock, the stock not posted named, rendered once in qvt;
 // - Shipment Detail ships issued supplier returns and advances their return and item together;
 // - an asset pool and its store are written through Mantle's pool services, a store already in the pool refused by name.
 // The rules are Mantle's (mr-mantle test/shipment/StockStatus, test/work/ProductionOrders, the BOM and load specs).
@@ -134,12 +136,12 @@ function findAssets(assetIds) {
             .sort()
     )
 }
-function stock(assetId, ownerPartyId, facilityId) {
+function stock(assetId, ownerPartyId, facilityId, productId = RM) {
     make("mantle.product.asset.Asset", {
         assetId,
         assetTypeEnumId: "AstTpInventory",
         statusId: "AstAvailable",
-        productId: RM,
+        productId,
         ownerPartyId,
         facilityId,
         locationSeqId: "PICK1",
@@ -838,6 +840,102 @@ feature("the selected counts, picklists and runs: own changed, another organizat
         !!order && runs.errors == "" && runs.messages.includes(`Run ${order.workEffortId} cancelled`)
         runs.messages.includes(`Run ${ids.legacy} not cancelled: a legacy run`)
         orderStatus == "WeCancelled" && legacyStatus == "WeInPlanning"
+    }
+})
+
+// a submitted count on its page (template/product/CountPosting.js over review#Count and post#Count): reviewed, then posted at
+// the version of the review the page showed, by who may adjust stock; stock moved since is named and stays in conflict
+feature("a count is posted from its page: a review since shown posts nothing, stock moved since is named, the rest is corrected once", {
+    when() {
+        const PRODUCT = "SPEC_SR_CNT",
+            ASSETS = ["SPEC_SR_K1", "SPEC_SR_K2", "SPEC_SR_K3"]
+        const physicalInventoryId = system(() => {
+            make("mantle.product.Product", {
+                productId: PRODUCT,
+                productName: "Stock spec counted",
+                productTypeEnumId: "PtAsset",
+                assetTypeEnumId: "AstTpInventory",
+                amountUomId: "OTH_ea",
+                ownerPartyId: ORG
+            })
+            for (const assetId of ASSETS) stock(assetId, ORG, FACILITY, PRODUCT)
+            const id = serve("mantle.product.InventoryCountServices.create#Count", {facilityId: FACILITY, assetIds: ASSETS})
+                .physicalInventoryId
+            serve("mantle.product.InventoryCountServices.start#Count", {physicalInventoryId: id})
+            // one less than the records, two more, and as they say
+            for (const [assetId, quantity] of [
+                ["SPEC_SR_K1", 4],
+                ["SPEC_SR_K2", 7],
+                ["SPEC_SR_K3", 5]
+            ])
+                serve("mantle.product.InventoryCountServices.record#CountLine", {
+                    physicalInventoryId: id,
+                    physicalInventoryCountId: one("mantle.product.asset.PhysicalInventoryCount", {physicalInventoryId: id, assetId})
+                        .physicalInventoryCountId,
+                    quantity
+                })
+            serve("mantle.product.InventoryCountServices.submit#Count", {physicalInventoryId: id})
+            return id
+        })
+        const page = "Asset/PhysicalInventory/EditPhysicalInventory"
+        const count = () => one("mantle.product.asset.PhysicalInventoryAndCount", {physicalInventoryId})
+        const onHand = () =>
+            ASSETS.map(assetId => toDecimal(one("mantle.product.asset.Asset", {assetId}).quantityOnHandTotal).toNumber()).join()
+        const postAs = (userId, operationKey, reviewVersion) =>
+            asUser(userId, () => selected(page + "/postCount", {physicalInventoryId, operationKey, reviewVersion}))
+
+        const early = postAs(STOCK, "spec-sr-count-0", count().reviewVersion || 0)
+        const reviewed = asUser(STOCK, () => selected(page + "/reviewCount", {physicalInventoryId}))
+        const shown = count().reviewVersion
+        const again = asUser(STOCK, () => selected(page + "/reviewCount", {physicalInventoryId}))
+        const stale = postAs(STOCK, "spec-sr-count-1", shown)
+        const notAllowed = postAs(MAKE, "spec-sr-count-2", count().reviewVersion)
+        const before = onHand()
+        const screen = asUser(STOCK, () => render(page, {physicalInventoryId}, "qvt"))
+        // one is received at the second place after the review
+        serve("mantle.product.AssetServices.change#AssetQuantity", {
+            assetId: "SPEC_SR_K2",
+            quantityDiff: 1,
+            productId: PRODUCT
+        })
+        const version = count().reviewVersion
+        const posted = postAs(STOCK, "spec-sr-count-3", version)
+        const twice = postAs(STOCK, "spec-sr-count-3", version)
+        return {
+            early,
+            reviewed,
+            again,
+            stale,
+            notAllowed,
+            before,
+            screen,
+            posted,
+            twice,
+            after: onHand(),
+            statusId: count().statusId,
+            lines: rows("mantle.product.asset.PhysicalInventoryCount", {physicalInventoryId})
+                .sort((a, b) => (a.assetId < b.assetId ? -1 : 1))
+                .map(line => line.statusId)
+                .join()
+        }
+    },
+    then({early, reviewed, again, stale, notAllowed, before, screen, posted, twice, after, statusId, lines}) {
+        early.errors.includes("COUNT_NOT_REVIEWED")
+        reviewed.errors == "" && reviewed.messages.includes("3 lines approved")
+        again.errors == ""
+        stale.errors == "" && stale.messages.includes("Nothing was posted: this count was reviewed again")
+        notAllowed.errors != ""
+        before == "5,5,5"
+        screen.errors == "" && !screen.output.includes("Error rendering")
+        screen.output.includes("Stock spec counted") && screen.output.includes("3 approved lines correct the stock")
+        posted.errors == "" && posted.messages.includes("Posted: 2 stock lines")
+        posted.messages.includes("Asset SPEC_SR_K2 not posted")
+        !posted.messages.includes("STOCK_MOVED")
+        twice.errors == "" && twice.messages.includes("Already posted: 2 stock lines")
+        after == "4,6,5"
+        lines == "PicPosted,PicConflict,PicPosted"
+        // the line in conflict keeps the count open
+        statusId == "PIInValidation"
     }
 })
 
