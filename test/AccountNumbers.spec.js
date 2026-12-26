@@ -1,8 +1,10 @@
 // A financial account's number (its code, encrypted) in the five places Marble shows it: Edit Financial Account, the column of
-// Find Financial Account that a user may add, and the statement, payment detail and check stub prints. It is whole for the
-// account owner's own user and a holder of PAYMENT_NUMBER_VIEW, masked for anyone else who may see the account, for an owner
-// the account was given to later, and where there is no user; the check stub has it masked for all. The list neither finds nor sorts by it. The PIN is shown nowhere. The rule is Mantle's (EntityLib.js
-// accountCodeText). Renders: the edit page (qvt), the list's CSV and the three prints for three users, and the list (qvt) once.
+// Find Financial Account that a user may add, and the statement, payment detail and check stub prints. It is masked in all of
+// them, whoever looks (Mantle's EntityLib.js accountCodeText). The whole number is a dialog of its own (FinancialAccountNumber,
+// Mantle's get#FinancialAccountNumber; ASVS 14.2.6), after a recent sign-in, for the account owner's own user and a holder of
+// PAYMENT_NUMBER_VIEW; not for an owner the account was given to later. The list neither finds nor sorts by it. The PIN is shown
+// nowhere. The dialog is asked by three users; the edit page (qvt), the list (CSV and qvt) and the three prints are rendered once
+// each, for the holder of the permission.
 // Run: ./moq test mr-marble --spec AccountNumbers
 const CODE = "GIFT-CODE-7731"
 const MASKED = "•••• 7731"
@@ -46,6 +48,13 @@ const prints = {
     statement: ["FinancialAccount/FinancialAccountStatement", () => ({finAccountId: ACCOUNT})],
     detail: ["Payment/PaymentDetail", () => ({paymentIds: paymentId})],
     stub: ["Payment/PaymentCheck", () => ({paymentIds: paymentId})]
+}
+// what the dialog of the whole number answers a user who signed in so many minutes ago
+function dialog(who, minutes = 1) {
+    signIn(who)
+    signedInAgo(minutes)
+    const {errors, output} = render("FinancialAccount/FinancialAccountNumber", {finAccountId: ACCOUNT, asked: "Y"}, "html")
+    return output.includes(CODE) ? "whole" : /PERMISSION_DENIED/.exec(errors)?.[0] || errors || (output.includes("Show the number") ? "asks" : "nothing")
 }
 const printed = name => shows(render(prints[name][0], prints[name][1](), "html-print"))
 
@@ -123,29 +132,22 @@ spec({
     }
 })
 
-feature("an account's number is whole for its owner and a holder of the permission, and masked for anyone else", {
+feature("an account's number is masked on every page and print, and whole in its own dialog for its owner and a holder of the permission", {
     when() {
-        const seen = {}
-        for (const who of [OWNER, HOLDER, CLERK]) {
-            signIn(who)
-            seen[who] = {
-                edit: shows(render("FinancialAccount/EditFinancialAccount", {finAccountId: ACCOUNT, lastStandalone: "true"}, "qvt")),
-                list: shows(render("FinancialAccount/FindFinancialAccount", {quickFilter: ACCOUNT, lastStandalone: "true"}, "csv")),
-                ...Object.fromEntries(Object.keys(prints).map(name => [name, printed(name)]))
-            }
+        const dialogs = [OWNER, HOLDER, CLERK].map(who => dialog(who))
+        const stale = dialog(HOLDER, 6)
+        signIn(HOLDER)
+        const shown = {
+            edit: shows(render("FinancialAccount/EditFinancialAccount", {finAccountId: ACCOUNT, lastStandalone: "true"}, "qvt")),
+            list: shows(render("FinancialAccount/FindFinancialAccount", {quickFilter: ACCOUNT, lastStandalone: "true"}, "csv")),
+            ...Object.fromEntries(Object.keys(prints).map(name => [name, printed(name)]))
         }
-        ec.user.logoutUser()
-        return {
-            seen,
-            noUser: ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js").accountCodeText(ACCOUNT)
-        }
+        return {dialogs, stale, shown}
     },
-    then({seen, noUser}) {
-        const all = text => ({edit: text, list: text, statement: text, detail: text, stub: "masked"})
-        seen[OWNER] == all("whole")
-        seen[HOLDER] == all("whole")
-        seen[CLERK] == all("masked")
-        noUser == MASKED
+    then({dialogs, stale, shown}) {
+        dialogs == ["whole", "whole", "PERMISSION_DENIED"]
+        stale == "asks"
+        shown == {edit: "masked", list: "masked", statement: "masked", detail: "masked", stub: "masked"}
     }
 })
 
@@ -183,9 +185,8 @@ feature("saving the page as someone who sees the number masked keeps the number"
     }
 })
 
-feature("an owner the account is given to needs the permission to see its number, and anyone who edits the account may give it", {
+feature("an owner the account is given to needs the permission for its whole number, and anyone who edits the account may give it", {
     when() {
-        const lib = ec.resource.script("component://mr-mantle/service/mantle/ledger/EntityLib.js")
         const give = ownerPartyId => {
             signIn(CLERK)
             const {errors} = render(
@@ -194,19 +195,13 @@ feature("an owner the account is given to needs the permission to see its number
                 "qvt",
                 "post"
             )
-            return [
-                errors,
-                ...[OWNER, HOLDER, CLERK].map(who => {
-                    signIn(who)
-                    return lib.accountCodeText(account())
-                })
-            ]
+            return [errors, ...[OWNER, HOLDER, CLERK].map(who => dialog(who))]
         }
         return {same: give(OWNER), given: give(CLERK), back: give(OWNER)}
     },
     then({same, given, back}) {
-        same == ["", CODE, CODE, MASKED]
-        given == ["", MASKED, CODE, MASKED]
-        back == ["", MASKED, CODE, MASKED]
+        same == ["", "whole", "whole", "PERMISSION_DENIED"]
+        given == ["", "PERMISSION_DENIED", "whole", "PERMISSION_DENIED"]
+        back == ["", "PERMISSION_DENIED", "whole", "PERMISSION_DENIED"]
     }
 })

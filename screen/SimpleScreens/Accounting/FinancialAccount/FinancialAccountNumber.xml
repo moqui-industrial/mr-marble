@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- The whole number of a financial account, which every page and print shows masked: a dialog for the own user of the owner it was
+    made for and a holder of PAYMENT_NUMBER_VIEW. Mantle's get#FinancialAccountNumber decides who may read it. -->
+<!-- hemp: mr-marble:outline/FinancialAccounts -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-title="Number" default-menu-include="false" standalone="true" history="false" ai-opt-out="true">
+    <parameter name="finAccountId"/>
+    <parameter name="asked"/>
+    <transition-include name="confirmNumber" location="component://mr-mantle/template/party/WholeNumber.xml"/>
+    <transition-include name="confirmSignIn" location="component://tools/template/ConfirmSignIn.xml"/>
+    <actions>
+        <set field="numberKeys" from="{finAccountId:finAccountId}"/>
+        <service-call name="org.moqui.sso.RecentAuthServices.check#RecentAuth" out-map="signIn"/>
+        <if condition="signIn?.recent">
+            <service-call name="mantle.account.FinancialAccountServices.get#FinancialAccountNumber" out-map="shown"
+                    in-map="{finAccountId:finAccountId}"/>
+        </if>
+    </actions>
+    <widgets>
+        <section-include name="ConfirmSignIn" location="component://tools/template/ConfirmSignIn.xml"/>
+        <section-include name="WholeNumberAsk" location="component://mr-mantle/template/party/WholeNumber.xml"/>
+        <label text="${shown?.finAccountName || ''}" type="p" condition="signIn?.recent"/>
+        <label text="${shown?.finAccountCode || ''}" type="h6" condition="shown?.finAccountCode"/>
+    </widgets>
+</screen>

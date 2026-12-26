@@ -331,8 +331,9 @@ along with this software (see the LICENSE.md file). If not, see
             Receive and Approve also from its seller's Finalized or Sent when it is an intercompany bill) -->
         <set field="statusStages" from="invoiceBar.stages"/>
         <set field="statusMoves" from="invoiceBar.moves"/>
-        <set field="invoiceTitle" from="(isCredit ? 'credit ' : (isPayableInvoice ? 'bill ' : 'invoice ')) + invoiceId + ' for ' +
-            ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)"/>
+        <set field="invoiceTitle" from="ec.resource.expand(isCredit ? 'credit ${invoiceId} for ${amountText}'
+            : isPayableInvoice ? 'bill ${invoiceId} for ${amountText}' : 'invoice ${invoiceId} for ${amountText}', '',
+            {invoiceId: invoiceId, amountText: ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)})"/>
         <!-- a move's confirmation says what the issue of a draft charges and to which card -->
         <set field="statusTitle" from="invoiceTitle + (can.issueChargeText ? '. ' + can.issueChargeText.replace(/[.\u3002]$/, '') : '')"/>
 
@@ -358,7 +359,7 @@ along with this software (see the LICENSE.md file). If not, see
 
         <!-- ===== the header band: kind, id, status, parties, total, paid and unpaid; then the status bar ===== -->
         <container style="m-record-header">
-            <label type="h6" text="${isCredit ? 'Credit' : (isPayableInvoice ? 'Bill' : 'Invoice')} ${invoiceId} · ${statusItem?.description ?? statusId} · ${otherPartyId == invoice.fromPartyId ? otherPartyName + ' → ' + organizationName : organizationName + ' → ' + otherPartyName} · ${ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)} · paid ${ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId)} · unpaid ${ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)}"/>
+            <label type="h6" text="${isCredit ? ec.l10n.localize('Credit##Invoice') : isPayableInvoice ? ec.l10n.localize('Bill') : ec.l10n.localize('Invoice')} ${invoiceId} · ${statusItem?.description ?? statusId} · ${otherPartyId == invoice.fromPartyId ? otherPartyName + ' → ' + organizationName : organizationName + ' → ' + otherPartyName} · ${ec.l10n.formatCurrency(invoiceTotal, invoice.currencyUomId)} · ${ec.resource.expand('paid $' + '{paidText} · unpaid $' + '{unpaidText}', '', {paidText: ec.l10n.formatCurrency(appliedPaymentsTotal, invoice.currencyUomId), unpaidText: ec.l10n.formatCurrency(unpaidTotal, invoice.currencyUomId)})}"/>
             <status-bar id="InvoiceStatusBar" status-id="${statusId}" status-flow-id="${invoiceBar.flowId || 'Default'}" stages="${statusStages}"
                     transition="changeInvoiceState" allowed-status-ids="${statusMoves}" title="${statusTitle}"
                     shortcuts="InvoiceApproved:a, InvoiceFinalized:F"
@@ -366,7 +367,7 @@ along with this software (see the LICENSE.md file). If not, see
                         operationKey:invoiceOperationKey, approvalRequired:String(!!can.approvalRequired)}"/>
             <label text="${can.issueChargeText}" style="text-warning" condition="can.issueChargeText"/>
             <label text="${can.approveRefusal}" style="text-warning" condition="isDraft &amp;&amp; can.approvalRequired &amp;&amp; can.approveRefusal"/>
-            <label text="Credit for ${creditTargets.length == 1 ? 'invoice' : 'invoices'} ${creditedText}" type="span" condition="creditTargets.length"/>
+            <label text="${creditTargets.length == 1 ? ec.resource.expand('Credit for invoice $' + '{invoices}', '', {invoices: creditedText}) : ec.resource.expand('Credit for invoices $' + '{invoices}', '', {invoices: creditedText})}" type="span" condition="creditTargets.length"/>
         </container>
         <!-- a bill's open holds, which a user must not miss (kept in a peek): no approval and no payment applied while one is open -->
         <section name="InvoiceHoldsSection" condition="openInvoiceHolds.length"><widgets>
@@ -390,7 +391,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
                         <field name="action" from="'cancel'"><default-field><hidden/></default-field></field>
                         <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
-                        <field name="submitButton"><default-field title="Cancel ${isCredit ? 'credit' : (isPayableInvoice ? 'bill' : 'invoice')}"><submit/></default-field></field>
+                        <field name="submitButton"><default-field title="${isCredit ? ec.l10n.localize('Cancel credit') : isPayableInvoice ? ec.l10n.localize('Cancel bill') : ec.l10n.localize('Cancel invoice')}"><submit/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>
@@ -419,7 +420,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="operationKey" from="invoiceOperationKey"><default-field><hidden/></default-field></field>
                         <field name="action" from="'cancelWithPayments'"><default-field><hidden/></default-field></field>
                         <field name="changeReason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
-                        <field name="submitButton"><default-field title="Cancel ${isCredit ? 'credit' : (isPayableInvoice ? 'bill' : 'invoice')} and its payments">
+                        <field name="submitButton"><default-field title="${isCredit ? ec.l10n.localize('Cancel credit and its payments') : isPayableInvoice ? ec.l10n.localize('Cancel bill and its payments') : ec.l10n.localize('Cancel invoice and its payments')}">
                             <submit confirmation="Cancel ${invoiceTitle} and cancel or void its payments, reversing their postings?"/></default-field></field>
                     </form-single>
                 </container-dialog>
@@ -530,8 +531,8 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="attachmentTokenList"><default-field title="Files">
                             <drop-down allow-multiple="true" allow-empty="true"><list-options list="sendAttachmentOptions" key="${token}" text="${text}"/></drop-down>
                         </default-field></field>
-                        <field name="submitButton"><default-field title="${isDraft ? 'Finalize and send' : (sendCopy ? 'Send a copy' : 'Send')}">
-                            <submit confirmation="${isDraft ? 'Finalize and send' : (sendCopy ? 'Send a copy of' : 'Send')} ${invoiceTitle}?${can.issueChargeText ? ' ' + can.issueChargeText : ''}"/></default-field></field>
+                        <field name="submitButton"><default-field title="${isDraft ? ec.l10n.localize('Finalize and send') : (sendCopy ? ec.l10n.localize('Send a copy') : ec.l10n.localize('Send'))}">
+                            <submit confirmation="${isDraft ? ec.resource.expand('Finalize and send $' + '{title}?', '', {title: invoiceTitle}) : sendCopy ? ec.resource.expand('Send a copy of $' + '{title}?', '', {title: invoiceTitle}) : ec.resource.expand('Send $' + '{title}?', '', {title: invoiceTitle})}${can.issueChargeText ? ' ' + can.issueChargeText : ''}"/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>
@@ -636,7 +637,7 @@ along with this software (see the LICENSE.md file). If not, see
             </widgets></section>
             <!-- this credit applied to an invoice it credits, the most possible unless less is entered -->
             <section name="ApplyCreditSection" condition="!compact &amp;&amp; mayApplyCredit"><widgets>
-                <container-dialog id="ApplyCreditDialog" button-text="${oneCreditTarget ? 'Apply to ' + oneCreditTarget.invoiceId : 'Apply to an invoice'}" shortcut="W">
+                <container-dialog id="ApplyCreditDialog" button-text="${oneCreditTarget ? ec.resource.expand('Apply to $' + '{invoiceId}', '', {invoiceId: oneCreditTarget.invoiceId}) : ec.l10n.localize('Apply to an invoice')}" shortcut="W">
                     <!-- hemp: mr-marble:outline/InvoiceRecord#eqkd1 -->
                     <form-single name="ApplyCreditForm" transition="applyCredit" focus-field="amount">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
@@ -649,7 +650,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="amount" from="oneCreditTarget?.amount"><default-field title="Amount" tooltip="Empty: the most that can be applied to the invoice"><text-line size="10" format="#,##0.00"/></default-field></field>
                         <field name="changeReason"><default-field title="Reason"><text-line size="40"/></default-field></field>
                         <field name="submitButton"><default-field title="Apply credit">
-                            <submit confirmation="${oneCreditTarget ? 'Apply credit ' + invoiceId + ' to invoice ' + oneCreditTarget.invoiceId + '?' : 'Apply credit ' + invoiceId + ' to the invoice chosen?'}"/></default-field></field>
+                            <submit confirmation="${oneCreditTarget ? ec.resource.expand('Apply credit $' + '{creditId} to invoice $' + '{invoiceId}?', '', {creditId: invoiceId, invoiceId: oneCreditTarget.invoiceId}) : ec.resource.expand('Apply credit $' + '{creditId} to the invoice chosen?', '', {creditId: invoiceId})}"/></default-field></field>
                     </form-single>
                 </container-dialog>
             </widgets></section>
