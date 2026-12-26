@@ -91,7 +91,7 @@ feature("in the browser: the clerk enters a bill, a repeated reference is refuse
         clerk.text().includes("another finance approver must approve")
         clerk.getByRole("button", {name: "Approve", exact: true}).count() == 0
         // the same supplier reference again names the first bill
-        clerk.allowProblems(/BILL_DUPLICATE|enterBill/)
+        clerk.allowProblems(/is already recorded as|enterBill/)
         enterBill(clerk, "WALK-B-1", "75")
         clerk.waitFor(() => document.body.innerText.includes("already recorded as"))
         clerk.url() == billUrl
