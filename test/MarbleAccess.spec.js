@@ -248,7 +248,9 @@ const LEFT_OUT = [
     "RETURN_POLICY_EDIT",
     "QUALITY_TEMPLATE_EDIT",
     "QUALITY_VERIFY",
-    "SUPPLY_PLAN_*"
+    "SUPPLY_PLAN_*",
+    // entering the village, which mr-three gives to groups of its own
+    "THREE_*"
 ]
 // and the sealed permissions (the effective list: the framework's, Mantle's and the apps' authz sealed-permission), which
 // only a holder grants and ADMIN alone holds by seed, as GIT_REPOSITORY_ADMIN, WIKI_ANY_HTML and PUBLIC_SITE_OPERATE
