@@ -2,7 +2,8 @@
 // §11 Stock and shipping), each with its operation key so a form sent twice answers the first result.
 //
 // moveProduct: a quantity of a product moved from a location (or a container, or no location) of a facility to a scanned
-// location or container (Pick Location Moves' Quick Move, Select Asset in the app and the handheld), through move#Stock
+// location or container, or into a container made there with the serial number given, and to the pool given (Pick Location
+// Moves' Quick Move, Select Asset in the app and the handheld), through move#Stock
 // (STOCK_MOVE, the facility scope, the asset's own facility) by Mantle's move#ProductStock, which fixes the plan (the
 // assets, the most available first, and each one's quantity) at the first run, so a form sent again moves it once.
 //
@@ -39,6 +40,8 @@ function moveProduct(p) {
         )
     const to = destination(p)
     if (!to) return ec.message.addError("Scan the location or container to move to")
+    // an ID typed for a new container is meant; the container the form holds is only the first one at the location
+    if (!blank(p.createContainerId) && !blank(p.toLocationSeqId)) to.toContainerId = null
     // Mantle plans the move at the first run and keeps the plan under the key: a form sent again moves by it, once
     const out = ec.service
         .sync()
@@ -53,13 +56,17 @@ function moveProduct(p) {
                     fromLocationSeqId: blank(p.locationSeqId) ? null : p.locationSeqId,
                     fromContainerId: blank(p.containerId) ? null : p.containerId,
                     assetPoolId: blank(p.assetPoolId) ? null : p.assetPoolId,
-                    lotId: blank(p.lotId) ? null : p.lotId
+                    lotId: blank(p.lotId) ? null : p.lotId,
+                    toAssetPoolId: blank(p.toAssetPoolId) ? null : p.toAssetPoolId,
+                    newContainerSerialNumber: blank(p.createContainerId) ? null : String(p.createContainerId).trim()
                 },
                 to
             )
         )
         .call()
     if (ec.message.hasError()) return null
+    if (out?.newContainerId && !out.alreadyApplied)
+        ec.message.addMessage(`Created container with serial number ${String(p.createContainerId).trim()}`, "success")
     const plan = Array.from(out?.plan || [])
     for (const row of Array.from(out?.results || [])) {
         const quantity = plan.find(item => item.assetId === row.key)?.quantity

@@ -611,10 +611,31 @@ feature(
                 )
             const first = move()
             const again = move()
-            return {first, again, assets: rows("mantle.product.asset.Asset", {productId: "SPEC_SR_MV"})}
+            const assets = rows("mantle.product.asset.Asset", {productId: "SPEC_SR_MV"})
+            // the last one, into a container made at the location for it
+            const packed = asUser(STOCK, () =>
+                post("Asset/Asset/SelectAsset/moveProduct", {
+                    facilityId: FACILITY,
+                    locationSeqId: "PICK1",
+                    productId: "SPEC_SR_MV",
+                    quantity: "1",
+                    toScanLocation: "BULK1",
+                    createContainerId: "SPEC-SR-PLATE",
+                    operationKey: "spec-sr-move-container"
+                })
+            )
+            const container = rows("mantle.product.asset.Container", {serialNumber: "SPEC-SR-PLATE"})[0]
+            return {
+                first,
+                again,
+                assets,
+                packed,
+                inside: rows("mantle.product.asset.Asset", {containerId: container?.containerId || "none"}).length
+            }
         },
-        then({first, again, assets}) {
+        then({first, again, assets, packed, inside}) {
             first == "" && again == ""
+            packed == "" && inside == 1
             assets
                 .filter(a => a.locationSeqId == "BULK1")
                 .reduce((sum, a) => sum + toDecimal(a.quantityOnHandTotal ?? 0).toNumber(), 0) == 4
