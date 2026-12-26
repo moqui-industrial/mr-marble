@@ -87,12 +87,13 @@ function user(partyId, userGroupId) {
             fromDate: since
         })
 }
-// a purchase order made and placed by the buyer
-function placed(organizationPartyId = ORG) {
+// a purchase order made and placed by the buyer, or placed as they do it on its page
+function placed(organizationPartyId = ORG, onPage = false) {
     return asUser(BUYER, () => {
         const {orderId} = serve("mantle.order.PurchaseServices.create#PurchaseOrder", {organizationPartyId, vendorPartyId: SUPPLIER})
         serve("mantle.order.PurchaseServices.store#PurchaseOrderItem", {orderId, productId: PRODUCT, quantity: 4, unitAmount: 7.5})
-        serve("mantle.order.PurchaseServices.place#PurchaseOrder", {orderId})
+        if (onPage) post("placeOrder", {orderId, orderRevision: revisionOf(orderId)})
+        else serve("mantle.order.PurchaseServices.place#PurchaseOrder", {orderId})
         return orderId
     })
 }
@@ -128,7 +129,10 @@ spec({
         make("moqui.security.UserGroup", {userGroupId: CHECKER, description: "Purchase decisions spec"})
         make("moqui.security.UserGroupPermission", {userGroupId: CHECKER, userPermissionId: "PURCHASE_APPROVE", fromDate: since})
         make("moqui.security.UserGroupMember", {userGroupId: CHECKER, userId: CHECKER, fromDate: since})
-        if (hasBoss) user(BOSS_USER, "BOSS_PURCHASING")
+        if (hasBoss) {
+            user(BOSS_USER, "BOSS_PURCHASING")
+            make("moqui.security.UserGroupMember", {userGroupId: "BOSS_PURCHASING_APPROVE", userId: BOSS_USER, fromDate: since})
+        }
     }
 })
 
@@ -171,38 +175,63 @@ feature("who placed a purchase order is told that another approver decides it; t
     }
 })
 
-feature("another approver approves a purchase order at the revision shown, once, and its notice opens it in Marble", {
+feature("another approver approves a purchase order at the revision shown, once", {
     when() {
         const orderId = placed()
-        const notice = rows("moqui.security.user.NotificationMessage", {topic: TOPIC, recordEntityName: ORDER, recordId: orderId})[0]
         const values = {orderId, orderRevision: revisionOf(orderId), decision: "approve", reason: "Needed", operationKey: "spec-pdec-a1"}
-        const row = {topic: TOPIC, recordEntityName: ORDER, recordId: orderId, linkText: notice?.linkText}
-        const links = {
-            approver: asUser(APPROVER, () => approval().noticeLink(row)),
-            otherTopic: asUser(APPROVER, () => approval().noticeLink(Object.assign({}, row, {topic: "MantleTask", linkText: "/own"}))),
-            boss: hasBoss ? asUser(BOSS_USER, () => approval().noticeLink(row)) : null
-        }
         const approved = asUser(APPROVER, () => post("decidePurchase", values))
         const again = asUser(APPROVER, () => post("decidePurchase", values))
         return {
             orderId,
-            notice,
-            links,
             approved,
             again,
             statusId: statusOf(orderId),
             approvals: rows("mantle.approval.Approval", {approvalKindEnumId: "PasOrder", recordId: orderId})
         }
     },
-    then({orderId, notice, links, approved, again, statusId, approvals}) {
-        !!notice
-        links.approver == "/qapps/marble/Order/OrderDetail?orderId=" + orderId
-        links.otherTopic == "/own"
-        !hasBoss || links.boss == notice.linkText
+    then({orderId, approved, again, statusId, approvals}) {
         approved.errors == "" && approved.messages.includes(`Order ${orderId} approved`)
         again.errors == ""
         statusId == "OrderApproved"
         approvals.length == 1 && approvals[0].statusId == "ApvApproved"
+    }
+})
+
+feature("the notice of an order to approve opens on a page its reader may open, in the list and in the mail", {
+    given() {
+        const readers = hasBoss ? [APPROVER, BOSS_USER] : [APPROVER]
+        for (const userId of readers) {
+            serve("update#moqui.security.UserAccount", {userId, emailAddress: userId.toLowerCase() + "@example.com"})
+            make("moqui.security.user.NotificationTopicUser", {topic: TOPIC, userId, emailNotifications: "Y"})
+        }
+        serve("update#moqui.security.user.NotificationTopic", {topic: TOPIC, emailMessageSave: "Y"})
+        serve("update#moqui.basic.email.EmailTemplate", {emailTemplateId: "NOTIFICATION", fromAddress: "spec@example.com"})
+        return {readers}
+    },
+    when({readers}) {
+        const orderId = placed(ORG, true)
+        const listed = userId =>
+            asUser(userId, () =>
+                serve("org.moqui.ui.NotificationServices.get#UserNotifications", {approvals: true})
+            ).notificationList.find(row => row.recordId === orderId)
+        const mailed = userId => {
+            const {notificationMessageId} = rows("moqui.security.user.NotificationMessage", {topic: TOPIC, recordId: orderId})[0]
+            const {emailMessageId} = rows("moqui.security.user.NotificationMessageUser", {notificationMessageId, userId})[0]
+            return String(rows("moqui.basic.email.EmailMessage", {emailMessageId})[0].body)
+        }
+        return {orderId, notices: readers.map(userId => ({userId, link: listed(userId).linkText, mail: mailed(userId)}))}
+    },
+    then({orderId, notices}) {
+        const [inMarble, inBoss] = [
+            "/qapps/marble/Order/OrderDetail?orderId=" + orderId,
+            "/qapps/Purchasing/Orders/OrderDetail?orderId=" + orderId
+        ]
+        notices[0].link == inMarble
+        notices[0].mail.includes(inMarble) && !notices[0].mail.includes(inBoss)
+        notices.slice(1).every(notice => notice.link == inBoss && notice.mail.includes(inBoss))
+    },
+    cleanup({readers}) {
+        for (const userId of readers) serve("delete#moqui.security.user.NotificationTopicUser", {topic: TOPIC, userId})
     }
 })
 

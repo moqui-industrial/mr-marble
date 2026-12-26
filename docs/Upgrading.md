@@ -375,5 +375,7 @@ revision waits: load the presets again for it.
 ./moq load -l runtime/components/addon/mr-marble/data/ZmeMarbleListPresetsData.xml
 ```
 
-My Account's Notifications open such an order in Marble for a user without BOSS's Purchasing. The link in an email or a push of the
-same notice is still the topic's own, which BOSS sets.
+The notice of such an order opens it in BOSS's Purchasing for who may open that, and in Marble for everybody else, the same in the
+toast, the email, the push, the digest and My Account's Notifications. The seed load above brings Marble's link
+(`data/ZmeMarbleErpShellSeedData.xml`, a `NotificationTopicLink` row). The link is decided when the notice is sent: one sent
+before keeps the topic's own link, so an order that waited for approval meanwhile opens from Marble's Find Order, PO to approve.

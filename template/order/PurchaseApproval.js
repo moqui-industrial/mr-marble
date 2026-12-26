@@ -127,21 +127,6 @@ function decide(p) {
     else ec.message.addMessage(T("Order ${orderId} approved", {orderId: p.orderId}), "success")
 }
 
-// Where a notice opens (My Account's Notifications): a purchase order's approval in Marble for a user whom BOSS's Purchasing, whose
-// screen the topic's one link names, does not open to, or where there is no BOSS and so no link; any other notice, and an
-// order in Marble for one who does not open Marble's orders, by its own link
-const PURCHASING = "component://mr-boss/screen/Purchasing.xml"
-function noticeLink(row) {
-    if (row.topic !== "PurchaseOrderApproval" || row.recordEntityName !== "mantle.order.OrderHeader" || !row.recordId)
-        return row.linkText
-    const boss =
-        !!row.linkText &&
-        !!ec.factory.getComponentBaseLocations()?.["mr-boss"] &&
-        ec.artifactExecution.isPermittedOwn(PURCHASING, "AT_XML_SCREEN", "view")
-    if (boss || !ec.resource.script("component://mr-marble/template/basic/AreaAccess.js").area("Order")) return row.linkText
-    return "/qapps/marble/Order/OrderDetail?orderId=" + encodeURIComponent(row.recordId)
-}
-
 // The orders on hold whose changed revision waits for an approval, for Find Order's PO to approve: the few with an applied change
 // not released, of those the ones asked for and not decided
 function heldForApproval() {
@@ -171,4 +156,4 @@ function heldForApproval() {
     ).map(row => row.recordId)
 }
 
-;({stateOf, decide, noticeLink, heldForApproval})
+;({stateOf, decide, heldForApproval})
