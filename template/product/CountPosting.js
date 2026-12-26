@@ -28,8 +28,8 @@ function call(name, parameters) {
 }
 
 // The count of a physical inventory in review and a page of its lines, or null: {count, reviewed, lines, page (the list's page
-// fields), expectedShown, financialShown, mayReview, mayPost (the user's permissions, which the services check), approved (lines a post takes: approved, or failed before), conflicts, posted,
-// operationKey (one a page, so a double submit posts once)}
+// fields), expectedShown, financialShown, mayReview, mayPost (the user's permissions, which the services check), approved (lines a
+// post takes: approved, or failed before), conflicts, posted, operationKey (one a page, so a double submit posts once)}
 function reviewOf(physicalInventory, paging = {}) {
     if (physicalInventory?.statusId !== "PIInValidation") return null
     const {out} = call("get#Count", {

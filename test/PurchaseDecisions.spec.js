@@ -200,6 +200,46 @@ feature("another approver approves a purchase order at the revision shown, once,
     }
 })
 
+feature("the changed revision of an approved order waits on its hold: refused it goes back to its buyer, still held", {
+    when() {
+        const orderId = placed()
+        asUser(APPROVER, () =>
+            post("decidePurchase", {orderId, orderRevision: revisionOf(orderId), decision: "approve", operationKey: "spec-pdec-c1"})
+        )
+        const approved = statusOf(orderId)
+        const change = (name, values) =>
+            asUser(BUYER, () => serve(`mantle.order.OrderServices.${name}#PurchaseRevision`, Object.assign({orderId}, values)))
+        change("start", {orderRevision: revisionOf(orderId), reason: "More of it"})
+        // held for a change of which nothing is applied: nobody is asked
+        const started = asUser(APPROVER, () => stateOf(orderId))
+        const applied = change("apply", {
+            orderRevision: revisionOf(orderId),
+            itemChanges: [{orderItemSeqId: "01", quantity: 6}],
+            reason: "More of it",
+            operationKey: "spec-pdec-c2"
+        })
+        const shown = asUser(APPROVER, () => stateOf(orderId))
+        const refused = asUser(APPROVER, () =>
+            post("decidePurchase", {
+                orderId,
+                orderRevision: revisionOf(orderId),
+                decision: "refuse",
+                reason: "Four is enough",
+                operationKey: "spec-pdec-c3"
+            })
+        )
+        return {approved, started, applied, shown, refused, statusId: statusOf(orderId), after: asUser(BUYER, () => stateOf(orderId))}
+    },
+    then({approved, started, shown, refused, statusId, after}) {
+        approved == "OrderApproved"
+        !started.waiting
+        shown.waiting && shown.required && shown.approve
+        refused.errors == "" && refused.messages.includes("stays on hold for its buyer to change")
+        statusId == "OrderHold"
+        !after.waiting && after.decisions[0].reason == "Four is enough"
+    }
+})
+
 feature("where the buying policy requires no decision, the order's own Approve stays for who has none to give", {
     when() {
         const orderId = placed(OPEN_ORG)

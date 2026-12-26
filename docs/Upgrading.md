@@ -357,3 +357,16 @@ Marble's organization filter finds a public site by its owner organization, by t
 Nothing to load in Marble. Edit Budget's Revise answers that a revision which raises the approved total waits; another approver
 decides it on the same page. A payment is posted once it is delivered or confirmed (mr-mantle `docs/Upgrading.md`, What waits for
 another person now).
+
+## Purchase orders are approved and refused in Marble (December 2026)
+
+Order Detail of a purchase order that waits for approval has Approve and Refuse, with a reason, for who may decide its step
+(`PURCHASE_APPROVE`, held by Buy and Full as before; no grant changes). PO to approve also lists the orders on hold whose changed
+revision waits: load the presets again for it.
+
+```sh
+./moq load -l runtime/components/addon/mr-marble/data/ZmeMarbleListPresetsData.xml
+```
+
+My Account's Notifications open such an order in Marble for a user without BOSS's Purchasing. The link in an email or a push of the
+same notice is still the topic's own, which BOSS sets.

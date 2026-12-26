@@ -928,6 +928,8 @@ feature("a count is posted from its page: a review since shown posts nothing, st
         before == "5,5,5"
         screen.errors == "" && !screen.output.includes("Error rendering")
         screen.output.includes("Stock spec counted") && screen.output.includes("3 approved lines correct the stock")
+        // what the reviewer checks: the variance of the line counted one short
+        />\s*-1\s*</.test(screen.output)
         posted.errors == "" && posted.messages.includes("Posted: 2 stock lines")
         posted.messages.includes("Asset SPEC_SR_K2 not posted")
         !posted.messages.includes("STOCK_MOVED")

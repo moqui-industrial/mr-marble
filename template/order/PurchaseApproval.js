@@ -88,7 +88,8 @@ function stateOf(orderId, kind, statusId, part, mayApprove) {
         steps,
         budgetText: BUDGET_TEXTS[preview.budgetResult] ? L(BUDGET_TEXTS[preview.budgetResult]) : "",
         budgetStop: preview.budgetResult === "STOP",
-        budgetRows: Array.from(preview.budgetRows || []),
+        // an account with no budget has nothing to compare
+        budgetRows: Array.from(preview.budgetRows || []).filter(row => row.budgetId),
         decisions
     }
 }

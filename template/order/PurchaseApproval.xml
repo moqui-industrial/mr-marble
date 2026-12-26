@@ -25,7 +25,7 @@ along with this software (see the LICENSE.md file). If not, see
     <widgets>
         <section name="PurchaseApprovalActions" condition="purchaseApproval?.waiting"><widgets>
             <container-dialog id="ApprovePurchaseDialog" button-text="Approve" shortcut="a" type="success" width="560" title="Approve purchase order ${orderId}"
-                    condition="purchaseApproval.decide || (purchaseApproval.required &amp;&amp; (mayAct || ec.user.hasPermission('PURCHASE_APPROVE')))"
+                    condition="purchaseApproval.decide || purchaseApproval.required"
                     disable-condition="!purchaseApproval.approve" disable-message="${purchaseApproval.whyNot}">
                 <label text="${purchaseApproval.stateText}" type="p"/>
                 <label text="${purchaseApproval.budgetText}" type="p" condition="purchaseApproval.budgetText" style="${purchaseApproval.budgetStop ? 'text-negative' : ''}"/>
@@ -44,7 +44,7 @@ along with this software (see the LICENSE.md file). If not, see
             </container-dialog>
             <container-dialog id="RefusePurchaseDialog" button-text="Refuse" shortcut="X" type="danger" width="560" title="Refuse purchase order ${orderId}"
                     condition="purchaseApproval.decide">
-                <label text="${orderStatusId == 'OrderHold' ? 'The order stays on hold for its buyer to change again.' : 'The order is rejected and is not sent to its supplier.'}" type="p"/>
+                <label text="${ec.l10n.localize(orderStatusId == 'OrderHold' ? 'The order stays on hold for its buyer to change again.' : 'The order is rejected and is not sent to its supplier.')}" type="p"/>
                 <!-- hemp: mr-marble:outline/OrderRecord#epq7w -->
                 <form-single name="RefusePurchaseForm" transition="decidePurchase" focus-field="reason">
                     <field name="orderId"><default-field><hidden/></default-field></field>
