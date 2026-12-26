@@ -20,6 +20,8 @@ along with this software (see the LICENSE.md file). If not, see
     <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Order/PrintOrder.xml"/>
     <link type="code" file="template/order/OrderScreens.js"/>
     <link type="code" file="template/order/PurchaseAcknowledgement.js"/>
+    <link type="code" file="template/order/PurchaseApproval.js"/>
+    <link type="code" file="template/order/PurchaseApproval.xml"/>
     <section id="smmh0" title="Head">
         <element id="eu76c" kind="label" label="Order">
             <shows>the kind of order, its number, status, seller and customer, total and revision; what a user must
@@ -35,8 +37,7 @@ along with this software (see the LICENSE.md file). If not, see
             <interaction>the next stage chosen; on an approved purchase order Un-approve, back to Placed</interaction>
             <response>the order moves on by the rules of its kind; an order over the credit limit is held rather
                 than approved; a purchase order is mailed to the supplier; who entered a sales order does not approve it
-                where a rule applies; a purchase order whose organization wants an approval waits for it, which is given
-                outside Marble</response>
+                where a rule applies; a purchase order whose organization wants an approval waits for it</response>
             <link type="designs" ref="story/OpenRecords#a0rd3"/>
             <link type="designs" ref="mr-mantle:story/PlaceOrder#a285y"/>
             <link type="designs" ref="mr-mantle:story/ManageOrders#asi4k"/>
@@ -56,6 +57,17 @@ along with this software (see the LICENSE.md file). If not, see
             <link type="target" ref="outline/SalesApprovalRules"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#ApprovalRules"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#DecideRuleForm"/>
+        </element>
+        <element id="epq7w" kind="form" label="Purchase approval">
+            <shows>for a purchase order that waits, the step of its approval at this revision, who may decide it, whether it is
+                within the budget, and what was decided before with the reason</shows>
+            <interaction>Approve with a note, or Refuse with the reason, by who may decide the step; who may not sees why, as the
+                buyer who placed the order</interaction>
+            <response>the next approver is asked, or with the last approval the order is approved; a refused order is rejected, a
+                refused change goes back to the buyer; an order changed meanwhile is shown anew and nothing is
+                decided</response>
+            <link type="designs" ref="mr-mantle:story/BuyProducts#a4h2n"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Order/OrderDetail.xml#decidePurchase:post"/>
         </element>
     </section>
     <section id="sh68r" title="Holds and closing">

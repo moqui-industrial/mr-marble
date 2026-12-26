@@ -99,7 +99,10 @@ const ORDERS = {
     poPlaced: "SPEC_FOQ_PO_PLACED",
     poLate: "SPEC_FOQ_PO_LATE",
     poSoon: "SPEC_FOQ_PO_SOON",
-    poReceived: "SPEC_FOQ_PO_RCVD"
+    poReceived: "SPEC_FOQ_PO_RCVD",
+    // on hold with a changed revision asked for approval, and one its buyer holds
+    poRevised: "SPEC_FOQ_PO_REV",
+    poHeld: "SPEC_FOQ_PO_HELD"
 }
 const SPEC_IDS = Object.values(ORDERS)
 
@@ -129,6 +132,28 @@ spec({
         order(ORDERS.poLate, "OrderApproved", {purchase: true, estimatedDeliveryDate: new Date(Date.now() - DAY)})
         order(ORDERS.poSoon, "OrderApproved", {purchase: true, estimatedDeliveryDate: new Date(Date.now() + 10 * DAY)})
         order(ORDERS.poReceived, "OrderCompleted", {purchase: true})
+        for (const orderId of [ORDERS.poRevised, ORDERS.poHeld]) order(orderId, "OrderHold", {purchase: true})
+        make("mantle.order.OrderHoldReason", {
+            orderId: ORDERS.poRevised,
+            holdTypeEnumId: "OhtChange",
+            startedRevision: 1,
+            appliedRevision: 2,
+            placedDate: ec.user.nowTimestamp
+        })
+        make("mantle.order.OrderHoldReason", {
+            orderId: ORDERS.poHeld,
+            holdTypeEnumId: "OhtPurchase",
+            placedDate: ec.user.nowTimestamp
+        })
+        make("mantle.approval.Approval", {
+            approvalKindEnumId: "PasOrder",
+            recordEntityName: "mantle.order.OrderHeader",
+            recordId: ORDERS.poRevised,
+            recordRevision: "2",
+            organizationPartyId: SELLER,
+            statusId: "ApvPending",
+            requestedDate: ec.user.nowTimestamp
+        })
         order(TWO, "OrderPlaced")
         make("mantle.order.OrderPart", {
             orderId: TWO,
@@ -239,11 +264,11 @@ feature("each queue finds its orders among the spec's", {
     },
     then({found}) {
         found.MARBLE_ORD_APPROVE == [ORDERS.placed]
-        found.MARBLE_ORD_HELD == [ORDERS.held]
+        found.MARBLE_ORD_HELD == [ORDERS.held, ORDERS.poRevised, ORDERS.poHeld].sort()
         found.MARBLE_ORD_SHIP == [ORDERS.toShip]
         found.MARBLE_ORD_INVOICE == [ORDERS.shipped, ORDERS.boxOpen].sort()
         found.MARBLE_ORD_DRAFTS == [ORDERS.draft]
-        found.MARBLE_PO_APPROVE == [ORDERS.poPlaced]
+        found.MARBLE_PO_APPROVE == [ORDERS.poPlaced, ORDERS.poRevised].sort()
         found.MARBLE_PO_SEND == [ORDERS.poLate, ORDERS.poSoon].sort()
         found.MARBLE_PO_LATE == [ORDERS.poLate]
         found.MARBLE_PO_BILL == [ORDERS.poReceived]

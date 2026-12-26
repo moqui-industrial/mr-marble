@@ -75,7 +75,7 @@ One letter is one action, the same on every record that has it. These letters me
 | `u` | Undo the last step | Un-approve (purchase order), Revise (quote, back to a draft), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction), Return (expense claim, to its claimant), Withdraw (expense claim, its claimant's) |
 | `U` | Reinstate | Reinstate (a cancelled invoice) |
 | `x` | Cancel or close | Close (order, budget, period), Withdraw (quote), Cancel (invoice, payment, return, shipment, production order, budget draft, expense invoice), Discontinue (product), End (recurring order, agreement), End credit limit (customer) |
-| `X` | Cancel for good | Cancel with payments (invoice), Cancel with invoices (payment), Decline (quote, the customer's), Obsolete (product), Scrap (asset), Refuse (expense claim) |
+| `X` | Cancel for good | Cancel with payments (invoice), Cancel with invoices (payment), Decline (quote, the customer's), Obsolete (product), Scrap (asset), Refuse (expense claim, a purchase order that waits for approval) |
 | `h` | Hold | Hold (order, bill, asset, production order), Pause (recurring order) |
 | `r` | Release a hold | Release (order, bill), Release hold (asset), Release credit hold (customer), Resume (production order, recurring order) |
 | `p` | PDF or print | PDF (order, invoice), Statement PDF, Check PDF, RMA, Pick |

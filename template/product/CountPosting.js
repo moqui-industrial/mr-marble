@@ -28,7 +28,7 @@ function call(name, parameters) {
 }
 
 // The count of a physical inventory in review and a page of its lines, or null: {count, reviewed, lines, page (the list's page
-// fields), expectedShown, financialShown, approved (lines a post takes: approved, or failed before), conflicts, posted,
+// fields), expectedShown, financialShown, mayReview, mayPost (the user's permissions, which the services check), approved (lines a post takes: approved, or failed before), conflicts, posted,
 // operationKey (one a page, so a double submit posts once)}
 function reviewOf(physicalInventory, paging = {}) {
     if (physicalInventory?.statusId !== "PIInValidation") return null
@@ -40,11 +40,14 @@ function reviewOf(physicalInventory, paging = {}) {
     })
     if (!out?.count) return null
     const totals = out.lineTotals || {}
+    const access = ec.resource.script("component://mr-mantle/service/mantle/Access.js")
     return {
         count: out.count,
         reviewed: !!out.count.reviewedDateText,
         expectedShown: !!out.expectedShown,
         financialShown: !!out.financialShown,
+        mayReview: access.has("STOCK_COUNT_REVIEW"),
+        mayPost: access.has("STOCK_ADJUST"),
         approved: (totals.PicApproved || 0) + (totals.PicFailed || 0),
         conflicts: totals.PicConflict || 0,
         posted: totals.PicPosted || 0,

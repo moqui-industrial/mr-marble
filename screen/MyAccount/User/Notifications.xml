@@ -97,7 +97,9 @@ along with this software (see the LICENSE.md file). If not, see
         <service-call name="org.moqui.ui.NotificationServices.get#UserNotifications" out-map="found"
                 in-map="{inboxEnumId:'all', viewed:(showViewed == 'true' || approvals == 'true') ? null : 'N', approvals:approvals == 'true',
                     pageIndex:(pageIndex ? Number(pageIndex) : 0), pageSize:50}"/>
-        <set field="notificationList" from="found.notificationList || []"/>
+        <!-- a purchase order's approval opens the order in Marble for a user without BOSS's Purchasing (PurchaseApproval.noticeLink) -->
+        <set field="notificationList" from="Array.from(found.notificationList || []).map(row =&gt; Object.assign({}, row, {linkText:
+                ec.resource.script('component://mr-marble/template/order/PurchaseApproval.js').noticeLink(row)}))"/>
         <set field="notificationListCount" from="found.notificationListCount"/>
         <set field="notificationListPageIndex" from="found.notificationListPageIndex"/>
         <set field="notificationListPageSize" from="found.notificationListPageSize"/>
