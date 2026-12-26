@@ -126,6 +126,8 @@ function late(failure) {
 // Resolve a line in conflict: counted again, which sends the count back to be counted, or its counted variance carried forward
 // for a reason, which Post then takes
 function resolve(p) {
+    if (p.resolution === "carry" && !p.varianceReasonEnumId)
+        return ec.message.addValidationError(null, "varianceReasonEnumId", null, L("Give the reason for carrying the variance"))
     const {out, failure} = call("resolve#CountConflict", {
         physicalInventoryId: p.physicalInventoryId,
         physicalInventoryCountId: p.physicalInventoryCountId,

@@ -1052,7 +1052,7 @@ feature("a count's lines in conflict are carried for a reason or counted again, 
     },
     then(r) {
         r.reviewed == "PicConflict,PicConflict,PicConflict"
-        r.noReason.errors.includes("REASON_REQUIRED")
+        r.noReason.errors == "Give the reason for carrying the variance"
         r.notAllowed.errors != ""
         r.binCarried.errors.includes("MOVED_RECOUNT")
         r.refused == r.reviewed
