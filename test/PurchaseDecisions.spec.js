@@ -12,7 +12,9 @@ const ORG = "SPEC_PDEC_ORG",
     PRODUCT = "SPEC_PDEC_PROD",
     BUYER = "SPEC_PDEC_BUYER",
     APPROVER = "SPEC_PDEC_APPR",
-    BOSS_USER = "SPEC_PDEC_BOSS"
+    BOSS_USER = "SPEC_PDEC_BOSS",
+    // decides purchase approvals, but may not approve a purchase order
+    CHECKER = "SPEC_PDEC_CHECK"
 const TOPIC = "PurchaseOrderApproval",
     ORDER = "mantle.order.OrderHeader"
 const since = "2000-01-01T00:00:00Z"
@@ -122,6 +124,10 @@ spec({
         })
         user(BUYER, "MarbleErpBuy")
         user(APPROVER, "MarbleErpBuy")
+        user(CHECKER, "MarbleErpSell")
+        make("moqui.security.UserGroup", {userGroupId: CHECKER, description: "Purchase decisions spec"})
+        make("moqui.security.UserGroupPermission", {userGroupId: CHECKER, userPermissionId: "PURCHASE_APPROVE", fromDate: since})
+        make("moqui.security.UserGroupMember", {userGroupId: CHECKER, userId: CHECKER, fromDate: since})
         if (hasBoss) user(BOSS_USER, "BOSS_PURCHASING")
     }
 })
@@ -237,6 +243,31 @@ feature("the changed revision of an approved order waits on its hold: refused it
         refused.errors == "" && refused.messages.includes("stays on hold for its buyer to change")
         statusId == "OrderHold"
         !after.waiting && after.decisions[0].reason == "Four is enough"
+    }
+})
+
+feature("who decides purchase approvals and may not approve orders is offered what Mantle takes from them: a changed revision, no placed order", {
+    when() {
+        const orderId = placed()
+        const decide = operationKey =>
+            post("decidePurchase", {orderId, orderRevision: revisionOf(orderId), decision: "approve", operationKey})
+        const onPlaced = asUser(CHECKER, () => ({state: stateOf(orderId), decided: decide("spec-pdec-k1"), statusId: statusOf(orderId)}))
+        asUser(APPROVER, () => decide("spec-pdec-k2"))
+        asUser(BUYER, () => {
+            const change = (name, values) =>
+                serve(`mantle.order.OrderServices.${name}#PurchaseRevision`, Object.assign({orderId, reason: "More of it"}, values))
+            change("start", {})
+            change("apply", {itemChanges: [{orderItemSeqId: "01", quantity: 6}]})
+        })
+        const onRevised = asUser(CHECKER, () => ({state: stateOf(orderId), decided: decide("spec-pdec-k3")}))
+        return {onPlaced, onRevised, statusId: statusOf(orderId)}
+    },
+    then({onPlaced, onRevised, statusId}) {
+        onPlaced.state.decide && !onPlaced.state.approve
+        onPlaced.state.whyNot.includes("who may also approve purchase orders")
+        onPlaced.decided.errors.includes("PURCHASE_ORDER_APPROVE") && onPlaced.statusId == "OrderPlaced"
+        onRevised.state.decide && onRevised.state.approve && !onRevised.state.whyNot
+        onRevised.decided.errors == "" && statusId == "OrderApproved"
     }
 })
 

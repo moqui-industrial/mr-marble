@@ -40,8 +40,8 @@ const readers = ["PURCHASE_APPROVE", "PURCHASE_ORDER_EDIT", "PURCHASE_POLICY_EDI
 // The approval of a purchase order as Order Detail shows it, or null for another order, or for a user who does not read it:
 // {waiting: a decision is waited for, at the order's revision (placed, or held with a changed revision),
 //  required: Mantle approves the order by it only (the buying policy's approval gate, or a changed revision),
-//  decide, approve: the user may decide it, and may give this approval (the last one approves the order, which needs that
-//  permission: mayApprove), whyNot: why not, in words,
+//  decide, approve: the user may decide it, and may give this approval (the last one of a placed order approves it, which needs
+//  that permission: mayApprove), whyNot: why not, in words,
 //  direct: Approve stays the order's own (approve#Order), as where nothing waits, or the policy requires no decision and the
 //  user has none to give, stateText, steps, budget..., decisions (newest first, with a refusal's reason)}
 function stateOf(orderId, kind, statusId, part, mayApprove) {
@@ -54,7 +54,8 @@ function stateOf(orderId, kind, statusId, part, mayApprove) {
     const order = ["OrderPlaced", "OrderHold"].includes(statusId)
         ? ec.entity.find("mantle.order.OrderHeader").condition("orderId", orderId).one()
         : null
-    const revised = statusId === "OrderHold" && !!order && !!mantleOrder("PurchaseRevisions").awaitingApproval({order})
+    const hold = statusId === "OrderHold" && order ? mantleOrder("PurchaseRevisions").awaitingApproval({order}) : null
+    const revised = !!hold
     if (statusId !== "OrderPlaced" && !revised) return decisions.length ? none : null
     const preview = call("preview#PurchaseApproval", {orderId}).out?.preview
     // an order of several parts has no approval of its own, and one approved at this revision waits for none
@@ -70,7 +71,9 @@ function stateOf(orderId, kind, statusId, part, mayApprove) {
     const last = open.length === 1 && Number(open[0].approvedCount || 0) + 1 >= Number(open[0].quorum || 1)
     const required = revised || mantleOrder("PurchaseOrders").gatedParts([part]).length > 0
     const decide = !!preview.canDecide
-    const approve = decide && (!last || !!mayApprove)
+    // a revision's approval lets go of its hold, and only an order that is then placed is approved by approve#Order
+    const approves = !hold || mantleOrder("PurchaseRevisions").statusAfterApproval(hold) === "OrderPlaced"
+    const approve = decide && (!last || !approves || !!mayApprove)
     return {
         waiting: true,
         required,
