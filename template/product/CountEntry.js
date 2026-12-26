@@ -256,15 +256,14 @@ const itemText = row =>
         .filter(Boolean)
         .join(" · ")
 // The open count that Mantle names for each due row, or null
-function openCountsOf(facilityIds) {
-    const open = facilityIds.length
+function openCountsOf(dueRows) {
+    const ids = [...new Set(dueRows.map(row => row.openPhysicalInventoryId).filter(Boolean))]
+    const open = ids.length
         ? Array.from(
               ec.entity
                   .find("mantle.product.asset.PhysicalInventoryAndCount")
-                  .condition("facilityId", "in", facilityIds)
-                  .condition("statusId", "in", ["PIInPlanning", "PIInProgress", "PIInValidation"])
+                  .condition("physicalInventoryId", "in", ids)
                   .useCache(false)
-                  .limit(500)
                   .list()
           )
         : []
@@ -277,7 +276,7 @@ function dueOf(p) {
     if (!out) return {failure: plain(failure)}
     const progress = call("find#Counts", {facilityId: p.facilityId, statusId: "PIInProgress", pageSize: 100}).out || {}
     const due = Array.from(out.dueRows || [])
-    const openOf = openCountsOf(Array.from(new Set(due.map(row => row.facilityId))))
+    const openOf = openCountsOf(due)
     return {
         mayCount: mayCount(),
         dueCount: out.dueCount,
@@ -322,20 +321,22 @@ function dueOf(p) {
 // Start what is due: a planned count is started; for a location or a product a count is made as find#DueCounts says it is due (its
 // mode, blind or not, for whom), read again here, and started with it. One already open there is gone on with
 function startDue(p) {
-    const read = pageIndex => call("find#DueCounts", {facilityId: p.facilityId, pageIndex, pageSize: 100}).out
-    const same = row =>
-        ["itemType", "locationSeqId", "productId", "countScheduleId"].every(name => (row[name] || "") === (p[name] || "")) &&
-        (row.itemType !== "count" || row.physicalInventoryId === p.physicalInventoryId)
-    let row = null
-    for (let pageIndex = 0, page = null; !row && (!page || pageIndex <= page.dueRowsPageMaxIndex); pageIndex++) {
-        page = read(pageIndex)
-        if (!page) break
-        row = Array.from(page.dueRows || []).find(same)
-    }
+    const {out: dueNow} = call("find#DueCounts", {
+        facilityId: p.facilityId,
+        locationSeqId: p.locationSeqId,
+        productId: p.productId,
+        physicalInventoryId: p.physicalInventoryId,
+        pageSize: 100
+    })
+    const row = Array.from(dueNow?.dueRows || []).find(
+        found =>
+            ["itemType", "locationSeqId", "productId", "countScheduleId"].every(name => (found[name] || "") === (p[name] || "")) &&
+            (found.itemType !== "count" || found.physicalInventoryId === p.physicalInventoryId)
+    )
     if (!row) return refuse(L("This count is no longer due"))
     // the whole count, not the location the row named
     const opened = ({physicalInventoryId}) => ec.context.putAll({physicalInventoryId, locationSeqId: null})
-    const open = openCountsOf([row.facilityId])(row)
+    const open = openCountsOf([row])(row)
     if (open) {
         if (open.statusId === "PIInPlanning") start(open)
         return opened(open)
@@ -352,7 +353,7 @@ function startDue(p) {
                 if (ec.message.hasError()) throw new Error(ec.message.getErrorsString())
                 return answer
             }
-            const {physicalInventoryId} = run("create#Count", {
+            const {physicalInventoryId, existing} = run("create#Count", {
                 facilityId: row.facilityId,
                 scopeLocationSeqId: row.locationSeqId,
                 scopeProductId: row.productId,
@@ -360,9 +361,10 @@ function startDue(p) {
                 blindIndicator: row.blindIndicator,
                 assigneePartyId: row.assigneePartyId,
                 countScheduleId: row.countScheduleId,
-                plannedDate: ec.user.nowTimestamp
+                plannedDate: ec.user.nowTimestamp,
+                unlessOpen: true
             })
-            run("start#Count", {physicalInventoryId})
+            if (!existing) run("start#Count", {physicalInventoryId})
             return {physicalInventoryId}
         })
     )
