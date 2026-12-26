@@ -358,6 +358,13 @@ Nothing to load in Marble. Edit Budget's Revise answers that a revision which ra
 decides it on the same page. A payment is posted once it is delivered or confirmed (mr-mantle `docs/Upgrading.md`, What waits for
 another person now).
 
+## A submitted count is reviewed, resolved and posted on its page (December 2026)
+
+Edit Physical Inventory of a submitted count shows its lines. Who may review counts (`STOCK_COUNT_REVIEW`) resolves a line whose
+stock moved, by counting it again or by carrying its variance forward for a reason, and sends all of them back with Recount; who may
+adjust stock (`STOCK_ADJUST`) posts it. Stock and Full hold both, as before: no grant and no data changes. A line that is counted
+again is entered where counts are entered, as the first time: Marble has no screen for that.
+
 ## Purchase orders are approved and refused in Marble (December 2026)
 
 Order Detail of a purchase order that waits for approval has Approve and Refuse, with a reason, for who may decide its step

@@ -16,7 +16,8 @@ along with this software (see the LICENSE.md file). If not, see
     (template/product/CountPosting.js, Mantle's get#Count): what the records said, what was counted, what moved since and the
     variance, for whoever reviews it (Review, again after stock moved) and posts it (Post: the variances approved, at the
     version of the review shown, each stock bucket on its own and one not posted named). Lines whose stock moved stay in
-    conflict: they are counted again or resolved where counts are entered, and until then the count stays open. -->
+    conflict and keep the count open until its reviewer has read what moved: Resolve on the line counts it again or carries the
+    counted variance forward for a reason, and Recount sends them all back to be counted. -->
 <!-- hemp: mr-marble:outline/CountStock -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" default-menu-title="Edit Physical Inventory">
@@ -41,6 +42,16 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- hemp: mr-marble:outline/CountStock#ehv3p -->
     <transition name="reviewCount" method="post">
         <actions><script>ec.resource.script('component://mr-marble/template/product/CountPosting.js').review(context)</script></actions>
+        <default-response url="."/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/CountStock#ew7rk -->
+    <transition name="resolveLine" method="post">
+        <parameter name="physicalInventoryCountId"/><parameter name="resolution"/>
+        <parameter name="varianceReasonEnumId"/><parameter name="comments"/>
+        <actions><script>ec.resource.script('component://mr-marble/template/product/CountPosting.js').resolve(context)</script></actions>
+        <default-response url="."/><error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/CountStock#ew7rk -->
+    <transition name="recountLines" method="post">
+        <actions><script>ec.resource.script('component://mr-marble/template/product/CountPosting.js').recount(context)</script></actions>
         <default-response url="."/><error-response url="."/></transition>
     <!-- hemp: mr-marble:outline/CountStock#ehv3p -->
     <transition name="postCount" method="post">
@@ -67,7 +78,7 @@ along with this software (see the LICENSE.md file). If not, see
                         condition="counted.reviewed &amp;&amp; counted.approved" disable-condition="!counted.mayPost"
                         disable-message="A count is posted by who may adjust stock">
                     <label text="${counted.approved} approved lines correct the stock, each once." type="p"/>
-                    <label text="${counted.conflicts} lines whose stock moved are not posted: the count stays open until they are counted again or resolved."
+                    <label text="${counted.conflicts} lines whose stock moved are not posted: Resolve each in the list, or Recount sends them back to be counted."
                             type="p" style="text-warning" condition="counted.conflicts"/>
                     <!-- hemp: mr-marble:outline/CountStock#ehv3p -->
                     <form-single name="PostCount" transition="postCount" map="countPost">
@@ -89,6 +100,11 @@ along with this software (see the LICENSE.md file). If not, see
                         parameter-map="{physicalInventoryId:physicalInventoryId}" btn-type="${counted.reviewed ? 'default' : 'primary'}"
                         disable-condition="!counted.mayReview"
                         disable-message="A count is reviewed by who may review counts"/>
+                <link url="recountLines" text="Recount" link-type="hidden-form" shortcut="u" condition="counted.toResolve"
+                        parameter-map="{physicalInventoryId:physicalInventoryId}"
+                        confirmation="Send the ${counted.toResolve} lines in conflict or not posted back to be counted again?"
+                        disable-condition="!counted.mayReview"
+                        disable-message="Lines are sent back by who may review counts"/>
             </container>
         </widgets></section>
         <container-row><row-col md="6">
@@ -147,6 +163,10 @@ along with this software (see the LICENSE.md file). If not, see
                 <set field="financialShown" from="counted.financialShown"/>
                 <set field="countLinesPageRangeLow" from="counted.page.low"/>
                 <set field="countLinesPageRangeHigh" from="counted.page.high"/>
+                <set field="mayReview" from="counted.mayReview"/>
+                <!-- the reasons a count's variance may have: not scrap, which is recorded as scrap -->
+                <set field="countReasonList" from="!counted.toResolve ? [] : Array.from(ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId',
+                        'InventoryVarianceReason').orderBy('sequenceNum,description').useCache(true).list()).filter(reason =&gt; reason.enumCode != 'scrap')"/>
             </actions>
             <widgets>
                 <!-- hemp: mr-marble:outline/CountStock#ehv3p -->
@@ -165,9 +185,31 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="varianceReasonText"><default-field title="Reason"><display/></default-field></field>
                     <field name="statusText"><default-field title="Status"><display/></default-field></field>
                     <field name="resultText"><default-field title="Result"><display/></default-field></field>
+                    <field name="resolve"><default-field title="">
+                        <container-dialog id="ResolveLine_${physicalInventoryCountId}" button-text="Resolve" width="560" title="Resolve ${productName}${assetId ? ', ' + assetId : ''}"
+                                condition="mayResolve" disable-condition="!mayReview" disable-message="A line is resolved by who may review counts">
+                            <label text="${resultText}" type="p" condition="resultText"/>
+                            <label text="Moved since the snapshot: ${movedText}" type="p" condition="movedText"/>
+                            <label text="Counted ${quantityOnHand}. The records then said ${countTimeQuantity}." type="p"
+                                    condition="expectedShown &amp;&amp; quantityOnHand != null &amp;&amp; countTimeQuantity != null"/>
+                            <!-- hemp: mr-marble:outline/CountStock#ew7rk -->
+                            <form-single name="ResolveLine" transition="resolveLine"
+                                    map="{physicalInventoryId:physicalInventoryId, physicalInventoryCountId:physicalInventoryCountId, resolution:'recount'}">
+                                <field name="physicalInventoryId"><default-field><hidden/></default-field></field>
+                                <field name="physicalInventoryCountId"><default-field><hidden/></default-field></field>
+                                <field name="resolution"><default-field title="Resolve by"><radio>
+                                    <option key="recount" text="Count it again"/>
+                                    <option key="carry" text="Carry the counted variance forward"/></radio></default-field></field>
+                                <field name="varianceReasonEnumId"><default-field title="Reason" tooltip="Required to carry the variance"><drop-down allow-empty="true">
+                                    <list-options list="countReasonList" key="${enumId}" text="${description}"/></drop-down></default-field></field>
+                                <field name="comments"><default-field title="Comments"><text-line size="40"/></default-field></field>
+                                <field name="submitButton"><default-field title="Resolve"><submit/></default-field></field>
+                            </form-single>
+                        </container-dialog>
+                    </default-field></field>
                     <columns type="mobile">
                         <column><field-ref name="productId"/><field-ref name="locationSeqId"/><field-ref name="assetId"/></column>
-                        <column><field-ref name="quantityOnHand"/><field-ref name="approvedDelta"/><field-ref name="statusText"/><field-ref name="resultText"/></column>
+                        <column><field-ref name="quantityOnHand"/><field-ref name="approvedDelta"/><field-ref name="statusText"/><field-ref name="resultText"/><field-ref name="resolve"/></column>
                     </columns>
                 </form-list>
             </widgets>
