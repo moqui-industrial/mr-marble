@@ -68,7 +68,16 @@ function stateOf(orderId, kind, statusId, part, mayApprove) {
         })
     )
     const open = steps.filter(row => row.state !== "Done")
-    const last = open.length === 1 && Number(open[0].approvedCount || 0) + 1 >= Number(open[0].quorum || 1)
+    // one decision counts for every step of the same sequence that the user may decide (Mantle's decide), so it is the last one
+    // when each open step is such a step and needs no other approver
+    const last =
+        open.length > 0 &&
+        open.every(
+            row =>
+                row.sequenceNum === open[0].sequenceNum &&
+                row.callerDecides &&
+                Number(row.approvedCount || 0) + 1 >= Number(row.quorum || 1)
+        )
     const required = revised || mantleOrder("PurchaseOrders").gatedParts([part]).length > 0
     const decide = !!preview.canDecide
     // a revision's approval lets go of its hold, and only an order that is then placed is approved by approve#Order
