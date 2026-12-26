@@ -109,8 +109,9 @@ along with this software (see the LICENSE.md file). If not, see
                         confirmation="${entry.openCount ? ec.resource.expand('${openCount} of ${lineCount} lines are still open and stay uncounted. Submit this count for review?', '', entry) : ec.l10n.localize('Every line is entered. Submit this count for review?')}"/>
                 <container-dialog id="FoundStockDialog" button-text="Found stock" shortcut="L" width="560" title="Stock found that is no line of the count"
                         disable-condition="!entry.mayCount" disable-message="Counts are entered by who may count">
+                    <!-- a scan has chosen the product: its quantity is next. Only then, as the terminal would take the page's cursor for it -->
                     <!-- hemp: mr-marble:outline/CountStock#e0fnd -->
-                    <form-single name="FoundStock" transition="addFoundStock"
+                    <form-single name="FoundStock" transition="addFoundStock" focus-field="${foundProductId ? 'quantity' : ''}"
                             map="Object.assign({productId:foundProductId, foundLocationSeqId:locationSeqId, operationKey:entry.operationKey}, place)">
                         <field name="physicalInventoryId"><default-field><hidden/></default-field></field>
                         <field name="locationSeqId"><default-field><hidden/></default-field></field>
@@ -123,7 +124,7 @@ along with this software (see the LICENSE.md file). If not, see
                                     parameter-map="{facilityId:entry.count.facilityId}"/></drop-down></default-field></field>
                         <field name="lotId"><default-field title="Lot"><drop-down allow-empty="true">
                             <dynamic-options transition="getLotList" server-search="true" min-length="1"/></drop-down></default-field></field>
-                        <field name="quantity"><default-field title="Counted"><text-line size="8" input-type="number"/></default-field></field>
+                        <field name="quantity"><default-field title="Counted"><text-line size="8" input-mode="decimal"/></default-field></field>
                         <field name="comments"><default-field title="Comments"><text-line size="40"/></default-field></field>
                         <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
                     </form-single>
@@ -163,7 +164,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <label text="${line.placeText}" type="p"/>
                     <label text="Sent back to be counted again" type="p" style="text-warning" condition="line.again"/>
                     <label text="Entered before: ${line.resultText}" type="p" condition="line.statusId != 'PicOpen'"/>
-                    <label text="In the records: ${line.snapshotQuantity}" type="p" condition="entry.expectedShown &amp;&amp; line.snapshotQuantity != null"/>
+                    <label text="In the records: ${line.recordsText}" type="p" condition="entry.expectedShown &amp;&amp; line.snapshotQuantity != null"/>
                     <label text="This line was reviewed: its reviewer sends it back to be counted again." type="p" condition="!line.mayEnter"/>
                     <section name="EnterLine" condition="mayEnter &amp;&amp; line.mayEnter"><widgets>
                     <!-- hemp: mr-marble:outline/CountStock#e0ent -->
@@ -174,8 +175,9 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="lineIndex"><default-field><hidden/></default-field></field>
                         <field name="operationKey"><default-field><hidden/></default-field></field>
                         <field name="seenState"><default-field><hidden/></default-field></field>
-                        <field name="quantity"><default-field title="Counted${line.unitText ? ', ' + line.unitText : ''}" tooltip="Zero is a count; blank is no entry">
-                            <text-line size="8" input-type="number"/></default-field></field>
+                        <field name="quantity"><default-field title="Counted${line.unitText ? ', ' + line.unitText : ''}">
+                            <!-- a text, so that a decimal comma or a scanned code reaches the server whole -->
+                            <text-line size="8" input-mode="decimal"/></default-field></field>
                         <field name="submitButton"><default-field title="Enter"><submit/></default-field></field>
                         <field-layout><field-row-big><field-ref name="quantity"/><field-ref name="submitButton"/></field-row-big></field-layout>
                     </form-single>

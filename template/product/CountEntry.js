@@ -21,6 +21,8 @@ const aboutQuantity = failure => (/QUANTITY_(REQUIRED|INVALID)/.test(failure) ? 
 const placeText = line => (line.locationSeqId ? T("Location ${locationSeqId}", line) : L("No location"))
 // a line as somebody saw it: one entered by another user since is told on saving
 const stateOf = line => line.statusId + "|" + (line.countDate ? new Date(line.countDate).getTime() : "")
+// a quantity as the user writes one, with no separators between the thousands
+const numberText = quantity => (quantity == null ? "" : ec.l10n.format(toDecimal(quantity), "0.######"))
 const entryLine = line =>
     line &&
     Object.assign({}, line, {
@@ -34,7 +36,8 @@ const entryLine = line =>
         // sent back by a reviewer: what was counted before is not here to be read
         again: line.recountNumber > 0 && line.statusId === "PicOpen",
         mayEnter: ["PicOpen", "PicCounted", "PicSkipped"].includes(line.statusId),
-        resultText: line.skipReasonText || (line.counted ? line.quantityOnHand : "")
+        recordsText: numberText(line.snapshotQuantity),
+        resultText: line.skipReasonText || (line.counted ? numberText(line.quantityOnHand) : "")
     })
 // One line of a count, as get#Count answers it, by what that finds lines by
 function lineById(physicalInventoryId, physicalInventoryCountId) {
@@ -100,57 +103,104 @@ function entryOf(p) {
 }
 
 // ===== a scan =====
-// What a scanned or typed code is in a count: its lines of that asset (its id or serial number), container or product, at the
-// location chosen before when there is one; a location of its facility, whose lines are then counted; or, with none of these, the
-// product as stock found. What the code names is Mantle's get#ScannedIdGeneral, as in the handheld screens
-function matchesOf(p) {
+// The most matches a scan offers, as many as the framework's scan field takes
+const mostMatches = 50
+const inCount = (physicalInventoryId, field, value) =>
+    !!value && rows(COUNT_LINE, {physicalInventoryId, [field]: value}, 1).length > 0
+// Whether a code is the asset or the container of a line of the count
+const isOwnCode = (physicalInventoryId, code) =>
+    inCount(physicalInventoryId, "assetId", code) || inCount(physicalInventoryId, "containerId", code)
+// What a code names, by Mantle's get#ScannedIdGeneral as in the handheld screens: in a transaction of its own, so a user who may not
+// look products up still finds the count's own lines, and without its messages, which are about its search and not about this page;
+// {failed} when it was refused, and says nothing about the code
+function named(facilityId, code) {
+    const told = Array.from(ec.message.messageInfos || []),
+        publicTold = Array.from(ec.message.publicMessages || [])
+    ec.message.pushErrors()
+    const {out} = attempt(() =>
+        ec.service
+            .sync()
+            .name("mantle.facility.FacilityServices.get#ScannedIdGeneral")
+            .parameters({facilityId, scanId: code})
+            .requireNewTransaction(true)
+            .call()
+    )
+    ec.message.clearAll()
+    ec.message.popErrors()
+    for (const {message, typeString} of told)
+        if (publicTold.includes(message)) ec.message.addPublic(message, typeString)
+        else ec.message.addMessage(message, typeString)
+    return out || {failed: true}
+}
+// What a scanned or typed code is in a count: its lines of that asset (its id or serial number) or container, wherever they are; a
+// location of its facility, whose lines are then counted; its lines of that product, at the location chosen before when there is
+// one; or, with none of these, the product as stock found. A line still open comes before one that is not, and when there are more
+// than a list can show the last entry says how many
+const matchesOf = p => lookUp(p).matches
+// {matches, failed}: failed when products could not be looked up, so no match does not say that it is no code
+function lookUp(p) {
     const code = String(p.scanText ?? "").trim()
     const count = code ? call("get#Count", {physicalInventoryId: p.physicalInventoryId, pageSize: 1}).out?.count : null
-    if (!count) return []
+    if (!count) return {matches: []}
     const {physicalInventoryId, facilityId} = count
-    const found =
-        attempt(() =>
-            ec.service
-                .sync()
-                .name("mantle.facility.FacilityServices.get#ScannedIdGeneral")
-                .parameters({facilityId, scanId: code})
-                .call()
-        ).out || {}
-    const given = values => Array.from(new Set(values.filter(Boolean)))
-    const assetIds = given([
-        found.assetId,
-        ...rows("mantle.product.asset.Asset", {serialNumber: code, facilityId}).map(asset => asset.assetId)
+    const found = named(facilityId, code)
+    const held = (field, values) => Array.from(new Set(values)).filter(value => inCount(physicalInventoryId, field, value))
+    const productIds = Array.from(
+        new Set(
+            (found.productId ? [found] : Array.from(found.ambiguityList || []))
+                .flatMap(row => [row.productId, row.matchedProductId, row.packProductId])
+                .filter(Boolean)
+        )
+    )
+    const linesOf = filter =>
+        Array.from(call("get#Count", Object.assign({physicalInventoryId, pageNoLimit: true}, filter)).out?.lines || [])
+    const openFirst = lines => [
+        ...lines.filter(line => line.statusId === "PicOpen"),
+        ...lines.filter(line => line.statusId !== "PicOpen")
+    ]
+    const serials = rows("mantle.product.asset.Asset", {serialNumber: code, facilityId}).map(asset => asset.assetId)
+    const own = openFirst([
+        ...held("assetId", [code, found.assetId, ...serials]).flatMap(assetId => linesOf({assetId})),
+        ...held("containerId", [code, found.containerId]).flatMap(containerId =>
+            Array.from(new Set(rows(COUNT_LINE, {physicalInventoryId, containerId}, 500).map(line => line.productId)))
+                .flatMap(productId => linesOf({productId}))
+                .filter(line => line.containerId === containerId)
+        )
     ])
-    const productIds = given(
-        (found.productId ? [found] : Array.from(found.ambiguityList || [])).flatMap(row => [
-            row.productId,
-            row.matchedProductId,
-            row.packProductId
-        ])
+    const ofProduct = openFirst(
+        held("productId", [code, ...productIds]).flatMap(productId => linesOf({productId, locationSeqId: p.locationSeqId}))
     )
-    const at = p.locationSeqId ? {locationSeqId: p.locationSeqId} : {}
-    const linesOf = (field, values) =>
-        values.flatMap(value => rows(COUNT_LINE, Object.assign({physicalInventoryId, [field]: value}, at)))
-    const lines = new Map(
-        [
-            ...linesOf("assetId", assetIds),
-            ...linesOf("containerId", given([found.containerId])),
-            ...linesOf("productId", productIds)
-        ].map(line => [line.physicalInventoryCountId, line])
-    )
-    const matches = Array.from(lines.keys()).map(id => {
-        const line = entryLine(lineById(physicalInventoryId, id))
-        return {identityType: "line", id, label: line.productName, detail: line.placeText}
-    })
-    if (found.locationSeqId)
-        matches.unshift({identityType: "location", id: found.locationSeqId, label: placeText(found), detail: count.facilityName})
-    if (matches.length) return matches
-    return productIds.slice(0, 1).map(id => ({
+    const asMatch = line => {
+        const {physicalInventoryCountId: id, productName, placeText: detail} = entryLine(line)
+        return {identityType: "line", id, label: productName, detail}
+    }
+    const [location] = rows("mantle.facility.FacilityLocation", {facilityId, locationSeqId: code}, 1)
+    const lines = [...new Map([...own, ...ofProduct].map(line => [line.physicalInventoryCountId, line])).values()]
+    const room = mostMatches - (location ? 1 : 0)
+    const matches = (lines.length > room ? lines.slice(0, room - 1) : lines).map(asMatch)
+    if (lines.length > room)
+        matches.push({
+            identityType: "more",
+            id: "more",
+            label: T("And ${more} more", {more: lines.length - matches.length}),
+            detail: L("Scan the location or the asset to find its line")
+        })
+    // after the lines of an asset or a container of that code, before those of a product
+    if (location)
+        matches.splice(new Set(own.map(line => line.physicalInventoryCountId)).size, 0, {
+            identityType: "location",
+            id: location.locationSeqId,
+            label: placeText(location),
+            detail: count.facilityName
+        })
+    if (matches.length) return {matches}
+    const stockFound = productIds.slice(0, 1).map(id => ({
         identityType: "found",
         id,
         label: L("Found stock"),
         detail: ec.entity.find("mantle.product.Product").condition("productId", id).useCache(true).one()?.productName || id
     }))
+    return {matches: stockFound, failed: !!found.failed}
 }
 // Where the page goes for a scan, by the fields it posts, whose id is looked at again there
 function goTo(type, id) {
@@ -165,14 +215,62 @@ function goTo(type, id) {
 }
 function scanned(p) {
     if (goTo(p.scanCode_type, p.scanCode)) return
+    if (p.scanCode_type === "more") return refuse(L("Scan the location or the asset to find its line"))
     // a client that posts the text alone (no JavaScript, or the terminal's own text)
     const [match] = matchesOf(Object.assign({}, p, {scanText: p.scanCode_scanText || p.scanCode}))
     if (!match || !goTo(match.identityType, match.id)) refuse(L("Nothing in this count has that code"))
 }
 
 // ===== entering =====
+// The quantity that a text says, as {quantity}, {match, code} for one that is a scan, or {refusal}. A scanner types
+// its code where the cursor is, so what is no number is looked up as a code, and so is a whole number of 8 digits or more (a barcode),
+// or of 6 or 7 that is the asset or the container of a line of this count (Mantle's ids start at 100000); written with a decimal it
+// is a quantity. A number is read as the user's locale writes one, and never with separators between the thousands: 1,5 is no 15
+function quantityOf(p) {
+    const text = String(p.quantity ?? "").trim()
+    if (!text) return {quantity: ""}
+    const sign = ec.l10n.format(toDecimal("1.5"), "0.0").charAt(1)
+    const isNumber = /^-?(\d+(\.\d+)?|\.\d+)$/
+    // 2.5, as a phone with no comma key writes it, is that number in every locale; 1.234 may be thousands where a comma is the sign
+    const plain = isNumber.test(text) && (sign === "." || !/^-?\d{1,3}(\.\d{3})+$/.test(text))
+    const local = sign !== "." && !text.includes(".") && isNumber.test(text.replace(sign, ".")) ? text.replace(sign, ".") : null
+    const quantity = plain ? text : local
+    const mayBeCode =
+        quantity == null || /^\d{8,}$/.test(text) || (/^\d{6,7}$/.test(text) && isOwnCode(p.physicalInventoryId, text))
+    const {matches, failed} = mayBeCode ? lookUp(Object.assign({}, p, {scanText: text})) : {matches: []}
+    const asQuantity = quantity == null ? null : text + sign + "0"
+    if (matches.length) return {match: matches[0], code: text, asQuantity}
+    if (failed && asQuantity)
+        return {
+            refusal: T(
+                "${code} may be a scan, and its product could not be looked up. To enter it as a quantity, write ${asQuantity}",
+                {
+                    code: text,
+                    asQuantity
+                }
+            )
+        }
+    // a decimal, as the text would be read by the locale once more
+    if (quantity != null) return {quantity: toDecimal(quantity)}
+    return {
+        refusal: /^[-\d.,\s]+$/.test(text)
+            ? T("Write the quantity without separators between the thousands, and its decimals as in ${example}", {
+                  example: "1" + sign + "5"
+              })
+            : T("${code} is not a number, and nothing in this count has that code", {code: text})
+    }
+}
+const readAsScan = ({code, asQuantity}) =>
+    asQuantity
+        ? T("${code} was read as a scan: nothing was entered. To enter it as a quantity, write ${asQuantity}", {code, asQuantity})
+        : T("${code} was read as a scan: nothing was entered", {code})
+// An entry of somebody else's since the page was read is replaced, as Mantle takes it, and told
+const tellReplaced = before => {
+    if (before?.countedByUserId && before.countedByUserId !== ec.user.userId)
+        ec.message.addMessage("Somebody else had entered this line meanwhile: your entry replaces theirs", "warning")
+}
 // Enter a line: the number counted, or why it is not counted. The page then goes to the next open line, and shows this one as
-// entered last, to be corrected. An entry of somebody else's since the page was read is replaced, as Mantle takes it, and told
+// entered last, to be corrected
 function enter(p, values) {
     const before = rows(COUNT_LINE, {
         physicalInventoryId: p.physicalInventoryId,
@@ -190,26 +288,21 @@ function enter(p, values) {
         )
     )
     if (failure) return refuse(failure, aboutQuantity(failure))
-    if (p.seenState && stateOf(before) !== p.seenState && before.countedByUserId && before.countedByUserId !== ec.user.userId)
-        ec.message.addMessage("Somebody else had entered this line meanwhile: your entry replaces theirs", "warning")
+    if (p.seenState && stateOf(before) !== p.seenState) tellReplaced(before)
     ec.context.putAll({lineId: null, savedId: out.physicalInventoryCountId})
 }
 function record(p) {
-    const quantity = String(p.quantity ?? "").trim()
-    // a scanner types its code where the cursor is: a barcode in the number's field finds its line, and is not a count
-    if (/^\d{8,}$/.test(quantity)) {
-        const [match] = matchesOf(Object.assign({}, p, {scanText: quantity}))
-        if (match && goTo(match.identityType, match.id))
-            return ec.message.addMessage("That was read as a scan, not as a quantity: nothing was entered", "warning")
-    }
-    if (quantity && !Number.isFinite(Number(quantity))) return refuse(L("Enter the quantity counted as a number"), "quantity")
-    enter(p, {quantity})
+    const read = quantityOf(p)
+    if (read.refusal) return refuse(read.refusal, "quantity")
+    if (read.match && goTo(read.match.identityType, read.match.id)) return ec.message.addMessage(readAsScan(read), "warning")
+    enter(p, {quantity: read.quantity})
 }
 function skip(p) {
     if (!p.skipReasonEnumId) return refuse(L("Give the reason why it is not counted"), "skipReasonEnumId")
     enter(p, {skipReasonEnumId: p.skipReasonEnumId, comments: p.comments || null})
 }
-// Stock found that is no line of the count. Stock that is one is entered on its line: the page goes there
+// Stock found that is no line of the count. Stock that is one is entered on its line: the page goes there. Mantle keeps one line for
+// what was found of a product, location and lot, so an entry of somebody else's is replaced here too
 function addFound(p) {
     const values = {
         physicalInventoryId: p.physicalInventoryId,
@@ -217,16 +310,20 @@ function addFound(p) {
         locationSeqId: p.foundLocationSeqId || null,
         lotId: p.lotId || null
     }
+    const read = quantityOf(p)
+    if (read.refusal || read.match) return refuse(read.refusal || readAsScan(read), "quantity")
+    const lines = p.productId ? rows(COUNT_LINE, values) : []
     const {out, failure} = call(
         "record#CountLine",
-        Object.assign({quantity: p.quantity, comments: p.comments || null, operationKey: p.operationKey}, values)
+        Object.assign({quantity: read.quantity, comments: p.comments || null, operationKey: p.operationKey}, values)
     )
     if (failure?.includes("LINE_EXISTS")) {
-        const line = rows(COUNT_LINE, values).find(row => row.isExtra !== "Y")
+        const line = lines.find(row => row.isExtra !== "Y")
         if (line && goTo("line", line.physicalInventoryCountId))
             return ec.message.addMessage("This stock is a line of the count: enter it here", "warning")
     }
     if (failure) return refuse(failure, aboutQuantity(failure))
+    tellReplaced(lines.find(row => row.isExtra === "Y"))
     ec.context.putAll({lineId: null, savedId: out.physicalInventoryCountId})
 }
 function submit(p) {

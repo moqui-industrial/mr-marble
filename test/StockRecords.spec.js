@@ -1082,7 +1082,8 @@ feature("a count that is due is started once, entered line by line, blind, and s
         const PAGE = "Asset/PhysicalInventory/CountEntry",
             PLACE = "COUNT1",
             PRODUCT = "SPEC_SR_CNE",
-            ASSETS = ["SPEC_SR_E1", "SPEC_SR_E2", "SPEC_SR_E3", "SPEC_SR_E4"]
+            // the last by an id of digits alone, as Mantle's own are
+            ASSETS = ["SPEC_SR_E1", "SPEC_SR_E2", "SPEC_SR_E3", "SPEC_SR_E4", "947361"]
         const {countScheduleId} = system(() => {
             make("mantle.product.Product", {
                 productId: PRODUCT,
@@ -1131,9 +1132,27 @@ feature("a count that is due is started once, entered line by line, blind, and s
             )
         const page = asUser(STOCK, () => render(PAGE, {physicalInventoryId}, "qvt"))
 
-        const [ONE, TWO, THREE] = ASSETS
+        const [ONE, TWO, THREE, FOUR, FIVE] = ASSETS
         const blank = enter("recordLine", ONE, {quantity: ""})
-        const counted = enter("recordLine", ONE, {quantity: "2.5"})
+        // what is typed or scanned where the number goes: a comma where a point is the sign, codes, an id of digits, and nothing known
+        const typed = ["1,5", ONE, FIVE, "SPEC_SR_NOTHING"].map(quantity => enter("recordLine", FOUR, {quantity}))
+        const notANumber = line(FOUR).statusId
+        // numbers all the same: one that no code of this count has, and in a locale with a decimal comma
+        const digits = enter("recordLine", FIVE, {quantity: "12345678"})
+        const localized = asUser(STOCK, () => {
+            ec.user.setLocale("de-DE")
+            try {
+                return ["1.234", "2,125"].map(quantity =>
+                    selected(PAGE + "/recordLine", {
+                        physicalInventoryId,
+                        physicalInventoryCountId: line(ONE).physicalInventoryCountId,
+                        quantity
+                    })
+                )
+            } finally {
+                ec.user.setLocale("en-US")
+            }
+        })
         const zero = enter("recordLine", TWO, {quantity: "0"})
         const noReason = enter("skipLine", THREE, {})
         const skipped = enter("skipLine", THREE, {skipReasonEnumId: "CntSkNoAccess"})
@@ -1149,6 +1168,8 @@ feature("a count that is due is started once, entered line by line, blind, and s
             () => ec.resource.script(module).entryOf({physicalInventoryId, lineId: line(TWO).physicalInventoryCountId}).line
         )
         const corrected = enter("recordLine", TWO, {quantity: "8", seenState})
+        // found by somebody else before
+        serve(COUNTS + "record#CountLine", {physicalInventoryId, productId: RM, locationSeqId: PLACE, quantity: 4})
         const found = act("addFoundStock", {productId: RM, foundLocationSeqId: PLACE, quantity: "3"})
         const onTheList = act("addFoundStock", {productId: PRODUCT, foundLocationSeqId: PLACE, quantity: "3"})
         // a scan: a line by its asset, the lines of a location, stock that is no line of the count
@@ -1176,7 +1197,10 @@ feature("a count that is due is started once, entered line by line, blind, and s
             counts,
             page,
             blank,
-            counted,
+            typed,
+            notANumber,
+            digits,
+            localized,
             zero,
             noReason,
             skipped,
@@ -1199,19 +1223,26 @@ feature("a count that is due is started once, entered line by line, blind, and s
         r.started.every(({errors}) => errors == "")
         r.counts.length == 1 && r.counts[0].isBlind == "Y"
         r.page.errors == "" && !r.page.output.includes("Error rendering")
-        r.page.output.includes("4 of 4 lines still open") && r.page.output.includes("Stock spec entered")
+        r.page.output.includes("5 of 5 lines still open") && r.page.output.includes("Stock spec entered")
         // a blind count: nothing of what the records say
         !/4,?321/.test(r.page.output)
         r.blank.errors.includes("Enter the quantity counted")
-        r.counted.errors == "" && r.zero.errors == "" && r.zero.messages == ""
+        r.typed[0].errors.includes("its decimals as in 1.5")
+        r.typed[1].errors == "" && r.typed[1].messages.includes("SPEC_SR_E1 was read as a scan: nothing was entered")
+        r.typed[2].errors == "" && r.typed[2].messages.includes("To enter it as a quantity, write 947361.0")
+        r.typed[3].errors.includes("nothing in this count has that code")
+        r.notANumber == "PicOpen"
+        r.digits.errors == "" && r.digits.messages == ""
+        r.localized[0].errors.includes("1,5") && r.localized[1].errors == ""
+        r.zero.errors == "" && r.zero.messages == ""
         r.noReason.errors.includes("Give the reason") && r.skipped.errors == ""
         r.meanwhile.errors == "" && r.meanwhile.messages.includes("your entry replaces theirs")
         r.corrected.errors == "" && r.corrected.messages == ""
-        r.found.errors == ""
+        r.found.errors == "" && r.found.messages.includes("your entry replaces theirs")
         r.onTheList.errors == "" && r.onTheList.messages.includes("This stock is a line of the count")
         r.scans.join(" | ") == `line:${r.lineId} | location:COUNT1 | found:${FIN} | `
         r.entered.join("; ") ==
-            `SPEC_SR_E1 PicCounted 2.5; SPEC_SR_E2 PicCounted 8; SPEC_SR_E3 PicSkipped -1; SPEC_SR_E4 PicOpen -1; found ${RM} PicCounted 3`
+            `947361 PicCounted 12345678; SPEC_SR_E1 PicCounted 2.125; SPEC_SR_E2 PicCounted 8; SPEC_SR_E3 PicSkipped -1; SPEC_SR_E4 PicOpen -1; found ${RM} PicCounted 3`
         r.submitted.errors == "" && r.submitted.messages.includes("submitted for review")
         r.statusId == "PIInValidation"
         r.plannedStart == "PIInProgress"
