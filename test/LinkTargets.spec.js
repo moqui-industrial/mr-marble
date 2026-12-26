@@ -40,3 +40,30 @@ feature("every link of Marble's screens names a screen or a transition", {
         desk == 1
     }
 })
+
+feature("every link that Marble adds to a notice names a page, and a parameter that the page takes", {
+    when() {
+        const names = ["orderId", "invoiceId", "paymentId", "returnId", "requestId", "workEffortId", "supplierPartyId", "organizationPartyId"]
+        const message = Object.assign(Object.fromEntries(names.map(name => [name, "X 1"])), {
+            sourceEntityName: "mantle.order.OrderHeader",
+            sourceId: "X 1"
+        })
+        const wrong = []
+        const links = Array.from(ec.entity.find("moqui.security.user.NotificationTopicLink").disableAuthz().list()).filter(row =>
+            row.topicLinkId.startsWith("MARBLE")
+        )
+        for (const {topic, linkTemplate} of links) {
+            const link = ec.resource.expandNoL10n(linkTemplate, "", message)
+            const [, app, path, query] = /^\/qapps\/(marble|my)\/([^?]+)\?(.+)$/.exec(link) || []
+            const page = SCREEN + (app === "my" ? "MyAccount/" : "SimpleScreens/") + path + ".xml"
+            const text = path && ec.resource.getLocationReference(page).getExists() ? ec.resource.getLocationText(page, false) : ""
+            const taken = (query || "").split("&").map(pair => pair.split("="))
+            if (!taken.every(([name, value]) => text.includes(`<parameter name="${name}"`) && value === "X%201")) wrong.push(`${topic}: ${link}`)
+        }
+        return {count: links.length, wrong}
+    },
+    then({count, wrong}) {
+        count > 25
+        wrong.join("\n") == ""
+    }
+})

@@ -379,3 +379,8 @@ The notice of such an order opens it in BOSS's Purchasing for who may open that,
 toast, the email, the push, the digest and My Account's Notifications. The seed load above brings Marble's link
 (`data/ZmeMarbleErpShellSeedData.xml`, a `NotificationTopicLink` row). The link is decided when the notice is sent: one sent
 before keeps the topic's own link, so an order that waited for approval meanwhile opens from Marble's Find Order, PO to approve.
+
+The other notices about a record that Marble has a page of open there in the same way: late receipts, supplier responses, quotes,
+order changes, credit holds and high priority orders on Order Detail; bills and invoices on Edit Invoice; payments on Edit Payment;
+returns, suppliers, production runs, requests and cases, and assigned work items (in My Account for who has no task screens). The
+rows are in the same file.
