@@ -255,7 +255,7 @@ const itemText = row =>
     ]
         .filter(Boolean)
         .join(" · ")
-// The open count of each due row, or null: the one Mantle names, or the one of its product, which find#DueCounts does not mark
+// The open count that Mantle names for each due row, or null
 function openCountsOf(facilityIds) {
     const open = facilityIds.length
         ? Array.from(
@@ -268,12 +268,7 @@ function openCountsOf(facilityIds) {
                   .list()
           )
         : []
-    return row =>
-        open.find(count =>
-            row.openPhysicalInventoryId
-                ? count.physicalInventoryId === row.openPhysicalInventoryId
-                : row.itemType === "product" && count.facilityId === row.facilityId && count.scopeProductId === row.productId
-        ) || null
+    return row => open.find(count => count.physicalInventoryId === row.openPhysicalInventoryId) || null
 }
 // A page of the counts due in a facility, or in the user's facilities, each with its open count when there is one, and the counts
 // in progress there: {due, dueCount, truncated, page, inProgress, mayCount}, or {failure}
