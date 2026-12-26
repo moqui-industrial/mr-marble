@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- The counts due in a facility and those in progress there, where the notice of the counts due opens (WarehouseCountsDue): what
+    comes due by its schedule, whose stock reached zero, or what was asked for, from Mantle's find#DueCounts, each started here
+    (template/product/CountEntry.js: create#Count and start#Count, or start#Count for one planned) and then entered on Enter
+    counts. -->
+<!-- hemp: mr-marble:outline/CountStock -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false" default-menu-title="Counts due">
+
+    <parameter name="facilityId"/>
+
+    <transition name="findPhysicalInventory" method="get"><default-response url="../FindPhysicalInventory"/></transition>
+    <transition name="editPhysicalInventory" method="get"><default-response url="../EditPhysicalInventory"/></transition>
+    <transition name="countEntry" method="get"><default-response url="../CountEntry"/></transition>
+    <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
+    <!-- hemp: mr-marble:outline/CountStock#e0due -->
+    <transition name="startDue" method="post">
+        <parameter name="itemType"/><parameter name="locationSeqId"/><parameter name="productId"/><parameter name="countScheduleId"/>
+        <parameter name="physicalInventoryId"/>
+        <actions><script>ec.resource.script('component://mr-marble/template/product/CountEntry.js').startDue(context)</script></actions>
+        <default-response url="../CountEntry"><parameter name="physicalInventoryId"/></default-response>
+        <error-response url="."><parameter name="facilityId"/></error-response></transition>
+
+    <actions>
+        <set field="found" from="ec.resource.script('component://mr-marble/template/product/CountEntry.js').dueOf(context)"/>
+        <set field="dueRows" from="found.due || []"/>
+        <if condition="found.page">
+            <set field="dueRowsCount" from="found.page.count"/>
+            <set field="dueRowsPageIndex" from="found.page.index"/>
+            <set field="dueRowsPageSize" from="found.page.size"/>
+            <set field="dueRowsPageMaxIndex" from="found.page.maxIndex"/>
+            <set field="dueRowsPageRangeLow" from="found.page.low"/>
+            <set field="dueRowsPageRangeHigh" from="found.page.high"/>
+        </if>
+        <set field="oneFacility" from="!!facilityId"/>
+        <set field="openCounts" from="found.inProgress || []"/>
+    </actions>
+    <widgets>
+        <container-row><row-col lg="8" md="7">
+            <container style="row items-center q-gutter-x-sm">
+                <label text="Counts due" type="h6"/>
+                <link url="findPhysicalInventory" text="Counts"/>
+            </container>
+        </row-col><row-col lg="4" md="5">
+            <!-- hemp: mr-marble:outline/CountStock#e0due -->
+            <form-single name="DueFacility" transition="." map="{facilityId:facilityId}">
+                <field name="facilityId"><default-field title="Facility"><drop-down allow-empty="true" submit-on-select="true">
+                    <dynamic-options transition="getFacilityList" server-search="true" min-length="0"/></drop-down></default-field></field>
+            </form-single>
+        </row-col></container-row>
+        <label text="${found.failure}" type="p" condition="found.failure"/>
+        <label text="Only the first locations of a large facility are looked at: choose a facility, or narrow its schedules." type="p"
+                condition="found.truncated"/>
+        <section name="Due" condition="!found.failure"><widgets>
+            <label text="No count is due." type="p" condition="!dueRows.length"/>
+            <section name="DueRows" condition="dueRows.length"><widgets>
+            <!-- hemp: mr-marble:outline/CountStock#e0due -->
+            <form-list name="DueList" list="dueRows" skip-form="true">
+                <field name="itemText"><default-field title="What"><display/></default-field></field>
+                <field name="facilityName" hide="oneFacility"><default-field title="Facility"><display/></default-field></field>
+                <field name="kindText"><default-field title="Why"><display/></default-field></field>
+                <field name="dueText"><default-field title="Due"><display/></default-field></field>
+                <field name="lastCountDay"><default-field title="Last counted"><display/></default-field></field>
+                <field name="assigneeName"><default-field title="Assignee"><display/></default-field></field>
+                <field name="start"><default-field title="">
+                    <link url="startDue" text="Start" link-type="hidden-form" btn-type="primary"
+                            parameter-map="{facilityId:facilityId, itemType:itemType, locationSeqId:locationSeqId, productId:productId,
+                                countScheduleId:countScheduleId, physicalInventoryId:openId || physicalInventoryId}"
+                            condition="!openId || openStatusId == 'PIInPlanning'" disable-condition="!found.mayCount"
+                            disable-message="A count is started by who may count"/>
+                    <link url="countEntry" text="Enter counts" parameter-map="{physicalInventoryId:openId}" condition="openStatusId == 'PIInProgress'"/>
+                    <link url="editPhysicalInventory" text="In review" parameter-map="{physicalInventoryId:openId}"
+                            condition="openStatusId == 'PIInValidation'"/>
+                </default-field></field>
+                <columns type="mobile">
+                    <column><field-ref name="itemText"/><field-ref name="kindText"/><field-ref name="facilityName"/></column>
+                    <column><field-ref name="dueText"/><field-ref name="assigneeName"/><field-ref name="start"/></column>
+                </columns>
+            </form-list>
+            </widgets></section>
+            <container-box id="CountsInProgress"><box-header title="In progress"/><box-body-nopad>
+                <label text="No count is in progress." type="p" style="q-pa-sm" condition="!openCounts.length"/>
+                <section name="OpenCountRows" condition="openCounts.length"><widgets>
+                <!-- hemp: mr-marble:outline/CountStock#e0due -->
+                <form-list name="OpenCounts" list="openCounts" skip-form="true" paginate="false" row-open-field="physicalInventoryId"
+                       >
+                    <field name="physicalInventoryId"><default-field title="Count">
+                        <link url="countEntry" text="${physicalInventoryId}" link-type="anchor"
+                                parameter-map="{physicalInventoryId:physicalInventoryId}"/></default-field></field>
+                    <field name="placeText"><default-field title="What"><display/></default-field></field>
+                    <field name="facilityName" hide="oneFacility"><default-field title="Facility"><display/></default-field></field>
+                    <field name="progressText"><default-field title="Counted"><display/></default-field></field>
+                    <field name="assigneeName"><default-field title="Assignee"><display/></default-field></field>
+                    <columns type="mobile">
+                        <column><field-ref name="physicalInventoryId"/><field-ref name="placeText"/><field-ref name="facilityName"/></column>
+                        <column><field-ref name="progressText"/><field-ref name="assigneeName"/></column>
+                    </columns>
+                </form-list>
+                </widgets></section>
+            </box-body-nopad></container-box>
+        </widgets></section>
+    </widgets>
+</screen>

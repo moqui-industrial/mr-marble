@@ -15,11 +15,11 @@ const T = (template, values) => ec.resource.expand(template, "", values)
 // a refusal in the user's words, without the code before it
 const plain = message => String(message ?? "").replace(/^(Error: )*([A-Z][A-Z_]+: )?/, "")
 
-// A service call as the user in a transaction of its own: {out} or {failure}, never an error of the request
-function call(name, parameters) {
+// Work as the user that may be refused: {out} or {failure}, never an error of the request
+function attempt(body) {
     ec.message.pushErrors()
     try {
-        const out = ec.service.sync().name(COUNTS + name).parameters(parameters).requireNewTransaction(true).call() || {}
+        const out = body() || {}
         return ec.message.hasError() ? {failure: ec.message.getErrorsString()} : {out}
     } catch (error) {
         return {failure: String(error?.message ?? error)}
@@ -28,6 +28,27 @@ function call(name, parameters) {
         ec.message.popErrors()
     }
 }
+// A service call in a transaction of its own
+const call = (name, parameters) =>
+    attempt(() =>
+        ec.service
+            .sync()
+            .name(COUNTS + name)
+            .parameters(parameters)
+            .requireNewTransaction(true)
+            .call()
+    )
+
+// What a line's stock is known by: found stock, its serial number, lot and container
+const stockText = line =>
+    [
+        line.extra ? L("Found") : null,
+        line.serialNumber ? L("Serial") + " " + line.serialNumber : null,
+        line.lotId ? L("Lot") + " " + (line.lotNumber || line.lotId) : null,
+        line.containerId ? L("Container") + " " + line.containerId : null
+    ]
+        .filter(Boolean)
+        .join(" · ")
 
 // The count of a physical inventory in review and a page of its lines, or null: {count, reviewed, lines, page (the list's page
 // fields), expectedShown, financialShown, mayReview, mayPost (the user's permissions, which the services check), approved (lines a
@@ -58,14 +79,7 @@ function reviewOf(physicalInventory, paging = {}) {
         operationKey: "count-post-" + ec.user.randomString(24),
         lines: Array.from(out.lines || []).map(line =>
             Object.assign({}, line, {
-                stockText: [
-                    line.extra ? L("Found") : null,
-                    line.serialNumber ? L("Serial") + " " + line.serialNumber : null,
-                    line.lotId ? L("Lot") + " " + (line.lotNumber || line.lotId) : null,
-                    line.containerId ? L("Container") + " " + line.containerId : null
-                ]
-                    .filter(Boolean)
-                    .join(" · "),
+                stockText: stockText(line),
                 resultText: plain(line.postMessage || line.conflictText || line.skipReasonText),
                 mayResolve: ["PicConflict", "PicFailed"].includes(line.statusId),
                 movedText: Array.from(line.movements || [])
@@ -179,4 +193,4 @@ function post(p) {
         if (!row.ok) ec.message.addMessage(bucketText(row.key) + " " + L("not posted") + ": " + plain(row.message), "warning")
 }
 
-;({reviewOf, review, resolve, recount, post})
+;({reviewOf, review, resolve, recount, post, attempt, call, plain, stockText, L, T})

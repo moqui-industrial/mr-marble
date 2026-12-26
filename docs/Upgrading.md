@@ -362,8 +362,17 @@ another person now).
 
 Edit Physical Inventory of a submitted count shows its lines. Who may review counts (`STOCK_COUNT_REVIEW`) resolves a line whose
 stock moved, by counting it again or by carrying its variance forward for a reason, and sends all of them back with Recount; who may
-adjust stock (`STOCK_ADJUST`) posts it. Stock and Full hold both, as before: no grant and no data changes. A line that is counted
-again is entered where counts are entered, as the first time: Marble has no screen for that.
+adjust stock (`STOCK_ADJUST`) posts it. Stock and Full hold both, as before: no grant and no data changes.
+
+## Counts are started and entered in Marble (December 2026)
+
+Physical Inventory has two more pages, for who may count (`STOCK_COUNT`, held by Stock and Full as before; no grant changes).
+**Counts due**, from Find Physical Inventory's Due, lists what is due in a facility by its count schedules or was asked for, with
+Start, and the counts in progress. **Enter counts**, from there or from the count's own page, takes one open line after the other on
+a phone or at a desk: the number and Enter. A line sent back to be counted again is entered there too. On a blind count neither page
+shows what the records say. Marble has no screen for the count schedules: they are made in BOSS's Warehouse, or loaded as data.
+
+The notice of the counts due opens Counts due for who may not open it in BOSS's Warehouse. The seed load below brings its link.
 
 ## Purchase orders are approved and refused in Marble (December 2026)
 
@@ -382,5 +391,5 @@ before keeps the topic's own link, so an order that waited for approval meanwhil
 
 The other notices about a record that Marble has a page of open there in the same way: late receipts, supplier responses, quotes,
 order changes, credit holds and high priority orders on Order Detail; bills and invoices on Edit Invoice; payments on Edit Payment;
-returns, suppliers, production runs, requests and cases, and assigned work items (in My Account for who has no task screens). The
-rows are in the same file.
+returns, suppliers, production runs, requests and cases, and assigned work items (in My Account for who has no task screens); and
+counts due on Counts due. The rows are in the same file.

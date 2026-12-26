@@ -17,6 +17,8 @@
 // - Edit Physical Inventory reviews and posts a submitted count (template/product/CountPosting.js): at the version of the review it
 //   showed, once, by who may adjust stock, the stock not posted named, rendered once in qvt; and a line in conflict is
 //   resolved there, its variance carried for a reason or counted again, one by one or all at once, and left as it is for who comes late;
+// - Counts due starts what is due once, and Enter counts takes its lines, blind, with what somebody else entered meanwhile, a scan
+//   and stock found, each page rendered once in qvt;
 // - Shipment Detail ships issued supplier returns and advances their return and item together;
 // - an asset pool and its store are written through Mantle's pool services, a store already in the pool refused by name.
 // The rules are Mantle's (mr-mantle test/shipment/StockStatus, test/work/ProductionOrders, the BOM and load specs).
@@ -1070,6 +1072,149 @@ feature("a count's lines in conflict are carried for a reason or counted again, 
         r.complete.status == "PIComplete" && r.complete.onHand == "8,5,6"
         r.complete.lines == "PicPosted,PicPosted,PicPosted"
         r.lateComplete.errors == "" && r.lateComplete.messages.includes("this count is no longer in review")
+    }
+})
+
+// what was counted, entered on the count's own page (template/product/CountEntry.js over record#CountLine), from the list of the
+// counts due that the notice opens (CountsDue)
+feature("a count that is due is started once, entered line by line, blind, and submitted with what is still open", {
+    when() {
+        const PAGE = "Asset/PhysicalInventory/CountEntry",
+            PLACE = "COUNT1",
+            PRODUCT = "SPEC_SR_CNE",
+            ASSETS = ["SPEC_SR_E1", "SPEC_SR_E2", "SPEC_SR_E3", "SPEC_SR_E4"]
+        const {countScheduleId} = system(() => {
+            make("mantle.product.Product", {
+                productId: PRODUCT,
+                productName: "Stock spec entered",
+                productTypeEnumId: "PtAsset",
+                assetTypeEnumId: "AstTpInventory",
+                amountUomId: "OTH_ea",
+                ownerPartyId: ORG
+            })
+            make("mantle.facility.FacilityLocation", {facilityId: FACILITY, locationSeqId: PLACE, locationTypeEnumId: "FltPick"})
+            for (const assetId of ASSETS) {
+                stock(assetId, ORG, FACILITY, PRODUCT, 4321)
+                serve("update#mantle.product.asset.Asset", {assetId, locationSeqId: PLACE})
+            }
+            return make("mantle.facility.CountSchedule", {
+                organizationPartyId: ORG,
+                facilityId: FACILITY,
+                locationSeqId: PLACE,
+                scheduleKindEnumId: "CskPeriodic",
+                frequencyDays: 30,
+                countModeEnumId: "CntModeCycle",
+                isBlind: "Y",
+                fromDate: since
+            })
+        })
+        const due = asUser(STOCK, () => render("Asset/PhysicalInventory/CountsDue", {facilityId: FACILITY}, "qvt"))
+        const start = () =>
+            asUser(STOCK, () =>
+                selected("Asset/PhysicalInventory/CountsDue/startDue", {
+                    facilityId: FACILITY,
+                    itemType: "location",
+                    locationSeqId: PLACE,
+                    countScheduleId
+                })
+            )
+        const started = [start(), start()]
+        const counts = rows("mantle.product.asset.PhysicalInventoryAndCount", {facilityId: FACILITY, scopeLocationSeqId: PLACE})
+        const {physicalInventoryId} = counts[0]
+        const line = assetId => countLine(physicalInventoryId, assetId)
+        const act = (transition, values) =>
+            asUser(STOCK, () => selected(PAGE + "/" + transition, Object.assign({physicalInventoryId}, values)))
+        const enter = (transition, assetId, values) =>
+            act(
+                transition,
+                Object.assign({physicalInventoryCountId: line(assetId).physicalInventoryCountId, seenState: "PicOpen|"}, values)
+            )
+        const page = asUser(STOCK, () => render(PAGE, {physicalInventoryId}, "qvt"))
+
+        const [ONE, TWO, THREE] = ASSETS
+        const blank = enter("recordLine", ONE, {quantity: ""})
+        const counted = enter("recordLine", ONE, {quantity: "2.5"})
+        const zero = enter("recordLine", TWO, {quantity: "0"})
+        const noReason = enter("skipLine", THREE, {})
+        const skipped = enter("skipLine", THREE, {skipReasonEnumId: "CntSkNoAccess"})
+        // entered by somebody else since the page was read
+        system(() => recordCount(physicalInventoryId, TWO, 9))
+        const meanwhile = enter("recordLine", TWO, {quantity: "7"})
+        // and one of somebody else's that the page showed, corrected
+        system(() => recordCount(physicalInventoryId, TWO, 9))
+        const module = "component://mr-marble/template/product/CountEntry.js"
+        const inAsset = run =>
+            asUser(STOCK, () => ec.artifactExecution.runAsUser("component://mr-marble/screen/SimpleScreens/Asset.xml", run))
+        const {seenState} = inAsset(
+            () => ec.resource.script(module).entryOf({physicalInventoryId, lineId: line(TWO).physicalInventoryCountId}).line
+        )
+        const corrected = enter("recordLine", TWO, {quantity: "8", seenState})
+        const found = act("addFoundStock", {productId: RM, foundLocationSeqId: PLACE, quantity: "3"})
+        const onTheList = act("addFoundStock", {productId: PRODUCT, foundLocationSeqId: PLACE, quantity: "3"})
+        // a scan: a line by its asset, the lines of a location, stock that is no line of the count
+        const scan = scanText =>
+            inAsset(() =>
+                ec.resource
+                    .script(module)
+                    .matchesOf({physicalInventoryId, scanText})
+                    .map(match => match.identityType + ":" + match.id)
+                    .join()
+            )
+        const scans = [ONE, PLACE, FIN, "SPEC_SR_NOTHING"].map(scan)
+        const entered = rows(COUNT_LINE, {physicalInventoryId})
+            .map(row =>
+                [row.assetId || "found " + row.productId, row.statusId, toDecimal(row.quantityOnHand ?? -1).toNumber()].join(" ")
+            )
+            .sort()
+        const submitted = act("submitCount")
+        // a planned count is started from its own page
+        const planned = serve(COUNTS + "create#Count", {facilityId: FACILITY, assetIds: ["SPEC_SR_A1"]}).physicalInventoryId
+        const plannedStart = asUser(STOCK, () => selected(PAGE + "/startCount", {physicalInventoryId: planned}))
+        return {
+            due,
+            started,
+            counts,
+            page,
+            blank,
+            counted,
+            zero,
+            noReason,
+            skipped,
+            meanwhile,
+            corrected,
+            found,
+            onTheList,
+            scans,
+            lineId: line(ONE).physicalInventoryCountId,
+            entered,
+            submitted,
+            plannedStart:
+                plannedStart.errors + one("mantle.product.asset.PhysicalInventory", {physicalInventoryId: planned}).statusId,
+            statusId: one("mantle.product.asset.PhysicalInventory", {physicalInventoryId}).statusId
+        }
+    },
+    then(r) {
+        r.due.errors == "" && !r.due.output.includes("Error rendering")
+        r.due.output.includes("Location COUNT1") && r.due.output.includes("Count every few days")
+        r.started.every(({errors}) => errors == "")
+        r.counts.length == 1 && r.counts[0].isBlind == "Y"
+        r.page.errors == "" && !r.page.output.includes("Error rendering")
+        r.page.output.includes("4 of 4 lines still open") && r.page.output.includes("Stock spec entered")
+        // a blind count: nothing of what the records say
+        !/4,?321/.test(r.page.output)
+        r.blank.errors.includes("Enter the quantity counted")
+        r.counted.errors == "" && r.zero.errors == "" && r.zero.messages == ""
+        r.noReason.errors.includes("Give the reason") && r.skipped.errors == ""
+        r.meanwhile.errors == "" && r.meanwhile.messages.includes("your entry replaces theirs")
+        r.corrected.errors == "" && r.corrected.messages == ""
+        r.found.errors == ""
+        r.onTheList.errors == "" && r.onTheList.messages.includes("This stock is a line of the count")
+        r.scans.join(" | ") == `line:${r.lineId} | location:COUNT1 | found:${FIN} | `
+        r.entered.join("; ") ==
+            `SPEC_SR_E1 PicCounted 2.5; SPEC_SR_E2 PicCounted 8; SPEC_SR_E3 PicSkipped -1; SPEC_SR_E4 PicOpen -1; found ${RM} PicCounted 3`
+        r.submitted.errors == "" && r.submitted.messages.includes("submitted for review")
+        r.statusId == "PIInValidation"
+        r.plannedStart == "PIInProgress"
     }
 })
 

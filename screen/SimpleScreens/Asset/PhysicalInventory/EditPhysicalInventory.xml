@@ -17,7 +17,8 @@ along with this software (see the LICENSE.md file). If not, see
     variance, for whoever reviews it (Review, again after stock moved) and posts it (Post: the variances approved, at the
     version of the review shown, each stock bucket on its own and one not posted named). Lines whose stock moved stay in
     conflict and keep the count open until its reviewer has read what moved: Resolve on the line counts it again or carries the
-    counted variance forward for a reason, and Recount sends them all back to be counted. -->
+    counted variance forward for a reason, and Recount sends them all back to be counted. What was counted is entered on Enter
+    counts (CountEntry.xml), which a planned count's Start and a count in progress open. -->
 <!-- hemp: mr-marble:outline/CountStock -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-include="false" default-menu-title="Edit Physical Inventory">
@@ -27,6 +28,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="editAsset" method="get"><default-response url="../../Asset/AssetDetail"/></transition>
     <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
     <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
+    <transition name="countEntry" method="get"><default-response url="../CountEntry"/></transition>
 
     <!-- the date of a count that changed stock is a correction of posted history (ACCOUNTING_POSTED_EDIT, checked in Mantle);
         without it the form gives the comments alone and the count keeps its date -->
@@ -64,6 +66,8 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find-count entity-name="mantle.product.asset.AssetDetail" count-field="stockChangeCount">
             <econdition field-name="physicalInventoryId"/></entity-find-count>
         <set field="canChangeDate" from="!stockChangeCount || ec.user.hasPermission('ACCOUNTING_POSTED_EDIT')"/>
+        <!-- a count to start or to enter: a physical inventory posted by hand is no count, and is complete at once -->
+        <set field="toCount" from="['PIInPlanning', 'PIInProgress'].includes(physicalInventory?.statusId)"/>
         <!-- a submitted count's lines, its review and what it may post, or null -->
         <set field="counted" from="ec.resource.script('component://mr-marble/template/product/CountPosting.js').reviewOf(physicalInventory,
                 {pageIndex:pageIndex, pageSize:pageSize, pageNoLimit:pageNoLimit})"/>
@@ -72,6 +76,15 @@ along with this software (see the LICENSE.md file). If not, see
     </actions>
     <widgets>
         <context record-entity="mantle.product.asset.PhysicalInventory" record-id="${physicalInventoryId}" title="Physical inventory ${physicalInventoryId}"/>
+        <section name="EntryActions" condition="toCount"><widgets>
+            <container style="row items-center q-gutter-xs m-record-actions">
+                <link url="../CountEntry/startCount" text="Start" link-type="hidden-form" shortcut="G" btn-type="primary"
+                        parameter-map="{physicalInventoryId:physicalInventoryId}" condition="physicalInventory.statusId == 'PIInPlanning'"
+                        disable-condition="!ec.user.hasPermission('STOCK_COUNT')" disable-message="A count is started by who may count"/>
+                <link url="countEntry" text="Enter counts" shortcut="E" btn-type="primary" parameter-map="{physicalInventoryId:physicalInventoryId}"
+                        condition="physicalInventory.statusId == 'PIInProgress'"/>
+            </container>
+        </widgets></section>
         <section name="CountActions" condition="counted"><widgets>
             <container style="row items-center q-gutter-xs m-record-actions">
                 <container-dialog id="PostCountDialog" button-text="Post" shortcut="P" width="560" title="Post count ${physicalInventoryId}"

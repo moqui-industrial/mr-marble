@@ -21,7 +21,10 @@ along with this software (see the LICENSE.md file). If not, see
     <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory.xml"/>
     <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory.xml"/>
     <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/EditPhysicalInventory.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountEntry.xml"/>
+    <link type="implements" artifact="screen:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountsDue.xml"/>
     <link type="code" file="template/product/CountPosting.js"/>
+    <link type="code" file="template/product/CountEntry.js"/>
     <section id="sdmf9" title="Adjust">
         <element id="e5472" kind="form" label="PhI Qty, PhI Diff, Physical Diff">
             <interaction>for a product at a place, the quantity that is there or the difference, with the reason and
@@ -60,6 +63,58 @@ along with this software (see the LICENSE.md file). If not, see
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory.xml#SubmitSelected"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory.xml#ReviewSelected"/>
             <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory.xml#CancelSelected"/>
+        </element>
+        <element id="e0due" kind="table" label="Counts due">
+            <shows>what is due in a facility, a location or a product, with why, since when, when it was counted last and
+                for whom; and the counts in progress with how many lines are counted. The notice of the counts due opens
+                it for its facility</shows>
+            <interaction>Start, for what is due and for a planned count on its page; Enter counts for one in
+                progress</interaction>
+            <response>the records are noted as they are now, and the first line waits to be counted; what somebody else
+                started meanwhile is gone on with, not counted twice</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#azhw9"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountsDue.xml#DueList"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountsDue.xml#OpenCounts"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountsDue.xml#DueFacility"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountsDue.xml#startDue:post"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountEntry.xml#startCount:post"/>
+        </element>
+        <element id="e0ent" kind="form" label="Enter counts">
+            <shows>one line still open after the other: the product, its location, serial number, lot and container, and
+                what the records say unless the count is blind; on a line sent back to be counted again, that it was, and
+                not what was counted before; below, every line with what was entered</shows>
+            <interaction>the number counted and Enter, zero for nothing there; or Not counted with a reason; or left
+                open with Next; one entered before chosen and corrected</interaction>
+            <response>the next open line comes, with the cursor in its number; nothing entered is refused at the number;
+                an entry that replaces one somebody else made meanwhile says so</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#azhw9"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountEntry.xml#CountLineForm"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountEntry.xml#NotCounted"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountEntry.xml#EntryLines"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountEntry.xml#recordLine:post"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountEntry.xml#skipLine:post"/>
+        </element>
+        <element id="e0scn" kind="field" label="Scan">
+            <interaction>an asset, its serial number, a container, a product or a location, scanned or typed; a barcode
+                that a scanner types where the number goes is a scan too</interaction>
+            <response>its line opens, or one is chosen of several; a location leaves only its lines; a product that is on
+                no line opens Found stock</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#azhw9"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountEntry.xml#ScanForm"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountEntry.xml#findLine:post"/>
+        </element>
+        <element id="e0fnd" kind="form" label="Found stock">
+            <interaction>stock that is no line of the count: its product, location and lot, and how much</interaction>
+            <response>it is a line of the count for its reviewer; stock that is a line already opens that line</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#azhw9"/>
+            <link type="implements" artifact="form:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountEntry.xml#FoundStock"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountEntry.xml#addFoundStock:post"/>
+        </element>
+        <element id="e0sub" kind="button" label="Submit for review">
+            <shows>how many lines are still open, which stay uncounted</shows>
+            <response>entry stops, and the count opens for its review</response>
+            <link type="designs" ref="mr-mantle:story/KeepStock#azhw9"/>
+            <link type="implements" artifact="transition:component://mr-marble/screen/SimpleScreens/Asset/PhysicalInventory/CountEntry.xml#submitCount:post"/>
         </element>
         <element id="ehv3p" kind="table" label="Post a count">
             <shows>for a submitted count, each line with what the records said, what was counted, what moved since, the

@@ -79,7 +79,7 @@ const recordPages = {
     TimePeriod: ["mantle.party.time.TimePeriod", "timePeriodId", "Time period", ["FindTimePeriod"]],
     AssetPool: ["mantle.product.asset.AssetPool", "assetPoolId", "Asset pool", ["FindAssetPool"]],
     Container: ["mantle.product.asset.Container", "containerId", "Container", ["FindContainer"]],
-    PhysicalInventory: ["mantle.product.asset.PhysicalInventory", "physicalInventoryId", "Count", ["FindPhysicalInventory"]],
+    PhysicalInventory: ["mantle.product.asset.PhysicalInventory", "physicalInventoryId", "Count", ["FindPhysicalInventory", "CountsDue"]],
     Product: ["mantle.product.Product", "productId", "Product", ["FindProduct"]],
     Category: ["mantle.product.category.ProductCategory", "productCategoryId", "Category", ["FindCategory", "CategoryTree"]],
     Feature: ["mantle.product.feature.ProductFeature", "productFeatureId", "Feature", ["FindFeature"]],

@@ -43,7 +43,7 @@ feature("every link of Marble's screens names a screen or a transition", {
 
 feature("every link that Marble adds to a notice names a page, and a parameter that the page takes", {
     when() {
-        const names = ["orderId", "invoiceId", "paymentId", "returnId", "requestId", "workEffortId", "supplierPartyId", "organizationPartyId"]
+        const names = ["orderId", "invoiceId", "paymentId", "returnId", "requestId", "workEffortId", "supplierPartyId", "organizationPartyId", "facilityId"]
         const message = Object.assign(Object.fromEntries(names.map(name => [name, "X 1"])), {
             sourceEntityName: "mantle.order.OrderHeader",
             sourceId: "X 1"
