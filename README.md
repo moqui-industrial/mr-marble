@@ -62,9 +62,11 @@ everything, or one group per menu group (`MarbleErpSell`, `MarbleErpBuy`, `Marbl
 `MarbleErpAdmin` is deprecated: kept for the accounts in it with Full's grants, and given to no one new. A database
 loaded before Marble's upgrade needs the steps of [Upgrading a database](docs/Upgrading.md).
 
-**The handheld warehouse** is a small application for the width of a scanner: receive, move an asset or a container, and
-pack, by scanning (`screen/BasicHandheld/Warehouse.xml`). No menu has it until an organization that uses handhelds adds
-it, in a component's `MoquiConf.xml` or the runtime conf. The name must be `hhwh`, which its links use:
+**The handheld warehouse** is a small application for the width of a scanner (`screen/BasicHandheld/Warehouse.xml`): choose
+the warehouse, then scan an asset, a container, a location or a product to move it, scan a shipment to pack it, see which
+picking locations need stock, and receive stock that has no purchase order. It is mounted nowhere by default: an
+organization that uses handhelds adds it to the applications, in the `MoquiConf.xml` of its own component or in the runtime
+conf, and starts the server again. The name must be `hhwh`, which its links use:
 
 ```xml
 <screen-facade><screen location="component://webroot/screen/webroot/apps.xml">
@@ -73,8 +75,10 @@ it, in a component's `MoquiConf.xml` or the runtime conf. The name must be `hhwh
 </screen></screen-facade>
 ```
 
-It is then at `/qapps/hhwh` for `ADMIN`, `MarbleErpFull` and `MarbleErpStock`, which hold its artifact group `SimpleHhWh`.
-A link there to a record that only the desk shows, such as an order in Pack Shipment, is drawn without its target.
+It is then in the app list and at `/qapps/hhwh`. A user needs to be in `MarbleErpStock`, `MarbleErpFull` or `ADMIN`: they hold
+its artifact group `SimpleHhWh`, which any other user is refused without, and the stock permissions its services ask for
+(Mantle's `STOCK_RECEIVE`, `STOCK_MOVE`, `SHIPMENT_PACK` and others). A link there to a record that only the desk shows, such
+as an order in Pack Shipment, is drawn without its target.
 
 An employee's birth date, home and mobile phone and home address are shown to a user who may open the Party screens (Full
 and Setup), where they are entered, and to the employee and HR; the customer, supplier, order and shipment screens leave
