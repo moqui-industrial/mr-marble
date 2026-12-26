@@ -1,0 +1,42 @@
+// A link of a Marble screen names a screen or a transition that is there, in Marble's own mount, in My Account and in the handheld
+// warehouse, which an organization that uses handhelds mounts itself (README.md). One that names nothing is drawn disabled, and a
+// drop-down of it has no choices. The reader is the framework's, test/LinkReader.js there; the control is a mount without the
+// screens it links to.
+// Run: ./moq test mr-marble --spec LinkTargets
+const {unresolved} = ec.resource.script("component://framework/test/LinkReader.js")
+const SCREEN = "component://mr-marble/screen/"
+const MOUNTS = {
+    marble: SCREEN + "marble.xml",
+    my: SCREEN + "MyAccount.xml",
+    hhwh: SCREEN + "BasicHandheld/Warehouse.xml",
+    system: "component://tools/screen/System.xml"
+}
+const KNOWN = {
+    // shown inside the page of the request or the task (include-screen), whose subscreens and transitions these are
+    [SCREEN + "SimpleScreens/Request/EditRequest/RequestCommentNested.xml"]: ["RequestCommentReply", "RequestCommentUpdate"],
+    [SCREEN + "SimpleScreens/Task/TaskSummary/TaskCommentNested.xml"]: ["TaskCommentReply", "TaskCommentUpdate", "deleteComment"],
+    // drawn disabled on purpose, with why as its tooltip
+    [SCREEN + "SimpleScreens/Accounting/Payment/BulkPaymentCheck.xml"]: ["invalid"]
+}
+// the screens of the desk that the handheld takes in link to the desk's records, which it does not have
+const DESK_ONLY = ["SimpleScreens/Asset/Asset/MoveAsset.xml", "SimpleScreens/Asset/Container/MoveContainer.xml", "SimpleScreens/Shipping/PackShipment/"]
+
+feature("every link of Marble's screens names a screen or a transition", {
+    when() {
+        const {count, unresolved: marble} = unresolved(MOUNTS, SCREEN, KNOWN)
+        const alone = unresolved({hhwh: MOUNTS.hhwh}, SCREEN, KNOWN).unresolved
+        return {
+            count,
+            marble,
+            handheld: alone.filter(line => !DESK_ONLY.some(desk => line.startsWith(SCREEN + desk))),
+            desk: alone.filter(line => line.includes("PackSummary.xml: //${appRoot}/Order/OrderDetail")).length
+        }
+    },
+    then({count, marble, handheld, desk}) {
+        count > 2500
+        marble.join("\n") == ""
+        handheld.join("\n") == ""
+        // the control
+        desk == 1
+    }
+})

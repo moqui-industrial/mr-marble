@@ -62,6 +62,20 @@ everything, or one group per menu group (`MarbleErpSell`, `MarbleErpBuy`, `Marbl
 `MarbleErpAdmin` is deprecated: kept for the accounts in it with Full's grants, and given to no one new. A database
 loaded before Marble's upgrade needs the steps of [Upgrading a database](docs/Upgrading.md).
 
+**The handheld warehouse** is a small application for the width of a scanner: receive, move an asset or a container, and
+pack, by scanning (`screen/BasicHandheld/Warehouse.xml`). No menu has it until an organization that uses handhelds adds
+it, in a component's `MoquiConf.xml` or the runtime conf. The name must be `hhwh`, which its links use:
+
+```xml
+<screen-facade><screen location="component://webroot/screen/webroot/apps.xml">
+    <subscreens-item name="hhwh" menu-title="HH Warehouse" menu-index="20"
+            location="component://mr-marble/screen/BasicHandheld/Warehouse.xml"/>
+</screen></screen-facade>
+```
+
+It is then at `/qapps/hhwh` for `ADMIN`, `MarbleErpFull` and `MarbleErpStock`, which hold its artifact group `SimpleHhWh`.
+A link there to a record that only the desk shows, such as an order in Pack Shipment, is drawn without its target.
+
 An employee's birth date, home and mobile phone and home address are shown to a user who may open the Party screens (Full
 and Setup), where they are entered, and to the employee and HR; the customer, supplier, order and shipment screens leave
 them out for anyone else (`template/party/PartyPrivacy.js`, over Mantle's rule).
