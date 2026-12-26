@@ -264,7 +264,7 @@ feature("Edit Payment's settlement applies one payment across two invoices with 
 
 // The approval of a payment above the organization's amount for a second person is asked for and given on Edit Payment (Mantle's
 // PaymentApprovals.js, whose rules AccountingPaymentApprovals tests).
-feature("Edit Payment asks for a second person's approval and gives it, and the payment may then be delivered", {
+feature("Edit Payment asks for a second person's approval, says when no one else may give it, and gives it, and the payment may then be delivered", {
     when() {
         const amount = paymentApprovalAmount =>
             settle().call("mantle.ledger.LedgerServices.store#OrganizationSwitches", {
@@ -280,6 +280,12 @@ feature("Edit Payment asks for a second person's approval and gives it, and the 
         const paymentId = settle().payment(f, "120", "payable", {statusId: "PmntPromised", paymentInstrumentEnumId: "PiOther"})
         const before = access(paymentId).capabilities.canDeliver
         const asked = post(payUser, "requestPaymentApproval", {paymentId})
+        // one made by the only approver: there is no one else to tell
+        signIn(payApprover)
+        const own = settle().payment(f, "130", "payable", {statusId: "PmntPromised", paymentInstrumentEnumId: "PiOther"})
+        ec.message.clearAll()
+        const untold = post(payUser, "requestPaymentApproval", {paymentId: own})
+        const warned = Array.from(ec.message.messageInfos || []).map(info => `${info.typeString}: ${info.message}`)
         const approved = post(payApprover, "approvePayment", {
             paymentId,
             approvalVersion: access(paymentId).paymentApproval.approvalVersion
@@ -288,10 +294,11 @@ feature("Edit Payment asks for a second person's approval and gives it, and the 
         const after = access(paymentId)
         signIn("john.doe")
         amount(null)
-        return {before, asked, approved, after}
+        return {before, asked, untold, warned, approved, after}
     },
-    then({before, asked, approved, after}) {
-        before == false && asked.errors == "" && approved.errors == ""
+    then({before, asked, untold, warned, approved, after}) {
+        before == false && asked.errors == "" && approved.errors == "" && untold.errors == ""
+        warned.length == 1 && warned[0].startsWith("warning: No one was told: nobody else who works for this organization may approve payment")
         after.capabilities.canDeliver == true && after.paymentApproval.text.startsWith("Approved by")
     }
 })

@@ -55,8 +55,11 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="actionKey" from="operationKey ? ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
                 .rowOperationKey('iv:', operationKey, invoiceId, stateAction || statusId) : null"/>
             <if condition="!action &amp;&amp; statusId == 'InvoiceReceived'"><then>
-                <service-call name="mantle.account.InvoiceServices.request#PayableApproval"
+                <service-call name="mantle.account.InvoiceServices.request#PayableApproval" out-map="approvalRequest"
                         in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:lastUpdatedStamp}"/>
+                <if condition="!approvalRequest?.notifiedCount">
+                    <message type="warning">No one was told: nobody else who works for this organization may approve bill ${invoiceId}. Ask someone who may.</message>
+                </if>
             </then><else-if condition="!action &amp;&amp; statusId == 'InvoiceApproved'">
                 <service-call name="mantle.account.InvoiceServices.approve#Payable"
                         in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:lastUpdatedStamp,

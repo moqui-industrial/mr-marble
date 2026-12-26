@@ -76,8 +76,13 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- hemp: mr-marble:outline/PaymentRecord#ez5hu -->
     <transition name="requestPaymentApproval" method="post">
         <parameter name="paymentId"/><parameter name="organizationPartyId"/>
-        <service-call name="mantle.account.PaymentServices.request#PaymentApproval"
-                in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId}"/>
+        <actions>
+            <service-call name="mantle.account.PaymentServices.request#PaymentApproval" out-map="approvalRequest"
+                    in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId}"/>
+            <if condition="!approvalRequest?.notifiedCount">
+                <message type="warning">No one was told: nobody else who works for this organization may approve payment ${paymentId}. Ask someone who may.</message>
+            </if>
+        </actions>
         <default-response url="."/>
     </transition>
     <!-- hemp: mr-marble:outline/PaymentRecord#ez5hu -->
