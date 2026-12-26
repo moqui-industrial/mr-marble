@@ -271,6 +271,41 @@ feature("who decides purchase approvals and may not approve orders is offered wh
     }
 })
 
+feature("one approval that takes both steps of a sequence is the last one, given by who may also approve purchase orders", {
+    when() {
+        // a step for each of two categories the product is in, both first
+        const categories = ["SPEC_PDEC_CAT_A", "SPEC_PDEC_CAT_B"]
+        const rule = values =>
+            serve("mantle.order.PurchaseServices.store#PurchaseApprovalPolicy", {
+                organizationPartyId: ORG,
+                sourceTypeEnumId: "PasOrder",
+                changeReason: "Spec",
+                ...values
+            }).approvalPolicyId
+        for (const productCategoryId of categories) {
+            make("mantle.product.category.ProductCategory", {
+                productCategoryId,
+                categoryName: productCategoryId,
+                productCategoryTypeEnumId: "PctCatalog",
+                ownerPartyId: ORG
+            })
+            make("mantle.product.category.ProductCategoryMember", {productCategoryId, productId: PRODUCT, fromDate: since})
+        }
+        const policyIds = categories.map(productCategoryId =>
+            rule({sequenceNum: 1, productCategoryId, description: productCategoryId})
+        )
+        const orderId = placed()
+        const shown = {checker: asUser(CHECKER, () => stateOf(orderId)), approver: asUser(APPROVER, () => stateOf(orderId))}
+        for (const approvalPolicyId of policyIds) rule({approvalPolicyId, endPolicy: "Y"})
+        return shown
+    },
+    then({checker, approver}) {
+        checker.steps.length == 2 && checker.decide && !checker.approve
+        checker.whyNot.includes("who may also approve purchase orders")
+        approver.approve && approver.whyNot == ""
+    }
+})
+
 feature("where the buying policy requires no decision, the order's own Approve stays for who has none to give", {
     when() {
         const orderId = placed(OPEN_ORG)
