@@ -1137,8 +1137,8 @@ feature("a count that is due is started once, entered line by line, blind, and s
         // what is typed or scanned where the number goes: a comma where a point is the sign, codes, an id of digits, and nothing known
         const typed = ["1,5", ONE, FIVE, "SPEC_SR_NOTHING"].map(quantity => enter("recordLine", FOUR, {quantity}))
         const notANumber = line(FOUR).statusId
-        // numbers all the same: one that no code of this count has, and in a locale with a decimal comma
-        const digits = enter("recordLine", FIVE, {quantity: "12345678"})
+        // as many digits as a barcode has, which nothing is known by, and the same said to be a quantity
+        const digits = ["12345678", "12345678.0"].map(quantity => enter("recordLine", FIVE, {quantity}))
         const localized = asUser(STOCK, () => {
             ec.user.setLocale("de-DE")
             try {
@@ -1232,7 +1232,8 @@ feature("a count that is due is started once, entered line by line, blind, and s
         r.typed[2].errors == "" && r.typed[2].messages.includes("To enter it as a quantity, write 947361.0")
         r.typed[3].errors.includes("nothing in this count has that code")
         r.notANumber == "PicOpen"
-        r.digits.errors == "" && r.digits.messages == ""
+        r.digits[0].errors.includes("may be a scan") && r.digits[0].errors.includes("write 12345678.0")
+        r.digits[1].errors == "" && r.digits[1].messages == ""
         r.localized[0].errors.includes("1,5") && r.localized[1].errors == ""
         r.zero.errors == "" && r.zero.messages == ""
         r.noReason.errors.includes("Give the reason") && r.skipped.errors == ""

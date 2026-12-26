@@ -111,8 +111,7 @@ const inCount = (physicalInventoryId, field, value) =>
 const isOwnCode = (physicalInventoryId, code) =>
     inCount(physicalInventoryId, "assetId", code) || inCount(physicalInventoryId, "containerId", code)
 // What a code names, by Mantle's get#ScannedIdGeneral as in the handheld screens: in a transaction of its own, so a user who may not
-// look products up still finds the count's own lines, and without its messages, which are about its search and not about this page;
-// {failed} when it was refused, and says nothing about the code
+// look products up still finds the count's own lines, and without its messages, which are about its search and not about this page
 function named(facilityId, code) {
     const told = Array.from(ec.message.messageInfos || []),
         publicTold = Array.from(ec.message.publicMessages || [])
@@ -130,18 +129,16 @@ function named(facilityId, code) {
     for (const {message, typeString} of told)
         if (publicTold.includes(message)) ec.message.addPublic(message, typeString)
         else ec.message.addMessage(message, typeString)
-    return out || {failed: true}
+    return out || {}
 }
 // What a scanned or typed code is in a count: its lines of that asset (its id or serial number) or container, wherever they are; a
 // location of its facility, whose lines are then counted; its lines of that product, at the location chosen before when there is
 // one; or, with none of these, the product as stock found. A line still open comes before one that is not, and when there are more
 // than a list can show the last entry says how many
-const matchesOf = p => lookUp(p).matches
-// {matches, failed}: failed when products could not be looked up, so no match does not say that it is no code
-function lookUp(p) {
+function matchesOf(p) {
     const code = String(p.scanText ?? "").trim()
     const count = code ? call("get#Count", {physicalInventoryId: p.physicalInventoryId, pageSize: 1}).out?.count : null
-    if (!count) return {matches: []}
+    if (!count) return []
     const {physicalInventoryId, facilityId} = count
     const found = named(facilityId, code)
     const held = (field, values) => Array.from(new Set(values)).filter(value => inCount(physicalInventoryId, field, value))
@@ -193,14 +190,13 @@ function lookUp(p) {
             label: placeText(location),
             detail: count.facilityName
         })
-    if (matches.length) return {matches}
-    const stockFound = productIds.slice(0, 1).map(id => ({
+    if (matches.length) return matches
+    return productIds.slice(0, 1).map(id => ({
         identityType: "found",
         id,
         label: L("Found stock"),
         detail: ec.entity.find("mantle.product.Product").condition("productId", id).useCache(true).one()?.productName || id
     }))
-    return {matches: stockFound, failed: !!found.failed}
 }
 // Where the page goes for a scan, by the fields it posts, whose id is looked at again there
 function goTo(type, id) {
@@ -225,7 +221,7 @@ function scanned(p) {
 // The quantity that a text says, as {quantity}, {match, code} for one that is a scan, or {refusal}. A scanner types
 // its code where the cursor is, so what is no number is looked up as a code, and so is a whole number of 8 digits or more (a barcode),
 // or of 6 or 7 that is the asset or the container of a line of this count (Mantle's ids start at 100000); written with a decimal it
-// is a quantity. A number is read as the user's locale writes one, and never with separators between the thousands: 1,5 is no 15
+// is a quantity, and so many digits that nothing is known by are asked for in that way. A number is read as the user's locale writes one, and never with separators between the thousands: 1,5 is no 15
 function quantityOf(p) {
     const text = String(p.quantity ?? "").trim()
     if (!text) return {quantity: ""}
@@ -237,18 +233,15 @@ function quantityOf(p) {
     const quantity = plain ? text : local
     const mayBeCode =
         quantity == null || /^\d{8,}$/.test(text) || (/^\d{6,7}$/.test(text) && isOwnCode(p.physicalInventoryId, text))
-    const {matches, failed} = mayBeCode ? lookUp(Object.assign({}, p, {scanText: text})) : {matches: []}
+    const matches = mayBeCode ? matchesOf(Object.assign({}, p, {scanText: text})) : []
     const asQuantity = quantity == null ? null : text + sign + "0"
     if (matches.length) return {match: matches[0], code: text, asQuantity}
-    if (failed && asQuantity)
+    if (mayBeCode && asQuantity)
         return {
-            refusal: T(
-                "${code} may be a scan, and its product could not be looked up. To enter it as a quantity, write ${asQuantity}",
-                {
-                    code: text,
-                    asQuantity
-                }
-            )
+            refusal: T("${code} may be a scan, and nothing was found for it. To enter it as a quantity, write ${asQuantity}", {
+                code: text,
+                asQuantity
+            })
         }
     // a decimal, as the text would be read by the locale once more
     if (quantity != null) return {quantity: toDecimal(quantity)}
