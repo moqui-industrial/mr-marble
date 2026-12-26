@@ -53,7 +53,7 @@ const prints = {
 function dialog(who, minutes = 1) {
     signIn(who)
     signedInAgo(minutes)
-    const {errors, output} = render("FinancialAccount/FinancialAccountNumber", {finAccountId: ACCOUNT, dialogId: "D"}, "html")
+    const {errors, output} = render("FinancialAccount/FinancialAccountNumber", {finAccountId: ACCOUNT, asked: "Y"}, "html")
     return output.includes(CODE) ? "whole" : /PERMISSION_DENIED/.exec(errors)?.[0] || errors || (output.includes("Show the number") ? "asks" : "nothing")
 }
 const printed = name => shows(render(prints[name][0], prints[name][1](), "html-print"))

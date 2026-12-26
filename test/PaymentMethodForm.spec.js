@@ -41,11 +41,7 @@ feature(
                     .makeTest()
                     .rootScreen(webroot)
                     .renderMode("html")
-                    .render(
-                        "apps/marble/Party/PaymentMethodNumber",
-                        {partyId: PARTY, paymentMethodId: bankId, dialogId: "D"},
-                        "get"
-                    )
+                    .render("apps/marble/Party/PaymentMethodNumber", {partyId: PARTY, paymentMethodId: bankId, asked: "Y"}, "get")
                 return [errorMessages.length, output.includes("000246813579"), output.includes("Show the number")]
             }
             return {form, page, stale: dialog(6), recent: dialog(1)}

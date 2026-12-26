@@ -19,10 +19,11 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-title="Number" default-menu-include="false" standalone="true" history="false" ai-opt-out="true">
     <parameter name="partyId"/>
     <parameter name="paymentMethodId"/>
-    <parameter name="dialogId"/>
+    <parameter name="asked"/>
     <transition-include name="confirmNumber" location="component://mr-mantle/template/party/WholeNumber.xml"/>
     <transition-include name="confirmSignIn" location="component://tools/template/ConfirmSignIn.xml"/>
     <actions>
+        <set field="numberKeys" from="{partyId:partyId, paymentMethodId:paymentMethodId}"/>
         <service-call name="org.moqui.sso.RecentAuthServices.check#RecentAuth" out-map="signIn"/>
         <if condition="signIn?.recent">
             <service-call name="mantle.account.PaymentMethodServices.get#PaymentMethodNumber" out-map="shown"
