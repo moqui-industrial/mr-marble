@@ -65,7 +65,7 @@ function moveProduct(p) {
         )
         .call()
     if (ec.message.hasError()) return null
-    if (out?.newContainerId && !out.alreadyApplied)
+    if (out?.containerMade && !out.alreadyApplied)
         ec.message.addMessage(`Created container with serial number ${String(p.createContainerId).trim()}`, "success")
     const plan = Array.from(out?.plan || [])
     for (const row of Array.from(out?.results || [])) {
