@@ -393,3 +393,8 @@ The other notices about a record that Marble has a page of open there in the sam
 order changes, credit holds and high priority orders on Order Detail; bills and invoices on Edit Invoice; payments on Edit Payment;
 returns, suppliers, production runs, requests and cases, and assigned work items (in My Account for who has no task screens); and
 counts due on Counts due. The rows are in the same file.
+
+A notice goes to who holds its permission, and opens in Marble only for who may also open the page. With Marble's own groups, three
+open it for Full, or for who has a second group: a credit hold to release is told to Money, which has no Order screens; a bill's
+match exception to Buy, which has no Accounting; and a production run's cost to review to Money, which has no Manufacturing. The
+others keep the topic's own link, as before.

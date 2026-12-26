@@ -60,10 +60,14 @@ feature("every link that Marble adds to a notice names a page, and a parameter t
             const taken = (query || "").split("&").map(pair => pair.split("="))
             if (!taken.every(([name, value]) => text.includes(`<parameter name="${name}"`) && value === "X%201")) wrong.push(`${topic}: ${link}`)
         }
-        return {count: links.length, wrong}
+        // a payment that a gateway has and that was never saved has no page
+        const foundLate = links.find(row => row.topic === "PaymentFoundLate").linkTemplate
+        const unsaved = ec.resource.expandNoL10n(foundLate, "", Object.assign({unsaved: true}, message))
+        return {count: links.length, wrong, unsaved}
     },
-    then({count, wrong}) {
+    then({count, wrong, unsaved}) {
         count > 25
         wrong.join("\n") == ""
+        unsaved == ""
     }
 })
