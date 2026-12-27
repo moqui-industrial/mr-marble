@@ -48,13 +48,14 @@ function order(
         otherPartyOrderId = null,
         estimatedDeliveryDate = null,
         channel = null,
+        currencyUomId = "USD",
         line = {}
     } = {}
 ) {
     make("mantle.order.OrderHeader", {
         orderId,
         statusId,
-        currencyUomId: "USD",
+        currencyUomId,
         entryDate: ec.user.nowTimestamp,
         placedDate: ec.user.nowTimestamp,
         salesChannelEnumId: channel
@@ -301,13 +302,18 @@ feature("stock issued on a line sold by the box is shown and priced in boxes, an
         const shipmentId = "SPEC_FOQ_IN",
             productId = "SPEC_FOQ_PIECE"
         const key = {shipmentId, productId}
-        // an order of two lines, each three at 0.125
-        const cents = {orderId: "SPEC_FOQ_BOX_CENT", quantity: 3, unitAmount: 0.125, productId}
-        order(cents.orderId, "OrderApproved", {line: cents})
-        make("mantle.order.OrderItem", {
-            ...cents,
-            ...{orderItemSeqId: "02", orderPartSeqId: "01", itemTypeEnumId: "ItemProduct"}
-        })
+        // two orders of two equal lines: three at 0.125 in dollars, one at 0.5 in yen
+        for (const [currencyUomId, quantity, unitAmount] of [
+            ["USD", 3, 0.125],
+            ["JPY", 1, 0.5]
+        ]) {
+            const line = {orderId: "SPEC_FOQ_BOX_" + currencyUomId, quantity, unitAmount, productId}
+            order(line.orderId, "OrderApproved", {currencyUomId, line})
+            make("mantle.order.OrderItem", {
+                ...line,
+                ...{orderItemSeqId: "02", orderPartSeqId: "01", itemTypeEnumId: "ItemProduct"}
+            })
+        }
         make("mantle.shipment.Shipment", {
             shipmentId,
             shipmentTypeEnumId: "ShpTpIncoming",
@@ -347,8 +353,8 @@ feature("stock issued on a line sold by the box is shown and priced in boxes, an
         report.includes(ORDERS.boxOpen) && !report.includes(ORDERS.boxBilled)
         // two boxes at 5.00, not eight
         !report.includes("40.00")
-        // and two lines of 0.38: the total is the sum of the amounts shown (Big-Reviews1 3.6)
-        report.includes("10.76")
+        // and two lines of 0.38 and two of 1 yen: each rounded to its order's currency, then totalled (Big-Reviews1 3.6)
+        report.includes("12.76")
         receipt.includes("1.25")
     }
 })
