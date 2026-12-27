@@ -147,10 +147,10 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.product.category.ProductCategoryAndType" list="productCategoryList" limit="40">
                     <econdition field-name="productCategoryTypeEnumId" ignore-if-empty="true"/>
                     <econditions combine="or">
-                        <econdition field-name="productCategoryId" operator="like" value="%${term}%"/>
-                        <econdition field-name="pseudoId" operator="like" value="%${term}%" ignore-case="true"/>
-                        <econdition field-name="categoryName" operator="like" value="%${term}%" ignore-case="true"/>
-                        <econdition field-name="description" operator="like" value="%${term}%" ignore-case="true"/>
+                        <econdition field-name="productCategoryId" operator="contains" value="${term}"/>
+                        <econdition field-name="pseudoId" operator="contains" value="${term}" ignore-case="true"/>
+                        <econdition field-name="categoryName" operator="contains" value="${term}" ignore-case="true"/>
+                        <econdition field-name="description" operator="contains" value="${term}" ignore-case="true"/>
                     </econditions>
                     <select-field field-name="productCategoryId,productCategoryTypeEnumId,typeDescription,pseudoId,categoryName"/>
                     <order-by field-name="typeDescription,pseudoId,categoryName"/>
@@ -180,10 +180,10 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.product.feature.ProductFeatureAndType" list="productFeatureList" limit="40">
                     <econdition field-name="productFeatureTypeEnumId" ignore-if-empty="true"/>
                     <econditions combine="or">
-                        <econdition field-name="productFeatureId" operator="like" value="%${term}%"/>
-                        <econdition field-name="description" operator="like" value="%${term}%" ignore-case="true"/>
-                        <econdition field-name="abbrev" operator="like" value="%${term}%" ignore-case="true"/>
-                        <econdition field-name="idCode" operator="like" value="%${term}%" ignore-case="true"/>
+                        <econdition field-name="productFeatureId" operator="contains" value="${term}"/>
+                        <econdition field-name="description" operator="contains" value="${term}" ignore-case="true"/>
+                        <econdition field-name="abbrev" operator="contains" value="${term}" ignore-case="true"/>
+                        <econdition field-name="idCode" operator="contains" value="${term}" ignore-case="true"/>
                     </econditions>
                     <select-field field-name="productFeatureId,productFeatureTypeEnumId,typeDescription,description,abbrev,idCode"/>
                     <order-by field-name="typeDescription,abbrev,description"/>
@@ -227,13 +227,13 @@ along with this software (see the LICENSE.md file). If not, see
                     <econdition field-name="quantityOnHandTotal" operator="not-equals" from="0.0" ignore="!excludeZeroQohBool"/>
                     <econditions combine="or">
                         <!-- TODO for large Asset tables consider removing leading percent wildcard, term will need to match leading characters but much faster -->
-                        <econdition field-name="assetId" operator="like" value="%${term}%"/>
-                        <econdition field-name="assetName" operator="like" value="%${term}%" ignore-case="true"/>
-                        <econdition field-name="lotId" operator="like" value="%${term}%"/>
-                        <econdition field-name="lotNumber" operator="like" value="%${term}%" ignore-case="true"/>
-                        <econdition field-name="serialNumber" operator="like" value="%${term}%" ignore-case="true"/>
-                        <econdition field-name="pseudoId" operator="like" value="%${term}%" ignore-case="true" ignore="productId"/>
-                        <econdition field-name="productName" operator="like" value="%${term}%" ignore-case="true" ignore="productId"/>
+                        <econdition field-name="assetId" operator="contains" value="${term}"/>
+                        <econdition field-name="assetName" operator="contains" value="${term}" ignore-case="true"/>
+                        <econdition field-name="lotId" operator="contains" value="${term}"/>
+                        <econdition field-name="lotNumber" operator="contains" value="${term}" ignore-case="true"/>
+                        <econdition field-name="serialNumber" operator="contains" value="${term}" ignore-case="true"/>
+                        <econdition field-name="pseudoId" operator="contains" value="${term}" ignore-case="true" ignore="productId"/>
+                        <econdition field-name="productName" operator="contains" value="${term}" ignore-case="true" ignore="productId"/>
                     </econditions>
                     <select-field field-name="assetId,assetName,availableToPromiseTotal,quantityOnHandTotal,lotId,lotNumber,serialNumber,pseudoId,productName"/>
                     <order-by field-name="${assetOrderBy || '-receivedDate'}"/>
@@ -299,7 +299,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <econditions combine="or">
                         <econdition field-name="assetPoolId" operator="like" value="${term}%" ignore-case="true"/>
                         <econdition field-name="pseudoId" operator="like" value="${term}%" ignore-case="true"/>
-                        <econdition field-name="description" operator="like" value="%${term}%" ignore-case="true"/>
+                        <econdition field-name="description" operator="contains" value="${term}" ignore-case="true"/>
                     </econditions>
                     <select-field field-name="assetPoolId,pseudoId,description"/>
                     <order-by field-name="assetPoolId"/>
@@ -330,8 +330,8 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="mantle.product.asset.LotAndAsset" list="lotList" limit="20" distinct="true">
                     <econdition field-name="mfgPartyId" ignore-if-empty="true"/>
                     <econditions combine="or">
-                        <econdition field-name="lotId" operator="like" value="%${term}%" ignore-case="true"/>
-                        <econdition field-name="lotNumber" operator="like" value="%${term}%" ignore-case="true"/>
+                        <econdition field-name="lotId" operator="contains" value="${term}" ignore-case="true"/>
+                        <econdition field-name="lotNumber" operator="contains" value="${term}" ignore-case="true"/>
                     </econditions>
                     <select-field field-name="lotId,lotNumber,mfgPartyId,manufacturedDate,expirationDate"/>
                     <order-by field-name="lotNumber"/>
