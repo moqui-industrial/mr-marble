@@ -30,7 +30,8 @@ function initialOf(path, parameters, formName) {
     ec.message.clearErrors()
     const output = String(str.output || "")
     const found = output.match(new RegExp(`<m-form name="${formName}"[^>]*:fields-initial="([^"]*)"`))
-    return {status: str.status, errors: str.errorMessages.join(" | "), initial: found ? found[1] : ""}
+    const assignee = output.slice(found?.index || 0).match(/<m-drop-down[^>]*name="assignToPartyId"[^>]*>/)
+    return {status: str.status, errors: str.errorMessages.join(" | "), initial: found ? found[1] : "", assignee: assignee ? assignee[0] : ""}
 }
 
 feature("New Request's Initial Status and New Product's name are not the find's", {
@@ -44,6 +45,8 @@ feature("New Request's Initial Status and New Product's name are not the find's"
         request.status == 200 && request.errors == ""
         request.initial.includes("'statusId':'ReqSubmitted'")
         !request.initial.includes("ReqCompleted")
+        // a request may be made without an assignee
+        request.assignee.includes(" allow-empty ")
         product.status == 200 && product.errors == ""
         product.initial.includes("'productName':''")
         !product.initial.includes("SpecFindName")
