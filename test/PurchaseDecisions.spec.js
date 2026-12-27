@@ -161,6 +161,14 @@ feature("who placed a purchase order is told that another approver decides it; t
             moved: post("changeOrderStatus", {orderId, orderRevision, statusId: "OrderApproved", operationKey: "spec-pdec-bar"})
         }))
         const before = statusOf(orderId)
+        // on hold the approval still waits, which the Holds box says
+        const behindHold = () =>
+            asUser(APPROVER, () => sys(() => approval().waitsBehindHold(orderId, statusOf(orderId), stateOf(orderId))))
+        const placedFirst = behindHold()
+        serve("mantle.order.OrderServices.hold#Order", {orderId, holdTypeEnumId: "OhtManual", holdComment: "Ask first"})
+        const held = {placedFirst, waits: behindHold()}
+        const {orderHoldReasonId} = rows("mantle.order.OrderHoldReason", {orderId})[0]
+        serve("mantle.order.OrderServices.release#OrderHold", {orderHoldReasonId, releaseComment: "Asked"})
         const other = asUser(APPROVER, () => {
             const decide = values => post("decidePurchase", Object.assign({orderId, orderRevision, decision: "refuse"}, values))
             return {
@@ -172,9 +180,10 @@ feature("who placed a purchase order is told that another approver decides it; t
                 after: stateOf(orderId)
             }
         })
-        return {own, before, other, statusId: statusOf(orderId)}
+        return {own, before, held, other, statusId: statusOf(orderId)}
     },
-    then({own, before, other, statusId}) {
+    then({own, before, held, other, statusId}) {
+        held == {placedFirst: false, waits: true}
         own.state.waiting && own.state.required && !own.state.decide && !own.state.direct
         own.state.whyNot.includes("another approver decides it")
         own.decided.errors.includes("another approver decides it")
