@@ -1,5 +1,5 @@
 // Marble's accounting reports list only the user's organizations' records (mr-moqui plans/Security-Review2.md "Check first"
-// R:C1-1, -9, -12; plans/big-reviews1/Answers.md R-C1-1, R-C1-9, R-C1-12): as a MarbleErpMoney member who works for one
+// R:C1-1, -9, -12; plans/archive/big-reviews1/Answers.md R-C1-1, R-C1-9, R-C1-12): as a MarbleErpMoney member who works for one
 // organization, with artifact authorization on, the read of Quick Aging (Invoice/Aging) answers that organization's
 // invoice and not another's; the aging reports (ArAgingSummary, InvoiceAgingDetail) are Mantle's run#Aging (Big-Reviews1
 // 3.2), Inventory Valuation (AssetValuation) Mantle's run#InventoryValuation and Invoice Reconciliation Mantle's
