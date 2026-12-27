@@ -142,10 +142,18 @@ feature("the entry row of a draft purchase order keeps the price entered with it
             const {orderId} = serve("mantle.order.PurchaseServices.create#PurchaseOrder", {organizationPartyId: ORG, vendorPartyId: SUPPLIER})
             const line = {orderId, orderPartSeqId: "01", productId: PRODUCT, quantity: "4", unitAmount: "6.5"}
             const added = post("addLine", Object.assign(line, {priceOverrideReason: "Spring offer"}))
-            return {added, items: rows("mantle.order.OrderItem", {orderId})}
+            const items = rows("mantle.order.OrderItem", {orderId})
+            // the reason stays with the price it was given for
+            const reasonAt = unitAmount => {
+                const {orderItemSeqId, lastUpdatedStamp} = rows("mantle.order.OrderItem", {orderId})[0]
+                serve("mantle.order.PurchaseServices.store#PurchaseOrderItem", {orderId, orderItemSeqId, unitAmount, lastUpdatedStamp})
+                return rows("mantle.order.OrderItem", {orderId})[0].priceOverrideReason
+            }
+            return {added, items, reasons: [reasonAt("6.5"), reasonAt("9")]}
         })
     },
-    then({added, items}) {
+    then({added, items, reasons}) {
+        reasons == ["Spring offer", null]
         added.errors == "" && items.length == 1
         items[0].unitAmount == 6.5 && items[0].priceOverrideReason == "Spring offer"
     }
