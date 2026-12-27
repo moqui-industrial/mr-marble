@@ -93,6 +93,13 @@ along with this software (see the LICENSE.md file). If not, see
                 <entity-find entity-name="moqui.basic.Enumeration" list="itemTypeEnumList">
                     <econdition field-name="enumTypeId" value="ItemType"/><order-by field-name="description"/></entity-find>
             </else></if>
+            <!-- and the types its lines have that are in no group, as New bill's Expense, else the line shows its type's id -->
+            <script><![CDATA[
+                const listedTypes = new Set(Array.from(itemTypeEnumList, type => type.enumId));
+                const lineTypes = invoiceItemList.map(item => item.itemTypeEnumId).filter(id => id && !listedTypes.has(id));
+                if (lineTypes.length) itemTypeEnumList = Array.from(itemTypeEnumList).concat(Array.from(ec.entity.find('moqui.basic.Enumeration')
+                    .condition('enumId', 'in', lineTypes).orderBy('description').list()));
+            ]]></script>
 
             <set field="glAccountCodeMask" from="ec.user.getPreference('GlAccountCodeMask')"/>
             <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
