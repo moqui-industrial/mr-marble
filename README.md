@@ -75,6 +75,9 @@ conf, and starts the server again. The name must be `hhwh`, which its links use:
 </screen></screen-facade>
 ```
 
+In a conf that has a `screen-facade` element already, as `MoquiDevConf.xml` has, put only the `screen` element inside that one: a
+second `screen-facade` in the same file is not read.
+
 It is then in the app list and at `/qapps/hhwh`. A user needs to be in `MarbleErpStock`, `MarbleErpFull` or `ADMIN`: they hold
 its artifact group `SimpleHhWh`, which any other user is refused without, and the stock permissions its services ask for
 (Mantle's `STOCK_RECEIVE`, `STOCK_MOVE`, `SHIPMENT_PACK` and others). A link there to a record that only the desk shows, such
