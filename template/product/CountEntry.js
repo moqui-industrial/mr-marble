@@ -260,7 +260,7 @@ const readAsScan = ({code, asQuantity}) =>
 // An entry of somebody else's since the page was read is replaced, as Mantle takes it, and told
 const tellReplaced = before => {
     if (before?.countedByUserId && before.countedByUserId !== ec.user.userId)
-        ec.message.addMessage("Somebody else had entered this line meanwhile: your entry replaces theirs", "warning")
+        ec.message.addMessage(L("Somebody else had entered this line meanwhile: your entry replaces theirs"), "warning")
 }
 // Enter a line: the number counted, or why it is not counted. The page then goes to the next open line, and shows this one as
 // entered last, to be corrected
@@ -313,7 +313,7 @@ function addFound(p) {
     if (failure?.includes("LINE_EXISTS")) {
         const line = lines.find(row => row.isExtra !== "Y")
         if (line && goTo("line", line.physicalInventoryCountId))
-            return ec.message.addMessage("This stock is a line of the count: enter it here", "warning")
+            return ec.message.addMessage(L("This stock is a line of the count: enter it here"), "warning")
     }
     if (failure) return refuse(failure, aboutQuantity(failure))
     tellReplaced(lines.find(row => row.isExtra === "Y"))

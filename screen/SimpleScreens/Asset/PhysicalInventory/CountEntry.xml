@@ -91,24 +91,24 @@ along with this software (see the LICENSE.md file). If not, see
     <widgets>
         <context record-entity="mantle.product.asset.PhysicalInventory" record-id="${physicalInventoryId}" title="Count ${physicalInventoryId}"/>
         <section name="NoCount" condition="!entry.count"><widgets>
-            <label text="${entry.failure || ec.l10n.localize('This physical inventory is no count: nothing is entered here.')}" type="p"/>
+            <label text="${entry.failure || ec.l10n.localize('This physical inventory is not a count, so nothing can be entered here.')}" type="p"/>
         </widgets></section>
         <section name="NotCounting" condition="entry.count &amp;&amp; !entry.counting"><widgets>
             <label text="${entry.count.facilityName} · ${entry.count.statusText}" type="p"/>
             <label text="Counts are entered while the count is in progress." type="p"/>
             <container style="row items-center q-gutter-xs m-record-actions">
                 <link url="startCount" text="Start" link-type="hidden-form" shortcut="G" btn-type="primary" parameter-map="{physicalInventoryId:physicalInventoryId}"
-                        condition="entry.count.statusId == 'PIInPlanning'" disable-condition="!entry.mayCount" disable-message="A count is started by who may count"/>
+                        condition="entry.count.statusId == 'PIInPlanning'" disable-condition="!entry.mayCount" disable-message="Only people who may count can start a count"/>
                 <link url="editPhysicalInventory" text="Open the count" parameter-map="{physicalInventoryId:physicalInventoryId}"/>
             </container>
         </widgets></section>
         <section name="Counting" condition="entry.counting"><widgets>
             <container style="row items-center q-gutter-xs m-record-actions">
                 <link url="submitCount" text="Submit for review" link-type="hidden-form" shortcut="S" btn-type="${entry.openCount ? 'default' : 'primary'}"
-                        parameter-map="{physicalInventoryId:physicalInventoryId}" disable-condition="!entry.mayCount" disable-message="Counts are entered by who may count"
-                        confirmation="${entry.openCount ? ec.resource.expand('${openCount} of ${lineCount} lines are still open and stay uncounted. Submit this count for review?', '', entry) : ec.l10n.localize('Every line is entered. Submit this count for review?')}"/>
+                        parameter-map="{physicalInventoryId:physicalInventoryId}" disable-condition="!entry.mayCount" disable-message="Only people who may count can enter counts"
+                        confirmation="${entry.openCount ? ec.resource.expand('Lines still open, which stay uncounted: ${openCount} of ${lineCount}. Submit this count for review?', '', entry) : ec.l10n.localize('Every line is entered. Submit this count for review?')}"/>
                 <container-dialog id="FoundStockDialog" button-text="Found stock" shortcut="L" width="560" title="Stock found that is no line of the count"
-                        disable-condition="!entry.mayCount" disable-message="Counts are entered by who may count">
+                        disable-condition="!entry.mayCount" disable-message="Only people who may count can enter counts">
                     <!-- a scan has chosen the product: its quantity is next. Only then, as the terminal would take the page's cursor for it -->
                     <!-- hemp: mr-marble:outline/CountStock#e0fnd -->
                     <form-single name="FoundStock" transition="addFoundStock" focus-field="${foundProductId ? 'quantity' : ''}"
@@ -190,7 +190,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <link url="." text="Back to the open lines" parameter-map="openLine" condition="entry.chosen"/>
                         <container-dialog id="NotCountedDialog" button-text="Not counted" width="480" title="Not counted: ${line.productName}"
                                 condition="mayEnter &amp;&amp; line.mayEnter &amp;&amp; !line.extra">
-                            <label text="Nothing there is a count: enter zero." type="p"/>
+                            <label text="If nothing is there, enter zero: that is a count too." type="p"/>
                             <!-- hemp: mr-marble:outline/CountStock#e0ent -->
                             <form-single name="NotCounted" transition="skipLine" map="lineKeys">
                                 <field name="physicalInventoryId"><default-field><hidden/></default-field></field>

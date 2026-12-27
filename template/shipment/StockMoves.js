@@ -66,7 +66,10 @@ function moveProduct(p) {
         .call()
     if (ec.message.hasError()) return null
     if (out?.containerMade && !out.alreadyApplied)
-        ec.message.addMessage(`Created container with serial number ${String(p.createContainerId).trim()}`, "success")
+        ec.message.addMessage(
+            ec.resource.expand("Created container with serial number ${serialNumber}", "", {serialNumber: String(p.createContainerId).trim()}),
+            "success"
+        )
     const plan = Array.from(out?.plan || [])
     for (const row of Array.from(out?.results || [])) {
         const quantity = plan.find(item => item.assetId === row.key)?.quantity

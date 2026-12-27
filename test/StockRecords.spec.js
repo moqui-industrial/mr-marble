@@ -936,22 +936,22 @@ feature("a count is posted from its page: not at an older review, stock moved si
     },
     then({early, reviewed, again, stale, notAllowed, before, screen, posted, twice, after, statusId, lines}) {
         early.errors.includes("COUNT_NOT_REVIEWED")
-        reviewed.errors == "" && reviewed.messages.includes("4 lines approved")
+        reviewed.errors == "" && reviewed.messages.includes("Lines approved: 4")
         again.errors == ""
         stale.errors == "" && stale.messages.includes("Nothing was posted: this count was reviewed again")
         notAllowed.errors != ""
         before == "5,5,5,6"
         screen.errors == "" && !screen.output.includes("Error rendering")
-        screen.output.includes("Stock spec counted") && screen.output.includes("3 approved lines correct the stock")
+        screen.output.includes("Stock spec counted") && screen.output.includes("Approved lines, which correct the stock once each: 3")
         // what the reviewer checks: the variance of the line counted one short
         screen.output.search(/>\s*-1\s*</) >= 0
         // and what moved at the fourth place, with the way to resolve it
         screen.output.includes("ResolveLine") && screen.output.includes("Count it again")
         screen.output.search(/Moved since the snapshot: [^<"]*\+1 /) >= 0
-        posted.errors == "" && posted.messages.includes("Posted: 2 stock lines")
+        posted.errors == "" && posted.messages.includes("Stock lines posted: 2")
         posted.messages.includes("Asset SPEC_SR_K2 not posted")
         !posted.messages.includes("STOCK_MOVED")
-        twice.errors == "" && twice.messages.includes("Already posted: 2 stock lines")
+        twice.errors == "" && twice.messages.includes("Stock lines posted already: 2")
         after == "4,6,5,6"
         lines == "PicPosted,PicConflict,PicPosted,PicConflict"
         // the lines in conflict keep the count open
@@ -1059,13 +1059,13 @@ feature("a count's lines in conflict are carried for a reason or counted again, 
         r.carried.errors == "" && r.carried.messages.includes("Variance carried forward")
         r.lateLine.errors == "" && r.lateLine.messages.includes("this line was resolved meanwhile")
         r.resolved == "PicApproved,PicConflict,PicConflict"
-        r.first.errors == "" && r.first.messages.includes("Posted: 1 stock lines")
+        r.first.errors == "" && r.first.messages.includes("Stock lines posted: 1")
         r.binAgain.errors == "" && r.binAgain.messages.includes("goes back to be counted again")
         r.counting.status == "PIInProgress" && r.counting.lines == "PicPosted,PicOpen,PicConflict"
         r.counting.containerId == "SPEC_SR_QBIN"
         r.lateCount.errors == "" && r.lateCount.messages.includes("this count is no longer in review")
         r.recountWhileCounting.errors == "" && r.recountWhileCounting.messages.includes("this count is no longer in review")
-        r.recounted.errors == "" && r.recounted.messages.includes("1 lines go back to be counted again")
+        r.recounted.errors == "" && r.recounted.messages.includes("Lines that go back to be counted again: 1")
         r.sentBack.status == "PIInProgress" && r.sentBack.lines == "PicPosted,PicCounted,PicOpen"
         r.last.review.errors == "" && r.last.post.errors == ""
         // the lot's variance of two on top of the one received; the last counted as the records say now

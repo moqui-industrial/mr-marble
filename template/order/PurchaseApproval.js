@@ -31,7 +31,7 @@ function call(name, parameters) {
 const BUDGET_TEXTS = {
     OK: "Within budget",
     WARN: "Over budget: the approval warns",
-    STOP: "Over budget: the approval needs a budget overrider's reason",
+    STOP: "Over budget: someone who may override budgets approves it, with a reason",
     WITHHELD: "The budget is shown to approvers"
 }
 // Who reads an order's approval (preview#PurchaseApproval's own permissions)
@@ -92,7 +92,7 @@ function stateOf(orderId, kind, statusId, part, mayApprove) {
         whyNot: approve
             ? ""
             : decide
-              ? L("This is the last approval: it is given by who may also approve purchase orders")
+              ? L("This is the last approval: only people who may also approve purchase orders can give it")
               : preview.missingMessage || preview.refusalText || L("It waits for a purchase approver"),
         stateText: preview.missing
             ? preview.missingMessage
@@ -132,7 +132,7 @@ function decide(p) {
         )
     else if (out.pendingStepText)
         ec.message.addMessage(T("Approved; it now waits for ${step}", {step: out.pendingStepText}), "success")
-    else if (out.creditHeld) ec.message.addMessage("Approved, and held for credit", "warning")
+    else if (out.creditHeld) ec.message.addMessage(L("Approved, and held for credit"), "warning")
     else ec.message.addMessage(T("Order ${orderId} approved", {orderId: p.orderId}), "success")
 }
 

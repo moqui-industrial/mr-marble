@@ -103,7 +103,7 @@ function review(p) {
     const {out, failure} = call("review#Count", {physicalInventoryId: p.physicalInventoryId})
     if (failure) return ec.message.addError(failure)
     ec.message.addMessage(
-        T("Reviewed: ${approved} lines approved, ${conflict} in conflict, ${skipped} not counted", {
+        T("Reviewed. Lines approved: ${approved}, in conflict: ${conflict}, not counted: ${skipped}", {
             approved: out.approvedCount,
             conflict: out.conflictCount,
             skipped: out.skippedCount
@@ -116,9 +116,9 @@ function review(p) {
 // posted, since the page was read. An error of the form would keep the old page beside it
 function late(failure) {
     const why = failure?.includes("NO_CONFLICT")
-        ? "Nothing was changed: this line was resolved meanwhile"
+        ? L("Nothing was changed: this line was resolved meanwhile")
         : failure?.includes("COUNT_NOT_IN_REVIEW") || failure?.includes("NOTHING_TO_RECOUNT")
-          ? "Nothing was changed: this count is no longer in review"
+          ? L("Nothing was changed: this count is no longer in review")
           : null
     if (why) ec.message.addMessage(why, "warning")
     return !!why
@@ -139,8 +139,8 @@ function resolve(p) {
     if (failure) return ec.message.addError(failure)
     ec.message.addMessage(
         out.resolution === "carry"
-            ? "Variance carried forward: Post corrects the stock by it"
-            : "The line goes back to be counted again: the count is in progress until it is submitted again",
+            ? L("Variance carried forward: Post corrects the stock by it")
+            : L("The line goes back to be counted again: the count is in progress until it is submitted again"),
         "success"
     )
 }
@@ -150,7 +150,7 @@ function recount(p) {
     if (late(failure)) return
     if (failure) return ec.message.addError(failure)
     ec.message.addMessage(
-        T("${recounted} lines go back to be counted again: the count is in progress until it is submitted again", {
+        T("Lines that go back to be counted again: ${recounted}. The count is in progress until it is submitted again", {
             recounted: out.recountCount
         }),
         "success"
@@ -178,19 +178,19 @@ function post(p) {
         effectiveDate: p.effectiveDate || null
     })
     if (failure?.includes("REVIEW_CHANGED")) {
-        ec.message.addMessage("Nothing was posted: this count was reviewed again. Check the variances, then post", "warning")
+        ec.message.addMessage(L("Nothing was posted: this count was reviewed again. Check the variances, then post"), "warning")
         return
     }
     if (failure) return ec.message.addError(failure)
     const result = out.result
     if (result.postedCount)
         ec.message.addMessage(
-            T(result.alreadyApplied ? "Already posted: ${posted} stock lines" : "Posted: ${posted} stock lines", {
+            T(result.alreadyApplied ? "Stock lines posted already: ${posted}" : "Stock lines posted: ${posted}", {
                 posted: result.postedCount
             }),
             "success"
         )
-    else if (!result.failedCount) ec.message.addMessage("There was nothing to post", "warning")
+    else if (!result.failedCount) ec.message.addMessage(L("There was nothing to post"), "warning")
     for (const row of Array.from(result.results || []))
         if (!row.ok) ec.message.addMessage(bucketText(row.key) + " " + L("not posted") + ": " + plain(row.message), "warning")
 }
