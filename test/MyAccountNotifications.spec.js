@@ -126,6 +126,11 @@ feature("Approve of a topic whose approval asks for a recent sign-in asks for it
         make("moqui.security.user.NotificationTopic", {topic, description: "Spec asks", isPrivate: "N", approveServiceName, approveRecentAuth: "Y"})
         make("moqui.security.user.NotificationMessage", {notificationMessageId, topic, sentDate: ec.user.nowTimestamp, titleText: "Spec asks"})
         make("moqui.security.user.NotificationMessageUser", {notificationMessageId, userId: ME})
+        // a page review, which a terminal's list does not approve: its page shows what the version changes
+        const reviewMessageId = "SPEC_MN_7"
+        make("moqui.security.user.NotificationMessage", {notificationMessageId: reviewMessageId, topic: "WikiPageReview", sentDate: ec.user.nowTimestamp,
+            titleText: "Spec review"})
+        make("moqui.security.user.NotificationMessageUser", {notificationMessageId: reviewMessageId, userId: ME})
         const page = mode =>
             String(
                 ec.screen.makeTest().rootScreen(webroot).renderMode(mode).render("apps/my/User/Notifications", {approvals: "true", lastStandalone: "true"}, null).output
@@ -149,7 +154,8 @@ feature("Approve of a topic whose approval asks for a recent sign-in asks for it
             signIn("john.doe")
             sys(() => {
                 for (const name of ["NotificationMessageUser", "NotificationMessage"])
-                    ec.entity.find("moqui.security.user." + name).condition({notificationMessageId}).deleteAll()
+                    for (const id of [notificationMessageId, reviewMessageId])
+                        ec.entity.find("moqui.security.user." + name).condition({notificationMessageId: id}).deleteAll()
                 ec.entity.find("moqui.security.user.NotificationTopic").condition({topic}).deleteAll()
             })
         }
@@ -159,6 +165,12 @@ feature("Approve of a topic whose approval asks for a recent sign-in asks for it
         (browser.match(/<m-form action="[^"]*Notifications\/approve"[^>]* recent-auth/g) || []).length == 1
         (standard.match(/<form[^>]*Notifications\/approve"[^>]* data-recent-auth/g) || []).length == 1
         terminal.includes("needs a sign-in of the last five minutes")
+        // each row's Approve but the page review's in the terminal
+        (standard.match(/<form[^>]*Notifications\/approve"/g) || []).length == 4
+        terminal.includes("Spec review") && (terminal.match(/Notifications\/approve\?/g) || []).length == 3
+        // which says where it is approved; this one has no link to its page
+        terminal.includes("Approve it in a browser") && !terminal.includes("Open the page to approve it")
+        !standard.includes("Approve it in a browser")
         refused.includes("Confirm it is you") && kept
         approved == "" && !left
     }
