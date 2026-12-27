@@ -55,7 +55,7 @@ The regression suite (`test/`):
 - `OrderRoleFilters`: evaluates `FindOrder.xml`'s two OrgInternal `econdition ignore` expressions for ten `orderType`
   values against Java's case-insensitive sales/purchase behavior.
 - `CoEditForms`: each form that names an entity to be filled in together (`co-edit`) is of a watched entity, with its key and a page
-  that names a record, read from the screens.
+  that names a record and shows who has it open, read from the screens.
 - `ScreenDocuments`: Find Order's menu data lists its help documents (Mantle's order references) with their titles,
   and its `screenDoc` renders one as HTML.
 - `MessageRecipient`: My Account's message with no To party names no recipient ("to null" before).

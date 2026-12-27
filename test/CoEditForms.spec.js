@@ -7,7 +7,8 @@ feature("a form filled in together is of a watched record whose key and page are
     then({count, left, faults}) {
         count >= 5
         faults.join("\n") == ""
-        // the payment's page leaves out a method that its user may not see (PaymentWorkflow.js, mask)
-        ["EditPayment.paymentMethodId", "EditPayment.toPaymentMethodId"].filter(field => !left.includes(field)).join() == ""
+        // the payment's page leaves out a method that its user may not see (PaymentWorkflow.js, mask), and offers the financial
+        // accounts of the user's own organizations
+        ["EditPayment.paymentMethodId", "EditPayment.toPaymentMethodId", "EditPayment.finAccountId"].filter(field => !left.includes(field)).join() == ""
     }
 })
