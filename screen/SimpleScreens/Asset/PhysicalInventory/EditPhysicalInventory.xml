@@ -73,6 +73,26 @@ along with this software (see the LICENSE.md file). If not, see
                 {pageIndex:pageIndex, pageSize:pageSize, pageNoLimit:pageNoLimit})"/>
         <set field="countPost" from="counted ? {physicalInventoryId:physicalInventoryId, operationKey:counted.operationKey,
                 reviewVersion:counted.count.reviewVersion} : null"/>
+        <!-- a finished count's lines stay to read -->
+        <set field="finished" from="ec.resource.script('component://mr-marble/template/product/CountPosting.js').finishedOf(physicalInventory,
+                {pageIndex:pageIndex, pageSize:pageSize, pageNoLimit:pageNoLimit})"/>
+        <set field="linesOf" from="counted || finished"/>
+        <if condition="linesOf">
+            <set field="countLines" from="linesOf.lines"/>
+            <set field="countLinesCount" from="linesOf.page.count"/>
+            <set field="countLinesPageIndex" from="linesOf.page.index"/>
+            <set field="countLinesPageSize" from="linesOf.page.size"/>
+            <set field="countLinesPageMaxIndex" from="linesOf.page.maxIndex"/>
+            <!-- by names of their own: in a line, "counted" is whether it was counted -->
+            <set field="expectedShown" from="linesOf.expectedShown"/>
+            <set field="financialShown" from="linesOf.financialShown"/>
+            <set field="countLinesPageRangeLow" from="linesOf.page.low"/>
+            <set field="countLinesPageRangeHigh" from="linesOf.page.high"/>
+            <set field="mayReview" from="linesOf.mayReview"/>
+            <!-- the reasons a count's variance may have: not scrap, which is recorded as scrap -->
+            <set field="countReasonList" from="!linesOf.toResolve ? [] : Array.from(ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId',
+                    'InventoryVarianceReason').orderBy('sequenceNum,description').useCache(true).list()).filter(reason =&gt; reason.enumCode != 'scrap')"/>
+        </if>
     </actions>
     <widgets>
         <context record-entity="mantle.product.asset.PhysicalInventory" record-id="${physicalInventoryId}" title="Physical inventory ${physicalInventoryId}"/>
@@ -165,22 +185,6 @@ along with this software (see the LICENSE.md file). If not, see
         </row-col></container-row>
         <!-- a submitted count's lines, paged by Mantle -->
         <section name="CountLinesSection" condition="counted">
-            <actions>
-                <set field="countLines" from="counted.lines"/>
-                <set field="countLinesCount" from="counted.page.count"/>
-                <set field="countLinesPageIndex" from="counted.page.index"/>
-                <set field="countLinesPageSize" from="counted.page.size"/>
-                <set field="countLinesPageMaxIndex" from="counted.page.maxIndex"/>
-                <!-- by names of their own: in a line, "counted" is whether it was counted -->
-                <set field="expectedShown" from="counted.expectedShown"/>
-                <set field="financialShown" from="counted.financialShown"/>
-                <set field="countLinesPageRangeLow" from="counted.page.low"/>
-                <set field="countLinesPageRangeHigh" from="counted.page.high"/>
-                <set field="mayReview" from="counted.mayReview"/>
-                <!-- the reasons a count's variance may have: not scrap, which is recorded as scrap -->
-                <set field="countReasonList" from="!counted.toResolve ? [] : Array.from(ec.entity.find('moqui.basic.Enumeration').condition('enumTypeId',
-                        'InventoryVarianceReason').orderBy('sequenceNum,description').useCache(true).list()).filter(reason =&gt; reason.enumCode != 'scrap')"/>
-            </actions>
             <widgets>
                 <!-- hemp: mr-marble:outline/CountStock#ehv3p -->
                 <form-list name="CountLines" list="countLines" skip-form="true">
@@ -227,5 +231,11 @@ along with this software (see the LICENSE.md file). If not, see
                 </form-list>
             </widgets>
         </section>
+        <section name="FinishedLinesSection" condition="finished"><widgets>
+            <container-box id="FinishedLines" initial="closed"><box-header title="Counted lines (${countLinesCount})"/><box-body-nopad>
+                <!-- hemp: mr-marble:outline/CountStock#ehv3p -->
+                <form-list name="FinishedCountLines" list="countLines" extends="CountLines" skip-form="true"/>
+            </box-body-nopad></container-box>
+        </widgets></section>
     </widgets>
 </screen>

@@ -1029,6 +1029,14 @@ feature("a count's lines in conflict are carried for a reason or counted again, 
         const last = reviewAndPost("spec-sr-resolve-2")
         const complete = {status: status(), lines: statuses(), onHand: onHandOf(ASSETS)}
         const lateComplete = resolve(STOCK, OPEN, carry)
+        // the lines of the finished count stay to read, with nothing to do on them
+        const finished = asUser(STOCK, () => {
+            const count = one("mantle.product.asset.PhysicalInventoryAndCount", {physicalInventoryId})
+            const {lines, toResolve} = system(() =>
+                ec.resource.script("component://mr-marble/template/product/CountPosting.js").finishedOf(count)
+            )
+            return {counted: lines.map(line => Number(line.quantityOnHand)).join(), toDo: lines.some(line => line.mayResolve) || toResolve}
+        })
         return {
             reviewed,
             noReason,
@@ -1047,7 +1055,8 @@ feature("a count's lines in conflict are carried for a reason or counted again, 
             sentBack,
             last,
             complete,
-            lateComplete
+            lateComplete,
+            finished
         }
     },
     then(r) {
@@ -1072,6 +1081,7 @@ feature("a count's lines in conflict are carried for a reason or counted again, 
         r.complete.status == "PIComplete" && r.complete.onHand == "8,5,6"
         r.complete.lines == "PicPosted,PicPosted,PicPosted"
         r.lateComplete.errors == "" && r.lateComplete.messages.includes("this count is no longer in review")
+        r.finished.counted.split(",").length == 3 && !r.finished.toDo
     }
 })
 
