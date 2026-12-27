@@ -96,21 +96,32 @@ feature("update notifications link to the installed My Account and Marble screen
     }
 })
 
-feature("the approvals queue shows its range and links out of the filter", {
+feature("the approvals queue shows its range, links out of the filter, and its topics are in the reader's language", {
     when() {
+        const words = {"Spec approval": "xx approval", "Spec plain": "xx plain"}
+        for (const [original, localized] of Object.entries(words)) make("moqui.basic.LocalizedMessage", {original, locale: "xx", localized})
         signIn(ME.toLowerCase())
-        const result = ec.screen
-            .makeTest()
-            .rootScreen(webroot)
-            .renderMode("qvt")
-            .withStaticData()
-            .render("apps/my/User/Notifications", {approvals: "true", lastStandalone: "true"}, null)
-        const output = String(result.output)
-        const queues = output.match(/Notifications\?[^"]*approvals=false[^"]*/g) || []
-        return {status: result.status, output, queues}
+        try {
+            ec.user.setLocale("xx")
+            const result = ec.screen
+                .makeTest()
+                .rootScreen(webroot)
+                .renderMode("qvt")
+                .withStaticData()
+                .render("apps/my/User/Notifications", {approvals: "true", lastStandalone: "true"}, null)
+            const output = String(result.output)
+            const queues = output.match(/Notifications\?[^"]*approvals=false[^"]*/g) || []
+            return {status: result.status, output, queues}
+        } finally {
+            ec.user.setLocale(null)
+            sys(() => ec.entity.find("moqui.basic.LocalizedMessage").condition({locale: "xx"}).deleteAll())
+        }
     },
     then({status, output, queues}) {
         status == 200
+        // the row's topic, and that of a topic in the subscriptions
+        output.includes("xx approval")
+        output.includes("xx plain")
         queues.some(url => url.includes("showViewed=false"))
         queues.some(url => url.includes("showViewed=true"))
         output.includes("pageRangeLow:1")
