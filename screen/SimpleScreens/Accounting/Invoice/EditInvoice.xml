@@ -73,6 +73,20 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/>
     </transition>
+    <!-- a draft of a customer's invoice or credit that its editor may not approve: those who may are told -->
+    <!-- hemp: mr-marble:outline/InvoiceRecord#eegfb -->
+    <transition name="requestApproval" method="post">
+        <actions>
+            <service-call name="mantle.account.InvoiceServices.request#InvoiceApproval" out-map="approvalRequest"
+                    in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:lastUpdatedStamp}"/>
+            <if condition="approvalRequest?.notifiedCount"><then>
+                <message type="success">Invoice ${invoiceId} sent for approval</message>
+            </then><else>
+                <message type="warning">No one was told: nobody who works for this organization may approve invoice ${invoiceId}. Ask someone who may.</message>
+            </else></if>
+        </actions>
+        <default-response url="."/>
+    </transition>
     <!-- Finalize a draft and send it, or send a finalized one, in one step: Mantle's send#Invoice keeps the PDF as it was
         sent (an immutable file of the invoice) with copies of the files chosen, each at the version shown -->
     <transition name="sendInvoice" method="post">
@@ -380,6 +394,8 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- ===== the actions, in one row by group: status, documents, make, other ===== -->
         <container style="row items-center q-gutter-xs m-record-actions">
             <!-- status -->
+            <link url="requestApproval" text="Send for approval" link-type="hidden-form" btn-type="primary" condition="can.canRequestApproval"
+                    parameter-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:invoiceStamp}"/>
             <section name="CancelSection" condition="can.canCancel"><widgets>
                 <container-dialog id="CancelInvoiceDialog" button-text="Cancel" shortcut="x" type="danger">
                     <!-- hemp: mr-marble:outline/InvoiceRecord#esw1e -->
