@@ -620,22 +620,21 @@ function fits(code, row) {
 // The records whose name has the text, ignoring case.
 function recordsByName(code, text, limit) {
     const cf = ec.entity.conditionFactory
-    // the text as typed: its % and _ match themselves (a backslash escapes them, the default escape of LIKE)
-    const like = "%" + String(text).replace(/[\\%_]/g, char => "\\" + char) + "%"
+    const name = String(text)
     const rows = tolerant(code.label + " by name", () => {
         let condition
         if (code.party) {
             condition = cf.makeCondition(
                 cf.makeCondition(
-                    cf.makeCondition("organizationName", "like", like).ignoreCase(),
+                    cf.makeCondition("organizationName", "contains", name).ignoreCase(),
                     "or",
-                    cf.makeCondition("firstName", "like", like).ignoreCase()
+                    cf.makeCondition("firstName", "contains", name).ignoreCase()
                 ),
                 "or",
-                cf.makeCondition("lastName", "like", like).ignoreCase()
+                cf.makeCondition("lastName", "contains", name).ignoreCase()
             )
         } else if (code.name) {
-            condition = cf.makeCondition(code.name, "like", like).ignoreCase()
+            condition = cf.makeCondition(code.name, "contains", name).ignoreCase()
         } else {
             return []
         }

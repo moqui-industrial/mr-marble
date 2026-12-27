@@ -17,9 +17,6 @@ const words = text =>
         .split(/\s+/)
         .filter(word => word)
 
-// The text for a LIKE that finds it anywhere, its % and _ matching themselves (a backslash escapes them, LIKE's default)
-const likeAnywhere = text => "%" + String(text).replace(/[\\%_]/g, char => "\\" + char) + "%"
-
 // The saved find of the id, or null. A saved find is configuration, read without the user's authorization, as the
 // framework reads it to apply one.
 function savedFind(formListFindId) {
@@ -60,7 +57,7 @@ function partyIdsMatching(text) {
     const parts = words(text).map(word =>
         cf.makeCondition(
             ["organizationName", "firstName", "lastName", "pseudoId"].map(field =>
-                cf.makeCondition(field, "like", likeAnywhere(word), false, true)
+                cf.makeCondition(field, "contains", word, false, true)
             ),
             "or"
         )
@@ -87,10 +84,9 @@ function plainCode(text) {
 function quickCondition(text, idFields, partyFields, codeFields) {
     const given = String(text ?? "").trim()
     if (!given) return null
-    const like = likeAnywhere(given)
-    const any = (idFields || []).map(field => cf.makeCondition(field, "like", like, false, true))
+    const any = (idFields || []).map(field => cf.makeCondition(field, "contains", given, false, true))
     const code = codeFields?.length ? plainCode(given) : null
-    if (code) for (const field of codeFields) any.push(cf.makeCondition(field, "like", likeAnywhere(code), false, true))
+    if (code) for (const field of codeFields) any.push(cf.makeCondition(field, "contains", code, false, true))
     const partyIds = partyFields?.length ? partyIdsMatching(given) : []
     if (partyIds.length) for (const field of partyFields) any.push(cf.makeCondition(field, "in", partyIds))
     return cf.makeCondition(any, "or")
