@@ -42,7 +42,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <econdition field-name="vendorRoleTypeId" value="OrgInternal"/>
                 <econdition field-name="itemTypeEnumId" operator="in" from="productItemTypes"/>
                 <econdition-object field="notIssuedOrBilled"/>
-                <select-field field-name="productId,unitAmount,quantityUomId,selectedAmount"/>
+                <select-field field-name="productId,unitAmount,quantityUomId,selectedAmount,currencyUomId"/>
             </entity-find>
             <!-- issued in the product's stock unit, shown and priced in the line's -->
             <row-actions><set field="issuedQuantity" from="issuedQuantity == null ? null
@@ -88,19 +88,20 @@ along with this software (see the LICENSE.md file). If not, see
                 <default-field><link url="editProduct" text="${productName}" link-type="anchor"/></default-field>
             </field>
 
+            <!-- each amount rounded to the order's currency, so a column's total is the sum of the amounts shown -->
             <field name="quantity" align="right" show-total="sum"><header-field show-order-by="true"><range-find size="15"/></header-field>
                 <default-field><display format="#,##0"/></default-field></field>
-            <field name="itemTotal" from="toDecimal(quantity ?? 0).multiply(unitAmount ?? 0)" align="right" show-total="sum">
+            <field name="itemTotal" from="ec.l10n.roundCurrency(toDecimal(quantity ?? 0).multiply(unitAmount ?? 0), currencyUomId)" align="right" show-total="sum">
                 <default-field><display format="#,##0.00"/></default-field></field>
 
             <field name="issuedQuantity" align="right" show-total="sum"><header-field title="Issued" show-order-by="true"><range-find size="15"/></header-field>
                 <default-field><display format="#,##0"/></default-field></field>
-            <field name="issuedTotal" from="toDecimal(issuedQuantity ?? 0).multiply(unitAmount ?? 0)" align="right" show-total="sum">
+            <field name="issuedTotal" from="ec.l10n.roundCurrency(toDecimal(issuedQuantity ?? 0).multiply(unitAmount ?? 0), currencyUomId)" align="right" show-total="sum">
                 <default-field><display format="#,##0.00"/></default-field></field>
 
             <field name="billedQuantity" align="right" show-total="sum"><header-field title="Billed" show-order-by="true"><range-find size="15"/></header-field>
                 <default-field><display format="#,##0"/></default-field></field>
-            <field name="billedTotal" from="toDecimal(billedQuantity ?? 0).multiply(unitAmount ?? 0)" align="right" show-total="sum">
+            <field name="billedTotal" from="ec.l10n.roundCurrency(toDecimal(billedQuantity ?? 0).multiply(unitAmount ?? 0), currencyUomId)" align="right" show-total="sum">
                 <default-field><display format="#,##0.00"/></default-field></field>
 
             <field name="find"><header-field title="Find"><submit/></header-field></field>

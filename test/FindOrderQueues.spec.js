@@ -301,6 +301,13 @@ feature("stock issued on a line sold by the box is shown and priced in boxes, an
         const shipmentId = "SPEC_FOQ_IN",
             productId = "SPEC_FOQ_PIECE"
         const key = {shipmentId, productId}
+        // an order of two lines, each three at 0.125
+        const cents = {orderId: "SPEC_FOQ_BOX_CENT", quantity: 3, unitAmount: 0.125, productId}
+        order(cents.orderId, "OrderApproved", {line: cents})
+        make("mantle.order.OrderItem", {
+            ...cents,
+            ...{orderItemSeqId: "02", orderPartSeqId: "01", itemTypeEnumId: "ItemProduct"}
+        })
         make("mantle.shipment.Shipment", {
             shipmentId,
             shipmentTypeEnumId: "ShpTpIncoming",
@@ -340,6 +347,8 @@ feature("stock issued on a line sold by the box is shown and priced in boxes, an
         report.includes(ORDERS.boxOpen) && !report.includes(ORDERS.boxBilled)
         // two boxes at 5.00, not eight
         !report.includes("40.00")
+        // and two lines of 0.38: the total is the sum of the amounts shown (Big-Reviews1 3.6)
+        report.includes("10.76")
         receipt.includes("1.25")
     }
 })
