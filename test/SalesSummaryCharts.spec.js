@@ -8,18 +8,22 @@ function dinarOrder(orderId) {
     const run = (name, parameters) => ec.service.sync().name(name).parameters(parameters).call() || {}
     const placedDate = ec.l10n.parseTimestamp(DAY + " 10:00", "yyyy-MM-dd HH:mm")
     const part = {orderId, orderPartSeqId: "01"}
-    run("create#mantle.order.OrderHeader", {
+    // written as rows, no service or entity rule run: an approved line would else reserve stock, which other specs may have used up
+    const write = (name, fields) => ec.entity.makeValue(name).setAll(fields).create()
+    const ecaWasDisabled = ec.artifactExecution.disableEntityEca()
+    write("mantle.order.OrderHeader", {
         ...{orderId, statusId: "OrderApproved", currencyUomId: "KWD", grandTotal: 1.125},
         ...{entryDate: placedDate, placedDate}
     })
-    run("create#mantle.order.OrderPart", {
+    write("mantle.order.OrderPart", {
         ...part,
         ...{statusId: "OrderApproved", vendorPartyId: "ORG_ZIZI_RETAIL", customerPartyId: "CustJqp"}
     })
-    run("create#mantle.order.OrderItem", {
+    write("mantle.order.OrderItem", {
         ...part,
         ...{orderItemSeqId: "01", itemTypeEnumId: "ItemProduct", productId: "DEMO_1_1", quantity: 1, unitAmount: 1.125}
     })
+    if (!ecaWasDisabled) ec.artifactExecution.enableEntityEca()
     // once the report's index has it
     const found = () =>
         run("org.moqui.search.SearchServices.search#DataDocuments", {
