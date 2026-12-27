@@ -168,6 +168,9 @@ feature("Approve of a topic whose approval asks for a recent sign-in asks for it
         // each row's Approve but the page review's in the terminal
         (standard.match(/<form[^>]*Notifications\/approve"/g) || []).length == 4
         terminal.includes("Spec review") && (terminal.match(/Notifications\/approve\?/g) || []).length == 3
+        // which says where it is approved; this one has no link to its page
+        terminal.includes("Approve it in a browser") && !terminal.includes("Open the page to approve it")
+        !standard.includes("Approve it in a browser")
         refused.includes("Confirm it is you") && kept
         approved == "" && !left
     }
