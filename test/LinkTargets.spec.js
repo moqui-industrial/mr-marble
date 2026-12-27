@@ -54,9 +54,14 @@ feature("every link that Marble adds to a notice names a page, and a parameter t
         )
         for (const {topic, linkTemplate} of links) {
             const link = ec.resource.expandNoL10n(linkTemplate, "", message)
-            const [, app, path, query] = /^\/qapps\/(marble|my)\/([^?]+)\?(.+)$/.exec(link) || []
+            const [, app, path, query] = /^\/qapps\/(marble|my)\/([^?]+)(?:\?(.+))?$/.exec(link) || []
             const page = SCREEN + (app === "my" ? "MyAccount/" : "SimpleScreens/") + path + ".xml"
             const text = path && ec.resource.getLocationReference(page).getExists() ? ec.resource.getLocationText(page, false) : ""
+            // a notice about the user's own sign-in opens their account page, which takes nothing
+            if (topic.startsWith("Account")) {
+                if (link !== "/qapps/my/User/Account" || !text) wrong.push(`${topic}: ${link}`)
+                continue
+            }
             const taken = (query || "").split("&").map(pair => pair.split("="))
             if (!taken.every(([name, value]) => text.includes(`<parameter name="${name}"`) && value === "X%201")) wrong.push(`${topic}: ${link}`)
         }
@@ -66,7 +71,7 @@ feature("every link that Marble adds to a notice names a page, and a parameter t
         return {count: links.length, wrong, unsaved}
     },
     then({count, wrong, unsaved}) {
-        count > 25
+        count > 28
         wrong.join("\n") == ""
         unsaved == ""
     }
