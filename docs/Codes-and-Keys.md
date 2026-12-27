@@ -72,22 +72,22 @@ One letter is one action, the same on every record that has it. These letters me
 | Key | Action | Its name on a record |
 | --- | --- | --- |
 | `a` | Approve | Approve (order, budget, bill), Accept (quote, placed as an order), Validate (payment), Authorize (return), Activate (product, agreement), Release (BOM, production order), Approve (expense claim) |
-| `u` | Undo the last step | Un-approve (purchase order), Revise (quote, back to a draft), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction), Return (expense claim, to its claimant), Withdraw (expense claim, its claimant's) |
+| `u` | Undo the last step | Un-approve (purchase order), Revise (quote, back to a draft), Resume (invoice, back to In Process), Reopen (period), Unrelease (production order), Un-post (transaction), Return (expense claim, to its claimant), Withdraw (expense claim, its claimant's), Recount (a submitted count, back to counting) |
 | `U` | Reinstate | Reinstate (a cancelled invoice) |
 | `x` | Cancel or close | Close (order, budget, period), Withdraw (quote), Cancel (invoice, payment, return, shipment, production order, budget draft, expense invoice), Discontinue (product), End (recurring order, agreement), End credit limit (customer) |
-| `X` | Cancel for good | Cancel with payments (invoice), Cancel with invoices (payment), Decline (quote, the customer's), Obsolete (product), Scrap (asset), Refuse (expense claim) |
+| `X` | Cancel for good | Cancel with payments (invoice), Cancel with invoices (payment), Decline (quote, the customer's), Obsolete (product), Scrap (asset), Refuse (expense claim, a purchase order that waits for approval) |
 | `h` | Hold | Hold (order, bill, asset, production order), Pause (recurring order) |
 | `r` | Release a hold | Release (order, bill), Release hold (asset), Release credit hold (customer), Resume (production order, recurring order) |
 | `p` | PDF or print | PDF (order, invoice), Statement PDF, Check PDF, RMA, Pick |
 | `l` | Email | Email (order), Past due email (invoice), Email RMA (return) |
-| `S` | Send | Send (invoice, quote, a purchase order to its supplier, customer statements), Deliver (payment), Submit (expense invoice or claim) |
+| `S` | Send | Send (invoice, quote, a purchase order to its supplier, customer statements), Deliver (payment), Submit (expense invoice or claim, a count for its review) |
 | `i` | Invoice from it | Invoice (order), Draft bill (receipt), Bill project |
 | `d` | Ship | Shipment (order), Ship (shipment), Ship transfer (transfer) |
 | `w` | Receive | Receive (order), Receive all (receipt), Open receipt (Receive Purchase) |
-| `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview), Commit (a bank statement import), Acknowledge import (BOM), Make (a previewed batch of promotion codes) |
+| `A` | Apply a review | Apply (settlement on an invoice or payment, price changes), Settle (return), Create Picklists (after the preview), Commit (a bank statement import), Acknowledge import (BOM), Make (a previewed batch of promotion codes), Review (a submitted count) |
 | `R` | Reverse | Reverse (transaction), Refund (payment), Credit memo (invoice) |
-| `E` | Edit | Edit (quote, asset, facility, BOM, run, task, shipment header, agreement, wiki page), Schedule (recurring order), Correct description (posted transaction) |
-| `L` | Add line | Add line (invoice, transaction, budget), Add item (agreement) |
+| `E` | Edit | Edit (quote, asset, facility, BOM, run, task, shipment header, agreement, wiki page), Schedule (recurring order), Correct description (posted transaction), Enter counts (a count in progress) |
+| `L` | Add line | Add line (invoice, transaction, budget), Add item (agreement), Found stock (a count) |
 | `J` | Adjust | Adjust (invoice), Adjust stock (asset) |
 | `y` | Clone | Clone (order, product, store, task, project), Renew (agreement: a dated copy) |
 | `z` | Audit log | Audit log |
@@ -104,13 +104,13 @@ The other letters mean one action within a part of Marble, and may mean another 
 | `C` | Close remainder (return), Close year (period) | Complete (pack, production order) | | Resolve (request) |
 | `D` | Find duplicates (party) | Un-ship, Un-deliver (shipment) | | Set due |
 | `F` | Finalize (invoice) | Finish (pick, receipt) | | |
-| `G` | Generate fiscal periods | Start (production order) | Generate variants (a product's variant builder), Generate codes (promotion) | |
+| `G` | Generate fiscal periods | Start (production order, a planned count) | Generate variants (a product's variant builder), Generate codes (promotion) | |
 | `H` | Add party (agreement), Ask for release (a held bill) | Change holder (asset) | | |
 | `I` | Assign to organization (GL account) | New meter reading (asset) | | Reassign (task) |
 | `K` | Confirm (payment cleared), Acknowledgement (purchase order, the supplier's) | Refresh tracking (shipment) | | |
 | `M` | Resend confirmation (order) | Short pick (shipment) | | Move to project (task), Move or rename (wiki page) |
 | `O` | Decide exception (return) | Backflush (production order) | | |
-| `P` | Place (order), Propose (quote), Post (transaction), Make now (recurring order: the due order, where Place never shows) | New run (BOM) | | Convert to project (request) |
+| `P` | Place (order), Propose (quote), Post (transaction), Make now (recurring order: the due order, where Place never shows) | New run (BOM), Post (a reviewed count) | | Convert to project (request) |
 | `Q` | Revise (budget) | Make BOM (legacy run) | | To request (task) |
 | `T` | Terms (supplier), Credit limit (customer), Add term (agreement) | TX entries (asset) | Tree (category) | Make task (request) |
 | `V` | Void (payment) | Validate (BOM), Preview Picklists | | Restore version (wiki page) |

@@ -8,6 +8,7 @@
 // - onlyRecurring: a recurring order, with a cadence (a base of Sales' recurrence, or an order made recurring in place);
 // - notAcknowledged: a purchase order its supplier has not acknowledged at its current revision (record#Acknowledgement sets the
 //   part's acknowledgedRevision);
+// - waitsApproval: placed or in processing, or on hold with a changed revision asked for and not decided (PurchaseApproval.js);
 // - a base of Sales' recurrence (purpose OrpRecurringTemplate) is left out but for onlyRecurring or a Purpose chosen: it is a
 //   schedule, never an order to ship, bill or close, and Find Order's selection refuses it;
 // - quickFilter: the text in the order id, the other party's order id, the external id, or a party's name or id.
@@ -256,6 +257,12 @@ function condition(parameters) {
                 "or"
             )
         )
+    // a purchase order that waits for an approval: placed, or held for a changed revision not decided yet
+    if (p.waitsApproval === "true") {
+        const held = ec.resource.script("component://mr-marble/template/order/PurchaseApproval.js").heldForApproval()
+        const placed = cf.makeCondition("partStatusId", "in", ["OrderPlaced", "OrderProcessing"])
+        parts.push(held.length ? either(placed, cf.makeCondition("orderId", "in", held)) : placed)
+    }
     if (p.notBilled === "true") parts.push(partsCondition(notBilledParts(p.orderType)))
     const quick = listFind.quickCondition(
         p.quickFilter,

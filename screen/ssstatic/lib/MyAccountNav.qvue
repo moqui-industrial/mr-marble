@@ -1,14 +1,15 @@
 <!-- This software is in the public domain under CC0 1.0 Universal plus a Grant of Patent License. -->
 <template>
-    <!-- hidden while the shell has counts of its own (a theme with a counts service: its Today, Chat and Notifications badges) -->
-    <q-btn-group v-if="!shellHasCounts" flat>
-        <q-btn dense to="/apps/my/User/Notifications" icon="info" :label="notificationCount"><!--  :class="{'text-warning':notificationCount}" -->
+    <!-- each is left out where the shell has a button of its own for it (the theme's tray tabs and Messages, for who may open them): a
+        user with Marble alone on a server with more apps has none of those, and finds their notices here -->
+    <q-btn-group v-if="shows.any" flat>
+        <q-btn v-if="shows.notifications" dense to="/apps/my/User/Notifications" icon="info" :label="notificationCount"><!--  :class="{'text-warning':notificationCount}" -->
             <q-tooltip>Notifications</q-tooltip></q-btn>
-        <q-btn dense to="/apps/my/User/Messages/FindMessage?statusId=CeReceived&toCurrentUser=true" icon="message" :label="messageCount">
+        <q-btn v-if="shows.messages" dense to="/apps/my/User/Messages/FindMessage?statusId=CeReceived&toCurrentUser=true" icon="message" :label="messageCount">
             <q-tooltip>Messages</q-tooltip></q-btn>
-        <q-btn dense to="/apps/my/User/Calendar/MyCalendar" icon="calendar_today" :label="eventCount">
+        <q-btn v-if="shows.today" dense to="/apps/my/User/Calendar/MyCalendar" icon="calendar_today" :label="eventCount">
             <q-tooltip>Events This Week</q-tooltip></q-btn>
-        <q-btn dense to="/apps/my/User/Task/MyTasks" icon="done" :label="taskCount">
+        <q-btn v-if="shows.today" dense to="/apps/my/User/Task/MyTasks" icon="done" :label="taskCount">
             <q-tooltip>Open Tasks</q-tooltip></q-btn>
     </q-btn-group>
 </template>
@@ -16,11 +17,16 @@
 module.exports = {
     data: function() { return { notificationCount:0, messageCount:0, eventCount:0, taskCount:0, updateInterval:null, updateErrors:0 } },
     computed: {
-        shellHasCounts: function() { const data = this.$root.shellData; return !!(data && data.counts); }
+        shows: function() {
+            const shell = this.$root.shellValues || {};
+            const out = { notifications: !shell.trayNotifications, messages: !shell.messagesScreen, today: !shell.trayToday };
+            out.any = out.notifications || out.messages || out.today;
+            return out;
+        }
     },
     methods: {
         updateCounts: function() {
-            if (this.shellHasCounts) return;
+            if (!this.shows.any) return;
             if (Date.now() - this.$root.lastNavTime > 10*60*60*1000) {
                 clearInterval(this.updateInterval); this.updateInterval = null; return;
             }

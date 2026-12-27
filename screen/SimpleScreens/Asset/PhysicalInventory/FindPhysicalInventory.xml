@@ -17,24 +17,20 @@ along with this software (see the LICENSE.md file). If not, see
         default-menu-include="false" default-menu-title="Find Physical Inventory">
 
     <transition name="editPhysicalInventory" method="get"><default-response url="../EditPhysicalInventory"/></transition>
+    <transition name="countsDue" method="get"><default-response url="../CountsDue"/></transition>
     <transition name="editAsset" method="get"><default-response url="../../Asset/AssetDetail"/></transition>
     <transition name="editProduct" method="get"><default-response url="//${appRoot}/Catalog/Product/EditProduct"/></transition>
     <transition name="editFacility" method="get"><default-response url="//${appRoot}/Facility/EditFacility"/></transition>
 
-    <transition-include name="getAssetList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
-    <transition-include name="getLocationList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
-
-    <transition name="updatePhysicalInventoryDate" method="post"><service-call name="mantle.product.AssetServices.update#PhysicalInventoryDate"
-            in-map="{physicalInventoryId:physicalInventoryId, physicalInventoryDate:physicalInventoryDate, comments:comments}"/>
-        <default-response url="."/></transition>
 
     <!-- The selected counts (row-selection, MR-Upgrade §5.3), each through Mantle's InventoryCountServices in a transaction of
         its own with a message for each: Start a planned count (start#Count, its snapshot), Submit a count being counted
         (submit#Count), Review a submitted one (review#Count: approved and conflicting lines) and Cancel an open one with a
         reason (cancel#Count, the reason its comments). A count is found as the user first; Mantle checks STOCK_COUNT or
         STOCK_COUNT_REVIEW, the facility's organization and the status, and refuses a physical inventory that is not a count
-        (one posted by hand) as not available. Posting stays a reviewed count's own step. -->
+        (one posted by hand) as not available. A reviewed count is
+        posted on its own page, where its variances are read first (EditPhysicalInventory.xml). -->
     <!-- hemp: mr-marble:outline/CountStock#epbix -->
     <transition name="actOnSelected" method="post">
         <parameter name="selectedPhysicalInventoryIds"/><parameter name="selectedAction"/><parameter name="keep"/><parameter name="reason"/>
@@ -74,6 +70,8 @@ along with this software (see the LICENSE.md file). If not, see
     <widgets>
         <!-- the queues above the list (MR-Upgrade §5.3) -->
         <container id="PhysicalInventoryQueues" style="row">
+            <!-- the counts due are not counts yet: a list of their own (CountsDue.xml) -->
+            <link url="countsDue" text="Due" btn-type="default"/>
             <section-iterate name="PhysicalInventoryQueueLinks" list="queueLinks" entry="queue"><widgets>
                 <link url="." text="${queue.label}${queue.count == null ? '' : ' ' + queue.count}" parameter-map="{formListFindId:queue.id}"
                         btn-type="primary" condition="queue.active"/>

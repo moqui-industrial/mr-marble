@@ -73,18 +73,26 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- a payment above the organization's amount for a second person: its approval asked for, given by a payment approver who
         neither made nor changed it, at the version the page showed, and a refund that waited for it delivered
         (Mantle's PaymentApprovals.js) -->
+    <!-- hemp: mr-marble:outline/PaymentRecord#ez5hu -->
     <transition name="requestPaymentApproval" method="post">
         <parameter name="paymentId"/><parameter name="organizationPartyId"/>
-        <service-call name="mantle.account.PaymentServices.request#PaymentApproval"
-                in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId}"/>
+        <actions>
+            <service-call name="mantle.account.PaymentServices.request#PaymentApproval" out-map="approvalRequest"
+                    in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId}"/>
+            <if condition="!approvalRequest?.notifiedCount">
+                <message type="warning">No one was told: nobody else who works for this organization may approve payment ${paymentId}. Ask someone who may.</message>
+            </if>
+        </actions>
         <default-response url="."/>
     </transition>
+    <!-- hemp: mr-marble:outline/PaymentRecord#ez5hu -->
     <transition name="approvePayment" method="post">
         <parameter name="paymentId"/><parameter name="organizationPartyId"/><parameter name="approvalVersion"/>
         <service-call name="mantle.account.PaymentServices.approve#Payment"
                 in-map="{paymentId:paymentId, organizationPartyId:organizationPartyId, approvalVersion:approvalVersion}"/>
         <default-response url="."/>
     </transition>
+    <!-- hemp: mr-marble:outline/PaymentRecord#ez5hu -->
     <transition name="deliverRefund" method="post">
         <parameter name="paymentId"/><parameter name="organizationPartyId"/><parameter name="sourceVersion"/>
         <service-call name="mantle.account.PaymentServices.deliver#RefundPayment"
@@ -289,7 +297,6 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the approval of a second person, where the payment needs or had one -->
         <label text="${payApproval.text}" condition="payApproval.text" style="${payApproval.waiting ? 'text-warning' : 'm-muted'}"/>
 
-        <!-- hemp: mr-marble:outline/PaymentRecord#e9f7i -->
         <section name="GatewayOpenSection" condition="gatewayNotes.length"><widgets>
             <section-iterate name="GatewayNotes" list="gatewayNotes" entry="gatewayNote"><widgets>
                 <label type="p" style="text-warning" text="${gatewayNote}"/>
@@ -333,8 +340,8 @@ along with this software (see the LICENSE.md file). If not, see
                 delivered above and applied below -->
             <container-dialog id="TakeOffInvoiceDialog" button-text="Take off invoice" condition="!compact &amp;&amp; payment.forInvoiceId &amp;&amp;
                     payCan.canCancel &amp;&amp; !payment.paymentGatewayConfigId">
-                <!-- hemp: mr-marble:outline/PaymentRecord#e6pfh -->
                 <label text="This payment is made for invoice ${payment.forInvoiceId}, so it is not delivered here as it is. Take it off the invoice, deliver it, then apply it to the invoice. A bill that needs an approval must have it first." type="p"/>
+                <!-- hemp: mr-marble:outline/PaymentRecord#e6pfh -->
                 <form-single name="TakeOffInvoice" transition="takeOffInvoice">
                     <field name="paymentId"><default-field><hidden/></default-field></field>
                     <field name="submitButton"><default-field title="Take off invoice ${payment.forInvoiceId}"><submit/></default-field></field>

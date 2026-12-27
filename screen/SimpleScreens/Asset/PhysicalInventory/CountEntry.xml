@@ -1,0 +1,242 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- What was counted, entered on a phone in the warehouse or at a desk: one open line of a count in progress after the other,
+    its number and Enter (template/product/CountEntry.js over Mantle's record#CountLine). The page shows what Mantle's get#Count
+    answers and no more: on a blind count no expected quantity, and on a line sent back to be counted again not what was counted
+    before. A scan finds the line of an asset, a container or a product, or the lines of a location; stock found that is no line
+    is added; a line may be left open, not counted for a reason, or corrected from the list below. Submit names the lines still
+    open. -->
+<!-- hemp: mr-marble:outline/CountStock -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false" default-menu-title="Enter counts">
+
+    <parameter name="physicalInventoryId" required="true"/>
+    <!-- the location counted, the open line's place in the count, a line asked for, and the line entered last -->
+    <parameter name="locationSeqId"/><parameter name="lineIndex"/><parameter name="lineId"/><parameter name="savedId"/>
+    <parameter name="foundProductId"/>
+
+    <transition name="editPhysicalInventory" method="get"><default-response url="../EditPhysicalInventory"/></transition>
+    <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
+    <transition-include name="getLotList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
+    <transition-include name="getLocationList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
+
+    <!-- hemp: mr-marble:outline/CountStock#e0due -->
+    <transition name="startCount" method="post">
+        <actions><script>ec.resource.script('component://mr-marble/template/product/CountEntry.js').start(context)</script></actions>
+        <default-response url="../CountEntry"><parameter name="physicalInventoryId"/></default-response>
+        <error-response url="../EditPhysicalInventory"><parameter name="physicalInventoryId"/></error-response></transition>
+    <!-- hemp: mr-marble:outline/CountStock#e0scn -->
+    <transition name="findLine" method="post" read-only="true">
+        <parameter name="scanCode"/><parameter name="scanCode_type"/><parameter name="scanCode_scanText"/>
+        <actions><script>ec.resource.script('component://mr-marble/template/product/CountEntry.js').scanned(context)</script></actions>
+        <!-- by the screen's name and not ".", which would keep the cursor in the scan: it goes to the number of the line found -->
+        <default-response url="../CountEntry">
+            <parameter name="physicalInventoryId"/><parameter name="locationSeqId"/><parameter name="lineIndex"/><parameter name="lineId"/>
+            <parameter name="foundProductId"/><parameter name="_openDialog"/></default-response>
+        <error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/CountStock#e0ent -->
+    <transition name="recordLine" method="post">
+        <parameter name="physicalInventoryCountId"/><parameter name="operationKey"/><parameter name="seenState"/><parameter name="quantity"/>
+        <actions><script>ec.resource.script('component://mr-marble/template/product/CountEntry.js').record(context)</script></actions>
+        <default-response url=".">
+            <parameter name="physicalInventoryId"/><parameter name="locationSeqId"/><parameter name="lineIndex"/><parameter name="lineId"/>
+            <parameter name="savedId"/><parameter name="foundProductId"/><parameter name="_openDialog"/></default-response>
+        <error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/CountStock#e0ent -->
+    <transition name="skipLine" method="post">
+        <parameter name="physicalInventoryCountId"/><parameter name="operationKey"/><parameter name="seenState"/>
+        <parameter name="skipReasonEnumId"/><parameter name="comments"/>
+        <actions><script>ec.resource.script('component://mr-marble/template/product/CountEntry.js').skip(context)</script></actions>
+        <default-response url=".">
+            <parameter name="physicalInventoryId"/><parameter name="locationSeqId"/><parameter name="lineIndex"/><parameter name="savedId"/></default-response>
+        <error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/CountStock#e0fnd -->
+    <transition name="addFoundStock" method="post">
+        <parameter name="operationKey"/><parameter name="productId"/><parameter name="foundLocationSeqId"/><parameter name="lotId"/>
+        <parameter name="quantity"/><parameter name="comments"/>
+        <actions><script>ec.resource.script('component://mr-marble/template/product/CountEntry.js').addFound(context)</script></actions>
+        <default-response url=".">
+            <parameter name="physicalInventoryId"/><parameter name="locationSeqId"/><parameter name="lineIndex"/><parameter name="lineId"/>
+            <parameter name="savedId"/></default-response>
+        <error-response url="."/></transition>
+    <!-- hemp: mr-marble:outline/CountStock#e0sub -->
+    <transition name="submitCount" method="post">
+        <actions><script>ec.resource.script('component://mr-marble/template/product/CountEntry.js').submit(context)</script></actions>
+        <default-response url="../EditPhysicalInventory"><parameter name="physicalInventoryId"/></default-response>
+        <error-response url="."/></transition>
+
+    <actions>
+        <set field="entry" from="ec.resource.script('component://mr-marble/template/product/CountEntry.js').entryOf(context)"/>
+        <set field="line" from="entry.line"/>
+        <set field="mayEnter" from="!!entry.counting &amp;&amp; entry.mayCount"/>
+        <!-- what each form of the page sends back: the count, the place in it, and the key of one entry -->
+        <set field="place" from="{physicalInventoryId:physicalInventoryId, locationSeqId:locationSeqId || '', lineIndex:entry.lineIndex}"/>
+        <!-- a link to this page keeps the parameters it does not name: another line, with nothing asked for or entered last -->
+        <set field="openLine" from="Object.assign({lineId:'', savedId:'', foundProductId:''}, place)"/>
+        <set field="lineKeys" from="line ? Object.assign({physicalInventoryCountId:line.physicalInventoryCountId, seenState:line.seenState,
+                operationKey:entry.operationKey}, place) : null"/>
+    </actions>
+    <widgets>
+        <context record-entity="mantle.product.asset.PhysicalInventory" record-id="${physicalInventoryId}" title="Count ${physicalInventoryId}"/>
+        <section name="NoCount" condition="!entry.count"><widgets>
+            <label text="${entry.failure || ec.l10n.localize('This physical inventory is not a count, so nothing can be entered here.')}" type="p"/>
+        </widgets></section>
+        <section name="NotCounting" condition="entry.count &amp;&amp; !entry.counting"><widgets>
+            <label text="${entry.count.facilityName} · ${entry.count.statusText}" type="p"/>
+            <label text="Counts are entered while the count is in progress." type="p"/>
+            <container style="row items-center q-gutter-xs m-record-actions">
+                <link url="startCount" text="Start" link-type="hidden-form" shortcut="G" btn-type="primary" parameter-map="{physicalInventoryId:physicalInventoryId}"
+                        condition="entry.count.statusId == 'PIInPlanning'" disable-condition="!entry.mayCount" disable-message="Only people who may count can start a count"/>
+                <link url="editPhysicalInventory" text="Open the count" parameter-map="{physicalInventoryId:physicalInventoryId}"/>
+            </container>
+        </widgets></section>
+        <section name="Counting" condition="entry.counting"><widgets>
+            <container style="row items-center q-gutter-xs m-record-actions">
+                <link url="submitCount" text="Submit for review" link-type="hidden-form" shortcut="S" btn-type="${entry.openCount ? 'default' : 'primary'}"
+                        parameter-map="{physicalInventoryId:physicalInventoryId}" disable-condition="!entry.mayCount" disable-message="Only people who may count can enter counts"
+                        confirmation="${entry.openCount ? ec.resource.expand('Lines still open, which stay uncounted: ${openCount} of ${lineCount}. Submit this count for review?', '', entry) : ec.l10n.localize('Every line is entered. Submit this count for review?')}"/>
+                <container-dialog id="FoundStockDialog" button-text="Found stock" shortcut="L" width="560" title="Stock found that is no line of the count"
+                        disable-condition="!entry.mayCount" disable-message="Only people who may count can enter counts">
+                    <!-- a scan has chosen the product: its quantity is next. Only then, as the terminal would take the page's cursor for it -->
+                    <!-- hemp: mr-marble:outline/CountStock#e0fnd -->
+                    <form-single name="FoundStock" transition="addFoundStock" focus-field="${foundProductId ? 'quantity' : ''}"
+                            map="Object.assign({productId:foundProductId, foundLocationSeqId:locationSeqId, operationKey:entry.operationKey}, place)">
+                        <field name="physicalInventoryId"><default-field><hidden/></default-field></field>
+                        <field name="locationSeqId"><default-field><hidden/></default-field></field>
+                        <field name="lineIndex"><default-field><hidden/></default-field></field>
+                        <field name="operationKey"><default-field><hidden/></default-field></field>
+                        <field name="productId"><default-field title="Product"><drop-down allow-empty="true">
+                            <dynamic-options transition="getProductList" server-search="true" min-length="2"/></drop-down></default-field></field>
+                        <field name="foundLocationSeqId"><default-field title="Location"><drop-down allow-empty="true">
+                            <dynamic-options transition="getLocationList" server-search="true" min-length="0"
+                                    parameter-map="{facilityId:entry.count.facilityId}"/></drop-down></default-field></field>
+                        <field name="lotId"><default-field title="Lot"><drop-down allow-empty="true">
+                            <dynamic-options transition="getLotList" server-search="true" min-length="1"/></drop-down></default-field></field>
+                        <field name="quantity"><default-field title="Counted"><text-line size="8" input-mode="decimal"/></default-field></field>
+                        <field name="comments"><default-field title="Comments"><text-line size="40"/></default-field></field>
+                        <field name="submitButton"><default-field title="Add"><submit/></default-field></field>
+                    </form-single>
+                </container-dialog>
+                <link url="editPhysicalInventory" text="Open the count" parameter-map="{physicalInventoryId:physicalInventoryId}"/>
+            </container>
+            <label text="${entry.count.facilityName} · ${entry.openCount} of ${entry.lineCount} lines still open" type="p"/>
+            <label text="${entry.count.comments}" type="p" condition="entry.count.comments"/>
+            <!-- hemp: mr-marble:outline/CountStock#e0scn -->
+            <form-single name="ScanForm" transition="findLine" map="place">
+                <field name="physicalInventoryId"><default-field><hidden/></default-field></field>
+                <field name="locationSeqId"><default-field><hidden/></default-field></field>
+                <field name="lineIndex"><default-field><hidden/></default-field></field>
+                <field name="scanCode"><default-field title="Scan">
+                    <scan-input resolver="marble.CountServices.find#CountScan" placeholder="Location, product, asset or container">
+                        <parameter name="physicalInventoryId"/><parameter name="locationSeqId"/></scan-input></default-field></field>
+            </form-single>
+            <section name="PlaceCounted" condition="locationSeqId"><widgets>
+            <container style="row items-center q-gutter-x-sm">
+                <label text="Counting location ${locationSeqId}" type="strong"/>
+                <link url="." text="All locations" parameter-map="Object.assign({}, openLine, {locationSeqId:'', lineIndex:0})"/>
+            </container>
+            </widgets></section>
+            <!-- the line entered last, to be corrected -->
+            <section name="EnteredLast" condition="entry.saved &amp;&amp; entry.saved.physicalInventoryCountId != line?.physicalInventoryCountId"><widgets>
+            <container style="row items-center q-gutter-x-sm">
+                <label text="Entered: ${entry.saved.productName}, ${entry.saved.placeText}: ${entry.saved.resultText}" type="span"/>
+                <link url="." text="Correct" parameter-map="Object.assign({}, openLine, {lineId:entry.saved.physicalInventoryCountId})"/>
+            </container>
+            </widgets></section>
+            <label text="${!entry.lineCount ? ec.l10n.localize('The records have nothing here to count. Add what you find as found stock, or submit the count.')
+                    : locationSeqId &amp;&amp; entry.openCount ? ec.l10n.localize('No line is open at this location.')
+                    : ec.l10n.localize('Every line is entered. Submit the count for review.')}" type="p" condition="!line"/>
+            <section name="CurrentLine" condition="line"><widgets>
+                <container id="CountLine">
+                    <label text="${line.productName}" type="h6"/>
+                    <label text="${line.placeText}" type="p"/>
+                    <label text="Sent back to be counted again" type="p" style="text-warning" condition="line.again"/>
+                    <label text="Entered before: ${line.resultText}" type="p" condition="line.statusId != 'PicOpen'"/>
+                    <label text="In the records: ${line.recordsText}" type="p" condition="entry.expectedShown &amp;&amp; line.snapshotQuantity != null"/>
+                    <label text="This line was reviewed: its reviewer sends it back to be counted again." type="p" condition="!line.mayEnter"/>
+                    <section name="EnterLine" condition="mayEnter &amp;&amp; line.mayEnter"><widgets>
+                    <!-- hemp: mr-marble:outline/CountStock#e0ent -->
+                    <form-single name="CountLineForm" transition="recordLine" map="lineKeys" focus-field="quantity">
+                        <field name="physicalInventoryId"><default-field><hidden/></default-field></field>
+                        <field name="physicalInventoryCountId"><default-field><hidden/></default-field></field>
+                        <field name="locationSeqId"><default-field><hidden/></default-field></field>
+                        <field name="lineIndex"><default-field><hidden/></default-field></field>
+                        <field name="operationKey"><default-field><hidden/></default-field></field>
+                        <field name="seenState"><default-field><hidden/></default-field></field>
+                        <field name="quantity"><default-field title="Counted${line.unitText ? ', ' + line.unitText : ''}">
+                            <!-- a text, so that a decimal comma or a scanned code reaches the server whole -->
+                            <text-line size="8" input-mode="decimal"/></default-field></field>
+                        <field name="submitButton"><default-field title="Enter"><submit/></default-field></field>
+                        <field-layout><field-row-big><field-ref name="quantity"/><field-ref name="submitButton"/></field-row-big></field-layout>
+                    </form-single>
+                    </widgets></section>
+                    <container style="row items-center q-gutter-xs">
+                        <link url="." text="Previous" parameter-map="Object.assign({}, openLine, {lineIndex:entry.lineIndex - 1})"
+                                condition="!entry.chosen &amp;&amp; entry.lineIndex &gt; 0"/>
+                        <link url="." text="Next" parameter-map="Object.assign({}, openLine, {lineIndex:entry.lineIndex + 1})"
+                                condition="!entry.chosen &amp;&amp; entry.placeOpen &gt; 1"/>
+                        <link url="." text="Back to the open lines" parameter-map="openLine" condition="entry.chosen"/>
+                        <container-dialog id="NotCountedDialog" button-text="Not counted" width="480" title="Not counted: ${line.productName}"
+                                condition="mayEnter &amp;&amp; line.mayEnter &amp;&amp; !line.extra">
+                            <label text="If nothing is there, enter zero: that is a count too." type="p"/>
+                            <!-- hemp: mr-marble:outline/CountStock#e0ent -->
+                            <form-single name="NotCounted" transition="skipLine" map="lineKeys">
+                                <field name="physicalInventoryId"><default-field><hidden/></default-field></field>
+                                <field name="physicalInventoryCountId"><default-field><hidden/></default-field></field>
+                                <field name="locationSeqId"><default-field><hidden/></default-field></field>
+                                <field name="lineIndex"><default-field><hidden/></default-field></field>
+                                <field name="operationKey"><default-field><hidden/></default-field></field>
+                                <field name="seenState"><default-field><hidden/></default-field></field>
+                                <field name="skipReasonEnumId"><default-field title="Reason">
+                                    <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#enumDropDown">
+                                        <set field="enumTypeId" value="CountSkipReason"/><set field="allowEmpty" value="true"/></widget-template-include>
+                                </default-field></field>
+                                <field name="comments"><default-field title="Comments"><text-line size="40"/></default-field></field>
+                                <field name="submitButton"><default-field title="Not counted"><submit/></default-field></field>
+                            </form-single>
+                        </container-dialog>
+                    </container>
+                </container>
+            </widgets></section>
+        </widgets></section>
+        <!-- every line, or the location's, to correct one entered before -->
+        <section name="EntryLinesSection" condition="entry.counting">
+            <actions>
+                <set field="entryLines" from="entry.lines"/>
+                <set field="entryLinesCount" from="entry.page.count"/>
+                <set field="entryLinesPageIndex" from="entry.page.index"/>
+                <set field="entryLinesPageSize" from="entry.page.size"/>
+                <set field="entryLinesPageMaxIndex" from="entry.page.maxIndex"/>
+                <set field="entryLinesPageRangeLow" from="entry.page.low"/>
+                <set field="entryLinesPageRangeHigh" from="entry.page.high"/>
+            </actions>
+            <widgets>
+                <!-- hemp: mr-marble:outline/CountStock#e0ent -->
+                <form-list name="EntryLines" list="entryLines" skip-form="true" row-open-field="productId">
+                    <field name="productId"><default-field title="Product">
+                        <link url="." text="${productName}" link-type="anchor"
+                                parameter-map="Object.assign({}, openLine, {lineId:physicalInventoryCountId})"/></default-field></field>
+                    <field name="placeText"><default-field title="Where"><display/></default-field></field>
+                    <field name="resultText" align="right"><default-field title="Counted"><display/></default-field></field>
+                    <field name="statusText"><default-field title="Status"><display/></default-field></field>
+                    <columns type="mobile">
+                        <column><field-ref name="productId"/><field-ref name="placeText"/></column>
+                        <column><field-ref name="resultText"/><field-ref name="statusText"/></column>
+                    </columns>
+                </form-list>
+            </widgets>
+        </section>
+    </widgets>
+</screen>

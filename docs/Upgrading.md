@@ -357,3 +357,44 @@ Marble's organization filter finds a public site by its owner organization, by t
 Nothing to load in Marble. Edit Budget's Revise answers that a revision which raises the approved total waits; another approver
 decides it on the same page. A payment is posted once it is delivered or confirmed (mr-mantle `docs/Upgrading.md`, What waits for
 another person now).
+
+## A submitted count is reviewed, resolved and posted on its page (December 2026)
+
+Edit Physical Inventory of a submitted count shows its lines. Who may review counts (`STOCK_COUNT_REVIEW`) resolves a line whose
+stock moved, by counting it again or by carrying its variance forward for a reason, and sends all of them back with Recount; who may
+adjust stock (`STOCK_ADJUST`) posts it. Stock and Full hold both, as before: no grant and no data changes.
+
+## Counts are started and entered in Marble (December 2026)
+
+Physical Inventory has two more pages, for who may count (`STOCK_COUNT`, held by Stock and Full as before; no grant changes).
+**Counts due**, from Find Physical Inventory's Due, lists what is due in a facility by its count schedules or was asked for, with
+Start, and the counts in progress. **Enter counts**, from there or from the count's own page, takes one open line after the other on
+a phone or at a desk: the number and Enter. A line sent back to be counted again is entered there too. On a blind count neither page
+shows what the records say. Marble has no screen for the count schedules: they are made in BOSS's Warehouse, or loaded as data.
+
+The notice of the counts due opens Counts due for who may not open it in BOSS's Warehouse. The seed load below brings its link.
+
+## Purchase orders are approved and refused in Marble (December 2026)
+
+Order Detail of a purchase order that waits for approval has Approve and Refuse, with a reason, for who may decide its step
+(`PURCHASE_APPROVE`, held by Buy and Full as before; no grant changes). PO to approve also lists the orders on hold whose changed
+revision waits: load the presets again for it.
+
+```sh
+./moq load -l runtime/components/addon/mr-marble/data/ZmeMarbleListPresetsData.xml
+```
+
+The notice of such an order opens it in BOSS's Purchasing for who may open that, and in Marble for everybody else, the same in the
+toast, the email, the push, the digest and My Account's Notifications. The seed load above brings Marble's link
+(`data/ZmeMarbleErpShellSeedData.xml`, a `NotificationTopicLink` row). The link is decided when the notice is sent: one sent
+before keeps the topic's own link, so an order that waited for approval meanwhile opens from Marble's Find Order, PO to approve.
+
+The other notices about a record that Marble has a page of open there in the same way: late receipts, supplier responses, quotes,
+order changes, credit holds and high priority orders on Order Detail; bills and invoices on Edit Invoice; payments on Edit Payment;
+returns, suppliers, production runs, requests and cases, and work items assigned and changed (in My Account for who has no task
+screens); short picks and receipt exceptions on Shipment Detail; and counts due on Counts due. A notice about the user's own sign-in opens My Account's Account page. The rows are in the same file.
+
+A notice goes to who holds its permission, and opens in Marble only for who may also open the page. With Marble's own groups, three
+open it for Full, or for who has a second group: a credit hold to release is told to Money, which has no Order screens; a bill's
+match exception to Buy, which has no Accounting; and a production run's cost to review to Money, which has no Manufacturing. The
+others keep the topic's own link, as before.

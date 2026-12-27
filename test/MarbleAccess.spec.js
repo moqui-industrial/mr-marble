@@ -248,7 +248,12 @@ const LEFT_OUT = [
     "RETURN_POLICY_EDIT",
     "QUALITY_TEMPLATE_EDIT",
     "QUALITY_VERIFY",
-    "SUPPLY_PLAN_*"
+    "SUPPLY_PLAN_*",
+    // reading the components' process stories: an app grants it to those it shows stories to (BOSS Insights' flow editors), and Marble
+    // shows none
+    "HEMP_STORY_VIEW",
+    // entering the village, which mr-three gives to groups of its own
+    "THREE_*"
 ]
 // and the sealed permissions (the effective list: the framework's, Mantle's and the apps' authz sealed-permission), which
 // only a holder grants and ADMIN alone holds by seed, as GIT_REPOSITORY_ADMIN, WIKI_ANY_HTML and PUBLIC_SITE_OPERATE
@@ -289,7 +294,7 @@ feature(
             dashboard.output.includes('id="SavedFinds"') && dashboard.output.includes('id="RecentRecords"')
             dashboard.output.search(/Order\/FindOrder\?[^"]*formListFindId=SPEC_MA_FIND/) >= 0
             dashboard.output.includes("SPECMA placed")
-            // the whole app's headings and separators, which a group member's home leaves out with the areas it may not open
+            // the whole app's headings and separators (a group member's home in the terminal leaves out those of areas it may not open)
             dashboard.output.includes(">Sales<") && dashboard.output.includes("Content: ")
             // the flow map links Reports (D8) and Accounting's Financial Reports; not the hidden report screens, nor Marketing,
             // which is no Marble route (decided Dec 11)

@@ -383,7 +383,9 @@ shipment's address dialog mounts.
 | `Asset/Container/MoveContainer` | [MoveContainer.xml](../screen/SimpleScreens/Asset/Container/MoveContainer.xml) | STK-12 · Requires — containerId |
 | `Asset/EditLots` | [EditLots.xml](../screen/SimpleScreens/Asset/EditLots.xml) | STK-09 · Dialogs — New Lot, Correct, Scrap stock |
 | `Asset/PhysicalInventory` | [PhysicalInventory.xml](../screen/SimpleScreens/Asset/PhysicalInventory.xml) | STK-11 |
-| `Asset/PhysicalInventory/EditPhysicalInventory` | [EditPhysicalInventory.xml](../screen/SimpleScreens/Asset/PhysicalInventory/EditPhysicalInventory.xml) | STK-11 · Requires — physicalInventoryId |
+| `Asset/PhysicalInventory/CountEntry` | [CountEntry.xml](../screen/SimpleScreens/Asset/PhysicalInventory/CountEntry.xml) | STK-11 · Requires — physicalInventoryId |
+| `Asset/PhysicalInventory/CountsDue` | [CountsDue.xml](../screen/SimpleScreens/Asset/PhysicalInventory/CountsDue.xml) | STK-11 |
+| `Asset/PhysicalInventory/EditPhysicalInventory` | [EditPhysicalInventory.xml](../screen/SimpleScreens/Asset/PhysicalInventory/EditPhysicalInventory.xml) | STK-11 · Dialogs — Post (a reviewed count) · Requires — physicalInventoryId |
 | `Asset/PhysicalInventory/FindPhysicalInventory` | [FindPhysicalInventory.xml](../screen/SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory.xml) | STK-11 |
 | `Asset/dashboard` | [dashboard.xml](../screen/SimpleScreens/Asset/dashboard.xml) | STK-S |
 

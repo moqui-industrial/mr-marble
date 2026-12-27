@@ -47,7 +47,8 @@ along with this software (see the LICENSE.md file). If not, see
         <script>ec.resource.script('component://mr-marble/template/shipment/StockMoves.js').moveProduct(context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
 
-    <!-- <transition name="moveContainer"><default-response url="../../Container/MoveContainer"/></transition> -->
+    <!-- hemp: mr-marble:outline/Handheld#e7mkc -->
+    <transition name="moveContainer" method="get"><default-response url="../MoveContainer"/></transition>
 
     <transition-include name="getFacilityList" location="component://mr-marble/template/facility/FacilityTransitions.xml"/>
     <transition-include name="getAssetPoolList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
@@ -193,7 +194,7 @@ along with this software (see the LICENSE.md file). If not, see
         <container>
             <label text="Pick Locations " type="strong" condition="(pickLocList?.length > 0)"/>
             <section-iterate name="RecLocList" list="pickLocList" entry="recLoc"><widgets>
-                <label text="${locationSeqId||''} ${description||''} [${areaId||' '}:${aisleId||' '}:${sectionId||' '}:${levelId||' '}:${positionId||' '}]"
+                <label text="${recLoc_index ? ', ' : ''}${locationSeqId||''} ${description||''} [${areaId||' '}:${aisleId||' '}:${sectionId||' '}:${levelId||' '}:${positionId||' '}]"
                         text-map="recLoc" type="span"/>
             </widgets></section-iterate>
         </container>
@@ -419,15 +420,13 @@ along with this software (see the LICENSE.md file). If not, see
                     <label text="FacilityLocationNameTemplate" text-map="toFacLoc||{}" condition="toFacLoc"/></default-field></field>
 
                 <field name="changedDate"><default-field title="Date Moved"><display format="yyyy-MM-dd HH:mm"/></default-field></field>
-                <!-- not currently supported in this mini app
                 <field name="moveAgain"><default-field title="">
-                    <link url="moveContainer" text="Move Again" parameter-map="[containerId:container.containerId]" link-type="anchor-button"/>
+                    <link url="moveContainer" text="Move Again" parameter-map="{containerId:container.containerId}" link-type="anchor-button"/>
                 </default-field></field>
-                -->
 
                 <form-list-column><field-ref name="container"/><field-ref name="containerTypeEnumId"/></form-list-column>
                 <form-list-column><field-ref name="fromLocation"/><field-ref name="toLocation"/></form-list-column>
-                <form-list-column><field-ref name="changedDate"/><!--<field-ref name="moveAgain"/>--></form-list-column>
+                <form-list-column><field-ref name="changedDate"/><field-ref name="moveAgain"/></form-list-column>
             </form-list>
         </widgets></section>
     </widgets>

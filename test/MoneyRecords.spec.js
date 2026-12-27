@@ -264,7 +264,7 @@ feature("Edit Payment's settlement applies one payment across two invoices with 
 
 // The approval of a payment above the organization's amount for a second person is asked for and given on Edit Payment (Mantle's
 // PaymentApprovals.js, whose rules AccountingPaymentApprovals tests).
-feature("Edit Payment asks for a second person's approval and gives it, and the payment may then be delivered", {
+feature("Edit Payment asks for a second person's approval, says when no one else may give it, and gives it, and the payment may then be delivered", {
     when() {
         const amount = paymentApprovalAmount =>
             settle().call("mantle.ledger.LedgerServices.store#OrganizationSwitches", {
@@ -280,6 +280,12 @@ feature("Edit Payment asks for a second person's approval and gives it, and the 
         const paymentId = settle().payment(f, "120", "payable", {statusId: "PmntPromised", paymentInstrumentEnumId: "PiOther"})
         const before = access(paymentId).capabilities.canDeliver
         const asked = post(payUser, "requestPaymentApproval", {paymentId})
+        // one made by the only approver: there is no one else to tell
+        signIn(payApprover)
+        const own = settle().payment(f, "130", "payable", {statusId: "PmntPromised", paymentInstrumentEnumId: "PiOther"})
+        ec.message.clearAll()
+        const untold = post(payUser, "requestPaymentApproval", {paymentId: own})
+        const warned = Array.from(ec.message.messageInfos || []).map(info => `${info.typeString}: ${info.message}`)
         const approved = post(payApprover, "approvePayment", {
             paymentId,
             approvalVersion: access(paymentId).paymentApproval.approvalVersion
@@ -288,10 +294,11 @@ feature("Edit Payment asks for a second person's approval and gives it, and the 
         const after = access(paymentId)
         signIn("john.doe")
         amount(null)
-        return {before, asked, approved, after}
+        return {before, asked, untold, warned, approved, after}
     },
-    then({before, asked, approved, after}) {
-        before == false && asked.errors == "" && approved.errors == ""
+    then({before, asked, untold, warned, approved, after}) {
+        before == false && asked.errors == "" && approved.errors == "" && untold.errors == ""
+        warned.length == 1 && warned[0].startsWith("warning: No one was told: nobody else who works for this organization may approve payment")
         after.capabilities.canDeliver == true && after.paymentApproval.text.startsWith("Approved by")
     }
 })
@@ -757,6 +764,14 @@ feature("a credit memo is linked, finalized by a separate approver, and applied 
             operationKey: "spec-mny-cm"
         })
         const credit = settle().lib.rows("mantle.account.invoice.Invoice", {creditForInvoiceId: original})[0]
+        // who drafted it may not approve it, and sends it to those who may
+        ec.message.clearAll()
+        const asked = render(arUser, "Invoice/EditInvoice/requestApproval", {
+            organizationPartyId: f.org,
+            invoiceId: credit?.invoiceId,
+            lastUpdatedStamp: String(Number(credit?.lastUpdatedStamp))
+        })
+        const told = Array.from(ec.message.messageInfos || []).map(info => `${info.typeString}: ${info.message}`)
         // a linked customer credit is issued by an approver who did not draft it
         const finalize = username =>
             render(username, "Invoice/EditInvoice/changeInvoiceState", {
@@ -792,6 +807,8 @@ feature("a credit memo is linked, finalized by a separate approver, and applied 
         })
         return {
             made,
+            asked,
+            told,
             credit,
             reversedParties: display?.invoice?.toPartyId === f.org && display.isPayableInvoice === false,
             bar,
@@ -804,8 +821,9 @@ feature("a credit memo is linked, finalized by a separate approver, and applied 
             })
         }
     },
-    then({made, credit, reversedParties, bar, independentApproval, finalized, applied, applications}) {
+    then({made, asked, told, credit, reversedParties, bar, independentApproval, finalized, applied, applications}) {
         made.errors == "" && credit != null && credit.invoiceTypeEnumId == "InvoiceCreditMemo"
+        asked.errors == "" && told.length == 1 && told[0] == `success: Invoice ${credit.invoiceId} sent for approval`
         reversedParties && !bar.payable && bar.flowId == "InvoiceReceivable"
         bar.stages.includes("InvoiceFinalized") && bar.moves.includes("InvoiceFinalized")
         independentApproval.errors == "" && finalized == "InvoiceFinalized"

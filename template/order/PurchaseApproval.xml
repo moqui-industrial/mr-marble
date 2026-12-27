@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This software is in the public domain under CC0 1.0 Universal plus a
+Grant of Patent License.
+
+To the extent possible under law, the author(s) have dedicated all
+copyright and related and neighboring rights to this software to the
+public domain worldwide. This software is distributed without any
+warranty.
+
+You should have received a copy of the CC0 Public Domain Dedication
+along with this software (see the LICENSE.md file). If not, see
+<http://creativecommons.org/publicdomain/zero/1.0/>.
+-->
+<!-- A purchase order's approval on Order Detail (template/order/PurchaseApproval.js, over Mantle's preview#PurchaseApproval and
+    decide#PurchaseApproval; BOSS's purchase order page is the model). While a decision is waited for: Approve a with a note, and a
+    budget overrider's reason where the budget stops it, and Refuse X with its reason, for whoever may decide the step waiting, each at
+    the revision the page read. One who may not sees Approve disabled with the reason where Mantle takes no other approval. The box
+    shows the steps, who may decide each, the budget and what was decided, a refusal with its reason. The keys are the stage bar's
+    Approve's, which steps aside; this file keeps them in a scope of their own for the lint. A library, not rendered: Order Detail
+    includes its sections. -->
+<!-- hemp: mr-marble:outline/OrderRecord -->
+<screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
+        default-menu-include="false">
+    <widgets>
+        <section name="PurchaseApprovalActions" condition="purchaseApproval?.waiting"><widgets>
+            <container-dialog id="ApprovePurchaseDialog" button-text="Approve" shortcut="a" type="success" width="560" title="Approve purchase order ${orderId}"
+                    condition="purchaseApproval.decide || purchaseApproval.required"
+                    disable-condition="!purchaseApproval.approve" disable-message="${purchaseApproval.whyNot}">
+                <label text="${purchaseApproval.stateText}" type="p"/>
+                <label text="${purchaseApproval.budgetText}" type="p" condition="purchaseApproval.budgetText" style="${purchaseApproval.budgetStop ? 'text-negative' : ''}"/>
+                <!-- hemp: mr-marble:outline/OrderRecord#epq7w -->
+                <form-single name="ApprovePurchaseForm" transition="decidePurchase" focus-field="reason">
+                    <field name="orderId"><default-field><hidden/></default-field></field>
+                    <field name="decision" from="'approve'"><default-field><hidden/></default-field></field>
+                    <field name="orderRevision" from="orderHeader.orderRevision ?? 1"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="formKey + '-PA'"><default-field><hidden/></default-field></field>
+                    <field name="reason"><default-field title="Note"><text-line size="50"/></default-field></field>
+                    <field name="budgetOverrideReason"><conditional-field title="Budget override reason" condition="purchaseApproval.budgetStop"
+                            tooltip="For an order over its budget: the reason of someone who may override budgets"><text-line size="50"/></conditional-field>
+                        <default-field><hidden/></default-field></field>
+                    <field name="submitButton"><default-field title="Approve (revision ${orderHeader.orderRevision ?? 1})"><submit/></default-field></field>
+                </form-single>
+            </container-dialog>
+            <container-dialog id="RefusePurchaseDialog" button-text="Refuse" shortcut="X" type="danger" width="560" title="Refuse purchase order ${orderId}"
+                    condition="purchaseApproval.decide">
+                <label text="${ec.l10n.localize(orderStatusId == 'OrderHold' ? 'The order stays on hold for its buyer to change again.' : 'The order is rejected and is not sent to its supplier.')}" type="p"/>
+                <!-- hemp: mr-marble:outline/OrderRecord#epq7w -->
+                <form-single name="RefusePurchaseForm" transition="decidePurchase" focus-field="reason">
+                    <field name="orderId"><default-field><hidden/></default-field></field>
+                    <field name="decision" from="'refuse'"><default-field><hidden/></default-field></field>
+                    <field name="orderRevision" from="orderHeader.orderRevision ?? 1"><default-field><hidden/></default-field></field>
+                    <field name="operationKey" from="formKey + '-PR'"><default-field><hidden/></default-field></field>
+                    <field name="reason"><default-field title="Reason" required="true"><text-line size="50"/></default-field></field>
+                    <field name="submitButton"><default-field title="Refuse (revision ${orderHeader.orderRevision ?? 1})"><submit type="danger"/></default-field></field>
+                </form-single>
+            </container-dialog>
+        </widgets></section>
+
+        <!-- what waits, by whom, the budget and what was decided, kept in a peek -->
+        <section name="PurchaseApprovalBox" condition="purchaseApproval"><widgets>
+            <container-box id="PurchaseApprovalBox" type="${purchaseApproval.waiting ? 'warning' : 'default'}">
+                <box-header title="Purchase approval"/>
+                <box-body>
+                    <label text="${purchaseApproval.stateText}" type="p" condition="purchaseApproval.waiting"/>
+                    <label text="${purchaseApproval.whyNot}" type="p" style="text-warning"
+                            condition="purchaseApproval.waiting &amp;&amp; purchaseApproval.required &amp;&amp; purchaseApproval.whyNot &amp;&amp; purchaseApproval.whyNot != purchaseApproval.stateText"/>
+                    <label text="The buying policy does not require this decision: people who may approve purchase orders may approve it too." type="p"
+                            condition="purchaseApproval.waiting &amp;&amp; !purchaseApproval.required"/>
+                    <label text="${purchaseApproval.budgetText}" type="p" condition="purchaseApproval.budgetText" style="${purchaseApproval.budgetStop ? 'text-negative' : ''}"/>
+                </box-body>
+                <box-body-nopad>
+                    <section name="PurchaseStepsSection" condition="purchaseApproval.steps.length"><widgets>
+                        <!-- hemp: mr-marble:outline/OrderRecord#epq7w -->
+                        <form-list name="PurchaseSteps" list="purchaseApproval.steps" skip-form="true" paginate="false">
+                            <field name="stepText"><default-field title="Step"><display/></default-field></field>
+                            <field name="approverText"><default-field title="Approver"><display/></default-field></field>
+                            <field name="eligibleText"><default-field title="Who may decide"><display/></default-field></field>
+                            <field name="stateText"><default-field title="State"><display/></default-field></field>
+                        </form-list>
+                    </widgets></section>
+                    <section name="PurchaseBudgetSection" condition="purchaseApproval.budgetRows.length"><widgets>
+                        <!-- hemp: mr-marble:outline/OrderRecord#epq7w -->
+                        <form-list name="PurchaseBudget" list="purchaseApproval.budgetRows" skip-form="true" paginate="false">
+                            <field name="glAccountId"><default-field title="Account##Gl"><display/></default-field></field>
+                            <field name="decisionText"><default-field title="Budget"><display/></default-field></field>
+                            <field name="requestedText" align="right"><default-field title="This order"><display/></default-field></field>
+                            <field name="availableText" align="right"><default-field title="Available"><display/></default-field></field>
+                        </form-list>
+                    </widgets></section>
+                    <section name="PurchaseDecisionsSection" condition="purchaseApproval.decisions.length"><widgets>
+                        <!-- hemp: mr-marble:outline/OrderRecord#epq7w -->
+                        <form-list name="PurchaseDecisions" list="purchaseApproval.decisions" skip-form="true" paginate="false">
+                            <field name="decisionText"><default-field title="Decision"><display text="${decisionText}${stepText ? ' · ' + stepText : ''}${supersededText ? ' · ' + supersededText : ''}"/></default-field></field>
+                            <field name="revision"><default-field title="Revision"><display/></default-field></field>
+                            <field name="decidedText"><default-field title="By"><display/></default-field></field>
+                            <field name="reason"><default-field title="Reason"><display/></default-field></field>
+                        </form-list>
+                    </widgets></section>
+                </box-body-nopad>
+            </container-box>
+        </widgets></section>
+    </widgets>
+</screen>

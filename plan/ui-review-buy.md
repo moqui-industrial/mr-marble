@@ -55,7 +55,9 @@ order and New supplier quick creates in [Shell](ui-review-shell.md).
 - **Actions.** Open PO to approve; Approve `a` from the bar. Open PO not sent; Send `S`, which asks. Open the PDF. Clone `y`
   the order. On Find Order select two approved purchase orders and Send them.
 - **Expected result.** The order is Sent; its PDF at that revision is emailed to the supplier and stored; each selected row
-  reports its result.
+  reports its result. Where the organization's buying policy has its approval gate on, the box Purchase approval names the step and
+  who may decide it, Approve and Refuse (`X`, with a reason) decide it, and the buyer who placed the order finds Approve
+  disabled with the reason; a refused order is rejected.
 - **Recovery.** `marble.sell` on the order sees no action but PDF, Audit and the notes; a sale in the selection's Send is
   refused (`NOT_PURCHASE`); a second Send of the same page answers the first; a supplier with no address on file: note
   Mantle's answer.

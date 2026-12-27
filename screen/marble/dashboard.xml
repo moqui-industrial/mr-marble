@@ -16,14 +16,17 @@ along with this software (see the LICENSE.md file). If not, see
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
         default-menu-title="Dashboard" default-menu-index="1" menu-image="fa fa-dashboard" menu-image-type="icon">
 
-    <!-- the areas the user may open: a link to another is left out by its authorization, so a heading or a separator beside
-        it is shown only with what it heads or separates (a group member's home has no "Sales" with nothing under it, and
-        no lone " - ", which the terminal draws on a line of its own). Asked of the user's own grants (AreaAccess.js). -->
+    <!-- the areas the user may open: the terminal leaves a link to another out by its authorization, so a heading or a separator beside
+        it is shown there only with what it heads or separates (no lone " - " on a line of its own). The browser shows such a link's
+        text, not as a link, so the flow map keeps its separators there. Asked of the user's own grants (AreaAccess.js). -->
     <actions>
         <script>
             const areaAccess = ec.resource.script('component://mr-marble/template/basic/AreaAccess.js')
             homeCan = Object.fromEntries(['Order', 'Request', 'HumanRes', 'Party', 'Catalog', 'Asset', 'Wiki', 'Accounting']
                 .map((area) => [area, areaAccess.area(area)]))
+            // whether both sides of a separator in the flow map are shown
+            const linksLeftOut = sri.getRenderMode() === 'tui'
+            homeShows = Object.fromEntries(Object.entries(homeCan).map(([area, can]) => [area, can || !linksLeftOut]))
         </script>
     </actions>
     <widgets>
@@ -194,7 +197,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container style="diagram-sequence-item">
                 <container>
                     <link text="HR" url="../HumanRes" link-type="anchor"/>
-                    <label text=" - " condition="homeCan.HumanRes &amp;&amp; homeCan.Party"/>
+                    <label text=" - " condition="homeShows.HumanRes &amp;&amp; homeShows.Party"/>
                     <link text="Employees" url="../Party/FindParty" link-type="anchor" parameter-map="{roleTypeId:'Employee'}"/>
                 </container>
             </container>
@@ -208,7 +211,7 @@ along with this software (see the LICENSE.md file). If not, see
             <label text="&amp;nbsp;" encode="false" type="div"/>
             <container style="diagram-sequence-item">
                 <link text="Products" url="../Catalog/Product" link-type="anchor" style="text-strong"/>
-                <label text=" - " condition="homeCan.Catalog"/>
+                <label text=" - " condition="homeShows.Catalog"/>
                 <link text="Catalog" url="../Catalog" link-type="anchor"/>
             </container>
 
@@ -216,7 +219,7 @@ along with this software (see the LICENSE.md file). If not, see
             <container style="diagram-sequence-item">
                 <container>
                     <link text="Assets" url="../Asset" link-type="anchor" style="text-strong"/>
-                    <label text=" - " condition="homeCan.Asset"/>
+                    <label text=" - " condition="homeShows.Asset"/>
                     <link text="Inventory" url="../Asset/Asset/FindSummary" link-type="anchor" parameter-map="{assetTypeEnumId:'AstTpInventory'}"/>
                 </container>
                 <container><link text="Manufacturing" url="../Manufacturing" link-type="anchor"/></container>
@@ -239,9 +242,9 @@ along with this software (see the LICENSE.md file). If not, see
             </container>
             <container style="diagram-sequence-item">
                 <container>
-                    <label text="${ec.l10n.localize('Content')}: " condition="homeCan.Wiki"/>
+                    <label text="${ec.l10n.localize('Content')}: " condition="homeShows.Wiki"/>
                     <link text="Wiki" url="../Wiki/WikiSpaces" link-type="anchor"/>
-                    <label text=" - " condition="homeCan.Wiki"/>
+                    <label text=" - " condition="homeShows.Wiki"/>
                     <link text="Blogs" url="../Wiki/WikiBlogs" link-type="anchor"/>
                 </container>
                 <link text="Surveys" url="../Survey" link-type="anchor"/>
@@ -250,7 +253,7 @@ along with this software (see the LICENSE.md file). If not, see
             <label text="&amp;nbsp;" encode="false" type="div"/>
             <container style="diagram-sequence-item">
                 <link text="Accounting" url="../Accounting" link-type="anchor" style="text-strong"/>
-                <label text=" - " condition="homeCan.Accounting"/>
+                <label text=" - " condition="homeShows.Accounting"/>
                 <link text="Financial Reports" url="../Accounting/Reports" link-type="anchor"/>
             </container>
             <!-- the report screens (D8): dashboards, Explore and scheduled reports; the old Custom Reports and Report Builder

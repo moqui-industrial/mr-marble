@@ -55,8 +55,11 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="actionKey" from="operationKey ? ec.resource.script('component://mr-marble/template/account/AccountQueues.js')
                 .rowOperationKey('iv:', operationKey, invoiceId, stateAction || statusId) : null"/>
             <if condition="!action &amp;&amp; statusId == 'InvoiceReceived'"><then>
-                <service-call name="mantle.account.InvoiceServices.request#PayableApproval"
+                <service-call name="mantle.account.InvoiceServices.request#PayableApproval" out-map="approvalRequest"
                         in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:lastUpdatedStamp}"/>
+                <if condition="!approvalRequest?.notifiedCount">
+                    <message type="warning">No one was told: nobody else who works for this organization may approve bill ${invoiceId}. Ask someone who may.</message>
+                </if>
             </then><else-if condition="!action &amp;&amp; statusId == 'InvoiceApproved'">
                 <service-call name="mantle.account.InvoiceServices.approve#Payable"
                         in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:lastUpdatedStamp,
@@ -66,6 +69,20 @@ along with this software (see the LICENSE.md file). If not, see
                         in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, action:stateAction,
                             statusId:(stateAction ? null : statusId), lastUpdatedStamp:lastUpdatedStamp, operationKey:actionKey,
                             changeReason:changeReason}"/>
+            </else></if>
+        </actions>
+        <default-response url="."/>
+    </transition>
+    <!-- a draft of a customer's invoice or credit that its editor may not approve: those who may are told -->
+    <!-- hemp: mr-marble:outline/InvoiceRecord#eegfb -->
+    <transition name="requestApproval" method="post">
+        <actions>
+            <service-call name="mantle.account.InvoiceServices.request#InvoiceApproval" out-map="approvalRequest"
+                    in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:lastUpdatedStamp}"/>
+            <if condition="approvalRequest?.notifiedCount"><then>
+                <message type="success">Invoice ${invoiceId} sent for approval</message>
+            </then><else>
+                <message type="warning">No one was told: nobody who works for this organization may approve invoice ${invoiceId}. Ask someone who may.</message>
             </else></if>
         </actions>
         <default-response url="."/>
@@ -381,6 +398,8 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- ===== the actions, in one row by group: status, documents, make, other ===== -->
         <container style="row items-center q-gutter-xs m-record-actions">
             <!-- status -->
+            <link url="requestApproval" text="Send for approval" link-type="hidden-form" btn-type="primary" condition="can.canRequestApproval"
+                    parameter-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId, lastUpdatedStamp:invoiceStamp}"/>
             <section name="CancelSection" condition="can.canCancel"><widgets>
                 <container-dialog id="CancelInvoiceDialog" button-text="Cancel" shortcut="x" type="danger">
                     <!-- hemp: mr-marble:outline/InvoiceRecord#esw1e -->

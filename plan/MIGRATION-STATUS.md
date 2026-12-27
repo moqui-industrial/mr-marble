@@ -323,6 +323,8 @@ writes still to port ([impl-r2-val-a](impl-r2-val-a.md)).
 | `SimpleScreens/Asset/dashboard` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/EditLots` | [x] | [ ] |
 | `SimpleScreens/Asset/PhysicalInventory` | [x] | TUI (Dec 9) |
+| `SimpleScreens/Asset/PhysicalInventory/CountEntry` (added Dec 26, 2026: enter and recount a count's lines) | [x] | [ ] |
+| `SimpleScreens/Asset/PhysicalInventory/CountsDue` (added Dec 26, 2026) | [x] | [ ] |
 | `SimpleScreens/Asset/PhysicalInventory/EditPhysicalInventory` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Asset/PhysicalInventory/FindPhysicalInventory` | [x] | TUI (Dec 9) |
 | `SimpleScreens/Catalog` | [x] | TUI (Dec 9) |

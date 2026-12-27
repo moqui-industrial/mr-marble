@@ -65,6 +65,8 @@ The regression suite (`test/`):
   message, time entry, request content or expense invoice changes none of them, and their message does not render.
 - `MyAccountUpdate`: My Account's `updateUser` changes only the caller's account, whatever `userId`, `userId_0` or
   `username` the post names.
+- `LinkTargets`: every link, form and drop-down of Marble's, My Account's and the handheld's screens names a screen or a
+  transition that is there (the framework's `test/LinkReader.js`); one that names nothing would be drawn disabled.
 - `CreateDialogValues`: New Request's initial status and New Product's name are not taken from the find's parameters.
 - `LookupDocumentType`: the party and product lookups search the app's own party and product documents, whatever
   `documentType` a request names; Quick Search (html) offers no message or wiki page type.

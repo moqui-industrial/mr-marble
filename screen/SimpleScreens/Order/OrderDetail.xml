@@ -92,6 +92,13 @@ along with this software (see the LICENSE.md file). If not, see
         <parameter name="uncomplete"/><actions>
         <script>ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approve(context)</script>
     </actions><default-response url="."/></transition>
+    <!-- a purchase order's approval at the revision shown, approved or refused with a reason (template/order/PurchaseApproval.js,
+        Mantle's decide#PurchaseApproval) -->
+    <!-- hemp: mr-marble:outline/OrderRecord#epq7w -->
+    <transition name="decidePurchase" method="post"><parameter name="decision"/><parameter name="orderRevision"/><parameter name="reason"/>
+        <parameter name="budgetOverrideReason"/><parameter name="operationKey"/><actions>
+        <script>ec.resource.script('component://mr-marble/template/order/PurchaseApproval.js').decide(context)</script>
+    </actions><default-response url="."/><error-response url="."/></transition>
     <!-- the status bar's moves: Place, Approve and Send by the status moved to (OrderScreens.changeStatus), the same verbs -->
     <!-- hemp: mr-marble:outline/OrderRecord#e25eh -->
     <transition name="changeOrderStatus" method="post"><parameter name="statusId"/><parameter name="orderRevision"/><parameter name="operationKey"/><actions>
@@ -418,9 +425,14 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="approveState" from="ec.resource.script('component://mr-marble/template/order/OrderScreens.js').approveState(approvalInfo, orderBand)"/>
         <set field="approveBlocked" from="approveState.blocked"/>
         <set field="approveDecides" from="approveState.decides"/>
+        <!-- a purchase order's approval (template/order/PurchaseApproval.js): the step waiting is decided by Approve and Refuse
+            (template/order/PurchaseApproval.xml), which stand in for the stage bar's Approve -->
+        <set field="purchaseApproval" from="ec.resource.script('component://mr-marble/template/order/PurchaseApproval.js').stateOf(
+                orderId, orderBand, orderStatusId, firstPartInfo?.orderPart, canApprove)"/>
+        <set field="approvalBehindHold" from="ec.resource.script('component://mr-marble/template/order/PurchaseApproval.js').waitsBehindHold(orderId, orderStatusId, purchaseApproval)"/>
         <set field="orderShipments" from="compact ? [] : ec.resource.script('component://mr-marble/template/order/OrderScreens.js').shipmentsOf(orderId)"/>
         <set field="mayPlace" from="mayEdit &amp;&amp; !isQuote &amp;&amp; !approvedOrder.place &amp;&amp; (['OrderOpen', 'OrderProposed', 'OrderBeingChanged'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
-        <set field="mayApprove" from="canApprove &amp;&amp; !isQuote &amp;&amp; !approveBlocked &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
+        <set field="mayApprove" from="canApprove &amp;&amp; !isQuote &amp;&amp; !approveBlocked &amp;&amp; purchaseApproval?.direct !== false &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayHold" from="mayAct &amp;&amp; !recurrence.row &amp;&amp; holdTypeOptions.length &gt; 0 &amp;&amp; (['OrderPlaced', 'OrderProcessing', 'OrderApproved', 'OrderHold'].includes(orderStatusId) || (orderStatusId == 'OrderSent' &amp;&amp; orderBand.purchase))"/>
         <!-- the status bar's moves, each with its key: Place P (without place warnings, else the Place Warnings dialog), Approve a,
             Send S (a purchase order, never a quote); Un-approve u (a purchase order) moves to Placed too, so it stays a button
@@ -502,6 +514,8 @@ along with this software (see the LICENSE.md file). If not, see
                         <label text="${placeWarning}" type="p"/></widgets></section-iterate>
                     <link url="placeOrder" text="Place Order Anyway" link-type="hidden-form" parameter-map="{orderRevision:orderHeader.orderRevision}"/>
                 </container-dialog>
+                <!-- Approve a and Refuse X of a purchase order that waits, in their own file for the lint's key scope -->
+                <section-include name="PurchaseApprovalActions" location="component://mr-marble/template/order/PurchaseApproval.xml"/>
                 <link url="unapproveOrder" text="Un-approve" link-type="hidden-form" shortcut="u" condition="mayEdit &amp;&amp; !approvedOrder.place &amp;&amp; orderStatusId == 'OrderApproved'"/>
                 <!-- Hold with its type and reason (hold#Order), of the order or one part -->
                 <container-dialog id="HoldOrderDialog" button-text="Hold" shortcut="h" condition="mayHold">
@@ -812,9 +826,10 @@ along with this software (see the LICENSE.md file). If not, see
                             <!-- hemp: mr-marble:outline/OrderRecord#egnef -->
                             <form-list name="ApprovalRules" list="approvalRows" skip-form="true" paginate="false">
                                 <field name="ruleText"><default-field title="Rule"><display/></default-field></field>
+                                <!-- before what the box may leave to "+n" on a narrow page: a refusal is seen at once -->
+                                <field name="stateText"><default-field title="State"><display/></default-field></field>
                                 <field name="inputsText"><default-field title="Met by"><display/></default-field></field>
                                 <field name="approverText"><default-field title="Approver"><display/></default-field></field>
-                                <field name="stateText"><default-field title="State"><display/></default-field></field>
                                 <field name="decidedText"><default-field title="Decided"><display/></default-field></field>
                                 <field name="decide"><default-field title="">
                                     <container-dialog id="DecideRule_${approvalPolicyId}" button-text="Decide" condition="isQuote &amp;&amp; canDecide">
@@ -837,6 +852,7 @@ along with this software (see the LICENSE.md file). If not, see
                         </box-body-nopad>
                     </container-box>
                 </widgets></section>
+                <section-include name="PurchaseApprovalBox" location="component://mr-marble/template/order/PurchaseApproval.xml"/>
                 <section-include name="RecurrenceBox" location="component://mr-marble/template/order/RecurrenceActions.xml"/>
                 <!-- the open holds, a warning a user must not miss (kept in a peek) -->
                 <section name="OrderHoldsSection" condition="openHoldList.length"><widgets>
@@ -844,6 +860,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <section-iterate name="OrderHoldIterate" list="openHoldList" entry="openHold"><widgets>
                             <label text="${openHold.typeText}${openHold.orderPartSeqId ? ' · ' + ec.l10n.localize('Part') + ' ' + openHold.orderPartSeqId : ''} · ${openHold.comment} · ${openHold.placedText}" type="div"/>
                         </widgets></section-iterate>
+                        <label text="An approval waits too: it is decided here once the holds are released." type="p" style="q-mt-sm q-mb-none" condition="approvalBehindHold"/>
                     </box-body></container-box>
                 </widgets></section>
                 <section name="CustomerNotesSection"><actions>

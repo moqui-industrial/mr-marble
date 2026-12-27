@@ -166,7 +166,7 @@ along with this software (see the LICENSE.md file). If not, see
         <script>
             const orderQueues = ec.resource.script('component://mr-marble/template/order/OrderQueues.js')
             queueLinks = orderQueues.queueLinks(formListFindId)
-            orderListCondition = orderQueues.condition({orderType, onlyLate, notBilled, notPlaced, onlyRecurring, notAcknowledged, orderPurposeEnumId, quickFilter})
+            orderListCondition = orderQueues.condition({orderType, onlyLate, notBilled, notPlaced, onlyRecurring, notAcknowledged, waitsApproval, orderPurposeEnumId, quickFilter})
         </script>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
         <!-- the selection's Hold: the hold types the user may place (Manual, Change; Purchase is refused on a sales order by
@@ -442,6 +442,10 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- a purchase order the supplier has not acknowledged at its revision (§6.3 C, OrderQueues.condition) -->
             <field name="notAcknowledged"><header-field title="Acknowledged">
                 <check><option key="true" text="Not acknowledged by the supplier"/></check>
+            </header-field></field>
+            <!-- placed, or on hold for a changed revision not decided yet (OrderQueues.condition) -->
+            <field name="waitsApproval"><header-field title="Approval">
+                <check><option key="true" text="Waiting for approval"/></check>
             </header-field></field>
             <!-- a quote (its queues, round 2 tier B) or a direct sales order, by the order's purpose -->
             <field name="orderPurposeEnumId"><header-field title="Purpose"><drop-down allow-empty="true">
