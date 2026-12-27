@@ -68,7 +68,6 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the rules as Mantle lets the user read them (a Sales reader of the organization); the settings for a configurer -->
         <service-call name="mantle.order.SalesApprovalServices.find#SalesApprovalPolicies" out-map="found" transaction="force-new"
                 ignore-error="true" in-map="{organizationPartyId:organizationPartyId, includeEnded:(includeEnded == 'Y' ? 'Y' : null)}"/>
-        <script>ec.message.clearErrors()</script>
         <set field="rulesFound" from="!!found?.organizationPartyId"/>
         <set field="organizationPartyId" from="found?.organizationPartyId || organizationPartyId"/>
         <set field="ruleList" from="found?.ruleList ?? []"/>
@@ -76,7 +75,6 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="canConfigure">
             <service-call name="mantle.order.SalesApprovalServices.get#SalesPolicy" out-map="policyOut" transaction="force-new"
                     ignore-error="true" in-map="{organizationPartyId:organizationPartyId}"/>
-            <script>ec.message.clearErrors()</script>
         </if>
         <set field="policy" from="policyOut?.policy ?? {}"/>
         <set field="settings" from="{organizationPartyId:organizationPartyId, revision:policy.revision ?? null,
