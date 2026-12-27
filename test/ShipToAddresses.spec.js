@@ -1,4 +1,4 @@
-// An order's ship-to and a shipment's address on Marble's screens (mr-moqui plans/Big-Reviews1.md 2.1, G:B2-5; the owner's
+// An order's ship-to and a shipment's address on Marble's screens (mr-moqui plans/archive/Big-Reviews1.md 2.1, G:B2-5; the owner's
 // Q6), as users of Marble's groups with artifact authorization on: the party screens' contact form (UpdateContactInfo,
 // mounted under Party, Customer, Supplier, Order Detail and Shipment Detail) stores the party's contact information and
 // changes no order or shipment, whatever the post names, and a party only for a user with the right to it (Stock changes no

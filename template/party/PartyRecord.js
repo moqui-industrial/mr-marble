@@ -91,7 +91,7 @@ function salesAccountOrganizations(userOrgList) {
 // The party's contact information a post of PartyForms.xml's ContactInfo form stores (store#PartyContactInfo; the party
 // screens' UpdateContactInfo, Order Detail's and Shipment Detail's address dialogs): the party and the form's own fields,
 // never the whole request. An order's ship-to and a shipment's address are their own services' (mr-moqui
-// plans/Big-Reviews1.md 2.1).
+// plans/archive/Big-Reviews1.md 2.1).
 const CONTACT_INFO_FIELDS = [
     "postalContactMechId",
     "postalPartyContactMechId",

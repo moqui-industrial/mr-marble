@@ -3,7 +3,9 @@
 // user may use Tools by their own grant (Big-Reviews1 D-1). Those screens list the document's view without the dataset's
 // organization scope and row filter; the report engine reads such a document only through its dataset, admitted and
 // filtered, and Tools' DocumentExport.json refuses it as here. Any other document lists the rows the user's own find reads
-// (their entity filters, on each entity in it), none when it lists records no filter keeps to their organizations.
+// (their entity filters, on each entity in it), none when it lists records no filter keeps to their organizations. The Report
+// Builder (FindReport, EditReport and its FieldList) lists and opens a document's definition by the same two rules, without the
+// last one, so that who made such a report can still correct it.
 
 // The user may use Tools (its root or its Export screen) by their own grant: an administrator, who reads any document.
 // hemp: mr-marble:outline/DashboardsAndCustomReports
@@ -36,9 +38,8 @@ function governed(dataDocumentId) {
         ec.message.popErrors()
     }
 }
-// The documents the user may view: those a group of theirs reads, less the business datasets' for a user without Tools,
-// by name, one row each.
-function viewable() {
+// The documents a group of the user reads, by name, one row each.
+function grouped() {
     const groupIds = Array.from(ec.user.getUserGroupIdSet() || [])
     if (!groupIds.length) return []
     const rows = Array.from(
@@ -51,16 +52,25 @@ function viewable() {
             .list()
     )
     const seen = new Set()
-    const unique = rows.filter(row => !seen.has(row.dataDocumentId) && seen.add(row.dataDocumentId))
+    return rows.filter(row => !seen.has(row.dataDocumentId) && seen.add(row.dataDocumentId))
+}
+// The documents the user may view: theirs, less the business datasets' for a user without Tools.
+function viewable() {
     const tools = toolsUser()
-    return unique
+    return grouped()
         .filter(row => tools || !governed(row.dataDocumentId))
         .map(row => ({dataDocumentId: row.dataDocumentId, documentName: row.documentName}))
 }
-// Whether the user may view one document's rows here, with the reason (message) when there is more to say than that.
-function viewOf(dataDocumentId) {
+// Of the user's documents those only a user of Tools opens here, for a list to leave out.
+function withheld() {
+    if (toolsUser()) return []
+    return grouped().map(row => row.dataDocumentId).filter(governed)
+}
+// Whether the user may open one document's definition here: a group of theirs reads it, and it is no business dataset's or
+// they may use Tools.
+function mayOpen(dataDocumentId) {
     const groupIds = Array.from(ec.user.getUserGroupIdSet() || [])
-    const grouped =
+    const inGroup =
         groupIds.length > 0 &&
         ec.entity
             .find("moqui.entity.document.DataDocumentUserGroup")
@@ -69,12 +79,15 @@ function viewOf(dataDocumentId) {
             .useCache(false)
             .disableAuthz()
             .count() > 0
-    if (!grouped) return {allowed: false}
+    return inGroup && (toolsUser() || !governed(dataDocumentId))
+}
+// Whether the user may view one document's rows here, with the reason (message) when there is more to say than that.
+function viewOf(dataDocumentId) {
+    if (!mayOpen(dataDocumentId)) return {allowed: false}
     if (toolsUser()) return {allowed: true}
-    if (governed(dataDocumentId)) return {allowed: false}
     const message = ec.resource
         .script("component://framework/service/org/moqui/impl/DataDocumentChange.js")
         .readProblem(String(dataDocumentId))
     return {allowed: !message, message}
 }
-;({toolsUser, governed, viewable, viewOf})
+;({toolsUser, governed, viewable, withheld, mayOpen, viewOf})

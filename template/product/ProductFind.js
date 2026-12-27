@@ -52,10 +52,7 @@ function productCondition({quickFilter, lifecycle, supplierItemCode, identifierE
     }
     const code = String(supplierItemCode ?? "").trim()
     if (code && mayReadSupplierPrices()) {
-        const ids = productIds(
-            "mantle.product.ProductPrice",
-            cf.makeCondition("otherPartyItemId", "like", code + "%").ignoreCase()
-        )
+        const ids = productIds("mantle.product.ProductPrice", cf.makeCondition("otherPartyItemId", "begins", code).ignoreCase())
         all.push(cf.makeCondition("productId", "in", ids.length ? ids : ["_NONE_"]))
     }
     const exact = String(identifierExact ?? "").trim()

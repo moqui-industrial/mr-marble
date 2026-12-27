@@ -25,6 +25,8 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- NOTE: excludeFilter is set in SimpleReport.xml (the parent screen) -->
         <set field="entityInfoList" from="ec.entity.getAllEntitiesInfo('entityName', null, false, true)"/>
         <if condition="excludeFilter"><set field="entityInfoList" from="entityInfoList.filter(it => !new RegExp('^(?:' + excludeFilter + ')$').test(it.fullEntityName))"/></if>
+        <!-- a business dataset's document is listed only to a user of Tools, who alone may open it here -->
+        <set field="withheldIdList" from="ec.resource.script('component://mr-marble/template/report/ReportAccess.js').withheld()"/>
     </actions>
     <widgets>
         <container-dialog id="CreateDialog" button-text="Create Report">
@@ -51,6 +53,7 @@ along with this software (see the LICENSE.md file). If not, see
             <entity-find entity-name="moqui.entity.document.DataDocumentAndUserGroup">
                 <search-form-inputs default-order-by="dataDocumentId"/>
                 <econdition field-name="userGroupId" operator="in" from="ec.user.getUserGroupIdSet()"/>
+                <econdition field-name="dataDocumentId" operator="not-in" from="withheldIdList" ignore-if-empty="true"/>
             </entity-find>
 
             <field name="dataDocumentId"><header-field title="ID" show-order-by="true"><text-find hide-options="true"/></header-field>
