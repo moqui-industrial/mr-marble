@@ -99,7 +99,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the address dialogs (Add Dest. or Origin Address, Update Address; UpdateContactInfo posts here for a shipment):
         Mantle's store#ShipmentAddress takes a shipment permission, a shipment of the user's organizations and one not yet
         shipped, then stores the address (PartyRecord.contactInfoIn) for the shipment's to or from party and sets it on the
-        route segments; an updated address goes to each side that had the old one (mr-moqui plans/Big-Reviews1.md 2.1) -->
+        route segments; an updated address goes to each side that had the old one (mr-moqui plans/archive/Big-Reviews1.md 2.1) -->
     <!-- hemp: mr-marble:outline/ShipmentRecord#eam1u -->
     <transition name="storeShipmentAddress" method="post"><actions>
         <service-call name="mantle.shipment.ShipmentServices.store#ShipmentAddress"
@@ -363,7 +363,6 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="isTransfer">
             <service-call name="mantle.shipment.WarehouseTaskServices.get#TransferLines" in-map="{shipmentId:shipmentId}"
                     out-map="transferLinesOut" transaction="force-new" ignore-error="true"/>
-            <script>ec.message.clearErrors()</script>
             <script><![CDATA[
                 const shipped = shipment.statusId == 'ShipShipped'
                 const number = value => Number(String(value ?? 0))
@@ -1086,7 +1085,7 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="PaymentsBox" condition="!compact"><widgets>
                 <container-box id="ShipmentPayments" initial="closed"><box-header title="Payments"/><box-body-nopad>
                     <!-- hemp: mr-marble:outline/ShipmentRecord#etckn -->
-                    <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList" skip-form="false">
+                    <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList">
                         <entity-find entity-name="mantle.shipment.ShipmentOrderPayment" list="shipmentPaymentList" distinct="true">
                             <econdition field-name="shipmentId"/>
                             <select-field field-name="orderId,paymentId,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
@@ -1104,7 +1103,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="paymentRefNum" from="payment?.paymentRefNum"><default-field title="Ref"><display/></default-field></field>
                     </form-list>
                     <!-- hemp: mr-marble:outline/ShipmentRecord#etckn -->
-                    <form-list name="ShipmentInvoicePaymentList" list="shipmentPaymentList" skip-form="false">
+                    <form-list name="ShipmentInvoicePaymentList" list="shipmentPaymentList">
                         <entity-find entity-name="mantle.shipment.ShipmentInvoicePayment" list="shipmentPaymentList" distinct="true">
                             <econdition field-name="shipmentId"/>
                             <select-field field-name="invoiceId,paymentId,amountApplied,appliedDate,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>

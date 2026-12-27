@@ -315,7 +315,6 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="workflowPayable">
             <service-call name="mantle.account.InvoiceServices.get#InvoiceHolds" out-map="holdsOut" transaction="force-new" ignore-error="true"
                     in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}"/>
-            <script>ec.message.clearErrors()</script>
         </if>
         <set field="openInvoiceHolds" from="Array.from(holdsOut?.holdRows ?? []).filter(row =&gt; row.isOpen)"/>
         <set field="releasableInvoiceHolds" from="openInvoiceHolds.filter(row =&gt; row.canRelease)"/>
@@ -462,7 +461,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <form-single name="HoldInvoiceForm" transition="holdInvoice" focus-field="holdComment">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
-                        <field name="holdReasonEnumId"><default-field title="Reason"><drop-down allow-empty="false">
+                        <field name="holdReasonEnumId"><default-field title="Reason"><drop-down>
                             <list-options list="invoiceHoldReasons" key="${enumId}" text="${description}"/></drop-down></default-field></field>
                         <field name="holdComment"><default-field title="Comment" required="true"><text-line size="50"/></default-field></field>
                         <field name="reviewDate"><default-field title="Review on"><date-time type="date"/></default-field></field>
@@ -476,7 +475,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <form-single name="ReleaseInvoiceHoldForm" transition="releaseInvoiceHold" focus-field="releaseComment">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
-                        <field name="invoiceHoldId" from="releasableInvoiceHolds[0]?.invoiceHoldId"><default-field title="Hold"><drop-down allow-empty="false">
+                        <field name="invoiceHoldId" from="releasableInvoiceHolds[0]?.invoiceHoldId"><default-field title="Hold"><drop-down>
                             <list-options list="releasableInvoiceHolds" key="${invoiceHoldId}" text="${reasonText}${holdComment ? ': ' + holdComment : ''} (${placedByName})"/>
                         </drop-down></default-field></field>
                         <field name="releaseComment"><default-field title="Comment" required="true"><text-line size="50"/></default-field></field>
@@ -490,7 +489,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <form-single name="RequestHoldReleaseForm" transition="requestHoldRelease" focus-field="releaseRequestNote">
                         <field name="invoiceId"><default-field><hidden/></default-field></field>
                         <field name="organizationPartyId"><default-field><hidden/></default-field></field>
-                        <field name="invoiceHoldId" from="requestableInvoiceHolds[0]?.invoiceHoldId"><default-field title="Hold"><drop-down allow-empty="false">
+                        <field name="invoiceHoldId" from="requestableInvoiceHolds[0]?.invoiceHoldId"><default-field title="Hold"><drop-down>
                             <list-options list="requestableInvoiceHolds" key="${invoiceHoldId}" text="${reasonText}${holdComment ? ': ' + holdComment : ''} (${placedByName})"/>
                         </drop-down></default-field></field>
                         <field name="releaseRequestNote"><default-field title="Note" tooltip="What was resolved, for the releaser"><text-line size="50"/></default-field></field>
@@ -1090,7 +1089,6 @@ along with this software (see the LICENSE.md file). If not, see
                 <service-call name="mantle.account.InvoiceDeliveryServices.find#InvoiceDeliveries" out-map="deliveryOut" ignore-error="true"
                         in-map="{invoiceId:invoiceId, organizationPartyId:organizationPartyId}"/>
                 <set field="deliveryList" from="Array.from(deliveryOut?.deliveryList ?? [])"/>
-                <script>ec.message.clearErrors()</script>
             </actions><widgets>
                 <container-box id="DeliveriesBox" initial="closed"><box-header title="Deliveries ${deliveryList.length}"/><box-body-nopad>
                     <!-- hemp: mr-marble:outline/InvoiceRecord#em00s -->
