@@ -99,9 +99,9 @@ feature("update notifications link to the installed My Account and Marble screen
 feature("the approvals queue shows its range, links out of the filter, and its topics are in the reader's language", {
     when() {
         const words = {"Spec approval": "xx approval", "Spec plain": "xx plain"}
-        for (const [original, localized] of Object.entries(words)) make("moqui.basic.LocalizedMessage", {original, locale: "xx", localized})
-        signIn(ME.toLowerCase())
         try {
+            for (const [original, localized] of Object.entries(words)) make("moqui.basic.LocalizedMessage", {original, locale: "xx", localized})
+            signIn(ME.toLowerCase())
             ec.user.setLocale("xx")
             const result = ec.screen
                 .makeTest()
@@ -114,7 +114,8 @@ feature("the approvals queue shows its range, links out of the filter, and its t
             return {status: result.status, output, queues}
         } finally {
             ec.user.setLocale(null)
-            sys(() => ec.entity.find("moqui.basic.LocalizedMessage").condition({locale: "xx"}).deleteAll())
+            for (const original of Object.keys(words))
+                sys(() => ec.entity.find("moqui.basic.LocalizedMessage").condition({original, locale: "xx"}).deleteAll())
         }
     },
     then({status, output, queues}) {
