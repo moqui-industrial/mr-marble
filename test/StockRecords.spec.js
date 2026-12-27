@@ -1168,6 +1168,9 @@ feature("a count that is due is started once, entered line by line, blind, and s
             () => ec.resource.script(module).entryOf({physicalInventoryId, lineId: line(TWO).physicalInventoryCountId}).line
         )
         const corrected = enter("recordLine", TWO, {quantity: "8", seenState})
+        // counted again by them since the page showed it: counted then and now, at another time
+        system(() => recordCount(physicalInventoryId, TWO, 9))
+        const again = enter("recordLine", TWO, {quantity: "8", seenState})
         // found by somebody else before
         serve(COUNTS + "record#CountLine", {physicalInventoryId, productId: RM, locationSeqId: PLACE, quantity: 4})
         const found = act("addFoundStock", {productId: RM, foundLocationSeqId: PLACE, quantity: "3"})
@@ -1206,6 +1209,7 @@ feature("a count that is due is started once, entered line by line, blind, and s
             skipped,
             meanwhile,
             corrected,
+            again,
             found,
             onTheList,
             scans,
@@ -1239,6 +1243,7 @@ feature("a count that is due is started once, entered line by line, blind, and s
         r.noReason.errors.includes("Give the reason") && r.skipped.errors == ""
         r.meanwhile.errors == "" && r.meanwhile.messages.includes("your entry replaces theirs")
         r.corrected.errors == "" && r.corrected.messages == ""
+        r.again.errors == "" && r.again.messages.includes("your entry replaces theirs")
         r.found.errors == "" && r.found.messages.includes("your entry replaces theirs")
         r.onTheList.errors == "" && r.onTheList.messages.includes("This stock is a line of the count")
         r.scans.join(" | ") == `line:${r.lineId} | location:COUNT1 | found:${FIN} | `
