@@ -391,8 +391,8 @@ before keeps the topic's own link, so an order that waited for approval meanwhil
 
 The other notices about a record that Marble has a page of open there in the same way: late receipts, supplier responses, quotes,
 order changes, credit holds and high priority orders on Order Detail; bills and invoices on Edit Invoice; payments on Edit Payment;
-returns, suppliers, production runs, requests and cases, and assigned work items (in My Account for who has no task screens); and
-counts due on Counts due. A notice about the user's own sign-in opens My Account's Account page. The rows are in the same file.
+returns, suppliers, production runs, requests and cases, and work items assigned and changed (in My Account for who has no task
+screens); short picks and receipt exceptions on Shipment Detail; and counts due on Counts due. A notice about the user's own sign-in opens My Account's Account page. The rows are in the same file.
 
 A notice goes to who holds its permission, and opens in Marble only for who may also open the page. With Marble's own groups, three
 open it for Full, or for who has a second group: a credit hold to release is told to Money, which has no Order screens; a bill's

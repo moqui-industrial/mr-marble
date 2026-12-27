@@ -170,11 +170,10 @@ function recount(p) {
 function bucketText(key) {
     const [kind, first, locationSeqId, lotId] = String(key ?? "").split(":")
     if (kind === "asset") return T("Asset ${assetId}", {assetId: first})
-    return (
-        T("Found stock of ${productId}", {productId: first}) +
-        (locationSeqId ? " " + L("at") + " " + locationSeqId : "") +
-        (lotId ? ", " + L("Lot") + " " + lotId : "")
-    )
+    const found = locationSeqId
+        ? T("Found stock of ${productId} at ${locationSeqId}", {productId: first, locationSeqId})
+        : T("Found stock of ${productId}", {productId: first})
+    return found + (lotId ? ", " + L("Lot") + " " + lotId : "")
 }
 // Post the approved variances of the review the page showed (reviewVersion). A count reviewed again since is not an error of the
 // form, which would keep the old version in it: the page comes back with the new review and says so. Each bucket Mantle could
