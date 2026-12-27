@@ -20,7 +20,7 @@ const aboutQuantity = failure => (/QUANTITY_(REQUIRED|INVALID)/.test(failure) ? 
 // ===== a count's lines =====
 const placeText = line => (line.locationSeqId ? T("Location ${locationSeqId}", line) : L("No location"))
 // a line as somebody saw it: one entered by another user since is told on saving
-const stateOf = line => line.statusId + "|" + (line.countDate ? new Date(line.countDate).getTime() : "")
+const stateOf = line => line.statusId + "|" + (line.countDate ? ec.user.timestampMillis(line.countDate) : "")
 // a quantity as the user writes one, with no separators between the thousands
 const numberText = quantity => (quantity == null ? "" : ec.l10n.format(toDecimal(quantity), "0.######"))
 const entryLine = line =>
