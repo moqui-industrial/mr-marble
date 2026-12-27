@@ -363,7 +363,6 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="isTransfer">
             <service-call name="mantle.shipment.WarehouseTaskServices.get#TransferLines" in-map="{shipmentId:shipmentId}"
                     out-map="transferLinesOut" transaction="force-new" ignore-error="true"/>
-            <script>ec.message.clearErrors()</script>
             <script><![CDATA[
                 const shipped = shipment.statusId == 'ShipShipped'
                 const number = value => Number(String(value ?? 0))
@@ -1086,7 +1085,7 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="PaymentsBox" condition="!compact"><widgets>
                 <container-box id="ShipmentPayments" initial="closed"><box-header title="Payments"/><box-body-nopad>
                     <!-- hemp: mr-marble:outline/ShipmentRecord#etckn -->
-                    <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList" skip-form="false">
+                    <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList">
                         <entity-find entity-name="mantle.shipment.ShipmentOrderPayment" list="shipmentPaymentList" distinct="true">
                             <econdition field-name="shipmentId"/>
                             <select-field field-name="orderId,paymentId,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
@@ -1104,7 +1103,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="paymentRefNum" from="payment?.paymentRefNum"><default-field title="Ref"><display/></default-field></field>
                     </form-list>
                     <!-- hemp: mr-marble:outline/ShipmentRecord#etckn -->
-                    <form-list name="ShipmentInvoicePaymentList" list="shipmentPaymentList" skip-form="false">
+                    <form-list name="ShipmentInvoicePaymentList" list="shipmentPaymentList">
                         <entity-find entity-name="mantle.shipment.ShipmentInvoicePayment" list="shipmentPaymentList" distinct="true">
                             <econdition field-name="shipmentId"/>
                             <select-field field-name="invoiceId,paymentId,amountApplied,appliedDate,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
