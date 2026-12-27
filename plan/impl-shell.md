@@ -61,8 +61,8 @@ screens, which another batch of the phase adds. The user guide is [docs/Codes-an
 - **Retired.** The `ScreenThemeResource` rows of `QuickSearch.qvue` (125) and `ActiveOrgNav.qvue` (130) of
   `DEFAULT_QUASAR` and `ActiveOrgNav.js` (135) of `DEFAULT`. The data file is seed-initial and the loader cannot delete,
   so a database loaded before keeps the rows: the three files stay as stubs that draw nothing (a missing file is a 404
-  toast on every page), to be deleted with the rows. `MyAccountNav.qvue` hides, and stops polling, when the shell data
-  has counts (a theme with `STRT_SHELL_COUNTS_SERVICE`, as BOSS's and basic-comms' set).
+  toast on every page), to be deleted with the rows. `MyAccountNav.qvue` leaves out each button
+  the shell has one of its own for, and stops polling when none is left.
 
 ## Upgrading a database
 
