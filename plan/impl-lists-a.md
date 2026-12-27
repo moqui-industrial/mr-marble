@@ -189,7 +189,7 @@ Not changed: Find Promotion (an editable multi-row list), Catalog Search, and th
   render of Find Order took 40 ms counting (seven counts of `OrderPartFindView`, about 10 ms) and 30 ms with the counts
   kept; one grouped count would not cover the late and channel conditions.
 - A shared helper's change is backward compatible: `ListFind.queueLinks` takes an optional fourth argument
-  (`{cacheName}`) and leaves out a queue whose saved find is missing; `forgetCounts`, `likeAnywhere` and `savedFind` are
+  (`{cacheName}`) and leaves out a queue whose saved find is missing; `forgetCounts` and `savedFind` are
   new; the saved finds are read without the user's authorization (configuration, as the framework reads them); the
   quick filter escapes `%` and `_`. `ListSelection` is unchanged since the first review.
 - Each queue is a saved find listed for ADMIN, `MarbleErpFull` and the menu group of its screen (Sell, Buy, Work,

@@ -185,7 +185,6 @@ function forgetCounts(cacheName) {
 
 ;({
     words,
-    likeAnywhere,
     savedFind,
     sharedWithUser,
     findParameters,
