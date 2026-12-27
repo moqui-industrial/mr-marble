@@ -368,8 +368,8 @@ function partFields(orderId, orderPartSeqId, p) {
 }
 
 // ===== the entry row (§5.4): a line added and its entered price with its reason =====
-// A draft purchase order's line through store#PurchaseOrderItem (the supplier's price unless one is entered, the cost centre),
-// any other order's through add#OrderProductQuantity; an entered price then through update#OrderItem with its reason
+// A draft purchase order's line through store#PurchaseOrderItem (the supplier's price unless one is entered, with its reason; the
+// cost centre), any other order's through add#OrderProductQuantity; an entered price then through update#OrderItem with its reason
 // (requirePriceReason). Answers the new line's id, or null after an error.
 function addLine(p, kind, orderPart) {
     const orderId = text(p.orderId)
@@ -392,6 +392,7 @@ function addLine(p, kind, orderPart) {
             productId: text(p.productId),
             quantity: p.quantity,
             unitAmount: blank(p.unitAmount) ? null : p.unitAmount,
+            priceOverrideReason: text(p.priceOverrideReason),
             costCenterId: text(p.costCenterId)
         })
         return failed() ? null : stored.orderItemSeqId

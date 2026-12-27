@@ -429,6 +429,7 @@ along with this software (see the LICENSE.md file). If not, see
             (template/order/PurchaseApproval.xml), which stand in for the stage bar's Approve -->
         <set field="purchaseApproval" from="ec.resource.script('component://mr-marble/template/order/PurchaseApproval.js').stateOf(
                 orderId, orderBand, orderStatusId, firstPartInfo?.orderPart, canApprove)"/>
+        <set field="approvalBehindHold" from="ec.resource.script('component://mr-marble/template/order/PurchaseApproval.js').waitsBehindHold(orderId, orderStatusId, purchaseApproval)"/>
         <set field="orderShipments" from="compact ? [] : ec.resource.script('component://mr-marble/template/order/OrderScreens.js').shipmentsOf(orderId)"/>
         <set field="mayPlace" from="mayEdit &amp;&amp; !isQuote &amp;&amp; !approvedOrder.place &amp;&amp; (['OrderOpen', 'OrderProposed', 'OrderBeingChanged'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
         <set field="mayApprove" from="canApprove &amp;&amp; !isQuote &amp;&amp; !approveBlocked &amp;&amp; purchaseApproval?.direct !== false &amp;&amp; (['OrderPlaced', 'OrderProcessing'].includes(orderStatusId) || (orderStatusId == 'OrderHold' &amp;&amp; !openHoldList.length))"/>
@@ -859,6 +860,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <section-iterate name="OrderHoldIterate" list="openHoldList" entry="openHold"><widgets>
                             <label text="${openHold.typeText}${openHold.orderPartSeqId ? ' · ' + ec.l10n.localize('Part') + ' ' + openHold.orderPartSeqId : ''} · ${openHold.comment} · ${openHold.placedText}" type="div"/>
                         </widgets></section-iterate>
+                        <label text="An approval waits too: it is decided here once the holds are released." type="p" style="q-mt-sm q-mb-none" condition="approvalBehindHold"/>
                     </box-body></container-box>
                 </widgets></section>
                 <section name="CustomerNotesSection"><actions>

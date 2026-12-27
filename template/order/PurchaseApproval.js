@@ -165,4 +165,12 @@ function heldForApproval() {
     ).map(row => row.recordId)
 }
 
-;({stateOf, decide, heldForApproval})
+// Whether an approval waits behind an order's hold: asked for when the order was placed, and decided once no hold is open. A
+// changed revision's is decided on its hold (stateOf).
+function waitsBehindHold(orderId, statusId, state) {
+    if (statusId !== "OrderHold" || state?.waiting) return false
+    const waiting = {approvalKindEnumId: "PasOrder", recordEntityName: "mantle.order.OrderHeader", recordId: orderId, statusId: "ApvPending"}
+    return ec.entity.find("mantle.approval.Approval").condition(waiting).disableAuthz().count() > 0
+}
+
+;({stateOf, decide, heldForApproval, waitsBehindHold})

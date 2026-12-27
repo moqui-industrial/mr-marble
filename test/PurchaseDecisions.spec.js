@@ -136,6 +136,21 @@ spec({
     }
 })
 
+feature("the entry row of a draft purchase order keeps the price entered with its reason", {
+    when() {
+        return asUser(BUYER, () => {
+            const {orderId} = serve("mantle.order.PurchaseServices.create#PurchaseOrder", {organizationPartyId: ORG, vendorPartyId: SUPPLIER})
+            const line = {orderId, orderPartSeqId: "01", productId: PRODUCT, quantity: "4", unitAmount: "6.5"}
+            const added = post("addLine", Object.assign(line, {priceOverrideReason: "Spring offer"}))
+            return {added, items: rows("mantle.order.OrderItem", {orderId})}
+        })
+    },
+    then({added, items}) {
+        added.errors == "" && items.length == 1
+        items[0].unitAmount == 6.5 && items[0].priceOverrideReason == "Spring offer"
+    }
+})
+
 feature("who placed a purchase order is told that another approver decides it; the other refuses it with a reason, which rejects it", {
     when() {
         const orderId = placed()
@@ -146,6 +161,14 @@ feature("who placed a purchase order is told that another approver decides it; t
             moved: post("changeOrderStatus", {orderId, orderRevision, statusId: "OrderApproved", operationKey: "spec-pdec-bar"})
         }))
         const before = statusOf(orderId)
+        // on hold the approval still waits, which the Holds box says
+        const behindHold = () =>
+            asUser(APPROVER, () => sys(() => approval().waitsBehindHold(orderId, statusOf(orderId), stateOf(orderId))))
+        const placedFirst = behindHold()
+        serve("mantle.order.OrderServices.hold#Order", {orderId, holdTypeEnumId: "OhtManual", holdComment: "Ask first"})
+        const held = {placedFirst, waits: behindHold()}
+        const {orderHoldReasonId} = rows("mantle.order.OrderHoldReason", {orderId})[0]
+        serve("mantle.order.OrderServices.release#OrderHold", {orderHoldReasonId, releaseComment: "Asked"})
         const other = asUser(APPROVER, () => {
             const decide = values => post("decidePurchase", Object.assign({orderId, orderRevision, decision: "refuse"}, values))
             return {
@@ -157,9 +180,10 @@ feature("who placed a purchase order is told that another approver decides it; t
                 after: stateOf(orderId)
             }
         })
-        return {own, before, other, statusId: statusOf(orderId)}
+        return {own, before, held, other, statusId: statusOf(orderId)}
     },
-    then({own, before, other, statusId}) {
+    then({own, before, held, other, statusId}) {
+        held == {placedFirst: false, waits: true}
         own.state.waiting && own.state.required && !own.state.decide && !own.state.direct
         own.state.whyNot.includes("another approver decides it")
         own.decided.errors.includes("another approver decides it")

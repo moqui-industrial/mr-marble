@@ -55,7 +55,16 @@ const stockText = line =>
 // post takes: approved, or failed before), conflicts, toResolve (in conflict, or failed), posted, operationKey (one a page, so a
 // double submit posts once)}. A line to resolve has mayResolve and movedText, the movements since its snapshot
 function reviewOf(physicalInventory, paging = {}) {
-    if (physicalInventory?.statusId !== "PIInValidation") return null
+    return physicalInventory?.statusId === "PIInValidation" ? countOf(physicalInventory, paging) : null
+}
+// The lines of a finished count as they were counted and posted, with nothing left to do on them; null for a physical inventory
+// posted by hand, which has none
+function finishedOf(physicalInventory, paging = {}) {
+    const count = physicalInventory?.statusId === "PIComplete" ? countOf(physicalInventory, paging) : null
+    if (!count?.page.count) return null
+    return Object.assign(count, {mayReview: false, toResolve: 0, lines: count.lines.map(line => Object.assign(line, {mayResolve: false}))})
+}
+function countOf(physicalInventory, paging) {
     const {out} = call("get#Count", {
         physicalInventoryId: physicalInventory.physicalInventoryId,
         pageIndex: paging.pageIndex,
@@ -195,4 +204,4 @@ function post(p) {
         if (!row.ok) ec.message.addMessage(bucketText(row.key) + " " + L("not posted") + ": " + plain(row.message), "warning")
 }
 
-;({reviewOf, review, resolve, recount, post, attempt, call, plain, stockText, L, T})
+;({reviewOf, finishedOf, review, resolve, recount, post, attempt, call, plain, stockText, L, T})
