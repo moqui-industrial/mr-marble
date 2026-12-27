@@ -32,7 +32,7 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="storeSalesAgreement" method="post"><parameter name="agreementRevision"/><actions>
         <script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').act('header', context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
-    <transition name="storeAgreementParty" method="post"><parameter name="agreementRevision"/><parameter name="remove"/><actions>
+    <transition name="storeAgreementParty" method="post"><parameter name="agreementRevision"/><parameter name="signerPartyId"/><parameter name="remove"/><actions>
         <script>ec.resource.script('component://mr-marble/template/party/SalesAgreement.js').act('party', context)</script>
     </actions><default-response url="."/><error-response url="."/></transition>
     <transition name="storeAgreementTerm" method="post"><parameter name="agreementRevision"/><parameter name="remove"/><actions>
@@ -236,11 +236,11 @@ along with this software (see the LICENSE.md file). If not, see
             <container-box id="AgreementPartiesBox"><box-header title="Parties (${salesAgreement.parties.length})"/><box-toolbar>
                 <container-dialog id="AddAgreementPartyDialog" button-text="Add party" shortcut="H" condition="sa.canEdit">
                     <!-- hemp: mr-marble:outline/Agreements#e018z -->
-                    <form-single name="AddAgreementPartyForm" transition="storeAgreementParty" focus-field="partyId">
+                    <form-single name="AddAgreementPartyForm" transition="storeAgreementParty" focus-field="signerPartyId">
                         <field name="agreementId"><default-field><hidden/></default-field></field>
                         <field name="agreementRevision" from="sa.agreementRevision"><default-field><hidden/></default-field></field>
                         <!-- the parties Mantle admits: the customer and its contacts, the organization and its people -->
-                        <field name="partyId"><default-field title="Party"><drop-down>
+                        <field name="signerPartyId" from="partyId"><default-field title="Party"><drop-down>
                             <list-options list="agreementPartyOptions" key="${key}" text="${text}"/></drop-down></default-field></field>
                         <!-- a signer by default (Customer's pre-actions put roleTypeId in the context) -->
                         <field name="roleTypeId" from="'AgreementSigner'"><default-field title="Role"><drop-down>
@@ -260,7 +260,7 @@ along with this software (see the LICENSE.md file). If not, see
                     <field name="roleText"><default-field title="Role"><display/></default-field></field>
                     <field name="removeLink"><default-field title="">
                         <link url="storeAgreementParty" text="Remove" link-type="hidden-form" condition="sa.canEdit"
-                                parameter-map="{agreementId:agreementId, agreementRevision:sa.agreementRevision, partyId:partyId, roleTypeId:roleTypeId, remove:'true'}"/>
+                                parameter-map="{agreementId:agreementId, agreementRevision:sa.agreementRevision, signerPartyId:partyId, roleTypeId:roleTypeId, remove:'true'}"/>
                     </default-field></field>
                 </form-list>
             </box-body-nopad></container-box>
