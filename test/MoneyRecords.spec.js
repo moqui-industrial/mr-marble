@@ -764,6 +764,14 @@ feature("a credit memo is linked, finalized by a separate approver, and applied 
             operationKey: "spec-mny-cm"
         })
         const credit = settle().lib.rows("mantle.account.invoice.Invoice", {creditForInvoiceId: original})[0]
+        // who drafted it may not approve it, and sends it to those who may
+        ec.message.clearAll()
+        const asked = render(arUser, "Invoice/EditInvoice/requestApproval", {
+            organizationPartyId: f.org,
+            invoiceId: credit?.invoiceId,
+            lastUpdatedStamp: String(Number(credit?.lastUpdatedStamp))
+        })
+        const told = Array.from(ec.message.messageInfos || []).map(info => `${info.typeString}: ${info.message}`)
         // a linked customer credit is issued by an approver who did not draft it
         const finalize = username =>
             render(username, "Invoice/EditInvoice/changeInvoiceState", {
@@ -799,6 +807,8 @@ feature("a credit memo is linked, finalized by a separate approver, and applied 
         })
         return {
             made,
+            asked,
+            told,
             credit,
             reversedParties: display?.invoice?.toPartyId === f.org && display.isPayableInvoice === false,
             bar,
@@ -811,8 +821,9 @@ feature("a credit memo is linked, finalized by a separate approver, and applied 
             })
         }
     },
-    then({made, credit, reversedParties, bar, independentApproval, finalized, applied, applications}) {
+    then({made, asked, told, credit, reversedParties, bar, independentApproval, finalized, applied, applications}) {
         made.errors == "" && credit != null && credit.invoiceTypeEnumId == "InvoiceCreditMemo"
+        asked.errors == "" && told.length == 1 && told[0] == `success: Invoice ${credit.invoiceId} sent for approval`
         reversedParties && !bar.payable && bar.flowId == "InvoiceReceivable"
         bar.stages.includes("InvoiceFinalized") && bar.moves.includes("InvoiceFinalized")
         independentApproval.errors == "" && finalized == "InvoiceFinalized"

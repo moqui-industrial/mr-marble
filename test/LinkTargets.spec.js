@@ -21,20 +21,22 @@ const KNOWN = {
 // the screens of the desk that the handheld takes in link to the desk's records, which it does not have
 const DESK_ONLY = ["SimpleScreens/Asset/Asset/MoveAsset.xml", "SimpleScreens/Asset/Container/MoveContainer.xml", "SimpleScreens/Shipping/PackShipment/"]
 
-feature("every link of Marble's screens names a screen or a transition", {
+feature("every link of Marble's screens names a screen or a transition, and every form sends the record its page is of", {
     when() {
-        const {count, unresolved: marble} = unresolved(MOUNTS, SCREEN, KNOWN)
+        const {count, unresolved: marble, unsent} = unresolved(MOUNTS, SCREEN, KNOWN)
         const alone = unresolved({hhwh: MOUNTS.hhwh}, SCREEN, KNOWN).unresolved
         return {
             count,
             marble,
+            unsent,
             handheld: alone.filter(line => !DESK_ONLY.some(desk => line.startsWith(SCREEN + desk))),
             desk: alone.filter(line => line.includes("PackSummary.xml: //${appRoot}/Order/OrderDetail")).length
         }
     },
-    then({count, marble, handheld, desk}) {
+    then({count, marble, unsent, handheld, desk}) {
         count > 2500
         marble.join("\n") == ""
+        unsent.join("\n") == ""
         handheld.join("\n") == ""
         // the control
         desk == 1
@@ -54,9 +56,14 @@ feature("every link that Marble adds to a notice names a page, and a parameter t
         )
         for (const {topic, linkTemplate} of links) {
             const link = ec.resource.expandNoL10n(linkTemplate, "", message)
-            const [, app, path, query] = /^\/qapps\/(marble|my)\/([^?]+)\?(.+)$/.exec(link) || []
+            const [, app, path, query] = /^\/qapps\/(marble|my)\/([^?]+)(?:\?(.+))?$/.exec(link) || []
             const page = SCREEN + (app === "my" ? "MyAccount/" : "SimpleScreens/") + path + ".xml"
             const text = path && ec.resource.getLocationReference(page).getExists() ? ec.resource.getLocationText(page, false) : ""
+            // a notice about the user's own sign-in opens their account page, which takes nothing
+            if (topic.startsWith("Account")) {
+                if (link !== "/qapps/my/User/Account" || !text) wrong.push(`${topic}: ${link}`)
+                continue
+            }
             const taken = (query || "").split("&").map(pair => pair.split("="))
             if (!taken.every(([name, value]) => text.includes(`<parameter name="${name}"`) && value === "X%201")) wrong.push(`${topic}: ${link}`)
         }
@@ -66,7 +73,7 @@ feature("every link that Marble adds to a notice names a page, and a parameter t
         return {count: links.length, wrong, unsaved}
     },
     then({count, wrong, unsaved}) {
-        count > 25
+        count > 28
         wrong.join("\n") == ""
         unsaved == ""
     }

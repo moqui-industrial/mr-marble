@@ -299,7 +299,8 @@ const VERBS = {
         fields: ["description", "textData", "currencyUomId", "fromDate", "thruDate", "changeReason"],
         done: "Agreement saved"
     },
-    party: {service: "store#AgreementParty", fields: ["partyId", "roleTypeId", "remove", "changeReason"], done: "Parties saved"},
+    // its party is posted as signerPartyId: the page's own partyId is the customer (EditAgreement.xml, always-actions)
+    party: {service: "store#AgreementParty", fields: ["roleTypeId", "remove", "changeReason"], done: "Parties saved"},
     term: {
         service: "store#AgreementTerm",
         fields: [
@@ -362,6 +363,7 @@ function act(verb, p) {
         "remove"
     ])
         if (parameters[field] === "") delete parameters[field]
+    if (verb === "party") parameters.partyId = text(p.signerPartyId)
     // the customer's change (a draft's) only when chosen: an empty one is not a clearing of it
     if (verb === "header" && !blank(p.customerPartyId)) parameters.customerPartyId = text(p.customerPartyId)
     const out = service(SERVICES + "." + definition.service, parameters)

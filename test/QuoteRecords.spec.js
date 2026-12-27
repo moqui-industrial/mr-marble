@@ -370,8 +370,35 @@ feature(
             const viewerApproval = sys(() => screens.approvalOf(RULE_ORDER, kind, "OrderPlaced"))
             signIn("john.doe")
             const open = [{state: "required", canDecide: false, ruleText: "R"}]
+            const rules = rows("mantle.approval.ApprovalPolicy", {organizationPartyId: RULE_ORG})
+            // a quote rule with a group of approvers, then edited with none: any sales approver of the organization
+            const quoteRule = () =>
+                Array.from(
+                    ec.service
+                        .sync()
+                        .name("mantle.order.SalesApprovalServices.find#SalesApprovalPolicies")
+                        .parameters({organizationPartyId: RULE_ORG})
+                        .disableAuthz()
+                        .call().ruleList
+                ).find(rule => rule.purposeEnumId === "SapQuote")
+            const discount = {organizationPartyId: RULE_ORG, discountPercent: "5", changeReason: "Spec approvers"}
+            const grouped = post(base + "ApprovalRules/storeRule", {
+                ...discount,
+                purposeEnumId: "SapQuote",
+                ruleTypeEnumId: "SarDiscount",
+                approverUserGroupId: "ADMIN"
+            })
+            const before = quoteRule()
+            const emptied = post(base + "ApprovalRules/storeRule", {
+                ...discount,
+                approvalPolicyId: before?.approvalPolicyId,
+                revision: before?.revision,
+                approverUserGroupId: ""
+            })
+            const after = quoteRule()
             ec.message.clearAll()
             return {
+                approvers: {errors: grouped.errors + emptied.errors, before: before?.approverUserGroupId, after: after?.approverUserGroupId},
                 noReason,
                 stored,
                 settings,
@@ -383,7 +410,7 @@ feature(
                 // as Mantle decides it: no purpose, approve#Order, which refuses open rules only with the gate on
                 noPurposeOff: screens.approveState({gateOn: false, rows: open}, {noPurpose: true}),
                 noPurposeOn: screens.approveState({gateOn: true, rows: open}, {noPurpose: true}),
-                rules: rows("mantle.approval.ApprovalPolicy", {organizationPartyId: RULE_ORG}),
+                rules,
                 policies: rows("mantle.sales.policy.SalesPolicy", {organizationPartyId: RULE_ORG})
             }
         },
@@ -399,8 +426,10 @@ feature(
             noPurposeOff,
             noPurposeOn,
             rules,
-            policies
+            policies,
+            approvers
         }) {
+            approvers.errors == "" && approvers.before == "ADMIN" && approvers.after == null
             noReason.errors.includes("REASON_REQUIRED")
             stored.errors == "" && settings.errors == "" && rules.length == 1
             // the same settings again write no new version

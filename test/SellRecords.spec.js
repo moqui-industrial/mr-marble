@@ -511,7 +511,17 @@ feature("a customer agreement is made, completed, activated, renewed and ended t
         const act = (name, parameters) =>
             post(at + "EditAgreement/" + name, Object.assign({agreementId, agreementRevision: revision()}, parameters))
         const tooSoon = act("activateAgreement", {acceptanceEvidence: "Signed by phone"})
-        const signer = act("storeAgreementParty", {partyId: CUSTOMER, roleTypeId: "AgreementSigner"})
+        const signer = act("storeAgreementParty", {signerPartyId: CUSTOMER, roleTypeId: "AgreementSigner"})
+        // the party chosen, and not the page's customer
+        const signers = () =>
+            rows("mantle.party.agreement.AgreementParty", {agreementId})
+                .map(row => row.partyId)
+                .sort()
+                .join()
+        act("storeAgreementParty", {signerPartyId: SELLER, roleTypeId: "AgreementSigner"})
+        const both = signers()
+        act("storeAgreementParty", {signerPartyId: SELLER, roleTypeId: "AgreementSigner", remove: "true"})
+        const left = signers()
         const item = act("storeAgreementItem", {productId: PRODUCT, price: "9.50"})
         // the one html render of Edit Agreement: the draft with its needs (the acceptance) and its actions
         const page = post(at + "EditAgreement", {agreementId, partyId: CUSTOMER}, "html")
@@ -545,6 +555,8 @@ feature("a customer agreement is made, completed, activated, renewed and ended t
             agreement,
             tooSoon,
             signer,
+            both,
+            left,
             item,
             page,
             direct,
@@ -566,6 +578,8 @@ feature("a customer agreement is made, completed, activated, renewed and ended t
         agreement,
         tooSoon,
         signer,
+        both,
+        left,
         item,
         page,
         direct,
@@ -582,6 +596,7 @@ feature("a customer agreement is made, completed, activated, renewed and ended t
         created.errors == "" && agreement.statusId == "AgmStDraft" && agreement.otherPartyId == CUSTOMER
         tooSoon.errors.includes("PARTIES_REQUIRED")
         signer.errors == "" && item.errors == ""
+        both == [CUSTOMER, SELLER].sort().join() && left == CUSTOMER
         page.output.includes("To activate") &&
             page.output.includes("Attach the signed agreement") &&
             page.output.includes("Activate")
