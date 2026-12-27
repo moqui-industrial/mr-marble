@@ -16,7 +16,8 @@ along with this software (see the LICENSE.md file). If not, see
     get#UserNotifications (the user's rows, newest first, with each one's approval), mark#NotificationsViewed (the selected ones,
     or all of them but the approvals waiting, which are decided, not read), and approve#NotificationMessage and
     refuse#NotificationMessage, whose decision is final for the message (the topic's own services decide, as the user). Unread
-    by default; the approvals waiting as their own queue. -->
+    by default; the approvals waiting as their own queue. In a terminal a page review has no Approve here, and says where it is: its
+    title opens the page, which has it beside what the version changes, where an application gives the review a link (BOSS's Knowledge). -->
 <!-- hemp: mr-marble:outline/MyMessages -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
@@ -106,6 +107,7 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="notificationListPageRangeHigh" from="notificationList.length ? notificationListPageRangeLow + notificationList.length - 1 : 0"/>
         <set field="unreadCount" from="(found.unreadCounts?.NinNotifications || 0) + (found.unreadCounts?.NinUpdates || 0)"/>
         <set field="approvalCount" from="found.approvalCount || 0"/>
+        <set field="inTerminal" from="sri.getRenderMode() === 'tui'"/>
         <set field="keepJson" from="ec.resource.script('component://mr-marble/template/basic/ListSelection.js').keepJson()"/>
         <entity-find entity-name="moqui.security.user.NotificationTopic" list="notificationTopicList">
             <econdition field-name="isPrivate" value="N" or-null="true"/>
@@ -162,8 +164,12 @@ along with this software (see the LICENSE.md file). If not, see
             </row-selection>
             <field name="notificationMessageId"><default-field title="ID"><hidden/></default-field></field>
             <field name="titleText">
-                <conditional-field condition="linkText"><link url="${linkText}" url-type="plain" text="${titleText}" link-type="anchor" style="${typeString ? 'text-' + typeString : ''}"/></conditional-field>
-                <default-field title="Message"><label text="${titleText}" style="${typeString ? 'text-' + typeString : ''}"/></default-field>
+                <conditional-field condition="linkText"><link url="${linkText}" url-type="plain" text="${titleText}" link-type="anchor" style="${typeString ? 'text-' + typeString : ''}"/>
+                    <label text="Open the page to approve it: its change is shown there" style="text-caption m-muted"
+                            condition="inTerminal &amp;&amp; topic === 'WikiPageReview' &amp;&amp; canApprove &amp;&amp; !viewedDate"/></conditional-field>
+                <default-field title="Message"><label text="${titleText}" style="${typeString ? 'text-' + typeString : ''}"/>
+                    <label text="Approve it in a browser: a terminal has no page for it" style="text-caption m-muted"
+                            condition="inTerminal &amp;&amp; topic === 'WikiPageReview' &amp;&amp; canApprove &amp;&amp; !viewedDate"/></default-field>
             </field>
             <field name="topicDescription"><default-field title="Topic"><display text="${topicDescription || topic}"/></default-field></field>
             <field name="actorName"><default-field title="From"><display/></default-field></field>
@@ -172,7 +178,8 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="decide"><default-field title="">
                 <!-- an approval waiting: Approve, and Refuse with its reason -->
                 <!-- the decision is final for the message, so it asks first -->
-                <link url="approve" text="Approve" link-type="hidden-form" btn-type="success" condition="canApprove &amp;&amp; !viewedDate"
+                <link url="approve" text="Approve" link-type="hidden-form" btn-type="success"
+                        condition="canApprove &amp;&amp; !viewedDate &amp;&amp; (!inTerminal || topic !== 'WikiPageReview')"
                         confirmation="Approve: ${titleText}?" recent-auth="${approveRecentAuth}"
                         parameter-map="{notificationMessageId:notificationMessageId}"/>
                 <container-dialog id="RefuseDialog" button-text="Refuse" condition="canRefuse &amp;&amp; !viewedDate">

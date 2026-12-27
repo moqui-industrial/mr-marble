@@ -464,6 +464,29 @@ feature("the payment gateways' services are Full's: a Setup user opens Party, no
     }
 })
 
+// its page would else be about it, by the id in the address, with nothing of it shown
+feature("a payment gateway that only another organization uses is not found", {
+    when() {
+        make("mantle.account.method.PaymentGatewayConfig", {
+            paymentGatewayConfigId: "SPEC_MA_GWB",
+            paymentGatewayTypeEnumId: "PgtTest",
+            description: "Spec gateway of the other"
+        })
+        make("mantle.account.method.PaymentGatewayOrganization", {
+            paymentGatewayConfigId: "SPEC_MA_GWB",
+            organizationPartyId: ORG_B,
+            enabledForBinding: "Y"
+        })
+        return {
+            other: asUser(FULL, () => render("Gateway/Payment/EditPaymentGateway", {paymentGatewayConfigId: "SPEC_MA_GWB"}))
+        }
+    },
+    then({other}) {
+        other.errors.includes("Payment gateway SPEC_MA_GWB not found")
+        !other.output.includes("Spec gateway of the other")
+    }
+})
+
 // Buy opens the Return screens for the supplier returns it makes from a purchase order (round 2's validation); what it may
 // do to a return is Mantle's, by its side (SUPPLIER_RETURN_AUTHORIZE for a supplier return)
 feature("a MarbleErpBuy user opens orders, suppliers and returns, and is refused Sell's customers", {
