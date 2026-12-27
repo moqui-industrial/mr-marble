@@ -24,11 +24,13 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
 
     <actions>
+        <!-- as the viewer: a document of the user's groups, a business dataset's only for a user of Tools -->
+        <if condition="!ec.resource.script('component://mr-marble/template/report/ReportAccess.js').mayOpen(dataDocumentId)">
+            <return error="true" message="Report ${dataDocumentId} is not available"/></if>
         <entity-find entity-name="moqui.entity.document.DataDocumentUserGroup" list="ddugList">
             <econdition field-name="dataDocumentId"/>
             <econdition field-name="userGroupId" operator="in" from="ec.user.getUserGroupIdSet()"/>
         </entity-find>
-        <if condition="!ddugList?.length"><return error="true" message="You are not in a group allowed to see Report ${dataDocumentId}"/></if>
         <set field="userGroupId" from="ddugList[0].userGroupId"/>
 
         <entity-find-one entity-name="moqui.entity.document.DataDocument" value-field="dataDocument"/>
