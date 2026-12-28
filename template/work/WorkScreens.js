@@ -190,6 +190,21 @@ function thisWeek() {
     return {from, thru: new Date(Number(from) + 7 * DAY)}
 }
 
+// The label of the task a New Task form starts with (its Parent Task) and of the user as its Assign To, as the forms' transitions
+// (getTaskList, getProjectParties) answer them: a drop-down with neither asks its transition, a render of the whole path, each
+// time the page with the closed dialog is drawn. Empty for a task the user does not see and for another person.
+function taskLabel(workEffortId) {
+    if (!workEffortId || ec.resource.script("component://mr-marble/template/party/RecordScope.js").taskHidden(workEffortId)) return ""
+    const task = ec.entity.find("mantle.work.effort.WorkEffort").condition("workEffortId", workEffortId).one()
+    return task ? ec.resource.expand("WorkEffortNameTemplate", "", task) : ""
+}
+function ownLabel(partyId) {
+    const own = ec.user.userAccount?.partyId
+    if (!own || (partyId && partyId !== own)) return ""
+    const party = ec.entity.find("mantle.party.PartyDetail").condition("partyId", own).one()
+    return party ? ec.resource.expand("PartyNameTemplate", "", party) : ""
+}
+
 // An operation key for one render of a form (a double submit answers the first result)
 function formKey(prefix = "MW") {
     const user = String(ec.user.userId || "anon").slice(0, 12)
@@ -239,6 +254,8 @@ function commentMay(commEvent, replies) {
     band,
     day,
     thisWeek,
+    taskLabel,
+    ownLabel,
     formKey,
     commentHtml,
     commentMay

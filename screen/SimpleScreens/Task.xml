@@ -14,7 +14,7 @@ along with this software (see the LICENSE.md file). If not, see
 -->
 <!-- hemp: mr-marble:outline/Tasks -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
-        default-menu-title="Tasks" default-menu-index="4" menu-image="/ssstatic/images/task-homework.png">
+        default-menu-title="Tasks" update-in-place="true" default-menu-index="4" menu-image="/ssstatic/images/task-homework.png">
 
     <subscreens default-item="FindTask"/>
     <!-- a task kept from the user inside their organizations (a protected People task, a confidential Smithy issue's, a
@@ -28,8 +28,10 @@ along with this software (see the LICENSE.md file). If not, see
             <!-- and a task the user may not see (get#TaskAccess: a task of a project the user does not see, a Restricted one of
                 others; MR-Upgrade §6.1) -->
             <entity-find-one entity-name="mantle.work.effort.WorkEffort" value-field="guardTask" disable-authz="true"/>
-            <if condition="guardTask?.workEffortTypeEnumId == 'WetTask' &amp;&amp;
-                    !ec.resource.script('component://mr-marble/template/work/WorkScreens.js').access(workEffortId, guardTask.rootWorkEffortId).visible">
+            <!-- taskAccess: for the record's screens too, so they do not ask again -->
+            <set field="taskAccess" from="guardTask?.workEffortTypeEnumId == 'WetTask' ?
+                    ec.resource.script('component://mr-marble/template/work/WorkScreens.js').access(workEffortId, guardTask.rootWorkEffortId) : null"/>
+            <if condition="taskAccess &amp;&amp; !taskAccess.visible">
                 <return error="true" message="RECORD_UNAVAILABLE: Task ${workEffortId} is not available"/></if>
         </if>
     </always-actions>
