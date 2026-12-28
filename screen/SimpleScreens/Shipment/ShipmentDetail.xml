@@ -14,7 +14,7 @@ along with this software (see the LICENSE.md file). If not, see
 -->
 <!-- hemp: mr-marble:outline/ShipmentRecord -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
-        default-menu-title="Shipment" default-menu-index="1">
+        default-menu-title="Shipment" update-in-place="true" default-menu-index="1">
 
     <parameter name="shipmentId" required="true"/>
     <parameter name="peek"/>
@@ -99,7 +99,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the address dialogs (Add Dest. or Origin Address, Update Address; UpdateContactInfo posts here for a shipment):
         Mantle's store#ShipmentAddress takes a shipment permission, a shipment of the user's organizations and one not yet
         shipped, then stores the address (PartyRecord.contactInfoIn) for the shipment's to or from party and sets it on the
-        route segments; an updated address goes to each side that had the old one (mr-moqui plans/Big-Reviews1.md 2.1) -->
+        route segments; an updated address goes to each side that had the old one (mr-moqui plans/archive/Big-Reviews1.md 2.1) -->
     <!-- hemp: mr-marble:outline/ShipmentRecord#eam1u -->
     <transition name="storeShipmentAddress" method="post"><actions>
         <service-call name="mantle.shipment.ShipmentServices.store#ShipmentAddress"
@@ -363,7 +363,6 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="isTransfer">
             <service-call name="mantle.shipment.WarehouseTaskServices.get#TransferLines" in-map="{shipmentId:shipmentId}"
                     out-map="transferLinesOut" transaction="force-new" ignore-error="true"/>
-            <script>ec.message.clearErrors()</script>
             <script><![CDATA[
                 const shipped = shipment.statusId == 'ShipShipped'
                 const number = value => Number(String(value ?? 0))
@@ -853,7 +852,7 @@ along with this software (see the LICENSE.md file). If not, see
             </box-body-nopad></container-box>
         </widgets></section>
 
-        <container-row><row-col md="6">
+        <container-row id="ShipmentSideBoxesRow"><row-col md="6">
 
             <!-- Address Selection - Outgoing -->
             <section name="PostalAddressOtherDestSection" condition="isOutgoing || isTransfer"><widgets>
@@ -977,35 +976,24 @@ along with this software (see the LICENSE.md file). If not, see
 
             <section name="ScanReceiveSection" condition="!isPurchaseReceipt &amp;&amp; ((isIncoming &amp;&amp; ['ShipScheduled', 'ShipShipped'].includes(shipment.statusId)) ||
                         (isTransfer &amp;&amp; shipment.statusId == 'ShipShipped'))"><actions>
-                <set field="scanReceiveUrl" from="sri.buildUrl('ReceiveItem').addParameter('shipmentId', shipmentId).addParameter('statusId', 'AstAvailable')"/>
+                <set field="scanReceiveUrl" from="sri.buildUrl('ReceiveItem').addParameter('shipmentId', shipmentId).addParameter('statusId', 'AstAvailable').getUrlWithParams()"/>
             </actions><widgets><render-mode><text type="vuet,qvt"><![CDATA[
-                <form name="ReceiveByProductId" id="ReceiveByProductId"><fieldset class="form-horizontal">
-                    <div class="form-group"><div class="col-sm-12">
-                    <div class="big-row-item"><div class="form-group">
-                        <input id="ReceiveByProductId_scanId"  type="text" name="scanId" value="" size="15" class="form-control">
-                    </div></div>
-                    <div class="big-row-item"><div class="form-group">
-                        <button type="submit" name="submitButton" value="submitButton" id="ReceiveByProductId_submitButton" class="btn btn-primary btn-sm">Receive</button>
-                    </div></div>
-                </div></div></fieldset></form>
-                <dialog id="ScanReceiveContainer" style="width:800px;max-width:90vw" aria-label="Receive Product">
-                    <form method="dialog"><button type="submit">Close</button></form>
-                    <m-dynamic-container id="ScanReceiveContent"></m-dynamic-container>
-                </dialog>
+                <!-- Enter (a scan) or the button opens Receive Product for what is in the field, which has the cursor again once the
+                    dialog closes, its text selected for the next scan -->
+                <form name="ReceiveByProductId" id="ReceiveByProductId" class="row items-center q-gutter-x-sm">
+                    <input id="ReceiveByProductId_scanId" type="text" name="scanId" value="" size="15" class="form-control" aria-label="Product">
+                    <m-dynamic-dialog id="ScanReceiveDialog" url="${scanReceiveUrl}" :dynamic-params="{productId:'ReceiveByProductId_scanId'}"
+                        button-text="Receive" title="Receive Product" color="primary" width="800"></m-dynamic-dialog>
+                </form>
                 <m-script>
                     (() => {
                         const input = document.getElementById('ReceiveByProductId_scanId');
-                        const form = document.getElementById('ReceiveByProductId');
-                        const dialog = document.getElementById('ScanReceiveContainer');
+                        input.addEventListener('focus', () => input.select());
                         input.focus();
-                        form.addEventListener('submit', event => {
+                        document.getElementById('ReceiveByProductId').addEventListener('submit', event => {
                             event.preventDefault();
-                            const url = new URL('${scanReceiveUrl.urlWithParams}', location.href);
-                            url.searchParams.set('productId', input.value);
-                            moqui.webrootVue.loadContainer('ScanReceiveContent', url.pathname + url.search);
-                            if (!dialog.open) dialog.showModal();
+                            moqui.webrootVue.activeContainers.ScanReceiveDialog.isShown = true;
                         });
-                        dialog.addEventListener('close', () => input.focus());
                     })();
                 </m-script>
             ]]></text><text type="tui"><![CDATA[[]]]></text></render-mode></widgets></section>
@@ -1086,7 +1074,7 @@ along with this software (see the LICENSE.md file). If not, see
             <section name="PaymentsBox" condition="!compact"><widgets>
                 <container-box id="ShipmentPayments" initial="closed"><box-header title="Payments"/><box-body-nopad>
                     <!-- hemp: mr-marble:outline/ShipmentRecord#etckn -->
-                    <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList" skip-form="false">
+                    <form-list name="ShipmentOrderPaymentList" list="shipmentPaymentList">
                         <entity-find entity-name="mantle.shipment.ShipmentOrderPayment" list="shipmentPaymentList" distinct="true">
                             <econdition field-name="shipmentId"/>
                             <select-field field-name="orderId,paymentId,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>
@@ -1104,7 +1092,7 @@ along with this software (see the LICENSE.md file). If not, see
                         <field name="paymentRefNum" from="payment?.paymentRefNum"><default-field title="Ref"><display/></default-field></field>
                     </form-list>
                     <!-- hemp: mr-marble:outline/ShipmentRecord#etckn -->
-                    <form-list name="ShipmentInvoicePaymentList" list="shipmentPaymentList" skip-form="false">
+                    <form-list name="ShipmentInvoicePaymentList" list="shipmentPaymentList">
                         <entity-find entity-name="mantle.shipment.ShipmentInvoicePayment" list="shipmentPaymentList" distinct="true">
                             <econdition field-name="shipmentId"/>
                             <select-field field-name="invoiceId,paymentId,amountApplied,appliedDate,paymentInstrumentEnumId,statusId,paymentRefNum,amountUomId"/>

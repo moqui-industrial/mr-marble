@@ -23,7 +23,7 @@ along with this software (see the LICENSE.md file). If not, see
     meets. -->
 <!-- hemp: mr-marble:outline/SalesApprovalRules -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
-        default-menu-title="Approval Rules" default-menu-index="9"
+        default-menu-title="Approval Rules" update-in-place="true" default-menu-index="9"
         default-menu-include="ec.user.hasPermission('SALES_CONFIGURE')">
 
     <parameter name="organizationPartyId"/>
@@ -68,7 +68,6 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- the rules as Mantle lets the user read them (a Sales reader of the organization); the settings for a configurer -->
         <service-call name="mantle.order.SalesApprovalServices.find#SalesApprovalPolicies" out-map="found" transaction="force-new"
                 ignore-error="true" in-map="{organizationPartyId:organizationPartyId, includeEnded:(includeEnded == 'Y' ? 'Y' : null)}"/>
-        <script>ec.message.clearErrors()</script>
         <set field="rulesFound" from="!!found?.organizationPartyId"/>
         <set field="organizationPartyId" from="found?.organizationPartyId || organizationPartyId"/>
         <set field="ruleList" from="found?.ruleList ?? []"/>
@@ -76,7 +75,6 @@ along with this software (see the LICENSE.md file). If not, see
         <if condition="canConfigure">
             <service-call name="mantle.order.SalesApprovalServices.get#SalesPolicy" out-map="policyOut" transaction="force-new"
                     ignore-error="true" in-map="{organizationPartyId:organizationPartyId}"/>
-            <script>ec.message.clearErrors()</script>
         </if>
         <set field="policy" from="policyOut?.policy ?? {}"/>
         <set field="settings" from="{organizationPartyId:organizationPartyId, revision:policy.revision ?? null,
@@ -109,7 +107,7 @@ along with this software (see the LICENSE.md file). If not, see
             <form-single name="RulesFind" transition="." map="{organizationPartyId:organizationPartyId, includeEnded:includeEnded}">
                 <field name="organizationPartyId"><default-field title="Organization">
                     <!-- the user's organizations (the Organization screen's list) -->
-                    <drop-down allow-empty="false"><list-options list="userOrgList ?? []" key="${partyId}" text="PartyNameTemplate"/></drop-down>
+                    <drop-down><list-options list="userOrgList ?? []" key="${partyId}" text="PartyNameTemplate"/></drop-down>
                 </default-field></field>
                 <field name="includeEnded"><default-field title=""><check><option key="Y" text="Ended too"/></check></default-field></field>
                 <field name="submitButton"><default-field title="Show"><submit/></default-field></field>
@@ -119,10 +117,10 @@ along with this software (see the LICENSE.md file). If not, see
                 <!-- hemp: mr-marble:outline/SalesApprovalRules#eumwu -->
                 <form-single name="NewRule" transition="storeRule" map="newRule" focus-field="purposeEnumId">
                     <field name="organizationPartyId"><default-field><hidden/></default-field></field>
-                    <field name="purposeEnumId"><default-field title="Purpose"><drop-down allow-empty="false">
+                    <field name="purposeEnumId"><default-field title="Purpose"><drop-down>
                         <option key="SapOrder" text="Sales order approval"/><option key="SapQuote" text="Quote exception (before it is proposed)"/>
                     </drop-down></default-field></field>
-                    <field name="ruleTypeEnumId"><default-field title="Needs approval when"><drop-down allow-empty="false">
+                    <field name="ruleTypeEnumId"><default-field title="Needs approval when"><drop-down>
                         <option key="SarAmount" text="Total at or above an amount"/><option key="SarDiscount" text="Discount at or beyond a percent"/>
                         <option key="SarPriceFloor" text="Price under its floor (cost and margin)"/><option key="SarFreeLine" text="Free or zero-price line"/>
                     </drop-down></default-field></field>

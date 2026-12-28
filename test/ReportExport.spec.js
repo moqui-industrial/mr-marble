@@ -5,14 +5,17 @@
 // administrator) (Big-Reviews1 NEW-5); and a business dataset's document (each of Marble's report documents is one) even to a
 // group that reads it, since the download is the whole document, unfiltered by the dataset's organization scope (Big-Reviews1
 // D-1, as the report engine refuses it). The report viewer refuses such a document's rows too, and leaves it out of its list
-// (ViewReportSection and QuickViewReport, template/report/ReportAccess.js). Artifact authorization is on for the requests.
+// (ViewReportSection and QuickViewReport, template/report/ReportAccess.js), and the Report Builder its definition. Artifact authorization is on for the requests.
 // Run: ./moq test mr-marble --spec ReportExport
 const STOCK = "SPEC_RE_STOCK"
+const FULL = "SPEC_RE_FULL"
 const root = "component://mr-marble/screen/marble.xml"
 // a document the Stock group reads, and one only Sell and Full read (data/ZmeMarbleErpSetupReportsData.xml); both are business
 // datasets' documents (mantle-inventory, mantle-sales-orders)
 const READ = "MantleInventoryAsset"
 const OTHER = "MantleSalesOrderPart"
+// a report made for the Full group, no dataset's
+const OWN = "SpecReOwnReport"
 
 function system(run) {
     const wasDisabled = ec.artifactExecution.disableAuthz()
@@ -42,15 +45,40 @@ function exportAs(username, dataDocumentId) {
         signIn("john.doe")
     }
 }
+// a report screen as the user, with artifact authorization on: its output and errors
+function pageAs(username, path, dataDocumentId) {
+    signIn(username)
+    const wasDisabled = ec.artifactExecution.authzDisabled()
+    ec.artifactExecution.enableAuthz()
+    try {
+        const result = ec.screen.makeTest().rootScreen(root).render(path, dataDocumentId ? {dataDocumentId} : {}, null)
+        return {
+            output: String(result.output || ""),
+            errors: Array.from(result.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
+        }
+    } finally {
+        ec.message.clearErrors()
+        if (wasDisabled) ec.artifactExecution.disableAuthz()
+        signIn("john.doe")
+    }
+}
+function makeMember(userId, username, userGroupId) {
+    make("mantle.party.Party", {partyId: userId, partyTypeEnumId: "PtyPerson"})
+    make("mantle.party.Person", {partyId: userId, firstName: "Spec", lastName: "Member"})
+    make("moqui.security.UserAccount", {userId, username, partyId: userId,
+        currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394", passwordHashType: "SHA"})
+    make("moqui.security.UserGroupMember", {userGroupId, userId, fromDate: ec.user.nowTimestamp})
+}
 
 spec({
     setupSpec() {
         signIn("john.doe")
-        make("mantle.party.Party", {partyId: STOCK, partyTypeEnumId: "PtyPerson"})
-        make("mantle.party.Person", {partyId: STOCK, firstName: "Spec", lastName: "Stock"})
-        make("moqui.security.UserAccount", {userId: STOCK, username: "spec_re_stock", partyId: STOCK,
-            currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394", passwordHashType: "SHA"})
-        make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpStock", userId: STOCK, fromDate: ec.user.nowTimestamp})
+        makeMember(STOCK, "spec_re_stock", "MarbleErpStock")
+        makeMember(FULL, "spec_re_full", "MarbleErpFull")
+        make("moqui.entity.document.DataDocument", {dataDocumentId: OWN, documentName: "Spec Own Report",
+            primaryEntityName: "mantle.product.Product"})
+        make("moqui.entity.document.DataDocumentField", {dataDocumentId: OWN, fieldPath: "productName"})
+        make("moqui.entity.document.DataDocumentUserGroup", {dataDocumentId: OWN, userGroupId: "MarbleErpFull"})
     },
     cleanup() {
         signIn("john.doe")
@@ -75,21 +103,7 @@ feature("a member is refused a business dataset's document, their group's too; a
 // their group's business dataset's document and lists none of them; an administrator's list has them
 feature("the report viewer refuses a member a business dataset's document and leaves it out of the list; an administrator's list has it", {
     when() {
-        signIn("spec_re_stock")
-        const wasDisabled = ec.artifactExecution.authzDisabled()
-        ec.artifactExecution.enableAuthz()
-        let viewer
-        try {
-            const result = ec.screen.makeTest().rootScreen(root).render("QuickViewReport", {dataDocumentId: READ}, null)
-            viewer = {
-                output: String(result.output || ""),
-                errors: Array.from(result.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
-            }
-        } finally {
-            ec.message.clearErrors()
-            if (wasDisabled) ec.artifactExecution.disableAuthz()
-            signIn("john.doe")
-        }
+        const viewer = pageAs("spec_re_stock", "QuickViewReport", READ)
         const adminList = Array.from(ec.resource.script("component://mr-marble/template/report/ReportAccess.js").viewable()).map(
             row => row.dataDocumentId
         )
@@ -101,5 +115,29 @@ feature("the report viewer refuses a member a business dataset's document and le
         !/>\s*InventoryAsset\s*</.test(viewer.output)
         !viewer.output.includes("DataViewList")
         adminList.includes(READ) && adminList.includes(OTHER)
+    }
+})
+
+// the Report Builder opens and lists a definition as the viewer does its rows (Big-Reviews1 D-1)
+feature("the Report Builder lists and opens a member's own report, and refuses a business dataset's document of their group", {
+    when() {
+        const member = (path, dataDocumentId) => pageAs("spec_re_full", "SimpleReport/" + path, dataDocumentId)
+        return {
+            list: member("FindReport"),
+            own: member("EditReport", OWN),
+            ownFields: member("EditReport/FieldList", OWN),
+            governed: member("EditReport", READ),
+            governedFields: member("EditReport/FieldList", READ),
+            admin: pageAs("john.doe", "SimpleReport/EditReport", READ)
+        }
+    },
+    then({list, own, ownFields, governed, governedFields, admin}) {
+        list.errors == ""
+        list.output.includes(OWN) && !list.output.includes(READ) && !list.output.includes(OTHER)
+        own.errors == "" && own.output.includes("Spec Own Report")
+        ownFields.errors == "" && ownFields.output.includes("productName")
+        governed.output.includes("not available") && !governed.output.includes("EditDataDocument")
+        governedFields.output.includes("not available") && !governedFields.output.includes("AddCondition")
+        admin.errors == "" && admin.output.includes("EditDataDocument")
     }
 })

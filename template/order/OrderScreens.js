@@ -234,7 +234,7 @@ function priceFrom(item) {
         )
     if (source === "price-list" || item.productPriceListId) return ec.l10n.localize("price list")
     if (item.productPriceRuleId) return ec.l10n.localize("price rule")
-    if (source === "list-price-fallback") return ec.l10n.localize("list")
+    if (source === "list-price-fallback") return ec.l10n.localize("list##Price")
     if (source === "product-price" || item.productPriceId) return ec.l10n.localize("price")
     // a service's own price (store-price, supplier-quote, award, external, replacement) by its name
     return source ? ec.l10n.localize(String(source).replace(/-/g, " ")) : ""

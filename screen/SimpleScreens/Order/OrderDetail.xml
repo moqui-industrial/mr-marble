@@ -14,7 +14,7 @@ along with this software (see the LICENSE.md file). If not, see
 -->
 <!-- hemp: mr-marble:outline/OrderRecord -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
-        default-menu-title="Order Detail" default-menu-index="1">
+        default-menu-title="Order Detail" update-in-place="true" default-menu-index="1">
 
     <parameter name="orderId" required="true"/>
     <parameter name="peek"/>
@@ -208,7 +208,7 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- the ship-to dialogs (Add Shipping Address, Update Address; UpdateContactInfo posts here for an order): Mantle's
         store#OrderPartAddress checks the order's organization, the edit permission of its direction and that the part is still
         editable, then stores the address (PartyRecord.contactInfoIn) for the order's customer or ship-to party and sends the
-        parts to it; an updated address goes to each part that had the old one (mr-moqui plans/Big-Reviews1.md 2.1) -->
+        parts to it; an updated address goes to each part that had the old one (mr-moqui plans/archive/Big-Reviews1.md 2.1) -->
     <!-- hemp: mr-marble:outline/OrderTerms#egdnj -->
     <transition name="storeOrderAddress" method="post"><actions>
         <service-call name="mantle.order.OrderServices.store#OrderPartAddress"
@@ -439,7 +439,7 @@ along with this software (see the LICENSE.md file). If not, see
             of its own. A bar
             has one confirmation and one title for its moves, and an order offers one move at a time (Place and Approve both
             only on a hold with none open), so they are the move's (§5.1): Send asks; Approve asks only with approval warnings
-            or rules it decides, and names them; Place does not ask (Place Warnings is its guard). -->
+            or rules it decides, and names them; Place does not ask (Place Warnings is its guard). By its key each asks. -->
         <set field="orderStatusMoves" from="[mayPlace &amp;&amp; !placeWarnings?.length ? 'OrderPlaced' : null, mayApprove ? 'OrderApproved' : null,
                 mayEdit &amp;&amp; !isQuote &amp;&amp; orderStatusId == 'OrderApproved' &amp;&amp; firstPartInfo?.isCustomerInternalOrg ? 'OrderSent' : null].filter(Boolean)"/>
         <set field="approveAsks" from="mayApprove &amp;&amp; !!(approveWarnings?.length || approveDecides.length)"/>
@@ -946,7 +946,7 @@ along with this software (see the LICENSE.md file). If not, see
             <set field="shippingAddressInfo" from="orderPart.postalContactMechId ? shippingPostalAddressList.find(it => orderPart.postalContactMechId == it.postalContactMechId) : null"/>
         </actions><widgets>
             <container type="hr"/>
-            <container-row style="shaded-area">
+            <container-row id="OrderPartRow" style="shaded-area">
                 <row-col lg="5">
                     <container><label text="${orderPartInfo.isVendorInternalOrg ? 'Sales' : 'Purchase'} Order Part ${orderPart.orderPartSeqId} · ${orderPartInfo.partStatusItem?.description ?? ''} · ${ec.l10n.formatCurrency(orderPart.partTotal ?? 0, orderHeader?.currencyUomId)}" type="h5"/></container>
 
@@ -1776,7 +1776,7 @@ along with this software (see the LICENSE.md file). If not, see
                             <form-single name="NewNoteForm" transition="createNote">
                                 <field name="orderId"><default-field><hidden/></default-field></field>
                                 <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
-                                <field name="internalNote"><default-field title="Audience"><drop-down allow-empty="false">
+                                <field name="internalNote"><default-field title="Audience"><drop-down>
                                     <option key="Y" text="Internal"/><option key="N" text="Share with external parties"/>
                                 </drop-down></default-field></field>
                                 <field name="submitButton"><default-field title="Add Note"><submit/></default-field></field>
@@ -1799,7 +1799,7 @@ along with this software (see the LICENSE.md file). If not, see
                                         <field name="orderId"><default-field><hidden/></default-field></field>
                                         <field name="communicationEventId"><default-field><hidden/></default-field></field>
                                         <field name="noteText"><default-field title="Note"><text-area cols="60" rows="6"/></default-field></field>
-                                        <field name="internalNote"><default-field title="Audience"><drop-down allow-empty="false">
+                                        <field name="internalNote"><default-field title="Audience"><drop-down>
                                             <option key="Y" text="Internal"/><option key="N" text="Share with external parties"/>
                                         </drop-down></default-field></field>
                                         <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
