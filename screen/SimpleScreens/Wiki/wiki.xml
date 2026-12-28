@@ -378,10 +378,11 @@ along with this software (see the LICENSE.md file). If not, see
                 <container id="wiki-page-area">
                     <section name="WikiPageInclude">
                         <condition><expression>!wikiSpace?.decoratorScreenLocation</expression></condition>
-                        <!-- render#WikiPage's HTML, written with no template expansion; v-pre: the page is not a Vue template,
-                            so a {{ }} in it stays text. The terminal gets a markdown page's own text, any other page's HTML
+                        <!-- render#WikiPage's HTML, written with no template expansion; v-html: the page is not a Vue template,
+                            whose parser reads other tags than a browser and ends a v-pre at a </div> of the page. The terminal gets a markdown page's own text, any other page's HTML
                             as terminal text -->
-                        <widgets><render-mode><text type="html,vuet,qvt"><![CDATA[<div v-pre>${rendered?.pageHtml || ''}</div>]]></text>
+                        <widgets><render-mode><text type="html"><![CDATA[<div>${rendered?.pageHtml || ''}</div>]]></text>
+                            <text type="vuet,qvt"><![CDATA[<div v-html="${WebUtilities.encodeHtml(JSON.stringify(String(rendered?.pageHtml || '')))}"></div>]]></text>
                             <text type="tui"><![CDATA[${JSON.stringify(rendered?.renderedAs == 'markdown' ?
                                 {t: 'markdown', id: 'WikiPageText', text: String(rendered.pageText || '')} :
                                 Object.assign({t: 'html', id: 'WikiPageText'}, JSON.parse(sri.htmlText(String(rendered?.pageHtml || '')))))}]]></text></render-mode></widgets>

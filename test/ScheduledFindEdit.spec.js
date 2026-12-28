@@ -1,6 +1,6 @@
 // My Account › Scheduled Finds' EditScheduledFind (screen/MyAccount/User/ScheduledFinds/EditScheduledFind.xml): the update
 // sets only the fields the form edits, so a request cannot set another field of the user's own scheduled find (its
-// user, screen or save location).
+// user, screen or save location). The list's link opens the find for what its page was opened for (pageParameters).
 // Run: ./moq test mr-marble --spec ScheduledFindEdit
 const webroot = "component://webroot/screen/webroot.xml"
 const SCHEDULED = "SPEC_SSF_EDIT"
@@ -20,6 +20,7 @@ function remove() {
         for (const screenScheduledId of [SCHEDULED, OTHER_FIND]) {
             ec.entity.find("moqui.screen.ScreenScheduled").condition("screenScheduledId", screenScheduledId).deleteAll()
         }
+        ec.entity.find("moqui.screen.form.FormListFind").condition("formListFindId", SCHEDULED).deleteAll()
         ec.entity.find("moqui.security.UserAccount").condition("userId", OTHER_USER).deleteAll()
     })
 }
@@ -57,6 +58,24 @@ feature("another owner's scheduled find is unavailable in My Account", {
     then({ errors, output }) {
         errors.includes("Scheduled find is not available")
         !output.includes("Other user's scheduled subject")
+    },
+})
+
+feature("the link of a scheduled find opens it for what its page was opened for", {
+    when() {
+        sys(() => {
+            ec.service.sync().name("create#moqui.screen.form.FormListFind").parameters({ formListFindId: SCHEDULED, description: "Spec find" }).call()
+            ec.service.sync().name("update#moqui.screen.ScreenScheduled").parameters({ screenScheduledId: SCHEDULED,
+                formListFindId: SCHEDULED, screenPath: "/apps/marble/Order/FindOrder", pageParameters: "specPlaceId=PLACE+B" }).call()
+        })
+        const { output } = ec.screen.makeTest().rootScreen(webroot).render("apps/my/User/ScheduledFinds", { description: "Spec find" }, null)
+        sys(() => ec.service.sync().name("update#moqui.screen.ScreenScheduled").parameters({ screenScheduledId: SCHEDULED,
+            screenPath: "marble/Order/FindOrder" }).call())
+        return { links: Array.from(String(output || "").matchAll(/href="([^"]*FindOrder[^"]*)"/g), ([, href]) => href.replaceAll("&amp;", "&")) }
+    },
+    then({ links }) {
+        links.length > 0
+        links.every(link => link.includes("formListFindId=" + SCHEDULED) && /specPlaceId=PLACE(\+|%20)B/.test(link))
     },
 })
 
