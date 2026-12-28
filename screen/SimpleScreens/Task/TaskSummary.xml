@@ -14,7 +14,7 @@ along with this software (see the LICENSE.md file). If not, see
 -->
 <!-- hemp: mr-marble:outline/Tasks -->
 <screen xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-xml-screen.xsd"
-        default-menu-title="Task Summary" default-menu-index="0">
+        default-menu-title="Task Summary" update-in-place="true" default-menu-index="0">
 
     <parameter name="workEffortId" required="true"/>
     <parameter name="peek"/>
@@ -292,8 +292,7 @@ along with this software (see the LICENSE.md file). If not, see
             band, the projects it may move to, and the counts of the side boxes -->
         <script><![CDATA[
             const work = ec.resource.script('component://mr-marble/template/work/WorkScreens.js')
-            const taskAccess = work.access(workEffortId, task?.rootWorkEffortId)
-            canUpdate = !!taskAccess.canUpdate
+            canUpdate = !!(taskAccess ?? work.access(workEffortId, task?.rootWorkEffortId)).canUpdate
             const flow = work.statusFlow(workEffortId)
             statusNext = canUpdate ? flow.next : []
             statusStages = flow.stages
@@ -302,7 +301,8 @@ along with this software (see the LICENSE.md file). If not, see
                     .map(row => [row.firstName, row.lastName, row.organizationName].filter(Boolean).join(' ')).join(', ')
             assignedToMe = Array.from(weapdList).some(row => row.roleTypeId === 'Assignee' && row.partyId === ec.user.userAccount?.partyId)
             taskBand = work.band(task, ec.l10n.localize(currentStatus?.description ?? task.statusId), project, assigneeNames)
-            moveProjectList = canUpdate ? work.taskProjectList().filter(row => row.workEffortId !== task.rootWorkEffortId) : []
+            taskProjectList = canUpdate ? work.taskProjectList() : []
+            moveProjectList = taskProjectList.filter(row => row.workEffortId !== task.rootWorkEffortId)
             const heldLabels = taskLabelRows.map(row => row.workEffortCategoryId)
             taskLabelOptions = canUpdate ? ec.resource.script('component://mr-marble/template/work/TaskLabels.js').offered(workEffortId)
                 .filter(row => !heldLabels.includes(row.workEffortCategoryId)) : []
@@ -588,7 +588,6 @@ along with this software (see the LICENSE.md file). If not, see
                             <set field="rootWorkEffortId" from="task.rootWorkEffortId"/>
                             <set field="milestoneWorkEffortId" from="milestone?.workEffortId"/>
                             <set field="parentWorkEffortId" from="workEffortId"/>
-                            <set field="taskProjectList" from="ec.resource.script('component://mr-marble/template/work/WorkScreens.js').taskProjectList()"/>
                         </actions>
                         <widgets>
                             <container-dialog id="NewChildTaskContainer" button-text="New Child Task">
