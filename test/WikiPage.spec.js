@@ -1,6 +1,6 @@
 // A wiki page on the Marble wiki screens (screen/SimpleScreens/Wiki/wiki.xml, ViewWikiPage.xml): the page is rendered by
 // WikiServices.render#WikiPage, found by its space and path, never by a location rendered as a template
-// (plans/archive/Security-Review.md SEC-SCR-81). The qvt render shows the page's HTML under v-pre, its markup cleaned and its
+// (plans/archive/Security-Review.md SEC-SCR-81). The qvt render shows the page's HTML by v-html, its markup cleaned and its
 // ${} and {{ }} as text; a request's pageLocation is ignored, also where the page is not found; the terminal gets a
 // markdown page as one markdown node with its id (it was first source text, then a node with no id, which the terminal
 // client refused: "screen model json: missing field `id`"). One render of each screen in each mode it has a template for.
@@ -83,22 +83,28 @@ spec({
 
 feature("the wiki screen shows a page through render#WikiPage, its HTML cleaned and not a template, and ignores a request's pageLocation", {
     when() {
-        return render("qvt", `apps/marble/Wiki/wiki/${SPACE}/Page1`, {lastStandalone: "true", pageLocation: COMPONENT_FILE})
+        const page = render("qvt", `apps/marble/Wiki/wiki/${SPACE}/Page1`, {lastStandalone: "true", pageLocation: COMPONENT_FILE})
+        const NAMED = {quot: '"', lt: "<", gt: ">", amp: "&"}
+        const value = (/<div v-html="([^"]*)"><\/div>/.exec(page.output) || [])[1] || '""'
+        const shown = JSON.parse(value.replace(/&(\w+|#\d+|#x[0-9a-f]+);/gi, (whole, name) =>
+            NAMED[name] || String.fromCharCode(Number(name.replace("#x", "0x").replace("#", "")))))
+        return {...page, shown}
     },
-    then({status, errors, output}) {
+    then({status, errors, output, shown}) {
         status == 200
         errors == ""
         !output.includes("Error rendering")
-        /<div v-pre>\s*<h1[^>]*>Spec heading<\/h1>/.test(output)
-        // the page's text is text: a {{ }} under v-pre, a ${} not expanded, a script element cleaned out
-        /<div v-pre>[\s\S]*\{\{ 6 \* 7 \}\}/.test(output)
-        output.includes("${ec.user.username}")
-        !output.includes("alert('spec script')")
+        // the page is a string of v-html and no part of the Vue template: a {{ }} is text, also after a </div> of the page
+        shown.startsWith("<h1>Spec heading</h1>")
+        shown.includes("{{ 6 * 7 }}")
+        !output.includes("{{ 6 * 7 }}")
+        shown.includes("${ec.user.username}")
+        !shown.includes("spec script") && !output.includes("spec script")
         // Move or rename, on a page that is not the space's root; Restore only on an older version
         output.includes("Move or rename")
         !output.includes("Restore version")
         // a relative link resolves against the wiki screen's path of this server, not a URL with a host
-        /href="\/[^"]*\/wiki\/SPECWTUI\/Page2"/.test(output)
+        /href="\/[^"]*\/wiki\/SPECWTUI\/Page2"/.test(shown)
         !output.includes(COMPONENT_TEXT)
         // the comment's text encoded: no tag of it, and no {{ }} of it the browser's Vue would evaluate
         output.includes("Spec comment")
@@ -111,7 +117,7 @@ feature("the wiki screen shows a page through render#WikiPage, its HTML cleaned 
         // a remote image is dropped (cleanChatHtml)
         !output.includes("spec-remote.png")
         !output.includes("alert('spec html')")
-        !output.includes("&lt;p")
+        !/&lt;p[^&]*&gt;Spec html/.test(output)
         // the public link: Mantle's fill (PublicUrlPattern.js), no value for a name the page has not
         output.includes("https://help.example.com/Page1?c=&amp;u=${ec.user.username}") || output.includes("https://help.example.com/Page1?c=&u=${ec.user.username}")
     }

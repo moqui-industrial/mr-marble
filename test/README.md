@@ -59,7 +59,7 @@ The regression suite (`test/`):
 - `ScreenDocuments`: Find Order's menu data lists its help documents (Mantle's order references) with their titles,
   and its `screenDoc` renders one as HTML.
 - `MessageRecipient`: My Account's message with no To party names no recipient ("to null" before).
-- `WikiPage`: a wiki page renders through `render#WikiPage` (its HTML cleaned, not a template, under `v-pre` in qvt),
+- `WikiPage`: a wiki page renders through `render#WikiPage` (its HTML cleaned, not a template, by `v-html` in qvt),
   a request's `pageLocation` is ignored, a comment's text is encoded, and a markdown page reaches the terminal as one
   markdown node with its id.
 - `PrintTemplate`: a print screen renders its own template, never a request's `templateLocation`.
