@@ -252,6 +252,8 @@ const LEFT_OUT = [
     // reading the components' process stories: an app grants it to those it shows stories to (BOSS Insights' flow editors), and Marble
     // shows none
     "HEMP_STORY_VIEW",
+    // what is typed in the Maps app going to an address service outside this server, which a site grants to whom it wants
+    "MAPS_OUTSIDE_SEARCH",
     // entering the village, which mr-three gives to groups of its own
     "THREE_*"
 ]

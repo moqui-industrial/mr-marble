@@ -92,6 +92,12 @@ The demo data has a user in each group, to see the app as that group does: `marb
 agent of Biziwork Industries and its organizations, not in `ADMIN` (`data/ZmeMarbleErpUsersDemoData.xml`). In the
 terminal: `moqui tui --user marble.sell --path /apps/marble`.
 
+**The coach house** is Marble's building in the town of [IronStone THREE](https://github.com/moqui/mr-three), where that is
+installed: its queues to approve, to ship, late and held as piles that open Find Order at that queue, and Marble's menus around
+the room. An administrator turns it on there (`mod/coach-house/`, the sources in `screen/marble.xml` and
+`service/marble/WorldServices.xml`). Each person sees the queues that Find Order has for them, and somebody without Marble sees
+an empty lot. Marble needs nothing of THREE.
+
 To have this component load before yours, depend on it in your `component.xml`:
 
 ```xml
