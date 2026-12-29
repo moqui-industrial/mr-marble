@@ -71,8 +71,11 @@ spec({
                     contentType: "text/plain", subject: "Spec comment", body: COMMENT}).create()
                 ec.entity.makeValue("mantle.party.communication.WikiPageCommunicationEvent")
                     .setAll({wikiPageId: page.wikiPageId, communicationEventId: "SPEC_WIKI_COMMENT"}).create()
+                // by somebody with one name, as who joins a public site has at first
+                call("create#mantle.party.Party", {partyId: "SPEC_WIKI_ONE", partyTypeEnumId: "PtyPerson"})
+                call("create#mantle.party.Person", {partyId: "SPEC_WIKI_ONE", firstName: "Rosa"})
                 ec.entity.makeValue("mantle.party.communication.CommunicationEvent").setAll({communicationEventId: "SPEC_WIKI_HTML",
-                    communicationEventTypeId: "Comment", statusId: "CeSent", fromPartyId: "EX_JOHN_DOE", entryDate: ec.user.nowTimestamp,
+                    communicationEventTypeId: "Comment", statusId: "CeSent", fromPartyId: "SPEC_WIKI_ONE", entryDate: ec.user.nowTimestamp,
                     contentType: "text/html", subject: "Spec html", body: HTML_COMMENT}).create()
                 ec.entity.makeValue("mantle.party.communication.WikiPageCommunicationEvent")
                     .setAll({wikiPageId: page.wikiPageId, communicationEventId: "SPEC_WIKI_HTML"}).create()
@@ -108,6 +111,7 @@ feature("the wiki screen shows a page through render#WikiPage, its HTML cleaned 
         !output.includes(COMPONENT_TEXT)
         // the comment's text encoded: no tag of it, and no {{ }} of it the browser's Vue would evaluate
         output.includes("Spec comment")
+        output.includes("from John Doe") && output.includes("from Rosa") && !output.includes("Rosa null")
         output.includes("&lt;b&gt;tags&lt;/b&gt;")
         !output.includes("<b>tags</b>")
         !output.includes(COMMENT.replace("<b>tags</b>", "&lt;b&gt;tags&lt;/b&gt;"))
