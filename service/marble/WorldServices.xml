@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- No copyright or license for configuration file, details here are not considered a creative work. -->
+<!-- What waits in Marble, for the coach house (mod/coach-house), its building in the town of mr-three: Find Order's queues. The sources are on Marble's root
+    screen (screen/marble.xml, world-source), each guarded by Find Order. They need nothing of mr-three, and where that is not installed nobody calls them.
+    What each counts and for whom is in WorldQueues.js beside this. -->
+<services xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://moqui.org/xsd/mr-service-definition.xsd">
+    <service verb="define" noun="Source" type="interface">
+        <description>What a source of the town answers.</description>
+        <out-parameters>
+            <parameter name="readings" type="List"><description>Maps of key, label, state (ok, zero or failed), value, unit, kind and parameters, with the page they
+                lead to as screen, which a door takes, and as path, which a room takes. A queue that is not shared with the user is not among them.</description></parameter>
+            <parameter name="refreshSeconds" type="Integer"/>
+        </out-parameters>
+    </service>
+    <service verb="get" noun="DoorQueues" allow-remote="false" authz-action="view">
+        <description>What waits at the door: orders to approve, sales and purchases, and late purchases, which have no order in common.</description>
+        <implements service="marble.WorldServices.define#Source"/>
+        <actions><script>ec.context.putAll(ec.resource.script('component://mr-marble/service/marble/WorldQueues.js').read([{id: 'MARBLE_ORD_APPROVE', key: 'salesToApprove'}, {id: 'MARBLE_PO_APPROVE', key: 'purchasesToApprove'}, {id: 'MARBLE_PO_LATE', key: 'purchasesLate'}]))</script></actions>
+    </service>
+    <service verb="get" noun="SalesToApprove" allow-remote="false" authz-action="view">
+        <description>The sales orders that wait for approval.</description>
+        <implements service="marble.WorldServices.define#Source"/>
+        <actions><script>ec.context.putAll(ec.resource.script('component://mr-marble/service/marble/WorldQueues.js').read([{id: 'MARBLE_ORD_APPROVE', key: 'salesToApprove'}]))</script></actions>
+    </service>
+    <service verb="get" noun="SalesToShip" allow-remote="false" authz-action="view">
+        <description>The approved sales orders that are not shipped.</description>
+        <implements service="marble.WorldServices.define#Source"/>
+        <actions><script>ec.context.putAll(ec.resource.script('component://mr-marble/service/marble/WorldQueues.js').read([{id: 'MARBLE_ORD_SHIP', key: 'salesToShip'}]))</script></actions>
+    </service>
+    <service verb="get" noun="PurchasesToApprove" allow-remote="false" authz-action="view">
+        <description>The purchase orders that wait for approval.</description>
+        <implements service="marble.WorldServices.define#Source"/>
+        <actions><script>ec.context.putAll(ec.resource.script('component://mr-marble/service/marble/WorldQueues.js').read([{id: 'MARBLE_PO_APPROVE', key: 'purchasesToApprove'}]))</script></actions>
+    </service>
+    <service verb="get" noun="PurchasesLate" allow-remote="false" authz-action="view">
+        <description>The purchase orders whose delivery is late.</description>
+        <implements service="marble.WorldServices.define#Source"/>
+        <actions><script>ec.context.putAll(ec.resource.script('component://mr-marble/service/marble/WorldQueues.js').read([{id: 'MARBLE_PO_LATE', key: 'purchasesLate'}]))</script></actions>
+    </service>
+    <service verb="get" noun="Held" allow-remote="false" authz-action="view">
+        <description>The orders on hold.</description>
+        <implements service="marble.WorldServices.define#Source"/>
+        <actions><script>ec.context.putAll(ec.resource.script('component://mr-marble/service/marble/WorldQueues.js').read([{id: 'MARBLE_ORD_HELD', key: 'held'}]))</script></actions>
+    </service>
+</services>

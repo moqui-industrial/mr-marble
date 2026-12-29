@@ -83,6 +83,8 @@ The regression suite (`test/`):
   orders, late and delivered-not-billed included; the quick filter by id (an `_` itself), their ref and party name; one qvt
   render (the queues, the part-level selection, the peek key); the selection's actions on order parts (a refused status, a
   Send of a sales order refused, one part of two held alone).
+- `CoachHouse`: what the town of mr-three is told of Find Order's queues, as `marble.buy`, `marble.sell` and `marble.stock`
+  (each theirs alone), the same numbers as Find Order has, and that what the files of the mod name is there.
 - `OrderDetailActions`: Order Detail's Hold dialog holds through `hold#Order` with its type and reason (none refused), one html
   render while held (band, keys, the hold's box, Price From), Release with a comment then Approve; a row's entered price needs
   its reason, the entry row's line keeps it; Find Order's New dialogs make a purpose-bound sales order, quote and purchase order.
