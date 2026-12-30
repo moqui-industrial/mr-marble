@@ -41,9 +41,13 @@ along with this software (see the LICENSE.md file). If not, see
                     lastUpdatedStamp:lastUpdatedStamp || null}"/>
         <default-response url="."/>
     </transition>
+    <!-- an approval is at the revision that the page showed: of a budget changed since the page is drawn again with what it is now -->
     <transition name="changeBudgetState" method="post">
-        <service-call name="mantle.other.BudgetServices.change#BudgetState"
-                in-map="{budgetId:budgetId, action:action, changeReason:changeReason || null}"/>
+        <actions>
+            <set field="changed" from="ec.resource.script('component://mr-mantle/service/mantle/approval/PageDecisions.js').decide(ec.service.sync()
+                    .name('mantle.other.BudgetServices.change#BudgetState')
+                    .parameters({budgetId:budgetId, action:action, changeReason:changeReason || null, recordRevision:recordRevision || null}))"/>
+        </actions>
         <default-response url="."/>
     </transition>
     <!-- an approved budget's account: its total and its periods' amounts, with a reason, against the revision shown -->
@@ -132,7 +136,7 @@ along with this software (see the LICENSE.md file). If not, see
         <!-- ===== the actions, in one row by group: status, make ===== -->
         <container style="row items-center q-gutter-xs m-record-actions">
             <!-- status -->
-            <link url="changeBudgetState" text="Approve" shortcut="a" parameter-map="{budgetId:budgetId, action:'approve'}"
+            <link url="changeBudgetState" text="Approve" shortcut="a" parameter-map="{budgetId:budgetId, action:'approve', recordRevision:amounts?.recordRevision}"
                     condition="isDraft &amp;&amp; canApprove" confirmation="Approve ${budgetTitle} for ${ec.l10n.formatCurrency(budgetTotal, budget.currencyUomId)}?"/>
             <!-- a draft is cancelled, an approved budget closed, each with a reason -->
             <section name="EndSection" condition="(isDraft || isApproved) &amp;&amp; canEdit"><widgets>
