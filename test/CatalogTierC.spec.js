@@ -462,6 +462,27 @@ feature("store party edits use the selected period and cannot reach a staff role
     }
 })
 
+feature("a store setting is changed and ended with the version its row posts", {
+    when() {
+        const productStoreId = "SPEC_CTC_STORE", entity = "mantle.product.store.ProductStoreSetting"
+        const path = "ProductStore/FindProductStoreSettings"
+        make(entity, {productStoreId, settingTypeEnumId: "PsstShipLabelName", settingValue: "Spec name", fromDate: since})
+        return asSetup(() => {
+            const page = render(path, {productStoreId}, "qvt")
+            const link = page.output.match(/<m-form action="[^"]*endStoreSetting"[\s\S]*?<\/m-form>/)[0]
+            const fields = Object.fromEntries(Array.from(link.matchAll(/name="(\w+)" value="([^"]*)"/g), ([, name, value]) => [name, value]))
+            const ended = post(path + "/endStoreSetting", fields)
+            return {page, fields, ended, row: one(entity, {productStoreId, settingTypeEnumId: "PsstShipLabelName"})}
+        }, SELL)
+    },
+    then({page, fields, ended, row}) {
+        page.errors == "" && !page.output.includes("Error rendering")
+        // the row's own form posts the same version as its link
+        page.output.includes("expectedRevision':'" + fields.expectedRevision + "'") && Number(fields.expectedRevision) > 0
+        ended == "" && row.thruDate != null
+    }
+})
+
 feature("the store category form corrects the selected role and refuses a replacement category", {
     when() {
         const key = {productStoreId: "SPEC_CTC_STORE", productCategoryId: "SPEC_CTC_A", storeCategoryTypeEnumId: "PsctBrowseRoot"}
