@@ -465,6 +465,69 @@ feature("one on another's event changes and ends their own part in it on EventDe
     }
 })
 
+// an event of a project: who may change the project's work changes the parts in it, one's own too
+feature("on a project's event EventDetail offers one on it their own part only where they may change the project's work", {
+    when() {
+        const project = "SPEC_MAR_EVT_PRJ",
+            workEffortId = "SPEC_MAR_EVT_PRJ_EV"
+        const part = (id, roleTypeId) =>
+            make("mantle.work.effort.WorkEffortParty", {
+                workEffortId: id,
+                partyId: ME,
+                roleTypeId,
+                fromDate: 0,
+                statusId: "WeptOffered"
+            })
+        sys(() => {
+            if (one("mantle.work.effort.WorkEffort", {workEffortId})) return
+            make("mantle.work.effort.WorkEffort", {
+                workEffortId: project,
+                workEffortTypeEnumId: "WetProject",
+                workEffortName: "Spec event project",
+                statusId: "WeInProgress",
+                ownerPartyId: OTHER
+            })
+            make("mantle.work.effort.WorkEffort", {
+                workEffortId,
+                workEffortTypeEnumId: "WetEvent",
+                rootWorkEffortId: project,
+                workEffortName: "Spec project event",
+                statusId: "WeInPlanning",
+                ownerPartyId: OTHER
+            })
+            part(workEffortId, "Assignee")
+        })
+        signIn(ME.toLowerCase())
+        const {workEffortPartyId} = sys(() => one("mantle.work.effort.WorkEffortParty", {workEffortId, partyId: ME}))
+        // whether the page offers the row's buttons, and whether the change is taken
+        const own = statusId => {
+            const page = request("apps/my/User/Calendar/EventDetail", {workEffortId}, null)
+            const row = page.output.slice(page.output.indexOf('id="PartiesBox"'), page.output.indexOf('id="EquipmentBox"'))
+            const saved = request(
+                "apps/my/User/Calendar/EventDetail/updateAssignment",
+                {workEffortId, partyId: ME, workEffortPartyId, statusId},
+                "post"
+            )
+            return {
+                errors: page.errors,
+                named: row.includes(ME),
+                update: /<button[^>]*name="submitButton"/.test(row),
+                leave: />\s*X\s*</.test(row),
+                saved: saved.errors
+            }
+        }
+        const without = own("WeptAssigned")
+        part(project, "Manager")
+        return {without, manager: own("WeptAssigned")}
+    },
+    then({without, manager}) {
+        without.errors == "" && without.named && !without.update && !without.leave
+        without.saved.includes("PERMISSION_DENIED")
+        manager.errors == "" && manager.update && manager.leave
+        manager.saved == ""
+    }
+})
+
 // a confidential Smithy issue's task is its repository's Owners' alone (mr-pass design-smithy §8.3): a party row (a stale or
 // wrongly given assignment) shows it to nobody else; adding a non-Owner (check#TaskParty) is Mantle's SmithyConfidential spec
 feature("a confidential issue's task is not in My Tasks or Task Detail for a non-Owner on it", {

@@ -279,7 +279,7 @@ Opened by Stock (Asset, Facility, the handheld), Make (Manufacturing) and Full.
 | `User/ContactInfo` | Own addresses, phones, emails | A contact of the user's own party |
 | `User/Messages` | Messages, replies, status | Who takes part in the message (`party/MessageAccess.js`) |
 | `User/Notifications` | Read marks, topics, answers to an approval asked by notification | The user's own notifications |
-| `User/Calendar` | Events, attendees, rooms, notes | An event the user is on; changed, and its people too, by its organizer or an editor of its calendar (`work.EventServices.check#EventAccess`, `work/WorkAccess.js`), while one on it answers for themselves and may leave |
+| `User/Calendar` | Events, attendees, rooms, notes | An event the user is on; changed, and its people too, by its organizer or an editor of its calendar (`work.EventServices.check#EventAccess`, `work/WorkAccess.js`), while one on it answers for themselves and may leave; on a project's event only who may change the project's work does either |
 | `User/Task`, `User/TimeEntries` | Tasks, time, timers | A task the user is on and Mantle shows them; their own time |
 | `User/Request` | Requests, comments, files | A request the user is a party to; of its files, a change of the user's own |
 | `User/ScheduledFinds` | Mailed finds | The user's own |

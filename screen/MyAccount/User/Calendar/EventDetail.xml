@@ -103,8 +103,10 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find entity-name="mantle.work.effort.WorkEffortAssetAndAssign" list="equipmentList">
             <date-filter/><econdition field-name="workEffortId"/><order-by field-name="assetName"/></entity-find>
 
-        <!-- Party Assignments, changed by who may change the event; the user's own part is theirs to change and to end -->
+        <!-- Party Assignments, changed by who may change the event; the user's own part is theirs to change and to end, but
+            on a project's event only with the right to change the project's work -->
         <set field="canChangePeople" from="ec.resource.script('component://mr-mantle/service/mantle/work/WorkAccess.js').changesParties(workEffortId)"/>
+        <set field="canChangeOwn" from="canChangePeople || ec.resource.script('component://mr-mantle/service/mantle/work/WorkAccess.js').changesParties(workEffortId, true)"/>
         <set field="ownPartyId" from="ec.user.userAccount?.partyId"/>
         <entity-find entity-name="mantle.work.effort.WorkEffortAndPartyDetail" list="weapdList">
             <date-filter/><econdition field-name="workEffortId"/><order-by field-name="firstName,lastName,organizationName"/></entity-find>
@@ -257,17 +259,17 @@ along with this software (see the LICENSE.md file). If not, see
                             </default-field></field>
 
                             <field name="roleTypeId"><default-field><hidden/></default-field></field>
-                            <field name="statusId"><conditional-field condition="!canChangePeople &amp;&amp; partyId !== ownPartyId" title="Status">
+                            <field name="statusId"><conditional-field condition="!(partyId === ownPartyId ? canChangeOwn : canChangePeople)" title="Status">
                                 <display text="${currentStatus?.description || ''}"/></conditional-field><default-field title="Status">
                                 <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusTransitionDropDown">
                                     <set field="currentDescription" from="currentStatus?.description"/>
                                     <set field="style" value=" "/></widget-template-include>
                             </default-field></field>
-                            <field name="submitButton"><conditional-field condition="canChangePeople || partyId === ownPartyId" title="Update"><submit/></conditional-field>
+                            <field name="submitButton"><conditional-field condition="partyId === ownPartyId ? canChangeOwn : canChangePeople" title="Update"><submit/></conditional-field>
                                 <default-field title=""><ignored/></default-field></field>
 
                             <field name="removeButton"><default-field title="">
-                                <link url="updateAssignment" text="X" condition="canChangePeople || partyId === ownPartyId" parameter-map="{workEffortId:workEffortId, partyId:partyId,
+                                <link url="updateAssignment" text="X" condition="partyId === ownPartyId ? canChangeOwn : canChangePeople" parameter-map="{workEffortId:workEffortId, partyId:partyId,
                                         roleTypeId:roleTypeId, workEffortPartyId:workEffortPartyId, thruDate:ec.user.nowTimestamp}"/>
                             </default-field></field>
                         </form-list>
