@@ -92,7 +92,7 @@ feature("each preset names a list of its screen, only that list's fields, and is
                     .list()
                     .map(row => row.userGroupId)
             )
-            if (!groups.includes("ADMIN") || !groups.includes("MarbleErpFull"))
+            if (!["ADMIN", "MarbleErpFull", "MarbleErpAdmin"].every(group => groups.includes(group)))
                 problems.push(`${find.formListFindId}: groups ${groups}`)
         }
         return {count: finds.length, problems}
