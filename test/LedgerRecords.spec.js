@@ -139,7 +139,7 @@ spec({
         }).budgetId
         call("mantle.other.BudgetServices.store#BudgetItem", {budgetId, glAccountId: "412000000", amount: 1000})
         signIn(approver)
-        call("mantle.other.BudgetServices.change#BudgetState", {budgetId, action: "approve"})
+        call("mantle.other.BudgetServices.change#BudgetState", {budgetId, action: "approve", recordRevision: call("mantle.other.BudgetServices.get#BudgetAmounts", {budgetId}).recordRevision})
         signIn(ledgerUser)
         const {approvalId} = call("mantle.other.BudgetServices.revise#Budget", {
             budgetId,
