@@ -106,7 +106,7 @@ Mantle's older services are called by screens, by REST and by other Mantle servi
 | The areas' roots with a page for one record: `Accounting/` (Invoice, Payment, FinancialAccount, Transaction, Budget, TimePeriod), Order, Return, Shipment, Shipping, Catalog, ProductStore, Asset's Container, AssetPool and PhysicalInventory, Party, Customer, Supplier, agreements | The record the page names is one the user finds, or the page with its tabs, dialogs and transitions answers "not found" (`template/party/RecordScope.js` `recordPages`, `requireRecord`) |
 | `Accounting/OrgSettings.xml` | An organization whose accounting the user reads (`mantle.ledger.AccountingServices.get#Access`) |
 | `Accounting/Payment/BankFiles.xml`, `BankLines.xml`, `Party/PaymentMethod/PaymentMethodFiles.xml` | A bank account the user may read (`mantle.account.ReconciliationServices.check#BankAccess`) |
-| `Asset/Asset.xml`, `EditAssetMaintenance.xml` | An asset the user finds, and a maintenance of that asset |
+| `Asset/Asset.xml`, `EditAssetMaintenance.xml` | An asset the user finds, and a maintenance of that asset; a file is added to it by who sees it and changed with `MAINTENANCE_RESOURCE_EDIT` |
 | `Facility.xml` | A facility of the user's organizations (`facility/FacilityScope.js`) |
 | `Manufacturing/Run.xml` | A production run of the user's organizations or facilities (`template/work/RunScope.js`) |
 | `Shipping/Picklist.xml` | Picklists the user may see (`template/shipment/Picklists.js`) |
