@@ -175,6 +175,8 @@ feature("a return from a sale over what is left of a line is refused; within it 
             ? render(users.supplierReturns, "Return/EditReturn/cancelReturn", {returnId, reason: "spec"})
             : {errors: "none"}
         const requested = returnId ? one("mantle.order.return.ReturnHeader", {returnId}).statusId : null
+        // while it is open the trash of a line names the line
+        const lines = returnId ? render(users.returns, "Return/EditReturnItems", {returnId}, null, "html").output : ""
         // authorized (its rows as authorize#Return leaves them; that service, with its stored RMA, is Mantle's to test), then
         // the customer return's record as Money has nothing received. Settle still offers the receiptless preview,
         // and no supplier's RMA field or customer-return authorizer's actions.
@@ -191,6 +193,7 @@ feature("a return from a sale over what is left of a line is refused; within it 
         record.header = (/<form name="UpdateReturn"[\s\S]*?<\/form>/.exec(record.output) || [""])[0]
         return {
             requested,
+            lines,
             over,
             overItems,
             within,
@@ -202,7 +205,8 @@ feature("a return from a sale over what is left of a line is refused; within it 
             header: returnId ? one("mantle.order.return.ReturnHeader", {returnId}) : null
         }
     },
-    then({over, overItems, within, items, added, record, buyerCancel, itemsAfter, header, requested}) {
+    then({over, overItems, within, items, added, record, buyerCancel, itemsAfter, header, requested, lines}) {
+        /<form\b[^>]*action="[^"]*\/deleteReturnItem"(?:(?!<\/form>)[^])*name="returnItemSeqId"/.test(lines)
         buyerCancel.errors.includes("is required to cancel return") && requested == "ReturnRequested"
         header.statusId == "ReturnApproved"
         record.errors == ""

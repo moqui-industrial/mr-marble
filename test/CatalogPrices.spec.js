@@ -87,6 +87,8 @@ spec({
                     productTypeEnumId: "PtAsset",
                     amountUomId: "OTH_ea",
                     ownerPartyId: ORG,
+                    // the draft is stock, so its page lists its locations
+                    assetTypeEnumId: productId == DRAFT ? "AstTpInventory" : null,
                     statusId
                 })
             for (const [productId, price] of [
@@ -317,6 +319,10 @@ feature("Edit Product shows the header band, lifecycle, actions and price lines,
             fromDate: since,
             changeReason: "Spec stored reason"
         })
+        const facilityId = "SPEC_CP_WH", locationSeqId = "PICK1"
+        make("mantle.facility.Facility", {facilityId, facilityTypeEnumId: "FcTpWarehouse", facilityName: "Spec warehouse", ownerPartyId: ORG})
+        make("mantle.facility.FacilityLocation", {facilityId, locationSeqId, locationTypeEnumId: "FltPick"})
+        make("mantle.facility.ProductFacilityLocation", {productId: DRAFT, facilityId, locationSeqId})
         return asSetup(() => {
             const out = ec.screen
                 .makeTest()
@@ -343,6 +349,8 @@ feature("Edit Product shows the header band, lifecycle, actions and price lines,
         !output.includes("Error rendering")
         output.includes("Product " + DRAFT + " · Draft · Catalog spec " + DRAFT)
         output.includes("ProductStatusBar")
+        // the row of its location posts the version it has, not 0
+        output.includes("ProductLocationList_0") && /expectedLastUpdatedStamp':'[1-9]/.test(output) && !output.includes("expectedLastUpdatedStamp':'0'")
         output.includes("Activate")
         output.includes("Delete draft")
         output.includes('data-shortcut="a"') || output.includes('shortcut="a"')

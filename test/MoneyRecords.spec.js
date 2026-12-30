@@ -528,6 +528,13 @@ feature("Budget Details divides a draft's line: the rows given a quantity are ad
         const addedIds = parts().map(part => part.facilityId).sort()
         const changed = render(arUser, page + "updateInvoiceItemDetail", Object.assign({_isMulti: "true",
             invoiceItemDetailId_0: partOf(facilities[0]).invoiceItemDetailId, quantity_0: "0.75"}, side)).errors
+        // the line's account is for facility C and an asset, which the page then offers to add
+        const {glAccountId} = settle().lib.rows("mantle.ledger.account.GlAccountOrganization", {organizationPartyId: f.org})[0]
+        settle().call("create#mantle.facility.FacilityGlAppl", {facilityId: facilities[2], glAccountId})
+        const productId = settle().call("create#mantle.product.Product", {productName: "Spec machine", productTypeEnumId: "PtAsset", ownerPartyId: f.org}).productId
+        settle().call("create#mantle.product.asset.Asset", {assetId: "SPEC_MNY_SPLIT_D", assetTypeEnumId: "AstTpEquipment", productId, ownerPartyId: f.org})
+        settle().call("create#mantle.product.asset.AssetGlAppl", {assetId: "SPEC_MNY_SPLIT_D", glAccountId})
+        settle().call("update#mantle.account.invoice.InvoiceItem", {invoiceId, invoiceItemSeqId: line.invoiceItemSeqId, overrideGlAccountId: glAccountId})
         const shown = render(arUser, "Invoice/EditInvoiceItemDetails", side, "get", "html")
         // the lines' other two pages (Shipments lists product lines), with the share of each line's quantity as this one has it
         settle().call("mantle.account.InvoiceServices.create#InvoiceItem",
@@ -540,6 +547,9 @@ feature("Budget Details divides a draft's line: the rows given a quantity are ad
     then({facilities, added, addedIds, changed, shown, others, removed, left}) {
         shown.errors == "" && !shown.output.includes("Error rendering")
         ["Add Detail", "Update Details", "Remove budget detail?", facilities[0]].every(text => shown.output.includes(text))
+        // their forms say once which facility and which asset each row is
+        /<input[^>]*name="facilityId_0"[^>]*value="SPEC_MNY_SPLIT_C"/.test(shown.output)
+        shown.output.match(/<input[^>]*name="assetId_0"[^>]*value="SPEC_MNY_SPLIT_D"/g)?.length == 1
         others[0].output.includes("Apply Invoice to Order") && others[1].output.includes("Apply Invoice to Shipment")
         others.every(page => page.errors == "" && page.output.includes("Spec goods") && !page.output.includes("Error rendering"))
         added == "" && changed == "" && removed == ""

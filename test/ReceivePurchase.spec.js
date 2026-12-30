@@ -484,7 +484,7 @@ feature("a stale adjustment previews again and the fresh preview posts", {
                     .rootScreen(webroot)
                     .renderMode("qvt")
                     .render(
-                        "apps/marble/Asset/Asset/FindSummary/AdjustStock",
+                        "apps/marble/Asset/Asset/AdjustStock",
                         Object.assign({lastStandalone: "true"}, bucket),
                         null
                     )
@@ -499,7 +499,7 @@ feature("a stale adjustment previews again and the fresh preview posts", {
             )
             const postWith = (operationKey, previewFingerprint) =>
                 post(
-                    "Asset/Asset/FindSummary/AdjustStock/postAdjustment",
+                    "Asset/Asset/AdjustStock/postAdjustment",
                     Object.assign({operationKey, previewFingerprint, varianceReasonEnumId: reason}, bucket)
                 )
             const onHand = () =>

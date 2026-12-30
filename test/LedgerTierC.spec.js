@@ -377,7 +377,10 @@ feature("GL Accounts' Add lists the assignable accounts and resumes an ended one
             glAccountId: "412000000",
             changeReason: "Spec resume"
         })
+        // the tab as the app loads it, without OrgSettings around it
+        const tab = render(ledgerUser, "OrgSettings/GlAccounts", {partyId: f.org, lastStandalone: "true"}, "get", "qvt")
         return {
+            tab,
             own: choices("412-000"),
             other: choices("Spec other chart"),
             offered,
@@ -386,7 +389,8 @@ feature("GL Accounts' Add lists the assignable accounts and resumes an ended one
             assignment: one("mantle.ledger.account.GlAccountOrganization", key)
         }
     },
-    then({own, other, offered, unassignedMap, resumed, assignment}) {
+    then({own, other, offered, unassignedMap, resumed, assignment, tab}) {
+        rendered(tab) && tab.errors == "" && tab.output.includes("NewGlAccountOrgForm")
         own.errors == "" && own.output.includes('"412000000"')
         other.errors == "" && !other.output.includes("SPEC_LTC_OWN")
         offered.assigned.includes('"111100000"') && offered.listed.includes('"111100000"')
