@@ -34,6 +34,29 @@ feature("the flow data pages show their text", {
     },
 })
 
+// a page that is updated in place keeps its mr-calendar: the new data-drawn of the page makes it read its events again
+feature("a calendar reads its events again when its page is drawn again, for the days shown", {
+    expect() {
+        const page = browser.newPage({ user, password })
+        page.goto("/apps/my/User/Account").status == 200
+        const read = page.evaluate(async () => {
+            const asked = [], fetched = window.fetch
+            window.fetch = async (url) => { asked.push(String(url)); return new Response("[]", { headers: { "Content-Type": "application/json" } }) }
+            try {
+                await new Promise((resolve) => { const script = document.createElement("script"); script.src = "/ssstatic/lib/MrCalendar.js"; script.onload = resolve; document.head.append(script) })
+                const calendar = document.createElement("mr-calendar")
+                Object.assign(calendar.dataset, { eventsUrl: "/none", drawn: "1" })
+                document.body.append(calendar)
+                calendar.shadowRoot.querySelectorAll("nav button")[1].click()
+                const before = asked.length
+                calendar.dataset.drawn = "2"
+                return { more: asked.length - before, same: asked[before] === asked[before - 1] }
+            } finally { window.fetch = fetched }
+        })
+        read.more == 1 && read.same
+    },
+})
+
 // the app bar's chip names the active organization and opens Marble's Organization screen, whose Choose and All
 // organizations set and clear it; the chip follows each change (marble.xml shell-indicator)
 feature("the organization chip and screen select and clear Biziwork Retail", {

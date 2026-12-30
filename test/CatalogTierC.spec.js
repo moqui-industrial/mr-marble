@@ -54,6 +54,7 @@ function post(path, parameters) {
         .render("apps/marble/" + path, parameters, "post")
     const errors = Array.from(out.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
     ec.message.clearErrors()
+    post.location = String(out.header("Location") ?? "")
     return errors
 }
 // one render in a mode: its output and errors
@@ -129,8 +130,8 @@ spec({
                 serviceRegisterId: "FlatDiscount",
                 fromDate: since
             })
-            // a tree: TOP over A and B, the child under both; an unused category
-            for (const id of ["TOP", "A", "B", "CHILD", "UNUSED"])
+            // a tree: TOP over A and B, the child under both with a leaf of its own; an unused category
+            for (const id of ["TOP", "A", "B", "CHILD", "LEAF", "UNUSED"])
                 make("mantle.product.category.ProductCategory", {
                     productCategoryId: "SPEC_CTC_" + id,
                     categoryName: "Spec CTC " + id,
@@ -141,7 +142,8 @@ spec({
                 ["A", "TOP"],
                 ["B", "TOP"],
                 ["CHILD", "A"],
-                ["CHILD", "B"]
+                ["CHILD", "B"],
+                ["LEAF", "CHILD"]
             ])
                 make("mantle.product.category.ProductCategoryRollup", {
                     productCategoryId: "SPEC_CTC_" + child,
@@ -230,18 +232,27 @@ feature("the category tree shows each place, a place moves with the other kept, 
                 newParentProductCategoryId: "SPEC_CTC_TOP"
             })
             const unusedDelete = post("Catalog/Category/EditCategory/deleteCategory", {productCategoryId: "SPEC_CTC_UNUSED"})
+            const deletedGoesTo = post.location
+            // End of a child in the page's list, with the fields its link has there
+            const link = childPage.output.match(/<m-form action="[^"]*endProductCategoryRollup" name="ChildCategoriesForm_[\s\S]*?<\/m-form>/)[0]
+            const fields = Object.fromEntries(Array.from(link.matchAll(/name="(\w+)" value="([^"]*)"/g), ([, name, value]) => [name, value]))
+            const childEnded = post("Catalog/Category/EditCategory/endProductCategoryRollup", fields)
+            const endedGoesTo = post.location
             return {
                 tree,
                 childPage, underA,
                 places,
                 moved,
                 unusedDelete,
+                deletedGoesTo,
+                childEnded,
+                endedGoesTo,
                 edges: rows("mantle.product.category.ProductCategoryRollup", {productCategoryId: "SPEC_CTC_CHILD"}),
                 unused: one("mantle.product.category.ProductCategory", {productCategoryId: "SPEC_CTC_UNUSED"})
             }
         })
     },
-    then({tree, childPage, underA, places, moved, unusedDelete, edges, unused}) {
+    then({tree, childPage, underA, places, moved, unusedDelete, deletedGoesTo, childEnded, endedGoesTo, edges, unused}) {
         tree.errors == ""
         !tree.output.includes("Error rendering")
         tree.output.includes("Spec CTC CHILD")
@@ -257,6 +268,11 @@ feature("the category tree shows each place, a place moves with the other kept, 
         edges.some(row => row.parentProductCategoryId === "SPEC_CTC_TOP" && row.thruDate == null)
         unusedDelete == ""
         unused == null
+        // to the whole list: with the id of what was deleted it was an empty one
+        // the page stays on the category whose child was ended, and does not go to the child
+        childEnded == ""
+        endedGoesTo.includes("productCategoryId=SPEC_CTC_CHILD")
+        deletedGoesTo.includes("/FindCategory") && !deletedGoesTo.includes("SPEC_CTC_UNUSED")
     }
 })
 
@@ -443,6 +459,27 @@ feature("store party edits use the selected period and cannot reach a staff role
         r.party.sequenceNum == 3 && r.party.thruDate != null
         r.refused.includes("RECORD_UNAVAILABLE")
         r.staffRow.thruDate == null
+    }
+})
+
+feature("a store setting is changed and ended with the version its row posts", {
+    when() {
+        const productStoreId = "SPEC_CTC_STORE", entity = "mantle.product.store.ProductStoreSetting"
+        const path = "ProductStore/FindProductStoreSettings"
+        make(entity, {productStoreId, settingTypeEnumId: "PsstShipLabelName", settingValue: "Spec name", fromDate: since})
+        return asSetup(() => {
+            const page = render(path, {productStoreId}, "qvt")
+            const link = page.output.match(/<m-form action="[^"]*endStoreSetting"[\s\S]*?<\/m-form>/)[0]
+            const fields = Object.fromEntries(Array.from(link.matchAll(/name="(\w+)" value="([^"]*)"/g), ([, name, value]) => [name, value]))
+            const ended = post(path + "/endStoreSetting", fields)
+            return {page, fields, ended, row: one(entity, {productStoreId, settingTypeEnumId: "PsstShipLabelName"})}
+        }, SELL)
+    },
+    then({page, fields, ended, row}) {
+        page.errors == "" && !page.output.includes("Error rendering")
+        // the row's own form posts the same version as its link
+        page.output.includes("expectedRevision':'" + fields.expectedRevision + "'") && Number(fields.expectedRevision) > 0
+        ended == "" && row.thruDate != null
     }
 })
 

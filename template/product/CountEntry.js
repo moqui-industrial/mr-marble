@@ -206,7 +206,7 @@ function goTo(type, id) {
         found: {foundProductId: id, _openDialog: "FoundStockDialog"}
     }[type]
     if (!to) return false
-    ec.context.putAll(Object.assign({lineId: null, savedId: null}, to))
+    ec.context.putAll(Object.assign({lineId: null, savedId: null, foundProductId: null}, to))
     return true
 }
 function scanned(p) {
@@ -282,7 +282,7 @@ function enter(p, values) {
     )
     if (failure) return refuse(failure, aboutQuantity(failure))
     if (p.seenState && stateOf(before) !== p.seenState) tellReplaced(before)
-    ec.context.putAll({lineId: null, savedId: out.physicalInventoryCountId})
+    ec.context.putAll({lineId: null, foundProductId: null, savedId: out.physicalInventoryCountId})
 }
 function record(p) {
     const read = quantityOf(p)
@@ -317,7 +317,7 @@ function addFound(p) {
     }
     if (failure) return refuse(failure, aboutQuantity(failure))
     tellReplaced(lines.find(row => row.isExtra === "Y"))
-    ec.context.putAll({lineId: null, savedId: out.physicalInventoryCountId})
+    ec.context.putAll({lineId: null, foundProductId: null, savedId: out.physicalInventoryCountId})
 }
 function submit(p) {
     const {failure} = call("submit#Count", {physicalInventoryId: p.physicalInventoryId})

@@ -98,9 +98,11 @@ along with this software (see the LICENSE.md file). If not, see
 
         <set field="glAccountCodeMask" from="partyAcctgPreference?.glAccountCodeMask || ec.user.getPreference('GlAccountCodeMask')"/>
         <set field="accountCodeFormatter" from="StringUtilities.masker(glAccountCodeMask, '0')"/><!-- will be null if no mask -->
+        <!-- found here too: the app loads this tab without OrgSettings, whose partyRole it does not have then -->
+        <entity-find-one entity-name="mantle.party.PartyDetail" value-field="partyDetail" cache="true"/>
     </actions>
     <widgets>
-        <label text="GL Accounts for ${partyRole.organizationName}" type="h3"/>
+        <label text="GL Accounts for ${partyDetail?.organizationName ?? partyId}" type="h3"/>
 
         <container-dialog id="NewGlAccountOrgDialog" button-text="Add GL Account">
             <!-- hemp: mr-marble:outline/AccountingSettings#emmmz -->
