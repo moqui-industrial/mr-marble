@@ -101,18 +101,16 @@ function queueFind(entityName, formListFindId, {skipFields = "", keyFields, more
     return keyFields ? find.selectField(keyFields).distinct(true) : find
 }
 
-// The user's groups, read once a request (sharedWithUser), with the deprecated MarbleErpAdmin holding Full's grants
-// (data/ZmeMarbleErpSetupGroupsData.xml), so Full's queues too
+// The user's groups, read once a request (sharedWithUser)
 function userGroupIds() {
     const kept = ec.context.get("marbleUserGroupIds")
     if (kept && kept.userId === ec.user.userId) return kept.ids
     const ids = new Set(Array.from(ec.user.getUserGroupIdSet() || []).map(String))
-    if (ids.has("MarbleErpAdmin")) ids.add("MarbleErpFull")
     ec.context.put("marbleUserGroupIds", {userId: ec.user.userId, ids})
     return ids
 }
-// Whether the saved find is the user's: shared with a group the user is in, or with the user; one shared with nobody is
-// everyone's. A queue of another group's work (Buy's purchase order queues for Sell) is not shown.
+// Whether the saved find is the user's: shared with a group the user is in, or with the user, as the framework tells it
+// before a request's formListFindId is applied. A queue of another group's work (Buy's purchase order queues for Sell) is not shown.
 function sharedWithUser(formListFindId) {
     const groups = ec.entity
         .find("moqui.screen.form.FormListFindUserGroup")
@@ -128,7 +126,6 @@ function sharedWithUser(formListFindId) {
         .disableAuthz()
         .list()
         .map(row => row.userId)
-    if (!groups.length && !users.length) return true
     const mine = userGroupIds()
     return users.includes(ec.user.userId) || groups.some(userGroupId => mine.has(userGroupId))
 }
