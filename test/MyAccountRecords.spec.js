@@ -465,6 +465,71 @@ feature("one on another's event changes and ends their own part in it on EventDe
     }
 })
 
+// SEC-MAR-222: the page moves an event as the calendar does, with its rooms and equipment
+feature("EventDetail moves an event and its room to a free time, and refuses all of a save where the room is taken", {
+    when() {
+        const workEffortId = "SPEC_MAR_EVT_ROOM",
+            facilityId = "SPEC_MAR_ROOM"
+        // the times by the clock of the user who sends them
+        signIn(ME.toLowerCase())
+        const at = clock => ec.l10n.parseTimestamp("2027-06-08 " + clock + ":00.000", "yyyy-MM-dd HH:mm:ss.SSS")
+        sys(() => {
+            if (one("mantle.work.effort.WorkEffort", {workEffortId})) return
+            make("mantle.facility.Facility", {facilityId, facilityTypeEnumId: "FcTpRoom", facilityName: "Spec Room"})
+            for (const [id, ownerPartyId, from, to] of [
+                [workEffortId, ME, "10:00", "11:30"],
+                ["SPEC_MAR_EVT_TAKEN", OTHER, "13:00", "14:00"]
+            ]) {
+                make("mantle.work.effort.WorkEffort", {
+                    workEffortId: id,
+                    workEffortTypeEnumId: "WetEvent",
+                    workEffortName: "Spec " + id,
+                    statusId: "WeInPlanning",
+                    ownerPartyId,
+                    estimatedStartDate: at(from),
+                    estimatedCompletionDate: at(to)
+                })
+                call("create#mantle.work.effort.WorkEffortFacility", {workEffortId: id, facilityId, statusId: "WefAssigned"})
+            }
+        })
+        // the event after a save of the page's form: its name, its hours and what the page said
+        const save = fields => {
+            const out = ec.screen.makeTest().rootScreen(webroot)
+                .render("apps/my/User/Calendar/EventDetail/updateEvent", {workEffortId, ...fields}, "post")
+            const errors = Array.from(out.errorMessages || []).join(" | ")
+            const warned = Array.from(ec.message.messages).filter(text => /no longer available to book/i.test(text)).length
+            ec.message.clearAll()
+            const row = one("mantle.work.effort.WorkEffort", {workEffortId})
+            const clock = value => ec.l10n.format(value, "HH:mm")
+            return {errors, warned, now: [row.workEffortName, clock(row.estimatedStartDate), clock(row.estimatedCompletionDate)]}
+        }
+        const renamed = save({workEffortName: "Named", estimatedStartDate: "2027-06-08 10:00", estimatedWorkDuration: ""})
+        const refused = save({workEffortName: "Moved", estimatedStartDate: "2027-06-08 12:30", estimatedWorkDuration: ""})
+        const moved = save({workEffortName: "Moved", estimatedStartDate: "2027-06-08 14:00", estimatedWorkDuration: ""})
+        const longer = save({workEffortName: "Moved", estimatedStartDate: "2027-06-08 14:00", estimatedWorkDuration: "2"})
+        // the form as the page fills it, sent back with equipment that can no longer be booked: as it is, and with another start
+        make("mantle.work.effort.WorkEffortAssetAssign", {workEffortId, assetId: "SPEC_MAR_EQUIP", fromDate: 0, statusId: "WeaaAssigned"})
+        const {output} = request("apps/my/User/Calendar/EventDetail", {workEffortId}, null)
+        const value = name => (output.match(new RegExp(`<input[^>]*name="${name}"[^>]*value="([^"]*)"`)) || [])[1]
+        const form = {estimatedStartDate: value("estimatedStartDate"), estimatedWorkDuration: value("estimatedWorkDuration")}
+        const same = save(form)
+        const later = save({...form, estimatedStartDate: form.estimatedStartDate.replace("14:00", "15:00")})
+        const bookings = sys(() =>
+            Array.from(ec.entity.find("mantle.work.effort.WorkEffortFacility").condition({workEffortId}).list()).map(row => row.statusId)
+        )
+        return {renamed, refused, moved, longer, same, later, bookings}
+    },
+    then({renamed, refused, moved, longer, same, later, bookings}) {
+        renamed.errors == "" && renamed.now == ["Named", "10:00", "11:30"]
+        refused.errors.includes(" is booked then: ") && refused.now == ["Named", "10:00", "11:30"]
+        moved.errors == "" && moved.now == ["Moved", "14:00", "15:30"]
+        longer.errors == "" && longer.now == ["Moved", "14:00", "16:00"]
+        same.errors == "" && same.warned == 0 && same.now == longer.now
+        later.errors == "" && later.warned == 1 && later.now == ["Moved", "15:00", "17:00"]
+        bookings == ["WefAssigned"]
+    }
+})
+
 // an event of a project: who may change the project's work changes the parts in it, one's own too
 feature("on a project's event EventDetail offers one on it their own part only where they may change the project's work", {
     when() {
@@ -518,13 +583,23 @@ feature("on a project's event EventDetail offers one on it their own part only w
         }
         const without = own("WeptAssigned")
         part(project, "Manager")
-        return {without, manager: own("WeptAssigned")}
+        const manager = own("WeptAssigned")
+        const moved = request(
+            "apps/my/User/Calendar/EventDetail/updateEvent",
+            {workEffortId, estimatedStartDate: "2027-06-09 10:00", estimatedWorkDuration: "1.5"},
+            "post"
+        )
+        const {estimatedStartDate, estimatedCompletionDate} = one("mantle.work.effort.WorkEffort", {workEffortId})
+        const clock = value => ec.l10n.format(value, "yyyy-MM-dd HH:mm")
+        return {without, manager, moved: moved.errors, time: [estimatedStartDate, estimatedCompletionDate].map(clock)}
     },
-    then({without, manager}) {
+    then({without, manager, moved, time}) {
         without.errors == "" && without.named && !without.update && !without.leave
         without.saved.includes("PERMISSION_DENIED")
         manager.errors == "" && manager.update && manager.leave
         manager.saved == ""
+        // the project's event is moved by who may change the project's work
+        moved == "" && time == ["2027-06-09 10:00", "2027-06-09 11:30"]
     }
 })
 
