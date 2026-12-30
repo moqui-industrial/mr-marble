@@ -50,7 +50,9 @@ database offers and gives it as before. That load also brings it in step with Fu
 app is narrowed to the organizations each member works for (`MARBLE_USER_ORG`), as Full's is, where it was every
 organization while none was chosen. A member who works for no organization sees no records afterwards: relate them to
 their organizations first. To move the members to Full, add each to `MarbleErpFull` and end their `MarbleErpAdmin`
-membership (Edit Party's groups or Admin's access screens end one; they refuse a new one).
+membership (Edit Party's groups or Admin's access screens end one; they refuse a new one). In a database made before the
+queues were shared with it again, its members have no queues until `data/ZmeMarbleListPresetsData.xml` and
+`data/ZmeMarbleListPresetsWorkData.xml` are loaded.
 
 ## Writes Mantle now checks
 
