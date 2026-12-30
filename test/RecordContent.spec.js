@@ -5,13 +5,19 @@
 // parent id is refused (400, a required parameter), and the user's own record's content downloads. The file of a work
 // effort that is no task (an event here; a production run or a project the same) is refused through Task Summary, and
 // another organization's bank account documents are refused while the user's own organization's download.
+// A purchase order's issued document and its supplier's quote, which show prices, are read by a buyer (MarbleErpBuy) and not by a
+// seller (MarbleErpSell), who reads the order's other files.
 // Run: ./moq test mr-marble --spec RecordContent
 const webroot = "component://webroot/screen/webroot.xml"
 const ORG_A = "SPEC_RCT_ORG_A",
     ORG_B = "SPEC_RCT_ORG_B",
-    USER = "SPEC_RCT_FULL"
+    USER = "SPEC_RCT_FULL",
+    // a user of the organization by group
+    USERS = {MarbleErpFull: USER, MarbleErpBuy: "SPEC_RCT_BUY", MarbleErpSell: "SPEC_RCT_SELL"}
 // a file every runtime has, whose text the download answers
 const LOCATION = "component://mr-marble/LICENSE.md"
+// the files of a purchase order by content id: one a user added has no type
+const ORDER_FILES = {SPEC_RCT_ISSUED: "OctPurchaseOrderIssued", SPEC_RCT_QUOTE: "OctSupplierQuote", SPEC_RCT_ADDED: null}
 
 function system(run) {
     const wasDisabled = ec.artifactExecution.disableAuthz()
@@ -22,8 +28,8 @@ function system(run) {
     }
 }
 const make = (entity, values) => system(() => ec.service.sync().name("create#" + entity).parameters(values).call())
-function download(path, parameters) {
-    signIn(USER.toLowerCase())
+function download(path, parameters, userId = USER) {
+    signIn(userId.toLowerCase())
     const wasDisabled = ec.artifactExecution.authzDisabled()
     ec.artifactExecution.enableAuthz()
     try {
@@ -82,23 +88,30 @@ spec({
         // an event (a work effort that is no task, as a production run or a project is not) with a file
         make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_RCT_RUN", workEffortTypeEnumId: "WetEvent", workEffortName: "Spec event"})
         make("mantle.work.effort.WorkEffortContent", {workEffortContentId: "SPEC_RCT_RUN_C", workEffortId: "SPEC_RCT_RUN", contentLocation: LOCATION})
-        make("mantle.party.Party", {partyId: USER, partyTypeEnumId: "PtyPerson"})
-        make("mantle.party.Person", {partyId: USER, firstName: "Spec", lastName: "Full"})
-        make("moqui.security.UserAccount", {
-            userId: USER,
-            username: USER.toLowerCase(),
-            partyId: USER,
-            currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
-            passwordHashType: "SHA"
-        })
-        make("moqui.security.UserGroupMember", {userGroupId: "MarbleErpFull", userId: USER, fromDate: 0})
-        make("mantle.party.PartyRelationship", {
-            fromPartyId: USER,
-            toPartyId: ORG_A,
-            relationshipTypeEnumId: "PrtAgent",
-            toRoleTypeId: "OrgInternal",
-            fromDate: 0
-        })
+        for (const [userGroupId, userId] of Object.entries(USERS)) {
+            make("mantle.party.Party", {partyId: userId, partyTypeEnumId: "PtyPerson"})
+            make("mantle.party.Person", {partyId: userId, firstName: "Spec", lastName: userGroupId})
+            make("moqui.security.UserAccount", {
+                userId,
+                username: userId.toLowerCase(),
+                partyId: userId,
+                currentPassword: "16ac58bbfa332c1c55bd98b53e60720bfa90d394",
+                passwordHashType: "SHA"
+            })
+            make("moqui.security.UserGroupMember", {userGroupId, userId, fromDate: 0})
+            make("mantle.party.PartyRelationship", {
+                fromPartyId: userId,
+                toPartyId: ORG_A,
+                relationshipTypeEnumId: "PrtAgent",
+                toRoleTypeId: "OrgInternal",
+                fromDate: 0
+            })
+        }
+        // a purchase order of the user's organization with its issued document, the supplier's quote and a file added to it
+        make("mantle.order.OrderHeader", {orderId: "SPEC_RCT_PO", statusId: "OrderOpen", currencyUomId: "USD"})
+        make("mantle.order.OrderPart", {orderId: "SPEC_RCT_PO", orderPartSeqId: "01", vendorPartyId: ORG_A + "_CUST", customerPartyId: ORG_A})
+        for (const [orderContentId, orderContentTypeEnumId] of Object.entries(ORDER_FILES))
+            make("mantle.order.OrderContent", {orderContentId, orderId: "SPEC_RCT_PO", orderContentTypeEnumId, contentLocation: LOCATION})
     }
 })
 
@@ -125,6 +138,20 @@ feature("a party's and an invoice's files: only the content of a record the user
         served(r.invoiceOwn) && r.invoiceOwn.errors == ""
         !served(r.invoiceOtherContent) && r.invoiceOtherContent.errors.includes("CONTENT_UNAVAILABLE")
         !served(r.invoiceOtherRecord) && r.invoiceOtherRecord.errors.includes("Invoice not found")
+    }
+})
+
+feature("a purchase order's issued document and its supplier's quote are read by who sees their prices", {
+    when() {
+        const read = userId => Object.keys(ORDER_FILES).map(orderContentId => {
+            const answer = download("Order/OrderDetail/downloadContent", {orderId: "SPEC_RCT_PO", orderContentId}, userId)
+            return served(answer) ? "read" : /CONTENT_UNAVAILABLE/.test(answer.errors) ? "not available" : answer.errors
+        })
+        return {buyer: read(USERS.MarbleErpBuy), seller: read(USERS.MarbleErpSell)}
+    },
+    then({buyer, seller}) {
+        buyer == ["read", "read", "read"]
+        seller == ["not available", "not available", "read"]
     }
 })
 

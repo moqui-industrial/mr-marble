@@ -239,3 +239,36 @@ feature("a facility, a production run, a picklist and a project's task open for 
         tasks == ["A"]
     }
 })
+
+feature("the runs a user finds are those of their organizations; an administrator of Manufacturing finds every one", {
+    when() {
+        const condition = username => {
+            signIn(username)
+            try {
+                return ec.resource.script("component://mr-marble/template/work/RunScope.js").condition()
+            } finally {
+                signIn("john.doe")
+            }
+        }
+        const administrator = (userId, area) => {
+            make("mantle.party.Party", {partyId: userId, partyTypeEnumId: "PtyPerson"})
+            make("mantle.party.Person", {partyId: userId, firstName: "Spec", lastName: area})
+            make("moqui.security.UserAccount", {userId, username: userId.toLowerCase(), partyId: userId})
+            make("moqui.security.UserGroup", {userGroupId: userId, description: "Spec administrator of " + area})
+            for (const userGroupId of [userId, "MarbleErpMake"])
+                make("moqui.security.UserGroupMember", {userGroupId, userId, fromDate: 0})
+            system(() => ec.resource.script("component://mr-mantle/test/AreaGrants.js").grantArea(userId, area))
+            return userId.toLowerCase()
+        }
+        const manufacturing = administrator("SPEC_RC_MFG", "MANUFACTURING")
+        const warehouse = administrator("SPEC_RC_WH", "WAREHOUSE")
+        const every = username => condition(username) == null
+        return {maker: every(SELL.toLowerCase()), system: every("john.doe"), manufacturing: every(manufacturing), warehouse: every(warehouse)}
+    },
+    then({maker, system, manufacturing, warehouse}) {
+        maker == false
+        system == true
+        manufacturing == true
+        warehouse == false
+    }
+})

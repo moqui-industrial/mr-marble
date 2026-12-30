@@ -467,7 +467,10 @@ along with this software (see the LICENSE.md file). If not, see
         </entity-find>
         <set field="openChangeCount" from="orderChangeList.filter(row => !['ReqCompleted', 'ReqCancelled', 'ReqRejected'].includes(row.statusId)).length"/>
         <!-- the summary line of the side boxes -->
-        <entity-find-count entity-name="mantle.order.OrderContent" count-field="contentCount"><econdition field-name="orderId"/></entity-find-count>
+        <!-- without the files whose prices the user does not see (Mantle's OrderFiles.js) -->
+        <set field="withheldFileTypeIds" from="ec.resource.script('component://mr-mantle/service/mantle/order/OrderFiles.js').withheldTypeIds()"/>
+        <entity-find-count entity-name="mantle.order.OrderContent" count-field="contentCount"><econdition field-name="orderId"/>
+            <econdition field-name="orderContentTypeEnumId" operator="not-in" from="withheldFileTypeIds" ignore-if-empty="true" or-null="true"/></entity-find-count>
         <entity-find-count entity-name="mantle.order.OrderEmailMessage" count-field="emailCount"><econdition field-name="orderId"/></entity-find-count>
         <set field="noteCount" from="orderNoteList?.length ?? 0"/>
         <set field="shipmentCount" from="compact ? new Set(orderPartInfoList.flatMap(info => Array.from(info.partShipmentIdSet || []))).size : orderShipments.length"/>
@@ -1816,7 +1819,8 @@ along with this software (see the LICENSE.md file). If not, see
             </row-col><row-col lg="6">
                 <section name="ContentSection" condition="!compact"><actions>
                     <entity-find entity-name="mantle.order.OrderContent" list="contentList">
-                        <econdition field-name="orderId"/><order-by field-name="-contentDate"/></entity-find>
+                        <econdition field-name="orderId"/>
+                        <econdition field-name="orderContentTypeEnumId" operator="not-in" from="withheldFileTypeIds" ignore-if-empty="true" or-null="true"/><order-by field-name="-contentDate"/></entity-find>
                 </actions><widgets>
                     <container-box id="OrderContentBox" initial="closed"><box-header title="Attachments (${contentList?.length ?? 0})"/><box-toolbar>
                         <container-dialog id="NewContentDialog" button-text="Add Attachment">

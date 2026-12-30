@@ -574,6 +574,40 @@ feature("a customer's upload takes a type the customer's side of the request see
     }
 })
 
+feature("My Account changes a file the user added to their request, and offers and takes no change of another's", {
+    when() {
+        // one the customer added, and one of staff they see
+        const add = (recordContentId, userId) =>
+            make("mantle.record.RecordContent", {recordContentId, recordEntityName: "mantle.request.Request", recordId: ids.myRequest,
+                contentTypeEnumId: "RqCntUserDefined", audienceEnumId: "RecExternal", description: recordContentId, userId,
+                contentDate: ec.user.nowTimestamp})
+        signIn("john.doe")
+        const staffUserId = ec.user.userId
+        add("SPEC_MAR_FILE_ME", ME)
+        add("SPEC_MAR_FILE_STAFF", staffUserId)
+        signIn(ME.toLowerCase())
+        const path = "apps/my/User/Request/EditRequest"
+        const change = requestContentId =>
+            request(path + "/updateContent", {requestId: ids.myRequest, requestContentId, description: "Changed by the customer"}, "post")
+        const [own, staffs] = ["SPEC_MAR_FILE_ME", "SPEC_MAR_FILE_STAFF"].map(change)
+        const described = ["SPEC_MAR_FILE_ME", "SPEC_MAR_FILE_STAFF"].map(recordContentId =>
+            one("mantle.record.RecordContent", {recordContentId}).description)
+        const page = request(path, {requestId: ids.myRequest}, null)
+        signIn("john.doe")
+        return {own, staffs, described, page}
+    },
+    then({own, staffs, described, page}) {
+        own.errors == ""
+        staffs.errors.includes("You may change only your own files")
+        described.join() == "Changed by the customer,SPEC_MAR_FILE_STAFF"
+        page.errors == ""
+        page.output.includes("SPEC_MAR_FILE_STAFF")
+        // the form of a change is there for the user's own file alone
+        page.output.includes('value="SPEC_MAR_FILE_ME"')
+        !page.output.includes('value="SPEC_MAR_FILE_STAFF"')
+    }
+})
+
 feature("My Account saves the request's own fields and its status, each from its form", {
     when() {
         signIn(ME.toLowerCase())

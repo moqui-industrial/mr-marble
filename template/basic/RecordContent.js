@@ -100,7 +100,8 @@ function requireParent(kind, id) {
 }
 const signatureTypes = ["PmctSignaturePrimary", "PmctSignatureSecondary"]
 // Whether a content row of a record the user sees is kept from them: a party's payment signatures, employment papers and
-// Constitution, a payment method's signatures, a payment's check images, a purchase agreement's approved document (its prices).
+// Constitution, a payment method's signatures, a payment's check images, a purchase agreement's approved document and an order's
+// issued purchase order and supplier's quote (their prices).
 function withheld(kind, row) {
     if (kind === "party" && row.partyContentTypeEnumId)
         return !ec.resource.script("component://mr-mantle/service/mantle/party/PartyContent.js").mayRead(row)
@@ -114,6 +115,11 @@ function withheld(kind, row) {
             .call()?.canReadCheck
     if (kind === "agreement" && row.contentTypeEnumId === "AcntApprovedVersion")
         return !ec.resource.script("component://mr-mantle/service/mantle/party/PurchaseAgreements.js").readsPrices()
+    if (kind === "order")
+        return ec.resource
+            .script("component://mr-mantle/service/mantle/order/OrderFiles.js")
+            .withheldTypeIds()
+            .includes(row.orderContentTypeEnumId)
     return false
 }
 // the content row of entity that is the parent's (parentField = parentId) and has the child's keys, after requireParent
