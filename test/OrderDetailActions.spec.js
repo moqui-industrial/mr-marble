@@ -257,6 +257,8 @@ feature("the Hold dialog holds with its type and reason; a release with a commen
         // the part's payment is updated and authorized in the side of the order's organization
         ;["UpdatePaymentForm", "GatewayAuthorizeForm"].every(form => RegExp("<form[^>]*" + form + '(?:(?!</form>)[^])*name="organizationPartyId"[^>]*value="' +
             SELLER + '"(?:(?!</form>)[^])*name="direction"[^>]*value="receivable"').test(page.output))
+        // Re-Calc Prices names the part it is for, which its service asks for
+        /<form\b[^>]*action="[^"]*\/recalcOrderPartItemAmounts"(?:(?!<\/form>)[^])*name="orderPartSeqId"/.test(page.output)
         // round 2 tier B: the confirmation resent (M), the shipments in their box
         page.output.includes('id="ResendConfirmationDialog-button"') && page.output.includes('accesskey="M"')
         page.output.includes("Shipments (1)") && page.output.includes("SPEC_ODA_SHIP")
