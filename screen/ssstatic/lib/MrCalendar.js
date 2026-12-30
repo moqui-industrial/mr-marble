@@ -14,7 +14,8 @@
             this.view = 'week';
             this.generation = 0;
         }
-        // A page that is updated in place keeps this element: another data-drawn says to read the events again, for the days shown.
+        // A page that is updated in place keeps this element: another data-drawn says to read the events again, for the days shown. It is
+        // another in each answer, so the screen marks the element data-volatile: else Entity Watch would take that for a change of the page.
         static get observedAttributes() { return ['data-drawn']; }
         attributeChangedCallback(name, before) { if (before != null && this.isConnected) this.render(); }
         connectedCallback() { this.render(); }
