@@ -492,6 +492,10 @@ feature("EventDetail moves an event and its room to a free time, and refuses all
                 call("create#mantle.work.effort.WorkEffortFacility", {workEffortId: id, facilityId, statusId: "WefAssigned"})
             }
         })
+        // its equipment, which can no longer be booked: each new time says so
+        const assetId = "SPEC_MAR_BEAMER"
+        make("mantle.product.asset.Asset", {assetId, assetTypeEnumId: "AstTpEquipment", assetName: "Spec beamer", bookable: "N"})
+        make("mantle.work.effort.WorkEffortAssetAssign", {workEffortId, assetId, fromDate: 0, statusId: "WeaaAssigned"})
         // the event after a save of the page's form: its name, its hours and what the page said
         const save = fields => {
             const out = ec.screen.makeTest().rootScreen(webroot)
@@ -501,14 +505,21 @@ feature("EventDetail moves an event and its room to a free time, and refuses all
             ec.message.clearAll()
             const row = one("mantle.work.effort.WorkEffort", {workEffortId})
             const clock = value => ec.l10n.format(value, "HH:mm")
-            return {errors, warned, now: [row.workEffortName, clock(row.estimatedStartDate), clock(row.estimatedCompletionDate)]}
+            return {
+                errors,
+                warned,
+                now: [row.workEffortName, clock(row.estimatedStartDate), clock(row.estimatedCompletionDate)],
+                hours: row.estimatedWorkDuration == null ? null : Number(String(row.estimatedWorkDuration)),
+                actual: [row.actualStartDate, row.actualCompletionDate].map(value => (value == null ? null : clock(value)))
+            }
         }
         const renamed = save({workEffortName: "Named", estimatedStartDate: "2027-06-08 10:00", estimatedWorkDuration: ""})
+        // the hours it lasts anyway
+        const typed = save({estimatedStartDate: "2027-06-08 10:00", estimatedWorkDuration: "1.5"})
         const refused = save({workEffortName: "Moved", estimatedStartDate: "2027-06-08 12:30", estimatedWorkDuration: ""})
         const moved = save({workEffortName: "Moved", estimatedStartDate: "2027-06-08 14:00", estimatedWorkDuration: ""})
         const longer = save({workEffortName: "Moved", estimatedStartDate: "2027-06-08 14:00", estimatedWorkDuration: "2"})
-        // the form as the page fills it, sent back with equipment that can no longer be booked: as it is, and with another start
-        make("mantle.work.effort.WorkEffortAssetAssign", {workEffortId, assetId: "SPEC_MAR_EQUIP", fromDate: 0, statusId: "WeaaAssigned"})
+        // the form as the page fills it, sent back as it is and with another start
         const {output} = request("apps/my/User/Calendar/EventDetail", {workEffortId}, null)
         const value = name => (output.match(new RegExp(`<input[^>]*name="${name}"[^>]*value="([^"]*)"`)) || [])[1]
         const form = {estimatedStartDate: value("estimatedStartDate"), estimatedWorkDuration: value("estimatedWorkDuration")}
@@ -517,15 +528,27 @@ feature("EventDetail moves an event and its room to a free time, and refuses all
         const bookings = sys(() =>
             Array.from(ec.entity.find("mantle.work.effort.WorkEffortFacility").condition({workEffortId}).list()).map(row => row.statusId)
         )
-        return {renamed, refused, moved, longer, same, later, bookings}
+        // a meeting that was held: its plan is changed, and the times it had stay
+        sys(() =>
+            ec.entity
+                .find("mantle.work.effort.WorkEffort")
+                .condition({workEffortId})
+                .one()
+                .setAll({statusId: "WeComplete", actualStartDate: at("15:05"), actualCompletionDate: at("16:50")})
+                .update()
+        )
+        const held = save({...form, estimatedStartDate: "2027-06-08 15:30"})
+        return {renamed, typed, refused, moved, longer, same, later, held, bookings}
     },
-    then({renamed, refused, moved, longer, same, later, bookings}) {
+    then({renamed, typed, refused, moved, longer, same, later, held, bookings}) {
         renamed.errors == "" && renamed.now == ["Named", "10:00", "11:30"]
-        refused.errors.includes(" is booked then: ") && refused.now == ["Named", "10:00", "11:30"]
+        typed.errors == "" && typed.warned == 0 && typed.hours == 1.5 && typed.now == renamed.now
+        refused.errors.split(" is booked then: ").length == 2 && refused.now == ["Named", "10:00", "11:30"]
         moved.errors == "" && moved.now == ["Moved", "14:00", "15:30"]
         longer.errors == "" && longer.now == ["Moved", "14:00", "16:00"]
         same.errors == "" && same.warned == 0 && same.now == longer.now
         later.errors == "" && later.warned == 1 && later.now == ["Moved", "15:00", "17:00"]
+        held.errors == "" && held.warned == 0 && held.now == ["Moved", "15:30", "17:30"] && held.actual == ["15:05", "16:50"]
         bookings == ["WefAssigned"]
     }
 })

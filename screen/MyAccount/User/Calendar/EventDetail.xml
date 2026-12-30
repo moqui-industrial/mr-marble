@@ -31,7 +31,7 @@ along with this software (see the LICENSE.md file). If not, see
 
     <!-- changed by its organizer or an editor of its calendar, or by who may change its project's work (Mantle's WorkAccess.js); a party
         on it sees it. A new time goes through update#EventOccurrence, which checks the rooms and equipment; one who changes it by the
-        project alone has update#WorkEffort check them. All of a save is kept or none. -->
+        project alone, or changes an event with actual times, which that service clears, has update#WorkEffort check them. All of a save is kept or none. -->
     <transition name="updateEvent" method="post">
         <actions><script><![CDATA[
             const run = (name, parameters) => ec.service.sync().name(name).parameters(parameters).call() || {}
@@ -49,19 +49,23 @@ along with this software (see the LICENSE.md file). If not, see
             const newHours = hours != null && !(given(row.estimatedWorkDuration) && hours === Number(String(row.estimatedWorkDuration)))
             let time = null
             if (newStart || (newHours && row.estimatedStartDate != null)) {
-                const now = run('mantle.work.WorkEffortServices.get#WorkEffortStartEnd', {workEffortId})
+                // the planned time, which the form shows
+                const now = run('mantle.work.WorkEffortServices.get#WorkEffortStartEnd', {workEffortId,
+                    workEffort: Object.assign({}, row.getMap(), {actualStartDate: null, actualCompletionDate: null, actualWorkDuration: null})})
                 const had = toMillis(now.startDate), until = toMillis(now.endDate)
                 const length = hours != null && (newHours || now.allDay) ? Math.round(hours * 60) * 60000
                         : had != null && until != null && !now.allDay ? until - had : 3600000
                 const start = toMillis(startAt ?? row.estimatedStartDate)
-                time = {start: new Date(start), end: new Date(start + length)}
+                // hours that say the length it has are no new time
+                if (newStart || length !== (until ?? had + 3600000) - had) time = {start: new Date(start), end: new Date(start + length)}
+                else Object.assign(fields, {estimatedWorkDuration, timeUomId: 'TF_hr'})
             } else {
                 // a time that is cleared, or hours of an event with no start
                 if (estimatedStartDate != null && startAt == null) fields.estimatedStartDate = estimatedStartDate
                 if (estimatedWorkDuration != null && (newHours || hours == null)) fields.estimatedWorkDuration = estimatedWorkDuration
             }
             const warn = (out) => Array.from(out.warningList || []).forEach((text) => ec.message.addMessage(text, 'warning'))
-            const mayMove = !!time && !!run('mantle.work.EventServices.check#EventAccess', {workEffortId, permission: 'check'}).canEdit
+            const mayMove = !!time && !row.actualStartDate && !row.actualCompletionDate && !!run('mantle.work.EventServices.check#EventAccess', {workEffortId, permission: 'check'}).canEdit
             if (time && !mayMove) Object.assign(fields, {estimatedStartDate: time.start, estimatedCompletionDate: time.end,
                 estimatedWorkDuration: (time.end - time.start) / 3600000, timeUomId: 'TF_hr'})
             const sent = Object.fromEntries(Object.entries(fields).filter(([name, value]) => value != null))
