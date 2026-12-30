@@ -416,12 +416,52 @@ feature("an event the user organizes opens in EventDetail; another party's event
     then({saved, own, mine, theirs, renamed, equipmentStatus, other}) {
         saved.errors == "" && own.description == "Join at <https://example.com>"
         mine.errors == "" && mine.output.includes("Spec SPEC_MAR_EVT_ME")
+        mine.output.includes("AddPartyAssignDialog")
         // its organizer has the form
         mine.output.includes("updateEvent") && mine.output.includes("Join at &lt;https:")
         equipmentStatus.includes('value="WeaaAssigned" selected') && equipmentStatus.includes('value="WeaaArrived"')
         theirs.errors.includes("You are not a party to event SPEC_MAR_EVT_OTHER")
         !theirs.output.includes("Spec SPEC_MAR_EVT_OTHER")
         other.workEffortName == "Spec SPEC_MAR_EVT_OTHER"
+    }
+})
+
+feature("one on another's event changes and ends their own part in it on EventDetail, and puts nobody on it", {
+    when() {
+        const workEffortId = "SPEC_MAR_EVT_ON"
+        const parties = () =>
+            sys(() => Array.from(ec.entity.find("mantle.work.effort.WorkEffortParty").condition({workEffortId}).useCache(false).list()))
+        sys(() => {
+            if (one("mantle.work.effort.WorkEffort", {workEffortId})) return
+            make("mantle.work.effort.WorkEffort", {
+                workEffortId,
+                workEffortTypeEnumId: "WetEvent",
+                workEffortName: "Spec event of another",
+                statusId: "WeInPlanning",
+                ownerPartyId: OTHER
+            })
+            make("mantle.work.effort.WorkEffortParty", {
+                workEffortId,
+                partyId: ME,
+                roleTypeId: "Assignee",
+                fromDate: 0,
+                statusId: "WeptOffered"
+            })
+        })
+        const {workEffortPartyId} = parties()[0]
+        signIn(ME.toLowerCase())
+        const own = (transition, fields) =>
+            request("apps/my/User/Calendar/EventDetail/" + transition, {workEffortId, partyId: ME, ...fields}, "post")
+        const added = own("addAssignment", {partyId: OTHER, roleTypeId: "Assignee"})
+        const accepted = own("updateAssignment", {workEffortPartyId, statusId: "WeptAssigned"})
+        const {statusId} = parties()[0]
+        const left = own("updateAssignment", {workEffortPartyId, thruDate: ec.user.nowTimestamp})
+        return {added, accepted, statusId, left, after: parties()}
+    },
+    then({added, accepted, statusId, left, after}) {
+        added.errors.includes("PERMISSION_DENIED")
+        accepted.errors == "" && statusId == "WeptAssigned"
+        left.errors == "" && after.length == 1 && after[0].thruDate != null
     }
 })
 

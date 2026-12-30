@@ -70,11 +70,14 @@ along with this software (see the LICENSE.md file). If not, see
     <!-- <transition name="equipmentDetail"><default-response url="."/></transition> -->
 
     <transition-include name="searchPartyList" location="component://mr-marble/template/party/PartyForms.xml"/>
+    <!-- the people of an event are changed by who may change it, and one on it changes or ends their own part (Mantle's WorkAccess.js) -->
     <transition name="addAssignment" method="post"><service-call name="mantle.work.WorkEffortServices.add#WorkEffortParty"
             in-map="{workEffortId:workEffortId, partyId:partyId, roleTypeId:(roleTypeId || '_NA_'), fromDate:(fromDate || ec.user.nowTimestamp), statusId:statusId}"/>
         <default-response url="."/></transition>
     <transition name="updateAssignment" method="post"><service-call name="mantle.work.WorkEffortServices.update#WorkEffortParty"
             in-map="Object.fromEntries(Object.entries({workEffortId:workEffortId, partyId:partyId, roleTypeId:roleTypeId, workEffortPartyId:workEffortPartyId, statusId:statusId, thruDate:thruDate}).filter((entry) =&gt; entry[1] != null))"/>
+        <!-- who left does not see the event any more -->
+        <conditional-response url="../MyCalendar" condition="!ec.message.hasError() &amp;&amp; !!thruDate &amp;&amp; !checkOrganizer &amp;&amp; partyId === ec.user.userAccount?.partyId"/>
         <default-response url="."/></transition>
     <!-- <transition name="editParty"><default-response url="."/></transition> -->
 
@@ -100,7 +103,9 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find entity-name="mantle.work.effort.WorkEffortAssetAndAssign" list="equipmentList">
             <date-filter/><econdition field-name="workEffortId"/><order-by field-name="assetName"/></entity-find>
 
-        <!-- Party Assignments -->
+        <!-- Party Assignments, changed by who may change the event; the user's own part is theirs to change and to end -->
+        <set field="canChangePeople" from="ec.resource.script('component://mr-mantle/service/mantle/work/WorkAccess.js').changesParties(workEffortId)"/>
+        <set field="ownPartyId" from="ec.user.userAccount?.partyId"/>
         <entity-find entity-name="mantle.work.effort.WorkEffortAndPartyDetail" list="weapdList">
             <date-filter/><econdition field-name="workEffortId"/><order-by field-name="firstName,lastName,organizationName"/></entity-find>
     </actions>
@@ -213,7 +218,7 @@ along with this software (see the LICENSE.md file). If not, see
                 <container-box id="PartiesBox">
                     <box-header title="Parties Assigned"/>
                     <box-toolbar>
-                        <container-dialog id="AddPartyAssignDialog" button-text="Add Party">
+                        <container-dialog id="AddPartyAssignDialog" button-text="Add Party" condition="canChangePeople">
                             <!-- hemp: mr-marble:outline/MyWork#epw30 -->
                             <form-single name="AddPartyAssignForm" transition="addAssignment">
                                 <field name="workEffortId"><default-field><hidden/></default-field></field>
@@ -252,15 +257,17 @@ along with this software (see the LICENSE.md file). If not, see
                             </default-field></field>
 
                             <field name="roleTypeId"><default-field><hidden/></default-field></field>
-                            <field name="statusId"><default-field title="Status">
+                            <field name="statusId"><conditional-field condition="!canChangePeople &amp;&amp; partyId !== ownPartyId" title="Status">
+                                <display text="${currentStatus?.description || ''}"/></conditional-field><default-field title="Status">
                                 <widget-template-include location="component://webroot/template/screen/BasicWidgetTemplates.xml#statusTransitionDropDown">
                                     <set field="currentDescription" from="currentStatus?.description"/>
                                     <set field="style" value=" "/></widget-template-include>
                             </default-field></field>
-                            <field name="submitButton"><default-field title="Update"><submit/></default-field></field>
+                            <field name="submitButton"><conditional-field condition="canChangePeople || partyId === ownPartyId" title="Update"><submit/></conditional-field>
+                                <default-field title=""><ignored/></default-field></field>
 
                             <field name="removeButton"><default-field title="">
-                                <link url="updateAssignment" text="X" parameter-map="{workEffortId:workEffortId, partyId:partyId,
+                                <link url="updateAssignment" text="X" condition="canChangePeople || partyId === ownPartyId" parameter-map="{workEffortId:workEffortId, partyId:partyId,
                                         roleTypeId:roleTypeId, workEffortPartyId:workEffortPartyId, thruDate:ec.user.nowTimestamp}"/>
                             </default-field></field>
                         </form-list>
