@@ -66,6 +66,8 @@ along with this software (see the LICENSE.md file). If not, see
         <actions>
             <set field="requestContent" from="ec.resource.script('component://mr-mantle/service/mantle/record/RecordContent.js').one('mantle.request.Request', requestId, requestContentId)"/>
             <if condition="!requestContent || requestContent.audienceEnumId !== 'RecExternal'"><return error="true" message="Content does not belong to the request"/></if>
+            <!-- here everybody is a party to the request, staff too, and changes the files they added -->
+            <if condition="requestContent.userId !== ec.user.userId"><return error="true" message="You may change only your own files"/></if>
             <if condition="contentTypeEnumId &amp;&amp; (!ec.resource.script('component://mr-mantle/service/mantle/request/RequestContent.js').customerVisibleContentType(contentTypeEnumId) || contentTypeEnumId === 'RqCntRfqPublished')">
                 <return error="true" message="Choose a content type to share on this request"/></if>
             <service-call name="mantle.request.RequestServices.update#RequestContent" in-map="Object.fromEntries(Object.entries({requestId:requestId, requestContentId:requestContentId,

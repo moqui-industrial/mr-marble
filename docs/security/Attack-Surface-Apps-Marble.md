@@ -232,7 +232,7 @@ Party opens for Setup, Customer for Sell, Supplier for Buy, the others for Work.
 
 ### Requests
 
-`Request/` writes through `request.RequestServices`. `Request.xml` first finds the request as one Mantle shows the user, so a confidential case or a restricted queue is not opened, and a record named by a tab is that request's. The items and the parties of a request are written by the screen behind that check. The lines and the parties of an organization's purchase request go by Purchasing's rule instead: its requester or a buyer, until it is approved (`request/PurchaseRequests.js`). Files need sight of the request (`request/RequestContent.js`). Making a project or a work item asks the project's rule, and making a purchase order asks `PURCHASE_ORDER_EDIT`.
+`Request/` writes through `request.RequestServices`. `Request.xml` first finds the request as one Mantle shows the user, so a confidential case or a restricted queue is not opened, and a record named by a tab is that request's. The items and the parties of a request are written by the screen behind that check. The lines and the parties of an organization's purchase request go by Purchasing's rule instead: its requester or a buyer, until it is approved (`request/PurchaseRequests.js`). Files need sight of the request, and an account from outside changes only the files it added, where staff change any (`request/RequestContent.js`). Making a project or a work item asks the project's rule, and making a purchase order asks `PURCHASE_ORDER_EDIT`.
 
 ### Wiki
 
@@ -281,7 +281,7 @@ Opened by Stock (Asset, Facility, the handheld), Make (Manufacturing) and Full.
 | `User/Notifications` | Read marks, topics, answers to an approval asked by notification | The user's own notifications |
 | `User/Calendar` | Events, attendees, rooms, notes | An event the user is on; changed by its organizer or an editor of its calendar (`work.EventServices.check#EventAccess`, `work/WorkAccess.js`) |
 | `User/Task`, `User/TimeEntries` | Tasks, time, timers | A task the user is on and Mantle shows them; their own time |
-| `User/Request` | Requests, comments, files | A request the user is a party to |
+| `User/Request` | Requests, comments, files | A request the user is a party to; of its files, a change of the user's own |
 | `User/ScheduledFinds` | Mailed finds | The user's own |
 | `Expense/` | Own expense claims and receipts | The claimant's own claim, while it is a draft or returned; a submitted one follows the approval |
 
