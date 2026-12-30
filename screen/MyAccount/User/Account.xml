@@ -61,6 +61,8 @@ along with this software (see the LICENSE.md file). If not, see
         <default-response url="."/></transition>
     <transition name="sendOtp" method="post">
         <service-call name="org.moqui.impl.UserServices.send#ExternalAuthcCode" in-map="{factorId:factorId}"/>
+        <!-- in the browser nothing is loaded, so the dialog stays open with the passwords typed in it -->
+        <conditional-response type="none"><condition><expression>stayOpen == 'Y'</expression></condition></conditional-response>
         <default-response url="."/>
     </transition>
 
@@ -146,9 +148,11 @@ along with this software (see the LICENSE.md file). If not, see
                         </container>
                         <section-iterate name="SecondFactorSendSection" list="sendableFactors" entry="userAuthcFactor"><widgets>
                             <!-- hemp: mr-marble:outline/MyAccountSettings#e7077 -->
-                            <form-single name="SecondFactorSendForm" transition="sendOtp">
+                            <form-single name="SecondFactorSendForm" transition="sendOtp" background-submit="true"
+                                    background-message="Code sent">
                                 <field name="factorId" from="userAuthcFactor.factorId">
                                     <default-field><hidden/></default-field></field>
+                                <field name="stayOpen" from="sri.getRenderMode() === 'qvt' ? 'Y' : ''"><default-field><hidden/></default-field></field>
                                 <field name="submitBtn"><default-field>
                                     <submit type="info" text="Send code to ${userAuthcFactor.factorOption}"/>
                                 </default-field></field>
@@ -187,8 +191,8 @@ along with this software (see the LICENSE.md file). If not, see
                     ]]></script>
                 </actions><widgets>
                     <container-box><box-header><label text="Single Use Codes" style="text-danger" type="h5"/></box-header><box-body>
-                        <label text="Write down these codes. They will only appear once." style="m-shown-once text-danger"/>
-                        <container-row><row-col lg="4">
+                        <label text="Write down these codes. They will only appear once." style="text-danger"/>
+                        <container-row style="m-shown-once"><row-col lg="4">
                             <container type="ul">
                                 <section-iterate name="SingleUseCodes1" list="singleUseCodes1" entry="code1"><widgets>
                                     <container type="li"><label text="${code1}" style="text-danger"/></container>
