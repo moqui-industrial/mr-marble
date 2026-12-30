@@ -14,6 +14,9 @@
             this.view = 'week';
             this.generation = 0;
         }
+        // A page that is updated in place keeps this element: another data-drawn says to read the events again, for the days shown.
+        static get observedAttributes() { return ['data-drawn']; }
+        attributeChangedCallback(name, before) { if (before != null && this.isConnected) this.render(); }
         connectedCallback() { this.render(); }
         disconnectedCallback() { this.generation++; if (this.controller) this.controller.abort(); }
         format(value, options) {
