@@ -54,6 +54,7 @@ function post(path, parameters) {
         .render("apps/marble/" + path, parameters, "post")
     const errors = Array.from(out.errorMessages || []).join(" | ") + (ec.message.hasError() ? ec.message.getErrorsString() : "")
     ec.message.clearErrors()
+    post.location = String(out.header("Location") ?? "")
     return errors
 }
 // one render in a mode: its output and errors
@@ -230,18 +231,20 @@ feature("the category tree shows each place, a place moves with the other kept, 
                 newParentProductCategoryId: "SPEC_CTC_TOP"
             })
             const unusedDelete = post("Catalog/Category/EditCategory/deleteCategory", {productCategoryId: "SPEC_CTC_UNUSED"})
+            const deletedGoesTo = post.location
             return {
                 tree,
                 childPage, underA,
                 places,
                 moved,
                 unusedDelete,
+                deletedGoesTo,
                 edges: rows("mantle.product.category.ProductCategoryRollup", {productCategoryId: "SPEC_CTC_CHILD"}),
                 unused: one("mantle.product.category.ProductCategory", {productCategoryId: "SPEC_CTC_UNUSED"})
             }
         })
     },
-    then({tree, childPage, underA, places, moved, unusedDelete, edges, unused}) {
+    then({tree, childPage, underA, places, moved, unusedDelete, deletedGoesTo, edges, unused}) {
         tree.errors == ""
         !tree.output.includes("Error rendering")
         tree.output.includes("Spec CTC CHILD")
@@ -257,6 +260,8 @@ feature("the category tree shows each place, a place moves with the other kept, 
         edges.some(row => row.parentProductCategoryId === "SPEC_CTC_TOP" && row.thruDate == null)
         unusedDelete == ""
         unused == null
+        // to the whole list: with the id of what was deleted it was an empty one
+        deletedGoesTo.includes("/FindCategory") && !deletedGoesTo.includes("SPEC_CTC_UNUSED")
     }
 })
 
