@@ -20,6 +20,7 @@ function waitForText(page, text) {
     page.waitFor(text => document.body.innerText.includes(text), {arg: text, timeout: 30})
 }
 function key(page, letter) {
+    page.waitFor(() => !document.querySelector(".q-dialog"))
     page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur())
     page.keyboard.press(letter)
 }
