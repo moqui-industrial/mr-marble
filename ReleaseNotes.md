@@ -6,6 +6,9 @@ MR Marble 0.1.0 is the first release of Marble ERP and the Simple Screens librar
 with [MR Moqui 0.1.0](https://github.com/moqui/mr-moqui/blob/master/ReleaseNotes.md): SimpleScreens and MarbleERP merged
 into one component with the history of both, their screens and scripts ported from Moqui Java.
 
+It is for you to customize, with no institution behind it and no assurance that it is fit or safe for your use ([Read
+this first](https://github.com/moqui/mr-moqui#read-this-first)).
+
 What this release includes is recorded in these files:
 
 - [README.md](README.md): what Marble ERP is, getting it and trying it, and

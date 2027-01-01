@@ -1,16 +1,16 @@
 # MR Marble - Marble ERP and Simple Screens for MR Moqui
 
-> **Not ready for production (before 0.1.0).** Like [MR Moqui](https://github.com/moqui/mr-moqui#readme), which it
-> runs on, MR Marble is in early development. Its data model and stored data change without migrations, and a
-> security review is under way with its findings recorded openly in the mr-moqui repository. Run it only on
-> development machines, with no real business data or credentials, and not exposed to the internet. The full notice
-> is at the top of the [mr-moqui README](https://github.com/moqui/mr-moqui#readme).
+> **Read this first.** Marble ERP is an application for you to customize, not a finished product. There is no company
+> behind it, and no assurance that it is fit or safe for your use: whether to run it is your decision and your
+> responsibility. More on that, and on security, is in [MR Moqui's
+> README](https://github.com/moqui/mr-moqui#read-this-first). Until 0.1.0 the data model and stored data change
+> without migrations: use development machines and demo data only, off the public internet.
 
 Marble ERP is the ERP application of Moqui on [MR Moqui](https://github.com/moqui/mr-moqui), the Moqui framework in
 Rust: **the one compact app for people who know the business and the system**, who want every record within a few
 keystrokes and would rather have speed than guidance. It plans and manages businesses that produce goods and services
 and sell to individuals and organizations, on [Mantle](https://github.com/moqui/mr-mantle)'s data, from procure to pay
-and order to cash.
+and order to cash. It is a working ERP to start from and change.
 
 | | [IronStone BOSS](https://github.com/moqui/mr-boss) | Marble ERP |
 | --- | --- | --- |
@@ -103,6 +103,12 @@ To have this component load before yours, depend on it in your `component.xml`:
 ```xml
 <depends-on name="mr-marble"/>
 ```
+
+## Moq it
+
+To *moq* is to make by customizing or extending, and most ERP work is that. Your fields, columns, screens and rules go in
+a component of your own beside this one: a `screen-extend` for a screen of Marble's, or a screen of yours that includes
+its forms. [Moq your apps](https://github.com/moqui/mr-moqui/blob/master/docs/dev/Customizing.md) has the ways from a setting to an app of your own, with an example.
 
 ## Developing
 
