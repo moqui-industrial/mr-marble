@@ -19,8 +19,9 @@ const band = page => page.evaluate(() => (document.querySelector("#OrderBand") |
 function waitForBand(page, text) {
     page.waitFor(text => ((document.querySelector("#OrderBand") || {}).innerText || "").includes(text), {arg: text, timeout: 30})
 }
-// a key pressed on the page, with the focus out of any field
+// a key pressed on the page, once the dialog before it is gone, with the focus out of any field
 function key(page, letter) {
+    page.waitFor(() => !document.querySelector(".q-dialog"))
     page.evaluate(() => document.activeElement && document.activeElement.blur && document.activeElement.blur())
     page.keyboard.press(letter)
 }

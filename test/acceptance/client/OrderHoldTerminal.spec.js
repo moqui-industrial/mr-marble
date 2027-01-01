@@ -67,6 +67,8 @@ feature("a buyer who may not approve holds a purchase order with a type of their
         dialog.ok && /Hold type.*Change/.test(dialog.screen) && !dialog.screen.includes("OhtManual")
         held.ok && held.screen.includes("PO ODW_TUI_HOLD_PO · Held") && held.screen.includes("price to confirm")
         !held.screen.includes("=Release")
-        released.ok && released.screen.includes("PO ODW_TUI_HOLD_PO · Placed") && released.screen.includes("Holds 0")
+        // the line that counts its holds is below the screen, under the purchase approval
+        released.ok && released.screen.includes("PO ODW_TUI_HOLD_PO · Placed") && !released.screen.includes("Holds (")
+        released.screen.includes("a=Approve") && !released.screen.includes("=Release")
     }
 })
