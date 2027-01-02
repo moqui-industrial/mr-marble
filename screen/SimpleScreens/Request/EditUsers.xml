@@ -21,11 +21,11 @@ along with this software (see the LICENSE.md file). If not, see
 
     <transition name="editParty" method="get"><default-response url="//${appRoot}/Party/EditParty"/></transition>
 
-    <!-- an organization's purchase request: its requester or a buyer, until it is approved (Mantle's requirePeople) -->
+    <!-- by who may change the request's parties (Mantle's RequestPartyPeriods.js requireChange, which update#RequestParty asks) -->
     <transition name="addUser" method="post">
         <actions>
-            <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
-                .requirePeople({requestId, roleTypeId})</script>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/request/RequestPartyPeriods.js')
+                .requireChange(requestId, roleTypeId)</script>
             <service-call name="create#mantle.request.RequestParty"
                     in-map="{requestId, partyId, roleTypeId, fromDate, thruDate, receiveNotifications}"/>
         </actions>
@@ -33,8 +33,6 @@ along with this software (see the LICENSE.md file). If not, see
     </transition>
     <transition name="updateUser" method="post">
         <actions>
-            <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
-                .requirePeople({requestId, roleTypeId})</script>
             <service-call name="mantle.request.RequestServices.update#RequestParty"
                     in-map="{requestPartyId, requestId, partyId, roleTypeId, receiveNotifications, thruDate, clearThruDate:thruDate === ''}"/>
         </actions>
