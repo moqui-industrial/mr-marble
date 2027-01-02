@@ -70,11 +70,15 @@ along with this software (see the LICENSE.md file). If not, see
             const stored = {}
             if (ids.length) for (const entry of ec.entity.find('mantle.work.time.TimeEntry').condition('timeEntryId', 'in', ids).list())
                 stored[entry.timeEntryId] = entry.getMap()
+            // the stored rates that the user does not read are in no row, as the page has no column of them: the list answers its data too
+            const clientRates = {rateAmountId: null, clientPieceRate: null, pieceRateAmountId: null}
+            const workerRates = {vendorRateAmountId: null, vendorPieceRate: null, vendorPieceRateAmountId: null}
+            for (const entry of Object.values(stored))
+                Object.assign(entry, showClientRates ? {} : clientRates, showWorkerRates ? {} : workerRates)
             // the stored worker rates of an entry whose pay the user does not read are left out, as Mantle leaves out its hour rate
             const pay = ids.length && showWorkerRates ? ec.service.sync().name('mantle.humanres.EmploymentServices.get#PayRateAccess')
                 .parameters({entryList: rows.map(row => ({key: row.timeEntryId, partyId: row.partyId, date: row.fromDate ?? row.thruDate}))}).call() : null
-            for (const key of Array.from(pay?.hiddenKeys || [])) if (stored[key])
-                Object.assign(stored[key], {vendorRateAmountId: null, vendorPieceRate: null, vendorPieceRateAmountId: null})
+            for (const key of Array.from(pay?.hiddenKeys || [])) if (stored[key]) Object.assign(stored[key], workerRates)
             timeEntryList = rows.map(row => Object.assign({}, stored[row.timeEntryId] || {}, {timeEntryId: row.timeEntryId, partyId: row.partyId,
                 fromDate: row.fromDate == null ? null : new Date(Number(row.fromDate)), thruDate: row.thruDate == null ? null : new Date(Number(row.thruDate)),
                 hours: row.hours, breakHours: row.breakHours, workEffortId: row.workEffortId,
