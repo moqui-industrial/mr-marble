@@ -264,9 +264,10 @@ along with this software (see the LICENSE.md file). If not, see
         <set field="childTaskList" from="recordScope.shownTasks(childTaskList)"/>
         <set field="relatedToList" from="recordScope.shownTasks(relatedToList, 'toWorkEffortId')"/>
         <set field="relatedFromList" from="recordScope.shownTasks(relatedFromList, 'fromWorkEffortId')"/>
-        <!-- Requests -->
+        <!-- Requests, less those kept from the user inside their organizations -->
         <entity-find entity-name="mantle.request.WorkEffortRequestDetail" list="werdList">
             <econdition field-name="workEffortId"/></entity-find>
+        <set field="werdList" from="Array.from(werdList).filter((row) =&gt; !recordScope.requestHidden(row.requestId))"/>
         <!-- Wiki Pages -->
         <entity-find entity-name="mantle.work.effort.WikiPageAndWorkEffort" list="wpaweList">
             <econdition field-name="workEffortId"/></entity-find>

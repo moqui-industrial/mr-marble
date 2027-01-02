@@ -22,13 +22,14 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="projectSummary" method="get"><default-response url="../../Project/ProjectSummary"/></transition>
     <transition name="taskSummary" method="get"><default-response url="//${taskRoot||appRoot}/Task/TaskSummary"/></transition>
 
-    <!-- the parties of an organization's purchase request change by its requester or a buyer, until it is approved, as its lines do
-        (Mantle's PurchaseRequests.js requirePeople): here for the assignee or customer given, and below for each party -->
+    <!-- the parties of a request change by who may change them (Mantle's RequestPartyPeriods.js requireChange: an organization's
+        purchase request by its requester or a buyer, until it is approved, as its lines): here for the assignee or customer given,
+        and below for each party -->
     <transition name="updateRequest" method="post"><actions>
             <script>
                 for (const [role, newPartyId] of [['Assignee', assignToPartyId], ['Customer', customerPartyId], ['Customer', clientPartyId]])
-                    if (newPartyId) ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
-                        .requirePeople({requestId, roleTypeId:role, newPartyId})
+                    if (newPartyId) ec.resource.script('component://mr-mantle/service/mantle/request/RequestPartyPeriods.js')
+                        .requireChange(requestId, role, newPartyId)
             </script>
             <service-call name="mantle.request.RequestServices.update#Request" in-map="context"/>
         </actions>
@@ -39,8 +40,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition name="addParty" method="post">
         <actions>
             <set field="oneOfRole" from="['Assignee', 'Customer'].includes(roleTypeId)"/>
-            <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
-                .requirePeople({requestId, roleTypeId, newPartyId:oneOfRole ? partyId : null})</script>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/request/RequestPartyPeriods.js')
+                .requireChange(requestId, roleTypeId, oneOfRole ? partyId : null)</script>
             <if condition="oneOfRole">
                 <service-call name="mantle.request.RequestServices.replace#RequestParty" in-map="{requestId:requestId, roleTypeId:roleTypeId, newPartyId:partyId}"/>
                 <else><service-call name="create#mantle.request.RequestParty" in-map="{requestId:requestId, partyId:partyId, roleTypeId:roleTypeId, fromDate:ec.user.nowTimestamp}"/></else>
@@ -48,16 +49,14 @@ along with this software (see the LICENSE.md file). If not, see
         </actions>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="assignToMe" method="post"><actions>
-            <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
-                .requirePeople({requestId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId})</script>
+            <script>ec.resource.script('component://mr-mantle/service/mantle/request/RequestPartyPeriods.js')
+                .requireChange(requestId, 'Assignee', ec.user.userAccount?.partyId)</script>
             <service-call name="mantle.request.RequestServices.replace#RequestParty"
                     in-map="{requestId:requestId, roleTypeId:'Assignee', newPartyId:ec.user.userAccount?.partyId}"/>
         </actions>
         <default-response url="."/><error-response url="."/></transition>
     <transition name="updateParty" method="post">
         <actions>
-            <script>ec.resource.script('component://mr-mantle/service/mantle/request/PurchaseRequests.js')
-                .requirePeople({requestId, roleTypeId})</script>
             <service-call name="mantle.request.RequestServices.update#RequestParty" in-map="{requestPartyId, requestId, partyId, roleTypeId, endNow:true}"/>
         </actions>
         <default-response url="."/>

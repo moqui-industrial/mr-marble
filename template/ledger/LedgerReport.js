@@ -445,14 +445,11 @@ function tui(ledgerTable) {
 // ---- CSV of a statement table: the label indented with spaces, then the cell texts ----
 
 function csv(ledgerTable) {
-    const quote = (value) => {
-        const text = String(value ?? '')
-        return /[",\n]/.test(text) ? '"' + text.replaceAll('"', '""') + '"' : text
-    }
-    const lines = [[ledgerTable.title].concat(ledgerTable.headers.map(header => header.text)).map(quote).join(',')]
+    const { cell } = ec.resource.script('component://mr-mantle/service/mantle/product/CatalogCsv.js')
+    const lines = [[ledgerTable.title].concat(ledgerTable.headers.map(header => header.text)).map(cell).join(',')]
     for (const row of ledgerTable.rows) {
         const label = ' '.repeat(Math.max(0, Math.round(row.indent ?? 0))) + row.label + (row.note ? ' ' + row.note : '')
-        lines.push([label].concat(row.cells.map(cell => cell.text)).map(quote).join(','))
+        lines.push([label].concat(row.cells.map(amount => amount.text)).map(cell).join(','))
     }
     return lines.join('\n') + '\n'
 }

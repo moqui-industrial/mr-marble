@@ -100,7 +100,8 @@ const recordPages = {
 }
 /* The area's or page's always-actions ask this, so for every page, tab, dialog and transition below it: a record the user does not
  * find (the app's entity filters: one of another organization's) is not found, whatever of it a part would read by its id. The
- * page opened is the first name below the area: a name further on, after a transition, is the request's own text. */
+ * page opened is the first name below the area: a name further on, after a transition, is the request's own text. A person who is only
+ * an applicant that the user does not recruit (partyHidden) is not found on any of a party's pages either. */
 function requireRecord(area, sri) {
     const [entity, field, title, others] = recordPages[area]
     const pathNames = Array.from(sri.getScreenUrlInfo().fullPathNameList || []).map(String)
@@ -108,7 +109,8 @@ function requireRecord(area, sri) {
     if (others.length && (!opened || others.includes(opened))) return
     // a form of many rows sends the record in its first
     const id = ec.context.get(field) || ec.context.get(field + "_0")
-    if (id && !ec.entity.find(entity).condition(field, id).useCache(false).one())
+    if (!id) return
+    if (!ec.entity.find(entity).condition(field, id).useCache(false).one() || (entity === "mantle.party.Party" && partyHidden(id)))
         throw Object.assign(new Error(title + " not found"), {moquiErrorKind: "NotFound"})
 }
 

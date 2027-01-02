@@ -39,6 +39,9 @@ along with this software (see the LICENSE.md file). If not, see
         <entity-find entity-name="mantle.request.WorkEffortRequestDetail" list="werdList">
             <econdition field-name="workEffortId"/>
         </entity-find>
+        <!-- less the requests kept from the user inside their organizations (template/party/RecordScope.js) -->
+        <set field="recordScope" from="ec.resource.script('component://mr-marble/template/party/RecordScope.js')"/>
+        <set field="werdList" from="Array.from(werdList).filter((row) =&gt; !recordScope.requestHidden(row.requestId))"/>
     </actions>
     <widgets>
         <container-dialog id="AddRweDialog" button-text="Add Request">

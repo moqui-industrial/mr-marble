@@ -24,6 +24,8 @@ along with this software (see the LICENSE.md file). If not, see
     <transition-include name="getProductList" location="component://mr-marble/template/product/ProductTransitions.xml"/>
 
     <actions>
+        <!-- who reads no product costs gets no cost and margin columns, and no search or order by the cost, as in Sales Analysis -->
+        <set field="costShown" from="ec.resource.script('component://mr-marble/template/basic/AreaAccess.js').productCosts()"/>
         <set field="invoiceDate_poffset" from="invoiceDate_poffset || '-1'"/>
         <set field="invoiceDate_period" from="invoiceDate_period || 'month'"/>
 
@@ -39,7 +41,7 @@ along with this software (see the LICENSE.md file). If not, see
                    saved-finds="true" show-csv-button="true" show-xlsx-button="true" show-all-button="true">
             <entity-find entity-name="mantle.account.invoice.InvoiceOrgItemSalesSummary" list="summaryList" use-clone="true">
                 <econdition field-name="direction" value="receivable"/>
-                <search-form-inputs default-order-by="pseudoId" paginate="false" skip-fields="assetClassEnumId"/><!-- see defaults in actions -->
+                <search-form-inputs default-order-by="pseudoId" paginate="false" skip-fields="${costShown ? 'assetClassEnumId' : 'assetClassEnumId,totalCost,averageCost'}"/><!-- see defaults in actions -->
                 <econdition field-name="invoiceStatusId" operator="in" from="['InvoiceFinalized', 'InvoiceSent', 'InvoiceAcked', 'InvoicePmtRecvd']"/>
                 <econdition field-name="itemTypeEnumId" operator="in" from="productItemTypes"/>
                 <!-- <econdition field-name="assetClassEnumId" operator="in"/> -->
@@ -91,17 +93,17 @@ along with this software (see the LICENSE.md file). If not, see
             <field name="totalSales" align="right" show-total="sum"><header-field show-order-by="true"><range-find size="15"/></header-field>
                 <default-field><display format="#,##0.00"/></default-field></field>
 
-            <field name="averageCost" align="right" show-total="avg"><default-field title="Avg Cost"><display format="#,##0.00"/></default-field></field>
+            <field name="averageCost" align="right" show-total="avg" hide="!costShown"><default-field title="Avg Cost"><display format="#,##0.00"/></default-field></field>
             <field name="issuedQuantity" align="right" show-total="sum"><header-field title="Issued Qty" show-order-by="true"/>
                 <default-field><display format="#,##0"/></default-field></field>
-            <field name="totalCost" align="right" show-total="sum"><header-field show-order-by="true"><range-find size="15"/></header-field>
+            <field name="totalCost" align="right" show-total="sum" hide="!costShown"><header-field show-order-by="true"><range-find size="15"/></header-field>
                 <default-field><display format="#,##0.00"/></default-field></field>
 
-            <field name="marginAmount" from="toDecimal(totalSales ?? 0).subtract(totalCost ?? 0)" align="right" show-total="true">
+            <field name="marginAmount" from="toDecimal(totalSales ?? 0).subtract(totalCost ?? 0)" align="right" show-total="true" hide="!costShown">
                 <default-field title="Margin"><display format="#,##0.00"/></default-field></field>
-            <field name="marginPercent" align="right"><default-field title="Margin %">
+            <field name="marginPercent" align="right" hide="!costShown"><default-field title="Margin %">
                 <display text="${ec.l10n.format(!toDecimal(totalSales ?? 0).isZero() ? toDecimal(totalSales).subtract(totalCost ?? 0).divide(totalSales, 10, 'HALF_EVEN').multiply(100) : 0, '0.00')}"/></default-field></field>
-            <field name="costPercent" align="right"><default-field title="Cost %">
+            <field name="costPercent" align="right" hide="!costShown"><default-field title="Cost %">
                 <display text="${ec.l10n.format(!toDecimal(totalSales ?? 0).isZero() ? toDecimal(totalCost ?? 0).divide(totalSales, 10, 'HALF_EVEN').multiply(100) : 0, '0.00')}"/></default-field></field>
 
             <field name="find"><header-field title="Find"><submit/></header-field></field>
