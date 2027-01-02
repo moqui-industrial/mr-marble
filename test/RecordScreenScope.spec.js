@@ -170,6 +170,33 @@ feature("an HR case and a hidden work order are in no Party tab, Add to Request 
     }
 })
 
+feature("a task's requests are those that the user may open", {
+    when() {
+        const TASK = "SPEC_RSS_TASK"
+        make("mantle.work.effort.WorkEffort", {workEffortId: "SPEC_RSS_OPEN", workEffortTypeEnumId: "WetProject", statusId: "WeInProgress",
+            workEffortName: "SPECRSS open project", visibilityEnumId: "WevGeneral", ownerPartyId: "ORG_ZIZI_RETAIL"})
+        make("mantle.work.effort.WorkEffort", {workEffortId: TASK, workEffortTypeEnumId: "WetTask", statusId: "WeInProgress",
+            rootWorkEffortId: "SPEC_RSS_OPEN", workEffortName: "SPECRSS task"})
+        make("mantle.request.Request", {requestId: "SPEC_RSS_FILED", organizationPartyId: "ORG_ZIZI_RETAIL", requestTypeEnumId: "RqtBugFix",
+            statusId: "ReqSubmitted", requestName: "SPECRSS door sticks", filedByPartyId: PLAIN})
+        for (const requestId of ["SPEC_RSS_FILED", REQUEST]) make("mantle.request.RequestWorkEffort", {requestId, workEffortId: TASK})
+        signIn("spec.rss.plain")
+        try {
+            const page = sys(() => ec.screen.makeTest().rootScreen(root).renderMode("html").render("Task/EditRequests", {workEffortId: TASK}, null))
+            const errors = Array.from(page.errorMessages || []).join(" | ")
+            ec.message.clearErrors()
+            return {output: String(page.output || ""), errors}
+        } finally {
+            signIn("john.doe")
+        }
+    },
+    then({output, errors}) {
+        errors == ""
+        output.includes("SPECRSS door sticks")
+        !output.includes("SPECRSS pump leak")
+    }
+})
+
 feature("request role forms update by the displayed ID and reject an ID belonging to a hidden request", {
     when() {
         const party = "mantle.request.RequestParty"
