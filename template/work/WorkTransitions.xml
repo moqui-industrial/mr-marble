@@ -162,13 +162,17 @@ along with this software (see the LICENSE.md file). If not, see
             </entity-find>
             <set field="billFromWep" from="billFromList?.length ? billFromList[0] : null"/>
 
-            <entity-find entity-name="mantle.account.invoice.InvoiceAndOrganization" list="invoiceList">
-                <econdition field-name="direction" value="receivable"/>
-                <econdition field-name="invoiceTypeEnumId" value="InvoiceSales"/>
-                <econdition field-name="statusId" value="InvoiceInProcess"/>
-                <econdition field-name="toPartyId" from="billToWep?.partyId" ignore-if-empty="true"/>
-                <econdition field-name="fromPartyId" from="billFromWep?.partyId" ignore-if-empty="true"/>
-            </entity-find>
+            <!-- the drafts from the project's vendor to its customer; with no customer or no vendor there is only a new one -->
+            <set field="invoiceList" from="[]"/>
+            <if condition="billToWep &amp;&amp; billFromWep">
+                <entity-find entity-name="mantle.account.invoice.InvoiceAndOrganization" list="invoiceList">
+                    <econdition field-name="direction" value="receivable"/>
+                    <econdition field-name="invoiceTypeEnumId" value="InvoiceSales"/>
+                    <econdition field-name="statusId" value="InvoiceInProcess"/>
+                    <econdition field-name="toPartyId" from="billToWep.partyId"/>
+                    <econdition field-name="fromPartyId" from="billFromWep.partyId"/>
+                </entity-find>
+            </if>
             <set field="resultList" from="[{invoiceId:'', label:'New'}]"/>
             <iterate list="invoiceList" entry="invoice">
                 <script>resultList.push({invoiceId:invoice.invoiceId, label:`#${invoice.invoiceId}: ${ec.l10n.format(invoice.invoiceDate, 'yyyy-MM-dd HH:mm:ss')}`})</script>
